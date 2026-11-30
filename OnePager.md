@@ -1209,6 +1209,17 @@ than deleted so the plan doesn't get re-proposed.
       *more* confusing, so it was backed out unshipped. Rethink before another
       cut: three more fill colours on top of the relations didn't help, and the
       answer may lie elsewhere (the edge, a label, the panel only).
+- [ ] **Confirm before the Clear chat button wipes a conversation** — clearing
+      a chat throws away the whole thread with one click and no way back. Ask
+      first, the way deleting a chat already does (`DockChatPicker`'s 🗑
+      expands into "Delete this chat?" before it acts), so there's one
+      confirm pattern rather than a modal. *(From the `todos.md` inbox, 2026-11-29.)*
+- [ ] **Next / Previous buttons for Citation Graph lectures** — a lecture in
+      the Citation Graph should be stepped through with Next and Previous
+      buttons, the way the Reader steps through its lectures, rather than only by
+      scrolling and clicking beats. Reuse the Reader's controls and behavior
+      (the lit node following the current beat) so the two views work the same
+      way, and update the tour and hint lines to match. *(From the `todos.md` inbox, 2026-11-29.)*
 
 ### Enhancements & tech debt
 
@@ -1586,6 +1597,24 @@ than deleted so the plan doesn't get re-proposed.
       included), tests (`frontend/test/` mirrors `src/`) and imports along in
       one sweep. The frontend twin of "Make the backend's researcher layout
       match the three assistants" above. *(From the `todos.md` inbox, 2026-10-20.)*
+- [ ] **Design chunking strategies for local library embeddings** — library
+      sources are cut into fixed-size, overlapping character windows
+      (`services/sources/extract.py`'s `chunk_text`), with no regard for
+      sections, paragraphs, equations or figure captions. Design better
+      strategies (structure-aware, e.g. split on headings/paragraphs, keep
+      captions with their figure, tune size/overlap) and **judge them against
+      retrieval quality on real library queries**, not by eye (data-driven over
+      magic numbers). Changing the chunker means re-embedding existing
+      libraries, so plan a migration. *(From the `todos.md` inbox, 2026-11-29.)*
+- [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
+      so they embed to nothing and can't be retrieved or cited. OCR was
+      **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation
+      under "Teacher & agent reach"); this reopens the question. Start from why
+      it was dropped (check the 2026-07-16 history/commits), then weigh
+      options (Tesseract via PyMuPDF's OCR hook, a multimodal model) against
+      how many library sources actually lack a text layer. Any OCR engine
+      would be one more optional extra behind `curious_astronaut.optional.require`.
+      Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the `todos.md` inbox, 2026-11-29.)*
 
 ### Larger phases
 
