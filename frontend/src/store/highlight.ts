@@ -12,6 +12,12 @@
  * finishing, an answer or a quote clicked) and the Reader shows. Clearing
  * the chat puts them out.
  *
+ * Since v9.12.0 it also says when the panel has a lecture beat marked that
+ * lights nothing: a step (Back / Next) onto the synthesis that closes most
+ * lectures. Nothing glows then, yet something is marked, and the graph's Esc
+ * has to know so that it puts the mark out instead of skipping to its next
+ * job. Any `highlightSet` ends it.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -47,10 +53,13 @@ export interface LitPassages {
 
 export interface HighlightState {
   ids: string[]
+  /** A beat with no papers is the panel's marked one (v9.12.0): nothing
+   *  glows, but there is something for Esc to clear. */
+  markedUnlit: boolean
   passages: LitPassages | null
 }
 
-const initialState: HighlightState = { ids: [], passages: null }
+const initialState: HighlightState = { ids: [], markedUnlit: false, passages: null }
 
 const highlightSlice = createSlice({
   name: 'highlight',
@@ -58,6 +67,15 @@ const highlightSlice = createSlice({
   reducers: {
     highlightSet(state, action: PayloadAction<string[]>) {
       state.ids = action.payload
+      state.markedUnlit = false
+    },
+    /** Mark a lecture beat that has no papers: the graph goes dark, but the
+     *  mark stands until something clears it.
+     * @param state The slice.
+     */
+    paperlessBeatMarked(state) {
+      state.ids = []
+      state.markedUnlit = true
     },
     /** Light passages in a thread's Reader, and maybe scroll to them.
      * @param state The slice.
@@ -92,7 +110,8 @@ const highlightSlice = createSlice({
   },
 })
 
-export const { highlightSet, passagesLit, passagesCleared } = highlightSlice.actions
+export const { highlightSet, paperlessBeatMarked, passagesLit, passagesCleared } =
+  highlightSlice.actions
 export default highlightSlice.reducer
 
 /** The lit node ids as a Set — memoized so the canvas doesn't re-render on
@@ -101,3 +120,10 @@ export const selectHighlightSet = createSelector(
   (state: { highlight: HighlightState }) => state.highlight.ids,
   (ids) => new Set(ids),
 )
+
+/** Whether a beat with no papers is the marked one (v9.12.0).
+ * @param state The store.
+ * @returns True while nothing glows but a beat is marked.
+ */
+export const selectMarkedUnlit = (state: { highlight: HighlightState }) =>
+  state.highlight.markedUnlit

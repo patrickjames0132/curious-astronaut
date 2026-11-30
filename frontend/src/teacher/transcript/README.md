@@ -133,7 +133,23 @@ chat, so its beats come through `BeatList` like the graph's. A beat that
 names a passage (`quote`, `labels`) is a control without any papers: it
 lights that passage in the Reader. Given `onStep`, the lit beat shows
 **‹ Back · n of N · Next ›** and is kept in view in the chat as you step;
-without it (a graph lecture), beats are only clicked.
+without it, beats are only clicked.
+
+**The Citation Graph's chat lectures step too (v9.12.0).** `Teacher.tsx`
+hands their turns an `onStep` backed by `useConversation`'s
+`onChatBeatStep`. A step differs from a click in two ways: it always lands
+lit (a click on the lit beat toggles it off), and a beat with no papers, the
+synthesis that closes most lectures, stays the marked beat although it lights
+nothing on the graph. The second goes through the store, not the panel.
+`useConversation` un-marks its beat whenever the global highlight empties, so
+that the graph's Esc puts the panel's mark out with the glow. A step onto a
+paperless beat therefore dispatches `paperlessBeatMarked` (`store/highlight`)
+instead of an empty `highlightSet`: the graph goes dark, `markedUnlit` holds
+the mark, and the graph's Esc counts it as something lit, so the first press
+clears the beat rather than skipping on to closing the focused paper. Any
+later `highlightSet` ends it. A lecture shown in a view other than its own
+(`elsewhere` in `Teacher.tsx`) still only clicks: its click first opens the
+view the lecture belongs to.
 
 ## The trace, and answers that never arrive
 

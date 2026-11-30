@@ -459,7 +459,9 @@ just before the bar's rounded right end.
      behind its own caret — open when it lands, folding itself when the next
      lecture arrives, so a conversation with four lectures in it stays
      readable. Beats light up their papers and carry the papers' **real
-     figures** inline — click to enlarge.
+     figures** inline — click to enlarge. Click a beat and **Back** / **Next**
+     appear under it, to step through the lecture one beat at a time; Esc
+     clears the lit beat.
      So the docked panel is one thing: the conversation, with the **Model**
      picker (pick which model answers in this chat; Settings keeps the default)
      and the 📚 Library filters icon inside its bar. Every answer carries a

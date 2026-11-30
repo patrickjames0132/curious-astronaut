@@ -1015,6 +1015,25 @@
 
 ### AI teacher & lectures
 
+- [x] **Back / Next through a Citation Graph lecture** *(v9.12.0; Patrick,
+      2026-11-29)* — a lecture told in the Citation Graph's chat could only be
+      read by clicking its beats one at a time, while the Reader's guided read
+      had stepped through its beats with **‹ Back · n of N · Next ›** since
+      v8.50.0. The controls already lived in `BeatList`, shown whenever a turn
+      is handed `onStep`; the graph's turns just never were. `Teacher.tsx` now
+      hands them one, backed by `useConversation`'s new `onChatBeatStep`, which
+      differs from a click in two ways: a step always lands lit (a second click
+      on the lit beat toggles it off), and a beat with no papers, the synthesis
+      that closes most lectures, stays the marked beat although nothing glows.
+      That second rule needed the store: the panel un-marks its beat whenever
+      the global highlight empties, so a step onto the synthesis would have
+      un-marked the beat it landed on, Back / Next with it. It dispatches
+      `paperlessBeatMarked` instead (`store/highlight`'s new `markedUnlit`),
+      and the graph's Esc counts that as lit, so the first press clears the
+      beat rather than skipping on to closing the focused paper (Patrick asked
+      for that in testing). Any later `highlightSet` ends it. A lecture shown
+      outside its own view still only clicks. *(From the `todos.md` inbox,
+      2026-11-29.)*
 - [x] **Nova stands by the chat, not out in the margin** *(v9.8.1;
       Patrick, 2026-10-31)* — Nova was centred in the gutter right of the
       full-screen column, so on an ultrawide monitor he stood far off from
