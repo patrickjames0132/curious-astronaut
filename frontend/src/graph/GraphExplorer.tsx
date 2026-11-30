@@ -35,7 +35,7 @@ import { expandPaper, generateTldr } from '../api'
 import type { AnswerFigure, ExpandHop } from '../api'
 import type { ExpansionStatus } from '../detail/DetailPanel'
 import { useAppDispatch, useAppSelector } from '../store'
-import { highlightSet, selectHighlightSet } from '../store/highlight'
+import { highlightSet, selectHighlightSet, selectMarkedUnlit } from '../store/highlight'
 import {
   layoutSet,
   loadGraph,
@@ -122,6 +122,9 @@ export default function GraphExplorer({
   const savedFilters = useAppSelector((state) => state.workspace.viewFilters)
   const initialFilters = useRef(savedFilters)
   const highlightIds = useAppSelector(selectHighlightSet)
+  // A lecture beat with no papers marked in the panel (v9.12.0): unlit, but
+  // still something for Esc to clear.
+  const markedUnlit = useAppSelector(selectMarkedUnlit)
   // The teacher's scope — the reader's pick, or the one a message chose
   // (`send` makes it the selection). It sits ABOVE the filters (see
   // `scope/resolve.ts`), so a selected paper the filters would hide is drawn
@@ -768,7 +771,8 @@ export default function GraphExplorer({
   // a selection also lost the paper it had been picked around. Not while an
   // overlay owns the key: the lightbox and the tour both close on their own
   // Esc, and clearing the graph underneath them would be a surprise.
-  const anythingLit = selectedIds.size > 0 || highlightIds.size > 0 || findQuery !== ''
+  const anythingLit =
+    selectedIds.size > 0 || highlightIds.size > 0 || markedUnlit || findQuery !== ''
   useEscapeClear(
     useCallback(() => {
       if (lightbox || tourStage) return

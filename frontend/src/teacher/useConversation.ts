@@ -45,7 +45,12 @@ import type {
 import { inFlight } from '../assistant/inFlight'
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../store'
 import { paperTag } from '../store/chats'
-import { highlightSet, selectHighlightSet } from '../store/highlight'
+import {
+  highlightSet,
+  paperlessBeatMarked,
+  selectHighlightSet,
+  selectMarkedUnlit,
+} from '../store/highlight'
 import {
   answerFailed,
   backgroundDiscovery,
@@ -344,13 +349,17 @@ export function useConversation() {
   // clear-all, a graph reload, a session restore), un-mark here too. Without
   // this, the glow died but the panel kept a beat looking lit.
   const highlightIds = useAppSelector(selectHighlightSet)
+  // Except while a step has marked a beat with no papers (the synthesis that
+  // closes most lectures): nothing glows, but the beat stays marked, its
+  // Back / Next with it, until Esc or any other light ends it.
+  const markedUnlit = useAppSelector(selectMarkedUnlit)
   useEffect(() => {
-    if (highlightIds.size === 0) {
+    if (highlightIds.size === 0 && !markedUnlit) {
       setActiveChat(null)
       setActiveChatBeat(null)
       setActiveRef(null)
     }
-  }, [highlightIds])
+  }, [highlightIds, markedUnlit])
 
   /** Click a beat: light its papers, click again to clear. Addressed by turn
    *  AND beat, since a conversation may hold several lectures and an index
@@ -364,6 +373,21 @@ export function useConversation() {
       highlight(off ? [] : beat.node_ids)
     },
     [activeChatBeat, highlight],
+  )
+
+  /** Step to a beat with Back / Next (the Reader's guided read has the same):
+   *  it always lands lit, unlike a click, which toggles. A beat with no papers
+   *  lights nothing on the graph but stays the marked one, so the steps carry
+   *  on from it. */
+  const onChatBeatStep = useCallback(
+    (turn: number, index: number, beat: Beat) => {
+      setActiveChatBeat({ turn, beat: index })
+      setActiveChat(null)
+      setActiveRef(null)
+      if (beat.node_ids.length) highlight(beat.node_ids)
+      else dispatch(paperlessBeatMarked())
+    },
+    [dispatch, highlight],
   )
 
   /** Click an answer: re-light the papers it was grounded in. */
@@ -1187,6 +1211,7 @@ export function useConversation() {
     lectureInChat,
     activeChatBeat,
     onChatBeatClick,
+    onChatBeatStep,
     retryAnswer,
     quickAnswer,
     stopAsk,

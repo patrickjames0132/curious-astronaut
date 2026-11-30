@@ -14,7 +14,7 @@ import workspace, {
 } from '../../src/store/workspace'
 import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations from '../../src/store/explorations'
-import highlight from '../../src/store/highlight'
+import highlight, { highlightSet, selectMarkedUnlit } from '../../src/store/highlight'
 import library from '../../src/store/library'
 import { useConversation } from '../../src/teacher/useConversation'
 
@@ -523,5 +523,78 @@ describe('beside a paper, the dock’s chat (v9.0.0)', () => {
       store.getState().transcript.byKey[paper].pendingDiscoveries.nodes.map((node) => node.id),
     ).toEqual(['found'])
     expect(store.getState().transcript.byKey.initial.chat.at(-1)?.text).toBe('Done.')
+  })
+})
+
+describe('stepping a chat lecture with Back / Next', () => {
+  const paperless = {
+    heading: 'Synthesis',
+    text: 'It all ties together.',
+    node_ids: [],
+  } as api.Beat
+  const setUp = async () => {
+    vi.spyOn(api, 'fetchGraphStream').mockResolvedValue(graph)
+    vi.spyOn(api, 'streamLecture').mockImplementation(async (_body, options) => {
+      options.onBeat?.(beat)
+      options.onBeat?.(paperless)
+      options.onBeat?.(beat)
+    })
+    const store = configureStore({
+      reducer: { workspace, transcript, explorations, highlight, library },
+    })
+    await store.dispatch(loadGraph({ seed: 'seed' }))
+    store.dispatch(visibleNodesSet(['seed']))
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(Provider, { store }, children)
+    const { result } = renderHook(() => useConversation(), { wrapper })
+    await act(async () => {
+      await result.current.lectureInChat('lecture me on these', 'summary', false)
+    })
+    return { store, result }
+  }
+
+  it('lands every step lit, a paperless beat included, and carries on from it', async () => {
+    const { store, result } = await setUp()
+    act(() => result.current.onChatBeatClick(1, 0, beat))
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 0 })
+    expect(store.getState().highlight.ids).toEqual(['seed'])
+    // Onto the synthesis: nothing to light, but it stays the marked beat.
+    act(() => result.current.onChatBeatStep(1, 1, paperless))
+    expect(store.getState().highlight.ids).toEqual([])
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 1 })
+    act(() => result.current.onChatBeatStep(1, 2, beat))
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 2 })
+    expect(store.getState().highlight.ids).toEqual(['seed'])
+    // A step never toggles off, the way a second click on the same beat does.
+    act(() => result.current.onChatBeatStep(1, 2, beat))
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 2 })
+  })
+
+  it('still un-marks the beat when the highlight is cleared from elsewhere', async () => {
+    const { store, result } = await setUp()
+    act(() => result.current.onChatBeatStep(1, 1, paperless))
+    act(() => result.current.onChatBeatStep(1, 0, beat))
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 0 })
+    // The graph's Esc / clear-all.
+    act(() => result.current.onChatBeatClick(1, 0, beat))
+    expect(result.current.activeChatBeat).toBeNull()
+    act(() => result.current.onChatBeatStep(1, 0, beat))
+    act(() => {
+      store.dispatch(highlightSet([]))
+    })
+    expect(result.current.activeChatBeat).toBeNull()
+  })
+  it('a paperless beat counts as lit, and an emptied highlight puts it out', async () => {
+    const { store, result } = await setUp()
+    act(() => result.current.onChatBeatStep(1, 1, paperless))
+    expect(result.current.activeChatBeat).toEqual({ turn: 1, beat: 1 })
+    // What the graph's Esc reads to decide that this press is a clear.
+    expect(selectMarkedUnlit(store.getState())).toBe(true)
+    // The graph's Esc / clear-all, with nothing glowing.
+    act(() => {
+      store.dispatch(highlightSet([]))
+    })
+    expect(selectMarkedUnlit(store.getState())).toBe(false)
+    expect(result.current.activeChatBeat).toBeNull()
   })
 })

@@ -58,15 +58,16 @@ export default function BeatList({
    *  cite the same retrieved library). */
   sourceRefs?: Record<string, SourceRef>
   onBeatClick: (index: number, beat: Beat) => void
-  /** Step from the lit beat (v8.50.0, the Reader's guided read): Back / Next
-   *  show on it; without it, beats are only clicked. */
+  /** Step from the lit beat: Back / Next show on it. The Reader's guided read
+   *  has had it since v8.50.0, the Citation Graph's chat lectures since
+   *  v9.12.0; without it, beats are only clicked. */
   onStep?: (index: number, step: -1 | 1) => void
   /** Spotlight one paper from a clicked inline `[n]` marker in a beat. */
   onRefClick?: (nodeId: string) => void
   onEnlarge: (figure: AnswerFigure) => void
 }) {
-  // Stepping through a guided read (v8.50.0) keeps the lit beat, and its
-  // Back / Next, in view in the chat: Next could leave it below the fold.
+  // Stepping through a lecture keeps the lit beat, and its Back / Next, in
+  // view in the chat: Next could leave it below the fold.
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
     if (!onStep || activeBeat === null) return

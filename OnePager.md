@@ -1209,12 +1209,6 @@ than deleted so the plan doesn't get re-proposed.
       *more* confusing, so it was backed out unshipped. Rethink before another
       cut: three more fill colours on top of the relations didn't help, and the
       answer may lie elsewhere (the edge, a label, the panel only).
-- [ ] **Next / Previous buttons for Citation Graph lectures** — a lecture in
-      the Citation Graph should be stepped through with Next and Previous
-      buttons, the way the Reader steps through its lectures, rather than only by
-      scrolling and clicking beats. Reuse the Reader's controls and behavior
-      (the lit node following the current beat) so the two views work the same
-      way, and update the tour and hint lines to match. *(From the `todos.md` inbox, 2026-11-29.)*
 
 ### Enhancements & tech debt
 

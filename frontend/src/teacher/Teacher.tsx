@@ -255,6 +255,7 @@ export default function Teacher({
     activeChat,
     activeChatBeat,
     onChatBeatClick,
+    onChatBeatStep,
     onChatClick,
     onRefClick,
     onPaperSeed: seedPaper,
@@ -1548,6 +1549,15 @@ export default function Teacher({
         onBeatClick={
           message.beats?.length
             ? (beatIndex, beat) => onChatBeatClick(index, beatIndex, beat)
+            : undefined
+        }
+        // Back / Next on the lit beat, as the Reader's guided read has.
+        onBeatStep={
+          message.beats?.length
+            ? (beatIndex, step) => {
+                const target = message.beats?.[beatIndex + step]
+                if (target) onChatBeatStep(index, beatIndex + step, target)
+              }
             : undefined
         }
         // Only offered on a turn a *model* routed, and only while nothing
