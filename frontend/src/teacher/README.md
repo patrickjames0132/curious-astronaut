@@ -288,6 +288,18 @@ completes, so it shows none.
   `withPapers`, as the Knowledge Graph's assistant always has), so a bare
   `@words` there is just text in a message — and `Teacher` neither shows the
   filters docked nor sends them (`activeOptions`).
+  The picker also comes and goes with the library, in two beats. The first
+  upload opens the chip's slot, so its neighbours in the row or the bar
+  glide aside instead of jumping, and then the chip slowly rises and fades
+  in from nothing. Deleting the last source sinks and fades it out, then
+  closes the slot
+  (`.source-presence`, a one-column grid whose track grows from `0fr`, plus a
+  -6px margin that cancels the flex gap). The exit runs through
+  `ui/usePresence` and keeps drawing the last sources it had, so the badge
+  never flashes a "0". The entrance needs the picker to have seen the
+  library loaded and empty first, so the startup fetch and a remount between
+  landing and docked don't replay it. Pinned by
+  `test/teacher/SourcePicker.test.tsx`.
 
 The panel's title is **"Nova — your AI research assistant"** in every view since v9.0.0, the astronaut's
 name (Patrick); every place the UI said "the assistant" says Nova now. It was

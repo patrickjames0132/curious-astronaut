@@ -24,7 +24,8 @@
 import { useEffect, useState } from 'react'
 import type { AnimationEvent } from 'react'
 
-/** Longer than any exit in the app, so the fallback only ever catches misses. */
+/** Longer than any ordinary exit, so the fallback only ever catches misses.
+ *  A caller with a longer exit passes its own (SourcePicker's chip). */
 const FALLBACK_MS = 600
 
 /** What the caller renders from: whether to mount, and whether it's leaving. */
@@ -56,9 +57,11 @@ function exitsCannotPlay(): boolean {
  * Track an element's presence across its exit animation.
  *
  * @param open Whether the element should be showing.
+ * @param fallbackMs How long to wait for a missed `animationend` before
+ *   unmounting anyway; must outlast the caller's exit.
  * @returns The presence to render from.
  */
-export function usePresence(open: boolean): Presence {
+export function usePresence(open: boolean, fallbackMs: number = FALLBACK_MS): Presence {
   const [present, setPresent] = useState(open)
   const [closing, setClosing] = useState(false)
 
@@ -79,9 +82,9 @@ export function usePresence(open: boolean): Presence {
     const timer = window.setTimeout(() => {
       setPresent(false)
       setClosing(false)
-    }, FALLBACK_MS)
+    }, fallbackMs)
     return () => window.clearTimeout(timer)
-  }, [closing])
+  }, [closing, fallbackMs])
 
   const onAnimationEnd = (event: AnimationEvent) => {
     if (!closing || event.target !== event.currentTarget) return
