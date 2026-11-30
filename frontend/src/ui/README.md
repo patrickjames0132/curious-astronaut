@@ -170,7 +170,8 @@ clears `closing`, so the entrance replays.
 - **Only the element's own `animationend` counts** — the event bubbles, and a
   child's fade finishing first must not cut the parent's exit short.
 - **Nothing lingers as a ghost.** Where no exit can play — reduced motion, or
-  no animation engine at all (jsdom) — it unmounts at once; a 600ms fallback
+  no animation engine at all (jsdom) — it unmounts at once; a 600ms fallback (a caller with a longer exit passes its own, as
+  `teacher/SourcePicker` does)
   timeout catches any missed event. A `.closing` element sets
   `pointer-events: none`, and the click-away scrims render only while open,
   so the exit never swallows the reader's next click.
@@ -179,7 +180,8 @@ clears `closing`, so the entrance replays.
   list that was actually on screen while it fades.
 
 Users: the filters popover (`search/SearchControls`), the source-scope picker
-(`teacher/ScopePicker`), both rail menus (`shell/SessionRow`, the collapsed
+(`teacher/ScopePicker`), the 📚 chip itself as the library empties
+(`teacher/SourcePicker`), both rail menus (`shell/SessionRow`, the collapsed
 data-source menu in `shell/SideBar`), the `@` suggestions (`teacher/Teacher` →
 `mentions/MentionSuggestions`), the graph's find bar
 (`graph/controls/FindBar`), and — since v8.9.0 — the two docked panels: the

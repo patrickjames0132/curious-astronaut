@@ -22,7 +22,7 @@ import { loadLibrary, selectLibrary } from '../store/library'
 /**
  * Hold an assistant's library scope.
  *
- * @returns The library, the checked ids, the scope to send (undefined for
+ * @returns The library, whether it has loaded yet, the checked ids, the scope to send (undefined for
  *   "everything", else the checked ids, empty for none), and the picker's
  *   handlers.
  */
@@ -40,6 +40,7 @@ export function useSourceScope() {
   const all = items.length === 0 || checkedIds.length === items.length
   return {
     items,
+    loaded,
     checkedIds,
     scope: all ? undefined : checkedIds,
     toggle: (id: string) =>

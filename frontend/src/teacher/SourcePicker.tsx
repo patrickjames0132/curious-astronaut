@@ -9,12 +9,33 @@
  * Renders nothing without a library, but shows at one source: "use it or
  * don't" is a choice too.
  *
+ * It animates in and out with the library, in two beats. Uploading the first
+ * source first opens the chip's slot, so its neighbours glide aside rather
+ * than jump, and then the chip slowly rises and fades into it from nothing.
+ * Deleting the last one sinks and fades it out, then closes the slot. The slot is the `Fold` trick turned on its side: a one-column grid whose
+ * track grows from `0fr` (`.source-presence` in teacher.css). The exit runs
+ * through `ui/usePresence`, and during it the chip keeps showing the sources
+ * it last had, so its badge doesn't flash a "0" on the way out. The entrance
+ * plays only for a library that this picker saw loaded *and empty* first. A
+ * library that arrives with the page, or a picker remounted between the
+ * landing row and the docked bar, just appears.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { useEffect, useRef, useState } from 'react'
 import ScopePicker from './ScopePicker'
 import type { useSourceScope } from './useSourceScope'
+import { usePresence } from '../ui/usePresence'
+
+/** Longer than the entrance (the chip's 600ms fade, 280ms in), so it only
+ *  catches misses. */
+const ENTRANCE_FALLBACK_MS = 1200
+
+/** Longer than the exit (slot closing 300ms in, for 340ms), which outlasts
+ *  `usePresence`'s default 600ms. */
+const EXIT_FALLBACK_MS = 1000
 
 /**
  * Render the picker.
@@ -24,7 +45,7 @@ import type { useSourceScope } from './useSourceScope'
  * @param props.open Whether its popover is open.
  * @param props.onOpenChange Open or close it.
  * @param props.dataTour The tour's anchor, on the Citation Graph's alone.
- * @returns The picker, or nothing with no library.
+ * @returns The picker, or nothing with no library (once its exit has played).
  */
 export default function SourcePicker({
   scope,
@@ -37,27 +58,65 @@ export default function SourcePicker({
   onOpenChange: (open: boolean) => void
   dataTour?: string
 }) {
-  if (!scope.items.length) return null
+  const hasSources = scope.items.length > 0
+  const presence = usePresence(hasSources, EXIT_FALLBACK_MS)
+  // Armed when this picker has seen the library loaded and empty, so the
+  // next first source is an arrival worth animating. `opening` carries that
+  // arrival until the entrance ends.
+  const [armed, setArmed] = useState(false)
+  const [opening, setOpening] = useState(false)
+  if (!hasSources && scope.loaded && !armed) setArmed(true)
+  if (hasSources && armed) {
+    setArmed(false)
+    setOpening(true)
+  }
+  // The same guard `usePresence` keeps for exits: an entrance whose
+  // `animationend` never comes (reduced motion, jsdom) still ends, so the
+  // chip is never left clipped mid-slide.
+  useEffect(() => {
+    if (!opening) return
+    const timer = window.setTimeout(() => setOpening(false), ENTRANCE_FALLBACK_MS)
+    return () => window.clearTimeout(timer)
+  }, [opening])
+  // The last non-empty library, for the exit to keep drawing.
+  const lastShown = useRef({ items: scope.items, checkedIds: scope.checkedIds })
+  if (hasSources) lastShown.current = { items: scope.items, checkedIds: scope.checkedIds }
+  if (!presence.present) return null
+  const shown = presence.closing ? lastShown.current : scope
+  const motion = presence.closing ? ' closing' : opening ? ' opening' : ''
   return (
-    <ScopePicker
-      items={scope.items}
-      checkedIds={scope.checkedIds}
-      dataTour={dataTour}
-      open={open}
-      onOpenChange={onOpenChange}
-      onToggle={scope.toggle}
-      onSelectAll={scope.selectAll}
-      onDeselectAll={scope.deselectAll}
-      labels={{
-        icon: '📚',
-        name: 'Library filters',
-        unit: 'source',
-        heading: 'Search in',
-        allHint: 'All sources are searched.',
-        someHint: 'Only the checked sources are searched.',
-        noneHint: "No sources selected — Nova won't search your library.",
-        buttonTitle: 'choose which of your uploaded books, PDFs and pages Nova may search',
+    <div
+      className={`source-presence${motion}`}
+      // Rise, fade and slot all bubble here; act only on the last of each
+      // motion (teacher.css): the chip's fade ends the entrance, the slot
+      // closing ends the exit, and only the latter is the wrapper's own.
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'source-fade') setOpening(false)
+        if (event.animationName === 'source-slot-close') presence.onAnimationEnd(event)
       }}
-    />
+    >
+      <div className="source-presence-inner">
+        <ScopePicker
+          items={shown.items}
+          checkedIds={shown.checkedIds}
+          dataTour={dataTour}
+          open={open && !presence.closing}
+          onOpenChange={onOpenChange}
+          onToggle={scope.toggle}
+          onSelectAll={scope.selectAll}
+          onDeselectAll={scope.deselectAll}
+          labels={{
+            icon: '📚',
+            name: 'Library filters',
+            unit: 'source',
+            heading: 'Search in',
+            allHint: 'All sources are searched.',
+            someHint: 'Only the checked sources are searched.',
+            noneHint: "No sources selected — Nova won't search your library.",
+            buttonTitle: 'choose which of your uploaded books, PDFs and pages Nova may search',
+          }}
+        />
+      </div>
+    </div>
   )
 }

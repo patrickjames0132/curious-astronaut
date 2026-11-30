@@ -5697,6 +5697,28 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The 📚 Library filters chip animates in with the first source and out
+      with the last** *(v9.13.0; Patrick, 2026-11-29)* — the chip used to pop
+      into Nova's tool row (or the docked bar) on the first upload and vanish
+      when the last source was deleted, so Paper filters jumped sideways each
+      time. Now it arrives in two beats. First its slot slides open from
+      nothing, so its neighbours glide aside: `Fold`'s grid-track trick turned
+      on its side, plus a -6px margin that cancels the row's flex gap. Then
+      the chip slowly rises 8px and fades up, 600ms on ease-in-out. Leaving
+      plays the same motion backwards, a little quicker: the chip sinks and
+      fades, then the slot eases shut. The design went through three of
+      Patrick's passes. Slot-and-fade together felt unsmooth, so the chip
+      became a separate, slower rise after the slot. Then the exit read as
+      jagged next to the entrance, because it ran 160ms on the app's usual
+      `--ease-fade`, which accelerates too hard for this. So the exit became a
+      mirror of the entrance. The exit runs through `ui/usePresence`, which
+      gained an optional per-caller fallback because this exit (about 640ms)
+      outlasts the hook's default 600ms. During the exit the chip keeps
+      drawing its last sources, so the badge never flashes "0". The entrance
+      plays only after the picker has seen the library loaded *and empty*,
+      so the startup fetch and a remount between landing and docked never
+      replay it (`useSourceScope` now exposes `loaded`). Reduced motion skips
+      both. Pinned by `test/teacher/SourcePicker.test.tsx`.
 - [x] **A paper's tool cards show when their tool is busy in the
       background** *(v9.11.0; Patrick, 2026-11-06–17)* — leave a tool
       mid-load and go back up to the card home, and nothing there said it was
