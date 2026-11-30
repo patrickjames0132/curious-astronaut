@@ -1209,11 +1209,6 @@ than deleted so the plan doesn't get re-proposed.
       *more* confusing, so it was backed out unshipped. Rethink before another
       cut: three more fill colours on top of the relations didn't help, and the
       answer may lie elsewhere (the edge, a label, the panel only).
-- [ ] **Confirm before the Clear chat button wipes a conversation** — clearing
-      a chat throws away the whole thread with one click and no way back. Ask
-      first, the way deleting a chat already does (`DockChatPicker`'s 🗑
-      expands into "Delete this chat?" before it acts), so there's one
-      confirm pattern rather than a modal. *(From the `todos.md` inbox, 2026-11-29.)*
 - [ ] **Next / Previous buttons for Citation Graph lectures** — a lecture in
       the Citation Graph should be stepped through with Next and Previous
       buttons, the way the Reader steps through its lectures, rather than only by
