@@ -220,6 +220,13 @@ next launch. SQLite remains the durable store.
 
 ## Other shared state and selectors
 
+`layout.ts` is a leaf module: the `GraphLayout` type and `DEFAULT_LAYOUT`
+(**Force**, which was Timeline from v2.4.1 until this ticket). That default is
+the layout a fresh load, Home, a new chat or thread, and a pre-`layout` saved
+session all fall back to. It stays a separate file because `workspace.ts`,
+`explorations.ts` and `threadPersistence.ts` import one another, and a
+constant in any one of them would sit inside that cycle.
+
 `library.ts` loads uploaded sources once and refreshes after source operations.
 `highlight.ts` contains serializable paper ids and clears on navigation;
 since v8.45.0 it also holds the Reader's lit passages (`passages`: the

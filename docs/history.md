@@ -243,6 +243,17 @@
 
 ### Graph explorer & timeline
 
+- [x] **Default to Force, not Timeline** *(v9.11.2)* — reverses v2.4.1's
+      "Default to Timeline". The Citation Graph now opens in Force on a fresh
+      page load, after going Home, in a new chat or thread, and for a saved
+      session from before the `layout` field. A session that saved a layout,
+      Force or Timeline, still restores it. The fallback had been the literal
+      `'timeline'`, written out in ten places across `workspace.ts`,
+      `explorations.ts` and `threadPersistence.ts`. All ten now read one
+      constant, `DEFAULT_LAYOUT`, in a new leaf module `store/layout.ts` (a
+      separate file because those three import one another). The next change
+      of mind is a one-line edit. `test/store/workspace.test.ts` pins the
+      initial layout and the reset on Home.
 - [x] **Surveys as a first-class node kind** *(v8.35.0)* — a review/survey paper is a
       different animal from a primary result: it's the field's own overlook of
       a period, and right now it's an anonymous dot like everything else.
