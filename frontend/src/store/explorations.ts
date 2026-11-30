@@ -18,6 +18,7 @@ import {
   type KnowledgeMap,
 } from '../knowledge/model'
 import type { WorkspaceState } from './workspace'
+import { DEFAULT_LAYOUT } from './layout'
 
 /**
  * Which surface a paper thread shows: its card home, or one of the tools the
@@ -144,7 +145,7 @@ export function newExploration(id = nanoid()): ExplorationRecord {
         id: threadId,
         title: NEW_CHAT_TITLE,
         identity: null,
-        data: { chat: [], layout: 'timeline' },
+        data: { chat: [], layout: DEFAULT_LAYOUT },
       },
     ],
   }
@@ -262,7 +263,7 @@ const slice = createSlice({
           id: action.payload,
           title: uniqueTitle(record.threads, NEW_CHAT_TITLE),
           identity: null,
-          data: { chat: [], layout: 'timeline' },
+          data: { chat: [], layout: DEFAULT_LAYOUT },
         })
         record.revision++
       },

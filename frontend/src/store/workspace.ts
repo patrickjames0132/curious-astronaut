@@ -58,6 +58,8 @@ import {
 import { resolveScope } from '../scope/resolve'
 import type { ResolvedScope } from '../scope/resolve'
 import type { ExplorationsState, ThreadRecord } from './explorations'
+import { DEFAULT_LAYOUT } from './layout'
+import type { GraphLayout } from './layout'
 import type { Conversation, TranscriptState } from './transcript'
 
 export interface WorkspaceState {
@@ -110,7 +112,7 @@ export interface WorkspaceState {
    * means "no pick". Saved with the thread, like the filters.
    */
   selectedNodeIds: string[]
-  layout: 'force' | 'timeline'
+  layout: GraphLayout
   /**
    * The academic-data backend graphs are built from — the header dropdown's
    * choice. An app-wide setting (persists across Home, unlike the graph
@@ -165,7 +167,7 @@ const initialState: WorkspaceState = {
   discoveredEdges: [],
   visibleNodeIds: [],
   selectedNodeIds: [],
-  layout: 'timeline',
+  layout: DEFAULT_LAYOUT,
   provider: 's2',
   epoch: 0,
   loading: false,
@@ -272,7 +274,7 @@ export const loadGraph = createAsyncThunk<
           tool: 'graph',
           data: {
             chat: [],
-            layout: 'timeline',
+            layout: DEFAULT_LAYOUT,
             provider: backend,
             graph_ref: { seed: graph.seed, seed_ref: seed, n_nodes: graph.nodes.length },
           },
@@ -363,7 +365,7 @@ export const openPaper = createAsyncThunk<
     paper,
     data: {
       chat: [],
-      layout: 'timeline',
+      layout: DEFAULT_LAYOUT,
       provider: backend,
       graph_ref: {
         seed: { id: paper.id, arxiv_id: paper.arxiv_id, title: paper.title },
@@ -940,7 +942,7 @@ export const restoreSession = createAsyncThunk('workspace/restoreSession', async
     // relation would otherwise belong to no chip either.
     discoveredNodes: foldRetiredNodeRels(data.discovered_nodes ?? []),
     discoveredEdges: foldRetiredEdgeTypes(data.discovered_edges ?? []),
-    layout: data.layout ?? ('timeline' as const),
+    layout: data.layout ?? DEFAULT_LAYOUT,
     // Pre-v5.0.0 saves have no provider; the app was S2-backed then, so default there.
     provider: data.provider ?? ('s2' as const),
     // (Old saves may carry a hist_trace field from the retired lecture
@@ -1114,7 +1116,7 @@ function workspaceForThread(thread: ThreadRecord, epoch: number): WorkspaceState
     discoveredEdges: data.discovered_edges ?? [],
     provider: data.provider ?? 's2',
     graphProvider: data.provider ?? 's2',
-    layout: data.layout ?? 'timeline',
+    layout: data.layout ?? DEFAULT_LAYOUT,
     viewFilters: data.viewFilters,
     selectedNodeIds: data.selectedNodeIds ?? [],
   }
@@ -1184,7 +1186,7 @@ const workspaceSlice = createSlice({
      * @param state  The slice state (mutated via immer).
      * @param action Carries the layout mode.
      */
-    layoutSet(state, action: PayloadAction<'force' | 'timeline'>) {
+    layoutSet(state, action: PayloadAction<GraphLayout>) {
       state.layout = action.payload
     },
     /**
@@ -1308,7 +1310,7 @@ const workspaceSlice = createSlice({
       state.discoveredEdges = []
       state.visibleNodeIds = []
       state.selectedNodeIds = []
-      state.layout = 'timeline'
+      state.layout = DEFAULT_LAYOUT
       state.error = null
       state.epoch += 1
     },

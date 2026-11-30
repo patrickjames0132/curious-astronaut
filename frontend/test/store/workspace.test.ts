@@ -23,6 +23,7 @@ import reducer, {
   nodeSelectionCleared,
   nodeSelectionSet,
   graphFocusRequested,
+  layoutSet,
   nodeSelectionToggled,
   providerSet,
   selectScope,
@@ -233,6 +234,18 @@ describe('provider selection', () => {
       meta: { arg: { seed: 'a' } },
     })
     expect(state.provider).toBe('openalex')
+  })
+})
+
+describe('layout default', () => {
+  it('opens on Force', () => {
+    expect(initial().layout).toBe('force')
+  })
+
+  it('goes back to Force on Home, whatever the last graph used', () => {
+    let state = reducer(initial(), layoutSet('timeline'))
+    state = reducer(state, workspaceCleared({ conversationKey: 'home' }))
+    expect(state.layout).toBe('force')
   })
 })
 

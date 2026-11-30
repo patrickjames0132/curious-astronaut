@@ -7,6 +7,7 @@ import { nanoid } from '@reduxjs/toolkit'
 import type { SavedSession, SaveSessionBody, SessionData, ChatMsg } from '../api'
 import { paperTag } from './chats'
 import type { ExplorationRecord, ExplorationsState, ThreadRecord } from './explorations'
+import { DEFAULT_LAYOUT } from './layout'
 import type { TranscriptState } from './transcript'
 import { buildSaveBody, restoredLectureTurn, withGraphRefs } from './workspace'
 import type { WorkspaceState } from './workspace'
@@ -35,7 +36,7 @@ export function migrateExploration(saved: SavedSession): ExplorationRecord {
       id: nanoid(),
       title: 'General',
       identity: null,
-      data: { chat: [], layout: 'timeline', provider },
+      data: { chat: [], layout: DEFAULT_LAYOUT, provider },
     },
   ]
   const general = threads[0]
@@ -156,7 +157,7 @@ export function explorationBody(
   return {
     id: record.id,
     name: record.title,
-    layout: 'timeline',
+    layout: DEFAULT_LAYOUT,
     chat: [],
     exploration: {
       version: 1,
