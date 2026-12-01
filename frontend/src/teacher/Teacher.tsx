@@ -52,7 +52,7 @@ import { openChat, openTag, selectScope } from '../store/workspace'
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AnimationEvent, CSSProperties, FormEvent, KeyboardEvent } from 'react'
+import type { AnimationEvent, CSSProperties, FormEvent, KeyboardEvent, PointerEvent } from 'react'
 import {
   DEFAULT_SEARCH_OPTIONS,
   type AnswerFigure,
@@ -69,6 +69,8 @@ import { askAt } from '../assistant/askAt'
 import { stopChat } from '../assistant/inFlight'
 import { askOnArrival, takeArrival } from '../assistant/pendingAsk'
 import { keepChatInView } from '../assistant/keepChatInView'
+import { launcherBox, sendLauncherHome, sendLauncherTo } from '../assistant/launcherBox'
+import { besideLauncher, clampSpot, launcherInWindow, spotStyle, type FloatSpot } from './floatSpot'
 import { useAppDispatch, useAppSelector } from '../store'
 import {
   failedTurnDropped,
@@ -169,24 +171,52 @@ function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean
 }
 
 /**
- * The dock-flip glyph: a window with its panel along the edge it would move
- * to, so the button shows where the assistant goes.
+ * The dock glyph: a window with its panel where the button would put it,
+ * along an edge or floating clear of them (v9.13.0), so the button shows
+ * where the assistant goes.
  *
  * @param props Component props.
- * @param props.to The edge it moves the panel to.
+ * @param props.to Where it moves the panel to.
  * @returns The inline glyph.
  */
-function DockGlyph({ to }: { to: AssistantDock }) {
+function DockGlyph({ to }: { to: AssistantDock | 'float' }) {
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
       <rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" />
       {to === 'bottom' ? (
         <rect x="2.5" y="9" width="11" height="4" fill="currentColor" opacity="0.6" />
+      ) : to === 'float' ? (
+        <rect x="7.5" y="5" width="4.5" height="6" rx="1" fill="currentColor" opacity="0.6" />
       ) : (
         <rect x="9.5" y="3" width="4" height="10" fill="currentColor" opacity="0.6" />
       )}
     </svg>
   )
+}
+
+/**
+ * How the floating window (v9.13.0) is drawn when it is still inside the
+ * astronaut: shrunk to his width and centred on him. The pop-out keyframes
+ * (`float-in` / `float-out`, teacher.css) read these.
+ *
+ * @param panel The floating panel.
+ * @param from The astronaut's box on screen, or null when he's never been seen.
+ */
+function aimAtLauncher(panel: HTMLElement, from: ReturnType<typeof launcherBox>) {
+  const body = panel.offsetParent
+  if (!from || !body || !panel.offsetWidth) {
+    // Nowhere to come from: the plain pop the stylesheet defaults to.
+    for (const name of ['--float-dx', '--float-dy', '--float-scale'])
+      panel.style.removeProperty(name)
+    return
+  }
+  // Offsets, not the panel's own box: that is mid-animation, transformed.
+  const bounds = body.getBoundingClientRect()
+  const centreX = bounds.left + panel.offsetLeft + panel.offsetWidth / 2
+  const centreY = bounds.top + panel.offsetTop + panel.offsetHeight / 2
+  panel.style.setProperty('--float-dx', `${from.left + from.width / 2 - centreX}px`)
+  panel.style.setProperty('--float-dy', `${from.top + from.height / 2 - centreY}px`)
+  panel.style.setProperty('--float-scale', `${from.width / panel.offsetWidth}`)
 }
 
 /**
@@ -200,6 +230,8 @@ export default function Teacher({
   onClose,
   dock = 'right',
   onDockChange,
+  floating = false,
+  onFloatChange,
   quote = null,
   onQuoteClear,
 }: {
@@ -220,6 +252,11 @@ export default function Teacher({
   dock?: AssistantDock
   /** Move it to the other edge (the header's dock button). */
   onDockChange?: (dock: AssistantDock) => void
+  /** A window over the view instead (v9.13.0), popping out of the
+   *  astronaut; `dock` is the edge it goes back to. */
+  floating?: boolean
+  /** Pop it out, or dock it again (the header's other button). */
+  onFloatChange?: (floating: boolean) => void
   /** A passage a highlight's Chat attached to the bar (the course's or the
    *  Reader's), with a `seq` that changes each time one is attached. */
   quote?: (PassageQuote & { seq: number }) | null
@@ -417,7 +454,9 @@ export default function Teacher({
     max: 900,
     maxFraction: 0.7,
   })
-  const { width: size, onHandlePointerDown, dragging } = dock === 'bottom' ? underSize : besideSize
+  // Floating, its width is the one it has beside the view.
+  const alongBottom = dock === 'bottom' && !floating
+  const { width: size, onHandlePointerDown, dragging } = alongBottom ? underSize : besideSize
   // Closing and reopening slide the docked panel (panel-out / panel-in,
   // index.css). It must stay mounted — that is what keeps the conversation —
   // so `display: none` (.collapsed) only lands once the slide-out has
@@ -435,7 +474,9 @@ export default function Teacher({
     if (
       reopening &&
       event.target === event.currentTarget &&
-      (event.animationName === 'panel-in' || event.animationName === 'panel-in-bottom')
+      (event.animationName === 'panel-in' ||
+        event.animationName === 'panel-in-bottom' ||
+        event.animationName === 'float-in')
     )
       setReopening(false)
   }
@@ -451,6 +492,85 @@ export default function Teacher({
   const moveDock = (next: AssistantDock) => {
     dockedFrom.current = sectionRef.current?.getBoundingClientRect() ?? null
     onDockChange?.(next)
+  }
+  // Popping out and docking again morph the same way (v9.13.0).
+  const moveFloat = (next: boolean) => {
+    dockedFrom.current = sectionRef.current?.getBoundingClientRect() ?? null
+    onFloatChange?.(next)
+  }
+  // **Floating, it opens beside the astronaut** (v9.13.0, Patrick): each time
+  // it opens or pops out, it takes his place (`floatSpot`), and a drag by its
+  // title row moves it from there until it closes. Placed before the morph
+  // and the pop-out below measure it, so both see where it lands: written
+  // straight onto the element for them, and into state for React to keep.
+  const [floatSpot, setFloatSpot] = useState<FloatSpot | null>(null)
+  // Whether it was dragged since it opened: then closing sends the
+  // astronaut to where it was left (`closeNova`).
+  const movedWindow = useRef(false)
+  const wasFloating = useRef(floating)
+  const wasReopening = useRef(reopening)
+  useLayoutEffect(() => {
+    const rose = (floating && !wasFloating.current) || (reopening && !wasReopening.current)
+    wasFloating.current = floating
+    wasReopening.current = reopening
+    const panelBox = sectionRef.current
+    const body = panelBox?.offsetParent
+    // Only a floating window has a spot: reopened docked, the edge places it,
+    // and a stray top/right would pull it off that edge.
+    if (!rose || !floating || !panelBox || !body || landing || collapsed) return
+    const nova = launcherBox()
+    const bounds = body.getBoundingClientRect()
+    const spot = nova
+      ? besideLauncher(
+          { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+          { width: panelBox.offsetWidth, height: panelBox.offsetHeight },
+          nova,
+        )
+      : null
+    panelBox.style.removeProperty('top')
+    panelBox.style.removeProperty('right')
+    Object.assign(panelBox.style, spotStyle(spot))
+    setFloatSpot(spot)
+    movedWindow.current = false
+  }, [floating, reopening, landing, collapsed])
+  // Dragged by its title row, not its buttons; the press keeps the text from
+  // selecting (what sank dragging the docked panel's title, Patrick).
+  const windowDrag = useRef<{ startX: number; startY: number; from: FloatSpot } | null>(null)
+  const onWindowPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const panelBox = sectionRef.current
+    const body = panelBox?.offsetParent
+    if (!floating || event.button !== 0 || !panelBox || !body) return
+    if (event.target instanceof Element && event.target.closest('button, a, input, select')) return
+    event.preventDefault()
+    windowDrag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      from: {
+        top: panelBox.offsetTop,
+        right: body.clientWidth - panelBox.offsetLeft - panelBox.offsetWidth,
+      },
+    }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+  const onWindowPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const pressed = windowDrag.current
+    const panelBox = sectionRef.current
+    const body = panelBox?.offsetParent
+    if (!pressed || !panelBox || !body) return
+    movedWindow.current = true
+    setFloatSpot(
+      clampSpot(
+        {
+          top: pressed.from.top + event.clientY - pressed.startY,
+          right: pressed.from.right - (event.clientX - pressed.startX),
+        },
+        { width: body.clientWidth, height: body.clientHeight },
+        { width: panelBox.offsetWidth, height: panelBox.offsetHeight },
+      ),
+    )
+  }
+  const onWindowPointerUp = () => {
+    windowDrag.current = null
   }
   useLayoutEffect(() => {
     const panelBox = sectionRef.current
@@ -476,7 +596,43 @@ export default function Teacher({
         duration: DOCK_MORPH_MS,
         easing,
       })
-  }, [dock])
+  }, [dock, floating])
+  // **Floating, it pops out of the astronaut and shrinks back into him**
+  // (v9.13.0, Patrick): opened, the window grows from wherever he stood;
+  // closed, it shrinks into where he reappears. Before the frame paints, the
+  // keyframes are told where he is (`aimAtLauncher`).
+  useLayoutEffect(() => {
+    const panelBox = sectionRef.current
+    if (panelBox && floating && !landing && (reopening || panel.closing))
+      aimAtLauncher(panelBox, launcherBox())
+  }, [floating, landing, reopening, panel.closing])
+  // Closed from a dock, the astronaut comes back in his corner (v9.13.0,
+  // Patrick): a docked chat sits nowhere near where he was dragged, so he
+  // goes home. Closed floating, he reappears where he was, which the window
+  // shrinks back into.
+  // Closed after a drag, he lands where the window was left instead (Patrick),
+  // so the next open puts it back there.
+  const closeNova = () => {
+    const panelBox = sectionRef.current
+    const body = panelBox?.offsetParent
+    if (!floating) sendLauncherHome()
+    else if (movedWindow.current && panelBox && body) {
+      const bounds = body.getBoundingClientRect()
+      sendLauncherTo(
+        launcherInWindow(
+          { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+          {
+            left: bounds.left + panelBox.offsetLeft,
+            top: bounds.top + panelBox.offsetTop,
+            width: panelBox.offsetWidth,
+            height: panelBox.offsetHeight,
+          },
+          launcherBox()?.width ?? 96,
+        ),
+      )
+    }
+    onClose?.()
+  }
   // Over a narrow window the docked panel covers the view (v9.0.0,
   // teacher.css), so Esc from inside it puts it away again, back to the view.
   const onPanelKeyDown = (event: KeyboardEvent) => {
@@ -487,7 +643,7 @@ export default function Teacher({
       !event.defaultPrevented &&
       window.matchMedia?.(NARROW_QUERY).matches
     )
-      onClose()
+      closeNova()
   }
   // A scout run shares the bar's busy state with the researcher: one bar, one
   // spinner, and neither can be fired while the other is running.
@@ -1583,7 +1739,7 @@ export default function Teacher({
   // keyframes read it (`--panel-width` / `--panel-height`, index.css).
   const dockStyle = landing
     ? undefined
-    : dock === 'bottom'
+    : alongBottom
       ? ({ height: size, '--panel-height': `${size}px` } as CSSProperties)
       : ({ width: size, '--panel-width': `${size}px` } as CSSProperties)
   // One name in every view (v9.0.0, Patrick): the astronaut, Nova.
@@ -1591,19 +1747,19 @@ export default function Teacher({
   return (
     <section
       ref={sectionRef}
-      className={`teacher${landing ? ' landing' : ` dock-${dock}`}${view ? ` ${view.copy.className}` : ''}${landing && chat.length === 0 ? ' empty' : ''}${drafted ? ' drafted' : ''}${collapsed && !panel.present ? ' collapsed' : ''}${panel.closing ? ' closing' : ''}${reopening ? ' reopening' : ''}`}
+      className={`teacher${landing ? ' landing' : ` dock-${floating ? 'float' : dock}`}${view ? ` ${view.copy.className}` : ''}${landing && chat.length === 0 ? ' empty' : ''}${drafted ? ' drafted' : ''}${collapsed && !panel.present ? ' collapsed' : ''}${panel.closing ? ' closing' : ''}${reopening ? ' reopening' : ''}`}
       data-tour="assistant-panel"
-      style={dockStyle}
+      style={floating && !landing ? { ...dockStyle, ...spotStyle(floatSpot) } : dockStyle}
       onAnimationEnd={onDockAnimationEnd}
       onKeyDown={onPanelKeyDown}
     >
       {/* Nothing to resize against on the landing surface — it owns the body. */}
       {!landing && (
         <div
-          className={`panel-resize-handle${dock === 'bottom' ? ' horizontal' : ''}${dragging ? ' dragging' : ''}`}
+          className={`panel-resize-handle${alongBottom ? ' horizontal' : ''}${dragging ? ' dragging' : ''}`}
           onPointerDown={onHandlePointerDown}
           role="separator"
-          aria-orientation={dock === 'bottom' ? 'horizontal' : 'vertical'}
+          aria-orientation={alongBottom ? 'horizontal' : 'vertical'}
           aria-label="Resize panel"
         />
       )}
@@ -1617,10 +1773,17 @@ export default function Teacher({
         {/* The landing surface has no panel title and nothing to close — the
             row would be an empty strip of chrome. */}
         {!landing && (
-          <div className="teacher-head-top">
+          <div
+            className="teacher-head-top"
+            onPointerDown={onWindowPointerDown}
+            onPointerMove={onWindowPointerMove}
+            onPointerUp={onWindowPointerUp}
+            onPointerCancel={onWindowPointerUp}
+            title={floating ? 'Drag to move Nova' : undefined}
+          >
             <span className="teacher-title">{title}</span>
             <div className="teacher-head-right">
-              {onDockChange && (
+              {onDockChange && !floating && (
                 <button
                   type="button"
                   className="link-btn dock-flip"
@@ -1633,11 +1796,35 @@ export default function Teacher({
                   <DockGlyph to={dock === 'right' ? 'bottom' : 'right'} />
                 </button>
               )}
+              {/* Pop out over the view, or back to the edge it left (v9.13.0). */}
+              {onFloatChange && (
+                <button
+                  type="button"
+                  className="link-btn dock-flip"
+                  onClick={() => moveFloat(!floating)}
+                  title={
+                    floating
+                      ? dock === 'right'
+                        ? 'Dock Nova on the right'
+                        : 'Dock Nova along the bottom'
+                      : 'Pop Nova out over the view'
+                  }
+                  aria-label={
+                    floating
+                      ? dock === 'right'
+                        ? 'Dock Nova on the right'
+                        : 'Dock Nova along the bottom'
+                      : 'Pop Nova out over the view'
+                  }
+                >
+                  <DockGlyph to={floating ? dock : 'float'} />
+                </button>
+              )}
               {onClose && (
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={onClose}
+                  onClick={closeNova}
                   aria-label="Close Nova"
                 >
                   ✕

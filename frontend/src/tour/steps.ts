@@ -697,7 +697,11 @@ export const GRAPH_TOUR: TourStep[] = [
       'Drag the astronaut anywhere over the view and it stays there; the ↺ beside it on hover ' +
       'puts it back in the corner. ' +
       'Nova docks on the right or ' +
-      'along the bottom: the button by its ✕ moves it. It ' +
+      'along the bottom: the button by its ✕ moves it. The one beside that pops Nova out ' +
+      'as a window over the view, opening where the astronaut stands and shrinking back into ' +
+      'him when closed; drag the window by its title and he follows it there, and the same ' +
+      'button docks it again. ' +
+      'Closing Nova from a dock puts the astronaut back in the corner. It ' +
       'talks in the chat you were last in, so a conversation can follow you across papers; ' +
       'the chat’s name under the title is a menu to switch to another, or start one, and ' +
       'the 🗑 beside it deletes it (click twice: it asks first).',

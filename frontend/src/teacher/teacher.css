@@ -63,6 +63,66 @@
 .teacher.dock-bottom.reopening {
   animation-name: panel-in-bottom;
 }
+/* Floating over the view (v9.13.0, Patrick): a window in the body's
+   top-right corner, out of the layout, so the view keeps its whole width. It
+   keeps the width it has beside the view (and the same left-edge handle) and
+   takes the height the body allows. Opening, it grows out of the astronaut;
+   closing, it shrinks back into him: `float-in` / `float-out` below start
+   from his centre and width, which Teacher.tsx writes into `--float-dx`,
+   `--float-dy` and `--float-scale` before the first frame. Without them
+   (he has never been on screen) it is the app's plain pop.
+   It opens in his place and moves by its title row (`floatSpot.ts`): the
+   inline top/right override the corner below, clamped against
+   `--float-height` and `--panel-width` so a shrinking view keeps it. */
+.teacher.dock-float:not(.landing) {
+  --float-height: min(640px, calc(100% - 24px));
+  --float-dx: 0px;
+  --float-dy: 0px;
+  --float-scale: 0.96;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+  max-width: calc(100% - 24px);
+  height: var(--float-height);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  /* Not clipped: its popovers (the model picker, the library and mention
+     menus) open past its edges, and the rounding needs no clip, since nothing
+     inside paints into the corners. */
+  box-shadow: 0 12px 36px var(--shadow);
+}
+/* Its title row is where it is picked up. */
+.teacher.dock-float:not(.landing) .teacher-head-top {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.teacher.dock-float:not(.landing) .teacher-head-top:active {
+  cursor: grabbing;
+}
+/* The edge handle sits just inside the rounded edge. */
+.teacher.dock-float:not(.landing) > .panel-resize-handle {
+  left: 0;
+}
+.teacher.dock-float.reopening {
+  animation-name: float-in;
+}
+.teacher.dock-float.closing {
+  animation-name: float-out;
+}
+@keyframes float-in {
+  from {
+    transform: translate(var(--float-dx), var(--float-dy)) scale(var(--float-scale));
+    opacity: 0;
+  }
+}
+@keyframes float-out {
+  to {
+    transform: translate(var(--float-dx), var(--float-dy)) scale(var(--float-scale));
+    opacity: 0;
+  }
+}
 .dock-flip {
   display: grid;
   place-items: center;

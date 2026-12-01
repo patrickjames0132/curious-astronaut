@@ -42,6 +42,8 @@ assistant/
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:
                         turn in, bob while hovered, turn back (v9.9.0)
+  launcherBox.ts        — where he is on screen, for the floating chat to pop
+                        out of and shrink back into (v9.13.0)
 ```
 
 The views' own layers are thin:
@@ -164,6 +166,50 @@ reads and which tools it gets.
   graph, the course and the paper are wider than they are tall, so a bottom
   dock costs them less. Below 900px it covers the view instead of
   squeezing it, and Esc from inside puts it away.
+- **Or floats over the view, popping out of the astronaut** (v9.13.0,
+  Patrick). The header's second dock button pops the chat out as a window
+  over the view, out of the layout so the view keeps its whole width; the
+  same button docks it again, to the edge it left (the edge and
+  the float are remembered apart, `ca.assistantDock` / `ca.assistantFloat`).
+  It keeps the width it has beside the view, with the same left-edge handle.
+  Moving between docked and floating is the same FLIP morph as the edge flip.
+  **Opening grows it out of wherever the astronaut stands, and closing
+  shrinks it back into him** (`float-in` / `float-out`, teacher.css): Teacher
+  writes his centre and width into `--float-dx` / `--float-dy` /
+  `--float-scale` before the first frame. The two ends see him differently:
+  closing, he is already back (the shell mounts him in the commit that
+  collapses the chat) and is measured where he stands; opening, he has
+  already gone, whatever opened it (his click, Explain, the full-screen chat
+  taking the reader to a paper), so he notes his box as he leaves, from a
+  layout effect's cleanup while his element is still attached
+  (`launcherBox.ts`). Both are measured with offsets against his canvas,
+  never his own box, which his pop-in scale would skew. Never seen, the
+  window falls back to the app's plain pop.
+  **It opens beside him, and drags by its title row** (Patrick). Beside
+  means in his place: he is hidden while it is open, so each open (and each
+  pop-out from a dock) pins the window at his corner nearest the view's own,
+  so it always unfolds toward the middle (`teacher/floatSpot.ts`). A drag
+  moves it from there until it closes; the next open is beside him again.
+  The spot is kept from the top-right, like his, so the left-edge resize
+  handle grows it under the pointer, and the CSS clamps it again so a
+  shrinking view keeps it. Opened with nothing seen of him (a reload with the
+  chat already open), it takes the top-right corner. The window isn't
+  clipped to its rounding: its popovers (the model picker, the library and
+  mention menus) open past its edges.
+- **Closed from a dock, he goes home** (v9.13.0, Patrick). A docked chat
+  sits nowhere near where he was dragged, so its ✕ (and Esc) forgets his
+  spot just before closing (`sendLauncherHome`, `launcherBox.ts`, which
+  holds his spot's storage key for that), and he mounts in the corner.
+- **Closed after a drag, he lands where the window was left** (v9.13.0,
+  Patrick). The chat sends him a box (`sendLauncherTo`): his size, pinned at
+  the window's corner nearest the view's own (`teacher/floatSpot.ts`'s
+  `launcherInWindow`, `besideLauncher` run backward), so the next open puts
+  the window back where it was. He takes it as he mounts
+  (`takeLauncherArrival`), since only he can measure his own canvas, and
+  writes it straight onto himself in that layout effect, so the window's
+  shrink, measured in the same commit, lands on him there. Closed floating
+  without a drag, he stays where he was (re-deriving it would drift him by
+  the window's 12px margin).
 - **One launcher, in the corner, movable** (`AssistantLauncher`). Each tool
   kept a 🎓 in its top-right corner; now one starts there over every view
   (Patrick: the bottom right is where the views keep their find bars). The
@@ -297,8 +343,10 @@ supersedes the other engine's answer in the same chat;
 `test/store/chats.test.ts` and `test/store/threads.test.ts` the dock's chat,
 listing, saving and where a tag goes; `test/assistant/AssistantLauncher.test.tsx`
 that the astronaut opens it and bobs until let go,
-`test/assistant/launcherFrames.test.ts` his frame order; and
-`test/App.test.tsx` one assistant beside every view, docked right or bottom.
+`test/assistant/launcherFrames.test.ts` his frame order,
+`test/assistant/launcherBox.test.ts` where the floating chat pops out of; and
+`test/App.test.tsx` one assistant beside every view, docked right or bottom or
+floating (with `test/teacher/Teacher.test.tsx` the header's dock buttons).
 
 Quick response stamps `ChatMsg.quickResponse` when the replacement turn starts,
 before streaming begins. All chat transcripts show a muted “Quick response”

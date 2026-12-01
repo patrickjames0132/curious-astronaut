@@ -12,8 +12,9 @@
  * and the overlays get their own layer over the body. A paper thread shows
  * either its **card home** (`tools/ToolCards`) or the tool a card opened.
  * Since v9.0.0 (the OnePager's "One assistant", stage 3) **one assistant**
- * docks beside every view, against the right edge or the bottom, or waits
- * behind a floating astronaut when closed; each view lends it its words and how it
+ * docks beside every view, against the right edge or the bottom, floats
+ * over it as a window (v9.13.0), or waits behind a floating astronaut when
+ * closed; each view lends it its words and how it
  * asks (`assistant/views`). The `Teacher` element stays at one position in
  * the tree across all of it.
  * Thread navigation remounts the graph and chat with distinct keys; their
@@ -45,6 +46,9 @@ const RAIL_KEY = 'ca.railOpen'
 const ASSISTANT_KEY = 'ca.assistantOpen'
 /** Which edge the assistant docks against (v9.0.0), remembered. */
 const DOCK_KEY = 'ca.assistantDock'
+/** Whether it floats over the view instead (v9.13.0), remembered apart from
+ *  the edge, so docking it again goes back to the edge it left. */
+const FLOAT_KEY = 'ca.assistantFloat'
 import GraphExplorer from './graph/GraphExplorer'
 import ReturnPill from './tools/ReturnPill'
 import Teacher, { type AssistantDock } from './teacher/Teacher'
@@ -132,6 +136,9 @@ export default function App() {
   const [dock, setDock] = useState<AssistantDock>(() =>
     localStorage.getItem(DOCK_KEY) === 'bottom' ? 'bottom' : 'right',
   )
+  // Or a window over the view (v9.13.0, Patrick), popping out of the
+  // astronaut. The edge above is kept while it floats.
+  const [floating, setFloating] = useState(() => localStorage.getItem(FLOAT_KEY) === '1')
   // A passage a highlight's Chat attached to the bar (v8.26.0: a lesson's;
   // v8.38.0: the Reader's), for the thread it came from; `seq` tells a repeat
   // of the same passage from nothing new, so the bar takes focus again.
@@ -282,6 +289,9 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(DOCK_KEY, dock)
   }, [dock])
+  useEffect(() => {
+    localStorage.setItem(FLOAT_KEY, floating ? '1' : '0')
+  }, [floating])
   // The full-screen chat taking the reader to a paper opens the dock there,
   // so the conversation stays in view (`assistant/keepChatInView`).
   useEffect(() => {
@@ -456,7 +466,9 @@ export default function App() {
         <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
 
         <FigureLayerContext.Provider value={figureLayer}>
-          <div className={`shell-body${paperThread && dock === 'bottom' ? ' dock-bottom' : ''}`}>
+          <div
+            className={`shell-body${paperThread && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
+          >
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
               A graph tool still building has nothing to draw yet, so the
@@ -533,7 +545,8 @@ export default function App() {
               navigation while their durable state stays with the thread. */}
             {/* One assistant for every view (v9.0.0): the landing chat with
                 no paper open, else docked beside the paper's view (right or
-                bottom) and closable to the floating astronaut. */}
+                bottom) or floating over it, and closable to the floating
+                astronaut. */}
             <Teacher
               key={`teacher:${epoch}`}
               landing={!paperThread}
@@ -541,6 +554,8 @@ export default function App() {
               onClose={paperThread ? () => setAssistantOpen(false) : undefined}
               dock={dock}
               onDockChange={setDock}
+              floating={floating}
+              onFloatChange={setFloating}
               quote={quote?.threadId === activeThread?.id ? quote : null}
               onQuoteClear={() => setQuote(null)}
             />
