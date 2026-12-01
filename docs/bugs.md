@@ -22,6 +22,45 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### A click on a just-loaded paper could be undone (v9.16.1)
+
+*Found 2026-12-01: two Reader tests failed now and then, on CI's Ubuntu
+runner only.*
+
+- **Symptom.** "goes to the reference from the card, which closes" couldn't
+  find the card it had just opened (`Unable to find role="dialog" and name
+  "Reference 2"`). "carries the labels a text selection or box reaches into
+  the question" couldn't find the selection menu's Chat button. The second
+  failed at 1040ms against a usual 50ms, so the menu never came at all;
+  this wasn't a slow runner missing a deadline. Both passed locally, on
+  Windows, and on the next CI run. Running each test 600 times with every
+  CPU core busy reproduced them, about 1 failure in 150.
+- **Root cause.** React runs `useEffect` *after* the browser paints. When
+  the paper arrives, the text is on screen one moment and the Reader's
+  effects catch up the next, and an event can land in between. Logging in the
+  failing runs showed both orderings:
+  1. **The citation card.** The view goes from `null` to `text` in the same
+     render that shows the text, and an effect closes every card when the
+     view changes. The click opened the card, then the late close shut it.
+  2. **The selection menu.** `useTextSelection` attached its `mouseup`
+     listener in an effect, holding the `read` from the render it was
+     attached in. In the gap, that was still the one from before the paper
+     loaded, with `enabled` false, so the release was silently dropped.
+  A person is rarely fast enough to hit it; a test clicking the instant the
+  text appears, on a loaded runner, eventually does.
+- **Fix.** `useTextSelection.ts`: the listeners call `latestRead.current`, a
+  ref updated every render, and attach once. `Reader.tsx`: the four resets
+  keyed on the view (the citation, concept and criticism cards, the pinned
+  contents entry) are `useLayoutEffect`, which runs before the browser can
+  deliver any input. 0 failures in 1,800 runs of each test under the same
+  load.
+- **Lesson / guard.** A test that flakes only on a slow runner may be
+  reporting a real race, not a short timeout; reproduce it under load and log
+  the order of events before raising a wait or adding a retry. Two patterns
+  carry the race: a document listener closing over render state (read the
+  state through a ref), and an effect that resets state the user can change
+  the moment the new DOM appears (make it a layout effect).
+
 ### The web scout wrote its own JSON, and the repair prompt made it invent sources (v9.16.0)
 
 *Found 2026-12-01 by Patrick: Nova kept answering "I could not verify" about
