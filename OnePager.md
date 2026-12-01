@@ -316,6 +316,28 @@ than deleted so the plan doesn't get re-proposed.
 
 ### Teacher & agent reach
 
+- [ ] **The web scout's output should be guaranteed JSON (`NativeOutput`)** —
+      the scout's `WebFindings` currently rides PydanticAI's default *tool*
+      output, so the model has to write the JSON itself, and sometimes doesn't:
+      `Invalid JSON: expected ident at line 1 column 2`. The retry PydanticAI
+      sends back is worse than the failure. GPT-5.4-mini read the "fix your
+      JSON" prompt as the task, wrote findings *about a broken JSON payload*,
+      and cited `https://example.invalid/` as a source. That reached the
+      researcher as a real page. When it doesn't confabulate, the run dies at
+      `Exceeded maximum output retries (1)` and the researcher loses one of its
+      two web searches (seen 2026-12-01 on the Millennium Prize question, and
+      on five Soft Actor-Critic needs 2026-10-24/25 in the log). The fix is
+      `output_type=NativeOutput(WebFindings)`, so the provider's
+      structured-output mode guarantees the shape. It needs checking on **both**
+      vendors the scout runs on: `config.example.json` ships Claude Haiku, the
+      local config runs GPT-5.4-mini. In each case confirm that structured
+      output and the provider-side web search coexist in one request. A cheap
+      belt-and-braces alongside it: drop any source whose host is a reserved
+      example domain (`example.com`/`.org`, `.invalid`, `.test`, `.example`),
+      since no real page lives there. *(From Patrick, 2026-12-01, while
+      debugging Nova on the 2026 Riemann/Navier–Stokes announcements: "just
+      add it to the backlog".)*
+
 - [ ] **The reroute-to-lecture correction should keep the framing the reader
       asked for** — with the `/lecture` command gone (v7.23.0), the only ways
       to name a lecture's framing are the words in the message (the router's
