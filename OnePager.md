@@ -1719,6 +1719,31 @@ than deleted so the plan doesn't get re-proposed.
         `agents/orchestrators/tutor/README.md`, `integrations/web/README.md`)
         record every review round. D3 is still untried.
 
+        **Claude Motion as a lead, filed 2026-11-05** (Patrick: "I think I
+        found the solution for the knowledge graph visuals"). Anthropic's
+        animated-explainer feature (beta since 2026-10-08) has Claude write
+        code that moves text, shapes, charts and images, with no video model,
+        and exports MP4. Per third-party write-ups (Anthropic's own pages not
+        yet read), it lives **only in claude.ai**, with no API found, and only
+        on Team/Enterprise plans. That rules out calling it from the tutor,
+        which runs on the reader's own key in a self-hosted install. It
+        also makes video, not interaction, which is the same objection that
+        set Manim aside. It may still help in two ways:
+        1. **As a quality benchmark.** The figure-grounded work was parked
+           because generated layouts read as slop. If Motion's explainers
+           look good, copy the approach: Claude writing against a small
+           animation toolkit rather than laying out raw SVG. In our sandbox
+           that could be D3 or a similar library, inlined so the sandbox stays
+           network-free, while keeping the interaction Motion lacks.
+        2. **As curated content.** Hand-made Motion explainers for common
+           concepts (gradient descent, attention), exported as MP4, could sit
+           beside the web and library figures as a source known to be good.
+
+        **Suggested first step:** give one or two concepts to both Motion
+        and `feature/visuals`'s widget generator, compare the results side by
+        side, and name what makes the better one better before building
+        anything.
+
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):
       [SpatialRead](https://www.producthunt.com/p/spatialread/spatialread)
