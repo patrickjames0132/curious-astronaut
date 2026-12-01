@@ -704,6 +704,21 @@ v8.24.0, are real figures shown as they are). The course assistant
 (`assistant/`) doesn't propose syntheses yet: that half of its ticket is
 still open.
 
+## The tour's panel stops
+
+The Knowledge Graph's tour explains the lesson panel from inside it: its
+panel stops are staged `'lesson'` (`tour/README.md`), and `KnowledgeNetwork`'s
+`tourStage` prop opens an item for them when none is open — one with a
+written lesson, else the first concept in the course with its lesson left
+unwritten (`tourOpened` keeps the write effect off it), since the tour must
+never call Claude. It closes that item once the walk moves on. The anchors
+are on the panel: `lesson-pane`, `lesson-known`, `lesson-connections`,
+`lesson-body`, `lesson-foot`, `lesson-more`.
+
+The course-controls stop is staged `'controls'`, which `KnowledgeNetwork`
+passes to `KnowledgeControls` as `stagedOpen`: it opens a folded panel and
+folds it again once the walk moves on, if the tour was what opened it.
+
 ## Verified by
 
 `test/knowledge/model.test.ts` covers identity, node kinds, shared concepts,

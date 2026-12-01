@@ -114,10 +114,15 @@ Often the paper naming a weakness is the one that fixed it (*Linformer*,
 
 The card home's card (`tools/ToolCards.tsx`), the CARDS tour's "Pick a tool"
 step, and the CRITICISMS tour phase (`tour/steps.ts`), which anchors on
-`data-tour="criticisms"`, `"criticisms-source"`, `"criticisms-list"` and
-`"criticisms-contents"`, and the Citation Graph tour's "Back to Criticisms"
+`data-tour="criticisms"`, `"criticisms-source"`, `"criticisms-list"`,
+`"criticisms-contents"`, the first criticism's `"criticism-first"`, the first
+citer's `"criticism-actions"`, the first `"criticism-more"` and
+`"criticisms-again"`, and the Citation Graph tour's "Back to Criticisms"
 step (on the pill's `data-return="reviews"`, the tool id). Change what the
-card does and update those with it.
+card does and update those with it. The tour's Contents stop stages
+`'contents'`, which `Criticisms` takes as `tourStage` and hands to
+`contents/`'s `useTourRail`: a folded rail opens for the stop and folds again
+after, as the Reader's does.
 
 ## Verified by
 

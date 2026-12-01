@@ -1153,31 +1153,6 @@ than deleted so the plan doesn't get re-proposed.
       query — decide the source and its caching before building the UI. *(From
       the `todos.md` inbox, 2026-07-20.)*
 
-- [ ] **Tidy the tour's ordering and card titles** — polish, not a bug: the
-      steps teach the right things, they just **arrive in the wrong order**
-      and some **card titles want renaming**. Explicitly *not* about length
-      (Patrick, 2026-08-16 — "it's not the length of the tour") — no stop
-      gets cut to save time. Both lists live in `tour/steps.ts`.
-
-      **The ordering problem is the rail.** `HOME_TOUR` walks ask →
-      direct-search → filters → **provider** → **library button** → library
-      panel → assistant panel → **rail (saved graphs)** → **settings**, so it
-      crosses from the rail to the centre and back: the four rail controls
-      are visited in two groups split by a stop in the middle of the screen,
-      and within the rail they don't follow the rail's own top-to-bottom
-      order (saved graphs sit *above* the data source, but are taught last).
-      `GRAPH_TOUR` already follows the eye (controls panel → find → detail
-      panel → teacher) and is the smaller job.
-
-      **The titles to re-read** are the ones that name a mechanism rather
-      than what the reader gets: *"Release · Fit · Refresh · Clear"* (a list
-      of buttons as a heading), *"How many of each"*, *"Open a paper"* (which
-      targets the hint line, not a paper), *"Four lectures"* (a count that
-      goes stale the moment a mode is added). One rule to hold: the bubble's
-      title doubles as the **jump select** (see `tour/README.md`), so titles
-      are navigation labels — they have to read well out of context, in a
-      list, not just above their own card.
-
 - [ ] **A new loading screen for the Citation Graph** — today a build is a
       spinner card with a progress bar over an empty canvas. Shape not yet
       decided. *(From the `todos.md` inbox, 2026-10-09.)*

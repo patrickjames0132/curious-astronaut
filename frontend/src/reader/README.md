@@ -603,6 +603,14 @@ Knowledge Graph it adds a concept, and the Reader has no graph to add to
   `data-passage-from` each section carries ("section 3.2, Attention", "the
   abstract", "the part on Encoder" for an unnumbered paragraph heading).
 
+## The tour's Contents stop
+
+`Reader` takes the guided tour's `tourStage`, as `GraphExplorer` and
+`KnowledgeNetwork` do. At `'contents'` it opens a folded contents rail so the
+stop has something to spotlight, and folds it again once the walk moves on,
+only if the tour was what opened it: a rail the reader left open stays open. The
+work is `contents/`'s `useTourRail`, which Criticisms shares.
+
 ## Design decisions worth knowing
 
 - **The backend parses, the frontend renders.** The route

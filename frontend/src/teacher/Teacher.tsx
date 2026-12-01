@@ -1660,7 +1660,12 @@ export default function Teacher({
           that does the same job more honestly. So the sections are gone and
           the two shapes are now the same shape. The follow-the-bottom effect
           above watches this box, so a streaming answer keeps itself in view. */}
-      <div className="teacher-scroll" ref={scrollRef} onScroll={onTranscriptScroll}>
+      <div
+        className="teacher-scroll"
+        ref={scrollRef}
+        onScroll={onTranscriptScroll}
+        data-tour="assistant-turns"
+      >
         {tagChoices.length > 1 && (
           <TagFilter
             tags={tagChoices}

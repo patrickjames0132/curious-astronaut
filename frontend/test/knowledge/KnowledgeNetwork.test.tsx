@@ -1088,3 +1088,83 @@ it('rings a node while its lesson is written, and keeps the ring after the panel
   act(() => finish())
   await waitFor(() => expect(screen.getByText(/^ringed:/).textContent).not.toContain('q learning'))
 })
+
+/** Mount the network with the tour's stage under the test's control.
+ * @param knowledge The course the thread holds.
+ * @returns The store, and a setter for the stage.
+ */
+function mountStaged(knowledge: unknown) {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const record = newExploration('saved')
+  record.threads.push({
+    ...structuredClone(THREAD),
+    knowledge: knowledge as ThreadRecord['knowledge'],
+  })
+  record.activeThreadId = THREAD.id
+  store.dispatch(explorationOpened(record))
+  let setStage: (stage: string | undefined) => void = () => {}
+  /** Re-render from the store, with the stage held here. */
+  function Harness() {
+    const [stage, set] = useState<string | undefined>(undefined)
+    setStage = set
+    const thread = useSelector((state: ReturnType<typeof store.getState>) =>
+      state.explorations.byId.saved.threads.find((item) => item.id === THREAD.id),
+    )!
+    return <KnowledgeNetwork thread={thread} tourStage={stage} />
+  }
+  render(
+    <Provider store={store}>
+      <Harness />
+    </Provider>,
+  )
+  const openId = () =>
+    store.getState().explorations.byId.saved.threads.find((item) => item.id === THREAD.id)!
+      .knowledge!.openId
+  return { openId, stage: (next: string | undefined) => act(() => setStage(next)) }
+}
+
+it('opens an item with a written lesson for the tour’s panel stops, and closes it after', () => {
+  const course = { ...openLessonCourse(), openId: null }
+  const lesson = vi.spyOn(api, 'streamLesson')
+  const staged = mountStaged(course)
+  staged.stage('lesson')
+  expect(staged.openId()).toBe('q learning')
+  expect(document.querySelector('[data-tour="lesson-known"]')).toBeTruthy()
+  expect(document.querySelector('[data-tour="lesson-more"]')).toBeTruthy()
+  staged.stage(undefined)
+  expect(staged.openId()).toBeNull()
+  expect(lesson).not.toHaveBeenCalled()
+})
+
+it('never writes a lesson for the tour, even when none is written yet', () => {
+  const course = withChildren(
+    createMap({ id: 'DQN', title: 'Playing Atari' }),
+    'playing atari',
+    ROOT_CHILDREN,
+  )
+  const lesson = vi.spyOn(api, 'streamLesson')
+  const staged = mountStaged({
+    ...course,
+    nodes: {
+      ...course.nodes,
+      'playing atari': { ...course.nodes['playing atari'], expanded: true },
+    },
+  })
+  staged.stage('lesson')
+  // The first concept in the course, its panel open, nothing billed.
+  expect(staged.openId()).not.toBe('playing atari')
+  expect(staged.openId()).toBeTruthy()
+  expect(lesson).not.toHaveBeenCalled()
+  staged.stage(undefined)
+  expect(staged.openId()).toBeNull()
+  expect(lesson).not.toHaveBeenCalled()
+})
+
+it('leaves an item the reader opened alone', () => {
+  const lesson = vi.spyOn(api, 'streamLesson')
+  const staged = mountStaged(openLessonCourse())
+  staged.stage('lesson')
+  staged.stage(undefined)
+  expect(staged.openId()).toBe('q learning')
+  expect(lesson).not.toHaveBeenCalled()
+})

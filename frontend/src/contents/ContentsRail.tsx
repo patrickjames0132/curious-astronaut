@@ -16,7 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { usePresence, type Presence } from '../ui/usePresence'
 import { useResizablePanel, type ResizablePanel } from '../ui/useResizablePanel'
 import './contents.css'
@@ -142,6 +142,32 @@ export function useContentsRail(openKey: string, widthKey: string): ContentsRail
     },
     toggle,
   }
+}
+
+/**
+ * The guided tour's Contents stop: while it's on (`staged`), open a folded
+ * rail, and fold it again once the walk moves on, only if the tour was what
+ * opened it (Patrick, 2026-11-30): a rail the reader left open stays open.
+ *
+ * @param rail The rail, from {@link useContentsRail}.
+ * @param staged Whether the tour is on the Contents stop.
+ */
+export function useTourRail(rail: ContentsRailState, staged: boolean) {
+  const railNow = useRef(rail)
+  railNow.current = rail
+  const tourOpened = useRef(false)
+  useEffect(() => {
+    const current = railNow.current
+    if (staged) {
+      if (!current.open) {
+        tourOpened.current = true
+        current.toggle(true)
+      }
+    } else if (tourOpened.current) {
+      tourOpened.current = false
+      current.toggle(false)
+    }
+  }, [staged])
 }
 
 /**

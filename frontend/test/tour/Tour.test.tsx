@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import Tour from '../../src/tour/Tour'
 import type { TourStep } from '../../src/tour/Tour'
+import { GRAPH_TOUR } from '../../src/tour/steps'
 
 afterEach(cleanup)
 
@@ -163,9 +164,131 @@ describe('Tour', () => {
       </div>,
     )
     fireEvent.click(screen.getByText('Next'))
+    // While it waits for the target the bubble stays hidden, so a stop that
+    // never shows doesn't flash up first.
+    const bubble = screen.getByText('Never stop').closest('.tour-bubble') as HTMLElement
+    expect(bubble.style.visibility).toBe('hidden')
     // Staged polling exhausts (~1.5s) and the stop drops; the walk lands on omega.
     await waitFor(() => expect(screen.getByText('Omega stop')).toBeTruthy(), { timeout: 4000 })
     expect(screen.getByText('2 / 2')).toBeTruthy()
+  })
+
+  it('puts back what a stop scrolled once the walk moves on', () => {
+    const scrolled: TourStep[] = [
+      { target: '[data-tour="deep"]', title: 'Deep stop', body: 'Far down.' },
+      { target: '[data-tour="omega"]', title: 'Omega stop', body: 'About omega.' },
+    ]
+    const { container } = render(
+      <div>
+        <div className="pane">
+          <div data-tour="deep" />
+        </div>
+        <div data-tour="omega" />
+      </div>,
+    )
+    const pane = container.querySelector('.pane') as HTMLElement
+    Object.defineProperty(pane, 'scrollHeight', { value: 2000 })
+    Object.defineProperty(pane, 'clientHeight', { value: 400 })
+    // jsdom doesn't scroll: stand in for the browser bringing it into view.
+    const deep = container.querySelector('[data-tour="deep"]') as HTMLElement
+    deep.scrollIntoView = () => {
+      pane.scrollTop = 1500
+    }
+    // Below the fold (jsdom lays everything out at 0,0), so the stop scrolls.
+    deep.getBoundingClientRect = () => new DOMRect(0, 1500, 10, 10)
+    pane.scrollTo = ((options: ScrollToOptions) => {
+      pane.scrollTop = options.top ?? 0
+    }) as typeof pane.scrollTo
+    render(<Tour steps={scrolled} onClose={vi.fn()} />)
+    expect(pane.scrollTop).toBe(1500)
+    fireEvent.click(screen.getByText('Next'))
+    expect(screen.getByText('Omega stop')).toBeTruthy()
+    expect(pane.scrollTop).toBe(0)
+  })
+
+  it('a scrolling stop shows nothing until its target has scrolled into the window', async () => {
+    const { container } = render(
+      <div className="pane">
+        <div data-tour="deep" />
+      </div>,
+    )
+    const pane = container.querySelector('.pane') as HTMLElement
+    Object.defineProperty(pane, 'scrollHeight', { value: 2000 })
+    Object.defineProperty(pane, 'clientHeight', { value: 400 })
+    const deep = container.querySelector('[data-tour="deep"]') as HTMLElement
+    let top = 1500 // below the fold until the glide brings it up
+    deep.getBoundingClientRect = () => new DOMRect(0, top, 10, 10)
+    deep.scrollIntoView = () => {}
+    render(
+      <Tour
+        steps={[{ target: '[data-tour="deep"]', title: 'Deep stop', body: 'Far down.' }]}
+        onClose={vi.fn()}
+      />,
+    )
+    const bubble = screen.getByText('Deep stop').closest('.tour-bubble') as HTMLElement
+    expect(bubble.style.visibility).toBe('hidden')
+    expect(document.querySelector('.tour-spotlight.waiting')).toBeTruthy()
+    top = 300 // the glide lands
+    await waitFor(() => expect(bubble.style.visibility).toBe(''))
+    expect(document.querySelector('.tour-spotlight.riding:not(.waiting)')).toBeTruthy()
+  })
+
+  it('two scrolling stops in a row still glide all the way back', () => {
+    const steps: TourStep[] = [
+      { target: '[data-tour="first"]', title: 'First stop', body: 'Down here.' },
+      { target: '[data-tour="second"]', title: 'Second stop', body: 'Further down.' },
+      { target: '[data-tour="omega"]', title: 'Omega stop', body: 'At the top.' },
+    ]
+    const { container } = render(
+      <div>
+        <div className="pane">
+          <div data-tour="first" />
+          <div data-tour="second" />
+        </div>
+        <div data-tour="omega" />
+      </div>,
+    )
+    const pane = container.querySelector('.pane') as HTMLElement
+    Object.defineProperty(pane, 'scrollHeight', { value: 4000 })
+    Object.defineProperty(pane, 'clientHeight', { value: 400 })
+    const asked: number[] = []
+    // A smooth glide back takes time: caught partway, it's still at 700.
+    pane.scrollTo = ((options: ScrollToOptions) => {
+      asked.push(options.top ?? 0)
+      pane.scrollTop = 700
+    }) as typeof pane.scrollTo
+    for (const [name, top] of [
+      ['first', 1500],
+      ['second', 2500],
+    ] as const) {
+      const element = container.querySelector(`[data-tour="${name}"]`) as HTMLElement
+      element.getBoundingClientRect = () => new DOMRect(0, top, 10, 10)
+      element.scrollIntoView = () => {
+        pane.scrollTop = top
+      }
+    }
+    render(<Tour steps={steps} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Next'))
+    fireEvent.click(screen.getByText('Next'))
+    // Both glides back head for the top, not the halfway point.
+    expect(asked).toEqual([0, 0])
+  })
+
+  it('leaves a target taller than the screen alone while any of it shows', () => {
+    const { container } = render(<div data-tour="tall" />)
+    const tall = container.querySelector('[data-tour="tall"]') as HTMLElement
+    // A whole page, scrolled partway: its top is above the window.
+    tall.getBoundingClientRect = () => new DOMRect(0, -300, 800, 5000)
+    const scrolled = vi.fn()
+    tall.scrollIntoView = scrolled
+    render(
+      <Tour
+        steps={[{ target: '[data-tour="tall"]', title: 'Tall stop', body: 'The page.' }]}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Tall stop')).toBeTruthy()
+    expect(scrolled).not.toHaveBeenCalled()
   })
 
   it('presentIf gates a staged step by its proxy selector', () => {
@@ -228,5 +351,10 @@ describe('Tour', () => {
     await waitFor(() => expect(spotlight()?.style.top).toBe('94px'))
     top = 260
     await waitFor(() => expect(spotlight()?.style.top).toBe('254px'))
+  })
+
+  it('the graph tour gates the Force-only links stop on its button, so Timeline skips it', () => {
+    const links = GRAPH_TOUR.find((step) => step.target === '[data-tour="links"]')
+    expect(links?.presentIf).toBe('[data-tour="links"]')
   })
 })

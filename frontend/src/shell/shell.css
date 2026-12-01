@@ -224,7 +224,8 @@
   border-radius: 6px;
 }
 .rail-session:hover .rail-more,
-.rail-more[aria-expanded='true'] {
+.rail-more[aria-expanded='true'],
+.rail-session[data-tour-spot] .rail-more {
   opacity: 1;
 }
 /* The thread groups (v8.31.0): Chats, then Papers. A header is a quiet
@@ -267,7 +268,8 @@
   transition: transform 0.15s ease;
 }
 .thread-group-head:hover .rail-more,
-.thread-group-head .rail-more:focus-visible {
+.thread-group-head .rail-more:focus-visible,
+[data-tour-spot] .thread-group-head .rail-more {
   opacity: 1;
 }
 .rail-add {

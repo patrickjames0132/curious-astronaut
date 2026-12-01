@@ -101,7 +101,10 @@ export default function SessionRow({
   }
 
   return (
-    <div className={`rail-item rail-session${active ? ' active' : ''}`}>
+    <div
+      className={`rail-item rail-session${active ? ' active' : ''}`}
+      data-tour={active ? 'session-row' : undefined}
+    >
       {onToggle && (
         <button
           type="button"
