@@ -1591,19 +1591,33 @@ than deleted so the plan doesn't get re-proposed.
       how many library sources actually lack a text layer. Any OCR engine
       would be one more optional extra behind `curious_astronaut.optional.require`.
       Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the `todos.md` inbox, 2026-11-29.)*
-- [ ] **Flaky Reader test: "goes to the reference from the card, which
-      closes"** — filed 2026-12-01. It failed CI on `ubuntu-latest` only, on
-      the v9.14.0 merge (run 46562871229), with `Unable to find role="dialog"
-      and name "Reference 2"`; the same code passed locally, on Windows, and
-      on the next two `main` runs (v9.15.0, v9.15.1). Suspects to check
-      before changing anything (`frontend/test/reader/Reader.test.tsx`): the
-      first `findByRole` waits only Testing Library's default 1s for the card,
-      on a runner that may be slower than that; and the test sleeps a real
-      1.8s to prove the landed mark outlasts its timer, which with the rest
-      of it sits close to Vitest's 5s per-test timeout. Reproduce first (loop
-      the one test under CPU load, e.g. `uv run nox -s vitest -- -t "goes to
-      the reference"` repeated), then fix the cause: fake timers for the
-      1.8s wait, or a longer wait on the card. Don't just add a retry.
+- [ ] **Flaky Reader tests (`Reader.test.tsx`, Ubuntu CI only)** — filed
+      2026-12-01, and it has now failed twice in two different tests:
+      1. **"goes to the reference from the card, which closes"**: v9.14.0
+         merge (run 46562871229), `Unable to find role="dialog" and name
+         "Reference 2"`.
+      2. **"carries the labels a text selection or box reaches into the
+         question"**: the doc-only commit a41f257 (run 46731647169),
+         `Unable to find role="button" and name "Chat"`. It failed at
+         1040ms, which is Testing Library's default 1s `findBy*` wait.
+
+      Each time, the same code passed locally, on Windows, and on the next
+      `main` run. Because the second test failed at the 1s mark, the likely
+      cause is the whole file's default waits on a slow runner rather than
+      either test's own logic. Suspects to check before changing anything
+      (`frontend/test/reader/Reader.test.tsx`):
+      - Every `findBy*` in the file waits only the default 1s, on a runner
+        that may be slower than that. Check whether something heavy, such as
+        the PDF/page mount, sits in front of the first query.
+      - In test 1, a real 1.8s sleep proves the landed mark outlasts its
+        timer. With the rest of that test, it sits close to Vitest's 5s
+        per-test timeout.
+
+      Reproduce first: loop the file under CPU load, for example
+      `uv run nox -s vitest -- test/reader/Reader.test.tsx` repeated. Then fix
+      the cause: a longer file-wide `asyncUtilTimeout` (Testing Library's
+      `configure`) or explicit waits, and fake timers for the 1.8s wait.
+      Don't just add a retry.
 
 - [ ] **Remove the developer's name from the source code** — code
       comments across the backend and frontend credit design calls inline,
