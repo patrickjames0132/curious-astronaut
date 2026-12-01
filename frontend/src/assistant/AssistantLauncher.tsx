@@ -26,11 +26,23 @@
  * unchanged. Its spot is kept as its distance from the top-right corner, and
  * the stylesheet keeps it on the canvas however small the canvas gets.
  *
+ * **The floating chat pops out of him** (v9.15.0): as he leaves he notes
+ * where he stood (`launcherBox`), and the chat grows from that box and later
+ * shrinks back into him.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
+import { LAUNCHER_SPOT_KEY, noteLauncherBox, takeLauncherArrival } from './launcherBox'
 import {
   FRAME_MS,
   REST,
@@ -46,8 +58,6 @@ import {
 const STILL = '/astronaut-still.png'
 /** Back from a hidden tab, he picks up where he was rather than racing to catch up. */
 const MAX_CATCH_UP_MS = 250
-/** Where it was dragged to, remembered. */
-const SPOT_KEY = 'ca.launcherSpot'
 /** How far a press must move before it is a drag rather than a click. */
 const DRAG_THRESHOLD = 4
 
@@ -64,7 +74,7 @@ interface Spot {
  */
 function storedSpot(): Spot | null {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(SPOT_KEY) ?? 'null')
+    const parsed: unknown = JSON.parse(localStorage.getItem(LAUNCHER_SPOT_KEY) ?? 'null')
     if (
       parsed &&
       typeof parsed === 'object' &&
@@ -85,11 +95,27 @@ function storedSpot(): Spot | null {
  */
 function storeSpot(spot: Spot | null): void {
   try {
-    if (spot) localStorage.setItem(SPOT_KEY, JSON.stringify(spot))
-    else localStorage.removeItem(SPOT_KEY)
+    if (spot) localStorage.setItem(LAUNCHER_SPOT_KEY, JSON.stringify(spot))
+    else localStorage.removeItem(LAUNCHER_SPOT_KEY)
   } catch {
     // Not remembered; it still moves for this sitting.
   }
+}
+
+/**
+ * The inline position for a spot, clamped by the stylesheet's
+ * `--launcher-size` so a canvas that shrinks never loses him.
+ *
+ * @param spot The spot, or null for the corner.
+ * @returns The style, or nothing for the corner.
+ */
+function spotStyle(spot: Spot | null): CSSProperties | undefined {
+  return spot
+    ? {
+        top: `min(${spot.top}px, calc(100% - var(--launcher-size)))`,
+        right: `min(${spot.right}px, calc(100% - var(--launcher-size)))`,
+      }
+    : undefined
 }
 
 /**
@@ -119,6 +145,36 @@ export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
     const sheet = new Image()
     sheet.src = SHEET
   }, [stillOnly])
+  // Leaving (Nova opened, by him or anything else), he notes where he stood,
+  // for the floating chat to pop out of (`launcherBox`). A layout effect's
+  // cleanup, so his element is still attached to measure.
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current
+    return () => {
+      if (wrap) noteLauncherBox(wrap)
+    }
+  }, [])
+  // Arriving where the floating chat was dragged to (v9.15.0, Patrick): the
+  // chat sends the box (`sendLauncherTo`) and he makes it his spot, on his
+  // own canvas, remembered like a drag. Written straight onto him as well,
+  // so the chat's shrink, measured in this same commit, lands on him there.
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current
+    const canvas = wrap?.offsetParent
+    const target = takeLauncherArrival()
+    if (!wrap || !canvas || !target) return
+    const bounds = canvas.getBoundingClientRect()
+    const size = wrap.offsetWidth
+    const keep = (value: number, room: number) =>
+      Math.round(Math.max(0, Math.min(value, room - size)))
+    const arrived = {
+      top: keep(target.top - bounds.top, bounds.height),
+      right: keep(bounds.right - target.left - target.width, bounds.width),
+    }
+    Object.assign(wrap.style, spotStyle(arrived))
+    storeSpot(arrived)
+    setSpot(arrived)
+  }, [])
   // Gone mid-bob (the assistant opened), he stops with it.
   useEffect(
     () => () => {
@@ -216,12 +272,7 @@ export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
     })
   }
 
-  const style: CSSProperties | undefined = spot
-    ? {
-        top: `min(${spot.top}px, calc(100% - var(--launcher-size)))`,
-        right: `min(${spot.right}px, calc(100% - var(--launcher-size)))`,
-      }
-    : undefined
+  const style = spotStyle(spot)
 
   return (
     <div

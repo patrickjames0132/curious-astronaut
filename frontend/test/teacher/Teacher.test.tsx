@@ -171,6 +171,8 @@ vi.mock('../../src/mentions/useMentionSuggestions', () => ({
   }),
 }))
 
+import * as launcher from '../../src/assistant/launcherBox'
+
 // Imported after the mocks so the component picks them up.
 const { default: Teacher } = await import('../../src/teacher/Teacher')
 
@@ -323,6 +325,94 @@ describe('the docked assistant panel', () => {
     expect(bar?.contains(scope!)).toBe(true)
     expect(container.querySelector('[data-tour="search-filters"]')).toBeNull()
     expect(container.querySelector('.teacher-head-right')?.contains(scope!)).toBe(false)
+  })
+
+  it('pops out over the view from either edge (v9.15.0)', () => {
+    const onFloatChange = vi.fn()
+    const { container } = render(
+      <Teacher
+        onClose={() => {}}
+        dock="bottom"
+        onDockChange={() => {}}
+        onFloatChange={onFloatChange}
+      />,
+    )
+    expect(container.querySelector('.teacher')?.classList.contains('dock-bottom')).toBe(true)
+    // The edge flip stays beside it.
+    expect(screen.getByRole('button', { name: 'Dock Nova on the right' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Pop Nova out over the view' }))
+    expect(onFloatChange).toHaveBeenCalledWith(true)
+  })
+
+  it('reopened docked, takes no floating spot, wherever the astronaut stood', () => {
+    // jsdom lays nothing out: give the panel a body to sit in and the
+    // astronaut a spot away from the corner (moved, as in the bug).
+    vi.spyOn(launcher, 'launcherBox').mockReturnValue({
+      left: 300,
+      top: 400,
+      width: 96,
+      height: 96,
+    })
+    const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get: () => document.body,
+    })
+    try {
+      const panelStyle = (container: HTMLElement) =>
+        (container.querySelector('.teacher') as HTMLElement).style
+      const docked = render(<Teacher collapsed onClose={() => {}} />)
+      docked.rerender(<Teacher onClose={() => {}} />)
+      // Docked, the edge places it: no inline top/right to pull it off it.
+      expect(panelStyle(docked.container).top).toBe('')
+      expect(panelStyle(docked.container).right).toBe('')
+      docked.unmount()
+      // The same reopen, floating, does place it: the check above can fail.
+      const floating = render(<Teacher collapsed floating onClose={() => {}} />)
+      floating.rerender(<Teacher floating onClose={() => {}} />)
+      expect(panelStyle(floating.container).top).not.toBe('')
+    } finally {
+      if (offsetParent) Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent)
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('closed from a dock, sends the astronaut home; closed floating, leaves him be', () => {
+    const spot = JSON.stringify({ top: 400, right: 600 })
+    const onClose = vi.fn()
+    localStorage.setItem('ca.launcherSpot', spot)
+    const floating = render(<Teacher onClose={onClose} floating onFloatChange={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Close Nova' }))
+    expect(localStorage.getItem('ca.launcherSpot')).toBe(spot)
+    floating.unmount()
+    render(<Teacher onClose={onClose} onFloatChange={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Close Nova' }))
+    expect(localStorage.getItem('ca.launcherSpot')).toBeNull()
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('floating, docks again to the edge it left, and resizes from its left edge', () => {
+    const onFloatChange = vi.fn()
+    const { container } = render(
+      <Teacher
+        onClose={() => {}}
+        dock="bottom"
+        floating
+        onDockChange={() => {}}
+        onFloatChange={onFloatChange}
+      />,
+    )
+    const panel = container.querySelector('.teacher')!
+    expect(panel.classList.contains('dock-float')).toBe(true)
+    expect(panel.classList.contains('dock-bottom')).toBe(false)
+    // One way out of the window: back to its edge, not a flip between edges.
+    expect(screen.queryByRole('button', { name: 'Dock Nova on the right' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pop Nova out over the view' })).toBeNull()
+    expect(container.querySelector('.panel-resize-handle')?.classList.contains('horizontal')).toBe(
+      false,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Dock Nova along the bottom' }))
+    expect(onFloatChange).toHaveBeenCalledWith(false)
   })
 })
 

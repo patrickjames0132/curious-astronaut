@@ -1015,6 +1015,32 @@
 
 ### AI teacher & lectures
 
+- [x] **Nova pops out as a floating window, beside the astronaut** *(v9.15.0;
+      Patrick, 2026-11-30)* — Nova could dock on the right or along the
+      bottom, nothing else. A second header button now pops the chat out as a
+      window over the view, out of the layout so the view keeps its whole
+      width; the same button docks it again, to the edge it left (the edge and
+      the float are remembered apart, `ca.assistantDock` /
+      `ca.assistantFloat`). Docked ↔ floating is the edge flip's FLIP morph.
+      **It grows out of the astronaut and shrinks back into him**
+      (`float-in` / `float-out`, with his centre and width written into CSS
+      variables before the first frame). Opening, he has already gone, so he
+      notes his box as he leaves (`assistant/launcherBox.ts`, from a layout
+      effect's cleanup); closing, he is back in the same commit and measured
+      where he stands, with offsets rather than his own box, which his pop-in
+      scale would skew. **It opens in his place** (`teacher/floatSpot.ts`):
+      pinned at his corner nearest the view's own, so it always unfolds toward
+      the middle, then kept 12px inside. **It drags by its title row**, and
+      **closed after a drag he lands where it was left** (`launcherInWindow`,
+      the placement run backward, handed to him through `sendLauncherTo`), so
+      the next open puts it back there. **Closed from a dock, he goes home** to
+      his corner. Found in testing: the window's `overflow: hidden` clipped the
+      model picker, so it isn't clipped (nothing inside paints into its
+      rounded corners); and the open-beside-him placement ran on *every*
+      reopen, writing a floating spot onto a docked panel, which below 900px
+      (where the dock covers the view, absolutely positioned) pulled it into
+      the middle. It runs only while floating now, with a test that
+      reproduced it.
 - [x] **Back / Next through a Citation Graph lecture** *(v9.12.0; Patrick,
       2026-11-29)* — a lecture told in the Citation Graph's chat could only be
       read by clicking its beats one at a time, while the Reader's guided read

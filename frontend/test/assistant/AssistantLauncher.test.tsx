@@ -13,6 +13,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AssistantLauncher from '../../src/assistant/AssistantLauncher'
+import { sendLauncherTo, takeLauncherArrival } from '../../src/assistant/launcherBox'
 import { BOB_REST_MS, framePosition } from '../../src/assistant/launcherFrames'
 
 afterEach(cleanup)
@@ -125,4 +126,37 @@ it('treats a press that barely moves as a click, and goes home on ↺', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Put Nova back in the corner' }))
   expect(wrap.style.top).toBe('')
   expect(localStorage.getItem('ca.launcherSpot')).toBeNull()
+})
+
+it('arrives where the floating chat sent him, and remembers it (v9.15.0)', () => {
+  // jsdom lays nothing out: a 1000 × 600 canvas at (100, 50), and him 96px wide.
+  const canvas = document.createElement('div')
+  canvas.getBoundingClientRect = () =>
+    ({ left: 100, top: 50, right: 1100, bottom: 650, width: 1000, height: 600 }) as DOMRect
+  const descriptors = {
+    offsetParent: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent'),
+    offsetWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'),
+  }
+  Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+    configurable: true,
+    get: () => canvas,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 96 })
+  try {
+    sendLauncherTo({ left: 300, top: 450, width: 96, height: 96 })
+    const { container } = render(<AssistantLauncher onOpen={() => {}} />)
+    const wrap = container.querySelector('.assistant-launcher-wrap') as HTMLElement
+    // 400px down the canvas, 1100 − 396 = 704px in from its right.
+    expect(wrap.style.top).toBe('min(400px, calc(100% - var(--launcher-size)))')
+    expect(wrap.style.right).toBe('min(704px, calc(100% - var(--launcher-size)))')
+    expect(JSON.parse(localStorage.getItem('ca.launcherSpot') ?? 'null')).toEqual({
+      top: 400,
+      right: 704,
+    })
+    // Taken once: the next time he mounts, he stays where he is.
+    expect(takeLauncherArrival()).toBeNull()
+  } finally {
+    for (const [name, descriptor] of Object.entries(descriptors))
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, name, descriptor)
+  }
 })

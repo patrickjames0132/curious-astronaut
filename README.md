@@ -21,7 +21,8 @@ The graph you left is kept in memory.
 **Nova**, your AI research assistant (the little astronaut in the corner, since
 v9.0.0), is one assistant beside every view: a chat's whole page when no paper
 is open, docked beside a paper's cards, Citation Graph, Knowledge Graph or
-Reader otherwise (on the right or along the bottom; ✕ tucks Nova back into the
+Reader otherwise (on the right or along the bottom, or popped out as a window
+over the view that grows out of the astronaut; ✕ tucks Nova back into the
 astronaut, which you can drag anywhere). **Chats own the conversation; views
 lend it context.** A paper keeps no chat of its own: Nova talks in the chat you
 were last in, and a menu under the panel's title switches chats. The bin beside

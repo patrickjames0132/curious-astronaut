@@ -81,8 +81,9 @@ const CHAT_WITH_NOVA: TourStep = {
   title: 'Chat with Nova',
   body:
     'This is Nova, open beside the view you’re in. Nova talks in the chat you were last ' +
-    'in, so the conversation follows you from tool to tool and paper to paper. Its ✕ ' +
-    'folds it back into the astronaut.',
+    'in, so the conversation follows you from tool to tool and paper to paper. The ' +
+    'buttons by its ✕ dock it right or along the bottom, or pop it out as a window you ' +
+    'can drag by its title. Its ✕ folds it back into the astronaut.',
 }
 
 /**

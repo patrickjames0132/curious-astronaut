@@ -26,13 +26,22 @@ vi.mock('../src/teacher/Teacher', () => ({
     onClose,
     dock,
     onDockChange,
+    floating,
+    onFloatChange,
   }: {
     collapsed?: boolean
     onClose?: () => void
     dock?: 'right' | 'bottom'
     onDockChange?: (dock: 'right' | 'bottom') => void
+    floating?: boolean
+    onFloatChange?: (floating: boolean) => void
   }) => (
-    <aside data-testid="teacher" data-collapsed={String(!!collapsed)} data-dock={dock}>
+    <aside
+      data-testid="teacher"
+      data-collapsed={String(!!collapsed)}
+      data-dock={dock}
+      data-floating={String(!!floating)}
+    >
       {onClose && (
         <button type="button" onClick={onClose}>
           Close assistant
@@ -41,6 +50,11 @@ vi.mock('../src/teacher/Teacher', () => ({
       {onDockChange && (
         <button type="button" onClick={() => onDockChange(dock === 'right' ? 'bottom' : 'right')}>
           Flip dock
+        </button>
+      )}
+      {onFloatChange && (
+        <button type="button" onClick={() => onFloatChange(!floating)}>
+          Toggle float
         </button>
       )}
     </aside>
@@ -164,6 +178,30 @@ it('docks on the right or along the bottom, and remembers which (v9.0.0)', async
   expect(screen.getByTestId('teacher').dataset.dock).toBe('bottom')
   expect(body().classList.contains('dock-bottom')).toBe(true)
   expect(localStorage.getItem('ca.assistantDock')).toBe('bottom')
+})
+
+it('floats over the view, keeping the edge it goes back to (v9.15.0)', async () => {
+  localStorage.setItem('ca.assistantDock', 'bottom')
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const { container } = render(
+    <Provider store={store}>
+      <App />
+    </Provider>,
+  )
+  await act(async () => {
+    await store.dispatch(loadGraph({ seed: 'paper' }))
+  })
+  const body = () => container.querySelector('.shell-body')!
+  expect(body().classList.contains('dock-bottom')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle float' }))
+  // Out of the layout: the view gets the whole body back.
+  expect(screen.getByTestId('teacher').dataset.floating).toBe('true')
+  expect(body().classList.contains('dock-bottom')).toBe(false)
+  expect(localStorage.getItem('ca.assistantFloat')).toBe('1')
+  expect(screen.getByTestId('teacher').dataset.dock).toBe('bottom')
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle float' }))
+  expect(body().classList.contains('dock-bottom')).toBe(true)
+  expect(localStorage.getItem('ca.assistantFloat')).toBe('0')
 })
 
 it('puts “Back to reading” in the ↑’s place after a lesson opened from the Reader (v8.44.0)', async () => {
