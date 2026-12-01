@@ -175,43 +175,51 @@
 /* Nova waving from the right margin of a conversation (v9.7.0), pinned
    beside the ask bar so the transcript scrolls past it. The cutout
    (`public/nova-wave.webp`) has a transparent background, so it sits on
-   either theme's page as is. Always shown, and Nova is what gives as the
-   window narrows, never the column (Patrick: a narrowing column was tried
-   and undone). A first cut hid it when the margin got narrow, which a laptop
-   window with the rail open always was, so it never showed. The landing is
-   a size container so Nova is laid out from its width, which the rail eats
-   into, rather than the viewport's. */
+   either theme's page as is. He never shrinks and never crowds the column
+   (Patrick, v9.15.1): he is always 80px, a set gap from the column, and
+   when the gutter is too narrow to hold that gap, him and 8px of air, he
+   simply isn't shown. The column never gives either (Patrick: a narrowing
+   column was tried and undone). Before v9.15.1 it went the other way: he
+   shrank to as little as 36px and then leaned into the column so he was
+   always there, because a first cut that hid him never showed on a laptop
+   window with the rail open. The landing is a size container so Nova is laid
+   out from its width, which the rail eats into, rather than the viewport's. */
 .teacher.landing {
   container-type: inline-size;
 }
 .teacher.landing > .nova-margin {
   /* The gutter: from the column's right edge to the landing's, its padding
      included. `cqw` is the landing's content width, the box the 720px
-     column centres in; below 720px the column fills it and only the 24px
-     padding is left. */
-  --gutter: max(24px, (100cqw - 720px) / 2 + 24px);
-  /* 80px at most (200, then 96, both loomed, Patrick), else the gutter less
-     8px of air each side, but never under 36px so he's always there. */
-  --nova: clamp(36px, var(--gutter) - 16px, 80px);
+     column centres in. */
+  --gutter: calc((100cqw - 720px) / 2 + 24px);
+  /* 80px (200, then 96, both loomed, Patrick), and fixed. */
+  --nova: 80px;
   /* Nova's distance from the column, held however wide the window gets. */
   --nova-gap: 24px;
   position: absolute;
   /* A set gap past the column's right edge, so he stays with the chat
      (Patrick: centred in the gutter, an ultrawide monitor left him far off
      from everything). `left` is measured from the padding edge, so the
-     column's right edge is 100cqw + 48px - gutter and the landing's is
-     100cqw + 48px. Once the gutter can't hold the gap and Nova, he stops 6px
-     short of the window's right edge and leans into the column instead, so a
-     narrow window never cuts him off. Feet a little above the bar's top (it
-     runs about 40–96px up from the bottom, so 16px of air); level with the
-     bar's bottom, the bar clipped him. */
-  left: min(100cqw + 48px - var(--gutter) + var(--nova-gap), 100cqw + 42px - var(--nova));
+     column's right edge is 100cqw + 48px - gutter. Feet a little above the
+     bar's top (it runs about 40–96px up from the bottom, so 16px of air);
+     level with the bar's bottom, the bar clipped him. */
+  left: calc(100cqw + 48px - var(--gutter) + var(--nova-gap));
   bottom: 112px;
   width: var(--nova);
   margin: 0;
   pointer-events: none;
   user-select: none;
   animation: fade 0.55s var(--ease-fade) both;
+}
+/* Too narrow to hold him whole: gone, not squeezed. He needs a gutter of
+   gap + Nova + air = 24 + 80 + 8 = 112px, and the gutter is
+   (width - 720px) / 2 + 24px, so the landing's content box must be at
+   least 896px wide. Container queries can't read custom properties, so
+   this number has to move with --nova, --nova-gap and the 720px column. */
+@container (width < 896px) {
+  .teacher.landing > .nova-margin {
+    display: none;
+  }
 }
 /* Nothing to label and nothing to close — the head would be an empty bar. */
 .teacher.landing .teacher-head {

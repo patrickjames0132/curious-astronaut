@@ -1765,7 +1765,8 @@ export default function Teacher({
       )}
       {/* Nova waving from the right margin of a full-screen chat, once the
           painting over the greeting has gone (v9.7.0, Patrick). Decorative,
-          and teacher.css hides it when the margin is too narrow to hold it. */}
+          and never shrunk: teacher.css hides it when the margin is too
+          narrow to hold it whole (v9.15.1). */}
       {landing && chat.length > 0 && (
         <img className="nova-margin" src="/nova-wave.webp" alt="" aria-hidden="true" />
       )}
