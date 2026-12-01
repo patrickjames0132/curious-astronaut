@@ -1015,6 +1015,32 @@
 
 ### AI teacher & lectures
 
+- [x] **Nova pops out as a floating window, beside the astronaut** *(v9.15.0;
+      Patrick, 2026-11-30)* — Nova could dock on the right or along the
+      bottom, nothing else. A second header button now pops the chat out as a
+      window over the view, out of the layout so the view keeps its whole
+      width; the same button docks it again, to the edge it left (the edge and
+      the float are remembered apart, `ca.assistantDock` /
+      `ca.assistantFloat`). Docked ↔ floating is the edge flip's FLIP morph.
+      **It grows out of the astronaut and shrinks back into him**
+      (`float-in` / `float-out`, with his centre and width written into CSS
+      variables before the first frame). Opening, he has already gone, so he
+      notes his box as he leaves (`assistant/launcherBox.ts`, from a layout
+      effect's cleanup); closing, he is back in the same commit and measured
+      where he stands, with offsets rather than his own box, which his pop-in
+      scale would skew. **It opens in his place** (`teacher/floatSpot.ts`):
+      pinned at his corner nearest the view's own, so it always unfolds toward
+      the middle, then kept 12px inside. **It drags by its title row**, and
+      **closed after a drag he lands where it was left** (`launcherInWindow`,
+      the placement run backward, handed to him through `sendLauncherTo`), so
+      the next open puts it back there. **Closed from a dock, he goes home** to
+      his corner. Found in testing: the window's `overflow: hidden` clipped the
+      model picker, so it isn't clipped (nothing inside paints into its
+      rounded corners); and the open-beside-him placement ran on *every*
+      reopen, writing a floating spot onto a docked panel, which below 900px
+      (where the dock covers the view, absolutely positioned) pulled it into
+      the middle. It runs only while floating now, with a test that
+      reproduced it.
 - [x] **Back / Next through a Citation Graph lecture** *(v9.12.0; Patrick,
       2026-11-29)* — a lecture told in the Citation Graph's chat could only be
       read by clicking its beats one at a time, while the Reader's guided read
@@ -5697,6 +5723,28 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The 📚 Library filters chip animates in with the first source and out
+      with the last** *(v9.13.0; Patrick, 2026-11-29)* — the chip used to pop
+      into Nova's tool row (or the docked bar) on the first upload and vanish
+      when the last source was deleted, so Paper filters jumped sideways each
+      time. Now it arrives in two beats. First its slot slides open from
+      nothing, so its neighbours glide aside: `Fold`'s grid-track trick turned
+      on its side, plus a -6px margin that cancels the row's flex gap. Then
+      the chip slowly rises 8px and fades up, 600ms on ease-in-out. Leaving
+      plays the same motion backwards, a little quicker: the chip sinks and
+      fades, then the slot eases shut. The design went through three of
+      Patrick's passes. Slot-and-fade together felt unsmooth, so the chip
+      became a separate, slower rise after the slot. Then the exit read as
+      jagged next to the entrance, because it ran 160ms on the app's usual
+      `--ease-fade`, which accelerates too hard for this. So the exit became a
+      mirror of the entrance. The exit runs through `ui/usePresence`, which
+      gained an optional per-caller fallback because this exit (about 640ms)
+      outlasts the hook's default 600ms. During the exit the chip keeps
+      drawing its last sources, so the badge never flashes "0". The entrance
+      plays only after the picker has seen the library loaded *and empty*,
+      so the startup fetch and a remount between landing and docked never
+      replay it (`useSourceScope` now exposes `loaded`). Reduced motion skips
+      both. Pinned by `test/teacher/SourcePicker.test.tsx`.
 - [x] **A paper's tool cards show when their tool is busy in the
       background** *(v9.11.0; Patrick, 2026-11-06–17)* — leave a tool
       mid-load and go back up to the card home, and nothing there said it was
@@ -7635,6 +7683,55 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       top-bar credit (starburst SVG + anthropic.com link) removed, with its
       `.cc-credit` CSS and README/comment mentions. *(From the `todos.md`
       inbox, 2026-07-08.)*
+- [x] **Tidy the tour's ordering and card titles** *(v9.14.0)* — polish, not a bug: the
+      steps teach the right things, they just **arrive in the wrong order**
+      and some **card titles want renaming**. Explicitly *not* about length
+      (Patrick, 2026-08-16 — "it's not the length of the tour") — no stop
+      gets cut to save time. Both lists live in `tour/steps.ts`.
+
+      **The ordering problem is the rail.** `HOME_TOUR` walks ask →
+      direct-search → filters → **provider** → **library button** → library
+      panel → assistant panel → **rail (saved graphs)** → **settings**, so it
+      crosses from the rail to the centre and back: the four rail controls
+      are visited in two groups split by a stop in the middle of the screen,
+      and within the rail they don't follow the rail's own top-to-bottom
+      order (saved graphs sit *above* the data source, but are taught last).
+      `GRAPH_TOUR` already follows the eye (controls panel → find → detail
+      panel → teacher) and is the smaller job.
+
+      **The titles to re-read** are the ones that name a mechanism rather
+      than what the reader gets: *"Release · Fit · Refresh · Clear"* (a list
+      of buttons as a heading), *"How many of each"*, *"Open a paper"* (which
+      targets the hint line, not a paper), *"Four lectures"* (a count that
+      goes stale the moment a mode is added). One rule to hold: the bubble's
+      title doubles as the **jump select** (see `tour/README.md`), so titles
+      are navigation labels — they have to read well out of context, in a
+      list, not just above their own card.
+
+      **Shipped (v9.14.0, 2026-11-30)** — every tour reworked stop by stop
+      in the browser with Patrick, well past the original ask:
+      - **One shape for every tool tour:** what you're looking at, its
+        controls, Return to menu, then Nova. The Knowledge Graph and Citation
+        Graph led; the Reader, Criticisms and the cards home followed.
+      - **Nova broken into short stops**, shared by every tour
+        (`NOVA_PANEL_STOPS`): Chat with Nova, which chat, Delete a chat, the
+        conversation, chat filters, Ask, the model picker, the library scope.
+      - **A tour leaves the screen as it found it:** whatever a stop opens
+        (graph and Knowledge Graph controls, the detail panel, Nova, the
+        Contents rail, the sidebar) closes once the walk moves past it, but
+        only if the tour was what opened it.
+      - **Scrolling stops ride the page:** a stop deep in the paper glides
+        there, and the spotlight appears as the target arrives, stuck to it;
+        the next stop glides back. Fixed on the way: a stop arriving
+        mid-glide recorded the half-scrolled position, so the return
+        stopped short of the top.
+      - **No flashing stops:** the bubble stays hidden until its target is
+        found, and `presentIf` gates view-specific stops (Interconnected links
+        only in Force).
+      - **The home tour** opens with the conversation and the rail as short
+        stops, the rail ones boxing just their piece (with the hover-only ⋮
+        and ＋ shown while explained), then the bar, filters, data source,
+        Library, Settings, light/dark and Help.
 
 ### Infrastructure, quality & tooling
 

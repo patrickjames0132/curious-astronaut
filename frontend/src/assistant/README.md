@@ -43,7 +43,7 @@ assistant/
   launcherFrames.ts     — his sprite sheet, and which frame follows which:
                         turn in, bob while hovered, turn back (v9.9.0)
   launcherBox.ts        — where he is on screen, for the floating chat to pop
-                        out of and shrink back into (v9.13.0)
+                        out of and shrink back into (v9.15.0)
 ```
 
 The views' own layers are thin:
@@ -166,7 +166,7 @@ reads and which tools it gets.
   graph, the course and the paper are wider than they are tall, so a bottom
   dock costs them less. Below 900px it covers the view instead of
   squeezing it, and Esc from inside puts it away.
-- **Or floats over the view, popping out of the astronaut** (v9.13.0,
+- **Or floats over the view, popping out of the astronaut** (v9.15.0,
   Patrick). The header's second dock button pops the chat out as a window
   over the view, out of the layout so the view keeps its whole width; the
   same button docks it again, to the edge it left (the edge and
@@ -196,11 +196,11 @@ reads and which tools it gets.
   chat already open), it takes the top-right corner. The window isn't
   clipped to its rounding: its popovers (the model picker, the library and
   mention menus) open past its edges.
-- **Closed from a dock, he goes home** (v9.13.0, Patrick). A docked chat
+- **Closed from a dock, he goes home** (v9.15.0, Patrick). A docked chat
   sits nowhere near where he was dragged, so its ✕ (and Esc) forgets his
   spot just before closing (`sendLauncherHome`, `launcherBox.ts`, which
   holds his spot's storage key for that), and he mounts in the corner.
-- **Closed after a drag, he lands where the window was left** (v9.13.0,
+- **Closed after a drag, he lands where the window was left** (v9.15.0,
   Patrick). The chat sends him a box (`sendLauncherTo`): his size, pinned at
   the window's corner nearest the view's own (`teacher/floatSpot.ts`'s
   `launcherInWindow`, `besideLauncher` run backward), so the next open puts

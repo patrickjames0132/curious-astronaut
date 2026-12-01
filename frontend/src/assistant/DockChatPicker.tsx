@@ -101,7 +101,7 @@ export default function DockChatPicker({ chatId }: { chatId: string }) {
     setOpen(false)
   }
   return (
-    <div className="teacher-chat scope-wrap" ref={wrapRef}>
+    <div className="teacher-chat scope-wrap" ref={wrapRef} data-tour="dock-chat">
       <div className="teacher-chat-row">
         <button
           type="button"
@@ -120,6 +120,7 @@ export default function DockChatPicker({ chatId }: { chatId: string }) {
           <button
             ref={deleteRef}
             type="button"
+            data-tour="dock-chat-delete"
             className={`teacher-chat-delete expandable-delete${confirming ? ' confirming' : ''}`}
             onClick={() => {
               if (!confirming) {

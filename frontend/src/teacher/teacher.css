@@ -63,7 +63,7 @@
 .teacher.dock-bottom.reopening {
   animation-name: panel-in-bottom;
 }
-/* Floating over the view (v9.13.0, Patrick): a window in the body's
+/* Floating over the view (v9.15.0, Patrick): a window in the body's
    top-right corner, out of the layout, so the view keeps its whole width. It
    keeps the width it has beside the view (and the same left-edge handle) and
    takes the height the body allows. Opening, it grows out of the astronaut;
@@ -585,6 +585,95 @@
 }
 .teacher-chat-new:hover {
   color: var(--text-strong);
+}
+/* The 📚 chip arriving with the first library source and leaving with the
+   last (SourcePicker). Two layers, two jobs. The OUTER makes room: its slot
+   slides open from nothing, so the chips beside it glide aside (`Fold`'s
+   grid-track trick on its side, a one-column grid whose track runs from 0fr;
+   the -6px margin at 0fr cancels the 6px flex gap of both rows it lives in,
+   `.ask-tools` and `.teacher-ask`, or the neighbours would still jump by the
+   gap). The INNER is the chip itself: once the room is nearly made, it rises
+   a few pixels from below while it slowly fades up from nothing, the app's
+   rise + fade entrance (index.css), only slower, since this is the one
+   moment the chip is new. Leaving is the same motion played backwards, a
+   little quicker: the chip sinks and fades, then the slot eases shut. Both
+   beats of the exit are on smooth ease-in-out curves; the app's usual
+   --ease-fade exit accelerates too hard here and read as jagged. Rise and fade are separate
+   animations so each gets its own easing. The inner clips only sideways and
+   only while moving: the rise must not be cut off at the bottom, and the
+   popover must never be clipped at rest. SourcePicker ends the entrance on
+   `source-fade` and the exit on `source-slot-close`, the last of each. */
+.source-presence {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+.source-presence-inner {
+  min-width: 0;
+}
+.source-presence.opening > .source-presence-inner,
+.source-presence.closing > .source-presence-inner {
+  overflow-x: clip;
+}
+@keyframes source-slot-open {
+  from {
+    grid-template-columns: 0fr;
+    margin-inline-start: -6px;
+  }
+}
+@keyframes source-slot-close {
+  to {
+    grid-template-columns: 0fr;
+    margin-inline-start: -6px;
+  }
+}
+@keyframes source-rise {
+  from {
+    transform: translateY(8px);
+  }
+}
+@keyframes source-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes source-sink {
+  to {
+    transform: translateY(8px);
+  }
+}
+@keyframes source-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Entrance: slot 340ms, then the chip over 600ms, starting as the slot is
+   about to settle (280ms) so the two beats hand over without a dead pause. */
+.source-presence.opening {
+  animation: source-slot-open var(--motion-fold) var(--ease-rise) both;
+}
+.source-presence.opening > .source-presence-inner {
+  animation:
+    source-rise 600ms var(--ease-rise) 280ms both,
+    source-fade 600ms ease-in-out 280ms both;
+}
+/* Exit: the chip sinks and fades over 360ms; the slot starts closing as the
+   chip is nearly gone (300ms) and eases shut over 340ms. */
+.source-presence.closing {
+  animation: source-slot-close 340ms ease-in-out 300ms both;
+  pointer-events: none;
+}
+.source-presence.closing > .source-presence-inner {
+  animation:
+    source-sink 360ms ease-in-out both,
+    source-fade-out 360ms ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .source-presence.opening,
+  .source-presence.closing,
+  .source-presence.opening > .source-presence-inner,
+  .source-presence.closing > .source-presence-inner {
+    animation: none;
+  }
 }
 /* Source-scope selector in the assistant header — a button opening a checkbox
    popover that pins the library search to a subset of sources (or all). */

@@ -580,7 +580,7 @@ Knowledge Graph it adds a concept, and the Reader has no graph to add to
 - **The assistant is the one assistant, beside the Reader.** Since v9.0.0
   (stage 3 of the OnePager's "One assistant") there is one panel for every
   view (`teacher/Teacher`), docked right or along the bottom or floating
-  over the view (v9.13.0), behind the
+  over the view (v9.15.0), behind the
   floating astronaut when closed; `useReaderView.ts` and `askReader.ts` give it the
   Reader's words and what to send (`assistant/views`). It talks in the
   dock's chat (`store/chats`; until v9.0.0 a Reader chat of its own), and
@@ -603,6 +603,14 @@ Knowledge Graph it adds a concept, and the Reader has no graph to add to
   breaks and drops footnote marks, and finds where the passage is from through the
   `data-passage-from` each section carries ("section 3.2, Attention", "the
   abstract", "the part on Encoder" for an unnumbered paragraph heading).
+
+## The tour's Contents stop
+
+`Reader` takes the guided tour's `tourStage`, as `GraphExplorer` and
+`KnowledgeNetwork` do. At `'contents'` it opens a folded contents rail so the
+stop has something to spotlight, and folds it again once the walk moves on,
+only if the tour was what opened it: a rail the reader left open stays open. The
+work is `contents/`'s `useTourRail`, which Criticisms shares.
 
 ## Design decisions worth knowing
 

@@ -108,3 +108,10 @@ compact modal beside the rail. The expanded sidebar shows the tree directly.
 The modal shares expansion state and row controls with the full sidebar. The native dialog contains keyboard focus, closes with
 Escape, its close button or a click outside, and restores focus to the launcher.
 Opening another exploration loads its children just as the sidebar does.
+
+The home tour points into the rail at five anchors: `rail` (the whole rail),
+`rail-explorations` (the list, its fallback on the landing page),
+`rail-threads` (`ThreadList`), `session-row` (the active `SessionRow`) and
+`rail-collapse` (the helmet row). `shell.css` shows the hover-only ⋮ and ＋
+while the tour's `data-tour-spot` mark is on their row or list, so the stop
+explaining them doesn't point at an invisible button (`tour/README.md`).

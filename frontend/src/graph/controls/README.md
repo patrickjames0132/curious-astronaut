@@ -51,8 +51,9 @@ canvas about what "a reference" looks like, and both style via
   targets must survive a collapse. The panel steps stage `'controls'`
   (`tour/steps.ts` → `Curious Astronaut` → `GraphExplorer`'s `tourStage` → the
   `stagedOpen` prop), which re-expands a collapsed panel so the walk has
-  something to spotlight; it never re-collapses after (no tidy-up, same as
-  the detail panel's staged seed selection).
+  something to spotlight, and re-collapses it when the walk moves on —
+  only if the tour was what expanded it (a panel the reader opened stays
+  open; same rule as the detail panel's staged seed selection).
 - **The chips are the only node-type filter, and the seed has one** (v7.17.0).
   Each toggles one kind of node on/off; a hidden relation's edges drop, and
   neighbors reachable only through them fall out of the view. They are driven

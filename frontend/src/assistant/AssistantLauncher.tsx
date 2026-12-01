@@ -26,7 +26,7 @@
  * unchanged. Its spot is kept as its distance from the top-right corner, and
  * the stylesheet keeps it on the canvas however small the canvas gets.
  *
- * **The floating chat pops out of him** (v9.13.0): as he leaves he notes
+ * **The floating chat pops out of him** (v9.15.0): as he leaves he notes
  * where he stood (`launcherBox`), and the chat grows from that box and later
  * shrinks back into him.
  *
@@ -154,7 +154,7 @@ export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
       if (wrap) noteLauncherBox(wrap)
     }
   }, [])
-  // Arriving where the floating chat was dragged to (v9.13.0, Patrick): the
+  // Arriving where the floating chat was dragged to (v9.15.0, Patrick): the
   // chat sends the box (`sendLauncherTo`) and he makes it his spot, on his
   // own canvas, remembered like a drag. Written straight onto him as well,
   // so the chat's shrink, measured in this same commit, lands on him there.

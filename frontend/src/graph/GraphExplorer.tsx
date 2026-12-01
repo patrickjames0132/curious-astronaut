@@ -359,9 +359,20 @@ export default function GraphExplorer({
 
   // The guided tour's detail-panel stops: when the tour stages 'details' and
   // nothing is selected (the user ✕'d the panel), select the seed so the
-  // walk has a panel to spotlight.
+  // walk has a panel to spotlight — and close it again once the walk leaves
+  // those stops, if it's still the paper the tour picked (a tour leaves the
+  // screen as it found it; a paper the reader opened stays open).
+  const tourSelected = useRef<string | null>(null)
   useEffect(() => {
-    if (tourStage === 'details' && !selectedId && graph) setSelectedId(graph.seed.id)
+    if (tourStage === 'details') {
+      if (!selectedId && graph) {
+        tourSelected.current = graph.seed.id
+        setSelectedId(graph.seed.id)
+      }
+    } else if (tourSelected.current) {
+      if (selectedId === tourSelected.current) setSelectedId(null)
+      tourSelected.current = null
+    }
   }, [tourStage, selectedId, graph, setSelectedId])
 
   // "Show in Citation Graph" from the Reader's citation card (v8.43.0) and
@@ -958,7 +969,7 @@ export default function GraphExplorer({
 
   return (
     <>
-      <main className="canvas-wrap" ref={wrapRef}>
+      <main className="canvas-wrap" ref={wrapRef} data-tour="graph">
         {children}
 
         {hasGraph && (

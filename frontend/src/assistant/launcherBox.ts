@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Where the astronaut is on screen, for the floating chat (v9.13.0) to pop
+ * Where the astronaut is on screen, for the floating chat (v9.15.0) to pop
  * out of and shrink back into.
  *
  * The two ends of that animation see him differently. **Closing**, he is

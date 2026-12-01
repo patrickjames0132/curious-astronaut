@@ -279,7 +279,7 @@ export default function SideBar({
   })
 
   const explorationList = (
-    <div className="rail-sessions" ref={sessionList}>
+    <div className="rail-sessions" data-tour="rail-explorations" ref={sessionList}>
       {sessions.length > 0 && !explorationsDialogOpen && (
         <p className="rail-heading">Explorations</p>
       )}
@@ -322,6 +322,7 @@ export default function SideBar({
     <nav
       className={`rail${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}`}
       data-tour="rail"
+      data-explorations={sessions.length}
       aria-label="Main"
       style={collapsed ? undefined : { width }}
     >
@@ -336,6 +337,7 @@ export default function SideBar({
         <button
           type="button"
           className="rail-item rail-brandrow"
+          data-tour="rail-collapse"
           onClick={onToggle}
           title={open ? 'Collapse the menu' : 'Expand the menu'}
           aria-label={open ? 'Collapse the menu' : 'Expand the menu'}
@@ -460,6 +462,7 @@ export default function SideBar({
         <button
           type="button"
           className="rail-item"
+          data-tour="theme-btn"
           onClick={onToggleTheme}
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >
@@ -477,6 +480,7 @@ export default function SideBar({
         <button
           type="button"
           className="rail-item"
+          data-tour="help-btn"
           onClick={onStartTour}
           title="A quick guided tour of the tools on screen"
         >

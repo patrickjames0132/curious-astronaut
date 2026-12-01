@@ -180,7 +180,7 @@ it('docks on the right or along the bottom, and remembers which (v9.0.0)', async
   expect(localStorage.getItem('ca.assistantDock')).toBe('bottom')
 })
 
-it('floats over the view, keeping the edge it goes back to (v9.13.0)', async () => {
+it('floats over the view, keeping the edge it goes back to (v9.15.0)', async () => {
   localStorage.setItem('ca.assistantDock', 'bottom')
   const store = configureStore({ reducer: { workspace, transcript, explorations } })
   const { container } = render(

@@ -327,7 +327,7 @@ describe('the docked assistant panel', () => {
     expect(container.querySelector('.teacher-head-right')?.contains(scope!)).toBe(false)
   })
 
-  it('pops out over the view from either edge (v9.13.0)', () => {
+  it('pops out over the view from either edge (v9.15.0)', () => {
     const onFloatChange = vi.fn()
     const { container } = render(
       <Teacher

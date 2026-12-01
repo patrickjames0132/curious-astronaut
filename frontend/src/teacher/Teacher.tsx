@@ -172,7 +172,7 @@ function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean
 
 /**
  * The dock glyph: a window with its panel where the button would put it,
- * along an edge or floating clear of them (v9.13.0), so the button shows
+ * along an edge or floating clear of them (v9.15.0), so the button shows
  * where the assistant goes.
  *
  * @param props Component props.
@@ -195,7 +195,7 @@ function DockGlyph({ to }: { to: AssistantDock | 'float' }) {
 }
 
 /**
- * How the floating window (v9.13.0) is drawn when it is still inside the
+ * How the floating window (v9.15.0) is drawn when it is still inside the
  * astronaut: shrunk to his width and centred on him. The pop-out keyframes
  * (`float-in` / `float-out`, teacher.css) read these.
  *
@@ -252,7 +252,7 @@ export default function Teacher({
   dock?: AssistantDock
   /** Move it to the other edge (the header's dock button). */
   onDockChange?: (dock: AssistantDock) => void
-  /** A window over the view instead (v9.13.0), popping out of the
+  /** A window over the view instead (v9.15.0), popping out of the
    *  astronaut; `dock` is the edge it goes back to. */
   floating?: boolean
   /** Pop it out, or dock it again (the header's other button). */
@@ -493,12 +493,12 @@ export default function Teacher({
     dockedFrom.current = sectionRef.current?.getBoundingClientRect() ?? null
     onDockChange?.(next)
   }
-  // Popping out and docking again morph the same way (v9.13.0).
+  // Popping out and docking again morph the same way (v9.15.0).
   const moveFloat = (next: boolean) => {
     dockedFrom.current = sectionRef.current?.getBoundingClientRect() ?? null
     onFloatChange?.(next)
   }
-  // **Floating, it opens beside the astronaut** (v9.13.0, Patrick): each time
+  // **Floating, it opens beside the astronaut** (v9.15.0, Patrick): each time
   // it opens or pops out, it takes his place (`floatSpot`), and a drag by its
   // title row moves it from there until it closes. Placed before the morph
   // and the pop-out below measure it, so both see where it lands: written
@@ -598,7 +598,7 @@ export default function Teacher({
       })
   }, [dock, floating])
   // **Floating, it pops out of the astronaut and shrinks back into him**
-  // (v9.13.0, Patrick): opened, the window grows from wherever he stood;
+  // (v9.15.0, Patrick): opened, the window grows from wherever he stood;
   // closed, it shrinks into where he reappears. Before the frame paints, the
   // keyframes are told where he is (`aimAtLauncher`).
   useLayoutEffect(() => {
@@ -606,7 +606,7 @@ export default function Teacher({
     if (panelBox && floating && !landing && (reopening || panel.closing))
       aimAtLauncher(panelBox, launcherBox())
   }, [floating, landing, reopening, panel.closing])
-  // Closed from a dock, the astronaut comes back in his corner (v9.13.0,
+  // Closed from a dock, the astronaut comes back in his corner (v9.15.0,
   // Patrick): a docked chat sits nowhere near where he was dragged, so he
   // goes home. Closed floating, he reappears where he was, which the window
   // shrinks back into.
@@ -1796,7 +1796,7 @@ export default function Teacher({
                   <DockGlyph to={dock === 'right' ? 'bottom' : 'right'} />
                 </button>
               )}
-              {/* Pop out over the view, or back to the edge it left (v9.13.0). */}
+              {/* Pop out over the view, or back to the edge it left (v9.15.0). */}
               {onFloatChange && (
                 <button
                   type="button"
@@ -1847,7 +1847,12 @@ export default function Teacher({
           that does the same job more honestly. So the sections are gone and
           the two shapes are now the same shape. The follow-the-bottom effect
           above watches this box, so a streaming answer keeps itself in view. */}
-      <div className="teacher-scroll" ref={scrollRef} onScroll={onTranscriptScroll}>
+      <div
+        className="teacher-scroll"
+        ref={scrollRef}
+        onScroll={onTranscriptScroll}
+        data-tour="assistant-turns"
+      >
         {tagChoices.length > 1 && (
           <TagFilter
             tags={tagChoices}

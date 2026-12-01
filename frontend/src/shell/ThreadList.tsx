@@ -146,7 +146,7 @@ export default function ThreadList({
     />
   )
   return (
-    <nav className="thread-list" aria-label={`Threads in ${record.title}`}>
+    <nav className="thread-list" data-tour="rail-threads" aria-label={`Threads in ${record.title}`}>
       <GroupHead
         name="Chats"
         open={chatsOpen}

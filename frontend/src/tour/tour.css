@@ -28,6 +28,16 @@
     height 0.18s ease;
 }
 
+/* Riding a scrolling page: stuck to the target, no easing to lag behind it. */
+.tour-spotlight.riding {
+  transition: none;
+}
+
+/* The dimmer alone while the page glides: no hole, no outline. */
+.tour-spotlight.waiting {
+  border-color: transparent;
+}
+
 .tour-bubble {
   position: fixed;
   z-index: 72;

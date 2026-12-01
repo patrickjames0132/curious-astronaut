@@ -94,6 +94,117 @@ function isVisible(element: Element): boolean {
 }
 
 /**
+ * Where a glide back is headed, per box, for as long as it's under way. A
+ * stop that arrives mid-glide (two scrolling stops in a row: the Reader's
+ * notes, then its citation) would otherwise note where the box happens to be
+ * on its way back as the place to return to, and every later stop inherited
+ * that halfway point: the walk's last glide back "stops just shy" of the top
+ * (Patrick, 2026-11-30).
+ */
+const RETURNING = new WeakMap<Element, { top: number; left: number; until: number }>()
+/** Long enough for a smooth scroll to finish. */
+const RETURN_MS = 1500
+/** Until when some glide back may still be moving the page. */
+let returningUntil = 0
+
+/**
+ * Where a box is, or where it's gliding back to if it's on its way.
+ *
+ * @param box A scrolling box.
+ * @returns Its resting scroll offsets.
+ */
+function restingScroll(box: Element): { top: number; left: number } {
+  const returning = RETURNING.get(box)
+  if (returning && returning.until > performance.now()) return returning
+  return { top: box.scrollTop, left: box.scrollLeft }
+}
+
+/**
+ * Note the scroll position of every scrolling ancestor of an element (and the
+ * page's), so a stop that scrolls its target into view can put them back.
+ *
+ * @param element The target about to be scrolled into view.
+ * @returns Puts each one back where it was.
+ */
+function rememberScroll(element: Element): () => void {
+  const saved: { box: Element; top: number; left: number }[] = []
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth)
+      saved.push({ box, ...restingScroll(box) })
+  }
+  const pageTop = window.scrollY
+  const pageLeft = window.scrollX
+  return () => {
+    const behavior = scrollBehavior()
+    for (const { box, top, left } of saved) {
+      if (!box.isConnected) continue
+      RETURNING.set(box, { top, left, until: performance.now() + RETURN_MS })
+      returningUntil = performance.now() + RETURN_MS
+      if (box.scrollTo) box.scrollTo({ top, left, behavior })
+      else {
+        box.scrollTop = top
+        box.scrollLeft = left
+      }
+    }
+    if (window.scrollY !== pageTop || window.scrollX !== pageLeft)
+      window.scrollTo({ top: pageTop, left: pageLeft, behavior })
+  }
+}
+
+/** How long a scrolling stop waits for its target before showing anyway. */
+const ARRIVAL_FALLBACK_MS = 1200
+
+/** The spotlight with no hole: the dimmer alone, while a stop's page glides. */
+const DIM_ONLY = { top: '50%', left: '50%', width: 0, height: 0 }
+
+/**
+ * Whether a rect has scrolled into the window: wholly, or for one taller
+ * than the window, in part.
+ *
+ * @param rect The target's rect.
+ * @returns True once it's there.
+ */
+function inWindow(rect: DOMRect): boolean {
+  return rect.height > window.innerHeight
+    ? rect.top < window.innerHeight && rect.bottom > 0
+    : rect.top >= 0 && rect.bottom <= window.innerHeight
+}
+
+/**
+ * Smooth, unless the reader asked for less motion.
+ *
+ * @returns The scroll behavior to use.
+ */
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
+
+/**
+ * Whether an element shows inside the window and every box that clips it:
+ * wholly, or, for one taller than the frame (the Reader's whole page), in
+ * part. Such a target counting as off screen once scrolled it to its own
+ * middle, cutting short the glide back to the top the stop before had
+ * started (Patrick: it "stops just shy of it").
+ *
+ * @param element The target.
+ * @returns True when nothing needs scrolling to show it.
+ */
+function onScreen(element: Element): boolean {
+  const rect = element.getBoundingClientRect()
+  const shows = (top: number, bottom: number) =>
+    rect.height > bottom - top
+      ? rect.top < bottom && rect.bottom > top
+      : rect.top >= top && rect.bottom <= bottom
+  if (!shows(0, window.innerHeight)) return false
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight) continue
+    const frame = box.getBoundingClientRect()
+    if (!shows(frame.top, frame.bottom)) return false
+  }
+  return true
+}
+
+/**
  * Render the coach-mark overlay for the steps whose targets exist.
  *
  * @returns The tour overlay, or null when no step has a visible target.
@@ -109,6 +220,13 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
   const [stops, setStops] = useState<TourStep[] | null>(null)
   const [index, setIndex] = useState(0)
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
+  // A stop that scrolls its target into view rides along with it: nothing
+  // shows (bar the dimmer) until the target has scrolled into the window,
+  // and then the spotlight sticks to it with no easing, as if part of the
+  // page (Patrick, 2026-11-30: the box and bubble arriving first while the
+  // paper slid in behind them looked buggy).
+  const [riding, setRiding] = useState(false)
+  const [arrived, setArrived] = useState(true)
   // The bubble's real height, measured after paint — placement needs it to
   // decide above-vs-below and to clamp without pinching off at the viewport
   // bottom (bodies vary in length per step).
@@ -158,10 +276,24 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
   // and the spotlight sat beside its target.
   useEffect(() => {
     if (!stops || !step) return undefined
+    // The last stop's glide back may still be moving the page under this
+    // one's target: stick to it rather than easing after it.
+    setRiding(performance.now() < returningUntil)
+    setArrived(true)
     let tries = 0
     let timer: number | undefined
     let frame: number | undefined
     let lastRect: DOMRect | null = null
+    // Where everything that can scroll sat before this stop brought its
+    // target into view, put back when the walk moves on (Patrick,
+    // 2026-11-30: a stop deep in the paper shouldn't leave you there).
+    let restore: (() => void) | null = null
+    let waiting = false
+    let arrivalTimer: number | undefined
+    // The element under the spotlight carries `data-tour-spot` while it's
+    // there, so CSS can show what normally waits for a hover (the rail's ⋮
+    // and ＋) while the stop is explaining it.
+    let spotlit: Element | null = null
     const maxTries = step.stage !== undefined ? STAGED_MEASURE_TRIES : MEASURE_TRIES
     const track = (element: Element) => {
       if (!element.isConnected || !isVisible(element)) {
@@ -171,6 +303,10 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
         return
       }
       const rect = element.getBoundingClientRect()
+      if (waiting && inWindow(rect)) {
+        waiting = false
+        setArrived(true)
+      }
       if (
         !lastRect ||
         rect.top !== lastRect.top ||
@@ -188,7 +324,27 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
       if (element && isVisible(element)) {
         // Bring a below-the-fold section (deep in a scrollable panel) into
         // view first — once, on arrival, so it never fights the user's scroll.
-        element.scrollIntoView?.({ block: 'nearest' })
+        // Glided there, centred, like the Reader's own jumps (Patrick,
+        // 2026-11-30), and only when it's off screen: one already in view
+        // stays put rather than being nudged to the middle.
+        if (!restore && !onScreen(element)) {
+          restore = rememberScroll(element)
+          waiting = true
+          setRiding(true)
+          setArrived(false)
+          // A target the glide can't bring wholly into the window still
+          // shows, rather than leaving the stop blank.
+          arrivalTimer = window.setTimeout(() => {
+            waiting = false
+            setArrived(true)
+          }, ARRIVAL_FALLBACK_MS)
+          element.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+        }
+        if (spotlit !== element) {
+          spotlit?.removeAttribute('data-tour-spot')
+          spotlit = element
+          element.setAttribute('data-tour-spot', '')
+        }
         track(element)
         return
       }
@@ -205,7 +361,10 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
     attempt()
     return () => {
       window.clearTimeout(timer)
+      window.clearTimeout(arrivalTimer)
       if (frame !== undefined) window.cancelAnimationFrame(frame)
+      spotlit?.removeAttribute('data-tour-spot')
+      restore?.()
     }
   }, [stops, step])
 
@@ -268,8 +427,27 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
 
   return createPortal(
     <div className="tour-backdrop" role="dialog" aria-label="Guided tour">
-      {spot && <div className="tour-spotlight" style={spot} />}
-      <div className="tour-bubble" ref={bubbleRef} style={{ top: bubbleTop, left: bubbleLeft }}>
+      {spot &&
+        (arrived ? (
+          <div className={`tour-spotlight${riding ? ' riding' : ''}`} style={spot} />
+        ) : (
+          // The dimmer alone while the page glides: a hole of nothing.
+          <div className="tour-spotlight riding waiting" style={DIM_ONLY} />
+        ))}
+      {/* Hidden, not unmounted, until its target is found: a staged stop's
+          target mounts a beat after its panel opens, and one that never shows
+          (a Force-only control in Timeline, a chat filter on a one-place
+          chat) is dropped — either way the bubble used to flash up in the
+          corner first. Kept mounted so its height is measured for placement. */}
+      <div
+        className="tour-bubble"
+        ref={bubbleRef}
+        style={{
+          top: bubbleTop,
+          left: bubbleLeft,
+          visibility: spot && arrived ? undefined : 'hidden',
+        }}
+      >
         <div className="tour-bubble-head">
           {/* The title doubles as the jump select: the h4 is the visual, and
               an invisible native <select> stretched over it supplies the
@@ -285,7 +463,7 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
               aria-label="Jump to a tip"
             >
               {stops.map((stop, stopIndex) => (
-                <option key={stop.target} value={stopIndex}>
+                <option key={stopIndex} value={stopIndex}>
                   {stopIndex + 1}. {stop.title}
                 </option>
               ))}

@@ -33,6 +33,7 @@ import {
 } from '../api'
 import ContentsRail, {
   useContentsRail,
+  useTourRail,
   usePinnedEntry,
   type ContentsEntry,
 } from '../contents/ContentsRail'
@@ -173,7 +174,7 @@ function CitingLine({
     <p className="criticism-citer">
       <span className="criticism-citer-title">{paper.title}</span>
       {meta && <span className="criticism-citer-meta"> · {meta}</span>}
-      <span className="criticism-citer-actions">
+      <span className="criticism-citer-actions" data-tour="criticism-actions">
         <button
           type="button"
           onClick={() => onOpen(paper)}
@@ -231,7 +232,11 @@ function CriticismSection({
   const quotes = all ? criticism.quotes : criticism.quotes.slice(0, QUOTES_SHOWN)
   const hidden = criticism.quotes.length - QUOTES_SHOWN
   return (
-    <section className="criticism" id={criticismDomId(number)}>
+    <section
+      className="criticism"
+      id={criticismDomId(number)}
+      data-tour={number === 1 ? 'criticism-first' : undefined}
+    >
       <h2>
         <span className="criticism-number">{number}</span>
         {criticism.name}
@@ -254,7 +259,12 @@ function CriticismSection({
         ))}
       </ul>
       {hidden > 0 && (
-        <button type="button" className="criticism-more" onClick={onToggle}>
+        <button
+          type="button"
+          className="criticism-more"
+          data-tour="criticism-more"
+          onClick={onToggle}
+        >
           {all ? 'Show fewer' : `Show ${hidden} more`}
         </button>
       )}
@@ -268,14 +278,18 @@ function CriticismSection({
  * @param props Component props.
  * @param props.thread The active paper thread.
  * @param props.children The shell's floating overlays (loading, errors).
+ * @param props.tourStage The guided tour's staging: `'contents'` opens a
+ *        folded contents rail, folded again once the walk moves on.
  * @returns The card.
  */
 export default function Criticisms({
   thread,
   children,
+  tourStage,
 }: {
   thread: ThreadRecord
   children?: ReactNode
+  tourStage?: string
 }) {
   const dispatch = useAppDispatch()
   const graph = useAppSelector((state) => state.workspace.graph)
@@ -330,6 +344,8 @@ export default function Criticisms({
 
   // The contents rail: every criticism by its number, the one being read lit.
   const rail = useContentsRail(CONTENTS_KEY, CONTENTS_WIDTH_KEY)
+  // The tour's Contents stop opens a folded rail, and folds it again after.
+  useTourRail(rail, tourStage === 'contents')
   const criticisms = state.status === 'ready' ? state.card.themes : null
   const entries = useMemo(
     () =>
@@ -529,6 +545,7 @@ export default function Criticisms({
                   <button
                     type="button"
                     className="criticisms-again"
+                    data-tour="criticisms-again"
                     onClick={() => load(true)}
                     title="Read the citing sentences again and regroup them, replacing this card"
                   >

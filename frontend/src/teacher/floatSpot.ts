@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Where the floating chat window (v9.13.0) sits over the view: opened
+ * Where the floating chat window (v9.15.0) sits over the view: opened
  * **beside the astronaut** (Patrick), and then wherever it is dragged.
  *
  * **Beside him means in his place.** He is hidden while the chat is open, so

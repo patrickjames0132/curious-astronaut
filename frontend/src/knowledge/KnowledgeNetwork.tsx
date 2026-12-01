@@ -79,6 +79,7 @@ import KnowledgeLegend from './KnowledgeLegend'
 import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
 import { askCourse, explainMessage, type LessonQuote } from './assistant/askCourse'
 import {
+  courseOrder,
   SYNTHESIS_PREFIX,
   courseNames,
   createMap,
@@ -215,10 +216,14 @@ export default function KnowledgeNetwork({
   thread,
   children,
   onAssistant,
+  tourStage,
 }: {
   thread: ThreadRecord
   children?: ReactNode
   onAssistant?: (quote?: LessonQuote) => void
+  /** The guided tour's staging: `'lesson'` holds an item's panel open for
+   *  the tour's panel stops. */
+  tourStage?: string
 }) {
   const dispatch = useAppDispatch()
   const threadId = thread.id
@@ -544,8 +549,32 @@ export default function KnowledgeNetwork({
   // Also when the open item's lesson is cleared under it ("Break it down
   // again" rewrites it, v8.23.0).
   const openHasLesson = !!(map && openId && map.nodes[openId]?.lesson)
+  // The tour's panel stops (`'lesson'`) need a panel open. With none open,
+  // the tour opens one: an item whose lesson is written, else the first
+  // concept in the course (else the paper) WITHOUT writing its lesson, since
+  // a tour must never bill (Patrick's rule: only the reader's own gesture
+  // calls Claude). It closes what it opened when the walk moves on.
+  const tourOpened = useRef<string | null>(null)
+  const tourHolds = tourStage === 'lesson'
   useEffect(() => {
-    if (map && openId) write(map, openId)
+    if (!map) return
+    if (tourHolds) {
+      if (openId) return
+      const order = courseOrder(map)
+      const pick =
+        order.find((id) => map.nodes[id]?.lesson) ??
+        order.find((id) => id !== map.rootId) ??
+        map.rootId
+      tourOpened.current = pick
+      dispatch(knowledgeOpened({ threadId, nodeId: pick }))
+    } else if (tourOpened.current) {
+      if (openId === tourOpened.current) dispatch(knowledgeOpened({ threadId, nodeId: null }))
+      tourOpened.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on the stage, and an open it waits on
+  }, [tourHolds, openId, !!map])
+  useEffect(() => {
+    if (map && openId && openId !== tourOpened.current) write(map, openId)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on open, not on every map edit
   }, [openId, openHasLesson, write])
   // An open lesson whose "How it fits in" section was written for other
@@ -688,6 +717,7 @@ export default function KnowledgeNetwork({
         )}
 
         <KnowledgeControls
+          stagedOpen={tourStage === 'controls'}
           view={view}
           onView={(next) => {
             setView(next)

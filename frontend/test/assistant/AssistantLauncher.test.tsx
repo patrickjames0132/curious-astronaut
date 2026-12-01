@@ -128,7 +128,7 @@ it('treats a press that barely moves as a click, and goes home on ↺', () => {
   expect(localStorage.getItem('ca.launcherSpot')).toBeNull()
 })
 
-it('arrives where the floating chat sent him, and remembers it (v9.13.0)', () => {
+it('arrives where the floating chat sent him, and remembers it (v9.15.0)', () => {
   // jsdom lays nothing out: a 1000 × 600 canvas at (100, 50), and him 96px wide.
   const canvas = document.createElement('div')
   canvas.getBoundingClientRect = () =>
