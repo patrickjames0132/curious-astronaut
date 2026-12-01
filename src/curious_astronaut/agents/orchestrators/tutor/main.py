@@ -171,27 +171,27 @@ class Lesson(BaseModel):
 # No model at construction: `factory.model_for` supplies it per run.
 expand_agent: Agent[None, Prerequisites] = Agent(
     output_type=Prerequisites,
-    instructions=[EXPAND_PROMPT],
+    instructions=[EXPAND_PROMPT, prompts.today],
 )
 place_agent: Agent[None, Placements] = Agent(
     output_type=Placements,
-    instructions=[PLACE_PROMPT],
+    instructions=[PLACE_PROMPT, prompts.today],
 )
 lesson_agent: Agent[None, Lesson] = Agent(
     output_type=Lesson,
-    instructions=[LESSON_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[LESSON_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
 )
 phrase_agent: Agent[None, Prerequisite] = Agent(
     output_type=Prerequisite,
-    instructions=[PHRASE_PROMPT],
+    instructions=[PHRASE_PROMPT, prompts.today],
 )
 synthesis_name_agent: Agent[None, SynthesisName] = Agent(
     output_type=SynthesisName,
-    instructions=[SYNTHESIS_NAME_PROMPT],
+    instructions=[SYNTHESIS_NAME_PROMPT, prompts.today],
 )
 synthesis_agent: Agent[None, Lesson] = Agent(
     output_type=Lesson,
-    instructions=[SYNTHESIS_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[SYNTHESIS_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
 )
 # A lesson or a synthesis written with images (v8.24.0): the same prompt, plus
 # the image tools and how to use them. Separate agents, because the tools need
@@ -199,14 +199,14 @@ synthesis_agent: Agent[None, Lesson] = Agent(
 illustrated_lesson_agent: Agent[images.LessonDeps, Lesson] = Agent(
     output_type=Lesson,
     deps_type=images.LessonDeps,
-    instructions=[LESSON_PROMPT, IMAGES_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[LESSON_PROMPT, IMAGES_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
     tools=[images.find_images, images.show_image],
     retries=images.NUDGES,
 )
 illustrated_synthesis_agent: Agent[images.LessonDeps, Lesson] = Agent(
     output_type=Lesson,
     deps_type=images.LessonDeps,
-    instructions=[SYNTHESIS_PROMPT, IMAGES_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[SYNTHESIS_PROMPT, IMAGES_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
     tools=[images.find_images, images.show_image],
     retries=images.NUDGES,
 )
@@ -216,7 +216,7 @@ illustrated_lesson_agent.output_validator(images.must_show_an_image)
 illustrated_synthesis_agent.output_validator(images.must_show_an_image)
 fit_agent: Agent[None, Lesson] = Agent(
     output_type=Lesson,
-    instructions=[FIT_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[FIT_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
 )
 
 

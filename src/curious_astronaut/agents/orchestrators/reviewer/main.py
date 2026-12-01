@@ -39,7 +39,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent
 
-from ... import factory, streams
+from ... import factory, prompts, streams
 from ..tutor import PaperSection
 from .config import (
     GROUP_AGENT_ID,
@@ -155,9 +155,9 @@ class Criticism(BaseModel):
 
 # No model at construction: each run passes `factory.model_for`, so a blank
 # config can't stop the app booting and a settings edit needs no restart.
-judge_agent: Agent[None, Judgements] = Agent(output_type=Judgements, instructions=[JUDGE_SYSTEM_PROMPT])
-group_agent: Agent[None, Themes] = Agent(output_type=Themes, instructions=[GROUP_SYSTEM_PROMPT])
-place_agent: Agent[None, Pins] = Agent(output_type=Pins, instructions=[PLACE_SYSTEM_PROMPT])
+judge_agent: Agent[None, Judgements] = Agent(output_type=Judgements, instructions=[JUDGE_SYSTEM_PROMPT, prompts.today])
+group_agent: Agent[None, Themes] = Agent(output_type=Themes, instructions=[GROUP_SYSTEM_PROMPT, prompts.today])
+place_agent: Agent[None, Pins] = Agent(output_type=Pins, instructions=[PLACE_SYSTEM_PROMPT, prompts.today])
 
 
 def _target_line(target: Target) -> str:

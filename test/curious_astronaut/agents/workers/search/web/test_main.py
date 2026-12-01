@@ -24,6 +24,12 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import asyncio
+import json
+
+import pytest
+from pydantic_ai import NativeOutput
+from pydantic_ai.messages import ModelResponse, RetryPromptPart, TextPart
+from pydantic_ai.models.function import FunctionModel
 
 from curious_astronaut.agents.workers.search.web import main as web
 
@@ -57,7 +63,7 @@ def test_supported_vendor_still_searches(monkeypatch):
             summary="found it",
             sources=[
                 web.WebSource(
-                    title="T", url="https://example.org", note="what it said"
+                    title="T", url="https://docs.python.org/3/", note="what it said"
                 )
             ],
         )
@@ -77,4 +83,112 @@ def test_supported_vendor_still_searches(monkeypatch):
     findings = asyncio.run(web.scout("anything"))
 
     assert findings.summary == "found it"
-    assert [source.url for source in findings.sources] == ["https://example.org"]
+    assert [source.url for source in findings.sources] == ["https://docs.python.org/3/"]
+
+
+def scripted_findings(*outputs: dict, seen: list | None = None) -> FunctionModel:
+    """A model that finishes with each given WebFindings dict in turn, as the
+    plain JSON text a provider's structured-output mode returns.
+
+    Args:
+        outputs: One findings dict per model request.
+        seen: Collects each request's messages, when given.
+
+    Returns:
+        The scripted model.
+    """
+    state = {"turn": 0}
+
+    def respond(messages, info):
+        if seen is not None:
+            seen.append(messages)
+        output = outputs[state["turn"]]
+        state["turn"] += 1
+        return ModelResponse(parts=[TextPart(json.dumps(output))])
+
+    return FunctionModel(respond)
+
+
+EMPTY = {"summary": "I'm collecting official Clay material…", "sources": []}
+FOUND = {
+    "summary": "Clay lists one solved problem.",
+    "sources": [{"title": "Clay", "url": "https://www.claymath.org/", "note": "status"}],
+}
+
+
+def test_an_empty_first_answer_is_sent_back_to_search():
+    """2026-12-01: the scout's first output was a progress note with no pages,
+    before it had searched — half the researcher's web budget, gone."""
+    seen: list = []
+    result = web.agent.run_sync("Millennium status", model=scripted_findings(EMPTY, FOUND, seen=seen))
+    assert result.output.sources[0].url == "https://www.claymath.org/"
+    retry = [part for part in seen[1][-1].parts if isinstance(part, RetryPromptPart)]
+    assert retry and "Run your web searches now" in str(retry[0].content)
+
+
+def test_a_second_empty_answer_is_believed():
+    """Sometimes the web really has nothing: one send-back, never a failure."""
+    result = web.agent.run_sync("nothing", model=scripted_findings(EMPTY, EMPTY))
+    assert result.output.sources == []
+
+
+def test_the_scout_asks_the_provider_for_structured_output():
+    """v9.16.0: tool output let the model write broken JSON, and PydanticAI's
+    repair prompt made it report on "a broken JSON payload" and cite
+    example.invalid. The provider's structured-output mode can't emit that."""
+    assert isinstance(web.agent.output_type, NativeOutput)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com",
+        "https://www.example.org/page",
+        "https://example.invalid/",
+        "https://arxiv.org/abs/2403.XXXX",
+        "https://site.test/x",
+        "ftp://files.org/paper.pdf",
+        "not a url",
+        "",
+    ],
+)
+def test_placeholder_urls_are_not_sources(url):
+    """2026-12-01: example.com and arxiv 2403.XXXX reached the researcher as
+    sources for a Riemann proof that doesn't exist."""
+    assert not web._is_real_url(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://openai.com/index/navier-stokes-solution/",
+        "https://www.math.uwaterloo.ca/~mrubinst/alpoge_claude_grh/",
+        "https://arxiv.org/abs/2611.29811",
+        "https://counterexample.com/",
+    ],
+)
+def test_real_urls_are_kept(url):
+    assert web._is_real_url(url)
+
+
+def test_scout_drops_placeholders_and_repeats(monkeypatch):
+    page = {"title": "OpenAI", "url": "https://openai.com/index/navier-stokes-solution/", "note": "claim"}
+    repeat = {**page, "note": "same page, other claim"}
+    fake = {"title": "Fake", "url": "https://example.com", "note": "made up"}
+
+    class Result:
+        output = web.WebFindings.model_validate(
+            {"summary": "s", "sources": [page, fake, repeat]}
+        )
+
+    async def fake_run(need, **kwargs):
+        return Result()
+
+    monkeypatch.setattr(web.factory, "supports_web_search", lambda agent_id: True)
+    monkeypatch.setattr(web.factory, "model_for", lambda agent_id: "stub-model")
+    monkeypatch.setattr(web.agent, "run", fake_run)
+
+    findings = asyncio.run(web.scout("anything"))
+    assert [(source.url, source.note) for source in findings.sources] == [
+        ("https://openai.com/index/navier-stokes-solution/", "claim")
+    ]

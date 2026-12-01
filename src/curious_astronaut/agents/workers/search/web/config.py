@@ -20,7 +20,9 @@ that does."""
 
 BUDGETS = factory.agent_entry(AGENT_ID).extras
 """``max_uses`` — how many web searches one run may make. Enforced by the
-provider on the native tool itself, not by our own counter."""
+provider on the native tool itself, not by our own counter — on Anthropic.
+PydanticAI's OpenAI Responses model never sends it (checked 2026-12-01), so
+there it is ignored and the model picks its own number of searches."""
 
 SYSTEM_PROMPT = (
     "You search the web for a researcher who will write the actual answer. "
@@ -41,6 +43,13 @@ SYSTEM_PROMPT = (
     "real URL, the page's title, and one line on what THAT page contributes. "
     "Only pages you actually retrieved. Prefer primary sources (the project, "
     "the lab, the standards body) over coverage of them.\n\n"
+    "Report claims, not just consensus. An announced result — a claimed "
+    "proof, a preprint, a lab's blog post, something contested or not yet "
+    "refereed — is exactly the news you are here to find. Name it, say who "
+    "announced it and when, include its primary page in sources, and state "
+    "its status as the pages describe it. Never drop or blur one because it "
+    "isn't accepted yet: whether it holds up is for the reader to judge, and "
+    "they can only judge a claim you passed on.\n\n"
     "Two hard rules. Never state anything the pages don't support — you are "
     "the grounded source here, and a fabricated claim is worse than an empty "
     "result. And never write the answer, teach the topic, or address the "

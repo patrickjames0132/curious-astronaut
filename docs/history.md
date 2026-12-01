@@ -1015,6 +1015,32 @@
 
 ### AI teacher & lectures
 
+- [x] **Nova knows today's date, and reports this year's news** *(v9.16.0;
+      Patrick, 2026-12-01)* — asked *"What Millennium Prize Problems have been
+      solved? What has AI recently done with Navier–Stokes and the Riemann
+      Hypothesis?"*, Nova answered "unable to find", although OpenAI's
+      September Navier–Stokes announcement and Alpöge's November Lean proof
+      of RH were both on the open web. It took four fixes, each one revealed
+      by the last (both bugs are written up in `docs/bugs.md`):
+      **every agent is told the date** (`prompts.today`, read per run;
+      without it a 2026 page looked like the future and got argued with);
+      **an announced claim is reported, linked, with its status** ("machine-
+      checked in Lean, not yet refereed"), never left out for being
+      unaccepted, contested or only a blog post; **the researcher sends one
+      topic per web search**, with `web_searches` 2 → 3; and **the web
+      scout's output is `NativeOutput`**, because under tool output the model
+      sometimes wrote broken JSON, and PydanticAI's repair prompt then led it
+      to deny having a search tool and cite `example.com`. Along the way:
+      placeholder and repeated URLs are dropped before the researcher sees
+      them; an empty first scout answer is sent back once to actually search;
+      `search_web` logs the scout's summary and URLs, which is what found the
+      JSON bug; and a Semantic Scholar 429 while `read_paper` hydrates an
+      abstract no longer kills the whole answer. It degrades to "Abstract:
+      (unavailable)", and the chip shows a red **📖 Tried** instead of a read
+      that never happened. The final answer linked both announcements with
+      their status, separated them from Anthropic's August zeta-zeros bound,
+      and gave Clay's position (one solved, both claims awaiting acceptance).
+      Patrick: "it worked (yay!)".
 - [x] **Nova pops out as a floating window, beside the astronaut** *(v9.15.0;
       Patrick, 2026-11-30)* — Nova could dock on the right or along the
       bottom, nothing else. A second header button now pops the chat out as a

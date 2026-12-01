@@ -344,8 +344,8 @@ def _figure_list(node: Node, provider: Provider, index: int) -> str:
     )
 
 
-def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> str:
-    """The text handed back for one paper read.
+def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> tuple[str, bool]:
+    """The text handed back for one paper read, and whether the read worked.
 
     Discovered neighbors arrive without abstract/tldr, so those hydrate on
     demand — from the graph's provider (OpenAlex fills the abstract from its
@@ -354,14 +354,26 @@ def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> str:
     and the arXiv papers ar5iv couldn't convert) — either way truncated to
     the ``fulltext_max_chars`` budget. Only when neither exists does it
     degrade to the summary form with a note.
+
+    A provider error while hydrating (an S2 429, most often) degrades the
+    same way — to "Abstract: (unavailable)" — rather than raising: uncaught,
+    it escaped the tool and killed the whole answer mid-stream (v9.16.0).
+    The flag comes back False then, so the trace chip shows the failure
+    instead of a read that never happened.
     """
+    hydrated_ok = True
     abstract, tldr = node.abstract, node.tldr
     if abstract is None and tldr is None:
-        if provider == "openalex":
-            hydrated = openalex.get_paper(node.id)
-        else:
-            lookup = f"ARXIV:{node.arxiv_id}" if node.arxiv_id else node.id
-            hydrated = s2.get_paper(lookup)
+        try:
+            if provider == "openalex":
+                hydrated = openalex.get_paper(node.id)
+            else:
+                lookup = f"ARXIV:{node.arxiv_id}" if node.arxiv_id else node.id
+                hydrated = s2.get_paper(lookup)
+        except _TRAVERSAL_ERRORS as exc:
+            log.warning("read_paper couldn't hydrate %r: %s", node.id, exc)
+            hydrated = None
+            hydrated_ok = False
         if hydrated:
             abstract = hydrated.get("abstract")
             tldr = hydrated.get("tldr")
@@ -377,7 +389,7 @@ def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> str:
                 body = text["text"][:limit]
                 tail = "\n\n[...truncated]" if len(text["text"]) > limit else ""
                 figs = _figure_list(node, provider, index)
-                return f"{header}\nTL;DR: {tldr or '—'}\n\nFull text:\n{body}{tail}{figs}"
+                return f"{header}\nTL;DR: {tldr or '—'}\n\nFull text:\n{body}{tail}{figs}", True
         oa_url = _oa_pdf_url(node, provider)
         if oa_url:
             pdf_text = pdf_service.get_pdf_text(oa_url)
@@ -387,7 +399,8 @@ def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> str:
                 figs = _figure_list(node, provider, index)
                 return (
                     f"{header}\nTL;DR: {tldr or '—'}\n\n"
-                    f"Full text (extracted from the paper's PDF):\n{body}{tail}{figs}"
+                    f"Full text (extracted from the paper's PDF):\n{body}{tail}{figs}",
+                    True,
                 )
 
     parts = [header]
@@ -396,7 +409,9 @@ def _paper_text(node: Node, detail: str, index: int, provider: Provider) -> str:
     parts.append(f"Abstract: {abstract}" if abstract else "Abstract: (unavailable)")
     if detail == "full":
         parts.append("(No full text available for this paper — summary only.)")
-    return "\n".join(parts)
+    if not hydrated_ok:
+        parts.append("(Couldn't fetch this paper's details — the provider is rate-limiting.)")
+    return "\n".join(parts), hydrated_ok
 
 
 def read_paper(
@@ -436,13 +451,17 @@ def read_paper(
         return "Read budget exhausted — answer now with what you've already gathered."
 
     cache_key = (node.id, detail)
+    read_ok = True
     if cache_key in deps.read_cache:
         text = deps.read_cache[cache_key]
     else:
-        text = _paper_text(node, detail, index, deps.provider)
-        deps.read_cache[cache_key] = text
+        text, read_ok = _paper_text(node, detail, index, deps.provider)
+        # A failed read still spends its budget (no retry loop against a
+        # rate limit) but isn't cached, so a later read can still succeed.
+        if read_ok:
+            deps.read_cache[cache_key] = text
         setattr(deps, budget_attr, getattr(deps, budget_attr) - 1)
-    deps.emit(events.ReadTrace(ok=True, index=index, title=node.title, detail=detail))
+    deps.emit(events.ReadTrace(ok=read_ok, index=index, title=node.title, detail=detail))
     _record_cited(deps, node.id)
     return text
 
@@ -707,7 +726,16 @@ async def search_web(ctx: RunContext[ResearcherDeps], need: str) -> str:
 
     findings = await web.scout(need)
     deps.web_pages_found += len(findings.sources)
-    log.info("search_web need=%r pages=%d", need, len(findings.sources))
+    # The summary is logged too: it is what the researcher actually reads, and
+    # without it a disappointing answer can't be pinned on the scout or on the
+    # researcher without re-running the search (v9.16.0).
+    log.info(
+        "search_web need=%r pages=%d summary=%r urls=%r",
+        need,
+        len(findings.sources),
+        findings.summary,
+        [source.url for source in findings.sources],
+    )
     deps.emit(events.WebSearchTrace(ok=True, need=need, found=len(findings.sources)))
     if not findings.sources:
         return f"Web scout found nothing usable. Scout's note: {findings.summary}"

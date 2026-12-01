@@ -447,7 +447,7 @@ def more_like(ctx: RunContext[ScoutDeps], result: int) -> str:
 agent: Agent[ScoutDeps, PaperFindings] = Agent(
     deps_type=ScoutDeps,
     output_type=PaperFindings,
-    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
     tools=[
         Tool(search, sequential=True),
         Tool(match_title, sequential=True),
