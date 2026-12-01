@@ -359,17 +359,19 @@ from everything). One cut serves both themes: Patrick's painting on white paper,
 from the border to transparent, the edge pulled in 2px, and the white fringe
 un-premultiplied so it doesn't glow on the dark page.
 
-Nova is always shown, and **Nova is what resizes, never the column** (Patrick's
-call: a column that narrowed to make room was tried and undone). Nova is
-`clamp(36px, gutter − 16px, 80px)`: 80px at most (200px and then 96px both
-loomed), shrinking with the gutter to keep 8px of air each side, and never
-under 36px. When the gutter can't hold the gap and Nova both, Nova stops 6px
-short of the window's right edge and leans into the column instead, so a
-narrow window never cuts him off. The
+**Nova never shrinks and the column never gives** (Patrick, v9.15.1; a column
+that narrowed to make room was tried and undone earlier). Nova is a fixed
+80px (200px and then 96px both loomed), a 24px gap past the column. When the
+gutter can't hold the gap, Nova and 8px of air (112px, which is a landing
+content box under 896px wide), Nova is hidden by an `@container` query rather
+than squeezed. Container queries can't read custom properties, so that 896px
+has to be updated by hand if the size, gap or 720px column change. The
 landing is a CSS size container, so the gutter is measured from the landing's
-own width (the rail counts against it), not the viewport's. A first cut hid Nova when
-the margin got narrow instead, and a laptop window with the rail open was always
-too narrow, so Nova never appeared. The source JPG stays out of the repo like
+own width (the rail counts against it), not the viewport's. This reverses
+v9.7.0's choice. Then Nova was always shown: shrinking down to 36px, then
+leaning into the column, because a first cut that hid Nova never showed on a
+laptop window with the rail open. Patrick chose hiding over a squeezed Nova,
+knowing that trade. The source JPG stays out of the repo like
 the others.
 
 ## Verification

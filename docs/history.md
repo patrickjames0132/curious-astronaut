@@ -1060,6 +1060,18 @@
       for that in testing). Any later `highlightSet` ends it. A lecture shown
       outside its own view still only clicks. *(From the `todos.md` inbox,
       2026-11-29.)*
+- [x] **Nova never shrinks in the full-screen chat; he goes instead**
+      *(v9.15.1; Patrick, 2026-11-30)* — as the margin narrowed, Nova used
+      to shrink from 80px down to 36px, then lean into the column, so he was
+      always there. Patrick wanted him whole or not at all. He is now a fixed
+      80px at the same 24px past the column, and an `@container` query hides
+      him once the gutter can't hold the gap, Nova and 8px of air: a landing
+      content box under 896px. Container queries can't read custom
+      properties, so that number is written out and has to follow `--nova`,
+      `--nova-gap` and the 720px column by hand. This knowingly brings back
+      v9.7.0's first cut, which hid him and so never showed him on a laptop
+      window with the rail open. Patrick chose that over a squeezed Nova.
+
 - [x] **Nova stands by the chat, not out in the margin** *(v9.8.1;
       Patrick, 2026-10-31)* — Nova was centred in the gutter right of the
       full-screen column, so on an ultrawide monitor he stood far off from
