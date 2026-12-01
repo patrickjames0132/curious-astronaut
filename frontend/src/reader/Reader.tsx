@@ -60,6 +60,7 @@ import { graphFocusRequested, openPaper, openTool } from '../store/workspace'
 import AuthorList from '../ui/AuthorList'
 import ContentsRail, {
   useContentsRail,
+  useTourRail,
   usePinnedEntry,
   type ContentsEntry,
 } from '../contents/ContentsRail'
@@ -331,16 +332,20 @@ const MENU = [
  *        Explain or Simplify), with a passage attached to its bar (Chat).
  * @param props.children The shell's floating overlays (the ↑ back to the
  *        cards, loading, errors), placed over the reading pane.
+ * @param props.tourStage The guided tour's staging: `'contents'` opens a
+ *        folded contents rail, folded again once the walk moves on.
  * @returns The Reader.
  */
 export default function Reader({
   thread,
   onAssistant,
   children,
+  tourStage,
 }: {
   thread: ThreadRecord
   onAssistant?: (quote?: PassageQuote) => void
   children?: ReactNode
+  tourStage?: string
 }) {
   const dispatch = useAppDispatch()
   const ref = documentRef(thread)
@@ -371,6 +376,8 @@ export default function Reader({
   // The contents rail (`contents/`): open or folded, its width, and the
   // glide the reading pane plays as it slides.
   const rail = useContentsRail(CONTENTS_KEY, CONTENTS_WIDTH_KEY)
+  // The tour's Contents stop opens a folded rail, and folds it again after.
+  useTourRail(rail, tourStage === 'contents')
 
   useEffect(() => {
     if (!ref) {

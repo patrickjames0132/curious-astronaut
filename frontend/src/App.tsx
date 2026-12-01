@@ -246,31 +246,69 @@ export default function App() {
   }[tourPhase]
   const [tourOpen, setTourOpen] = useState(false)
   const [tourStage, setTourStage] = useState<string | undefined>(undefined)
+  // Whether the tour opened Nova's panel (so it closes it again on the way
+  // out), and the panel's live state for that check inside a stable callback.
+  const tourOpenedAssistant = useRef(false)
+  const assistantOpenNow = useRef(assistantOpen)
+  assistantOpenNow.current = assistantOpen
+  // The same for the rail: the home tour's rail stops unfold a folded rail
+  // and fold it again once the walk moves past them.
+  const tourOpenedRail = useRef(false)
+  const railOpenNow = useRef(railOpen)
+  railOpenNow.current = railOpen
   useEffect(() => {
     if (!localStorage.getItem(TOUR_KEYS[tourPhase])) setTourOpen(true)
   }, [tourPhase])
   const closeTour = useCallback(() => {
     // Done, Skip, ✕, and Esc all count as "seen" — the auto-run never nags
-    // twice; a re-run is a deliberate "?" click. Drawers a step staged open
-    // are put away (the assistant panel stays — it invites use).
+    // twice; a re-run is a deliberate "?" click. Whatever a step staged open
+    // is put away, Nova's panel included when the tour was what opened it.
     localStorage.setItem(TOUR_KEYS[tourPhase], '1')
     setShowLibrary(false)
+    if (tourOpenedAssistant.current) {
+      tourOpenedAssistant.current = false
+      setAssistantOpen(false)
+    }
+    if (tourOpenedRail.current) {
+      tourOpenedRail.current = false
+      setRailOpen(false)
+    }
     setTourStage(undefined)
     setTourOpen(false)
   }, [tourPhase])
   /** Stage what a tour step asks for: open the named drawer/panel; a step
    *  wanting nothing (undefined) puts the drawers away as the walk moves on.
-   *  The assistant only ever opens — collapsing it mid-walk would hide the
-   *  graph tour's own ask stops. 'details' and 'controls' pass through to
+   *  Everything the tour opens it closes again once the walk leaves it, but
+   *  only what IT opened (Patrick, 2026-11-29): Nova's panel here, the
+   *  controls and the detail panel in GraphExplorer, the lesson in
+   *  KnowledgeNetwork. 'details' and 'controls' pass through to
    *  GraphExplorer (via tourStage), which selects the seed when nothing is /
-   *  expands a collapsed controls panel. 'assistant' used to reach Teacher
+   *  expands a collapsed controls panel; 'lesson' passes through to
+   *  KnowledgeNetwork, which opens an item for the lesson panel's stops.
+   *  'assistant' used to reach Teacher
    *  too, through a `stagedOpen` prop that unfolded its folded Lecture
    *  section; the panel has no sections left to unfold (v7.21.0), so opening
    *  it is the whole job. */
   const onTourStage = useCallback((stage?: string) => {
     setTourStage(stage)
     setShowLibrary(stage === 'library')
-    if (stage === 'assistant' || stage === 'course-assistant') setAssistantOpen(true)
+    if (stage === 'assistant' || stage === 'course-assistant') {
+      if (!assistantOpenNow.current) tourOpenedAssistant.current = true
+      setAssistantOpen(true)
+    } else if (tourOpenedAssistant.current) {
+      // The walk has left Nova's stops: put the panel back away if the tour
+      // was what opened it (Patrick, 2026-11-29: a tour leaves the screen as
+      // it found it). A panel the reader had open stays open.
+      tourOpenedAssistant.current = false
+      setAssistantOpen(false)
+    }
+    if (stage === 'rail') {
+      if (!railOpenNow.current) tourOpenedRail.current = true
+      setRailOpen(true)
+    } else if (tourOpenedRail.current) {
+      tourOpenedRail.current = false
+      setRailOpen(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -490,6 +528,7 @@ export default function App() {
                   <KnowledgeNetwork
                     key={`knowledge:${epoch}`}
                     thread={activeThread}
+                    tourStage={tourOpen ? tourStage : undefined}
                     onAssistant={(lesson) => {
                       setAssistantOpen(true)
                       if (lesson)
@@ -507,6 +546,7 @@ export default function App() {
                   <Reader
                     key={`reader:${epoch}`}
                     thread={activeThread}
+                    tourStage={tourOpen ? tourStage : undefined}
                     onAssistant={(passage) => {
                       setAssistantOpen(true)
                       if (passage)
@@ -516,7 +556,11 @@ export default function App() {
                     {overlays}
                   </Reader>
                 ) : tool === 'reviews' && activeThread ? (
-                  <Criticisms key={`reviews:${epoch}`} thread={activeThread}>
+                  <Criticisms
+                    key={`reviews:${epoch}`}
+                    thread={activeThread}
+                    tourStage={tourOpen ? tourStage : undefined}
+                  >
                     {overlays}
                   </Criticisms>
                 ) : (

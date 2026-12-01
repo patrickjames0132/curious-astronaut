@@ -37,7 +37,7 @@ export default function Legend({
   hasGhosts,
 }: LegendProps) {
   return (
-    <div className="legend">
+    <div className="legend" data-tour="legend">
       <span>
         <i style={{ background: REL_COLOR.seed }} />
         <span className="legend-label">Seed</span>

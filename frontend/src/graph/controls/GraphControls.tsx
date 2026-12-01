@@ -19,7 +19,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CHIP_TYPES, REL_COLOR, REL_LABEL, SURVEY_COLOR } from '../theme'
 import { CITE_SLIDER_STEPS, citationThreshold } from '../model'
@@ -112,7 +112,8 @@ export interface GraphControlsProps {
   /** How many links are drawn. */
   linksCount?: number
   /** The guided tour is walking the panel's stops — expand a collapsed panel
-   *  so its targets can be spotlighted (it never re-collapses; no tidy-up). */
+   *  so its targets can be spotlighted; collapse it again when false, if the
+   *  tour was what expanded it. */
   stagedOpen?: boolean
 }
 
@@ -184,10 +185,20 @@ export default function GraphControls({
   // a choice and a re-seed isn't a reason to undo it.
   const [collapsed, setCollapsed] = useState(true)
   // The tour staging 'controls' expands a collapsed panel so its stops have
-  // something to spotlight. It never re-collapses on the way out — the same
-  // no-tidy-up call as the detail panel's staged seed selection.
+  // something to spotlight, and collapses it again when the walk moves on —
+  // but only if the tour was what opened it (Patrick, 2026-11-29: a tour
+  // leaves the screen as it found it). A panel the reader had open stays open.
+  const tourExpanded = useRef(false)
+  const collapsedNow = useRef(collapsed)
+  collapsedNow.current = collapsed
   useEffect(() => {
-    if (stagedOpen) setCollapsed(false)
+    if (stagedOpen) {
+      if (collapsedNow.current) tourExpanded.current = true
+      setCollapsed(false)
+    } else if (tourExpanded.current) {
+      tourExpanded.current = false
+      setCollapsed(true)
+    }
   }, [stagedOpen])
 
   // The year slider only makes sense when the graph spans more than one year.

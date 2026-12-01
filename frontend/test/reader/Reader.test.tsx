@@ -964,6 +964,40 @@ it('folds the contents away by the bump on their edge', async () => {
   expect(main.classList.contains('glide-open')).toBe(true)
 })
 
+it('the tour opens folded contents for its stop and folds them again after', async () => {
+  localStorage.setItem('ca.readerContentsOpen', '0')
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
+  const { rerender, store } = mount(<Reader thread={THREAD} />)
+  await screen.findByRole('button', { name: 'Show contents' })
+  const at = (stage?: string) =>
+    rerender(
+      <Provider store={store}>
+        <Reader thread={THREAD} tourStage={stage} />
+      </Provider>,
+    )
+  at('contents')
+  expect(screen.getByRole('navigation', { name: 'Contents' })).toBeTruthy()
+  at(undefined)
+  expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull()
+  expect(localStorage.getItem('ca.readerContentsOpen')).toBe('0')
+})
+
+it('the tour leaves contents the reader had open, open', async () => {
+  localStorage.removeItem('ca.readerContentsOpen')
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
+  const { rerender, store } = mount(<Reader thread={THREAD} />)
+  await screen.findByRole('navigation', { name: 'Contents' })
+  const at = (stage?: string) =>
+    rerender(
+      <Provider store={store}>
+        <Reader thread={THREAD} tourStage={stage} />
+      </Provider>,
+    )
+  at('contents')
+  at(undefined)
+  expect(screen.getByRole('navigation', { name: 'Contents' })).toBeTruthy()
+})
+
 it('explains a highlighted passage in the Reader Assistant, from its section', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
   const ask = vi.spyOn(api, 'streamAskReader').mockImplementation(async (_body, handlers) => {

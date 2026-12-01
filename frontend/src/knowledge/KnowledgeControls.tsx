@@ -15,7 +15,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import InfoTip from '../ui/InfoTip'
 import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
@@ -34,6 +34,8 @@ export type KnowledgeView = '2d' | '3d' | 'pyramid'
  * @param props.onRelease Unpin them all.
  * @param props.selectedCount Nodes picked to check off.
  * @param props.onClear Drop the selection.
+ * @param props.stagedOpen The guided tour is on the controls stop: open the
+ *   panel, and fold it away again after if the tour was what opened it.
  * @returns The button, or the open panel.
  */
 export default function KnowledgeControls({
@@ -44,6 +46,7 @@ export default function KnowledgeControls({
   onRelease,
   selectedCount,
   onClear,
+  stagedOpen,
 }: {
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
@@ -52,8 +55,24 @@ export default function KnowledgeControls({
   onRelease: () => void
   selectedCount: number
   onClear: () => void
+  stagedOpen?: boolean
 }) {
   const [collapsed, setCollapsed] = useState(true)
+  // The tour's 'controls' stage opens a folded panel and folds it again once
+  // the walk moves on, only if the tour was what opened it (the Citation
+  // Graph's controls do the same).
+  const tourExpanded = useRef(false)
+  const collapsedNow = useRef(collapsed)
+  collapsedNow.current = collapsed
+  useEffect(() => {
+    if (stagedOpen) {
+      if (collapsedNow.current) tourExpanded.current = true
+      setCollapsed(false)
+    } else if (tourExpanded.current) {
+      tourExpanded.current = false
+      setCollapsed(true)
+    }
+  }, [stagedOpen])
   const panel = usePresence(!collapsed)
   const threeD = view === '3d'
 
@@ -75,12 +94,12 @@ export default function KnowledgeControls({
       <div
         className={`controls knowledge-controls${panel.closing ? ' closing' : ''}`}
         hidden={!panel.present}
+        data-tour={panel.present ? 'knowledge-controls' : undefined}
         onAnimationEnd={panel.onAnimationEnd}
       >
         <button
           type="button"
           className="ctrl-head"
-          data-tour={panel.present ? 'knowledge-controls' : undefined}
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(true)}
           title="Fold the controls away into the sliders button"

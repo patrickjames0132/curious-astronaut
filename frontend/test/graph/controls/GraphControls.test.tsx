@@ -154,6 +154,20 @@ describe('GraphControls collapse', () => {
     rerender(<GraphControls {...makeProps({ stagedOpen: true })} />)
     expect(panel.hasAttribute('hidden')).toBe(false)
   })
+
+  it('collapses again when the tour moves on, only if the tour expanded it', () => {
+    const { container, rerender } = render(<GraphControls {...makeProps()} />)
+    const panel = () => container.querySelector('.controls')!
+    rerender(<GraphControls {...makeProps({ stagedOpen: true })} />)
+    rerender(<GraphControls {...makeProps({ stagedOpen: false })} />)
+    expect(panel().hasAttribute('hidden')).toBe(true)
+
+    // Opened by the reader first: the tour leaves it open.
+    fireEvent.click(screen.getByRole('button', { name: 'Open the graph controls' }))
+    rerender(<GraphControls {...makeProps({ stagedOpen: true })} />)
+    rerender(<GraphControls {...makeProps({ stagedOpen: false })} />)
+    expect(panel().hasAttribute('hidden')).toBe(false)
+  })
 })
 
 describe('GraphControls Release button', () => {

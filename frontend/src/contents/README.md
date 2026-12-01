@@ -9,7 +9,8 @@ and can't drift apart.
 ```
 ContentsRail.tsx — the rail (open, or folded to its line) and its hooks:
                    useContentsRail (open/folded, width, slide, the host's
-                   glide) and usePinnedEntry (a clicked entry stays lit)
+                   glide), usePinnedEntry (a clicked entry stays lit) and
+                   useTourRail (the guided tour's Contents stop)
 contents.css     — its look, the slide, and the contents-glide-* keyframes
                    a host's page plays
 ```
@@ -36,6 +37,11 @@ glide) on an ancestor.
 hand (wheel, touch, pointer or key on the page): two sections close together
 would otherwise light the later one, both having passed the top third once
 the jump lands.
+
+`useTourRail(rail, staged)` serves the guided tour's Contents stop in both
+hosts: while `staged`, a folded rail opens so the stop has something to
+spotlight, and it folds again once the walk moves on, only if the tour was
+what opened it.
 
 ## How it looks and moves
 

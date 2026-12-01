@@ -123,7 +123,7 @@ export default function TagFilter({
   )
 
   return (
-    <div className="tag-filter scope-wrap" ref={wrapRef}>
+    <div className="tag-filter scope-wrap" ref={wrapRef} data-tour="chat-filter">
       <button
         type="button"
         className="tag-filter-btn"

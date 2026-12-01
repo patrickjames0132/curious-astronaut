@@ -7657,6 +7657,55 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       top-bar credit (starburst SVG + anthropic.com link) removed, with its
       `.cc-credit` CSS and README/comment mentions. *(From the `todos.md`
       inbox, 2026-07-08.)*
+- [x] **Tidy the tour's ordering and card titles** *(v9.14.0)* — polish, not a bug: the
+      steps teach the right things, they just **arrive in the wrong order**
+      and some **card titles want renaming**. Explicitly *not* about length
+      (Patrick, 2026-08-16 — "it's not the length of the tour") — no stop
+      gets cut to save time. Both lists live in `tour/steps.ts`.
+
+      **The ordering problem is the rail.** `HOME_TOUR` walks ask →
+      direct-search → filters → **provider** → **library button** → library
+      panel → assistant panel → **rail (saved graphs)** → **settings**, so it
+      crosses from the rail to the centre and back: the four rail controls
+      are visited in two groups split by a stop in the middle of the screen,
+      and within the rail they don't follow the rail's own top-to-bottom
+      order (saved graphs sit *above* the data source, but are taught last).
+      `GRAPH_TOUR` already follows the eye (controls panel → find → detail
+      panel → teacher) and is the smaller job.
+
+      **The titles to re-read** are the ones that name a mechanism rather
+      than what the reader gets: *"Release · Fit · Refresh · Clear"* (a list
+      of buttons as a heading), *"How many of each"*, *"Open a paper"* (which
+      targets the hint line, not a paper), *"Four lectures"* (a count that
+      goes stale the moment a mode is added). One rule to hold: the bubble's
+      title doubles as the **jump select** (see `tour/README.md`), so titles
+      are navigation labels — they have to read well out of context, in a
+      list, not just above their own card.
+
+      **Shipped (v9.14.0, 2026-11-30)** — every tour reworked stop by stop
+      in the browser with Patrick, well past the original ask:
+      - **One shape for every tool tour:** what you're looking at, its
+        controls, Return to menu, then Nova. The Knowledge Graph and Citation
+        Graph led; the Reader, Criticisms and the cards home followed.
+      - **Nova broken into short stops**, shared by every tour
+        (`NOVA_PANEL_STOPS`): Chat with Nova, which chat, Delete a chat, the
+        conversation, chat filters, Ask, the model picker, the library scope.
+      - **A tour leaves the screen as it found it:** whatever a stop opens
+        (graph and Knowledge Graph controls, the detail panel, Nova, the
+        Contents rail, the sidebar) closes once the walk moves past it, but
+        only if the tour was what opened it.
+      - **Scrolling stops ride the page:** a stop deep in the paper glides
+        there, and the spotlight appears as the target arrives, stuck to it;
+        the next stop glides back. Fixed on the way: a stop arriving
+        mid-glide recorded the half-scrolled position, so the return
+        stopped short of the top.
+      - **No flashing stops:** the bubble stays hidden until its target is
+        found, and `presentIf` gates view-specific stops (Interconnected links
+        only in Force).
+      - **The home tour** opens with the conversation and the rail as short
+        stops, the rail ones boxing just their piece (with the hover-only ⋮
+        and ＋ shown while explained), then the bar, filters, data source,
+        Library, Settings, light/dark and Help.
 
 ### Infrastructure, quality & tooling
 

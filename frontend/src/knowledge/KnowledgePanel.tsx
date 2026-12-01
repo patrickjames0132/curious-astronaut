@@ -195,7 +195,7 @@ function ConnectionsCard({
   onHover?: (nodeId: string | null) => void
 }) {
   return (
-    <section className={`lesson-card${open ? ' open' : ''}`}>
+    <section className={`lesson-card${open ? ' open' : ''}`} data-tour="lesson-connections">
       <button
         type="button"
         className={`lesson-card-head${open ? ' open' : ''}`}
@@ -570,6 +570,7 @@ export default function KnowledgePanel({
           }`}
           aria-label="Known"
           aria-pressed={known}
+          data-tour="lesson-known"
           onClick={() => {
             setJustToggled(node.id)
             onToggleKnown(node.id)
@@ -597,6 +598,7 @@ export default function KnowledgePanel({
           <button
             type="button"
             className="link-btn lesson-more"
+            data-tour="lesson-more"
             onClick={() => setMenuOpen((previous) => !previous)}
             aria-label="More actions"
             aria-haspopup="menu"
@@ -818,7 +820,7 @@ export default function KnowledgePanel({
         {node.expanded && !needs(map, node.id).length && !missing.length && (
           <p className="lesson-status">Nothing further to break down — this one is a foundation.</p>
         )}
-        <div className="lesson-body" ref={bodyRef}>
+        <div className="lesson-body" ref={bodyRef} data-tour="lesson-body">
           {text ? (
             <>
               {lead && (
