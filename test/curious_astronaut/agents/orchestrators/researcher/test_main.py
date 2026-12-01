@@ -198,6 +198,34 @@ def test_read_traces_live_and_joins_cited(monkeypatch):
     assert cited_of(out) == events.Cited(node_ids=["node02", "node03"])
 
 
+def test_a_rate_limited_read_degrades_instead_of_killing_the_answer(monkeypatch):
+    """v9.16.0: an S2 429 while hydrating a discovered paper's abstract escaped
+    read_paper and ended the whole answer mid-stream. It now reads as a paper
+    whose abstract is unavailable, and the answer still lands."""
+
+    def rate_limited(paper_id):
+        raise researcher.tools.s2.S2Error("S2 POST paper/batch: HTTP 429", status=429)
+
+    monkeypatch.setattr(researcher.tools.s2, "get_paper", rate_limited)
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    bare = make_node("bare04", "A discovered paper")  # no abstract, no TL;DR
+    seen: dict = {}
+    model = scripted(
+        [("read_paper", ['{"index": 2, "detail": "summary"}'])],
+        [final("Answered anyway.", [])],
+        seen=seen,
+    )
+    with researcher.agent.override(model=model):
+        out = list(researcher.answer("why?", SEED, [SEED, bare]))
+    returns = [part for part in seen["turns"][1][-1].parts if part.part_kind == "tool-return"]
+    assert "Abstract: (unavailable)" in returns[0].content
+    assert "rate-limiting" in returns[0].content
+    # The chip says the read failed rather than pretending it worked.
+    trace = next(event for event in out if isinstance(event, events.ReadTrace))
+    assert trace.ok is False
+    assert cited_of(out) == events.Cited(node_ids=["bare04"])
+
+
 def test_expand_discovers_numbers_and_directs_edges(monkeypatch):
     hits = [
         {"node": dict(id="anc01", arxiv_id=None, title="Bellman 1957", abstract=None,

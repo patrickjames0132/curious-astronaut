@@ -22,6 +22,93 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### The web scout wrote its own JSON, and the repair prompt made it invent sources (v9.16.0)
+
+*Found 2026-12-01 by Patrick: Nova kept answering "I could not verify" about
+the November 2026 Riemann Hypothesis announcement, even after the date fix
+below.*
+
+- **Symptom.** Some `search_web` calls returned nothing and logged
+  `web scout failed …: Exceeded maximum output retries (1)`; the October log
+  had five of these on Soft Actor-Critic questions, so it wasn't new. Worse,
+  some *succeeded* with sources like `https://example.com`,
+  `https://arxiv.org/abs/2403.XXXX` and `https://example.invalid/`,
+  supporting a "2024 claimed proof" of RH that doesn't exist. One scout
+  reported that it had *"no web-browsing tool available in the allowed
+  toolset"*. A direct run of the scout on the same question usually worked,
+  which is why it took the newly logged summaries and URLs to see it.
+- **Root cause — three things, compounding.**
+  1. **The model wrote the JSON itself.** `WebFindings` used PydanticAI's
+     default *tool* output: the model ends by calling a `final_result`
+     function with the findings as arguments. GPT-5.4-mini sometimes produced
+     arguments that didn't parse (`Invalid JSON: expected ident at line 1
+     column 2`), on the very first response.
+  2. **The repair prompt was worse than the break.** PydanticAI answers a
+     parse failure with a retry prompt quoting the validation error. The model
+     read that as *the task*. It wrote findings about "the broken JSON
+     payload", claimed it had no search tool (a spy on the retry request
+     showed `web_search` still offered), and filled the required `url` fields
+     with placeholders. Nothing downstream checked for placeholders, so they
+     arrived at the researcher as real pages.
+  3. **Tool output also forced `tool_choice="required"`** with `final_result`
+     the only function on offer. "You must call a tool" with one function in
+     reach invited answering before searching. That was the source of the
+     progress notes returned as results ("I'm collecting official Clay
+     material…").
+  The retry budget was 1, and the parse failure spent it. So the guard added
+  the same day, which sends an empty answer back to search, could almost
+  never fire.
+- **Fix.** `output_type=NativeOutput(WebFindings)` in
+  `agents/workers/search/web/main.py`: the provider's structured-output mode
+  (`text.format = json_schema` on OpenAI) guarantees the shape, and with no
+  function tools `tool_choice` drops to `auto`. Checked live on both vendors
+  the scout ships with: GPT-5.4-mini 3/3, Claude Haiku 4.5 2/2, no parse
+  failures. Separately, `_real_sources` drops any URL on a reserved host or
+  with a templated path, and collapses repeats, so a placeholder can't pass
+  as a citation whatever produces it.
+- **Lesson / guard.** *Log what an agent was told, not just how much.* For
+  months `search_web` logged a page count, which made a run that cited three
+  placeholders look healthy. Its summary and URLs are logged now, and they
+  were what found this. Also: **an agent's error-recovery path is a prompt
+  too**, and a model can follow it off a cliff. Prefer making the failure
+  impossible (structured output) over repairing it. Guards:
+  `test_the_scout_asks_the_provider_for_structured_output`,
+  `test_placeholder_urls_are_not_sources`, and
+  `test_scout_drops_placeholders_and_repeats`. A side finding: `max_uses` on
+  the web search is only enforced on Anthropic; PydanticAI's OpenAI model
+  never sends it (`docs/constants.md`).
+
+### Nova read this year's news as the future (v9.16.0)
+
+*Found 2026-12-01 by Patrick: "What has AI been able to help solve in 2026?"
+came back "I was unable to find the information".*
+
+- **Symptom.** The web scout found the material, including Clay's own
+  Navier–Stokes announcement page, but the researcher's next requests called
+  it *"suspect"*, *"alleged"*, *"could refer to historical Poincaré
+  instead"*, and told the scout *"do not infer current date from future
+  event listings"*. It spent its budget trying to disprove real news, then
+  answered that it couldn't find any.
+- **Root cause.** Only the router was ever told the date (appended to its
+  message). Every other agent assumed it was still the year its training data
+  ended, so a page dated 2026 read as the future. There was no rule to break;
+  the date was simply missing.
+- **Fix.** `prompts.today`, listed last in every agent's `instructions=`. It
+  is passed as the function, so PydanticAI calls it on every run and a server
+  left up past midnight tells the model the new date. Two prompt changes rode
+  along once the date was in. The researcher and the scout now **report an
+  announced claim with its link and status** instead of leaving out what
+  isn't accepted yet: Patrick's settled stance is that the source could be
+  wrong and it's on the reader to verify, and they can only verify a claim
+  they're shown. The researcher also sends **one topic per `search_web`
+  call**, with `web_searches` raised 2 → 3.
+- **Lesson / guard.** *What the model doesn't know about the present, it
+  fills with its training cutoff, and confidently.* Anything time-relative
+  ("recent", "this year", "current") needs the date in front of the model.
+  `test_every_agent_is_told_the_date` walks the whole `agents` package and
+  fails on any agent without it, so a new one can't ship dateless;
+  `test_the_date_is_read_on_every_run_not_at_import` pins the per-run part.
+
 ### The Timeline slid against its years after an expansion (v9.10.1)
 
 - **Symptom.** Sometimes, after expanding a paper in Timeline, the whole

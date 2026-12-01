@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Sequence
+from datetime import date
 from pathlib import Path
 
 from pydantic_ai.messages import (
@@ -52,6 +53,34 @@ def skill(name: str) -> str:
             weakening its prompt.
     """
     return (SKILLS_DIR / f"{name}.md").read_text().strip()
+
+
+def today() -> str:
+    """Today's date, as an instruction every agent carries (since v9.16.0).
+
+    A model believes it is still the year its training data ends. Without
+    being told otherwise it reads a page dated after that as the future —
+    "suspect", "alleged", "could be a historical claim" — and spends its
+    budget trying to disprove real news instead of reporting it. That is how
+    a question about 2026's mathematics came back "unable to find" while the
+    web scout was retrieving the answer.
+
+    Passed to ``instructions=`` as the function itself, never its result:
+    PydanticAI calls it on every run, so a server left up past midnight
+    tells the model the new date. List it *last*, after the static prompt
+    parts, so a provider's prefix cache over those parts survives the date
+    changing.
+
+    Returns:
+        The instruction text, naming today's ISO date.
+    """
+    return (
+        f"Today's date is {date.today().isoformat()}. Your training data ends "
+        "before this, so events, releases and papers dated up to today are "
+        "real and current — not future, hypothetical or suspect. Judge a "
+        "source by what it says and who published it, never by its date being "
+        "later than you expected."
+    )
 
 
 def _node_line(number: int, node: Node) -> str:

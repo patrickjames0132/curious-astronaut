@@ -12,8 +12,15 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
+from datetime import date
+from types import SimpleNamespace
+
 import pytest
+from pydantic_ai import Agent
 from pydantic_ai.messages import ModelRequest, ModelResponse
+from pydantic_ai.models.test import TestModel
 
 from curious_astronaut.agents import events, prompts
 from curious_astronaut.services.graph import Node
@@ -268,3 +275,66 @@ def test_history_converts_turns_and_skips_malformed():
     messages = prompts.history(turns)
     assert [type(message) for message in messages] == [ModelRequest, ModelResponse]
     assert prompts.history(None) == []
+
+
+def _dateless_agents() -> set[int]:
+    """Agents allowed to run without ``prompts.today``, by identity (packages
+    re-export their agents, so one agent can have several dotted names).
+
+    The router's message agent gets the date appended to its *message*
+    instead, because its prompt counts back from "the date given after the
+    message".
+    """
+    from curious_astronaut.agents.orchestrators.router import main as router_main
+
+    return {id(router_main.agent)}
+
+
+def _every_agent() -> dict[str, Agent]:
+    """Every module-level Agent under ``curious_astronaut.agents``, by dotted name."""
+    import curious_astronaut.agents as agents_package
+
+    found: dict[str, Agent] = {}
+    for module_info in pkgutil.walk_packages(agents_package.__path__, "curious_astronaut.agents."):
+        module = importlib.import_module(module_info.name)
+        for attribute, value in vars(module).items():
+            if isinstance(value, Agent):
+                found[f"{module_info.name}.{attribute}"] = value
+    return found
+
+
+def test_today_names_the_current_date():
+    assert date.today().isoformat() in prompts.today()
+
+
+def test_every_agent_is_told_the_date():
+    """v9.16.0: an agent that doesn't know the date reads this year's news as
+    the future and argues with it — the Millennium Prize answer came back
+    "unable to find" while the web scout held the page. Structural, so a new
+    agent can't quietly ship without it."""
+    agents = _every_agent()
+    exempt = _dateless_agents()
+    assert len(agents) > 20, "agent discovery found too few agents to trust"
+    missing = [
+        name
+        for name, agent in agents.items()
+        if id(agent) not in exempt
+        and not any(sourced.instruction is prompts.today for sourced in agent._instructions)
+    ]
+    assert missing == []
+
+
+def test_the_date_is_read_on_every_run_not_at_import(monkeypatch):
+    """A server left up past midnight must tell the model the new date."""
+    from curious_astronaut.agents.orchestrators.router import place
+
+    def instructions_on(day: date) -> str:
+        monkeypatch.setattr(prompts, "date", SimpleNamespace(today=lambda: day))
+        with place.agent.override(model=TestModel()):
+            result = place.agent.run_sync("where does this go?")
+        request = result.all_messages()[0]
+        assert isinstance(request, ModelRequest)
+        return request.instructions or ""
+
+    assert "2031-01-02" in instructions_on(date(2031, 1, 2))
+    assert "2031-01-03" in instructions_on(date(2031, 1, 3))

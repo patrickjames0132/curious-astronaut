@@ -31,7 +31,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
 
-from ... import factory, streams
+from ... import factory, prompts, streams
 from ..lecturer.config import Framing
 from .config import AGENT_ID, DEICTIC_TAIL, OBVIOUS_LECTURE, RESOLVE_SYSTEM_PROMPT, SYSTEM_PROMPT
 
@@ -183,7 +183,7 @@ class PaperPicks(BaseModel):
 
 resolve_agent: Agent[None, PaperPicks] = Agent(
     output_type=PaperPicks,
-    instructions=[RESOLVE_SYSTEM_PROMPT],
+    instructions=[RESOLVE_SYSTEM_PROMPT, prompts.today],
 )
 
 _MAX_PAPERS = 500
