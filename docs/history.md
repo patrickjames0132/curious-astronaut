@@ -7773,6 +7773,19 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Infrastructure, quality & tooling
 
+- [x] **Flaky Reader tests fixed at the cause** *(v9.16.1)* — two tests in
+      `frontend/test/reader/Reader.test.tsx` failed now and then on CI's
+      `ubuntu-latest` runner only: "goes to the reference from the card,
+      which closes" (v9.14.0 merge) and "carries the labels a text selection
+      or box reaches into the question" (a41f257). Neither was slow. Both
+      caught a real gap in the Reader: the text is on screen a moment before
+      its effects run, and a click or selection in that moment was undone or
+      ignored. The selection hook now calls its latest handler through a ref,
+      and the Reader's four "reset on a view change" effects are layout
+      effects. Reproduced first by running each test 600 times with every
+      core busy (about 1 failure in 150), then 0 in 1,800 after the fix. The
+      story is in [bugs.md](bugs.md).
+
 - [x] **`filelock` upgraded past a HIGH CVE** *(v8.38.1)* — CVE-2026-112940
       (arbitrary file overwrite) in `filelock` 3.29.4, which comes in through
       `huggingface-hub` (and `virtualenv` for nox), fixed in 4.2.1. `uv lock
