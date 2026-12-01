@@ -1579,6 +1579,19 @@ than deleted so the plan doesn't get re-proposed.
       how many library sources actually lack a text layer. Any OCR engine
       would be one more optional extra behind `curious_astronaut.optional.require`.
       Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the `todos.md` inbox, 2026-11-29.)*
+- [ ] **Flaky Reader test: "goes to the reference from the card, which
+      closes"** — filed 2026-12-01. It failed CI on `ubuntu-latest` only, on
+      the v9.14.0 merge (run 46562871229), with `Unable to find role="dialog"
+      and name "Reference 2"`; the same code passed locally, on Windows, and
+      on the next two `main` runs (v9.15.0, v9.15.1). Suspects to check
+      before changing anything (`frontend/test/reader/Reader.test.tsx`): the
+      first `findByRole` waits only Testing Library's default 1s for the card,
+      on a runner that may be slower than that; and the test sleeps a real
+      1.8s to prove the landed mark outlasts its timer, which with the rest
+      of it sits close to Vitest's 5s per-test timeout. Reproduce first (loop
+      the one test under CPU load, e.g. `uv run nox -s vitest -- -t "goes to
+      the reference"` repeated), then fix the cause: fake timers for the
+      1.8s wait, or a longer wait on the card. Don't just add a retry.
 
 ### Larger phases
 
