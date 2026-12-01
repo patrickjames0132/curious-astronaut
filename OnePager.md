@@ -1185,6 +1185,18 @@ than deleted so the plan doesn't get re-proposed.
       cut: three more fill colours on top of the relations didn't help, and the
       answer may lie elsewhere (the edge, a label, the panel only).
 
+- [ ] **Opening a paper from a fresh exploration or search starts a new
+      chat** — since "One chat, every view", a paper keeps no conversation
+      of its own and Nova talks in whichever chat you were last in. That's
+      confusing in one case: opening a paper *fresh*, from a new exploration
+      or a search, drops you into an old chat that is about something else.
+      There, start a new chat (deletable like any other, so a reader who
+      wanted the old one loses nothing). A small fix for a confusing moment,
+      not a redesign: opening a paper from within an exploration's ongoing
+      talk keeps today's behaviour, and the shared-chat model stays. Update
+      the home tour's "One chat, every view" stop and the Nova stops if
+      their wording no longer holds. *(Patrick, 2026-12-01.)*
+
 ### Enhancements & tech debt
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
@@ -1592,6 +1604,22 @@ than deleted so the plan doesn't get re-proposed.
       the one test under CPU load, e.g. `uv run nox -s vitest -- -t "goes to
       the reference"` repeated), then fix the cause: fake timers for the
       1.8s wait, or a longer wait on the card. Don't just add a retry.
+
+- [ ] **Remove the developer's name from the source code** — code
+      comments across the backend and frontend credit design calls inline,
+      as "(Patrick, 2026-11-30: …)" or "(v9.15.0, Patrick)": about 1,250
+      mentions in roughly 500 files under `src/`, `test/`, `frontend/src/`
+      and `frontend/test/` (2026-12-01 count, `git grep -c Patrick`). Reword
+      them so the reasoning stays and the name goes ("a stop deep in the
+      paper shouldn't leave you there", not "Patrick: …"). **Source code
+      only:** `CLAUDE.md`, `OnePager.md`, `docs/` and the READMEs keep theirs.
+      **Leave the file headers alone:** the copyright line and `Authors:`
+      field ("Charles Patrick James <…>") are the MIT notice that
+      `docs/licensing.md` requires, not an informal credit. Once swept, stop
+      writing new ones: add a line to `CLAUDE.md`'s code conventions (credit
+      goes in commits and `docs/history.md`, not comments), and consider a
+      grep-based pre-commit hook so it can't creep back.
+      *(Patrick, 2026-12-01.)*
 
 ### Larger phases
 
