@@ -467,7 +467,7 @@ class ResearcherExtras(ConfigModel):
     )
     search_limit: PositiveInt = Field(default=8, description="Hits fetched per search.")
     web_searches: NonNegativeInt = Field(
-        default=2,
+        default=3,
         description="search_web calls per question — each is a whole web-scout run. "
         "This is also the web's on/off switch: 0 unregisters the tool AND drops the web "
         "from the coverage guard, so answers stop reaching for it entirely rather than "

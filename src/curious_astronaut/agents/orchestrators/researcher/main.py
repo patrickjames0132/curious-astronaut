@@ -202,7 +202,7 @@ def _unconsulted(deps: ResearcherDeps) -> list[str]:
 agent: Agent[ResearcherDeps, Answer] = Agent(
     deps_type=ResearcherDeps,
     output_type=Answer,
-    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
     tools=[
         _read_paper_tool,
         _expand_node_tool,

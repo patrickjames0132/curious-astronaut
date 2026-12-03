@@ -69,7 +69,12 @@ review; it is a bug you find when a reader clicks `[3]` and gets someone
 else's paper.
 
 The web worker returns sources with **real URLs**, which is the same rule in
-its other form: a claim the reader can't check isn't a finding.
+its other form: a claim the reader can't check isn't a finding. Since v9.16.0
+that is checked, not just asked for: `_real_sources` drops any URL on a
+reserved host (`example.com`, `.invalid`, `.test`, …) or with a templated
+path (`arxiv.org/abs/2403.XXXX`), and collapses repeats. Both placeholders
+reached the researcher on 2026-12-01 as sources for a Riemann proof that
+doesn't exist.
 
 ## The workers don't talk to each other — the orchestrator joins them
 
@@ -131,7 +136,21 @@ that chose prompting first (v7.1.0).
   aimed attempts, not ten: every one is a live provider call the reader is
   waiting on. The web scout's `max_uses` is enforced **provider-side**, so
   unlike every other budget here the model cannot exceed it however it's
-  prompted.
+  prompted — **on Anthropic**. PydanticAI's OpenAI Responses model never sends
+  `max_uses` (checked 2026-12-01), so there the model sets its own number of
+  searches.
+- **The web scout's output is `NativeOutput`** (since v9.16.0): the provider's
+  structured-output mode guarantees the `WebFindings` JSON. Under the default
+  tool output the model wrote the JSON itself into a `final_result` call. When
+  that JSON broke, PydanticAI's repair prompt did more damage than the break:
+  the model took "fix your JSON" as the task, claimed it had no web search
+  tool, and returned placeholder sources. Tool output also meant
+  `tool_choice="required"` with `final_result` the only function on offer,
+  which invited answering before searching. Checked live on both vendors the
+  scout ships with (GPT-5.4-mini, Claude Haiku 4.5): the web search and
+  structured output coexist in one request. One guard remains
+  (`must_have_searched`): a first answer with no pages is sent back once to
+  actually search; a second empty one is believed.
 - **Deduping happens against the caller's world.** `scout` takes the caller's
   `known_ids` and copies it, so the papers it reports are only what is
   genuinely new — and the caller's own set doesn't gain ids for papers it

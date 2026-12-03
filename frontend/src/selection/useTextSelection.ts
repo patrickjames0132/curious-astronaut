@@ -120,6 +120,13 @@ export function useTextSelection(
     }
     setSelection({ text, ...anchorOf(range) })
   }, [containerRef, enabled, readText])
+  // The listeners call the latest `read`, not the one from when they were
+  // attached. Effects run after the browser paints, so on a busy machine the
+  // text could be on screen while the listeners still held a `read` from
+  // before it loaded (`enabled` false) and a release was silently dropped:
+  // the Reader test that flaked on CI, one run in a few hundred under load.
+  const latestRead = useRef(read)
+  latestRead.current = read
 
   useEffect(() => {
     // `selectionchange` alone fires mid-drag, which would open the pill under
@@ -129,9 +136,9 @@ export function useTextSelection(
       const current = window.getSelection()
       if (!current || current.isCollapsed) setSelection(null)
     }
-    const onRelease = () => window.setTimeout(read, 0)
+    const onRelease = () => window.setTimeout(() => latestRead.current(), 0)
     const onScroll = () => {
-      if (shown.current) read()
+      if (shown.current) latestRead.current()
     }
     document.addEventListener('selectionchange', onChange)
     document.addEventListener('mouseup', onRelease)
@@ -143,7 +150,7 @@ export function useTextSelection(
       document.removeEventListener('keyup', onRelease)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [read])
+  }, [])
 
   const clear = useCallback(() => {
     window.getSelection()?.removeAllRanges()

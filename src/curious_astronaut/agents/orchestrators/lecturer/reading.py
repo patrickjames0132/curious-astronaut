@@ -58,7 +58,7 @@ class ReadingBeat(BaseModel):
 # graph lecture's is.
 agent: Agent[None, list[ReadingBeat]] = Agent(
     output_type=list[ReadingBeat],
-    instructions=[READING_SYSTEM_PROMPT, *(prompts.skill(name) for name in READING_SKILLS)],
+    instructions=[READING_SYSTEM_PROMPT, *(prompts.skill(name) for name in READING_SKILLS), prompts.today],
 )
 
 

@@ -27,7 +27,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
 
-from ... import factory, streams
+from ... import factory, prompts, streams
 from .config import AGENT_ID
 
 log = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ SYSTEM_PROMPT = (
 )
 
 # No model at construction: passed per run by `factory.model_for`.
-agent: Agent[None, PlaceRoute] = Agent(output_type=PlaceRoute, instructions=[SYSTEM_PROMPT])
+agent: Agent[None, PlaceRoute] = Agent(output_type=PlaceRoute, instructions=[SYSTEM_PROMPT, prompts.today])
 
 _MAX_CHARS = 600
 """How much of the message the router reads (as the other routers do)."""

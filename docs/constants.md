@@ -104,11 +104,11 @@ staging area is validated (unknown keys fail at import).
 | `searches` | researcher | `find_papers` calls per question | Bounds off-graph reach | 3 | same |
 | `search_limit` | researcher | Hits fetched per search | Bounds each search's payload | 8 | same |
 | `source_searches` | researcher | Library-retrieval calls per question | Bounds local-library reads | 5 | same |
-| `web_searches` | researcher | `search_web` calls per question | Bounds web reach — and doubles as the web's **off switch**: 0 unregisters the tool and drops the web from the coverage guard | 2 | same |
+| `web_searches` | researcher | `search_web` calls per question | Bounds web reach — and doubles as the web's **off switch**: 0 unregisters the tool and drops the web from the coverage guard. Raised 2 → 3 in v9.16.0, alongside the one-topic-per-call rule: a two-part question spent both searches and missed its second half | 3 | same |
 | `figures` | researcher | `show_source_figure` calls per answer | Bounds inline images per answer | 3 | same |
 | `fulltext_max_chars` | researcher | Chars per full-text read | Keeps one read from flooding the context | 8000 | same |
 | `searches` / `search_limit` | paper_scout | Queries per scouting run / hits per query | The scout's value is two or three *aimed* attempts, not ten — every one is a live provider call the reader waits on | 4 / 8 | `src/curious_astronaut/agents/workers/search/papers/config.py` |
-| `max_uses` | web_scout | Web searches per scouting run | Enforced **provider-side** on the native tool, so unlike every other budget here the model cannot exceed it however it's prompted | 2 | `src/curious_astronaut/agents/workers/search/web/config.py` |
+| `max_uses` | web_scout | Web searches per scouting run | Enforced **provider-side** on the native tool where the vendor supports it — **Anthropic only**. PydanticAI's OpenAI Responses model never sends it (verified 2026-12-01, pydantic-ai 2.53), so on OpenAI it bounds nothing and the model decides how many searches to run | 2 | `src/curious_astronaut/agents/workers/search/web/config.py` |
 
 ## Defaults with a parameter seam — caller decides, code holds the default
 

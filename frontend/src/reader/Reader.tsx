@@ -16,6 +16,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -504,7 +505,14 @@ export default function Reader({
   }, [textAvailable, ref, provider])
   const citationCard = useAnchoredCard(pageRef, CITE_TRIGGERS)
   const closeCard = citationCard.close
-  useEffect(() => closeCard(), [view, ref, closeCard])
+  // Layout effects, not effects, for this reset and its siblings below (the
+  // concept and criticism cards, the pinned contents entry). The view goes
+  // from null to the text in the same render that shows the text, and a
+  // plain effect runs after the browser paints. On a busy machine, a click
+  // in that gap opened a card that the late reset then shut (the Reader test
+  // that flaked on CI, one run in a hundred under load). A layout effect runs
+  // before the browser can deliver any input.
+  useLayoutEffect(() => closeCard(), [view, ref, closeCard])
   const graph = useAppSelector((state) => state.workspace.graph)
   const citationActions = useMemo<CitationActions>(
     () => ({
@@ -749,9 +757,9 @@ export default function Reader({
     [lectureNote, conceptNotes, criticismMargin],
   )
   const closeConcept = conceptCard.close
-  useEffect(() => closeConcept(), [view, ref, closeConcept])
+  useLayoutEffect(() => closeConcept(), [view, ref, closeConcept])
   const closeCriticism = criticismCard.close
-  useEffect(() => {
+  useLayoutEffect(() => {
     closeCriticism()
     setCriticismLight(null)
   }, [view, ref, closeCriticism])
@@ -797,7 +805,7 @@ export default function Reader({
   // Whether the pane is at the top of the paper: the button over it is the
   // ↑ to the cards there, and Back to top anywhere below.
   const atTop = useAtTop(pageRef, view)
-  useEffect(() => setPinnedId(null), [view, setPinnedId])
+  useLayoutEffect(() => setPinnedId(null), [view, setPinnedId])
 
   // The contents follow the reading: the active entry is the last heading
   // that has scrolled past the top third of the page.

@@ -1015,6 +1015,32 @@
 
 ### AI teacher & lectures
 
+- [x] **Nova knows today's date, and reports this year's news** *(v9.16.0;
+      Patrick, 2026-12-01)* — asked *"What Millennium Prize Problems have been
+      solved? What has AI recently done with Navier–Stokes and the Riemann
+      Hypothesis?"*, Nova answered "unable to find", although OpenAI's
+      September Navier–Stokes announcement and Alpöge's November Lean proof
+      of RH were both on the open web. It took four fixes, each one revealed
+      by the last (both bugs are written up in `docs/bugs.md`):
+      **every agent is told the date** (`prompts.today`, read per run;
+      without it a 2026 page looked like the future and got argued with);
+      **an announced claim is reported, linked, with its status** ("machine-
+      checked in Lean, not yet refereed"), never left out for being
+      unaccepted, contested or only a blog post; **the researcher sends one
+      topic per web search**, with `web_searches` 2 → 3; and **the web
+      scout's output is `NativeOutput`**, because under tool output the model
+      sometimes wrote broken JSON, and PydanticAI's repair prompt then led it
+      to deny having a search tool and cite `example.com`. Along the way:
+      placeholder and repeated URLs are dropped before the researcher sees
+      them; an empty first scout answer is sent back once to actually search;
+      `search_web` logs the scout's summary and URLs, which is what found the
+      JSON bug; and a Semantic Scholar 429 while `read_paper` hydrates an
+      abstract no longer kills the whole answer. It degrades to "Abstract:
+      (unavailable)", and the chip shows a red **📖 Tried** instead of a read
+      that never happened. The final answer linked both announcements with
+      their status, separated them from Anthropic's August zeta-zeros bound,
+      and gave Clay's position (one solved, both claims awaiting acceptance).
+      Patrick: "it worked (yay!)".
 - [x] **Nova pops out as a floating window, beside the astronaut** *(v9.15.0;
       Patrick, 2026-11-30)* — Nova could dock on the right or along the
       bottom, nothing else. A second header button now pops the chat out as a
@@ -7746,6 +7772,19 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
         Library, Settings, light/dark and Help.
 
 ### Infrastructure, quality & tooling
+
+- [x] **Flaky Reader tests fixed at the cause** *(v9.16.1)* — two tests in
+      `frontend/test/reader/Reader.test.tsx` failed now and then on CI's
+      `ubuntu-latest` runner only: "goes to the reference from the card,
+      which closes" (v9.14.0 merge) and "carries the labels a text selection
+      or box reaches into the question" (a41f257). Neither was slow. Both
+      caught a real gap in the Reader: the text is on screen a moment before
+      its effects run, and a click or selection in that moment was undone or
+      ignored. The selection hook now calls its latest handler through a ref,
+      and the Reader's four "reset on a view change" effects are layout
+      effects. Reproduced first by running each test 600 times with every
+      core busy (about 1 failure in 150), then 0 in 1,800 after the fix. The
+      story is in [bugs.md](bugs.md).
 
 - [x] **`filelock` upgraded past a HIGH CVE** *(v8.38.1)* — CVE-2026-112940
       (arbitrary file overwrite) in `filelock` 3.29.4, which comes in through

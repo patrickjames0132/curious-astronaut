@@ -18,7 +18,9 @@ needs context isolation, because raw pages are long and low-signal and would
 crowd out the researcher's own context.
 
 The search itself is a provider-side capability, so the retrieval runs on the
-vendor's infrastructure and ``max_uses`` enforces the budget for us.
+vendor's infrastructure and ``max_uses`` enforces the budget for us — on
+Anthropic. On OpenAI, PydanticAI doesn't send it, so the model sets its own
+pace.
 
 **Not every vendor has one.** A local Ollama model cannot search the web at
 all, and since v7.13.0 an agent may be pointed at one. The scout handles that
@@ -35,9 +37,11 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+import re
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
-from pydantic_ai import Agent
+from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
 from pydantic_ai.capabilities import WebSearch
 
 from .... import factory, prompts
@@ -75,10 +79,109 @@ class WebFindings(BaseModel):
 
 # No model at construction: it is passed per run by `factory.model_for`, so a
 # blank config can't stop the app booting and a settings edit needs no restart.
+# `NativeOutput`, not the default tool output (v9.16.0): the provider's
+# structured-output mode guarantees the JSON. With tool output the model wrote
+# the JSON itself into a `final_result` call and sometimes got it wrong, and
+# PydanticAI's "fix your JSON" retry was worse than the failure: the model read
+# it as the task, reported on "a broken JSON payload", claimed it had no web
+# search tool, and cited `https://example.invalid/`. Tool output also forced
+# `tool_choice="required"` with `final_result` the only function on offer,
+# which invited answering before searching at all.
 agent: Agent[None, WebFindings] = Agent(
-    output_type=WebFindings,
-    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS)],
+    output_type=NativeOutput(WebFindings),
+    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
 )
+
+
+#: What the scout is told when it comes back empty-handed the first time.
+_SEARCH_FIRST = (
+    "You returned no pages. Run your web searches now and report what they "
+    "found. Return an empty list only if the searches themselves came back "
+    "with nothing relevant."
+)
+
+
+@agent.output_validator
+def must_have_searched(ctx: RunContext[None], output: WebFindings) -> WebFindings:
+    """Send an empty-handed first answer back once, to actually search.
+
+    Seen 2026-12-01: asked about Navier–Stokes and the Riemann Hypothesis,
+    the scout's first output was a progress note — "I'm collecting official
+    Clay Mathematics Institute material…" — with no pages, before searching
+    at all. The researcher had two web searches per answer, so that one
+    premature return cost half its web grounding, and the answer missed
+    the primary sources a single real search finds. Only once: a second
+    empty result is believed, because sometimes the web really has nothing.
+
+    Args:
+        ctx: The run context; ``ctx.retry`` counts the send-backs so far.
+        output: The findings the scout tried to finish with.
+
+    Returns:
+        The findings, once they hold a page or it has already been sent back.
+
+    Raises:
+        ModelRetry: The first time it finishes with no pages.
+    """
+    if output.sources or ctx.retry > 0:
+        return output
+    log.info("web scout returned no pages; sent back to search: %r", output.summary)
+    raise ModelRetry(_SEARCH_FIRST)
+
+
+#: Hosts no real page lives on: RFC 2606/6761 reserved names. A model that
+#: hasn't retrieved anything reaches for these when it fills in a URL.
+_RESERVED_HOSTS = re.compile(r"(^|\.)(example\.(com|org|net)|example|invalid|test|localhost)$")
+
+#: An elided id — ``arxiv.org/abs/2403.XXXX`` — is a template, not an address.
+_PLACEHOLDER = re.compile(r"X{3,}|\.\.\.|<[^>]*>|\{[^}]*\}")
+
+
+def _is_real_url(url: str) -> bool:
+    """Whether a scout-reported URL could be a page it actually retrieved.
+
+    Seen 2026-12-01: ``https://example.com`` and
+    ``https://arxiv.org/abs/2403.XXXX`` reached the researcher as sources for
+    a "2024 claimed proof" of the Riemann Hypothesis that doesn't exist. A
+    citation is the one thing a web claim is worth, so a placeholder is
+    dropped rather than shown, whatever caused it.
+
+    Args:
+        url: The URL as the scout reported it.
+
+    Returns:
+        False for a non-http(s) URL, a reserved host, or a templated path.
+    """
+    parts = urlsplit(url.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    if _RESERVED_HOSTS.search(parts.hostname.lower()):
+        return False
+    return not _PLACEHOLDER.search(url)
+
+
+def _real_sources(sources: list[WebSource]) -> list[WebSource]:
+    """The scout's sources with placeholders dropped and repeats collapsed.
+
+    A model listing one page per claim it supports repeats a URL (three
+    ``openai.com/index/navier-stokes-solution/`` in one 2026-12-01 run); the
+    researcher needs each page once.
+
+    Args:
+        sources: The sources as the scout reported them.
+
+    Returns:
+        The real ones, first occurrence of each URL kept, in order.
+    """
+    seen: set[str] = set()
+    kept: list[WebSource] = []
+    for source in sources:
+        url = source.url.strip()
+        if url in seen or not _is_real_url(url):
+            continue
+        seen.add(url)
+        kept.append(source)
+    return kept
 
 
 async def scout(need: str) -> WebFindings:
@@ -89,8 +192,9 @@ async def scout(need: str) -> WebFindings:
             the scout writes those.
 
     Returns:
-        A ``WebFindings``. Sources missing a URL are dropped. On any failure
-        it comes back empty with the reason as its summary: a broken web
+        A ``WebFindings``. Sources without a real URL (``_is_real_url``)
+        are dropped. On any failure it comes back empty with the reason as
+        its summary: a broken web
         search must cost the answer its web grounding, never the answer. A
         vendor with no provider-side search returns empty the same way, and
         without spending a request.
@@ -127,5 +231,5 @@ async def scout(need: str) -> WebFindings:
     findings = result.output
     return WebFindings(
         summary=findings.summary.strip(),
-        sources=[source for source in findings.sources if source.url.strip()],
+        sources=_real_sources(findings.sources),
     )

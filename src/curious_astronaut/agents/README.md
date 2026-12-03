@@ -305,6 +305,19 @@ One house rule lives here: **agents are built with `instructions=`, never
 `message_history` is passed, which would cost an agent its persona on every
 follow-up turn.
 
+A second, since v9.16.0: **every agent is told today's date.** Each one ends
+its list with `prompts.today` — the *function*, not its result, so PydanticAI
+calls it on every run and a server left up past midnight tells the model the
+new date. It goes last so a provider's prefix cache over the static parts
+survives the date changing. The reason is that a model assumes it is still the
+year its training data ends. To the researcher and the web scout, a page dated
+this year read as the future: they called the Clay Institute's own Navier–Stokes
+announcement "suspect" and spent their budget trying to disprove it, then
+answered "unable to find". `test_every_agent_is_told_the_date` walks the
+package and fails on any agent without it. The one exemption is the router's
+message agent, whose prompt reads the date from *after the message* instead
+(see `orchestrators/router/README.md`).
+
 ## Decisions log (locked before design)
 
 1. **Hybrid orchestration with intent hints.** Routes always call the
