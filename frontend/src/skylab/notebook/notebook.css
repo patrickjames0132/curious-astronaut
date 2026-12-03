@@ -322,3 +322,50 @@
   width: 13px;
   height: 13px;
 }
+
+/* --- IDE intelligence (v9.20.0) --- */
+.nb-open {
+  position: relative;
+}
+.nb-open-menu {
+  right: auto;
+  left: 0;
+}
+/* CodeMirror's tooltips (completions, docs, a squiggle's message) in the app's colours. */
+.nb .cm-tooltip {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 28px var(--shadow);
+}
+.nb .cm-tooltip-autocomplete > ul {
+  font: 13px/1.5 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  max-height: 16em;
+}
+.nb .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: color-mix(in srgb, var(--skylab-ink) 28%, transparent);
+  color: var(--text-strong);
+}
+.nb .cm-completionIcon {
+  color: var(--skylab-ink);
+}
+.nb-docs {
+  margin: 0;
+  max-width: min(640px, 80vw);
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  font: 12.5px/1.45 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.nb .cm-diagnostic {
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+.nb .cm-diagnostic-error {
+  border-left-color: #e5675c;
+}
+.nb .cm-diagnostic-warning {
+  border-left-color: #d9a441;
+}

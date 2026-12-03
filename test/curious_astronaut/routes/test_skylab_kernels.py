@@ -102,3 +102,48 @@ def test_an_unknown_kernel_is_a_404(client):
 
 def test_the_routes_module_is_registered():
     assert skylab_kernels.bp.name == "skylab_kernels"
+
+
+def test_lint_route_places_problems_by_cell(client):
+    content = json.dumps(
+        {
+            "cells": [
+                {"cell_type": "markdown", "id": "m", "metadata": {}, "source": "# hi"},
+                {"cell_type": "code", "id": "c", "metadata": {}, "source": "print(y)", "outputs": [], "execution_count": None},
+            ],
+            "metadata": {},
+            "nbformat": 4,
+            "nbformat_minor": 5,
+        }
+    )
+    found = client.post("/api/skylab/lint", json={"content": content}).json["diagnostics"]
+    assert [(item["cell"], item["code"]) for item in found] == [(1, "F821")]
+    assert client.post("/api/skylab/lint", json={}).status_code == 400
+
+
+def test_where_gives_real_paths_and_no_python_until_it_is_built(client, tmp_path):
+    client.post("/api/skylab/notebooks", json={})
+    where = client.get("/api/skylab/where", query_string={"path": "Untitled.ipynb"}).json
+    assert where["file"].endswith("Untitled.ipynb")
+    assert Path(where["file"]).is_absolute()
+    assert where["python"] is None
+    assert client.get("/api/skylab/where", query_string={"path": "gone.ipynb"}).status_code == 404
+
+
+def test_reveal_opens_the_file_manager_on_the_file(client, monkeypatch):
+    from curious_astronaut.services.skylab import workspace
+
+    opened = []
+    monkeypatch.setattr(workspace.subprocess, "Popen", lambda command, **kwargs: opened.append(command))
+    client.post("/api/skylab/notebooks", json={})
+    assert client.post("/api/skylab/reveal", json={"path": "Untitled.ipynb"}).json == {"ok": True}
+    assert len(opened) == 1
+    assert any("Untitled.ipynb" in str(part) for part in opened[0])
+    assert client.post("/api/skylab/reveal", json={"path": "gone.ipynb"}).status_code == 404
+    assert client.post("/api/skylab/reveal", json={"path": "../x"}).status_code == 400
+
+
+def test_completion_routes_need_a_running_kernel_and_a_cursor_inside_the_code(client):
+    assert client.post("/api/skylab/kernels/nope/complete", json={"code": "ab", "cursor": 2}).status_code == 404
+    assert client.post("/api/skylab/kernels/nope/complete", json={"code": "ab", "cursor": 9}).status_code == 400
+    assert client.post("/api/skylab/kernels/nope/inspect", json={"code": "ab"}).status_code == 400

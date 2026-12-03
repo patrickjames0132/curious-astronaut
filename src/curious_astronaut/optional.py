@@ -109,7 +109,7 @@ def available(extra: str) -> bool:
         "sources": ("sentence_transformers",),
         "pdf": ("fitz",),
         "corpus": ("duckdb",),
-        "lab": ("jupyter_client", "uv"),
+        "lab": ("jupyter_client", "uv", "ruff"),
     }
     return all(_importable(name) for name in modules[extra])
 

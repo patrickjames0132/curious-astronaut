@@ -12,6 +12,8 @@ notebook/
                        autosave, the header's actions and banners
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
+  intelligence.ts    — squiggles, completions and hover docs as CodeMirror
+                       pieces (v9.20.0)
   model.ts           — reading and writing .ipynb (pure)
   ansi.ts            — a traceback's ANSI colours as styled runs (pure)
   notebook.css
@@ -68,6 +70,33 @@ can still be written and saved.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
 
+## IDE intelligence (v9.20.0, stage 3)
+
+Patrick's first find while testing stage 2 was that broken code wasn't
+underlined. Everything here is borrowed:
+
+- **Squiggles: ruff**, over the whole notebook as it stands (unsaved edits
+  included), `LINT_DELAY_MS` after the last change. ruff reads an `.ipynb`
+  cell by cell the way Python will run it, so a name from an earlier cell
+  isn't "undefined" and `%pip` isn't a syntax error. The backend returns each
+  problem with its cell's index among **all** cells, and the notebook pairs it
+  with the cell that was at that index when it sent the text. Syntax errors
+  and undefined names are red; the rest are amber. Hovering an underline shows
+  ruff's message. An install without the `lab` extra stops asking.
+- **Autocomplete: the live kernel** (`complete_request`, as JupyterLab does),
+  so suggestions know the real variables (`df.` lists the DataFrame's
+  columns). It asks after a word character or a dot, or on Ctrl+Space, then
+  narrows the same list as typing goes on (`validFor`). The kernel's kinds
+  pick CodeMirror's icons. A kernel busy running a cell answers nothing
+  rather than freezing the editor (the backend gives up after 3s).
+- **Hover docs: the live kernel too** (`inspect_request`): a name's signature
+  and docstring, in IPython's colours, in a box that scrolls.
+- **Open in…** in the header: **VS Code** (its own `vscode://file` link),
+  **Show in Finder** (Explorer on Windows), and **Copy Python path**, to set
+  as the interpreter in PyCharm or VS Code so the notebook runs there with the
+  same packages. Heavy debugging belongs in a real IDE (the OnePager's
+  reorder); "Fix with Nova" and a visual debugger come later.
+
 ## Outputs, and why HTML is sandboxed
 
 From a display's MIME bundle, the richest kind Skylab can show safely wins
@@ -107,6 +136,8 @@ are saved too, so a notebook reopens as it was left.
 
 `test/skylab/notebook/`:
 
+- `intelligence.test.ts` covers ruff's rows and columns as offsets, zero-width
+  problems made visible, completion kinds, and when autocomplete asks.
 - `model.test.ts` covers the `.ipynb` round trip (Jupyter's own shape
   preserved), ids, line lists, joined streams, and ANSI.
 - `Outputs.test.tsx` covers text, the MIME choice, images, SVG through
@@ -115,8 +146,9 @@ are saved too, so a notebook reopens as it was left.
 - `NotebookEditor.test.tsx` runs real CodeMirror against a stubbed API: the
   kernel started and stopped with the notebook, streamed outputs and counts,
   Run all stopping at an error, Interrupt, a vanished kernel replaced once,
-  setting up Python first, a missing `lab` extra, and the autosave naming
-  the version it read.
+  setting up Python first, a missing `lab` extra, the autosave naming
+  the version it read, squiggles landing in the right cell, completion asking
+  the kernel with the cell's code and cursor, and "Open in…".
 
 The kernel side is tested against a real ipykernel in
 `test/curious_astronaut/services/skylab/test_kernels.py`.

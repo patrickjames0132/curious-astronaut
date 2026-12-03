@@ -15,6 +15,12 @@ POST /api/skylab/kernels/<id>/interrupt        -> stop the running cell
 POST /api/skylab/kernels/<id>/restart          -> restart: every variable goes
 POST /api/skylab/kernels/<id>/shutdown         -> stop it (the notebook closed);
                                                   POST so sendBeacon can call it
+POST /api/skylab/kernels/<id>/complete         -> suggestions at the cursor (v9.20.0)
+POST /api/skylab/kernels/<id>/inspect          -> docs for the name at the cursor
+POST /api/skylab/lint                          -> a notebook's problems, by cell (ruff)
+GET  /api/skylab/where?path=                   -> a file's real path, and the
+                                                  notebooks' Python, for an IDE
+POST /api/skylab/reveal                        -> show it in Finder / Explorer
 
 An install without the ``lab`` extra answers 503 with ``{error, extra}``, so
 the notebook can say exactly what to install.
@@ -31,7 +37,7 @@ from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..optional import MissingExtra, available
-from ..services.skylab import environment, kernels, workspace
+from ..services.skylab import environment, kernels, lint, workspace
 from ..services.skylab.workspace import SkylabError
 from .sse import sse, sse_response
 
@@ -238,4 +244,126 @@ def api_skylab_kernel_shutdown(kernel_id: str) -> Response:
         JSON ``{ok: true}``.
     """
     kernels.pool.shutdown(kernel_id)
+    return jsonify({"ok": True})
+
+
+def _cell_request() -> tuple[str, int] | None:
+    """A completion's or docs request's ``{code, cursor}``.
+
+    Returns:
+        The cell's code and the cursor's offset, or None when malformed.
+    """
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return None
+    code, cursor = payload.get("code"), payload.get("cursor")
+    if not isinstance(code, str) or not isinstance(cursor, int) or not 0 <= cursor <= len(code):
+        return None
+    return code, cursor
+
+
+@bp.post("/api/skylab/kernels/<kernel_id>/complete")
+def api_skylab_kernel_complete(kernel_id: str) -> ResponseReturnValue:
+    """What could be typed at the cursor, from the live kernel.
+
+    Args:
+        kernel_id: The notebook's kernel.
+
+    Body:
+        ``{code, cursor}``: the cell's source and the cursor's offset.
+
+    Returns:
+        JSON ``{matches, start, end, types}`` (no matches when the kernel is
+        busy); 404 when it isn't running.
+    """
+    asked = _cell_request()
+    if asked is None:
+        return jsonify({"error": "code and a cursor inside it are required"}), 400
+    try:
+        return jsonify(kernels.pool.complete(kernel_id, *asked))
+    except SkylabError as error:
+        return _refusal(error)
+
+
+@bp.post("/api/skylab/kernels/<kernel_id>/inspect")
+def api_skylab_kernel_inspect(kernel_id: str) -> ResponseReturnValue:
+    """The docs for the name at the cursor, from the live kernel.
+
+    Args:
+        kernel_id: The notebook's kernel.
+
+    Body:
+        ``{code, cursor}``.
+
+    Returns:
+        JSON ``{text}``: the signature and docstring (ANSI-coloured), or
+        null when there's nothing there; 404 when it isn't running.
+    """
+    asked = _cell_request()
+    if asked is None:
+        return jsonify({"error": "code and a cursor inside it are required"}), 400
+    try:
+        return jsonify({"text": kernels.pool.inspect(kernel_id, *asked)})
+    except SkylabError as error:
+        return _refusal(error)
+
+
+@bp.post("/api/skylab/lint")
+def api_skylab_lint() -> ResponseReturnValue:
+    """A notebook's problems, each placed in its cell (ruff).
+
+    Body:
+        ``{content}``: the notebook's ``.ipynb`` text, as the editor holds it
+        (unsaved edits included).
+
+    Returns:
+        JSON ``{diagnostics}``; 503 without the ``lab`` extra.
+    """
+    payload = request.get_json(silent=True)
+    content = payload.get("content") if isinstance(payload, dict) else None
+    if not isinstance(content, str):
+        return jsonify({"error": "content is required"}), 400
+    try:
+        return jsonify({"diagnostics": lint.lint_notebook(content)})
+    except MissingExtra as error:
+        return _missing(error)
+
+
+@bp.get("/api/skylab/where")
+def api_skylab_where() -> ResponseReturnValue:
+    """Where a file really is, and the notebooks' Python, for opening it in an IDE.
+
+    Query:
+        path: The file's workspace-relative path.
+
+    Returns:
+        JSON ``{file, python}``: absolute paths (``python`` null until the
+        notebooks' Python is built); 404 when the file is gone.
+    """
+    try:
+        file = workspace.absolute(request.args.get("path", ""))
+    except SkylabError as error:
+        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
+    ready = environment.status()["state"] == "ready"
+    return jsonify({"file": str(file), "python": str(environment.python()) if ready else None})
+
+
+@bp.post("/api/skylab/reveal")
+def api_skylab_reveal() -> ResponseReturnValue:
+    """Show a file in the system's file manager.
+
+    Body:
+        ``{path}``.
+
+    Returns:
+        JSON ``{ok: true}``; 404 when it's gone.
+    """
+    payload = request.get_json(silent=True)
+    path = payload.get("path") if isinstance(payload, dict) else None
+    if not isinstance(path, str) or not path:
+        return jsonify({"error": "path is required"}), 400
+    try:
+        workspace.reveal(path)
+    except SkylabError as error:
+        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
     return jsonify({"ok": True})

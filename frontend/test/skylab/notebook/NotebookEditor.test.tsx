@@ -8,6 +8,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
+import { startCompletion } from '@codemirror/autocomplete'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../../src/api'
 import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../src/api'
@@ -45,6 +46,7 @@ beforeEach(() => {
   vi.spyOn(api, 'startSkylabKernel').mockResolvedValue('k1')
   shutdown = vi.spyOn(api, 'shutdownSkylabKernel').mockImplementation(() => {})
   vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({ path: 'n.ipynb', content: '', version: '2' })
+  vi.spyOn(api, 'lintSkylabNotebook').mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -259,4 +261,75 @@ it('clears one cell’s output, or every cell’s, and saves the cleared noteboo
     null,
     null,
   ])
+})
+
+it('underlines the problems ruff finds, in the right cell', async () => {
+  vi.mocked(api.lintSkylabNotebook).mockResolvedValue([
+    {
+      cell: 1,
+      start: { row: 1, column: 7 },
+      end: { row: 1, column: 8 },
+      code: 'F821',
+      message: 'Undefined name `y`',
+      severity: 'error',
+    },
+  ])
+  await open('x = 1', 'print(y)')
+  await waitFor(() => expect(document.querySelectorAll('.cm-lintRange-error')).toHaveLength(1))
+  const cells = document.querySelectorAll('.nb-cell')
+  expect(cells[1].querySelector('.cm-lintRange-error')!.textContent).toBe('y')
+  expect(cells[0].querySelector('.cm-lintRange-error')).toBeNull()
+})
+
+it('stops linting on an install without the lab extra', async () => {
+  vi.mocked(api.lintSkylabNotebook).mockRejectedValue(
+    new KernelRequestError('no', 503, false, true),
+  )
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await open('1')
+  await act(async () => {
+    vi.advanceTimersByTime(1000)
+  })
+  const calls = vi.mocked(api.lintSkylabNotebook).mock.calls.length
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '2' } })
+  })
+  await act(async () => {
+    vi.advanceTimersByTime(1000)
+  })
+  expect(vi.mocked(api.lintSkylabNotebook).mock.calls.length).toBe(calls)
+})
+
+it('asks the live kernel for completions with the cell’s code and cursor', async () => {
+  const complete = vi
+    .spyOn(api, 'completeSkylabCode')
+    .mockResolvedValue({ matches: ['learning_rate'], start: 0, end: 5, types: {} })
+  await open('learn')
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.dispatch({ selection: { anchor: 5 } })
+    startCompletion(view)
+  })
+  await waitFor(() => expect(complete).toHaveBeenCalledWith('k1', 'learn', 5))
+})
+
+it('copies the notebooks’ Python path for an IDE, and shows the file in the file manager', async () => {
+  vi.spyOn(api, 'whereSkylabFile').mockResolvedValue({
+    file: '/Users/me/Documents/Skylab/n.ipynb',
+    python: '/data/skylab-python/bin/python',
+  })
+  const reveal = vi.spyOn(api, 'revealSkylabFile').mockResolvedValue({})
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  await open('1')
+
+  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
+  expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Show in/ }))
+  await waitFor(() => expect(reveal).toHaveBeenCalledWith('n.ipynb'))
 })

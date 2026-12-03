@@ -379,3 +379,95 @@ export function shutdownSkylabKernel(kernel: string): void {
     keepalive: true,
   }).catch(() => {})
 }
+
+// --- IDE intelligence (v9.20.0): squiggles, completion, docs, and opening in an IDE ---
+
+/** One problem ruff found in a notebook, placed in its cell. */
+export interface LintDiagnostic {
+  /** 0-based index among all the notebook's cells, Markdown included. */
+  cell: number
+  /** 1-based row and column inside the cell. */
+  start: { row: number; column: number }
+  end: { row: number; column: number }
+  code: string
+  message: string
+  severity: 'error' | 'warning'
+}
+
+/**
+ * Lint a notebook's code cells (ruff), as the editor holds it.
+ *
+ * @param content The notebook's `.ipynb` text, unsaved edits included.
+ * @returns Its problems, by cell.
+ */
+export async function lintSkylabNotebook(content: string): Promise<LintDiagnostic[]> {
+  return (await kernelCall<{ diagnostics: LintDiagnostic[] }>('/api/skylab/lint', { content }))
+    .diagnostics
+}
+
+/** What the kernel suggests at the cursor. */
+export interface KernelCompletion {
+  matches: string[]
+  /** The span of the code the suggestions replace. */
+  start: number
+  end: number
+  /** Each suggestion's kind where the kernel says (`function`, `class`…). */
+  types: Record<string, string>
+}
+
+/**
+ * What could be typed at the cursor, from the notebook's live kernel.
+ *
+ * @param kernel The notebook's kernel.
+ * @param code The cell's source.
+ * @param cursor The cursor's offset in it.
+ * @returns The suggestions.
+ */
+export function completeSkylabCode(
+  kernel: string,
+  code: string,
+  cursor: number,
+): Promise<KernelCompletion> {
+  return kernelCall(`/api/skylab/kernels/${encodeURIComponent(kernel)}/complete`, { code, cursor })
+}
+
+/**
+ * The docs for the name at the cursor, from the notebook's live kernel.
+ *
+ * @param kernel The notebook's kernel.
+ * @param code The cell's source.
+ * @param cursor The cursor's offset in it.
+ * @returns The signature and docstring (ANSI-coloured), or null.
+ */
+export async function inspectSkylabCode(
+  kernel: string,
+  code: string,
+  cursor: number,
+): Promise<string | null> {
+  return (
+    await kernelCall<{ text: string | null }>(
+      `/api/skylab/kernels/${encodeURIComponent(kernel)}/inspect`,
+      { code, cursor },
+    )
+  ).text
+}
+
+/**
+ * Where a file really is, and the notebooks' Python, for opening it in an IDE.
+ *
+ * @param path The file's workspace-relative path.
+ * @returns Absolute paths; `python` is null until the notebooks' Python is built.
+ */
+export function whereSkylabFile(path: string): Promise<{ file: string; python: string | null }> {
+  return kernelCall(`/api/skylab/where?path=${encodeURIComponent(path)}`)
+}
+
+/**
+ * Show a file in the system's file manager (Finder, Explorer…).
+ *
+ * @param path The file's workspace-relative path.
+ * @returns Once it's asked.
+ */
+export function revealSkylabFile(path: string): Promise<unknown> {
+  return kernelCall('/api/skylab/reveal', { path })
+}

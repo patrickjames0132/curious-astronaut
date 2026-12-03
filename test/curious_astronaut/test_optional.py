@@ -31,6 +31,7 @@ OPTIONAL_MODULES = {
     "duckdb": "corpus",
     "jupyter_client": "lab",
     "uv": "lab",
+    "ruff": "lab",
 }
 
 

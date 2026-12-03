@@ -18,7 +18,9 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { EditorState, Prec } from '@codemirror/state'
-import { EditorView, keymap, placeholder } from '@codemirror/view'
+import { EditorView, hoverTooltip, keymap, placeholder } from '@codemirror/view'
+import { setDiagnostics } from '@codemirror/lint'
+import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
@@ -26,8 +28,10 @@ import { python } from '@codemirror/lang-python'
 import { prepareMath } from '../../notation/prepareMath'
 import { NOTE_HIGHLIGHT } from '../NoteEditor'
 import ClearGlyph from '../../ui/ClearGlyph'
+import type { KernelCompletion, LintDiagnostic } from '../../api'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
+import { docsElement, toCompletions, toDiagnostics, wantsCompletion } from './intelligence'
 
 /** A cell's editor frame, in the app's colours. */
 const CELL_THEME = EditorView.theme({
@@ -70,6 +74,12 @@ export interface CellProps {
   onType: (type: CellType) => void
   /** Clear its outputs and run count (code cells). */
   onClear: () => void
+  /** ruff's problems in this cell (v9.20.0). */
+  diagnostics: LintDiagnostic[]
+  /** Ask the kernel what could be typed at the cursor; null without a kernel. */
+  complete: (code: string, cursor: number) => Promise<KernelCompletion | null>
+  /** Ask the kernel for the docs at the cursor; null when there are none. */
+  inspect: (code: string, cursor: number) => Promise<string | null>
 }
 
 /**
@@ -81,6 +91,9 @@ export interface CellProps {
  * @param props.onChange Called with its new source on every edit.
  * @param props.onRun Called on Shift+Enter (advance) or Cmd/Ctrl+Enter.
  * @param props.onFocus Called when it gains the focus.
+ * @param props.diagnostics ruff's problems in it, shown as underlines.
+ * @param props.complete Asks the kernel for completions.
+ * @param props.inspect Asks the kernel for docs.
  * @returns The editor's host element.
  */
 function CellEditor({
@@ -89,18 +102,24 @@ function CellEditor({
   onChange,
   onRun,
   onFocus,
+  diagnostics,
+  complete,
+  inspect,
 }: {
   cell: NotebookCell
   focus: boolean
   onChange: (source: string) => void
   onRun: (advance: boolean) => void
   onFocus: () => void
+  diagnostics: LintDiagnostic[]
+  complete: (code: string, cursor: number) => Promise<KernelCompletion | null>
+  inspect: (code: string, cursor: number) => Promise<string | null>
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   // The latest handlers, for an editor built once.
-  const handlers = useRef({ onChange, onRun, onFocus })
-  handlers.current = { onChange, onRun, onFocus }
+  const handlers = useRef({ onChange, onRun, onFocus, complete, inspect })
+  handlers.current = { onChange, onRun, onFocus, complete, inspect }
 
   useEffect(() => {
     if (!host.current) return
@@ -129,8 +148,31 @@ function CellEditor({
               },
             ]),
           ),
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
           cell.type === 'code' ? python() : markdown(),
+          // Code cells ask the live kernel (v9.20.0): what could be typed
+          // here, and the docs for the name under the pointer.
+          ...(cell.type === 'code'
+            ? [
+                autocompletion({
+                  override: [
+                    async (context: CompletionContext) => {
+                      if (!wantsCompletion(context)) return null
+                      const reply = await handlers.current.complete(
+                        context.state.doc.toString(),
+                        context.pos,
+                      )
+                      return reply ? toCompletions(reply) : null
+                    },
+                  ],
+                }),
+                hoverTooltip(async (hovered, pos) => {
+                  const text = await handlers.current.inspect(hovered.state.doc.toString(), pos)
+                  if (!text) return null
+                  return { pos, above: true, create: () => ({ dom: docsElement(text) }) }
+                }),
+              ]
+            : []),
           syntaxHighlighting(cell.type === 'code' ? defaultHighlightStyle : NOTE_HIGHLIGHT),
           EditorView.lineWrapping,
           CELL_THEME,
@@ -151,6 +193,13 @@ function CellEditor({
     // Built once per cell and type: the cell's own edits flow out, never back in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cell.id, cell.type])
+
+  // ruff's problems, as underlines (hover one for its message).
+  useEffect(() => {
+    const editor = view.current
+    if (!editor) return
+    editor.dispatch(setDiagnostics(editor.state, toDiagnostics(editor.state.doc, diagnostics)))
+  }, [diagnostics])
 
   // Selecting a cell (a click, or Shift+Enter moving on) puts the cursor in it.
   useEffect(() => {
@@ -223,6 +272,9 @@ export default function Cell(props: CellProps) {
             onChange={props.onChange}
             onRun={props.onRun}
             onFocus={props.onSelect}
+            diagnostics={props.diagnostics}
+            complete={props.complete}
+            inspect={props.inspect}
           />
         )}
         {cell.type === 'code' && <Outputs outputs={cell.outputs} />}
