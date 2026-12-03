@@ -63,6 +63,31 @@ it('opens a note, and lists other files without opening them', async () => {
   )
 })
 
+it('closes the open note when it is clicked again, back to its folder’s page', async () => {
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  const note = await screen.findByRole('button', { name: /^notes$/ })
+  fireEvent.click(note)
+  expect(screen.getByTestId('editor')).toBeTruthy()
+  expect(note.title).toBe('Close notes.md')
+  fireEvent.click(note)
+  expect(screen.queryByTestId('editor')).toBeNull()
+  expect(screen.getByText('Nothing open in Playing Atari yet.')).toBeTruthy()
+})
+
+it('closes the open note when a folder is clicked', async () => {
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Deep RL$/ }))
+  expect(screen.queryByTestId('editor')).toBeNull()
+  expect(screen.getByText('Nothing open in Deep RL yet.')).toBeTruthy()
+})
+
+it('says just “+ New Note”, with the folder in its tooltip', async () => {
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  const start = await screen.findByRole('button', { name: '+ New Note' })
+  expect(start.title).toBe('New note in Playing Atari')
+})
+
 it('starts a note in the selected folder and names it first', async () => {
   const create = vi.spyOn(api, 'createSkylabNote').mockResolvedValue({
     path: 'Deep RL/Playing Atari/Untitled.md',

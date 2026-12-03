@@ -4271,6 +4271,16 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab: a way out of the editor, and a shorter button** *(v9.17.1;
+      Patrick, 2026-12-03)* — two polish items from using stage 1. Once a
+      note was open there was no way back to a folder's "+ New Note" page:
+      clicking a folder only folded it. Now **clicking a folder closes the
+      open note**, and **clicking the open note again closes it**, selecting
+      its folder; its tooltip says "Close …" while it's open, and a save
+      still waiting goes on the way out. The page's button said "+ New note
+      in" and the folder's name, which for a paper's folder ran the width of
+      the page; it says **+ New Note**, with the folder in its tooltip.
+
 - [x] **Skylab, stage 1: notes as files on disk, a folder per exploration
       and paper** *(v9.17.0; workshopped with Patrick 2026-11-03 →
       2026-12-03)* — the first stage of the Lab (the OnePager's Skylab
