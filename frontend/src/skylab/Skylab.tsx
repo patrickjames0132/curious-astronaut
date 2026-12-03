@@ -276,9 +276,18 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
                   return next
                 })
               }
+              openNote={openNote}
               onSelect={(entry) => {
+                // A folder closes the open note, back to its "+ New Note"
+                // page; the open note clicked again closes too, selecting
+                // its folder (Patrick: the editor was a dead end).
+                if (entry.kind === 'note' && entry.path === openNote) {
+                  setOpenNote(null)
+                  setSelected(parentOf(entry.path) || null)
+                  return
+                }
                 setSelected(entry.path)
-                if (entry.kind === 'note') setOpenNote(entry.path)
+                setOpenNote(entry.kind === 'note' ? entry.path : null)
               }}
               onNewNote={(parent) => void newNote(parent)}
               onNewFolder={(parent) => void newFolder(parent)}
@@ -312,8 +321,13 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
                   ? `Nothing open in ${rowName(selectedEntry)} yet.`
                   : 'Pick a note on the left, or start one.'}
               </p>
-              <button type="button" className="skylab-start" onClick={() => void newNote(folder)}>
-                + New note in {folderName}
+              <button
+                type="button"
+                className="skylab-start"
+                onClick={() => void newNote(folder)}
+                title={`New note in ${folderName}`}
+              >
+                + New Note
               </button>
             </div>
           )}

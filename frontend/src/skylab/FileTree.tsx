@@ -41,6 +41,8 @@ interface FileTreeProps extends FileTreeActions {
   expanded: Set<string>
   /** The selected row's path. */
   selected: string | null
+  /** The note open in the editor; clicking it again closes it. */
+  openNote: string | null
   /** A row to start renaming at once (a folder just made), by path. */
   renaming: string | null
   /** The rename above has started. */
@@ -97,6 +99,7 @@ interface TreeRowProps extends FileTreeActions {
   depth: number
   expanded: Set<string>
   selected: string | null
+  openNote: string | null
   renaming: string | null
   onRenameStarted: () => void
 }
@@ -184,7 +187,9 @@ function TreeRow(props: TreeRowProps) {
               ? `${entry.name}: Skylab opens Markdown notes for now`
               : isFolder
                 ? `${entry.name}: click to ${open ? 'fold' : 'unfold'}`
-                : `Open ${entry.name}`
+                : props.openNote === entry.path
+                  ? `Close ${entry.name}`
+                  : `Open ${entry.name}`
           }
         >
           {isFolder ? (

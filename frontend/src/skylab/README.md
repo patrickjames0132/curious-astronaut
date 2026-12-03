@@ -52,7 +52,11 @@ home at review, each in its own accent (`tools/README.md`).
 ## The tree
 
 Folders come first, then files, case-insensitively, as the backend sends
-them. A note shows without its `.md`. Other files are listed but greyed out,
+them. **Clicking a folder closes the open note**, back to that folder's
+"+ New Note" page, and **clicking the open note again closes it**, selecting
+its folder (Patrick, v9.17.1: the editor was a dead end). The page's button
+says just **+ New Note**; the folder it goes in is its tooltip, since a
+paper's title made the button run the width of the page. A note shows without its `.md`. Other files are listed but greyed out,
 because stage 1 opens notes only. Selecting a folder, or a note inside it,
 makes it **where + Note and + Folder put things** (`targetFolder`). A new note
 or folder opens straight into a rename, so it gets a real name. The note
