@@ -586,7 +586,7 @@ nvtx = [
 
 [[package]]
 name = "curious-astronaut"
-version = "9.18.0"
+version = "9.19.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
@@ -594,6 +594,7 @@ dependencies = [
     { name = "flask" },
     { name = "flask-cors" },
     { name = "huggingface-hub" },
+    { name = "ipykernel" },
     { name = "platformdirs" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim", extra = ["anthropic", "google", "openai"] },
@@ -637,6 +638,7 @@ requires-dist = [
     { name = "flask", specifier = ">=3.0" },
     { name = "flask-cors", specifier = ">=4.0" },
     { name = "huggingface-hub", specifier = ">=0.28" },
+    { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "jupyter-client", marker = "extra == 'lab'", specifier = ">=8.6" },
     { name = "platformdirs", specifier = ">=4.0" },
     { name = "pydantic", specifier = ">=2.7" },

@@ -25,6 +25,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { prepareMath } from '../../notation/prepareMath'
 import { NOTE_HIGHLIGHT } from '../NoteEditor'
+import ClearGlyph from '../../ui/ClearGlyph'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
 
@@ -40,6 +41,12 @@ const CELL_THEME = EditorView.theme({
   },
   '.cm-placeholder': { color: 'var(--muted)' },
 })
+
+/** What the type picker shows for each cell type. */
+const TYPE_LABEL: Record<CellType, string> = { code: 'Code', markdown: 'Markdown', raw: 'Raw' }
+
+/** Whether the browser sizes a select to the option it shows (`field-sizing`). */
+const SELECT_FITS = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')
 
 /** Props for {@link Cell}. */
 export interface CellProps {
@@ -61,6 +68,8 @@ export interface CellProps {
   onMove: (step: -1 | 1) => void
   onDelete: () => void
   onType: (type: CellType) => void
+  /** Clear its outputs and run count (code cells). */
+  onClear: () => void
 }
 
 /**
@@ -219,17 +228,33 @@ export default function Cell(props: CellProps) {
         {cell.type === 'code' && <Outputs outputs={cell.outputs} />}
       </div>
       <div className="nb-cell-tools" onClick={(event) => event.stopPropagation()}>
+        {/* Sized to the option it shows, not its longest ("Markdown"), which
+            left a gap after "Code" (Patrick). A browser without
+            `field-sizing` gets the width worked out from the label. */}
         <select
           className="nb-type"
+          style={
+            SELECT_FITS ? undefined : { width: `calc(${TYPE_LABEL[cell.type].length}ch + 26px)` }
+          }
           value={cell.type}
           onChange={(event) => props.onType(event.target.value as CellType)}
           aria-label="Cell type"
           title="Code runs; Markdown is notes"
         >
-          <option value="code">Code</option>
-          <option value="markdown">Markdown</option>
-          {cell.type === 'raw' && <option value="raw">Raw</option>}
+          <option value="code">{TYPE_LABEL.code}</option>
+          <option value="markdown">{TYPE_LABEL.markdown}</option>
+          {cell.type === 'raw' && <option value="raw">{TYPE_LABEL.raw}</option>}
         </select>
+        {cell.type === 'code' && (cell.outputs.length > 0 || cell.executionCount !== null) && (
+          <button
+            type="button"
+            onClick={props.onClear}
+            title="Clear this cell’s output"
+            aria-label="Clear output"
+          >
+            🧹
+          </button>
+        )}
         <button type="button" onClick={() => props.onMove(-1)} title="Move up" aria-label="Move up">
           ↑
         </button>
@@ -248,7 +273,7 @@ export default function Cell(props: CellProps) {
           title="Delete this cell"
           aria-label="Delete cell"
         >
-          🗑
+          <ClearGlyph />
         </button>
       </div>
     </section>

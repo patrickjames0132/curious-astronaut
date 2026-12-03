@@ -57,6 +57,14 @@ can still be written and saved.
   output, so animations work.
 - **An error stops the queue**, and **Interrupt** empties it, as in Jupyter.
   **Restart** clears the variables but keeps the cells and outputs.
+- **Clearing output** (Patrick, at v9.19.0's review): 🧹 in a code cell's
+  tools clears that cell's outputs and run count, and **🧹 Clear outputs** in
+  the header clears every cell's. The kernel keeps its variables, and the
+  cleared notebook saves like any edit. A hand-drawn line broom was tried and
+  dropped (it read oddly at 14px), so the broom stays an emoji for now; Delete
+  is the app's line trash can (`ui/ClearGlyph`). The type picker fits the
+  option it shows (CSS `field-sizing`, with a width worked out from the label
+  where a browser lacks it), not its longest.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
 
@@ -93,6 +101,7 @@ are saved too, so a notebook reopens as it was left.
 ## Verified by
 
 `test/skylab/notebook/`:
+
 - `model.test.ts` covers the `.ipynb` round trip (Jupyter's own shape
   preserved), ids, line lists, joined streams, and ANSI.
 - `Outputs.test.tsx` covers text, the MIME choice, images, SVG through

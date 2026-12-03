@@ -2086,8 +2086,8 @@ than deleted so the plan doesn't get re-proposed.
          to the system Trash. Polished in v9.17.1 (closing a note) and
          v9.18.0 (drag-and-drop to move, with the whole tree searched for a
          moved folder). The full record is in `docs/history.md`.
-      2. **Our notebook plus a local kernel** (v9.19.0, in Patrick's testing
-         2026-12-03). The spike (2026-12-03,
+      2. ✓ **Shipped in v9.19.0**: our notebook plus a local kernel (the
+         full record is in `docs/history.md`). The spike (2026-12-03,
          throwaway, in the scratchpad) proved the route: a kernel in its own
          environment started in 1.06s through `jupyter_client` with the app's
          own private kernel spec (never the user's global Jupyter config);
@@ -2097,12 +2097,13 @@ than deleted so the plan doesn't get re-proposed.
          kernel with it (ipykernel watches its parent), so a crash leaves no
          orphan. Decided with Patrick the same day:
          - **`jupyter_client` + SSE**, not `jupyter_server` (above).
-           `jupyter-client` and `uv` go in a new **`lab` optional extra**,
+           `jupyter-client` and `uv` go in a new **`lab` optional extra**
+           (+38 MB measured: uv's binary is most of it),
            imported only through `curious_astronaut.optional.require`.
          - **The notebook environment** is built by the app on first use,
            with uv, in its data folder, never the app's venv, so a
            `pip install` in a cell can't break the app: ipykernel, numpy,
-           matplotlib and pandas, about 150 MB (a minute's download the first
+           matplotlib and pandas, about 160 MB as built (a minute's download the first
            time, seconds after). **Made with pip in it** (`uv venv --seed`),
            so `%pip install` works from a cell; a bare uv venv has none.
          - **One kernel per open notebook**, the Jupyter norm: each keeps its

@@ -299,3 +299,26 @@
     transition: none;
   }
 }
+
+/* The cell tools' line icons (v9.19.0 review: icons, not emoji). */
+.nb-cell-tools button {
+  display: inline-grid;
+  place-items: center;
+}
+.nb-cell-tools button svg {
+  width: 14px;
+  height: 14px;
+}
+/* The type picker fits the option it shows (see Cell.tsx). */
+.nb-type {
+  field-sizing: content;
+}
+.nb-actions .nb-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nb-actions .nb-with-icon svg {
+  width: 13px;
+  height: 13px;
+}

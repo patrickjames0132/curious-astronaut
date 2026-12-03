@@ -454,6 +454,23 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           </button>
           <button
             type="button"
+            onClick={() =>
+              updateCells((all) =>
+                all.map((cell) =>
+                  cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
+                ),
+              )
+            }
+            disabled={
+              !cells.some((cell) => cell.outputs.length > 0 || cell.executionCount !== null)
+            }
+            title="Clear every cell’s output and run count; the kernel keeps its variables"
+            className="nb-with-icon"
+          >
+            🧹 Clear outputs
+          </button>
+          <button
+            type="button"
             onClick={() => addCell('code')}
             title="Add a code cell below the selected one"
           >
@@ -566,6 +583,9 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               updateCells((all) => all.filter((each) => each.id !== cell.id))
               setSelected(neighbour?.id ?? null)
             }}
+            onClear={() =>
+              updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+            }
             onType={(type) =>
               updateCell(cell.id, (prev) => ({
                 ...prev,

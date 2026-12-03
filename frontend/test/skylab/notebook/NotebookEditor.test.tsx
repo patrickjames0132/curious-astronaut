@@ -217,3 +217,46 @@ it('adds code and Markdown cells', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: '+ Code' })[1])
   expect(screen.getByRole('region', { name: 'Cell 3, code' })).toBeTruthy()
 })
+
+it('clears one cell’s output, or every cell’s, and saves the cleared notebook', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  runsAs({
+    a: [
+      { type: 'count', execution_count: 1 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'first\n' } },
+      { type: 'done' },
+    ],
+    b: [
+      { type: 'count', execution_count: 2 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'second\n' } },
+      { type: 'done' },
+    ],
+  })
+  await open('a', 'b')
+  expect(screen.getByRole('button', { name: /Clear outputs/ }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: /Run all/ }))
+  await waitFor(() => expect(screen.getByText('second')).toBeTruthy())
+
+  // One cell: its output and count go, the other cell's stay.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear output' })[0])
+  expect(screen.queryByText('first')).toBeNull()
+  expect(screen.getByText('second')).toBeTruthy()
+  expect(screen.queryByText('[1]')).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Clear output' })).toHaveLength(1)
+
+  // Every cell.
+  fireEvent.click(screen.getByRole('button', { name: /Clear outputs/ }))
+  expect(screen.queryByText('second')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Clear output' })).toBeNull()
+
+  await act(async () => {
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
+  })
+  const saved = vi.mocked(api.saveSkylabNote).mock.calls.at(-1)!
+  const cells = JSON.parse(saved[1]).cells
+  expect(cells.map((cell: { outputs: unknown[] }) => cell.outputs)).toEqual([[], []])
+  expect(cells.map((cell: { execution_count: unknown }) => cell.execution_count)).toEqual([
+    null,
+    null,
+  ])
+})

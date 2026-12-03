@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "9.18.0"
+version = "9.19.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -59,6 +59,7 @@ dependencies = [
     # Skylab (v9.17.0) deletes the reader's notes to the system Trash, never
     # for good. Pure Python and tiny, so core rather than an extra.
     "send2trash>=1.8",
+    "ipykernel>=7.4.0",
 ]
 
 # Optional capabilities. Each one is heavy, each is imported lazily at a single
