@@ -766,6 +766,27 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **A confirmation before Delete, everywhere at once** — filed
+      2026-12-03 from Skylab's review. Every Delete in the app acts at once
+      today: an exploration's, a thread's and a chat's in the rail (⋮ →
+      🗑 Delete), and Skylab's notes and folders (v9.17.0). Skylab's can be
+      undone, since it goes to the system Trash; the rail's can't, since a
+      deleted exploration is gone from `sessions.db`. That mismatch is
+      backwards.
+      - **Two shapes were tried in Skylab's tree and dropped** (Patrick:
+        both looked awkward): a sentence with Move to Trash / Cancel under the
+        row, which was bulky, and the row itself turned red with Trash / ✕ in
+        place of its ⋮.
+      - **Design it once for the whole app**, rather than per surface:
+        rail rows and Skylab rows share their look and menu already. One
+        option worth weighing is **undo instead of asking**: delete at once,
+        then a brief "Deleted · Undo" toast. It's less in the way than a
+        question and covers the slip it exists for. The rail would need a
+        soft delete (keep the row until the toast expires) to make that
+        possible.
+      - Whatever lands, every 🗑 Delete in the app gets it in the same
+        change, and the help surfaces that mention deleting follow.
+
 - [ ] **Draw the Curious Astronaut full-figure mascot properly** — the
       **helmet mark is done and usable** (favicon, app tile, dock) and nothing
       is blocked on this. What is *not* done is the whole-body character: three

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: A paper thread's card home — header, its four cards, and the one-time paper fetch.
+ * Description: A paper thread's card home — header, its four tool cards and the Skylab doorway, and the one-time paper fetch.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -104,6 +104,30 @@ it('opens the Criticisms card', () => {
   const { onOpen } = mount(paperThread(true))
   fireEvent.click(screen.getByRole('button', { name: /Criticisms/ }))
   expect(onOpen).toHaveBeenCalledWith('reviews')
+})
+
+it('shows the Skylab card only with a way to open Skylab, and opens it', () => {
+  mount(paperThread(true))
+  expect(screen.queryByRole('button', { name: /Skylab/ })).toBeNull()
+  cleanup()
+
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const record = newExploration('saved')
+  const thread = paperThread(true)
+  record.threads.push(thread)
+  record.activeThreadId = thread.id
+  store.dispatch(explorationOpened(record))
+  const onOpen = vi.fn()
+  const onOpenSkylab = vi.fn()
+  render(
+    <Provider store={store}>
+      <ToolCards thread={thread} onOpen={onOpen} onOpenSkylab={onOpenSkylab} />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /Skylab/ }))
+  expect(onOpenSkylab).toHaveBeenCalledTimes(1)
+  // A doorway, not a tool: the thread stays where it is.
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 it('fetches a missing paper once and keeps it on the thread', async () => {

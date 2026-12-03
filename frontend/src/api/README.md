@@ -24,6 +24,9 @@ api/
                                                             (routes/reviews.py)
   sessions.ts  — saved workspaces                          (routes/sessions.py)
   settings.ts  — the settings modal's config read/write     (routes/settings.py)
+  skylab.ts    — Skylab's notes on disk: the tree, a note's read and save
+                 (a 409 is a SkylabConflict), new/rename/trash, and a
+                 paper's folder                            (routes/skylab.py)
   sources.ts   — the local semantic library                (routes/sources.py)
   index.ts     — the barrel
 ```

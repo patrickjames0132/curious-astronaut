@@ -7,6 +7,8 @@
  * the Reader (the paper itself), and Criticisms (what the field objected
  * to). Opening a card switches the thread to that tool; clicking the
  * thread in the rail while it is on screen comes back here (`openThread`).
+ * A fifth card, Skylab (v9.17.0), is a doorway rather than a tool: it opens
+ * the one global Skylab at this paper's folder.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -18,6 +20,7 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { threadPaperSet, type ThreadRecord, type ThreadTool } from '../store/explorations'
 import { documentRef } from '../reader/askReader'
 import AuthorList from '../ui/AuthorList'
+import SkylabIcon from '../skylab/SkylabIcon'
 import { useBusy } from './busy'
 import './tools.css'
 
@@ -143,16 +146,19 @@ const CARDS: ToolCard[] = [
  * @param props Component props.
  * @param props.thread The active paper thread.
  * @param props.onOpen Switch the thread to a tool.
+ * @param props.onOpenSkylab Open Skylab at this paper's folder.
  * @param props.children The shell's floating overlays (loading, errors).
  * @returns The card home.
  */
 export default function ToolCards({
   thread,
   onOpen,
+  onOpenSkylab,
   children,
 }: {
   thread: ThreadRecord
   onOpen: (tool: ThreadTool) => void
+  onOpenSkylab?: () => void
   children?: ReactNode
 }) {
   const dispatch = useAppDispatch()
@@ -247,6 +253,29 @@ export default function ToolCards({
               <span className="tool-card-blurb">{card.blurb}</span>
             </button>
           ))}
+          {/* Not a tool of this thread (it has no ThreadTool and leaves the
+              thread where it is): the one global Skylab, opened at this
+              paper's folder, made the first time this is clicked. */}
+          {onOpenSkylab && (
+            <button
+              type="button"
+              className="tool-card tool-card-skylab"
+              data-tour="skylab-card"
+              onClick={onOpenSkylab}
+              title="Open Skylab at this paper’s folder"
+            >
+              <span className="tool-card-head">
+                <span className="tool-card-icon">
+                  <SkylabIcon />
+                </span>
+                <span className="tool-card-title">Skylab</span>
+              </span>
+              <span className="tool-card-blurb">
+                Your notes on this paper, as Markdown files in its own folder on your machine, with
+                the math typeset as you write.
+              </span>
+            </button>
+          )}
         </div>
       </div>
       {children}

@@ -56,6 +56,9 @@ dependencies = [
     # bars with it. Already present transitively (huggingface-hub), so this
     # adds nothing to the install size.
     "tqdm>=4.66",
+    # Skylab (v9.17.0) deletes the reader's notes to the system Trash, never
+    # for good. Pure Python and tiny, so core rather than an extra.
+    "send2trash>=1.8",
 ]
 
 # Optional capabilities. Each one is heavy, each is imported lazily at a single

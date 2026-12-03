@@ -69,7 +69,12 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
+  /* Every card glows its own colour at rest, and brighter on hover
+     (Patrick, 2026-12-03: Skylab's neon glow, for the whole family). */
+  border: 1px solid color-mix(in srgb, var(--card-accent) 45%, var(--border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--card-accent) 18%, transparent),
+    0 0 18px color-mix(in srgb, var(--card-accent) 20%, transparent);
   border-radius: 18px;
   background: var(--panel);
   color: var(--text);
@@ -95,6 +100,9 @@
 .tool-card:nth-child(4) {
   animation-delay: 180ms;
 }
+.tool-card:nth-child(5) {
+  animation-delay: 220ms;
+}
 .tool-card-knowledge {
   --card-accent: var(--seed-ref);
 }
@@ -104,6 +112,11 @@
 .tool-card-reviews {
   --card-accent: var(--criticisms-ink);
 }
+/* Skylab's card (v9.17.0): a doorway into the one global Skylab at this
+   paper's folder, not a tool of its own, in its neon purple. */
+.tool-card-skylab {
+  --card-accent: var(--skylab-ink);
+}
 /* Individual transforms compose with the entrance animation's transform;
    its forwards fill must not pin the hover lift back at translateY(0). */
 .tool-card:hover:not(:disabled),
@@ -112,8 +125,8 @@
   border-color: var(--card-accent);
   background-color: color-mix(in srgb, var(--card-accent) 10%, var(--panel));
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--card-accent) 30%, transparent),
-    0 8px 24px color-mix(in srgb, var(--card-accent) 22%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--card-accent) 45%, transparent),
+    0 0 30px color-mix(in srgb, var(--card-accent) 40%, transparent),
     0 18px 44px var(--shadow);
   translate: 0 -4px;
   scale: 1.025;
@@ -129,6 +142,7 @@
 .tool-card:disabled {
   cursor: default;
   opacity: 0.62;
+  box-shadow: none;
 }
 .tool-card-head {
   display: flex;
@@ -145,6 +159,7 @@
   border-radius: 14px;
   color: var(--card-accent);
   background: color-mix(in srgb, var(--card-accent) 16%, transparent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--card-accent) 60%, transparent));
 }
 .tool-card-title {
   color: var(--text-strong);
@@ -170,7 +185,10 @@
 }
 .tool-card.is-working {
   border-color: var(--card-accent);
-  box-shadow: 0 0 0 1px var(--card-accent);
+  /* The ring, over the resting glow every card has. */
+  box-shadow:
+    0 0 0 1px var(--card-accent),
+    0 0 18px color-mix(in srgb, var(--card-accent) 20%, transparent);
 }
 .tool-card.is-working::after {
   content: '';

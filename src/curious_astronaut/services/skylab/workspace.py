@@ -1,0 +1,506 @@
+"""Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+
+Description:
+The Skylab workspace on disk: list it, read and write its Markdown notes,
+make, rename and trash its folders and files, and find (or make) the folder
+an exploration or a paper owns.
+
+**Every path is relative to the root and stays inside it.** The browser only
+ever names paths like ``Attention/notes.md``; :func:`resolve` turns one into
+a real path and refuses anything that would land outside the root (``..``,
+an absolute path, a symlink pointing out), or that names a hidden file. Hidden
+files are where the ownership markers live, so the reader's UI can neither
+see nor overwrite them.
+
+**A folder knows whose it is by a hidden marker** (:data:`MARKER`, a small
+JSON file inside it holding ``{"kind", "id"}``), not by its name. Folders are
+named after the exploration or paper when they're made, and the reader may
+rename them in Finder; the marker is how Skylab still finds them. Renaming
+an exploration in the app leaves its folder's name alone (Patrick,
+2026-12-02): the files are the reader's, and renaming them behind their back
+would be wrong.
+
+**Saves refuse to clobber an edit made elsewhere.** A note is read with its
+modification time, and a save names the time it expects; if the file has
+changed on disk since (an editor, a sync client), the save raises
+:class:`Conflict` instead of overwriting, and the reader chooses.
+
+Authors:
+Charles Patrick James <charles.patrick.james@gmail.com>
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from send2trash import send2trash
+
+from ...config import config
+
+#: The hidden file inside an exploration's or paper's folder naming its owner.
+MARKER = ".skylab.json"
+
+#: The only file kind stage 1 opens and writes. Everything else in the folder
+#: shows in the tree, read-only.
+NOTE_SUFFIX = ".md"
+
+#: Largest note the editor will open, in bytes. Notes are prose; a file this
+#: big is something else that happens to end in .md.
+MAX_NOTE_BYTES = 2_000_000
+
+#: Most entries the tree lists. The reader can drop anything in the folder;
+#: past this the listing stops and says it was cut short.
+MAX_TREE_ENTRIES = 5000
+
+#: Longest folder or file name Skylab makes from a title, in characters.
+MAX_NAME_CHARS = 80
+
+#: Characters no file name may hold on any of the three platforms.
+_FORBIDDEN = re.compile(r'[\x00-\x1f<>:"/\\|?*]')
+
+#: Names Windows reserves for devices, whatever the extension.
+_RESERVED = {"con", "prn", "aux", "nul"} | {f"{port}{num}" for port in ("com", "lpt") for num in range(1, 10)}
+
+OwnerKind = Literal["exploration", "paper"]
+
+
+class SkylabError(Exception):
+    """A request Skylab can't honour; the message is safe to show the reader."""
+
+
+class OutsideRoot(SkylabError):
+    """The path would leave the workspace, or names a hidden file."""
+
+
+class NotFound(SkylabError):
+    """Nothing is at that path."""
+
+
+class AlreadyExists(SkylabError):
+    """Something already has that name."""
+
+
+class Conflict(SkylabError):
+    """The note changed on disk since the editor read it."""
+
+    def __init__(self, message: str, mtime_ns: int) -> None:
+        """Carry the file's current modification time with the message.
+
+        Args:
+            message: What happened, for the reader.
+            mtime_ns: The file's modification time now, so the editor can
+                overwrite deliberately by naming it.
+        """
+        super().__init__(message)
+        self.mtime_ns = mtime_ns
+
+
+@dataclass(frozen=True)
+class Note:
+    """One note's text and the modification time it was read at."""
+
+    path: str
+    content: str
+    mtime_ns: int
+
+
+def root() -> Path:
+    """The workspace folder, created if missing.
+
+    Returns:
+        The absolute root, resolved (so containment checks compare like with
+        like on a machine where the home folder is a symlink).
+    """
+    folder = config.storage.skylab_root
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder.resolve()
+
+
+def display_root() -> str:
+    """The root as the reader would write it, with ``~`` for the home folder.
+
+    Returns:
+        The path, shortened under the home folder.
+    """
+    folder = root()
+    home = Path.home().resolve()
+    return f"~/{folder.relative_to(home).as_posix()}" if folder.is_relative_to(home) else str(folder)
+
+
+def resolve(relative: str) -> Path:
+    """Turn a workspace-relative path into a real one inside the root.
+
+    Args:
+        relative: A ``/``-separated path relative to the root; empty or
+            ``.`` is the root itself.
+
+    Returns:
+        The absolute path. It need not exist yet.
+
+    Raises:
+        OutsideRoot: The path is absolute, climbs out of the root, passes
+            through a symlink that points outside it, or names a hidden
+            file or folder.
+    """
+    base = root()
+    parts = [part for part in relative.replace("\\", "/").split("/") if part not in ("", ".")]
+    if relative.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", relative):
+        raise OutsideRoot("Paths are relative to the Skylab folder.")
+    if any(part == ".." or part.startswith(".") for part in parts):
+        raise OutsideRoot("That path is outside the Skylab folder.")
+    candidate = base.joinpath(*parts)
+    # A symlink inside the root may point anywhere; resolve before comparing.
+    if not candidate.resolve().is_relative_to(base):
+        raise OutsideRoot("That path is outside the Skylab folder.")
+    return candidate
+
+
+def relative_to_root(path: Path) -> str:
+    """The workspace-relative, ``/``-separated form of a real path.
+
+    Args:
+        path: A path inside the root.
+
+    Returns:
+        Its path relative to the root ("" for the root itself).
+    """
+    relative = path.resolve().relative_to(root()).as_posix()
+    return "" if relative == "." else relative
+
+
+def tree() -> dict[str, Any]:
+    """List the whole workspace, folders first, hidden files left out.
+
+    Returns:
+        ``{root, entries, truncated}``: the root for display, a nested list
+        of ``{name, path, kind, children?}`` (``kind`` is ``folder``,
+        ``note`` or ``file``), and whether :data:`MAX_TREE_ENTRIES` cut it
+        short.
+    """
+    base = root()
+    budget = [MAX_TREE_ENTRIES]
+
+    def walk(folder: Path) -> list[dict[str, Any]]:
+        try:
+            children = [child for child in folder.iterdir() if not child.name.startswith(".")]
+        except OSError:
+            return []
+        children.sort(key=lambda child: (not child.is_dir(), child.name.casefold()))
+        entries: list[dict[str, Any]] = []
+        for child in children:
+            if budget[0] <= 0:
+                break
+            budget[0] -= 1
+            # Relative by name, not resolved: a symlink may point anywhere,
+            # and it is listed where it sits but never walked into.
+            path = child.relative_to(base).as_posix()
+            if child.is_dir() and not child.is_symlink():
+                entries.append({"name": child.name, "path": path, "kind": "folder", "children": walk(child)})
+            else:
+                kind = "note" if child.suffix.lower() == NOTE_SUFFIX else "file"
+                entries.append({"name": child.name, "path": path, "kind": kind})
+        return entries
+
+    entries = walk(base)
+    return {"root": display_root(), "entries": entries, "truncated": budget[0] <= 0}
+
+
+def _note_path(relative: str) -> Path:
+    """Resolve a path that must name a Markdown note.
+
+    Args:
+        relative: The workspace-relative path.
+
+    Returns:
+        The absolute path.
+
+    Raises:
+        SkylabError: It doesn't end in ``.md``.
+    """
+    path = resolve(relative)
+    if path.suffix.lower() != NOTE_SUFFIX:
+        raise SkylabError("Skylab opens Markdown notes (.md) for now.")
+    return path
+
+
+def read_note(relative: str) -> Note:
+    """Read one note.
+
+    Args:
+        relative: The note's workspace-relative path.
+
+    Returns:
+        Its text and the modification time it was read at.
+
+    Raises:
+        NotFound: No such file.
+        SkylabError: It's too large, or not UTF-8 text.
+    """
+    path = _note_path(relative)
+    if not path.is_file():
+        raise NotFound("That note isn't there any more.")
+    stat = path.stat()
+    if stat.st_size > MAX_NOTE_BYTES:
+        raise SkylabError("That file is too large to open as a note.")
+    try:
+        content = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise SkylabError("That file isn't text Skylab can read.") from error
+    return Note(path=relative_to_root(path), content=content, mtime_ns=stat.st_mtime_ns)
+
+
+def write_note(relative: str, content: str, expected_mtime_ns: int | None) -> Note:
+    """Save a note, refusing to overwrite a change made elsewhere.
+
+    The write goes to a temporary file beside the note, then replaces it, so
+    a crash mid-save never leaves half a note.
+
+    Args:
+        relative: The note's workspace-relative path.
+        content: The whole new text.
+        expected_mtime_ns: The modification time the editor read the note
+            at; None writes regardless (a note that didn't exist, or the
+            reader choosing to overwrite).
+
+    Returns:
+        The saved note with its new modification time.
+
+    Raises:
+        Conflict: The file changed on disk since ``expected_mtime_ns``.
+        SkylabError: The text is too large.
+    """
+    path = _note_path(relative)
+    data = content.encode("utf-8")
+    if len(data) > MAX_NOTE_BYTES:
+        raise SkylabError("That note is too large to save.")
+    if expected_mtime_ns is not None and path.exists():
+        current = path.stat().st_mtime_ns
+        if current != expected_mtime_ns:
+            raise Conflict("This note changed on disk since you opened it.", current)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".skylab-", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+    return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
+
+
+def clean_name(title: str, fallback: str) -> str:
+    """Make a title safe to use as a file or folder name on every platform.
+
+    Args:
+        title: The exploration's, paper's or reader's chosen name.
+        fallback: The name to use when nothing usable is left.
+
+    Returns:
+        The title without characters any platform forbids, its whitespace
+        collapsed, trimmed of the dots and spaces Windows drops, at most
+        :data:`MAX_NAME_CHARS` long, never hidden and never a reserved
+        device name.
+    """
+    name = _FORBIDDEN.sub(" ", title)
+    name = re.sub(r"\s+", " ", name).strip(" .")[:MAX_NAME_CHARS].strip(" .")
+    if not name:
+        name = fallback
+    if name.split(".")[0].casefold() in _RESERVED:
+        name = f"{name}_"
+    return name
+
+
+def _free_name(folder: Path, name: str, suffix: str = "") -> Path:
+    """The first ``name``, ``name 2``, ``name 3``… not yet taken in a folder.
+
+    Args:
+        folder: Where the new entry goes.
+        name: The name it would like.
+        suffix: Its extension, kept after the number (``.md``).
+
+    Returns:
+        A path in ``folder`` that doesn't exist yet.
+    """
+    candidate = folder / f"{name}{suffix}"
+    number = 2
+    while candidate.exists():
+        candidate = folder / f"{name} {number}{suffix}"
+        number += 1
+    return candidate
+
+
+def _folder_or_root(relative: str) -> Path:
+    """Resolve a path that must be an existing folder.
+
+    Args:
+        relative: The workspace-relative path ("" is the root).
+
+    Returns:
+        The absolute folder.
+
+    Raises:
+        NotFound: It isn't a folder.
+    """
+    folder = resolve(relative)
+    if not folder.is_dir():
+        raise NotFound("That folder isn't there any more.")
+    return folder
+
+
+def create_note(folder: str, name: str | None = None) -> Note:
+    """Start an empty note in a folder, numbered if the name is taken.
+
+    Args:
+        folder: The workspace-relative folder ("" is the root).
+        name: The note's name without ``.md``; None for "Untitled".
+
+    Returns:
+        The new, empty note.
+    """
+    parent = _folder_or_root(folder)
+    stem = clean_name(name.removesuffix(NOTE_SUFFIX), "Untitled") if name else "Untitled"
+    path = _free_name(parent, stem, NOTE_SUFFIX)
+    path.write_text("", encoding="utf-8")
+    return Note(path=relative_to_root(path), content="", mtime_ns=path.stat().st_mtime_ns)
+
+
+def create_folder(parent: str, name: str | None = None) -> str:
+    """Make a folder, numbered if the name is taken.
+
+    Args:
+        parent: The workspace-relative folder it goes in ("" is the root).
+        name: Its name; None for "New folder".
+
+    Returns:
+        The new folder's workspace-relative path.
+    """
+    base = _folder_or_root(parent)
+    path = _free_name(base, clean_name(name, "New folder") if name else "New folder")
+    path.mkdir()
+    return relative_to_root(path)
+
+
+def rename(relative: str, new_name: str) -> str:
+    """Rename a file or folder where it sits.
+
+    A note keeps its ``.md`` whether or not the new name repeats it.
+
+    Args:
+        relative: What to rename.
+        new_name: Its new name (a name, not a path).
+
+    Returns:
+        Its new workspace-relative path.
+
+    Raises:
+        SkylabError: It's the root itself.
+        NotFound: Nothing is there.
+        AlreadyExists: The name is taken in that folder.
+    """
+    path = resolve(relative)
+    if path == root():
+        raise SkylabError("The Skylab folder itself can't be renamed here.")
+    if not path.exists():
+        raise NotFound("That isn't there any more.")
+    if path.is_file() and path.suffix.lower() == NOTE_SUFFIX:
+        target = path.with_name(clean_name(new_name.removesuffix(NOTE_SUFFIX), "Untitled") + NOTE_SUFFIX)
+    else:
+        target = path.with_name(clean_name(new_name, path.name))
+    if target == path:
+        return relative_to_root(path)
+    # Case-only renames are the same file on macOS and Windows; let them through.
+    if target.exists() and not (target.resolve() == path.resolve()):
+        raise AlreadyExists(f"Something called “{target.name}” is already there.")
+    path.rename(target)
+    return relative_to_root(target)
+
+
+def trash(relative: str) -> None:
+    """Move a file or folder to the system Trash; never delete it outright.
+
+    Args:
+        relative: What to throw away.
+
+    Raises:
+        SkylabError: It's the root itself.
+        NotFound: Nothing is there.
+    """
+    path = resolve(relative)
+    if path == root():
+        raise SkylabError("The Skylab folder itself can't be thrown away here.")
+    if not path.exists():
+        raise NotFound("That isn't there any more.")
+    send2trash(path)
+
+
+def _owner(folder: Path) -> tuple[str, str] | None:
+    """Read a folder's ownership marker.
+
+    Args:
+        folder: The folder to check.
+
+    Returns:
+        ``(kind, id)``, or None for a folder of the reader's own (or a
+        marker that can't be read).
+    """
+    try:
+        data = json.loads((folder / MARKER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get("kind"), str) and isinstance(data.get("id"), str):
+        return data["kind"], data["id"]
+    return None
+
+
+def _owned_folder(parent: Path, kind: OwnerKind, owner_id: str, title: str, fallback: str) -> Path:
+    """Find the folder in ``parent`` that ``owner_id`` owns, or make it.
+
+    Only ``parent``'s direct children are searched: a folder the reader has
+    moved deeper is theirs now, and a fresh one is made.
+
+    Args:
+        parent: Where the owner's folder lives.
+        kind: Whose folder: an exploration's or a paper's.
+        owner_id: The exploration's or paper's id.
+        title: Its current name, for a new folder.
+        fallback: The name to use when the title leaves nothing usable.
+
+    Returns:
+        The folder.
+    """
+    for child in sorted(parent.iterdir()) if parent.is_dir() else []:
+        if child.is_dir() and _owner(child) == (kind, owner_id):
+            return child
+    folder = _free_name(parent, clean_name(title, fallback))
+    folder.mkdir(parents=True)
+    (folder / MARKER).write_text(json.dumps({"kind": kind, "id": owner_id}), encoding="utf-8")
+    return folder
+
+
+def locate(exploration_id: str, exploration_name: str, paper_id: str | None = None, paper_title: str | None = None) -> str:
+    """The folder an exploration (or one of its papers) owns, made if missing.
+
+    Opening a paper's Skylab card is what calls this (Patrick, 2026-12-02:
+    the folder appears when the card is opened, not for every paper ever
+    opened), so the card always lands somewhere real.
+
+    Args:
+        exploration_id: The saved exploration's id.
+        exploration_name: Its name now, for a new folder.
+        paper_id: The paper's id, for the paper's own subfolder.
+        paper_title: The paper's title, for a new subfolder.
+
+    Returns:
+        The folder's workspace-relative path.
+    """
+    folder = _owned_folder(root(), "exploration", exploration_id, exploration_name, "Untitled exploration")
+    if paper_id:
+        folder = _owned_folder(folder, "paper", paper_id, paper_title or "", "Untitled paper")
+    return relative_to_root(folder)

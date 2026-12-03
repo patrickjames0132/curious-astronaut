@@ -119,7 +119,17 @@ class StorageConfig(ConfigModel):
         "integrations/semantic_scholar/corpus/README.md.",
     )
 
-    @field_validator("data_dir", "s2_corpus")
+    skylab_dir: Path | None = Field(
+        default=None,
+        description="Skylab's workspace folder: the reader's notes (and, later, "
+        "notebooks), as plain files, a folder per exploration and a subfolder per "
+        "paper. Null means the default, ~/Documents/Skylab. Kept somewhere visible "
+        "on purpose, not under data_dir: these are the reader's own files, to open "
+        "in Finder or an editor and to outlive the app. See "
+        "services/skylab/README.md.",
+    )
+
+    @field_validator("data_dir", "s2_corpus", "skylab_dir")
     @classmethod
     def _anchor_to_repo_root(cls, path: Path | None) -> Path | None:
         """A relative path in config.json means "relative to the repo root".
@@ -134,6 +144,11 @@ class StorageConfig(ConfigModel):
 
     # The DB paths derive from data_dir, so overriding that one field (as the
     # tests do) relocates all storage at once.
+
+    @property
+    def skylab_root(self) -> Path:
+        """Skylab's workspace folder: ``skylab_dir``, else ~/Documents/Skylab."""
+        return self.skylab_dir or Path.home() / "Documents" / "Skylab"
 
     @property
     def cache_db(self) -> Path:

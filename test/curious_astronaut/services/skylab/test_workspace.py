@@ -1,0 +1,216 @@
+"""Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+
+Description:
+Skylab's files layer against a real temporary workspace (the autouse
+isolation points ``skylab_dir`` at the test's temp dir): containment, the
+tree, notes and their on-disk conflict check, names, and the ownership
+markers that let a folder survive being renamed in Finder.
+
+Authors:
+Charles Patrick James <charles.patrick.james@gmail.com>
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from curious_astronaut.config import config
+from curious_astronaut.services.skylab import workspace
+
+
+@pytest.fixture
+def trashed(monkeypatch) -> list[Path]:
+    """Stand in for the system Trash: record what's thrown away, then remove it.
+
+    Args:
+        monkeypatch: pytest's monkeypatch.
+
+    Returns:
+        The paths sent to the "Trash", in order.
+    """
+    sent: list[Path] = []
+
+    def fake_send2trash(path: Path) -> None:
+        sent.append(Path(path))
+        if Path(path).is_dir():
+            for child in sorted(Path(path).rglob("*"), reverse=True):
+                child.rmdir() if child.is_dir() else child.unlink()
+            Path(path).rmdir()
+        else:
+            Path(path).unlink()
+
+    monkeypatch.setattr(workspace, "send2trash", fake_send2trash)
+    return sent
+
+
+def test_root_is_made_on_first_use_and_shown_with_a_tilde(monkeypatch, tmp_path):
+    assert not (tmp_path / "skylab").exists()
+    assert workspace.root() == (tmp_path / "skylab").resolve()
+    assert (tmp_path / "skylab").is_dir()
+
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    assert workspace.display_root() == "~/skylab"
+
+
+def test_default_root_is_documents_skylab(monkeypatch, tmp_path):
+    monkeypatch.setattr(config.storage, "skylab_dir", None)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    assert config.storage.skylab_root == tmp_path / "Documents" / "Skylab"
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["../escape.md", "a/../../escape.md", "/etc/passwd", "C:/Windows/x.md", ".skylab.json", "a/.hidden/x.md"],
+)
+def test_paths_outside_the_root_or_hidden_are_refused(path):
+    with pytest.raises(workspace.OutsideRoot):
+        workspace.resolve(path)
+
+
+def test_a_symlink_out_of_the_root_is_refused_and_never_walked(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.md").write_text("no")
+    (workspace.root() / "link").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(workspace.OutsideRoot):
+        workspace.read_note("link/secret.md")
+    listed = workspace.tree()["entries"]
+    assert listed == [{"name": "link", "path": "link", "kind": "file"}]
+
+
+def test_tree_lists_folders_first_and_hides_markers():
+    base = workspace.root()
+    (base / "b.md").write_text("")
+    (base / "a folder").mkdir()
+    (base / "a folder" / "inner.md").write_text("")
+    (base / "Zeta").mkdir()
+    (base / "picture.png").write_bytes(b"")
+    (base / ".skylab.json").write_text("{}")
+
+    listing = workspace.tree()
+    assert listing["truncated"] is False
+    assert [entry["name"] for entry in listing["entries"]] == ["a folder", "Zeta", "b.md", "picture.png"]
+    assert listing["entries"][0]["children"] == [
+        {"name": "inner.md", "path": "a folder/inner.md", "kind": "note"}
+    ]
+    assert listing["entries"][3]["kind"] == "file"
+
+
+def test_tree_says_when_it_was_cut_short(monkeypatch):
+    monkeypatch.setattr(workspace, "MAX_TREE_ENTRIES", 2)
+    for name in ("a.md", "b.md", "c.md"):
+        (workspace.root() / name).write_text("")
+    listing = workspace.tree()
+    assert len(listing["entries"]) == 2
+    assert listing["truncated"] is True
+
+
+def test_note_round_trip_creates_parent_folders():
+    saved = workspace.write_note("deep/er/note.md", "# Hi $x^2$", None)
+    assert saved.path == "deep/er/note.md"
+    read = workspace.read_note("deep/er/note.md")
+    assert read.content == "# Hi $x^2$"
+    assert read.mtime_ns == saved.mtime_ns
+
+
+def test_only_markdown_notes_open():
+    (workspace.root() / "data.csv").write_text("a,b")
+    with pytest.raises(workspace.SkylabError):
+        workspace.read_note("data.csv")
+    with pytest.raises(workspace.SkylabError):
+        workspace.write_note("data.csv", "x", None)
+
+
+def test_a_missing_note_is_not_found():
+    with pytest.raises(workspace.NotFound):
+        workspace.read_note("gone.md")
+
+
+def test_a_save_refuses_to_clobber_an_edit_made_elsewhere():
+    first = workspace.write_note("n.md", "mine", None)
+    path = workspace.root() / "n.md"
+    path.write_text("theirs")
+    os.utime(path, ns=(first.mtime_ns + 5_000_000_000, first.mtime_ns + 5_000_000_000))
+
+    with pytest.raises(workspace.Conflict) as caught:
+        workspace.write_note("n.md", "mine again", first.mtime_ns)
+    assert path.read_text() == "theirs"
+    # Naming the current time is a deliberate overwrite.
+    workspace.write_note("n.md", "mine again", caught.value.mtime_ns)
+    assert path.read_text() == "mine again"
+
+
+def test_a_save_leaves_no_temporary_file_behind():
+    workspace.write_note("n.md", "text", None)
+    assert sorted(child.name for child in workspace.root().iterdir()) == ["n.md"]
+
+
+def test_new_notes_and_folders_are_numbered_when_the_name_is_taken():
+    assert workspace.create_note("").path == "Untitled.md"
+    assert workspace.create_note("").path == "Untitled 2.md"
+    assert workspace.create_note("", "Ideas.md").path == "Ideas.md"
+    assert workspace.create_folder("") == "New folder"
+    assert workspace.create_folder("") == "New folder 2"
+    assert workspace.create_folder("New folder", "Sub") == "New folder/Sub"
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Attention: Is All You Need?", "Attention Is All You Need"),
+        ("  a/b\\c  ", "a b c"),
+        ("...", "Fallback"),
+        ("CON", "CON_"),
+        ("x" * 200, "x" * workspace.MAX_NAME_CHARS),
+    ],
+)
+def test_clean_name_is_safe_on_every_platform(title, expected):
+    assert workspace.clean_name(title, "Fallback") == expected
+
+
+def test_rename_keeps_a_note_a_note_and_refuses_a_taken_name():
+    workspace.write_note("old.md", "x", None)
+    workspace.write_note("taken.md", "y", None)
+    assert workspace.rename("old.md", "new") == "new.md"
+    assert workspace.rename("new.md", "newer.md") == "newer.md"
+    with pytest.raises(workspace.AlreadyExists):
+        workspace.rename("newer.md", "taken")
+    with pytest.raises(workspace.SkylabError):
+        workspace.rename("", "root")
+
+
+def test_trash_sends_to_the_trash_and_never_the_root(trashed):
+    workspace.create_folder("", "Old")
+    workspace.trash("Old")
+    assert [path.name for path in trashed] == ["Old"]
+    with pytest.raises(workspace.SkylabError):
+        workspace.trash("")
+    with pytest.raises(workspace.NotFound):
+        workspace.trash("Old")
+
+
+def test_locate_makes_an_exploration_and_paper_folder_once():
+    path = workspace.locate("exp-1", "RL: the basics", "paper-9", "Playing Atari")
+    assert path == "RL the basics/Playing Atari"
+    marker = json.loads((workspace.root() / "RL the basics" / workspace.MARKER).read_text())
+    assert marker == {"kind": "exploration", "id": "exp-1"}
+    # Asking again finds the same folders rather than making new ones.
+    assert workspace.locate("exp-1", "RL: the basics", "paper-9", "Playing Atari") == path
+    assert workspace.locate("exp-1", "RL: the basics") == "RL the basics"
+
+
+def test_locate_survives_a_rename_in_finder_and_ignores_the_new_app_name():
+    workspace.locate("exp-1", "First name", "paper-9", "Atari")
+    (workspace.root() / "First name").rename(workspace.root() / "My own name")
+    assert workspace.locate("exp-1", "Renamed in the app", "paper-9", "Atari") == "My own name/Atari"
+
+
+def test_locate_never_takes_over_someone_elses_folder():
+    workspace.create_folder("", "Shared name")
+    assert workspace.locate("exp-1", "Shared name") == "Shared name 2"
+    assert workspace.locate("exp-2", "Shared name") == "Shared name 3"

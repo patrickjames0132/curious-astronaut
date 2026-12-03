@@ -1,0 +1,303 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * Skylab's file tree: the workspace's folders, notes and other files, folders
+ * first. A folder's caret folds it; a note opens in the editor; any other
+ * file is listed but can't open yet (stage 1 is notes only). Each row's ⋮
+ * renames it in place or deletes it, as the rail's rows do. Delete sends it
+ * to the system Trash, never a delete for good: the files are the reader's.
+ * It asks nothing first, like the rail's Delete; a confirmation for both is
+ * a OnePager ticket.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import type { SkylabEntry } from '../api'
+import { rowName } from './paths'
+
+/** What the tree asks its owner to do. */
+export interface FileTreeActions {
+  /** Fold or unfold a folder. */
+  onToggle: (path: string) => void
+  /** Select a row: a note opens, a folder becomes where new things go. */
+  onSelect: (entry: SkylabEntry) => void
+  /** Start a note inside a folder. */
+  onNewNote: (folder: string) => void
+  /** Make a folder inside a folder. */
+  onNewFolder: (folder: string) => void
+  /** Rename a row. */
+  onRename: (entry: SkylabEntry, name: string) => void
+  /** Delete a row (to the system Trash). */
+  onTrash: (entry: SkylabEntry) => void
+}
+
+/** Props for {@link FileTree}. */
+interface FileTreeProps extends FileTreeActions {
+  entries: SkylabEntry[]
+  /** Unfolded folders, by path. */
+  expanded: Set<string>
+  /** The selected row's path. */
+  selected: string | null
+  /** A row to start renaming at once (a folder just made), by path. */
+  renaming: string | null
+  /** The rename above has started. */
+  onRenameStarted: () => void
+}
+
+/**
+ * A folder, open or shut.
+ *
+ * @param props Component props.
+ * @param props.open Whether it is unfolded.
+ * @returns The icon.
+ */
+function FolderGlyph({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d={
+          open
+            ? 'M1.8 4.2c0-.6.4-1 1-1h3.3l1.4 1.5h5.6c.6 0 1 .4 1 1v.8H4.6L2 12.4V4.2ZM2.4 13l2.5-6h9.6l-2.4 6H2.4Z'
+            : 'M1.8 4.2c0-.6.4-1 1-1h3.3l1.4 1.5h5.7c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1V4.2Z'
+        }
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * A page: a note, or any other file.
+ *
+ * @returns The icon.
+ */
+function PageGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M4 1.8h5.2L12.5 5v9.2H4V1.8Z M9 1.8V5.2h3.4 M5.8 8h4.8 M5.8 10.4h4.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** Props for {@link TreeRow}. */
+interface TreeRowProps extends FileTreeActions {
+  entry: SkylabEntry
+  depth: number
+  expanded: Set<string>
+  selected: string | null
+  renaming: string | null
+  onRenameStarted: () => void
+}
+
+/**
+ * One row and, for an unfolded folder, the rows beneath it.
+ *
+ * @param props Component props (see {@link TreeRowProps}).
+ * @returns The row.
+ */
+function TreeRow(props: TreeRowProps) {
+  const { entry, depth, expanded, selected, renaming, onRenameStarted } = props
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(rowName(entry))
+  const inputRef = useRef<HTMLInputElement>(null)
+  const isFolder = entry.kind === 'folder'
+  const open = isFolder && expanded.has(entry.path)
+
+  // A folder just made opens straight into its rename, so it gets a real name.
+  useEffect(() => {
+    if (renaming !== entry.path) return
+    setDraft(rowName(entry))
+    setEditing(true)
+    onRenameStarted()
+  }, [renaming, entry, onRenameStarted])
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select()
+  }, [editing])
+
+  // Commit the edited name, unless it's blank or unchanged.
+  const commit = () => {
+    setEditing(false)
+    const next = draft.trim()
+    if (next && next !== rowName(entry)) props.onRename(entry, next)
+    else setDraft(rowName(entry))
+  }
+
+  const indent = { paddingLeft: `${8 + depth * 14}px` }
+  const label = rowName(entry)
+  const onDraft = (event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)
+  // Enter commits; Escape abandons, without also closing anything behind it.
+  const onRenameKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') commit()
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      setDraft(label)
+      setEditing(false)
+    }
+  }
+
+  let row
+  if (editing) {
+    row = (
+      <div className="skylab-row editing" style={indent}>
+        <input
+          ref={inputRef}
+          className="skylab-rename"
+          value={draft}
+          onChange={onDraft}
+          onKeyDown={onRenameKey}
+          onBlur={commit}
+          aria-label={`Rename ${label}`}
+        />
+      </div>
+    )
+  } else {
+    row = (
+      <div
+        className={`skylab-row skylab-row-${entry.kind}${selected === entry.path ? ' selected' : ''}`}
+        style={indent}
+      >
+        <button
+          type="button"
+          className="skylab-row-open"
+          disabled={entry.kind === 'file'}
+          aria-expanded={isFolder ? open : undefined}
+          onClick={() => {
+            if (isFolder) props.onToggle(entry.path)
+            props.onSelect(entry)
+          }}
+          title={
+            entry.kind === 'file'
+              ? `${entry.name}: Skylab opens Markdown notes for now`
+              : isFolder
+                ? `${entry.name}: click to ${open ? 'fold' : 'unfold'}`
+                : `Open ${entry.name}`
+          }
+        >
+          {isFolder ? (
+            <span className="skylab-caret" aria-hidden="true">
+              <svg viewBox="0 0 16 16" style={{ transform: open ? 'rotate(90deg)' : undefined }}>
+                <path d="m6 3 5 5-5 5" />
+              </svg>
+            </span>
+          ) : (
+            <span className="skylab-caret" aria-hidden="true" />
+          )}
+          <span className="skylab-row-glyph">
+            {isFolder ? <FolderGlyph open={open} /> : <PageGlyph />}
+          </span>
+          <span className="skylab-row-name">{label}</span>
+        </button>
+        {isFolder && (
+          <button
+            type="button"
+            className="skylab-row-add"
+            onClick={() => props.onNewNote(entry.path)}
+            title={`New note in ${entry.name}`}
+            aria-label={`New note in ${entry.name}`}
+          >
+            +
+          </button>
+        )}
+        <button
+          type="button"
+          className="skylab-row-more"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-label={`Options for ${entry.name}`}
+          aria-expanded={menuOpen}
+        >
+          ⋮
+        </button>
+        {menuOpen && (
+          <>
+            <div className="skylab-menu-scrim" onClick={() => setMenuOpen(false)} />
+            <div className="skylab-menu" role="menu">
+              {isFolder && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    props.onNewFolder(entry.path)
+                  }}
+                >
+                  ＋ New folder inside
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setDraft(label)
+                  setEditing(true)
+                }}
+              >
+                ✎ Rename
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="danger"
+                title="Moves it to the system Trash, so it can still be put back"
+                onClick={() => {
+                  setMenuOpen(false)
+                  props.onTrash(entry)
+                }}
+              >
+                🗑 Delete
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <li>
+      {row}
+      {open && entry.children && entry.children.length > 0 && (
+        <ul className="skylab-tree-list">
+          {entry.children.map((child) => (
+            <TreeRow {...props} key={child.path} entry={child} depth={depth + 1} />
+          ))}
+        </ul>
+      )}
+      {open && entry.children?.length === 0 && (
+        <p className="skylab-tree-empty" style={{ paddingLeft: `${30 + (depth + 1) * 14}px` }}>
+          Empty
+        </p>
+      )}
+    </li>
+  )
+}
+
+/**
+ * Render the workspace tree.
+ *
+ * @param props Component props (see {@link FileTreeProps}).
+ * @returns The tree.
+ */
+export default function FileTree(props: FileTreeProps) {
+  return (
+    <ul className="skylab-tree-list" aria-label="Skylab files">
+      {props.entries.map((entry) => (
+        <TreeRow {...props} key={entry.path} entry={entry} depth={0} />
+      ))}
+    </ul>
+  )
+}

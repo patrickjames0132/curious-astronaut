@@ -128,9 +128,18 @@ test/
                                 quotes, the contents (listed, clicked, folded
                                 apart from the Reader's, absent when empty),
                                 the retry, honest empty states, and Open
+  skylab/
+    paths.test.ts             — Skylab's pure path rules
+    Skylab.test.tsx           — the view (editor stubbed): opening at a
+                                paper's folder, notes vs other files, new
+                                notes, Delete, renames, refusals
+    NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
+                                delayed save, the on-disk conflict's two
+                                answers, the save on the way out
   tools/
     ToolCards.test.tsx        — the card home's paper header, its four
-                                cards, and the one-time paper fetch
+                                tool cards and the Skylab doorway, and the
+                                one-time paper fetch
   tour/
     Tour.test.tsx             — step walking, absent-target skipping, the
                                 three ways out

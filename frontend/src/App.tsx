@@ -30,7 +30,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSettings } from './api'
+import { getSettings, locateSkylabFolder } from './api'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
 import { useAppDispatch, useAppSelector } from './store'
@@ -56,6 +56,7 @@ import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
+import Skylab from './skylab/Skylab'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -64,6 +65,7 @@ import {
   KNOWLEDGE_TOUR,
   READER_TOUR,
   CRITICISMS_TOUR,
+  SKYLAB_TOUR,
   TOUR_KEYS,
 } from './tour/steps'
 import ToolCards from './tools/ToolCards'
@@ -118,6 +120,11 @@ export default function App() {
   // preference, not a per-visit one.
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
   const [showSettings, setShowSettings] = useState(false)
+  // Skylab (v9.17.0): a full-page view over the workspace, which stays
+  // mounted (hidden) underneath, so closing it lands where the reader was.
+  // `at` is the folder it opens at ("" the top); `seq` makes a second click
+  // on the same card go there again.
+  const [skylab, setSkylab] = useState<{ at: string; seq: number } | null>(null)
   const theme = useTheme()
   // Whether the assistant docks open beside a paper's view: one for every
   // view since v9.0.0, where each tool kept its own (the Citation Graph's,
@@ -232,23 +239,26 @@ export default function App() {
   // first paper read, the CRITICISMS tour on the first Criticisms card. Each phase auto-runs once ever (its own localStorage flag); the
   // header's "?" re-runs the current phase any time.
   const hasGraph = showGraph && graph.nodes.length > 0
-  const tourPhase = hasGraph
-    ? 'graph'
-    : tool === 'cards'
-      ? 'cards'
-      : tool === 'knowledge'
-        ? 'knowledge'
-        : tool === 'reader'
-          ? 'reader'
-          : tool === 'reviews'
-            ? 'reviews'
-            : 'home'
+  const tourPhase = skylab
+    ? 'skylab'
+    : hasGraph
+      ? 'graph'
+      : tool === 'cards'
+        ? 'cards'
+        : tool === 'knowledge'
+          ? 'knowledge'
+          : tool === 'reader'
+            ? 'reader'
+            : tool === 'reviews'
+              ? 'reviews'
+              : 'home'
   const tourSteps = {
     graph: GRAPH_TOUR,
     cards: CARDS_TOUR,
     knowledge: KNOWLEDGE_TOUR,
     reader: READER_TOUR,
     reviews: CRITICISMS_TOUR,
+    skylab: SKYLAB_TOUR,
     home: HOME_TOUR,
   }[tourPhase]
   const [tourOpen, setTourOpen] = useState(false)
@@ -352,6 +362,51 @@ export default function App() {
     remove: removeSessionRow,
     working: workingSessionIds,
   } = useExplorations()
+
+  /**
+   * Open Skylab at a folder ("" for the top).
+   *
+   * @param at The folder's workspace-relative path.
+   */
+  const openSkylab = (at: string) => {
+    setSkylab((prev) => ({ at, seq: (prev?.seq ?? 0) + 1 }))
+  }
+
+  /**
+   * The paper card's way in: the folder this exploration's paper owns, made
+   * the first time. An exploration not saved yet has no id to own a folder
+   * by, so Skylab opens at the top instead.
+   *
+   * @returns Once Skylab is opening.
+   */
+  const openSkylabForPaper = async () => {
+    const exploration = sessions.find((session) => session.id === openSessionId)
+    const paperId = activeThread?.paper?.id ?? activeThread?.data.graph_ref?.seed.id
+    if (!openSessionId || !paperId) {
+      openSkylab('')
+      return
+    }
+    const paperTitle =
+      activeThread?.paper?.title ?? activeThread?.data.graph_ref?.seed.title ?? activeThread?.title
+    try {
+      const { path } = await locateSkylabFolder(
+        { id: openSessionId, name: exploration?.name ?? '' },
+        { id: paperId, title: paperTitle ?? '' },
+      )
+      openSkylab(path)
+    } catch {
+      openSkylab('')
+    }
+  }
+
+  // Going to another exploration or thread from the rail leaves Skylab:
+  // the reader asked to see that, not the notes.
+  const skylabLeftFor = `${openSessionId}:${activeThread?.id}`
+  const [skylabBase, setSkylabBase] = useState(skylabLeftFor)
+  if (skylabBase !== skylabLeftFor) {
+    setSkylabBase(skylabLeftFor)
+    if (skylab) setSkylab(null)
+  }
 
   // The floating layer over whichever surface is up — search hits, the build
   // progress, the error. Built once here rather than inline so the graph and
@@ -471,7 +526,12 @@ export default function App() {
         open={railOpen}
         onToggle={() => setRailOpen((prev) => !prev)}
         onOpenLibrary={() => setShowLibrary(true)}
-        onNewGraph={goHome}
+        onToggleSkylab={() => (skylab ? setSkylab(null) : openSkylab(''))}
+        skylabOpen={!!skylab}
+        onNewGraph={() => {
+          setSkylab(null)
+          goHome()
+        }}
         sessions={sessions}
         openSessionId={openSessionId}
         workingSessionIds={workingSessionIds}
@@ -503,9 +563,12 @@ export default function App() {
 
         <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
 
+        {skylab && <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)} />}
+
         <FigureLayerContext.Provider value={figureLayer}>
           <div
             className={`shell-body${paperThread && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
+            hidden={!!skylab}
           >
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
@@ -533,6 +596,7 @@ export default function App() {
                     key={`cards:${epoch}`}
                     thread={activeThread}
                     onOpen={(next) => void dispatch(openTool(next))}
+                    onOpenSkylab={() => void openSkylabForPaper()}
                   >
                     {overlays}
                   </ToolCards>

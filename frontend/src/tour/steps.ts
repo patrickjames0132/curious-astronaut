@@ -48,6 +48,8 @@ export const TOUR_KEYS = {
   graph: 'curious_astronaut.tour.graph',
   /** The settings modal's tour — first time it is opened. */
   settings: 'curious_astronaut.tour.settings',
+  /** Skylab — the first time it is opened. */
+  skylab: 'curious_astronaut.tour.skylab',
 } as const
 
 /**
@@ -307,6 +309,14 @@ export const HOME_TOUR: TourStep[] = [
       'rebuilds now if it is on screen, otherwise when you next open it.',
   },
   {
+    target: '[data-tour="skylab-btn"]',
+    title: 'Skylab, for your notes',
+    body:
+      'Skylab is where your notes live: Markdown files, with math typeset as you write, in a ' +
+      'folder on this machine you can open in Finder or any editor. Each exploration gets a ' +
+      'folder there, and each paper a folder inside it, from the Skylab card on its page.',
+  },
+  {
     target: '[data-tour="library-btn"]',
     title: 'Your library',
     body:
@@ -334,7 +344,7 @@ export const HOME_TOUR: TourStep[] = [
     title: 'A tour of any page',
     body:
       'Click Help anywhere in the app for a tour of what’s on screen: the paper’s ' +
-      'cards, the Citation Graph, the Knowledge Graph, the Reader or Criticisms. ' +
+      'cards, the Citation Graph, the Knowledge Graph, the Reader, Criticisms or Skylab. ' +
       'Settings has its own, from the ? beside its ✕.',
   },
 ]
@@ -360,7 +370,8 @@ export const CARDS_TOUR: TourStep[] = [
       'The Citation Graph maps the papers this one built on and the ones it spawned. The ' +
       'Knowledge Graph is a short course on the ideas you need to ' +
       'know first. The Reader is the paper itself. Criticisms gathers what later papers ' +
-      'objected to in it. A paper reopens on the tool you left it on; clicking it in the ' +
+      'objected to in it. The glowing Skylab card opens your notes at this paper’s own ' +
+      'folder. A paper reopens on the tool you left it on; clicking it in the ' +
       'sidebar while it is open brings you back to these cards, and so does the ↑ at the top ' +
       'of each tool. A card’s ring lights up and sweeps while its tool is still working in the background.',
   },
@@ -481,6 +492,35 @@ export const CRITICISMS_TOUR: TourStep[] = [
  * The knowledge network: the graph (click, double-click), the legend, the
  * course controls, the find bar, and the lesson panel.
  */
+/** Skylab (v9.17.0): the tree, the note, and where the files really are. */
+export const SKYLAB_TOUR: TourStep[] = [
+  {
+    target: '[data-tour="skylab-tree"]',
+    title: 'Your notes, as files',
+    body:
+      'Everything here is a plain file in a folder on this machine. Each exploration has a ' +
+      'folder, and each paper you opened Skylab from has one inside it; make your own ' +
+      'anywhere with + Folder. Click a note to open it; ⋮ on a row renames or deletes it. ' +
+      'Deleting sends it to your system Trash, so it can still be put back.',
+  },
+  {
+    target: '[data-tour="skylab-note"]',
+    title: 'Write in Markdown',
+    body:
+      'Notes are Markdown, with $x^2$ for inline math and $$…$$ for a display equation, ' +
+      'rendered beside you as you type (Preview hides it). They save on their own a moment ' +
+      'after you stop. If a note changes in another editor while it is open here, Skylab ' +
+      'asks which version to keep rather than overwriting it.',
+  },
+  {
+    target: '[data-tour="skylab-root"]',
+    title: 'Where the files are',
+    body:
+      'This is the folder on disk. Open it in Finder or any editor; notes added or moved ' +
+      'there show up when you come back to the app. Settings → General changes where it is.',
+  },
+]
+
 export const KNOWLEDGE_TOUR: TourStep[] = [
   {
     target: '[data-tour="knowledge"]',

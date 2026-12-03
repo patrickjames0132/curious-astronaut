@@ -970,6 +970,25 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'skylab-dir',
+    section: 'general',
+    label: 'Skylab folder',
+    hint: 'Where Skylab keeps your notes, as plain files you can open in Finder or any editor. Empty = ~/Documents/Skylab. Changing it starts Skylab in the new folder; move your notes over yourself.',
+    control: (draft, edit) => (
+      <input
+        type="text"
+        className="settings-wide"
+        placeholder="~/Documents/Skylab"
+        value={draft.storage.skylab_dir ?? ''}
+        onChange={(event) =>
+          edit((next) => {
+            next.storage.skylab_dir = event.target.value.trim() || null
+          })
+        }
+      />
+    ),
+  },
+  {
     key: 'cache-ttl',
     section: 'general',
     label: 'Graph cache lifetime',

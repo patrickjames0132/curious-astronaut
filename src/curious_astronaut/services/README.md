@@ -33,6 +33,10 @@ Each feature is its own package; see each package's README:
   the `reviewer` agent into what the field objected to. **The other service
   that depends on `agents/`**, and at the top: building the card is the
   reviewer's job, and its only consumer is the route that needs it.
+- **`skylab/`** — Skylab's files layer (v9.17.0): the reader's notes as
+  plain files in one global workspace folder, a folder per exploration and a
+  subfolder per paper, every path kept inside the root, and saves that
+  refuse to clobber an edit made elsewhere.
 - **`pdf/`** — open-access PDF mining for papers ar5iv can't serve: resolve
   a paper's OA-PDF URL (either provider), download/cache the file, and
   extract full text plus caption-anchored figures/tables/algorithms for the

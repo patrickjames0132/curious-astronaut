@@ -1,7 +1,8 @@
 {
   "storage": {
     "data_dir": "data",
-    "s2_corpus": null
+    "s2_corpus": null,
+    "skylab_dir": null
   },
   "providers": {
     "default_provider": "s2",

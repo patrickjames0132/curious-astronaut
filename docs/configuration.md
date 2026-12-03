@@ -62,6 +62,22 @@ nobody used. If ingest speed ever matters again, the fix is a fast drive for
 the whole root.) See
 [`corpus/README.md`](../src/curious_astronaut/integrations/semantic_scholar/corpus/README.md).
 
+## `storage.skylab_dir` — where your notes live
+
+Skylab's workspace folder (v9.17.0): your notes as plain Markdown files, a
+folder per exploration and a subfolder per paper. Defaults to `null`, which
+means **`~/Documents/Skylab`**. It is deliberately **not** under `data_dir`:
+`data/` is the app's own disposable and private state, and these are your
+files, to open in Finder or any editor, back up with your documents, and keep
+after the app is gone. Settings → General edits it. Changing it starts Skylab
+in the new folder; the old one is left alone, so move your notes over
+yourself. See
+[`services/skylab/README.md`](../src/curious_astronaut/services/skylab/README.md).
+
+```json
+"skylab_dir": "~/Notes/Skylab"
+```
+
 ## `graph` — neighborhood size
 
 The app **sizes every relation itself** — there are no per-relation count
