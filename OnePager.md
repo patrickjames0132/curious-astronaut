@@ -766,8 +766,8 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **A confirmation before Delete, everywhere at once** — filed
-      2026-12-03 from Skylab's review. Every Delete in the app acts at once
+- [ ] **A confirmation before Delete, and before an overwrite, everywhere
+      at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
       🗑 Delete), and Skylab's notes and folders (v9.17.0). Skylab's can be
       undone, since it goes to the system Trash; the rail's can't, since a
@@ -786,6 +786,16 @@ than deleted so the plan doesn't get re-proposed.
         possible.
       - Whatever lands, every 🗑 Delete in the app gets it in the same
         change, and the help surfaces that mention deleting follow.
+      - **An overwrite prompt in the same design** (Patrick, at v9.18.0's
+        review). Dragging a file or folder in Skylab onto a folder that already
+        holds something by that name is refused today, with a line in the
+        header ("Something called “Untitled.md” is already there."), and so is
+        a rename onto a taken name. Instead, ask: **Replace** (the old one to
+        the system Trash, then the move), **Keep both** (numbered, `Untitled
+        2.md`, as new notes already are), or Cancel. The backend's `move` and
+        `rename` would take a choice (they raise `AlreadyExists`, a 409,
+        today). It belongs with the Delete confirmation because it is the same
+        question in the same place: "are you sure you want to lose this?"
 
 - [ ] **Draw the Curious Astronaut full-figure mascot properly** — the
       **helmet mark is done and usable** (favicon, app tile, dock) and nothing
@@ -2067,7 +2077,9 @@ than deleted so the plan doesn't get re-proposed.
          rail's beaker and the paper's Skylab card, the file tree with
          exploration and paper folders, a CodeMirror 6 editor beside the
          KaTeX preview, autosave with an on-disk conflict check, and delete
-         to the system Trash. The full record is in `docs/history.md`.
+         to the system Trash. Polished in v9.17.1 (closing a note) and
+         v9.18.0 (drag-and-drop to move, with the whole tree searched for a
+         moved folder). The full record is in `docs/history.md`.
       2. **Our notebook plus a local kernel.** Opens with a short spike to
          prove the browser can talk to a headless `jupyter_server`
          (websocket, token, CORS) and that the server stops with
@@ -2097,8 +2109,6 @@ than deleted so the plan doesn't get re-proposed.
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
         folder stays. Never silently delete the reader's files.
-      - Moving files and folders by dragging them in the tree (stage 1 only
-        renames in place).
       - A confirmation before Delete, app-wide: its own ticket under UI &
         rendering polish.
       - Interactive ipywidgets are genuinely hard, so they stay out at first.

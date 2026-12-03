@@ -46,13 +46,22 @@ Each folder an exploration or paper owns holds a hidden `.skylab.json`:
 `{"kind": "exploration" | "paper", "id": "…"}`. **The marker, not the name,
 is how Skylab finds the folder again**, so:
 
-- A folder renamed in Finder is still found (`locate` scans the root's direct
-  children, or an exploration folder's, for the marker).
+- A folder renamed in Finder, or **dragged anywhere in the tree** (`move`,
+  v9.18.0), is still found: `locate` **searches the whole tree** for the
+  marker (`_marked_folders`: breadth-first, never through a symlink, within
+  the tree's entry cap). The shallowest copy wins, so a folder duplicated in
+  Finder resolves the same way every time.
+- **A paper's marker names its exploration too** (`{"kind": "paper", "id",
+  "exploration"}`, v9.18.0): one paper can have a folder in several
+  explorations, and once the search spans the tree the paper id alone is
+  ambiguous. A marker v9.17.x wrote (no `exploration`) is recognised where
+  v9.17.x put it, directly inside its exploration's folder, and upgraded
+  there.
 - **Renaming an exploration in the app leaves its folder's name alone**
   (Patrick, 2026-12-02): the files are the reader's, and renaming them behind
   their back would be wrong. They can rename the folder themselves.
-- A folder the reader moved deeper, or whose marker they deleted, is theirs
-  now, and the next `locate` makes a fresh one beside it.
+- A folder whose marker the reader deleted is theirs now, and the next
+  `locate` makes a fresh one.
 - A name collision never takes over someone else's folder: `locate` numbers
   the new one (`Deep RL 2`).
 
@@ -91,6 +100,14 @@ dots and spaces Windows drops, caps the name at 80 characters, and suffixes
 reserved device names (`CON` → `CON_`). New notes and folders take the first
 free `Name`, `Name 2`, `Name 3`… A note keeps its `.md` through a rename
 whether or not the reader types it.
+
+## Moving
+
+`move(path, folder)` (v9.18.0, the tree's drag-and-drop) puts a file or
+folder into another folder under the same name. It refuses the root, a folder
+going into itself or one of its own subfolders, and a name already taken at
+the destination (`AlreadyExists`, a 409). Moving something into the folder it
+is already in does nothing.
 
 ## Deleting
 

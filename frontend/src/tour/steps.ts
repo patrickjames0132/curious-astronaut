@@ -501,7 +501,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Everything here is a plain file in a folder on this machine. Each exploration has a ' +
       'folder, and each paper you opened Skylab from has one inside it; make your own ' +
       'anywhere with + Folder. Click a note to open it, and click it again (or a folder) to ' +
-      'close it; ⋮ on a row renames or deletes it. ' +
+      'close it. Drag a note or folder onto a folder to move it there, or onto empty space ' +
+      'for the top; hold over a closed folder to open it. ⋮ on a row renames or deletes it. ' +
       'Deleting sends it to your system Trash, so it can still be put back.',
   },
   {

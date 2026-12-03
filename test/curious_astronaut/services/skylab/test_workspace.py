@@ -199,6 +199,8 @@ def test_locate_makes_an_exploration_and_paper_folder_once():
     assert path == "RL the basics/Playing Atari"
     marker = json.loads((workspace.root() / "RL the basics" / workspace.MARKER).read_text())
     assert marker == {"kind": "exploration", "id": "exp-1"}
+    paper = json.loads((workspace.root() / path / workspace.MARKER).read_text())
+    assert paper == {"kind": "paper", "id": "paper-9", "exploration": "exp-1"}
     # Asking again finds the same folders rather than making new ones.
     assert workspace.locate("exp-1", "RL: the basics", "paper-9", "Playing Atari") == path
     assert workspace.locate("exp-1", "RL: the basics") == "RL the basics"
@@ -214,3 +216,71 @@ def test_locate_never_takes_over_someone_elses_folder():
     workspace.create_folder("", "Shared name")
     assert workspace.locate("exp-1", "Shared name") == "Shared name 2"
     assert workspace.locate("exp-2", "Shared name") == "Shared name 3"
+
+
+def test_move_into_a_folder_and_back_to_the_top():
+    workspace.write_note("a.md", "x", None)
+    workspace.create_folder("", "Box")
+    assert workspace.move("a.md", "Box") == "Box/a.md"
+    assert workspace.move("Box/a.md", "") == "a.md"
+    # Already there: nothing to do.
+    assert workspace.move("a.md", "") == "a.md"
+
+
+def test_move_refuses_a_folder_into_itself_a_taken_name_and_the_root():
+    workspace.create_folder("", "Outer")
+    workspace.create_folder("Outer", "Inner")
+    with pytest.raises(workspace.SkylabError):
+        workspace.move("Outer", "Outer")
+    with pytest.raises(workspace.SkylabError):
+        workspace.move("Outer", "Outer/Inner")
+    workspace.write_note("n.md", "", None)
+    workspace.write_note("Outer/n.md", "", None)
+    with pytest.raises(workspace.AlreadyExists):
+        workspace.move("n.md", "Outer")
+    with pytest.raises(workspace.SkylabError):
+        workspace.move("", "Outer")
+    with pytest.raises(workspace.NotFound):
+        workspace.move("n.md", "Nowhere")
+    with pytest.raises(workspace.OutsideRoot):
+        workspace.move("n.md", "../elsewhere")
+
+
+def test_locate_finds_a_paper_folder_dragged_into_another_exploration():
+    workspace.locate("exp-1", "RL", "p1", "Atari")
+    workspace.locate("exp-2", "Vision")
+    moved = workspace.move("RL/Atari", "Vision")
+    assert workspace.locate("exp-1", "RL", "p1", "Atari") == moved == "Vision/Atari"
+
+
+def test_locate_finds_an_exploration_folder_dragged_deeper():
+    workspace.locate("exp-1", "RL")
+    workspace.create_folder("", "Archive")
+    workspace.move("RL", "Archive")
+    assert workspace.locate("exp-1", "RL") == "Archive/RL"
+    assert workspace.locate("exp-1", "RL", "p1", "Atari") == "Archive/RL/Atari"
+
+
+def test_one_paper_in_two_explorations_gets_a_folder_in_each():
+    first = workspace.locate("exp-1", "RL", "p1", "Atari")
+    second = workspace.locate("exp-2", "Games", "p1", "Atari")
+    assert (first, second) == ("RL/Atari", "Games/Atari")
+
+
+def test_a_v9_17_paper_marker_is_recognised_in_place_and_upgraded():
+    workspace.locate("exp-1", "RL")
+    legacy = workspace.root() / "RL" / "Atari"
+    legacy.mkdir()
+    (legacy / workspace.MARKER).write_text(json.dumps({"kind": "paper", "id": "p1"}))
+    assert workspace.locate("exp-1", "RL", "p1", "Atari") == "RL/Atari"
+    upgraded = json.loads((legacy / workspace.MARKER).read_text())
+    assert upgraded == {"kind": "paper", "id": "p1", "exploration": "exp-1"}
+
+
+def test_a_folder_copied_in_finder_resolves_to_the_shallowest_copy():
+    workspace.locate("exp-1", "RL")
+    workspace.create_folder("", "Backup")
+    copy = workspace.root() / "Backup" / "RL"
+    copy.mkdir()
+    (copy / workspace.MARKER).write_text(json.dumps({"kind": "exploration", "id": "exp-1"}))
+    assert workspace.locate("exp-1", "RL") == "RL"

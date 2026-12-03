@@ -5,7 +5,7 @@
  *   (to the Trash, at once), and closing. The note editor is stubbed; it has its own tests.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { SkylabTree } from '../../src/api'
@@ -15,6 +15,7 @@ vi.mock('../../src/skylab/NoteEditor', () => ({
 }))
 
 const { default: Skylab } = await import('../../src/skylab/Skylab')
+const { SPRING_OPEN_MS } = await import('../../src/skylab/FileTree')
 
 const TREE: SkylabTree = {
   root: '~/Documents/Skylab',
@@ -110,6 +111,86 @@ it('deletes from the row’s menu at once, to the Trash, as the rail does', asyn
   fireEvent.click(remove)
   await waitFor(() => expect(trash).toHaveBeenCalledWith('scratch.png'))
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+/**
+ * The row element (the draggable div) holding a row's button.
+ *
+ * @param name The row's accessible name.
+ * @returns The row.
+ */
+function rowOf(name: RegExp) {
+  return screen.getByRole('button', { name }).closest('.skylab-row') as HTMLElement
+}
+
+it('drags a note into another folder, the open note following it', async () => {
+  const move = vi.spyOn(api, 'moveSkylabEntry').mockResolvedValue({ path: 'Deep RL/notes.md' })
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  const note = rowOf(/^notes$/)
+  const folder = rowOf(/^Deep RL$/)
+
+  fireEvent.dragStart(note)
+  expect(note.className).toContain('dragging')
+  fireEvent.dragOver(folder)
+  expect(folder.className).toContain('drop-target')
+  fireEvent.drop(folder)
+
+  await waitFor(() =>
+    expect(move).toHaveBeenCalledWith('Deep RL/Playing Atari/notes.md', 'Deep RL'),
+  )
+  await waitFor(() => expect(screen.getByTestId('editor').textContent).toBe('Deep RL/notes.md'))
+})
+
+it('never offers a folder to itself, or a row to the folder it is already in', async () => {
+  const move = vi.spyOn(api, 'moveSkylabEntry')
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  await screen.findByRole('button', { name: /^notes$/ })
+  const outer = rowOf(/^Deep RL$/)
+  const inner = rowOf(/^Playing Atari$/)
+
+  fireEvent.dragStart(outer)
+  fireEvent.dragOver(inner)
+  expect(inner.className).not.toContain('drop-target')
+  fireEvent.drop(inner)
+  fireEvent.dragEnd(outer)
+
+  fireEvent.dragStart(inner)
+  fireEvent.dragOver(outer)
+  expect(outer.className).not.toContain('drop-target')
+  fireEvent.drop(outer)
+  expect(move).not.toHaveBeenCalled()
+})
+
+it('drops on empty space to move something to the top', async () => {
+  const move = vi.spyOn(api, 'moveSkylabEntry').mockResolvedValue({ path: 'Playing Atari' })
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  await screen.findByRole('button', { name: /^notes$/ })
+  const tree = document.querySelector('.skylab-tree') as HTMLElement
+  fireEvent.dragStart(rowOf(/^Playing Atari$/))
+  fireEvent.dragOver(tree)
+  expect(tree.className).toContain('drop-target')
+  fireEvent.drop(tree)
+  await waitFor(() => expect(move).toHaveBeenCalledWith('Deep RL/Playing Atari', ''))
+})
+
+it('springs a closed folder open when a drag holds over it', async () => {
+  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  const folder = await screen.findByRole('button', { name: /^Deep RL$/ })
+  expect(folder.getAttribute('aria-expanded')).toBe('false')
+  vi.useFakeTimers()
+  try {
+    fireEvent.dragStart(rowOf(/^scratch\.png$/))
+    fireEvent.dragOver(rowOf(/^Deep RL$/))
+    act(() => {
+      vi.advanceTimersByTime(SPRING_OPEN_MS + 10)
+    })
+    expect(screen.getByRole('button', { name: /^Deep RL$/ }).getAttribute('aria-expanded')).toBe(
+      'true',
+    )
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('renames a folder and keeps the open note inside it', async () => {

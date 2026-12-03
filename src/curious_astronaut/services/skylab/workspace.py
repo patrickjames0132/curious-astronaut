@@ -13,9 +13,11 @@ files are where the ownership markers live, so the reader's UI can neither
 see nor overwrite them.
 
 **A folder knows whose it is by a hidden marker** (:data:`MARKER`, a small
-JSON file inside it holding ``{"kind", "id"}``), not by its name. Folders are
-named after the exploration or paper when they're made, and the reader may
-rename them in Finder; the marker is how Skylab still finds them. Renaming
+JSON file inside it holding ``{"kind", "id"}``, and for a paper its
+``exploration`` too), not by its name or place. Folders are named after the
+exploration or paper when they're made; the reader may rename them in Finder
+or drag them anywhere in the tree (:func:`move`), and the marker is how
+Skylab still finds them, searching the whole tree. Renaming
 an exploration in the app leaves its folder's name alone (Patrick,
 2026-12-02): the files are the reader's, and renaming them behind their back
 would be wrong.
@@ -37,7 +39,7 @@ import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from send2trash import send2trash
 
@@ -66,8 +68,6 @@ _FORBIDDEN = re.compile(r'[\x00-\x1f<>:"/\\|?*]')
 
 #: Names Windows reserves for devices, whatever the extension.
 _RESERVED = {"con", "prn", "aux", "nul"} | {f"{port}{num}" for port in ("com", "lpt") for num in range(1, 10)}
-
-OwnerKind = Literal["exploration", "paper"]
 
 
 class SkylabError(Exception):
@@ -422,6 +422,38 @@ def rename(relative: str, new_name: str) -> str:
     return relative_to_root(target)
 
 
+def move(relative: str, folder: str) -> str:
+    """Move a file or folder into another folder, keeping its name.
+
+    Args:
+        relative: What to move.
+        folder: The folder it goes into ("" is the top).
+
+    Returns:
+        Its new workspace-relative path (unchanged if it was already there).
+
+    Raises:
+        SkylabError: It's the root itself, or a folder going inside itself.
+        NotFound: Nothing is there, or the destination isn't a folder.
+        AlreadyExists: The destination already has something by that name.
+    """
+    path = resolve(relative)
+    if path == root():
+        raise SkylabError("The Skylab folder itself can't be moved here.")
+    if not path.exists():
+        raise NotFound("That isn't there any more.")
+    destination = _folder_or_root(folder)
+    if destination == path or destination.is_relative_to(path):
+        raise SkylabError("A folder can't go inside itself.")
+    if destination == path.parent:
+        return relative_to_root(path)
+    target = destination / path.name
+    if target.exists():
+        raise AlreadyExists(f"Something called “{path.name}” is already there.")
+    path.rename(target)
+    return relative_to_root(target)
+
+
 def trash(relative: str) -> None:
     """Move a file or folder to the system Trash; never delete it outright.
 
@@ -440,56 +472,103 @@ def trash(relative: str) -> None:
     send2trash(path)
 
 
-def _owner(folder: Path) -> tuple[str, str] | None:
+def _marker(folder: Path) -> dict[str, str] | None:
     """Read a folder's ownership marker.
 
     Args:
         folder: The folder to check.
 
     Returns:
-        ``(kind, id)``, or None for a folder of the reader's own (or a
-        marker that can't be read).
+        The marker's string fields (``kind``, ``id``, and for a paper since
+        v9.18.0 ``exploration``), or None for a folder of the reader's own
+        (or a marker that can't be read).
     """
     try:
         data = json.loads((folder / MARKER).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if isinstance(data, dict) and isinstance(data.get("kind"), str) and isinstance(data.get("id"), str):
-        return data["kind"], data["id"]
-    return None
+    if not (isinstance(data, dict) and isinstance(data.get("kind"), str) and isinstance(data.get("id"), str)):
+        return None
+    return {key: value for key, value in data.items() if isinstance(value, str)}
 
 
-def _owned_folder(parent: Path, kind: OwnerKind, owner_id: str, title: str, fallback: str) -> Path:
-    """Find the folder in ``parent`` that ``owner_id`` owns, or make it.
-
-    Only ``parent``'s direct children are searched: a folder the reader has
-    moved deeper is theirs now, and a fresh one is made.
+def _mark(folder: Path, marker: dict[str, str]) -> None:
+    """Write a folder's ownership marker.
 
     Args:
-        parent: Where the owner's folder lives.
-        kind: Whose folder: an exploration's or a paper's.
-        owner_id: The exploration's or paper's id.
-        title: Its current name, for a new folder.
+        folder: The folder.
+        marker: Its owner: ``kind``, ``id``, and a paper's ``exploration``.
+    """
+    (folder / MARKER).write_text(json.dumps(marker), encoding="utf-8")
+
+
+def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
+    """Every folder in the workspace that carries a marker, shallowest first.
+
+    The whole tree is searched (v9.18.0, Patrick: a folder dragged anywhere
+    is still its owner's), never through a symlink, and within the tree's
+    own entry cap. Shallowest first, then by name, so a folder copied in
+    Finder (two folders with one marker) resolves the same way every time.
+
+    Returns:
+        ``(folder, marker)`` pairs.
+    """
+    found: list[tuple[Path, dict[str, str]]] = []
+    budget = MAX_TREE_ENTRIES
+    queue = [root()]
+    while queue and budget > 0:
+        folder = queue.pop(0)
+        try:
+            children = sorted(child for child in folder.iterdir() if not child.name.startswith("."))
+        except OSError:
+            continue
+        for child in children:
+            budget -= 1
+            if not child.is_dir() or child.is_symlink():
+                continue
+            marker = _marker(child)
+            if marker:
+                found.append((child, marker))
+            queue.append(child)
+    return found
+
+
+def _new_owned_folder(parent: Path, marker: dict[str, str], title: str, fallback: str) -> Path:
+    """Make an owner's folder, named after it and numbered if the name is taken.
+
+    Args:
+        parent: Where it goes.
+        marker: Its owner.
+        title: Its owner's name now.
         fallback: The name to use when the title leaves nothing usable.
 
     Returns:
-        The folder.
+        The new folder.
     """
-    for child in sorted(parent.iterdir()) if parent.is_dir() else []:
-        if child.is_dir() and _owner(child) == (kind, owner_id):
-            return child
     folder = _free_name(parent, clean_name(title, fallback))
     folder.mkdir(parents=True)
-    (folder / MARKER).write_text(json.dumps({"kind": kind, "id": owner_id}), encoding="utf-8")
+    _mark(folder, marker)
     return folder
 
 
-def locate(exploration_id: str, exploration_name: str, paper_id: str | None = None, paper_title: str | None = None) -> str:
+def locate(
+    exploration_id: str,
+    exploration_name: str,
+    paper_id: str | None = None,
+    paper_title: str | None = None,
+) -> str:
     """The folder an exploration (or one of its papers) owns, made if missing.
 
     Opening a paper's Skylab card is what calls this (Patrick, 2026-12-02:
     the folder appears when the card is opened, not for every paper ever
     opened), so the card always lands somewhere real.
+
+    **The whole tree is searched for the marker** (v9.18.0), so a folder the
+    reader dragged anywhere, or renamed in Finder, is still found. A paper's
+    marker names its exploration too, because one paper can have a folder in
+    each of several explorations. A paper folder made by v9.17.x has no
+    exploration in its marker; it is recognised where v9.17.x put it, directly
+    inside its exploration's folder, and its marker is upgraded there.
 
     Args:
         exploration_id: The saved exploration's id.
@@ -500,7 +579,29 @@ def locate(exploration_id: str, exploration_name: str, paper_id: str | None = No
     Returns:
         The folder's workspace-relative path.
     """
-    folder = _owned_folder(root(), "exploration", exploration_id, exploration_name, "Untitled exploration")
+    marked = _marked_folders()
+    paper_marker = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
     if paper_id:
-        folder = _owned_folder(folder, "paper", paper_id, paper_title or "", "Untitled paper")
-    return relative_to_root(folder)
+        for folder, marker in marked:
+            if marker == paper_marker:
+                return relative_to_root(folder)
+    exploration = next(
+        (
+            folder
+            for folder, marker in marked
+            if marker.get("kind") == "exploration" and marker.get("id") == exploration_id
+        ),
+        None,
+    )
+    if exploration is None:
+        exploration = _new_owned_folder(
+            root(), {"kind": "exploration", "id": exploration_id}, exploration_name, "Untitled exploration"
+        )
+    if not paper_id:
+        return relative_to_root(exploration)
+    for child in sorted(exploration.iterdir()):
+        legacy = _marker(child) if child.is_dir() else None
+        if legacy == {"kind": "paper", "id": paper_id}:
+            _mark(child, paper_marker)
+            return relative_to_root(child)
+    return relative_to_root(_new_owned_folder(exploration, paper_marker, paper_title or "", "Untitled paper"))

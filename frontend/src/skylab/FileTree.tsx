@@ -14,9 +14,16 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react'
 import type { SkylabEntry } from '../api'
-import { rowName } from './paths'
+import { parentOf, rowName } from './paths'
 
 /** What the tree asks its owner to do. */
 export interface FileTreeActions {
@@ -34,8 +41,29 @@ export interface FileTreeActions {
   onTrash: (entry: SkylabEntry) => void
 }
 
+/** Dragging rows onto folders (v9.18.0): the drag's state lives in Skylab. */
+export interface FileTreeDrag {
+  /** The path being dragged, or null. */
+  dragging: string | null
+  /** The folder a drop would land in now ("" the top), or null. */
+  dropTarget: string | null
+  /** Whether the dragged row may go into a folder. */
+  canDrop: (folder: string) => boolean
+  /** A row was picked up. */
+  onDragStart: (path: string) => void
+  /** The drag ended, dropped or not. */
+  onDragEnd: () => void
+  /** The pointer is over somewhere a drop would land (or nowhere: null). */
+  onDragTarget: (folder: string | null) => void
+  /** Dropped into a folder. */
+  onDrop: (folder: string) => void
+}
+
+/** How long a closed folder must be dragged over before it springs open, in ms. */
+export const SPRING_OPEN_MS = 600
+
 /** Props for {@link FileTree}. */
-interface FileTreeProps extends FileTreeActions {
+interface FileTreeProps extends FileTreeActions, FileTreeDrag {
   entries: SkylabEntry[]
   /** Unfolded folders, by path. */
   expanded: Set<string>
@@ -94,7 +122,7 @@ function PageGlyph() {
 }
 
 /** Props for {@link TreeRow}. */
-interface TreeRowProps extends FileTreeActions {
+interface TreeRowProps extends FileTreeActions, FileTreeDrag {
   entry: SkylabEntry
   depth: number
   expanded: Set<string>
@@ -118,6 +146,10 @@ function TreeRow(props: TreeRowProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const isFolder = entry.kind === 'folder'
   const open = isFolder && expanded.has(entry.path)
+  // Where a drop on this row lands: the folder itself, or a file's folder.
+  const dropInto = isFolder ? entry.path : parentOf(entry.path)
+  const springTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(springTimer.current), [])
 
   // A folder just made opens straight into its rename, so it gets a real name.
   useEffect(() => {
@@ -152,6 +184,44 @@ function TreeRow(props: TreeRowProps) {
     }
   }
 
+  // A row picked up: the path goes in the drag (browsers want some data),
+  // and Skylab keeps the rest.
+  const onDragStart = (event: DragEvent<HTMLDivElement>) => {
+    event.stopPropagation()
+    event.dataTransfer?.setData('text/plain', entry.path)
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+    props.onDragStart(entry.path)
+  }
+  // Over this row: offer the drop if it may land here, and hold over a
+  // closed folder to spring it open.
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!props.dragging) return
+    event.stopPropagation()
+    if (!props.canDrop(dropInto)) {
+      props.onDragTarget(null)
+      return
+    }
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    props.onDragTarget(dropInto)
+    if (isFolder && !open && springTimer.current === undefined) {
+      springTimer.current = window.setTimeout(() => {
+        springTimer.current = undefined
+        props.onToggle(entry.path)
+      }, SPRING_OPEN_MS)
+    }
+  }
+  const onDragLeave = () => {
+    window.clearTimeout(springTimer.current)
+    springTimer.current = undefined
+  }
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    onDragLeave()
+    if (props.canDrop(dropInto)) props.onDrop(dropInto)
+  }
+
   let row
   if (editing) {
     row = (
@@ -170,8 +240,16 @@ function TreeRow(props: TreeRowProps) {
   } else {
     row = (
       <div
-        className={`skylab-row skylab-row-${entry.kind}${selected === entry.path ? ' selected' : ''}`}
+        className={`skylab-row skylab-row-${entry.kind}${selected === entry.path ? ' selected' : ''}${
+          isFolder && props.dropTarget === entry.path ? ' drop-target' : ''
+        }${props.dragging === entry.path ? ' dragging' : ''}`}
         style={indent}
+        draggable
+        onDragStart={onDragStart}
+        onDragEnd={props.onDragEnd}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
       >
         <button
           type="button"
