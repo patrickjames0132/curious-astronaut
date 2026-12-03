@@ -157,7 +157,7 @@ hygiene; ruff incl. Google-style docstring rules; a repo-local
 no-single-letter-identifiers AST check, notebooks included; pydoclint for
 Args/Returns completeness; the frontend's prettier + oxlint incl. JSDoc
 completeness and `id-length`, the frontend half of that same naming rule),
-strict mypy, pytest (`test/`, 1,255 offline tests), and Vitest
+strict mypy, pytest (`test/`, offline), and Vitest
 (`frontend/test/`, offline too) — plus `cd frontend && npm run build`
 (strict tsc + Vite) for the type/build check.
 
