@@ -449,3 +449,11 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skylab-ink) 60%, transparent);
   background: color-mix(in srgb, var(--skylab-ink) 6%, transparent);
 }
+
+/* The empty page's two ways to start (v9.19.0): a note or a notebook. */
+.skylab-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

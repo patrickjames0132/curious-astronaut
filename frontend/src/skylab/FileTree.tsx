@@ -33,6 +33,8 @@ export interface FileTreeActions {
   onSelect: (entry: SkylabEntry) => void
   /** Start a note inside a folder. */
   onNewNote: (folder: string) => void
+  /** Start a notebook inside a folder (v9.19.0). */
+  onNewNotebook: (folder: string) => void
   /** Make a folder inside a folder. */
   onNewFolder: (folder: string) => void
   /** Rename a row. */
@@ -97,6 +99,26 @@ function FolderGlyph({ open }: { open: boolean }) {
         stroke="currentColor"
         strokeWidth="1.2"
         strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * A notebook: a page with a code bracket on it.
+ *
+ * @returns The icon.
+ */
+function NotebookGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M4 1.8h8.5v12.4H4V1.8Z M6.6 6.2 5 8l1.6 1.8 M9.9 6.2 11.5 8l-1.6 1.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
       />
     </svg>
   )
@@ -262,7 +284,7 @@ function TreeRow(props: TreeRowProps) {
           }}
           title={
             entry.kind === 'file'
-              ? `${entry.name}: Skylab opens Markdown notes for now`
+              ? `${entry.name}: Skylab opens notes (.md) and notebooks (.ipynb)`
               : isFolder
                 ? `${entry.name}: click to ${open ? 'fold' : 'unfold'}`
                 : props.openNote === entry.path
@@ -280,7 +302,13 @@ function TreeRow(props: TreeRowProps) {
             <span className="skylab-caret" aria-hidden="true" />
           )}
           <span className="skylab-row-glyph">
-            {isFolder ? <FolderGlyph open={open} /> : <PageGlyph />}
+            {isFolder ? (
+              <FolderGlyph open={open} />
+            ) : entry.kind === 'notebook' ? (
+              <NotebookGlyph />
+            ) : (
+              <PageGlyph />
+            )}
           </span>
           <span className="skylab-row-name">{label}</span>
         </button>
@@ -318,6 +346,18 @@ function TreeRow(props: TreeRowProps) {
                   }}
                 >
                   ＋ New folder inside
+                </button>
+              )}
+              {isFolder && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    props.onNewNotebook(entry.path)
+                  }}
+                >
+                  ＋ New notebook inside
                 </button>
               )}
               <button

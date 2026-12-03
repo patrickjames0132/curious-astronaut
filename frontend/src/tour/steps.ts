@@ -312,9 +312,10 @@ export const HOME_TOUR: TourStep[] = [
     target: '[data-tour="skylab-btn"]',
     title: 'Skylab, for your notes',
     body:
-      'Skylab is where your notes live: Markdown files, with math typeset as you write, in a ' +
-      'folder on this machine you can open in Finder or any editor. Each exploration gets a ' +
-      'folder there, and each paper a folder inside it, from the Skylab card on its page.',
+      'Skylab is where your notes and notebooks live: Markdown with math typeset as you write, ' +
+      'and Python notebooks that run, as files in a folder on this machine you can open in ' +
+      'Finder or any editor. Each exploration gets a folder there, and each paper a folder ' +
+      'inside it, from the Skylab card on its page.',
   },
   {
     target: '[data-tour="library-btn"]',
@@ -504,6 +505,15 @@ export const SKYLAB_TOUR: TourStep[] = [
       'close it. Drag a note or folder onto a folder to move it there, or onto empty space ' +
       'for the top; hold over a closed folder to open it. ⋮ on a row renames or deletes it. ' +
       'Deleting sends it to your system Trash, so it can still be put back.',
+  },
+  {
+    target: '[data-tour="skylab-new-notebook"]',
+    title: 'Notebooks that run Python',
+    body:
+      'A notebook mixes Python cells that run with Markdown cells for your notes, saved as an ' +
+      '.ipynb that Jupyter and VS Code open too. Shift+Enter runs a cell and moves on; Run all ' +
+      'goes top to bottom and stops at an error. The first notebook sets up a Python of its own ' +
+      'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else.',
   },
   {
     target: '[data-tour="skylab-note"]',

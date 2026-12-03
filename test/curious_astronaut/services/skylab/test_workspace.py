@@ -284,3 +284,29 @@ def test_a_folder_copied_in_finder_resolves_to_the_shallowest_copy():
     copy.mkdir()
     (copy / workspace.MARKER).write_text(json.dumps({"kind": "exploration", "id": "exp-1"}))
     assert workspace.locate("exp-1", "RL") == "RL"
+
+
+def test_a_new_notebook_is_an_empty_ipynb_that_opens_anywhere():
+    notebook = workspace.create_notebook("")
+    assert notebook.path == "Untitled.ipynb"
+    data = json.loads(notebook.content)
+    assert data["cells"] == [] and data["nbformat"] == 4
+    assert data["metadata"]["kernelspec"]["name"] == "python3"
+    assert workspace.create_notebook("").path == "Untitled 2.ipynb"
+
+
+def test_notebooks_list_open_save_and_rename_like_notes():
+    made = workspace.create_notebook("", "Atari")
+    assert workspace.tree()["entries"] == [{"name": "Atari.ipynb", "path": "Atari.ipynb", "kind": "notebook"}]
+    content = json.dumps({"cells": [{"cell_type": "code", "source": "1"}], "metadata": {}})
+    saved = workspace.write_note("Atari.ipynb", content, made.mtime_ns)
+    assert workspace.read_note("Atari.ipynb").content == content
+    assert saved.path == "Atari.ipynb"
+    assert workspace.rename("Atari.ipynb", "Pong") == "Pong.ipynb"
+
+
+@pytest.mark.parametrize("content", ["not json", "[]", '{"metadata": {}}'])
+def test_something_that_is_not_a_notebook_is_never_saved_over_one(content):
+    workspace.create_notebook("", "n")
+    with pytest.raises(workspace.SkylabError):
+        workspace.write_note("n.ipynb", content, None)

@@ -16,7 +16,8 @@ fi
 
 # The heavy capabilities are optional extras since v7.15.0 (see
 # docs/first-run.md): `sources` (sentence-transformers + torch), `pdf`
-# (PyMuPDF) and `corpus` (DuckDB). A local bootstrap installs all of them, so
+# (PyMuPDF), `corpus` (DuckDB) and, since v9.19.0, `lab` (jupyter-client + uv,
+# for Skylab's notebooks). A local bootstrap installs all of them, so
 # `astronaut serve` is fully functional — that is what a developer expects here.
 #
 # CA_SKIP_TORCH=1 drops the `sources` extra, which is where torch lives. CI
@@ -28,7 +29,7 @@ fi
 # PDFs and query real Parquet, so the gate genuinely needs them, and together
 # they are ~100 MB rather than ~900. Keeping it an opt-in env var means CI and
 # a local bootstrap stay ONE script.
-sync_args=(--all-groups --extra pdf --extra corpus)
+sync_args=(--all-groups --extra pdf --extra corpus --extra lab)
 if [ "${CA_SKIP_TORCH:-}" != "1" ]; then
   sync_args+=(--extra sources)
 fi

@@ -1,9 +1,9 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Skylab workspace on disk: list it, read and write its Markdown notes,
-make, rename and trash its folders and files, and find (or make) the folder
-an exploration or a paper owns.
+The Skylab workspace on disk: list it, read and write its Markdown notes and
+(since v9.19.0) notebooks, make, rename, move and trash its folders and
+files, and find (or make) the folder an exploration or a paper owns.
 
 **Every path is relative to the root and stays inside it.** The browser only
 ever names paths like ``Attention/notes.md``; :func:`resolve` turns one into
@@ -48,9 +48,27 @@ from ...config import config
 #: The hidden file inside an exploration's or paper's folder naming its owner.
 MARKER = ".skylab.json"
 
-#: The only file kind stage 1 opens and writes. Everything else in the folder
-#: shows in the tree, read-only.
+#: The file kinds Skylab opens and writes: Markdown notes, and since v9.19.0
+#: notebooks. Everything else in the folder shows in the tree, read-only.
 NOTE_SUFFIX = ".md"
+NOTEBOOK_SUFFIX = ".ipynb"
+OPENABLE = (NOTE_SUFFIX, NOTEBOOK_SUFFIX)
+
+#: Largest notebook Skylab opens or saves, in bytes: its plots travel inside it
+#: as base64 PNGs, so it outgrows a note's limit fast.
+MAX_NOTEBOOK_BYTES = 50_000_000
+
+#: What a new notebook holds: no cells, and the metadata Jupyter and VS Code
+#: expect, so it opens anywhere.
+EMPTY_NOTEBOOK = {
+    "cells": [],
+    "metadata": {
+        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        "language_info": {"name": "python"},
+    },
+    "nbformat": 4,
+    "nbformat_minor": 5,
+}
 
 #: Largest note the editor will open, in bytes. Notes are prose; a file this
 #: big is something else that happens to end in .md.
@@ -180,7 +198,7 @@ def tree() -> dict[str, Any]:
     Returns:
         ``{root, entries, truncated}``: the root for display, a nested list
         of ``{name, path, kind, children?}`` (``kind`` is ``folder``,
-        ``note`` or ``file``), and whether :data:`MAX_TREE_ENTRIES` cut it
+        ``note``, ``notebook`` or ``file``), and whether :data:`MAX_TREE_ENTRIES` cut it
         short.
     """
     base = root()
@@ -203,7 +221,8 @@ def tree() -> dict[str, Any]:
             if child.is_dir() and not child.is_symlink():
                 entries.append({"name": child.name, "path": path, "kind": "folder", "children": walk(child)})
             else:
-                kind = "note" if child.suffix.lower() == NOTE_SUFFIX else "file"
+                suffix = child.suffix.lower()
+                kind = {NOTE_SUFFIX: "note", NOTEBOOK_SUFFIX: "notebook"}.get(suffix, "file")
                 entries.append({"name": child.name, "path": path, "kind": kind})
         return entries
 
@@ -212,7 +231,7 @@ def tree() -> dict[str, Any]:
 
 
 def _note_path(relative: str) -> Path:
-    """Resolve a path that must name a Markdown note.
+    """Resolve a path that must name a note or a notebook.
 
     Args:
         relative: The workspace-relative path.
@@ -221,12 +240,24 @@ def _note_path(relative: str) -> Path:
         The absolute path.
 
     Raises:
-        SkylabError: It doesn't end in ``.md``.
+        SkylabError: It doesn't end in ``.md`` or ``.ipynb``.
     """
     path = resolve(relative)
-    if path.suffix.lower() != NOTE_SUFFIX:
-        raise SkylabError("Skylab opens Markdown notes (.md) for now.")
+    if path.suffix.lower() not in OPENABLE:
+        raise SkylabError("Skylab opens Markdown notes (.md) and notebooks (.ipynb).")
     return path
+
+
+def _size_limit(path: Path) -> int:
+    """The largest file of this kind Skylab opens or saves.
+
+    Args:
+        path: The note or notebook.
+
+    Returns:
+        The limit in bytes.
+    """
+    return MAX_NOTEBOOK_BYTES if path.suffix.lower() == NOTEBOOK_SUFFIX else MAX_NOTE_BYTES
 
 
 def read_note(relative: str) -> Note:
@@ -246,8 +277,8 @@ def read_note(relative: str) -> Note:
     if not path.is_file():
         raise NotFound("That note isn't there any more.")
     stat = path.stat()
-    if stat.st_size > MAX_NOTE_BYTES:
-        raise SkylabError("That file is too large to open as a note.")
+    if stat.st_size > _size_limit(path):
+        raise SkylabError("That file is too large to open here.")
     try:
         content = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
@@ -273,12 +304,14 @@ def write_note(relative: str, content: str, expected_mtime_ns: int | None) -> No
 
     Raises:
         Conflict: The file changed on disk since ``expected_mtime_ns``.
-        SkylabError: The text is too large.
+        SkylabError: The text is too large, or a notebook's isn't a notebook.
     """
     path = _note_path(relative)
     data = content.encode("utf-8")
-    if len(data) > MAX_NOTE_BYTES:
-        raise SkylabError("That note is too large to save.")
+    if len(data) > _size_limit(path):
+        raise SkylabError("That is too large to save.")
+    if path.suffix.lower() == NOTEBOOK_SUFFIX:
+        _check_notebook(content)
     if expected_mtime_ns is not None and path.exists():
         current = path.stat().st_mtime_ns
         if current != expected_mtime_ns:
@@ -371,6 +404,44 @@ def create_note(folder: str, name: str | None = None) -> Note:
     return Note(path=relative_to_root(path), content="", mtime_ns=path.stat().st_mtime_ns)
 
 
+def _check_notebook(content: str) -> None:
+    """Refuse to save something that isn't a notebook over a ``.ipynb``.
+
+    Only the shape Jupyter needs to open it: a JSON object with a list of
+    cells. The browser owns the format beyond that.
+
+    Args:
+        content: The notebook's JSON.
+
+    Raises:
+        SkylabError: It isn't JSON, or has no list of cells.
+    """
+    try:
+        data = json.loads(content)
+    except ValueError as error:
+        raise SkylabError("That notebook isn't valid JSON.") from error
+    if not isinstance(data, dict) or not isinstance(data.get("cells"), list):
+        raise SkylabError("That isn't a notebook: it has no list of cells.")
+
+
+def create_notebook(folder: str, name: str | None = None) -> Note:
+    """Start an empty notebook in a folder, numbered if the name is taken.
+
+    Args:
+        folder: The workspace-relative folder ("" is the root).
+        name: Its name without ``.ipynb``; None for "Untitled".
+
+    Returns:
+        The new notebook.
+    """
+    parent = _folder_or_root(folder)
+    stem = clean_name(name.removesuffix(NOTEBOOK_SUFFIX), "Untitled") if name else "Untitled"
+    path = _free_name(parent, stem, NOTEBOOK_SUFFIX)
+    content = json.dumps(EMPTY_NOTEBOOK, indent=1) + "\n"
+    path.write_text(content, encoding="utf-8")
+    return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
+
+
 def create_folder(parent: str, name: str | None = None) -> str:
     """Make a folder, numbered if the name is taken.
 
@@ -409,8 +480,9 @@ def rename(relative: str, new_name: str) -> str:
         raise SkylabError("The Skylab folder itself can't be renamed here.")
     if not path.exists():
         raise NotFound("That isn't there any more.")
-    if path.is_file() and path.suffix.lower() == NOTE_SUFFIX:
-        target = path.with_name(clean_name(new_name.removesuffix(NOTE_SUFFIX), "Untitled") + NOTE_SUFFIX)
+    suffix = path.suffix.lower()
+    if path.is_file() and suffix in OPENABLE:
+        target = path.with_name(clean_name(new_name.removesuffix(path.suffix), "Untitled") + path.suffix)
     else:
         target = path.with_name(clean_name(new_name, path.name))
     if target == path:

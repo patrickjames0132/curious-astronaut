@@ -69,13 +69,16 @@ export function targetFolder(entries: SkylabEntry[], selected: string | null): s
 }
 
 /**
- * The name a row shows: a note without its `.md`, anything else as it is.
+ * The name a row shows: a note without its `.md`, a notebook without its
+ * `.ipynb`, anything else as it is.
  *
  * @param entry The entry.
  * @returns Its label.
  */
 export function rowName(entry: SkylabEntry): string {
-  return entry.kind === 'note' ? entry.name.replace(/\.md$/i, '') : entry.name
+  if (entry.kind === 'note') return entry.name.replace(/\.md$/i, '')
+  if (entry.kind === 'notebook') return entry.name.replace(/\.ipynb$/i, '')
+  return entry.name
 }
 
 /**

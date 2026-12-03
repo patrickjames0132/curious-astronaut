@@ -288,7 +288,8 @@ it does not wait on a PyPI release.)*
 - **Run backend:** `uv run astronaut serve` (Python 3.14 in `.venv`; the
   console script comes from the editable src-layout install — `cli.py`).
 - **Optional extras (v7.15.0).** `sources` (sentence-transformers + torch),
-  `pdf` (PyMuPDF) and `corpus` (DuckDB) are `[project.optional-dependencies]`,
+  `pdf` (PyMuPDF), `corpus` (DuckDB) and, since v9.19.0, `lab` (jupyter-client
+  + uv, for Skylab's notebooks) are `[project.optional-dependencies]`,
   not core — 83 MB vs 1.0 GB. **Import them only through
   `curious_astronaut.optional.require`, never at module scope**; a test walks the tree and
   fails otherwise. `bin/setup` installs all of them locally.
@@ -320,8 +321,10 @@ worth knowing before you edit either the workflow or `bin/setup.sh`:
   imported lazily in `services/sources/embeddings.py`'s `_get_model` and the
   embedding tests inject a fake module — while a full Linux sync pulls the 37
   `nvidia-*` CUDA packages the lockfile resolves there (1.0 GB → 304 MB). The
-  `pdf` and `corpus` extras **are** installed in CI: their tests build real
-  PDFs and query real Parquet. **Side effect worth preserving: CI fails if
+  `pdf`, `corpus` and `lab` extras **are** installed in CI: their tests build
+  real PDFs, query real Parquet and (with the dev group's `ipykernel`) run real
+  notebook kernels. **Kernel tests need local ports**: run outside a sandbox
+  that blocks them, or they hang waiting for the kernel. **Side effect worth preserving: CI fails if
   anything imports an optional package at module scope**, which is what keeps
   those lazy imports honest. Don't "fix" a CI-only ImportError by installing
   the extra in CI — fix the eager import, via `curious_astronaut.optional.require`.

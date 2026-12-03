@@ -46,7 +46,7 @@ card has), the ↑ back)
 auto-runs on the first paper read, since v8.37.0; **CRITICISMS_TOUR** (the
 Criticisms card: where its critiques come from, the numbered criticisms and
 their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **SKYLAB_TOUR**
-(the tree, the note, where the files are on disk) auto-runs the first time Skylab
+(the tree, notebooks since v9.19.0, the note, where the files are on disk) auto-runs the first time Skylab
 opens, since v9.17.0. `App.tsx`
 picks the list by which of the seven is on screen (Skylab first, since it
 covers the rest) —

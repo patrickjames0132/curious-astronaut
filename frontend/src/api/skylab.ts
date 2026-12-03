@@ -10,13 +10,15 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { readSSE } from './sse'
+
 /** One entry in the workspace tree. */
 export interface SkylabEntry {
   name: string
   /** Relative to the Skylab folder, `/`-separated. */
   path: string
-  /** A folder, a Markdown note (opens in the editor), or any other file (listed only). */
-  kind: 'folder' | 'note' | 'file'
+  /** A folder, a Markdown note, a notebook (`.ipynb`, v9.19.0), or any other file (listed only). */
+  kind: 'folder' | 'note' | 'notebook' | 'file'
   children?: SkylabEntry[]
 }
 
@@ -201,4 +203,179 @@ export function locateSkylabFolder(
   paper?: { id: string; title: string },
 ): Promise<{ path: string }> {
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
+}
+
+// --- Notebooks (v9.19.0): the notebooks' Python, and one kernel per open notebook ---
+
+/** Where the notebooks' own Python stands (`GET /api/skylab/python`). */
+export interface SkylabPython {
+  state: 'missing' | 'building' | 'ready' | 'failed'
+  /** What went wrong, for `failed`. */
+  detail: string
+  packages: string[]
+  /** False on an install without the `lab` extra, which can't build it at all. */
+  lab: boolean
+}
+
+/** A kernel request the server refused, with what the notebook should do about it. */
+export class KernelRequestError extends Error {
+  status: number
+  /** The notebooks' Python isn't built yet (409). */
+  notReady: boolean
+  /** The install lacks the `lab` extra (503). */
+  missingExtra: boolean
+
+  /**
+   * @param message The server's message.
+   * @param status The HTTP status.
+   * @param notReady The Python isn't built.
+   * @param missingExtra The `lab` extra is missing.
+   */
+  constructor(message: string, status: number, notReady: boolean, missingExtra: boolean) {
+    super(message)
+    this.name = 'KernelRequestError'
+    this.status = status
+    this.notReady = notReady
+    this.missingExtra = missingExtra
+  }
+}
+
+/**
+ * Send one kernel request and read its JSON.
+ *
+ * @param url The endpoint.
+ * @param body The JSON body, for a POST; a GET when undefined.
+ * @returns The parsed response.
+ * @throws {KernelRequestError} With the server's message and what it means.
+ */
+async function kernelCall<Result>(url: string, body?: unknown): Promise<Result> {
+  const res = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok)
+    throw new KernelRequestError(
+      data.error || `Request failed (${res.status})`,
+      res.status,
+      Boolean(data.notReady),
+      data.extra === 'lab',
+    )
+  return data as Result
+}
+
+/**
+ * Where the notebooks' Python stands.
+ *
+ * @returns Its state.
+ */
+export function fetchSkylabPython(): Promise<SkylabPython> {
+  return kernelCall('/api/skylab/python')
+}
+
+/**
+ * Start building the notebooks' Python (in the background).
+ *
+ * @returns Its state, normally `building`.
+ */
+export function buildSkylabPython(): Promise<SkylabPython> {
+  return kernelCall('/api/skylab/python', {})
+}
+
+/**
+ * Start a new, empty notebook ("Untitled", numbered if taken).
+ *
+ * @param folder The folder it goes in ("" for the top).
+ * @returns The new notebook.
+ */
+export function createSkylabNotebook(folder: string): Promise<SkylabNote> {
+  return call('/api/skylab/notebooks', { method: 'POST', body: { folder } })
+}
+
+/**
+ * Start a kernel for a notebook, in the notebook's folder.
+ *
+ * @param path The notebook's path.
+ * @returns The kernel's id.
+ */
+export async function startSkylabKernel(path: string): Promise<string> {
+  return (await kernelCall<{ kernel: string }>('/api/skylab/kernels', { path })).kernel
+}
+
+/** One thing a running cell sends back, in order. */
+export type CellEvent =
+  | { type: 'count'; execution_count: number }
+  | { type: 'output'; output: NotebookOutput }
+  | { type: 'clear'; wait: boolean }
+  | { type: 'done' }
+  | { type: 'gone' }
+
+/** A cell's output, in `.ipynb` form. */
+export type NotebookOutput =
+  | { output_type: 'stream'; name: string; text: string | string[] }
+  | {
+      output_type: 'display_data' | 'execute_result'
+      data: Record<string, string | string[] | unknown>
+      metadata?: Record<string, unknown>
+      execution_count?: number | null
+    }
+  | { output_type: 'error'; ename: string; evalue: string; traceback: string[] }
+
+/**
+ * Run a cell and stream its output back as it happens.
+ *
+ * @param kernel The notebook's kernel.
+ * @param code The cell's source.
+ * @param onEvent Called with each event, in order, ending with `done` or `gone`.
+ * @returns Once the cell has finished.
+ */
+export async function runSkylabCell(
+  kernel: string,
+  code: string,
+  onEvent: (event: CellEvent) => void,
+): Promise<void> {
+  const { cell } = await kernelCall<{ cell: string }>(
+    `/api/skylab/kernels/${encodeURIComponent(kernel)}/execute`,
+    { code },
+  )
+  const res = await fetch(
+    `/api/skylab/kernels/${encodeURIComponent(kernel)}/cells/${encodeURIComponent(cell)}`,
+  )
+  await readSSE(res, (event, data) => {
+    if (event !== 'ping') onEvent({ type: event, ...(data as object) } as CellEvent)
+  })
+}
+
+/**
+ * Stop the running cell; the kernel keeps its variables.
+ *
+ * @param kernel The notebook's kernel.
+ * @returns Once it's asked.
+ */
+export function interruptSkylabKernel(kernel: string): Promise<unknown> {
+  return kernelCall(`/api/skylab/kernels/${encodeURIComponent(kernel)}/interrupt`, {})
+}
+
+/**
+ * Restart a kernel: every variable goes.
+ *
+ * @param kernel The notebook's kernel.
+ * @returns Once it answers again.
+ */
+export function restartSkylabKernel(kernel: string): Promise<unknown> {
+  return kernelCall(`/api/skylab/kernels/${encodeURIComponent(kernel)}/restart`, {})
+}
+
+/**
+ * Stop a kernel: its notebook closed. Uses `keepalive`, so it still goes out
+ * when the page itself is closing.
+ *
+ * @param kernel The notebook's kernel.
+ */
+export function shutdownSkylabKernel(kernel: string): void {
+  void fetch(`/api/skylab/kernels/${encodeURIComponent(kernel)}/shutdown`, {
+    method: 'POST',
+    keepalive: true,
+  }).catch(() => {})
 }

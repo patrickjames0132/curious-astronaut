@@ -271,8 +271,8 @@ export default function ToolCards({
                 <span className="tool-card-title">Skylab</span>
               </span>
               <span className="tool-card-blurb">
-                Your notes on this paper, as Markdown files in its own folder on your machine, with
-                the math typeset as you write.
+                Your notes and Python notebooks on this paper, as files in its own folder on your
+                machine, with the math typeset as you write.
               </span>
             </button>
           )}

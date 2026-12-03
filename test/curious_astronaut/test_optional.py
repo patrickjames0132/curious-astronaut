@@ -25,7 +25,13 @@ import pytest
 from curious_astronaut import optional
 
 #: The importable names behind each extra, and the extra that supplies them.
-OPTIONAL_MODULES = {"sentence_transformers": "sources", "fitz": "pdf", "duckdb": "corpus"}
+OPTIONAL_MODULES = {
+    "sentence_transformers": "sources",
+    "fitz": "pdf",
+    "duckdb": "corpus",
+    "jupyter_client": "lab",
+    "uv": "lab",
+}
 
 
 def test_require_returns_the_module_when_it_is_installed():

@@ -26,7 +26,10 @@ api/
   settings.ts  — the settings modal's config read/write     (routes/settings.py)
   skylab.ts    — Skylab's notes on disk: the tree, a note's read and save
                  (a 409 is a SkylabConflict), new/rename/move/trash, and a
-                 paper's folder                            (routes/skylab.py)
+                 paper's folder                            (routes/skylab.py);
+                 and its notebooks (v9.19.0): the notebooks' Python, a
+                 kernel per notebook, a cell's output streamed as SSE
+                                                    (routes/skylab_kernels.py)
   sources.ts   — the local semantic library                (routes/sources.py)
   index.ts     — the barrel
 ```

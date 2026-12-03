@@ -2,7 +2,9 @@
 
 **Skylab** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one global place
 for the reader's notes, as plain Markdown files in a folder on their own disk,
-with a folder per exploration and a subfolder per paper. The backend half is
+with a folder per exploration and a subfolder per paper. **Since v9.19.0
+(stage 2) it holds notebooks too**: Python cells that run, beside Markdown,
+saved as `.ipynb` (`notebook/`, which has its own README). The backend half is
 `services/skylab/` (its README holds the files-layer decisions: containment,
 the ownership markers, conflicts, the Trash).
 
@@ -13,8 +15,12 @@ skylab/
                    actions
   FileTree.tsx   — the rows: fold, open, + note, ⋮ (new folder, rename,
                    delete, to the system Trash)
-  NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, autosave, and
-                   the "changed on disk" banner
+  NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, and the
+                   "changed on disk" banner
+  useAutosave.ts — saving a file a moment after each change, never over an
+                   edit made elsewhere; shared by notes and notebooks
+                   (v9.19.0, lifted out of NoteEditor)
+  notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header
   paths.ts       — pure rules over workspace-relative paths
   skylab.css     — the view, and the rail beaker's glow
