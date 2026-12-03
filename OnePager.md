@@ -2016,16 +2016,22 @@ than deleted so the plan doesn't get re-proposed.
       limited (no torch, no real environment). The shape settled on: **use
       Jupyter's engine and drop its UI.** A Jupyter *kernel* is a process that
       runs code and streams results back over a documented JSON protocol;
-      JupyterLab is only one UI for it. We run the kernel half headless
-      (`jupyter_server` + `ipykernel`) and build **our own notebook in React,
-      with the Curious Astronaut look**, the way VS Code, Deepnote and Hex do.
+      JupyterLab is only one UI for it. We run the kernel half headless and
+      build **our own notebook in React, with the Curious Astronaut look**, the
+      way VS Code, Deepnote and Hex do. **The browser only ever talks to our
+      Flask app** (settled by stage 2's spike, 2026-12-03, replacing the
+      first plan's `jupyter_server` + websocket): Flask drives each kernel
+      through `jupyter_client`, a cell runs on a POST, and its output streams
+      back over SSE, the pattern Nova's answers already use. No second
+      server, port, token, CORS or websocket, and 10 MB / 9 packages against
+      `jupyter_server`'s 30 MB / 58.
 
       **Settled decisions:**
       - **The Lab is global, not per exploration** (Patrick, 2026-11-07,
         revising the first filing's "belongs to the exploration"). Compute
-        and files are separate layers. There is **one** compute instance (one
-        Jupyter server, later one container), which runs every open notebook
-        as its own kernel inside it, and **one environment**, so a package is
+        and files are separate layers. There is **one** compute instance (the
+        app itself, later one container), which runs every open notebook as
+        its own kernel, and **one environment**, so a package is
         installed once for every notebook. One container per exploration
         would multiply startup time, memory, installs and cloud bills, and
         notes cross explorations anyway (a page on Bellman equations serves
@@ -2080,16 +2086,32 @@ than deleted so the plan doesn't get re-proposed.
          to the system Trash. Polished in v9.17.1 (closing a note) and
          v9.18.0 (drag-and-drop to move, with the whole tree searched for a
          moved folder). The full record is in `docs/history.md`.
-      2. **Our notebook plus a local kernel.** Opens with a short spike to
-         prove the browser can talk to a headless `jupyter_server`
-         (websocket, token, CORS) and that the server stops with
-         `astronaut serve`. Then: cells, CodeMirror 6, an execution queue,
-         interrupt and restart, output rendering (text, images, HTML,
-         tracebacks with ANSI colour), and `.ipynb` save. `jupyter_server` +
-         `ipykernel` go in a new **`lab` optional extra**, imported only
-         through `curious_astronaut.optional.require`. Notebooks run in their
-         **own uv-made environment**, never the app's venv, so a `pip install`
-         in a cell can't break the app.
+      2. **Our notebook plus a local kernel.** The spike (2026-12-03,
+         throwaway, in the scratchpad) proved the route: a kernel in its own
+         environment started in 1.06s through `jupyter_client` with the app's
+         own private kernel spec (never the user's global Jupyter config);
+         print, plots (`image/png`), errors, interrupt (1.02s) and restart
+         (0.52s) all worked; a cell printing once a second reached the
+         browser over Flask SSE as it ran; and `kill -9` of the app took the
+         kernel with it (ipykernel watches its parent), so a crash leaves no
+         orphan. Decided with Patrick the same day:
+         - **`jupyter_client` + SSE**, not `jupyter_server` (above).
+           `jupyter-client` and `uv` go in a new **`lab` optional extra**,
+           imported only through `curious_astronaut.optional.require`.
+         - **The notebook environment** is built by the app on first use,
+           with uv, in its data folder, never the app's venv, so a
+           `pip install` in a cell can't break the app: ipykernel, numpy,
+           matplotlib and pandas, about 150 MB (a minute's download the first
+           time, seconds after). **Made with pip in it** (`uv venv --seed`),
+           so `%pip install` works from a cell; a bare uv venv has none.
+         - **One kernel per open notebook**, the Jupyter norm: each keeps its
+           own variables, and stops when the notebook closes.
+         - **v1 scope:** open and save `.ipynb`; code and Markdown cells; run
+           a cell (Shift+Enter) and Run all; interrupt and restart; outputs as
+           text, images, errors with coloured tracebacks, and HTML. HTML
+           outputs render in a **sandboxed frame** that can't reach the app:
+           an `.ipynb` someone sends you can carry a script. ipywidgets and
+           PDF export stay out.
       3. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.
