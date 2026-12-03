@@ -2086,7 +2086,8 @@ than deleted so the plan doesn't get re-proposed.
          to the system Trash. Polished in v9.17.1 (closing a note) and
          v9.18.0 (drag-and-drop to move, with the whole tree searched for a
          moved folder). The full record is in `docs/history.md`.
-      2. **Our notebook plus a local kernel.** The spike (2026-12-03,
+      2. **Our notebook plus a local kernel** (v9.19.0, in Patrick's testing
+         2026-12-03). The spike (2026-12-03,
          throwaway, in the scratchpad) proved the route: a kernel in its own
          environment started in 1.06s through `jupyter_client` with the app's
          own private kernel spec (never the user's global Jupyter config);
@@ -2112,21 +2113,84 @@ than deleted so the plan doesn't get re-proposed.
            outputs render in a **sandboxed frame** that can't reach the app:
            an `.ipynb` someone sends you can carry a script. ipywidgets and
            PDF export stay out.
-      3. **A Pyodide kernel provider**: the no-install path (JupyterLite
+      **Reordered 2026-12-03** (Patrick, while testing stage 2): keep Skylab
+      light and leave heavy-duty work to an IDE, **except where it serves the
+      reader testing a paper's idea**, where something will go wrong on the
+      first try. That moves Nova's notebook work up, ahead of the compute
+      providers, and makes Nova the first debugger.
+
+      3. **IDE intelligence, all borrowed.** Red squiggles as you type: **ruff**
+         (syntax errors and likely bugs) through CodeMirror's lint add-on.
+         Autocomplete and hover docs from **the kernel itself**
+         (`complete_request`, `inspect_request`, as JupyterLab does), so they
+         know the live variables (`df.` lists the real columns). **"Open in
+         VS Code / PyCharm"** on a notebook, with the notebooks' Python path
+         shown, so heavy debugging happens in a real IDE on the same file
+         with the same packages. (Patrick noticed the missing squiggles first.)
+      4. **Nova in Skylab.** Skylab hides the workspace today, Nova included.
+         Dock Nova beside the open notebook (as beside the Reader), aware of
+         the notebook and its paper. Then **"Fix with Nova"** on any error
+         output: the traceback, the cell and the paper go to Nova, which
+         proposes the fix. Small, and it proves Nova can work in a notebook.
+      5. **Nova implements a paper** (the old stage 6, grown). Nova reads the
+         paper (the Reader's text, equations and sections) and writes a
+         notebook into the paper's folder: code, with Markdown cells
+         explaining each step and **citing where it comes from** ("Eq. 3,
+         §2.1"), linking back to the passage in the Reader, so the code stays
+         grounded in the paper. Cells appear in the open notebook as Nova
+         writes them. Nova runs on the backend, so it can use the notebook's
+         own kernel: write a cell, run it, read the output or traceback, fix
+         it, run again. Also in scope: lecture notes and Reader highlights
+         exported as Markdown.
+         - **Three run modes, the reader's choice** (Patrick: "just like you
+           with auto-mode, permission, etc."), set in Settings and switchable
+           per notebook:
+           - **Ask before running**: Nova writes cells; the reader runs them.
+             The safest mode, but Nova can't fix its own errors unattended.
+           - **Run with limits**: Nova runs and fixes on its own, but only in
+             that notebook's kernel, asking first before any `%pip install`,
+             any write outside the paper's folder, or any network download,
+             and stopping after a fixed number of attempts per cell.
+           - **Autonomous**: Nova runs whatever it writes. The help text should
+             say plainly that this runs model-written code with the reader's
+             permissions, and point to the Docker stage as its sandbox.
+         - Open: which mode is the default (Run with limits is the likely
+           pick); the attempt and token budgets (like the researcher's
+           `BUDGETS`); how a mode change shows in the notebook's header.
+      6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.
-      4. **Local Docker**: a Jupyter image with the workspace folder mounted.
-      5. **The reader's own AWS**, which **starts with a research ticket**:
+      7. **Local Docker**: a Jupyter image with the workspace folder mounted.
+         Since stage 5 it has a second purpose: **the real sandbox for
+         Nova's Autonomous mode**, where model-written code can't touch the
+         reader's machine beyond the mounted folder.
+      8. **The reader's own AWS**, which **starts with a research ticket**:
          ECS Fargate vs EC2 (Fargate has no GPUs), signing in via the reader's
          AWS SSO profile and never storing keys, a tunnel such as SSM rather
          than a kernel open to the internet, automatic idle shutdown (a
          forgotten GPU instance is a real bill), and syncing files to and from
          the remote machine (S3 or EFS). Only after the local stages have
          proven the UI.
-      6. **Nova writes notebooks into the workspace**: the brainstorm's
-         original "runnable toy of the paper's key mechanism", plus lecture
-         notes and Reader highlights exported as Markdown. It can come right
-         after stage 2.
+
+      **Ticket: a visual debugger, built only if notebook use calls for it.**
+      Breakpoints in the gutter, step over/into/out, a variables panel and a
+      call stack, like PyCharm's Jupyter debugger. The hard part is borrowed:
+      ipykernel speaks the Debug Adapter Protocol through debugpy (the
+      `debug_request` messages JupyterLab's visual debugger uses), so the work
+      is the UI. Stages 3–5 come first: "Open in VS Code / PyCharm" covers
+      heavy debugging meanwhile, and "Fix with Nova" covers the common case
+      of a first attempt at a paper's idea not working.
+
+      **Weighed and set aside (2026-12-03): swapping our notebook UI for a
+      library.** marimo (Apache-2.0: reactive cells, sliders, `.py` files,
+      WebAssembly) is its own server and React app, so it means the rejected
+      iframe or a new tab, and `.py` rather than `.ipynb`. Datalayer's
+      `jupyter-react` needs `jupyter_server` and JupyterLab's Lumino. nteract
+      is largely unmaintained. Forking one ("deconstructing" it) means
+      maintaining a fork of a fast-moving codebase for good, against ~1,500
+      lines of our own UI over a borrowed engine. If marimo's sliders are
+      wanted later, the way in is **alongside**: list its `.py` notebooks in
+      the tree and open them in marimo, rather than replace ours.
 
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
