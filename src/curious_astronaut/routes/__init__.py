@@ -22,6 +22,7 @@ from .reviews import bp as reviews_bp
 from .search import bp as search_bp
 from .sessions import bp as sessions_bp
 from .settings import bp as settings_bp
+from .skylab import bp as skylab_bp
 from .sources import bp as sources_bp
 
 # Order is cosmetic — every route carries its own full /api/... path, so
@@ -35,6 +36,7 @@ ALL_BLUEPRINTS = [
     sessions_bp,
     sources_bp,
     settings_bp,
+    skylab_bp,
 ]
 
 

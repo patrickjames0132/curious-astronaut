@@ -17,10 +17,13 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  ├─ threads (General + papers)   shell/ThreadList.tsx
 │  ├─ explorations (⋮ → rename / delete)  shell/useSessions.ts
 │  │                       autosaved by  shell/useExplorations.ts
-│  └─ data source · 📚 Library · ⚙ Settings · theme · ? tour
+│  └─ data source · Skylab · 📚 Library · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
+├─ Skylab (the beaker)            skylab/Skylab.tsx — the reader's notes as
+│                                   files on disk, a full-page view over the
+│                                   hidden workspace (v9.17.0)
 ├─ Library modal (📚)              library/Sources.tsx
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
 ├─ guided tour overlay (?)         tour/Tour.tsx (four phases in tour/steps.ts —
@@ -41,7 +44,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │                                 remounts it — see teacher/README.md.
    ├─ card home (paper threads)    tools/ToolCards.tsx — the paper, then a
    │                                 card per tool (Citation Graph, Knowledge
-   │                                 Graph, Reader, Criticisms)
+   │                                 Graph, Reader, Criticisms), and the
+   │                                 Skylab card into this paper's folder
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
    │  │                              objected to, numbered, quoted from its
    │  │                              citers

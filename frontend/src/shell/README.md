@@ -103,6 +103,14 @@ The browser favicon similarly drops its outline when the browser reports a dark
 color scheme (`prefers-color-scheme`), independently of the app setting.
 The theme action glyph fades and turns as the new palette fades in.
 
+**Skylab** (v9.17.0) heads the bottom group, above Library: a beaker in the
+neon purple `--skylab-ink`, glowing (its styles live in `skylab/skylab.css`
+with the rest of Skylab's look). It toggles Skylab, the one global place for
+notes, at the top of its folder, and reads as active while Skylab is on
+screen. It sits with the app-wide items rather than under an exploration
+because Skylab belongs to no one exploration. A paper's card opens it at that
+paper's folder instead (`skylab/README.md`).
+
 The collapsed rail’s Explorations icon opens the same exploration tree in a
 compact modal beside the rail. The expanded sidebar shows the tree directly.
 The modal shares expansion state and row controls with the full sidebar. The native dialog contains keyboard focus, closes with

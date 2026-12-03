@@ -17,7 +17,12 @@
  * back to the server on save, so unknown sections must be preserved).
  */
 export interface AppConfig {
-  storage: { data_dir: string; s2_corpus: string | null; [key: string]: unknown }
+  storage: {
+    data_dir: string
+    s2_corpus: string | null
+    skylab_dir: string | null
+    [key: string]: unknown
+  }
   providers: {
     default_provider: 's2' | 'openalex'
     s2: {

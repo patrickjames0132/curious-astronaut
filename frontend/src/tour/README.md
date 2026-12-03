@@ -45,8 +45,11 @@ put some there), the criticism notes since v8.54.0 (only once a Criticisms
 card has), the ↑ back)
 auto-runs on the first paper read, since v8.37.0; **CRITICISMS_TOUR** (the
 Criticisms card: where its critiques come from, the numbered criticisms and
-their real quotes, its contents, the ↑ back) auto-runs on the first one opened. `App.tsx`
-picks the list by which of the six is on screen —
+their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **SKYLAB_TOUR**
+(the tree, the note, where the files are on disk) auto-runs the first time Skylab
+opens, since v9.17.0. `App.tsx`
+picks the list by which of the seven is on screen (Skylab first, since it
+covers the rest) —
 the same "?" click tours whatever the user is actually looking at. Swapping the `steps` prop mid-run restarts the walk from the new list's
 first stop.
 

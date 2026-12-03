@@ -766,6 +766,27 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **A confirmation before Delete, everywhere at once** — filed
+      2026-12-03 from Skylab's review. Every Delete in the app acts at once
+      today: an exploration's, a thread's and a chat's in the rail (⋮ →
+      🗑 Delete), and Skylab's notes and folders (v9.17.0). Skylab's can be
+      undone, since it goes to the system Trash; the rail's can't, since a
+      deleted exploration is gone from `sessions.db`. That mismatch is
+      backwards.
+      - **Two shapes were tried in Skylab's tree and dropped** (Patrick:
+        both looked awkward): a sentence with Move to Trash / Cancel under the
+        row, which was bulky, and the row itself turned red with Trash / ✕ in
+        place of its ⋮.
+      - **Design it once for the whole app**, rather than per surface:
+        rail rows and Skylab rows share their look and menu already. One
+        option worth weighing is **undo instead of asking**: delete at once,
+        then a brief "Deleted · Undo" toast. It's less in the way than a
+        question and covers the slip it exists for. The rail would need a
+        soft delete (keep the row until the toast expires) to make that
+        possible.
+      - Whatever lands, every 🗑 Delete in the app gets it in the same
+        change, and the help surfaces that mention deleting follow.
+
 - [ ] **Draw the Curious Astronaut full-figure mascot properly** — the
       **helmet mark is done and usable** (favicon, app tile, dock) and nothing
       is blocked on this. What is *not* done is the whole-body character: three
@@ -1971,8 +1992,9 @@ than deleted so the plan doesn't get re-proposed.
       bridge, and v9.0.0 answers a question across several papers at once
       (`docs/history.md`); what's left is any dedicated rendering of the
       link.)*
-- [ ] **Lab — one global notebook and notes space, a folder per
-      exploration** — workshopped with
+- [ ] **Skylab (the Lab) — one global notebook and notes space, a folder
+      per exploration** — named **Skylab** at stage 1 (a beaker in neon
+      purple); stage 1 shipped in v9.17.0, stages 2–6 open. Workshopped with
       Patrick 2026-11-03 → 2026-11-07, filed from `docs/brainstorm.md` (it
       grows the brainstorm's "Lab — can I try it?" card, a Pyodide toy of a
       paper's mechanism, into a place to write code *and* take notes). A big,
@@ -2004,9 +2026,11 @@ than deleted so the plan doesn't get re-proposed.
         subfolder inside its exploration's folder (Patrick's addition), for
         the paper's notes and, later, Nova's toy notebooks for it. The reader
         can also make their own folders anywhere, at the top level included.
-        Folders should appear when something is first written to them, not
-        for every paper ever opened, so the tree doesn't fill with empty
-        folders.
+        A paper's folder appears when its Skylab card is first opened
+        (Patrick, 2026-12-02, loosening "on first write"), never for every
+        paper opened, so the tree doesn't fill with empty folders. A hidden
+        marker finds the folder again after a rename in Finder; renaming an
+        exploration in the app leaves its folder's name alone.
       - **Files are the app's; kernels are only compute.** Plain files
         (`.ipynb` notebooks, `.md` notes) that outlive the app and open in
         Jupyter or VS Code too. This rule keeps the Docker and cloud stages
@@ -2039,11 +2063,11 @@ than deleted so the plan doesn't get re-proposed.
         already renders it (`react-markdown` + KaTeX, `src/notation/`).
 
       **Stages:**
-      1. **The workspace and Markdown notes.** The global Lab in the rail and
-         the paper's Lab card, the file tree with exploration and paper
-         folders, and our own note
-         editor with KaTeX preview, saved to disk through the Flask API. No
-         code yet.
+      1. ✓ **Shipped in v9.17.0**: the workspace and Markdown notes. The
+         rail's beaker and the paper's Skylab card, the file tree with
+         exploration and paper folders, a CodeMirror 6 editor beside the
+         KaTeX preview, autosave with an on-disk conflict check, and delete
+         to the system Trash. The full record is in `docs/history.md`.
       2. **Our notebook plus a local kernel.** Opens with a short spike to
          prove the browser can talk to a headless `jupyter_server`
          (websocket, token, CORS) and that the server stops with
@@ -2071,10 +2095,12 @@ than deleted so the plan doesn't get re-proposed.
          after stage 2.
 
       **Open:**
-      - Its name and icon (Lab, Skylab, Logbook were floated; Patrick wants a
-        glowing neon purple). Decide at the start of stage 1.
-      - What deleting or renaming an exploration does to its folder. Never
-        silently delete the reader's files.
+      - What deleting an exploration does to its folder. Today, nothing: the
+        folder stays. Never silently delete the reader's files.
+      - Moving files and folders by dragging them in the tree (stage 1 only
+        renames in place).
+      - A confirmation before Delete, app-wide: its own ticket under UI &
+        rendering polish.
       - Interactive ipywidgets are genuinely hard, so they stay out at first.
       - PDF export (nbconvert's LaTeX route needs pandoc and a TeX
         distribution, which is gigabytes) is out of v1. Tectonic, a single

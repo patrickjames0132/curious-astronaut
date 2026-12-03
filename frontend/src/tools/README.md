@@ -55,11 +55,22 @@ keeps its internal names (the `'graph'` tool id, `GraphExplorer`,
   in the paper, quoted from the later papers that raised it. Its tool id is
   `'reviews'` (its first name, kept so saved threads carry over); it has no
   assistant.
+- **Skylab** (v9.17.0) is the fifth card and **a doorway, not a tool**. It
+  has no `ThreadTool` and `openTool` never sees it: the card calls
+  `onOpenSkylab`, and `App.tsx` opens the one global Skylab at this paper's
+  folder (exploration → paper, made the first time), leaving the thread on
+  its cards. It only renders when `onOpenSkylab` is given. See
+  `skylab/README.md`.
 
 The cards use their icon's accent (glass blue for citations, gold for
 knowledge, coral `--reader-ink` for the Reader, sage `--criticisms-ink` for
-Criticisms)
+Criticisms, neon purple `--skylab-ink` for Skylab)
 for a brighter border, tinted surface and soft glow on hover or keyboard focus.
+**Every card glows its colour at rest, too** (Patrick, 2026-12-03): Skylab's
+card shipped with a resting neon glow, and the other four got it to match. A
+faint ring and an 18px halo in the card's accent sit on the base `.tool-card`,
+with its icon glowing in the same accent; hover deepens it to a 30px halo. A
+disabled card doesn't glow.
 They lift 4px and grow 2.5%, with a smaller pressed state. The icon and its
 rounded square grow together by another 8% (4% while pressed), using the
 same timing on hover and keyboard focus; the grid leaves room

@@ -1,0 +1,430 @@
+/* Skylab (v9.17.0): the file tree, the note, and the neon purple that marks
+   every way in. `--skylab-ink` is defined per theme in index.css; the glow is
+   the same ink, blurred. */
+
+.skylab {
+  --skylab-glow: color-mix(in srgb, var(--skylab-ink) 55%, transparent);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  animation: fade 0.3s var(--ease-fade, ease) both;
+}
+
+/* --- the header --- */
+.skylab-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.skylab-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--skylab-ink);
+  filter: drop-shadow(0 0 6px var(--skylab-glow));
+}
+.skylab-brand h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.skylab-root {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.skylab-failure {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: #d9705c;
+}
+.skylab-head-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skylab-tool {
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.skylab-tool:hover,
+.skylab-tool:focus-visible {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+}
+.skylab-tool.on {
+  border-color: color-mix(in srgb, var(--skylab-ink) 60%, var(--border));
+  background: color-mix(in srgb, var(--skylab-ink) 12%, transparent);
+  color: var(--skylab-ink);
+}
+.skylab-close {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+.skylab-close:hover,
+.skylab-close:focus-visible {
+  background: var(--hover);
+  color: var(--text-strong);
+}
+
+/* --- the two panes --- */
+.skylab-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.skylab-side {
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+.skylab-side-actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.skylab-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px 16px;
+}
+.skylab-tree-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skylab-tree-empty {
+  margin: 6px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* --- a row --- */
+.skylab-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+.skylab-row:hover {
+  background: var(--hover);
+}
+.skylab-row.selected {
+  background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
+}
+.skylab-row.selected .skylab-row-name {
+  color: var(--text-strong);
+}
+.skylab-row-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.skylab-row-open:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.skylab-caret {
+  width: 14px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.skylab-caret svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  transition: transform var(--motion-pop, 0.15s) ease;
+}
+.skylab-row-glyph {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.skylab-row-folder .skylab-row-glyph {
+  color: var(--skylab-ink);
+}
+.skylab-row-glyph svg {
+  width: 15px;
+  height: 15px;
+}
+.skylab-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skylab-row-add,
+.skylab-row-more {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.skylab-row:hover .skylab-row-add,
+.skylab-row:hover .skylab-row-more,
+.skylab-row-add:focus-visible,
+.skylab-row-more:focus-visible,
+.skylab-row-more[aria-expanded='true'] {
+  opacity: 1;
+}
+.skylab-row-add:hover,
+.skylab-row-more:hover {
+  background: var(--hover);
+  color: var(--skylab-ink);
+}
+.skylab-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.skylab-menu {
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: 0 10px 28px var(--shadow);
+}
+.skylab-menu button {
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.skylab-menu button:hover,
+.skylab-menu button:focus-visible {
+  background: var(--hover);
+}
+.skylab-menu button.danger {
+  color: #d9705c;
+}
+.skylab-rename {
+  flex: 1;
+  margin: 2px 4px 2px 18px;
+  padding: 4px 7px;
+  border: 1px solid var(--skylab-ink);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--skylab-ink) 20%, transparent);
+}
+/* --- the note --- */
+.skylab-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.skylab-note {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.skylab-note-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.skylab-note-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.skylab-note-status {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.skylab-note-status.is-error,
+.skylab-note-status.is-conflict {
+  color: #d9705c;
+}
+.skylab-conflict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 22px;
+  background: color-mix(in srgb, #d9705c 10%, transparent);
+  font-size: 13px;
+  color: var(--text-strong);
+}
+.skylab-conflict button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.skylab-note-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.skylab-note.with-preview .skylab-note-panes {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.skylab-note-edit {
+  min-height: 0;
+  overflow: hidden;
+  font-size: 15px;
+}
+.skylab-note-preview {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 26px 40px;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.skylab-preview-empty {
+  color: var(--muted);
+}
+/* Narrow screens stack the preview under the note rather than squeezing both. */
+@media (max-width: 900px) {
+  .skylab-side {
+    width: 210px;
+  }
+  .skylab-note.with-preview .skylab-note-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .skylab-note-preview {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* --- nothing open --- */
+.skylab-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.skylab-empty .skylab-icon {
+  color: var(--skylab-ink);
+  filter: drop-shadow(0 0 10px var(--skylab-glow));
+}
+.skylab-empty p {
+  margin: 0;
+}
+.skylab-start {
+  padding: 8px 16px;
+  border: 1px solid var(--skylab-ink);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--skylab-ink) 12%, transparent);
+  color: var(--skylab-ink);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--skylab-ink) 30%, transparent);
+  transition: box-shadow var(--motion-pop, 0.15s) ease;
+}
+.skylab-start:hover,
+.skylab-start:focus-visible {
+  box-shadow: 0 0 22px var(--skylab-glow);
+}
+
+/* --- the rail's beaker: purple and glowing, brighter while Skylab is open --- */
+.rail-item.rail-skylab .rail-glyph {
+  color: var(--skylab-ink);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--skylab-ink) 55%, transparent));
+}
+.rail-item.rail-skylab.active .rail-glyph,
+.rail-item.rail-skylab:hover .rail-glyph {
+  filter: drop-shadow(0 0 7px var(--skylab-ink));
+}
+.rail-item.rail-skylab.active .rail-label {
+  color: var(--skylab-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skylab {
+    animation: none;
+  }
+  .skylab-caret svg,
+  .skylab-start {
+    transition: none;
+  }
+}

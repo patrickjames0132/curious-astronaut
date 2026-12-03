@@ -518,3 +518,21 @@ niceties, the SSRF lock, filter parsing/validation and clamps, the
 never-error local search, and the taxonomy providers' shapes. The pasted-id
 short-circuit is service-level behavior, tested in
 `services/test_search.py`.
+
+## `skylab.py` — Skylab's notes on disk (v9.17.0)
+
+| Endpoint | Job |
+| --- | --- |
+| `GET /api/skylab/tree` | the whole workspace, folders first, hidden files left out: `{root, entries, truncated}` |
+| `GET /api/skylab/note?path=` | one Markdown note's text and modification time |
+| `PUT /api/skylab/note` | save a note, `{path, content, version?}`; **409 `{conflict: true, version}`** when it changed on disk since that version. `version` is the file's nanosecond modification time **as a string**: as a JSON number the browser rounded it (19 digits, past 2^53) and every save was a false conflict |
+| `POST /api/skylab/notes` | start an empty note in a folder (`Untitled`, numbered if taken) |
+| `POST /api/skylab/folders` | make a folder (`New folder`, numbered if taken) |
+| `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken |
+| `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
+| `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
+
+Every `path` is relative to the Skylab folder. The route maps
+`services/skylab/workspace`'s refusals onto statuses: outside the root 400,
+gone 404, taken or changed on disk 409. The design is in
+`services/skylab/README.md`.

@@ -14,7 +14,8 @@ for searches and broad questions (start as many as you like with the ＋; each
 is named after its first question), and **Papers**, a thread for each paper
 you open (its ＋ opens a chat with `@` typed, ready to find one). A paper thread opens on its **card home**: the paper (title,
 authors, TL;DR) and a card for each tool that works on it: the **Citation Graph**,
-the **Knowledge Graph**, the **Reader** and **Criticisms**. The Citation Graph builds only when you open its card. Clicking a paper in the sidebar
+the **Knowledge Graph**, the **Reader** and **Criticisms**, each glowing its own colour, then a
+neon-purple **Skylab** card that opens your notes at this paper's folder. The Citation Graph builds only when you open its card. Clicking a paper in the sidebar
 reopens the tool you left it on; clicking it again, once it is open, brings you back to its cards.
 The graph you left is kept in memory.
 
@@ -123,6 +124,19 @@ contexts` builds what it needs), otherwise from its most recent ones, and the
 card says which. Open any citing paper as its own thread, or show it in the
 Citation Graph: often the paper that names a weakness is the one that fixed it.
 From the graph, **Back to Criticisms** returns you to the same place in them.
+
+**Skylab** is where your notes live: the glowing beaker in the sidebar, beside
+Library and Settings. Notes are plain **Markdown files in a folder on your
+machine**, `~/Documents/Skylab` by default (Settings → General changes it), so
+you can open them in Finder or any editor, back them up with your documents,
+and keep them after the app is gone. Each exploration gets a folder, and each
+paper a folder inside it, made the first time you click that paper's Skylab
+card. A folder you rename in Finder is still found. The editor sits beside a
+live preview with math typeset as you write (`$x^2$`, `$$…$$`), and notes save
+on their own a moment after you stop typing. If a note changes in another
+editor while it's open, Skylab asks which version to keep instead of
+overwriting it. Deleting sends a note or folder to your system Trash. Skylab
+is the first stage of the Lab: notebooks that run code come next.
 
 An enlarged figure covers the middle of the app, never the sidebar or a
 docked assistant, so an assistant explaining a figure stays readable beside it.

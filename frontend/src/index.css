@@ -35,6 +35,9 @@
   /* The Criticisms card's accent: sage, a fourth hue beside the blue, gold
      and coral. */
   --criticisms-ink: #8cc79b;
+  /* Skylab's accent (v9.17.0): a neon purple that glows, a fifth hue beside
+     the blue, gold, coral and sage (Patrick). */
+  --skylab-ink: #c77dff;
   /* The wordmark (.rail-brand): the visor rim's glass blue on dark (7.5:1 on
      the rail), a deeper glass on light (below). */
   --brand: #6fb6ce;
@@ -157,6 +160,8 @@
      (Patrick). */
   --passage-lit: var(--reader-ink);
   --criticisms-ink: #2f7543;
+  /* Deep enough to read on white (6.9:1); the glow does the neon. */
+  --skylab-ink: #7b2cbf;
   /* Deeper glass, 7.1:1 on the white rail (the rim blue was ~2.3:1). The
      visor glass itself (#12314a) was tried here in v8.7.0 and reverted. */
   --brand: #1d5f7a;

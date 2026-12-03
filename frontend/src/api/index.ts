@@ -15,6 +15,7 @@
  *   mentions — the composer's `@` paper lookup
  *   sessions — saved workspaces (graph + transcript)
  *   settings — the settings modal's config-file read/write
+ *   skylab   — the reader's workspace of notes on disk (Skylab, v9.17.0)
  *   sse      — the shared text/event-stream reader (internal)
  *
  * Authors:
@@ -31,3 +32,4 @@ export * from './agents'
 export * from './sources'
 export * from './sessions'
 export * from './settings'
+export * from './skylab'

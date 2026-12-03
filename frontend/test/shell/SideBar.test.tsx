@@ -46,6 +46,8 @@ async function setup(open = true) {
         open={open}
         onToggle={() => {}}
         onOpenLibrary={() => {}}
+        onToggleSkylab={() => {}}
+        skylabOpen={false}
         onNewGraph={() => store.dispatch(explorationOpened(newExploration()))}
         sessions={[{ id: record.id, name: record.title } as api.SavedSessionMeta]}
         openSessionId={activeId}

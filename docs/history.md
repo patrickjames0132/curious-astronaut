@@ -4271,6 +4271,58 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab, stage 1: notes as files on disk, a folder per exploration
+      and paper** *(v9.17.0; workshopped with Patrick 2026-11-03 →
+      2026-12-03)* — the first stage of the Lab (the OnePager's Skylab
+      entry holds stages 2–6). One global place for the reader's notes, as
+      plain Markdown files in a folder on their own machine:
+      `~/Documents/Skylab` by default, `storage.skylab_dir` (Settings →
+      General) to move it. Each exploration gets a folder and each paper a
+      subfolder inside it.
+
+      **The shape, settled before any code.** It is global, not per
+      exploration: files and compute are separate layers, and later stages
+      run every notebook in one compute instance. So Skylab sits in the
+      rail's bottom group beside Library and Settings, as **a glowing
+      neon-purple beaker** (`--skylab-ink`), named **Skylab**, Patrick's pick
+      over Lab and Logbook. A **fifth card on the paper's card home** is a
+      doorway, not a tool: it opens the same Skylab at the paper's folder,
+      made the first time it's clicked (`POST /api/skylab/locate`).
+      Skylab is a full-page view over the workspace, which stays mounted
+      and hidden underneath (`.shell-body[hidden]`), so closing it lands
+      where the reader was.
+
+      **Files the reader owns.** `services/skylab/workspace.py` keeps every
+      browser-named path inside the root: no `..`, absolute paths, hidden
+      files, or symlinks out. A hidden `.skylab.json` marker, not the
+      folder's name, ties a folder to its exploration or paper, so a rename
+      in Finder doesn't lose it, and renaming an exploration in the app
+      leaves its folder's name alone (Patrick). Saves are atomic. Delete
+      goes to the **system Trash** via the new core dependency `send2trash`.
+
+      **The editor.** CodeMirror 6, chosen over a textarea because stage 2's
+      code cells need it, beside the chat's own Markdown + KaTeX preview.
+      Notes autosave 700ms after typing stops. **A save never clobbers an
+      edit made elsewhere**: it names the version it read, and if the file
+      changed on disk a banner offers Keep this version or Load the one on
+      disk. The first browser test raised that banner on every keystroke:
+      the version, a 19-digit nanosecond time, crossed the wire as a JSON
+      number and the browser rounded it past 2^53. It is now a string
+      (`docs/bugs.md`).
+
+      **At review** (Patrick): a Trash confirmation was tried twice, as a
+      sentence with two buttons and then as the row itself, and dropped as
+      awkward. The menu says **🗑 Delete** and acts at once, like the rail's
+      own Delete, and a confirmation for every Delete in the app is filed
+      under UI & rendering polish. Skylab's resting glow went to **every
+      card on the card home**, each in its own accent, with the working
+      ring kept over it.
+
+      **Verified by** `test/curious_astronaut/services/skylab/` and
+      `routes/test_skylab.py` (a real temporary root; the Trash stubbed),
+      and `frontend/test/skylab/` (real CodeMirror in jsdom, with realistic
+      19-digit versions), plus the card home's and the rail's tests.
+
 - [x] **Opening an exploration leaves it in place; a question slides it to
       the top** *(v9.8.0; Patrick, 2026-10-31)* — clicking an exploration in
       the rail pulled it to the top of the list. The list sorts by

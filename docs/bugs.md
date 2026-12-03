@@ -22,6 +22,27 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### Every Skylab save was "Changed on disk" (v9.17.0, before release)
+
+- **Symptom.** The first browser test of Skylab: every edit to a note
+  raised the "This note changed on disk since you opened it" banner, and
+  nothing saved, though nothing else had touched the file.
+- **Root cause.** The conflict check sent the file's `st_mtime_ns` to the
+  browser as a JSON number and back with each save. A nanosecond time is 19
+  digits (`1796266771493388715`), past 2^53, the largest integer a JavaScript
+  number holds exactly, so `JSON.parse` rounded it (`…388800`). Every save
+  named a time the file never had, and the server, correctly, refused it.
+  The tests used made-up times like `100`, which survive the round trip.
+- **Fix.** The time crosses the wire as a string, `version`
+  (`routes/skylab.py`, `api/skylab.ts`, `skylab/NoteEditor.tsx`); the
+  route refuses a numeric version with a 400 rather than guess.
+- **Lesson / guard.** Never put an integer that can pass 2^53 (nanosecond
+  times, 64-bit ids) in JSON as a number for the browser. Test with
+  realistic magnitudes, not toy ones: `test_skylab.py` asserts the version
+  is a string, round-trips exactly and exceeds 2^53, and
+  `NoteEditor.test.tsx` uses real 19-digit versions and checks each is sent
+  back digit for digit.
+
 ### A click on a just-loaded paper could be undone (v9.16.1)
 
 *Found 2026-12-01: two Reader tests failed now and then, on CI's Ubuntu

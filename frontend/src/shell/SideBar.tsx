@@ -15,7 +15,7 @@
  *     a ⋮ menu for rename/delete. This is the band that made the rail worth
  *     building: saved graphs used to hide behind a drawer button, and a
  *     thing you accumulate should be visible;
- *   • **bottom** — Library, Settings, theme, tour.
+ *   • **bottom** — Skylab, Library, Settings, theme, tour.
  *
  * Collapsed it becomes an icon rail. Every entry keeps the glyph it already
  * had in the header (📚 🗂 ⚙ ☀/☾ ?), so folding the rail hides words rather
@@ -30,6 +30,7 @@ import ThreadList from './ThreadList'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
+import SkylabIcon from '../skylab/SkylabIcon'
 import type { Provider, SavedSessionMeta } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
@@ -46,6 +47,10 @@ export interface SideBarProps {
   onToggle: () => void
   /** Open the Library modal. */
   onOpenLibrary: () => void
+  /** Open Skylab (v9.17.0) at the top of its folder, or close it again. */
+  onToggleSkylab: () => void
+  /** Skylab is on screen, so its beaker shows as the active item. */
+  skylabOpen: boolean
   /** Clear the workspace and start a fresh exploration. */
   onNewGraph: () => void
   /** The saved explorations, newest-updated first. */
@@ -235,6 +240,8 @@ export default function SideBar({
   open,
   onToggle,
   onOpenLibrary,
+  onToggleSkylab,
+  skylabOpen,
   onNewGraph,
   sessions,
   openSessionId,
@@ -435,6 +442,25 @@ export default function SideBar({
           disabled={loadingGraph}
           labelled={open}
         />
+        {/* Skylab (v9.17.0): the one global place for notes, beside the
+            other app-wide things rather than under any one exploration. */}
+        <button
+          type="button"
+          className={`rail-item rail-skylab${skylabOpen ? ' active' : ''}`}
+          data-tour="skylab-btn"
+          onClick={onToggleSkylab}
+          aria-pressed={skylabOpen}
+          title={
+            skylabOpen
+              ? 'Close Skylab, back to where you were'
+              : 'Skylab — your notes, as Markdown files in a folder on this machine'
+          }
+        >
+          <span className="rail-glyph" aria-hidden="true">
+            <SkylabIcon size={16} />
+          </span>
+          {open && <span className="rail-label">Skylab</span>}
+        </button>
         <button
           type="button"
           className="rail-item"
