@@ -136,6 +136,15 @@ test/
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out
+    notebook/
+      model.test.ts           — .ipynb read and written as Jupyter would,
+                                ids, line lists, joined streams; ANSI
+      Outputs.test.tsx        — the MIME choice, images, coloured errors,
+                                HTML in a frame where scripts can't run
+      NotebookEditor.test.tsx — real CodeMirror, API stubbed: the kernel's
+                                life, streamed runs, Run all stopping at an
+                                error, Interrupt, a vanished kernel, setting
+                                up Python, a missing lab extra, autosave
   tools/
     ToolCards.test.tsx        — the card home's paper header, its four
                                 tool cards and the Skylab doorway, and the

@@ -22,8 +22,10 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
 ├─ Skylab (the beaker)            skylab/Skylab.tsx — the reader's notes as
-│                                   files on disk, a full-page view over the
-│                                   hidden workspace (v9.17.0)
+│  │                                files on disk, a full-page view over the
+│  │                                hidden workspace (v9.17.0)
+│  └─ notebook                     skylab/notebook/NotebookEditor.tsx — Python
+│                                   cells run by a kernel of its own (v9.19.0)
 ├─ Library modal (📚)              library/Sources.tsx
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
 ├─ guided tour overlay (?)         tour/Tour.tsx (four phases in tour/steps.ts —

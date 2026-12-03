@@ -1,0 +1,324 @@
+/* Skylab's notebook (v9.19.0): cells as cards in a column, the selected one
+   lit in Skylab's purple, a running one with its ring. */
+
+.nb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nb-bar {
+  flex-wrap: wrap;
+}
+.nb-kernel {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.nb-kernel.is-idle {
+  border-color: color-mix(in srgb, var(--skylab-ink) 50%, var(--border));
+  color: var(--skylab-ink);
+}
+.nb-kernel.is-busy,
+.nb-kernel.is-starting,
+.nb-kernel.is-building,
+.nb-kernel.is-checking {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--skylab-ink) 35%, transparent);
+}
+.nb-kernel.is-failed,
+.nb-kernel.is-setup-failed,
+.nb-kernel.is-no-lab {
+  border-color: #c0523f;
+  color: #d9705c;
+}
+.nb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nb-actions button,
+.nb-add button,
+.nb-banner button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.nb-actions button:hover:not(:disabled),
+.nb-actions button:focus-visible,
+.nb-add button:hover,
+.nb-banner button:hover {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+}
+.nb-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.nb-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 22px;
+  background: color-mix(in srgb, var(--skylab-ink) 9%, transparent);
+  font-size: 13px;
+  color: var(--text-strong);
+}
+.nb-banner.is-problem {
+  background: color-mix(in srgb, #d9705c 10%, transparent);
+}
+.nb-banner code {
+  font-size: 12px;
+}
+
+/* --- the cells --- */
+.nb-cells {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 60px;
+}
+.nb-empty {
+  color: var(--muted);
+  text-align: center;
+}
+.nb-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  transition:
+    border-color var(--motion-pop, 0.15s) ease,
+    box-shadow var(--motion-pop, 0.15s) ease;
+}
+.nb-cell.selected {
+  border-color: color-mix(in srgb, var(--skylab-ink) 60%, var(--border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--skylab-ink) 25%, transparent),
+    0 0 16px color-mix(in srgb, var(--skylab-ink) 16%, transparent);
+}
+.nb-cell.running {
+  border-color: var(--skylab-ink);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--skylab-ink) 35%, transparent);
+}
+.nb-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+.nb-run {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.nb-run:hover,
+.nb-run:focus-visible {
+  background: color-mix(in srgb, var(--skylab-ink) 16%, transparent);
+  color: var(--skylab-ink);
+}
+.nb-count {
+  color: var(--muted);
+  font: 11px/1 var(--mono, ui-monospace, monospace);
+}
+.nb-cell.running .nb-count {
+  color: var(--skylab-ink);
+}
+.nb-body {
+  min-width: 0;
+  padding-right: 8px;
+}
+.nb-editor-code {
+  margin: 6px 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  font: 13.5px/1.55 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.nb-editor-markdown,
+.nb-editor-raw {
+  margin: 6px 0;
+  font-size: 14.5px;
+}
+.nb-rendered {
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  cursor: text;
+}
+.nb-cell-markdown {
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+.nb-empty-markdown {
+  margin: 0;
+  color: var(--muted);
+}
+/* The cell's own tools: on hover or when selected, top-right. */
+.nb-cell-tools {
+  position: absolute;
+  top: -12px;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-pop, 0.15s) ease;
+}
+.nb-cell:hover .nb-cell-tools,
+.nb-cell.selected .nb-cell-tools,
+.nb-cell-tools:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.nb-cell-tools button,
+.nb-cell-tools select {
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nb-cell-tools button:hover,
+.nb-cell-tools select:hover {
+  background: var(--hover);
+  color: var(--text-strong);
+}
+.nb-cell-tools button.danger:hover {
+  color: #d9705c;
+}
+.nb-add {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* --- outputs --- */
+.nb-outputs {
+  padding: 2px 0 8px;
+}
+.nb-text {
+  margin: 4px 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 13px/1.5 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text);
+}
+.nb-stderr {
+  color: #d9705c;
+}
+.nb-error {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, #d9705c 8%, transparent);
+}
+.nb-display {
+  margin: 4px 12px;
+}
+.nb-image {
+  max-width: 100%;
+  border-radius: 4px;
+  background: #fff;
+}
+.nb-html {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+}
+.nb-markdown {
+  font-size: 14.5px;
+}
+/* ANSI colours (tracebacks), readable on both themes. */
+.ansi-bold {
+  font-weight: 700;
+}
+.ansi-red,
+.ansi-bright-red {
+  color: #e5675c;
+}
+.ansi-green,
+.ansi-bright-green {
+  color: #6cbf7a;
+}
+.ansi-yellow,
+.ansi-bright-yellow {
+  color: #d9a441;
+}
+.ansi-blue,
+.ansi-bright-blue {
+  color: #6aa5e8;
+}
+.ansi-magenta,
+.ansi-bright-magenta {
+  color: var(--skylab-ink);
+}
+.ansi-cyan,
+.ansi-bright-cyan {
+  color: #4fb8c4;
+}
+.ansi-black,
+.ansi-bright-black {
+  color: var(--muted);
+}
+.ansi-white,
+.ansi-bright-white {
+  color: var(--text-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-cell,
+  .nb-cell-tools {
+    transition: none;
+  }
+}
+
+/* The cell tools' line icons (v9.19.0 review: icons, not emoji). */
+.nb-cell-tools button {
+  display: inline-grid;
+  place-items: center;
+}
+.nb-cell-tools button svg {
+  width: 14px;
+  height: 14px;
+}
+/* The type picker fits the option it shows (see Cell.tsx). */
+.nb-type {
+  field-sizing: content;
+}
+.nb-actions .nb-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nb-actions .nb-with-icon svg {
+  width: 13px;
+  height: 13px;
+}

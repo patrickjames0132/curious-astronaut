@@ -1,0 +1,611 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * A notebook (v9.19.0, Skylab stage 2): code and Markdown cells, run by a
+ * kernel of its own, saved as `.ipynb` beside the reader's notes.
+ *
+ * **Its kernel.** Opening a notebook starts a kernel for it (one per open
+ * notebook), in the notebook's folder; closing it stops the kernel, and so
+ * does closing the page (`keepalive`). Before the first kernel ever, the
+ * notebooks' own Python has to exist: if it doesn't, opening a notebook
+ * builds it, saying so (a minute the first time, seconds after), since the
+ * reader opening a notebook is the intent. An install without the `lab`
+ * extra says what to install instead.
+ *
+ * **Running.** Cells run one at a time through a queue: Shift+Enter (run and
+ * move on, adding a cell at the end), Cmd/Ctrl+Enter (run in place), ▶ on a
+ * cell, or Run all. A cell's outputs clear when it starts and fill in as they
+ * stream. **An error stops the queue**, and Interrupt empties it, as in
+ * Jupyter. A kernel found gone (the app restarted) is replaced once, and the
+ * notebook says its variables went with it.
+ *
+ * **Saving** is the note editor's: {@link useAutosave}, never over an edit
+ * made elsewhere; outputs are saved too, so a notebook reopens as it was left.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import {
+  KernelRequestError,
+  SkylabRequestError,
+  buildSkylabPython,
+  fetchSkylabPython,
+  interruptSkylabKernel,
+  readSkylabNote,
+  restartSkylabKernel,
+  runSkylabCell,
+  shutdownSkylabKernel,
+  startSkylabKernel,
+  type CellEvent,
+} from '../../api'
+import type { NoteEditorHandle } from '../NoteEditor'
+import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import Cell from './Cell'
+import {
+  appendOutput,
+  newCell,
+  parseNotebook,
+  serializeNotebook,
+  type CellType,
+  type Notebook,
+  type NotebookCell,
+} from './model'
+import './notebook.css'
+
+/** How often to ask whether the notebooks' Python has finished building, in ms. */
+export const SETUP_POLL_MS = 1500
+
+/** Where the notebook's kernel stands, for the header's chip. */
+export type KernelState =
+  | 'checking'
+  | 'building'
+  | 'setup-failed'
+  | 'no-lab'
+  | 'starting'
+  | 'idle'
+  | 'busy'
+  | 'failed'
+
+/** The chip's words for each kernel state. */
+const KERNEL_TEXT: Record<KernelState, string> = {
+  checking: 'Checking Python…',
+  building: 'Setting up Python…',
+  'setup-failed': 'Python setup failed',
+  'no-lab': 'Code can’t run here',
+  starting: 'Starting…',
+  idle: 'Ready',
+  busy: 'Running…',
+  failed: 'Kernel stopped',
+}
+
+/** Props for {@link NotebookEditor}. */
+interface NotebookEditorProps {
+  /** The notebook's workspace-relative path. */
+  path: string
+  /** The notebook is gone from disk. */
+  onMissing: () => void
+  /** Filled with {@link NoteEditorHandle}, as the note editor's is. */
+  controls?: Ref<NoteEditorHandle>
+}
+
+/**
+ * Edit and run one notebook.
+ *
+ * @param props Component props (see {@link NotebookEditorProps}).
+ * @returns The notebook.
+ */
+export default function NotebookEditor({ path, onMissing, controls }: NotebookEditorProps) {
+  const autosave = useAutosave(path)
+  const { state, message, loaded, failed, changed, flush, discard, keepMine, reload } = autosave
+  const [notebook, setNotebook] = useState<Notebook | null>(null)
+  // Bumped when the notebook is replaced wholesale, so every cell's editor is rebuilt.
+  const [epoch, setEpoch] = useState(0)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Set<string>>(() => new Set())
+  const [kernelState, setKernelState] = useState<KernelState>('checking')
+  const [notice, setNotice] = useState('')
+  const [running, setRunning] = useState<string | null>(null)
+  const [queued, setQueued] = useState<string[]>([])
+
+  const kernel = useRef<string | null>(null)
+  const latest = useRef<Notebook | null>(null)
+  latest.current = notebook
+  const queue = useRef<string[]>([])
+  const draining = useRef(false)
+  const closed = useRef(false)
+  const skipSave = useRef(true)
+  const missingRef = useRef(onMissing)
+  missingRef.current = onMissing
+
+  useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
+
+  // Every change to the notebook saves (the load and a reload aside).
+  useEffect(() => {
+    if (!notebook) return
+    if (skipSave.current) {
+      skipSave.current = false
+      return
+    }
+    changed(serializeNotebook(notebook))
+  }, [notebook, changed])
+
+  /**
+   * Change the notebook's cells.
+   *
+   * @param change Turns the cells into the new cells.
+   */
+  const updateCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[]) => {
+    setNotebook((prev) => (prev ? { ...prev, cells: change(prev.cells) } : prev))
+  }, [])
+
+  /**
+   * Change one cell.
+   *
+   * @param cellId The cell.
+   * @param change Turns it into the new cell.
+   */
+  const updateCell = useCallback(
+    (cellId: string, change: (cell: NotebookCell) => NotebookCell) =>
+      updateCells((cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell))),
+    [updateCells],
+  )
+
+  // Load the notebook.
+  useEffect(() => {
+    let cancelled = false
+    void readSkylabNote(path)
+      .then((note) => {
+        if (cancelled) return
+        try {
+          const parsed = parseNotebook(note.content)
+          loaded(note.content, note.version)
+          skipSave.current = true
+          setNotebook(parsed)
+          setSelected(parsed.cells[0]?.id ?? null)
+        } catch (error) {
+          failed(error instanceof Error ? error.message : String(error))
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        if (error instanceof SkylabRequestError && error.status === 404) missingRef.current()
+        failed(error instanceof Error ? error.message : String(error))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path, loaded, failed])
+
+  /**
+   * Make sure the notebook has a running kernel, building the notebooks'
+   * Python first if it doesn't exist yet.
+   *
+   * @returns The kernel's id, or null when one can't run.
+   */
+  const ensureKernel = useCallback(async (): Promise<string | null> => {
+    if (kernel.current) return kernel.current
+    setKernelState('checking')
+    try {
+      let python = await fetchSkylabPython()
+      if (!python.lab) {
+        setKernelState('no-lab')
+        return null
+      }
+      if (python.state === 'missing') python = await buildSkylabPython()
+      while (python.state === 'building') {
+        setKernelState('building')
+        await new Promise((resolve) => window.setTimeout(resolve, SETUP_POLL_MS))
+        if (closed.current) return null
+        python = await fetchSkylabPython()
+      }
+      if (python.state !== 'ready') {
+        setNotice(python.detail)
+        setKernelState('setup-failed')
+        return null
+      }
+      setKernelState('starting')
+      const started = await startSkylabKernel(path)
+      if (closed.current) {
+        shutdownSkylabKernel(started)
+        return null
+      }
+      kernel.current = started
+      setKernelState('idle')
+      return started
+    } catch (error) {
+      if (error instanceof KernelRequestError && error.missingExtra) setKernelState('no-lab')
+      else {
+        setNotice(error instanceof Error ? error.message : String(error))
+        setKernelState('failed')
+      }
+      return null
+    }
+  }, [path])
+
+  // A kernel for as long as the notebook is open; closing the page stops it too.
+  useEffect(() => {
+    closed.current = false
+    void ensureKernel()
+    const onLeave = () => {
+      if (kernel.current) shutdownSkylabKernel(kernel.current)
+    }
+    window.addEventListener('pagehide', onLeave)
+    return () => {
+      closed.current = true
+      window.removeEventListener('pagehide', onLeave)
+      onLeave()
+      kernel.current = null
+    }
+  }, [ensureKernel])
+
+  /**
+   * Run one cell to completion, its outputs filling in as they stream.
+   *
+   * @param cellId The cell.
+   * @param kernelId Its kernel.
+   * @returns Whether it ran without an error (an error stops the queue).
+   */
+  const runOne = async (cellId: string, kernelId: string): Promise<boolean> => {
+    const cell = latest.current?.cells.find((each) => each.id === cellId)
+    if (!cell || cell.type !== 'code') return true
+    let clearOnNext = false
+    let clean = true
+    updateCell(cellId, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+    await runSkylabCell(kernelId, cell.source, (event: CellEvent) => {
+      if (event.type === 'count') {
+        updateCell(cellId, (prev) => ({ ...prev, executionCount: event.execution_count }))
+      } else if (event.type === 'output') {
+        if (event.output.output_type === 'error') clean = false
+        const wipe = clearOnNext
+        clearOnNext = false
+        updateCell(cellId, (prev) => ({
+          ...prev,
+          outputs: appendOutput(wipe ? [] : prev.outputs, event.output),
+        }))
+      } else if (event.type === 'clear') {
+        if (event.wait) clearOnNext = true
+        else updateCell(cellId, (prev) => ({ ...prev, outputs: [] }))
+      } else if (event.type === 'gone') {
+        clean = false
+      }
+    })
+    return clean
+  }
+
+  /** Run the queue, one cell at a time, until it is empty or a cell fails. */
+  const drain = async () => {
+    if (draining.current) return
+    draining.current = true
+    try {
+      while (queue.current.length > 0 && !closed.current) {
+        const kernelId = await ensureKernel()
+        if (!kernelId) break
+        const cellId = queue.current.shift()
+        if (cellId === undefined) break
+        setQueued([...queue.current])
+        setRunning(cellId)
+        setKernelState('busy')
+        let ok: boolean
+        try {
+          ok = await runOne(cellId, kernelId)
+        } catch (error) {
+          // The kernel was gone (the app restarted): start another, run it again once.
+          if (error instanceof KernelRequestError && error.status === 404) {
+            kernel.current = null
+            setNotice(
+              'The kernel had stopped, so a new one started: variables from before are gone.',
+            )
+            const fresh = await ensureKernel()
+            ok = fresh ? await runOne(cellId, fresh) : false
+          } else {
+            setNotice(error instanceof Error ? error.message : String(error))
+            ok = false
+          }
+        }
+        if (!ok) queue.current = []
+      }
+    } finally {
+      draining.current = false
+      setRunning(null)
+      setQueued([])
+      if (kernel.current) setKernelState('idle')
+    }
+  }
+
+  /**
+   * Put cells on the run queue and start it.
+   *
+   * @param cellIds The cells, in order.
+   */
+  const run = (cellIds: string[]) => {
+    const code = cellIds.filter((cellId) =>
+      latest.current?.cells.some((cell) => cell.id === cellId && cell.type === 'code'),
+    )
+    queue.current.push(...code)
+    setQueued([...queue.current])
+    void drain()
+  }
+
+  /**
+   * A cell's Run: Markdown renders, code queues; Shift+Enter then moves on,
+   * adding a fresh code cell after the last.
+   *
+   * @param cellId The cell.
+   * @param advance Move the selection to the next cell.
+   */
+  const runCell = (cellId: string, advance: boolean) => {
+    const cells = latest.current?.cells ?? []
+    const index = cells.findIndex((cell) => cell.id === cellId)
+    if (cells[index]?.type === 'markdown') {
+      setEditing((prev) => {
+        const next = new Set(prev)
+        next.delete(cellId)
+        return next
+      })
+    } else run([cellId])
+    if (!advance) return
+    const next = cells[index + 1]
+    if (next) setSelected(next.id)
+    else {
+      const made = newCell('code')
+      updateCells((prev) => [...prev, made])
+      setSelected(made.id)
+    }
+  }
+
+  /**
+   * Add a cell after the selected one, or at the end.
+   *
+   * @param type Code or Markdown.
+   * @param atEnd Add it after the last cell whatever is selected.
+   */
+  const addCell = (type: CellType, atEnd = false) => {
+    const made = newCell(type)
+    updateCells((cells) => {
+      const at = atEnd ? -1 : cells.findIndex((cell) => cell.id === selected)
+      return at < 0 ? [...cells, made] : [...cells.slice(0, at + 1), made, ...cells.slice(at + 1)]
+    })
+    setSelected(made.id)
+    if (type === 'markdown') setEditing((prev) => new Set(prev).add(made.id))
+  }
+
+  /** Stop the running cell and empty the queue; the kernel keeps its variables. */
+  const interrupt = () => {
+    queue.current = []
+    setQueued([])
+    if (kernel.current) void interruptSkylabKernel(kernel.current).catch(() => {})
+  }
+
+  /** Restart the kernel: every variable goes, the cells and outputs stay. */
+  const restart = async () => {
+    queue.current = []
+    setQueued([])
+    if (!kernel.current) {
+      void ensureKernel()
+      return
+    }
+    setKernelState('starting')
+    try {
+      await restartSkylabKernel(kernel.current)
+      setNotice('')
+      setKernelState('idle')
+    } catch {
+      kernel.current = null
+      void ensureKernel()
+    }
+  }
+
+  /** Throw this version away and load the one on disk. */
+  const loadTheirs = async () => {
+    const content = await reload()
+    if (content === null) return
+    try {
+      skipSave.current = true
+      setNotebook(parseNotebook(content))
+      setEpoch((prev) => prev + 1)
+    } catch (error) {
+      failed(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
+  const cells = notebook?.cells ?? []
+
+  return (
+    <div className="nb">
+      <div className="skylab-note-bar nb-bar">
+        <span className="skylab-note-path" title={path}>
+          {path.replace(/\.ipynb$/i, '')}
+        </span>
+        <span
+          className={`nb-kernel is-${kernelState}`}
+          role="status"
+          title="This notebook’s kernel"
+        >
+          {KERNEL_TEXT[kernelState]}
+        </span>
+        <span className="nb-actions">
+          <button
+            type="button"
+            onClick={() => run(cells.map((cell) => cell.id))}
+            disabled={!canRun || cells.length === 0}
+            title="Run every code cell, top to bottom; an error stops the run"
+          >
+            ▶ Run all
+          </button>
+          <button
+            type="button"
+            onClick={interrupt}
+            disabled={!running}
+            title="Stop the running cell; the kernel keeps its variables"
+          >
+            ■ Interrupt
+          </button>
+          <button
+            type="button"
+            onClick={() => void restart()}
+            disabled={!canRun}
+            title="Restart the kernel: every variable goes, the cells and outputs stay"
+          >
+            ↻ Restart
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              updateCells((all) =>
+                all.map((cell) =>
+                  cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
+                ),
+              )
+            }
+            disabled={
+              !cells.some((cell) => cell.outputs.length > 0 || cell.executionCount !== null)
+            }
+            title="Clear every cell’s output and run count; the kernel keeps its variables"
+            className="nb-with-icon"
+          >
+            🧹 Clear outputs
+          </button>
+          <button
+            type="button"
+            onClick={() => addCell('code')}
+            title="Add a code cell below the selected one"
+          >
+            + Code
+          </button>
+          <button
+            type="button"
+            onClick={() => addCell('markdown')}
+            title="Add a Markdown cell below the selected one"
+          >
+            + Markdown
+          </button>
+        </span>
+        <span
+          className={`skylab-note-status is-${state}`}
+          role="status"
+          title={state === 'error' ? message : undefined}
+        >
+          {STATUS_TEXT[state]}
+        </span>
+      </div>
+      {state === 'conflict' && (
+        <div className="skylab-conflict" role="alert">
+          <span>This notebook changed on disk since you opened it.</span>
+          <button type="button" onClick={keepMine}>
+            Keep this version
+          </button>
+          <button type="button" onClick={() => void loadTheirs()}>
+            Load the one on disk
+          </button>
+        </div>
+      )}
+      {kernelState === 'building' && (
+        <p className="nb-banner" role="status">
+          Setting up Python for notebooks: numpy, matplotlib and pandas, in a folder of their own.
+          The first time takes about a minute; it only happens once.
+        </p>
+      )}
+      {kernelState === 'no-lab' && (
+        <p className="nb-banner is-problem" role="alert">
+          Running code needs the <code>lab</code> extra:{' '}
+          <code>pip install 'curious-astronaut[lab]'</code>, then restart the app. You can still
+          write and save cells.
+        </p>
+      )}
+      {(kernelState === 'setup-failed' || kernelState === 'failed') && (
+        <div className="nb-banner is-problem" role="alert">
+          <span>
+            {kernelState === 'setup-failed'
+              ? 'Setting up Python for notebooks failed.'
+              : 'The kernel didn’t start.'}{' '}
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice('')
+              void (kernelState === 'setup-failed'
+                ? buildSkylabPython().then(() => ensureKernel())
+                : ensureKernel())
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {notice && kernelState !== 'setup-failed' && kernelState !== 'failed' && (
+        <p className="nb-banner" role="status">
+          {notice}
+        </p>
+      )}
+      <div className="nb-cells" key={epoch}>
+        {notebook && cells.length === 0 && (
+          <div className="nb-empty">
+            <p>An empty notebook. Add a cell to start.</p>
+          </div>
+        )}
+        {cells.map((cell, index) => (
+          <Cell
+            key={cell.id}
+            cell={cell}
+            index={index + 1}
+            selected={selected === cell.id}
+            running={running === cell.id}
+            queued={queued.includes(cell.id)}
+            editing={editing.has(cell.id)}
+            onSelect={() => setSelected(cell.id)}
+            onEdit={(on) =>
+              setEditing((prev) => {
+                const next = new Set(prev)
+                if (on) next.add(cell.id)
+                else next.delete(cell.id)
+                return next
+              })
+            }
+            onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
+            onRun={(advance) => runCell(cell.id, advance)}
+            onMove={(step) =>
+              updateCells((all) => {
+                const at = all.findIndex((each) => each.id === cell.id)
+                const to = at + step
+                if (to < 0 || to >= all.length) return all
+                const next = [...all]
+                ;[next[at], next[to]] = [next[to], next[at]]
+                return next
+              })
+            }
+            onDelete={() => {
+              const neighbour = cells[index + 1] ?? cells[index - 1]
+              updateCells((all) => all.filter((each) => each.id !== cell.id))
+              setSelected(neighbour?.id ?? null)
+            }}
+            onClear={() =>
+              updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+            }
+            onType={(type) =>
+              updateCell(cell.id, (prev) => ({
+                ...prev,
+                type,
+                ...(type !== 'code' && { outputs: [], executionCount: null }),
+              }))
+            }
+          />
+        ))}
+        {notebook && (
+          <div className="nb-add">
+            <button type="button" onClick={() => addCell('code', true)}>
+              + Code
+            </button>
+            <button type="button" onClick={() => addCell('markdown', true)}>
+              + Markdown
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

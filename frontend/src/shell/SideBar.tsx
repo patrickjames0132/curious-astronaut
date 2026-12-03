@@ -453,7 +453,7 @@ export default function SideBar({
           title={
             skylabOpen
               ? 'Close Skylab, back to where you were'
-              : 'Skylab — your notes, as Markdown files in a folder on this machine'
+              : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
           }
         >
           <span className="rail-glyph" aria-hidden="true">

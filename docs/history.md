@@ -4271,6 +4271,70 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab, stage 2: notebooks that run Python** *(v9.19.0; workshopped
+      and tested with Patrick 2026-12-03)* — code and Markdown cells in an
+      `.ipynb` beside the reader's notes, run by a real Jupyter kernel, in our
+      own UI. **+ Notebook** in the tree, a folder's page and its ⋮.
+
+      **The route, settled by a spike.** The filed plan was a headless
+      `jupyter_server` the browser talks to over a websocket. The spike
+      proved a simpler route instead: **the app drives each kernel through
+      `jupyter_client` and the browser only talks to Flask**. A cell runs on a
+      POST, and its output streams back over SSE as it happens. That means no
+      second server, port, token, CORS or websocket: 10 MB against
+      `jupyter_server`'s 30 MB, and the new **`lab` extra** (jupyter-client +
+      uv) is 38 MB in all. A kernel started in 1.06s, interrupt and restart
+      worked, and `kill -9` of the app took the kernel with it.
+
+      **Patrick's four decisions.**
+      1. That route.
+      2. The notebooks' own Python, built by uv on first use in the data folder
+         (ipykernel, numpy, matplotlib, pandas, about 160 MB) and never the
+         app's venv, made with pip in it so `%pip install` works. Opening a
+         notebook builds it automatically, saying so.
+      3. One kernel per open notebook, stopped on close, on page close and at
+         exit.
+      4. The v1 scope, with HTML outputs in a sandboxed frame where scripts
+         can't run, because an `.ipynb` someone sends you can carry one.
+
+      **Running.** Shift+Enter (run and move on) and Cmd/Ctrl+Enter, Run all
+      (stops at the first error), Interrupt (empties the queue), Restart, and
+      clearing one cell's or every cell's output (🧹, at review). Outputs
+      stream in `.ipynb` form: printed text, values, plots, HTML tables and
+      ANSI-coloured tracebacks. They're saved with the notebook. The file
+      round-trips the way Jupyter writes it, keeping whatever it doesn't use.
+      A kernel found gone is replaced once, and the notebook says the old
+      variables went with it.
+
+      **Two bugs the real-kernel tests caught.** A restart called
+      `jupyter_client`'s `wait_for_ready` while the iopub reader thread was
+      also reading the socket, and ZeroMQ sockets aren't thread-safe, so the
+      first run hung. Restart now stops the reader first. And a cell sent the
+      instant a restart began vanished into the dying kernel. A gate now holds
+      cells until the restart completes, a race a reader clicking Restart then
+      Shift+Enter would have hit too.
+
+      **Also:** the note editor's autosave and conflict handling moved into a
+      shared `useAutosave`, so notebooks get the same never-over-an-edit-made-
+      elsewhere saves. The cell tools are line icons (a trash can), apart from
+      the 🧹 emoji, kept after a hand-drawn broom read oddly. The type picker
+      fits the option it shows.
+
+      **Settled while testing, filed in the OnePager:** keep Skylab light and
+      leave heavy debugging to an IDE ("Open in VS Code / PyCharm"), with
+      ruff squiggles and kernel autocomplete next. Then Nova docked in Skylab
+      with "Fix with Nova", then Nova implementing a paper as a notebook,
+      with three reader-chosen run modes. A visual debugger is a ticket.
+      Swapping our UI for marimo or another library was weighed and set
+      aside.
+
+      **Verified by** real-kernel tests (`test_kernels.py`, launched from the
+      app's own Python via the dev group's `ipykernel`; they need local
+      ports, so they hang inside a sandbox that blocks them), the stubbed
+      environment build, the routes' SSE over the real app, and
+      `frontend/test/skylab/notebook/`. A live run built the real environment
+      (8s with uv's cache), then ran a plot, a pandas table and `%pip`.
+
 - [x] **Skylab: drag to move, and a folder found wherever it goes**
       *(v9.18.0; Patrick, 2026-12-03)* — the item stage 1 left open. Drag a
       note or folder onto a folder to move it there, or onto the tree's empty

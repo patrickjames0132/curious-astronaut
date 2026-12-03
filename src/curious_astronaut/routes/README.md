@@ -537,3 +537,21 @@ Every `path` is relative to the Skylab folder. The route maps
 `services/skylab/workspace`'s refusals onto statuses: outside the root 400,
 gone 404, taken or changed on disk 409. The design is in
 `services/skylab/README.md`.
+
+## `skylab_kernels.py` — Skylab's notebooks (v9.19.0)
+
+| Endpoint | Job |
+| --- | --- |
+| `GET /api/skylab/python` | where the notebooks' own Python stands: `{state, detail, packages, lab}` (`lab` false without the extra) |
+| `POST /api/skylab/python` | build it in the background (uv); 503 `{extra: "lab"}` without the extra |
+| `POST /api/skylab/notebooks` | start an empty notebook (`Untitled.ipynb`, numbered if taken) |
+| `POST /api/skylab/kernels` | start a kernel for a notebook, in its folder: `{kernel}`; **409 `{notReady}`** until the Python is built |
+| `POST /api/skylab/kernels/<id>/execute` | run a cell: `{cell}` |
+| `GET /api/skylab/kernels/<id>/cells/<cell>` | the cell's output as SSE: `count`, `output` (`.ipynb` form), `clear`, `ping`, then `done` or `gone` |
+| `POST /api/skylab/kernels/<id>/interrupt` | stop the running cell; the variables stay |
+| `POST /api/skylab/kernels/<id>/restart` | restart; the variables go |
+| `POST /api/skylab/kernels/<id>/shutdown` | stop it (the notebook closed); POST so a closing page's `keepalive` fetch can call it |
+
+A kernel or cell that isn't running is a 404. The design (why `jupyter_client`
+and SSE rather than `jupyter_server`, the reader thread, the restart gate) is
+in `services/skylab/README.md`.

@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "9.18.0"
+version = "9.19.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -59,6 +59,7 @@ dependencies = [
     # Skylab (v9.17.0) deletes the reader's notes to the system Trash, never
     # for good. Pure Python and tiny, so core rather than an extra.
     "send2trash>=1.8",
+    "ipykernel>=7.4.0",
 ]
 
 # Optional capabilities. Each one is heavy, each is imported lazily at a single
@@ -84,6 +85,12 @@ pdf = ["pymupdf>=1.24"]
 # The offline Semantic Scholar citations corpus (`astronaut corpus …`), which is a
 # power-user feature measured in hundreds of GB of data on disk.
 corpus = ["duckdb>=1.5"]
+# Running code in Skylab's notebooks (v9.19.0): the app drives each kernel
+# through jupyter_client (10 MB, 9 packages; jupyter_server would be 30 MB, 58),
+# and uv builds the notebooks' own Python environment on first use, so the
+# kernels never run in, or install into, the app's venv. ipykernel, numpy and
+# friends live in THAT environment, not here.
+lab = ["jupyter-client>=8.6", "uv>=0.9"]
 
 [project.urls]
 Homepage = "https://github.com/patrickjames0132/curious-astronaut"
@@ -185,6 +192,10 @@ dev = [
     # fork so pydoclint won't import. The precommit hook runs it in an isolated,
     # pinned `uvx` env instead (see .pre-commit-config.yaml) — like ruff, a tool
     # not a dependency.
+    # A real kernel for Skylab's notebook tests (v9.19.0), launched from the
+    # app's own Python so the gate never builds the notebook environment, which
+    # would need the network.
+    "ipykernel>=7.0",
 ]
 # --- quality tooling (all driven by `uv run nox`) ---
 

@@ -46,6 +46,7 @@ A few heavier features are optional extras:
 | `pdf` | figures and tables mined from PDFs, and the Reader's PDF view | +54 MB |
 | `corpus` | an offline Semantic Scholar citations corpus | +44 MB |
 | `sources` | search over your own uploaded books and PDFs | +778 MB |
+| `lab` | running Python in Skylab's notebooks (the notebooks' own Python, ~160 MB, is built on first use) | +38 MB |
 
 ```bash
 pip install 'curious-astronaut[pdf,sources]'

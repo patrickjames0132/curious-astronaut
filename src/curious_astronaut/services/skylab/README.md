@@ -2,14 +2,17 @@
 
 Skylab's **files layer** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one
 global workspace folder of the reader's own plain files, with a folder per
-exploration and a subfolder per paper inside it. `routes/skylab.py` is a thin
-wrapper over `workspace.py`.
+exploration and a subfolder per paper inside it; and since v9.19.0 (stage 2)
+its **compute layer**, the kernels that run its notebooks.
+`routes/skylab.py` and `routes/skylab_kernels.py` are thin wrappers.
 
 ```
 skylab/
-  workspace.py — containment, the tree, notes (read/write with a conflict
-                 check), new/rename/trash, and the folders explorations and
-                 papers own
+  workspace.py   — containment, the tree, notes and notebooks (read/write
+                   with a conflict check), new/rename/move/trash, and the
+                   folders explorations and papers own
+  environment.py — the notebooks' own Python, built by uv on first use
+  kernels.py     — one kernel per open notebook, through jupyter_client
 ```
 
 ## The shape, and why
@@ -116,6 +119,63 @@ Nothing is ever deleted for good. `trash` hands the path to **send2trash**
 dependency since v9.17.0. The tree's 🗑 Delete calls it at once, like the rail's
 Delete; a confirmation for every Delete in the app is a OnePager ticket.
 
+## Notebooks (v9.19.0)
+
+`.ipynb` files are `notebook` in the tree and read and save through the same
+version-checked path as notes, with a bigger limit (`MAX_NOTEBOOK_BYTES`,
+50 MB, because plots travel inside as base64) and one check: what's saved over
+a `.ipynb` must be a JSON object with a list of cells (`_check_notebook`). The
+browser owns the format beyond that. `create_notebook` writes an empty
+nbformat 4.5 notebook that Jupyter and VS Code open as-is.
+
+## The notebooks' Python (`environment.py`)
+
+Kernels run in an environment of their own, **never the app's venv**, so a
+`%pip install` in a cell can't break the app. It lives at
+`data_dir/skylab-python`, built by uv (the `lab` extra ships it, so installs
+from PyPI have it) from the app's own interpreter (`--python sys.executable`,
+so uv never downloads a Python). It holds `PACKAGES`: ipykernel, numpy,
+matplotlib and pandas, about 160 MB. It is **made with pip in it**
+(`uv venv --seed`): a bare uv venv has none, and `%pip` would fail.
+
+The build runs in a background thread; `status()` reports `missing`,
+`building`, `ready` or `failed` (with the last lines of uv's error). It is
+`ready` only once a marker file is written after every package installed, so
+a build killed halfway is `missing` again, and the next one starts clean.
+
+## Kernels (`kernels.py`)
+
+Settled by stage 2's spike (2026-12-03) over `jupyter_server`: **the browser
+only talks to our Flask app.** `jupyter_client` drives each kernel, a cell
+runs on a POST, and its output streams back over SSE. There's no second
+server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
+
+- **The app's own kernel spec**, written under the data folder and the only
+  folder its `KernelSpecManager` reads, so the user's global Jupyter setup is
+  never read or touched.
+- **One kernel per open notebook**, started in the notebook's folder.
+- **One reader thread per kernel** takes its iopub messages and puts each on
+  the queue of the cell that caused it (by `parent_header.msg_id`), already in
+  `.ipynb` output form. A cell's queue is registered under the kernel's lock
+  in the same breath as the send, so not even its first message can be lost.
+  **Nothing else may read iopub while the reader runs**: ZeroMQ sockets aren't
+  thread-safe, and `jupyter_client`'s `wait_for_ready` reads iopub too. The
+  first test run hung on exactly that. So a restart stops the reader, waits,
+  and starts a fresh one. The reader also drains each cell's `execute_reply`
+  from the shell channel (under the lock, as `execute` sends there), so
+  replies never pile up.
+- **A restart holds a gate** for its whole length, and a cell sent meanwhile
+  waits at it. Before the gate, a cell sent the instant a restart began
+  vanished into the dying kernel and never finished. The tests caught it, and
+  a reader clicking Restart then Shift+Enter would have too.
+- **Streams end.** A cell's events end with `done` (the kernel went idle) or
+  `gone` (it restarted or stopped first). A `ping` every 15s keeps an idle
+  connection alive through a slow cell. `stream` checks the kernel and cell
+  before returning its generator, so the route can still answer a clean 404.
+- **No orphans.** Notebooks close their kernels; `shutdown_all` runs at exit;
+  and a crash of the app takes its kernels with it, because ipykernel watches
+  its parent (the spike checked it with `kill -9`).
+
 ## Verified by
 
 `test/curious_astronaut/services/skylab/test_workspace.py` runs against a real
@@ -127,3 +187,12 @@ note round trip and its conflict, atomic saves, numbering, `clean_name`,
 rename, trash, and `locate` surviving a Finder rename and never taking over
 another folder. `test/curious_astronaut/routes/test_skylab.py` covers the
 HTTP surface and each refusal's status code.
+
+`test_kernels.py` runs a **real ipykernel** from the app's own Python (a dev
+dependency, so no test builds the environment or touches the network): outputs
+in `.ipynb` form, variables kept between cells, the working folder, rich
+display and errors, interrupt, restart ending a waiting cell, no process left
+after shutdown, and the private kernel spec. `test_environment.py` stubs uv and
+checks the seeded, app-Python build, `ready` only after a full install, and a
+failure's reason. `routes/test_skylab_kernels.py` runs a cell over the real app
+and reads its SSE back.

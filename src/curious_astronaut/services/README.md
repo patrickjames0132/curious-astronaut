@@ -36,7 +36,9 @@ Each feature is its own package; see each package's README:
 - **`skylab/`** — Skylab's files layer (v9.17.0): the reader's notes as
   plain files in one global workspace folder, a folder per exploration and a
   subfolder per paper, every path kept inside the root, and saves that
-  refuse to clobber an edit made elsewhere.
+  refuse to clobber an edit made elsewhere; and since v9.19.0 its notebooks'
+  own Python (built by uv) and their kernels (one per open notebook, through
+  `jupyter_client`).
 - **`pdf/`** — open-access PDF mining for papers ar5iv can't serve: resolve
   a paper's OA-PDF URL (either provider), download/cache the file, and
   extract full text plus caption-anchored figures/tables/algorithms for the

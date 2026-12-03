@@ -1,0 +1,281 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * One notebook cell: its own CodeMirror (Python for code, Markdown for notes),
+ * the run count beside it, and its outputs below. **Shift+Enter** runs it and
+ * moves on, **Cmd/Ctrl+Enter** runs it in place, as in Jupyter. A Markdown
+ * cell shows rendered (the chat's Markdown + KaTeX) until it is double-clicked
+ * or selected and Enter is pressed; running it renders it again.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import { EditorState, Prec } from '@codemirror/state'
+import { EditorView, keymap, placeholder } from '@codemirror/view'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { markdown } from '@codemirror/lang-markdown'
+import { python } from '@codemirror/lang-python'
+import { prepareMath } from '../../notation/prepareMath'
+import { NOTE_HIGHLIGHT } from '../NoteEditor'
+import ClearGlyph from '../../ui/ClearGlyph'
+import Outputs from './Outputs'
+import type { CellType, NotebookCell } from './model'
+
+/** A cell's editor frame, in the app's colours. */
+const CELL_THEME = EditorView.theme({
+  '&': { color: 'var(--text)', backgroundColor: 'transparent' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { lineHeight: '1.55' },
+  '.cm-content': { padding: '8px 12px', caretColor: 'var(--skylab-ink)' },
+  '.cm-cursor': { borderLeftColor: 'var(--skylab-ink)', borderLeftWidth: '2px' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+    backgroundColor: 'color-mix(in srgb, var(--skylab-ink) 28%, transparent)',
+  },
+  '.cm-placeholder': { color: 'var(--muted)' },
+})
+
+/** What the type picker shows for each cell type. */
+const TYPE_LABEL: Record<CellType, string> = { code: 'Code', markdown: 'Markdown', raw: 'Raw' }
+
+/** Whether the browser sizes a select to the option it shows (`field-sizing`). */
+const SELECT_FITS = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')
+
+/** Props for {@link Cell}. */
+export interface CellProps {
+  cell: NotebookCell
+  /** Its position, for its label (1-based). */
+  index: number
+  selected: boolean
+  /** It is running now. */
+  running: boolean
+  /** It is waiting in the run queue. */
+  queued: boolean
+  /** A Markdown cell being edited rather than shown rendered. */
+  editing: boolean
+  onSelect: () => void
+  onEdit: (editing: boolean) => void
+  onChange: (source: string) => void
+  /** Run it; `advance` moves the selection on (Shift+Enter). */
+  onRun: (advance: boolean) => void
+  onMove: (step: -1 | 1) => void
+  onDelete: () => void
+  onType: (type: CellType) => void
+  /** Clear its outputs and run count (code cells). */
+  onClear: () => void
+}
+
+/**
+ * The CodeMirror editor for one cell.
+ *
+ * @param props Component props.
+ * @param props.cell The cell.
+ * @param props.focus Take the focus once built.
+ * @param props.onChange Called with its new source on every edit.
+ * @param props.onRun Called on Shift+Enter (advance) or Cmd/Ctrl+Enter.
+ * @param props.onFocus Called when it gains the focus.
+ * @returns The editor's host element.
+ */
+function CellEditor({
+  cell,
+  focus,
+  onChange,
+  onRun,
+  onFocus,
+}: {
+  cell: NotebookCell
+  focus: boolean
+  onChange: (source: string) => void
+  onRun: (advance: boolean) => void
+  onFocus: () => void
+}) {
+  const host = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  // The latest handlers, for an editor built once.
+  const handlers = useRef({ onChange, onRun, onFocus })
+  handlers.current = { onChange, onRun, onFocus }
+
+  useEffect(() => {
+    if (!host.current) return
+    const built = new EditorView({
+      parent: host.current,
+      state: EditorState.create({
+        doc: cell.source,
+        extensions: [
+          history(),
+          // Ahead of the default keymap, whose Enter would insert a newline.
+          Prec.highest(
+            keymap.of([
+              {
+                key: 'Shift-Enter',
+                run: () => {
+                  handlers.current.onRun(true)
+                  return true
+                },
+              },
+              {
+                key: 'Mod-Enter',
+                run: () => {
+                  handlers.current.onRun(false)
+                  return true
+                },
+              },
+            ]),
+          ),
+          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          cell.type === 'code' ? python() : markdown(),
+          syntaxHighlighting(cell.type === 'code' ? defaultHighlightStyle : NOTE_HIGHLIGHT),
+          EditorView.lineWrapping,
+          CELL_THEME,
+          placeholder(cell.type === 'code' ? 'Python' : 'Markdown, with $x^2$ for math'),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
+            if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
+          }),
+        ],
+      }),
+    })
+    view.current = built
+    if (focus) built.focus()
+    return () => {
+      built.destroy()
+      view.current = null
+    }
+    // Built once per cell and type: the cell's own edits flow out, never back in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cell.id, cell.type])
+
+  // Selecting a cell (a click, or Shift+Enter moving on) puts the cursor in it.
+  useEffect(() => {
+    if (focus && view.current && !view.current.hasFocus) view.current.focus()
+  }, [focus])
+
+  return <div className={`nb-editor nb-editor-${cell.type}`} ref={host} />
+}
+
+/**
+ * Render one cell.
+ *
+ * @param props Component props (see {@link CellProps}).
+ * @returns The cell.
+ */
+export default function Cell(props: CellProps) {
+  const { cell, selected, running, queued, editing } = props
+  const rendered = cell.type === 'markdown' && !editing
+  const count = running ? '*' : queued ? '…' : (cell.executionCount ?? ' ')
+
+  return (
+    <section
+      className={`nb-cell nb-cell-${cell.type}${selected ? ' selected' : ''}${running ? ' running' : ''}`}
+      aria-label={`Cell ${props.index}, ${cell.type}`}
+      onClick={props.onSelect}
+    >
+      <div className="nb-gutter">
+        {cell.type === 'code' ? (
+          <button
+            type="button"
+            className="nb-run"
+            onClick={(event) => {
+              event.stopPropagation()
+              props.onRun(false)
+            }}
+            title="Run this cell (Cmd/Ctrl+Enter; Shift+Enter runs it and moves on)"
+            aria-label={`Run cell ${props.index}`}
+          >
+            ▶
+          </button>
+        ) : null}
+        {cell.type === 'code' && (
+          <span
+            className="nb-count"
+            title={running ? 'Running' : queued ? 'Waiting to run' : undefined}
+          >
+            [{count}]
+          </span>
+        )}
+      </div>
+      <div className="nb-body">
+        {rendered ? (
+          <div
+            className="nb-rendered md"
+            onDoubleClick={() => props.onEdit(true)}
+            title="Double-click to edit"
+          >
+            {cell.source.trim() ? (
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                {prepareMath(cell.source)}
+              </ReactMarkdown>
+            ) : (
+              <p className="nb-empty-markdown">Double-click to write Markdown.</p>
+            )}
+          </div>
+        ) : (
+          <CellEditor
+            cell={cell}
+            focus={selected}
+            onChange={props.onChange}
+            onRun={props.onRun}
+            onFocus={props.onSelect}
+          />
+        )}
+        {cell.type === 'code' && <Outputs outputs={cell.outputs} />}
+      </div>
+      <div className="nb-cell-tools" onClick={(event) => event.stopPropagation()}>
+        {/* Sized to the option it shows, not its longest ("Markdown"), which
+            left a gap after "Code" (Patrick). A browser without
+            `field-sizing` gets the width worked out from the label. */}
+        <select
+          className="nb-type"
+          style={
+            SELECT_FITS ? undefined : { width: `calc(${TYPE_LABEL[cell.type].length}ch + 26px)` }
+          }
+          value={cell.type}
+          onChange={(event) => props.onType(event.target.value as CellType)}
+          aria-label="Cell type"
+          title="Code runs; Markdown is notes"
+        >
+          <option value="code">{TYPE_LABEL.code}</option>
+          <option value="markdown">{TYPE_LABEL.markdown}</option>
+          {cell.type === 'raw' && <option value="raw">{TYPE_LABEL.raw}</option>}
+        </select>
+        {cell.type === 'code' && (cell.outputs.length > 0 || cell.executionCount !== null) && (
+          <button
+            type="button"
+            onClick={props.onClear}
+            title="Clear this cell’s output"
+            aria-label="Clear output"
+          >
+            🧹
+          </button>
+        )}
+        <button type="button" onClick={() => props.onMove(-1)} title="Move up" aria-label="Move up">
+          ↑
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onMove(1)}
+          title="Move down"
+          aria-label="Move down"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={props.onDelete}
+          title="Delete this cell"
+          aria-label="Delete cell"
+        >
+          <ClearGlyph />
+        </button>
+      </div>
+    </section>
+  )
+}

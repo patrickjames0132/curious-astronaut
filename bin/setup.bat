@@ -21,9 +21,9 @@ rem where torch lives -- see setup.sh for the full story. CI runs the .sh under
 rem bash on both runners, so this branch exists for parity, not because CI uses
 rem it. Don't set it locally: `astronaut serve` needs torch to embed anything.
 if "%CA_SKIP_TORCH%"=="1" (
-  call uv sync --all-groups --extra pdf --extra corpus || exit /b 1
+  call uv sync --all-groups --extra pdf --extra corpus --extra lab || exit /b 1
 ) else (
-  call uv sync --all-groups --extra pdf --extra corpus --extra sources || exit /b 1
+  call uv sync --all-groups --extra pdf --extra corpus --extra lab --extra sources || exit /b 1
 )
 call npm install --prefix frontend || exit /b 1
 call npm run build --prefix frontend || exit /b 1

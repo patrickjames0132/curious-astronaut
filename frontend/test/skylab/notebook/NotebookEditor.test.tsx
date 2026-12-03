@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ * Description: The notebook — its kernel's life (setting up Python first, a missing lab extra, shut
+ *   down on close), running cells with streamed outputs, Run all stopping at an error, Interrupt,
+ *   a vanished kernel replaced once, and autosaving the .ipynb. Real CodeMirror; the API stubbed.
+ * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { EditorView } from '@codemirror/view'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import * as api from '../../../src/api'
+import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../src/api'
+import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
+import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
+
+const READY: SkylabPython = { state: 'ready', detail: '', packages: ['ipykernel'], lab: true }
+
+/**
+ * A notebook file with these code cells.
+ *
+ * @param sources Each cell's source.
+ * @returns Its `.ipynb` text.
+ */
+function notebookOf(...sources: string[]) {
+  return JSON.stringify({
+    cells: sources.map((source, index) => ({
+      cell_type: 'code',
+      id: `c${index}`,
+      metadata: {},
+      source,
+      outputs: [],
+      execution_count: null,
+    })),
+    metadata: {},
+    nbformat: 4,
+    nbformat_minor: 5,
+  })
+}
+
+let shutdown: ReturnType<typeof vi.spyOn>
+
+beforeEach(() => {
+  vi.spyOn(api, 'fetchSkylabPython').mockResolvedValue(READY)
+  vi.spyOn(api, 'startSkylabKernel').mockResolvedValue('k1')
+  shutdown = vi.spyOn(api, 'shutdownSkylabKernel').mockImplementation(() => {})
+  vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({ path: 'n.ipynb', content: '', version: '2' })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+/**
+ * Open a notebook holding these cells and wait for its kernel.
+ *
+ * @param sources The code cells' sources.
+ * @returns The render result.
+ */
+async function open(...sources: string[]) {
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'n.ipynb',
+    content: notebookOf(...sources),
+    version: '1796266771493388715',
+  })
+  const view = render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+  return view
+}
+
+/**
+ * Stub cell runs: each cell's events, by its source.
+ *
+ * @param bySource What each source's run sends.
+ * @returns The spy.
+ */
+function runsAs(bySource: Record<string, CellEvent[]>) {
+  return vi.spyOn(api, 'runSkylabCell').mockImplementation(async (_kernel, code, onEvent) => {
+    for (const event of bySource[code] ?? [{ type: 'done' } as CellEvent]) onEvent(event)
+  })
+}
+
+it('starts a kernel for the notebook and stops it when the notebook closes', async () => {
+  const view = await open('1')
+  expect(api.startSkylabKernel).toHaveBeenCalledWith('n.ipynb')
+  view.unmount()
+  expect(shutdown).toHaveBeenCalledWith('k1')
+})
+
+it('runs a cell and shows its count and streamed output', async () => {
+  runsAs({
+    "print('hi')": [
+      { type: 'count', execution_count: 1 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'hi\n' } },
+      { type: 'done' },
+    ],
+  })
+  await open("print('hi')")
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(screen.getByText('[1]')).toBeTruthy())
+  expect(screen.getByText('hi')).toBeTruthy()
+})
+
+it('runs every cell in order, and stops at the first error', async () => {
+  const run = runsAs({
+    a: [{ type: 'done' }],
+    b: [
+      {
+        type: 'output',
+        output: {
+          output_type: 'error',
+          ename: 'NameError',
+          evalue: 'x',
+          traceback: ['NameError: x'],
+        },
+      },
+      { type: 'done' },
+    ],
+    c: [{ type: 'done' }],
+  })
+  await open('a', 'b', 'c')
+  fireEvent.click(screen.getByRole('button', { name: /Run all/ }))
+  await waitFor(() => expect(screen.getByText('NameError: x')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+  expect(run.mock.calls.map((call) => call[1])).toEqual(['a', 'b'])
+})
+
+it('interrupts the running cell', async () => {
+  let finish: () => void = () => {}
+  vi.spyOn(api, 'runSkylabCell').mockImplementation(
+    (_kernel, _code, onEvent) =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          onEvent({ type: 'done' })
+          resolve()
+        }
+      }),
+  )
+  const interrupt = vi.spyOn(api, 'interruptSkylabKernel').mockResolvedValue({})
+  await open('import time; time.sleep(9)')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(screen.getByText('Running…')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: /Interrupt/ }))
+  expect(interrupt).toHaveBeenCalledWith('k1')
+  await act(async () => finish())
+})
+
+it('replaces a kernel found gone, once, and says the variables went with it', async () => {
+  const start = vi.mocked(api.startSkylabKernel)
+  start.mockResolvedValueOnce('old').mockResolvedValueOnce('new')
+  vi.spyOn(api, 'runSkylabCell').mockImplementation(async (kernel, _code, onEvent) => {
+    if (kernel === 'old') throw new KernelRequestError('gone', 404, false, false)
+    onEvent({ type: 'done' })
+  })
+  await open('x = 1')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(screen.getByText(/variables from before are gone/)).toBeTruthy())
+  expect(start).toHaveBeenCalledTimes(2)
+})
+
+it('sets up Python first when it isn’t there, saying so', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const python = vi.mocked(api.fetchSkylabPython)
+  python.mockResolvedValueOnce({ ...READY, state: 'missing' }).mockResolvedValue(READY)
+  const build = vi
+    .spyOn(api, 'buildSkylabPython')
+    .mockResolvedValue({ ...READY, state: 'building' })
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'n.ipynb',
+    content: notebookOf('1'),
+    version: '1',
+  })
+  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  await waitFor(() => expect(screen.getByText(/Setting up Python for notebooks/)).toBeTruthy())
+  expect(build).toHaveBeenCalled()
+  await act(async () => {
+    vi.advanceTimersByTime(2000)
+  })
+  await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+})
+
+it('says what to install when the lab extra is missing, and starts no kernel', async () => {
+  vi.mocked(api.fetchSkylabPython).mockResolvedValue({ ...READY, lab: false })
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'n.ipynb',
+    content: notebookOf('1'),
+    version: '1',
+  })
+  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  await waitFor(() => expect(screen.getByText(/curious-astronaut\[lab\]/)).toBeTruthy())
+  expect(api.startSkylabKernel).not.toHaveBeenCalled()
+})
+
+it('saves the .ipynb a moment after an edit, naming the version it read', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await open('1')
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.dispatch({ changes: { from: view.state.doc.length, insert: ' + 1' } })
+  })
+  await act(async () => {
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
+  })
+  const save = vi.mocked(api.saveSkylabNote)
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  const [path, content, version] = save.mock.calls[0]
+  expect([path, version]).toEqual(['n.ipynb', '1796266771493388715'])
+  expect(JSON.parse(content).cells[0].source).toEqual(['1 + 1'])
+})
+
+it('adds code and Markdown cells', async () => {
+  await open('1')
+  fireEvent.click(screen.getAllByRole('button', { name: '+ Markdown' })[0])
+  expect(screen.getByRole('region', { name: 'Cell 2, markdown' })).toBeTruthy()
+  fireEvent.click(screen.getAllByRole('button', { name: '+ Code' })[1])
+  expect(screen.getByRole('region', { name: 'Cell 3, code' })).toBeTruthy()
+})
+
+it('clears one cell’s output, or every cell’s, and saves the cleared notebook', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  runsAs({
+    a: [
+      { type: 'count', execution_count: 1 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'first\n' } },
+      { type: 'done' },
+    ],
+    b: [
+      { type: 'count', execution_count: 2 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'second\n' } },
+      { type: 'done' },
+    ],
+  })
+  await open('a', 'b')
+  expect(screen.getByRole('button', { name: /Clear outputs/ }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: /Run all/ }))
+  await waitFor(() => expect(screen.getByText('second')).toBeTruthy())
+
+  // One cell: its output and count go, the other cell's stay.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear output' })[0])
+  expect(screen.queryByText('first')).toBeNull()
+  expect(screen.getByText('second')).toBeTruthy()
+  expect(screen.queryByText('[1]')).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Clear output' })).toHaveLength(1)
+
+  // Every cell.
+  fireEvent.click(screen.getByRole('button', { name: /Clear outputs/ }))
+  expect(screen.queryByText('second')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Clear output' })).toBeNull()
+
+  await act(async () => {
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
+  })
+  const saved = vi.mocked(api.saveSkylabNote).mock.calls.at(-1)!
+  const cells = JSON.parse(saved[1]).cells
+  expect(cells.map((cell: { outputs: unknown[] }) => cell.outputs)).toEqual([[], []])
+  expect(cells.map((cell: { execution_count: unknown }) => cell.execution_count)).toEqual([
+    null,
+    null,
+  ])
+})

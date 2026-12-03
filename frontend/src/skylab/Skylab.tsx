@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createSkylabFolder,
   createSkylabNote,
+  createSkylabNotebook,
   fetchSkylabTree,
   moveSkylabEntry,
   renameSkylabEntry,
@@ -30,6 +31,7 @@ import {
 } from '../api'
 import FileTree from './FileTree'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
+import NotebookEditor from './notebook/NotebookEditor'
 import SkylabIcon from './SkylabIcon'
 import { findEntry, isWithin, lineage, movedPath, parentOf, rowName, targetFolder } from './paths'
 import './skylab.css'
@@ -120,6 +122,7 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
   const folder = targetFolder(entries, selected)
   const folderName = folder ? (findEntry(entries, folder)?.name ?? folder) : 'Skylab'
   const selectedEntry = selected ? findEntry(entries, selected) : undefined
+  const openIsNotebook = openNote !== null && /\.ipynb$/i.test(openNote)
 
   /**
    * Run one change to the workspace, then re-read the tree; a refusal shows in the header.
@@ -151,6 +154,21 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
       setSelected(note.path)
       setOpenNote(note.path)
       setRenaming(note.path)
+    })
+
+  /**
+   * Start a notebook in a folder, named first like a new note (v9.19.0).
+   *
+   * @param parent The folder.
+   * @returns Once it's made and the tree re-read.
+   */
+  const newNotebook = (parent: string) =>
+    act(async () => {
+      const notebook = await createSkylabNotebook(parent)
+      setExpanded((prev) => new Set([...prev, ...lineage(parent)]))
+      setSelected(notebook.path)
+      setOpenNote(notebook.path)
+      setRenaming(notebook.path)
     })
 
   /**
@@ -254,7 +272,9 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           </span>
         )}
         <span className="skylab-head-actions">
+          {/* A notebook renders its own Markdown cells; Preview is the notes'. */}
           <button
+            hidden={openIsNotebook}
             type="button"
             className={`skylab-tool${preview ? ' on' : ''}`}
             onClick={() => setPreview((prev) => !prev)}
@@ -286,6 +306,15 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
               title={`New note in ${folderName}`}
             >
               + Note
+            </button>
+            <button
+              type="button"
+              className="skylab-tool"
+              data-tour="skylab-new-notebook"
+              onClick={() => void newNotebook(folder)}
+              title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
+            >
+              + Notebook
             </button>
             <button
               type="button"
@@ -356,15 +385,17 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
                 // A folder closes the open note, back to its "+ New Note"
                 // page; the open note clicked again closes too, selecting
                 // its folder (Patrick: the editor was a dead end).
-                if (entry.kind === 'note' && entry.path === openNote) {
+                const opens = entry.kind === 'note' || entry.kind === 'notebook'
+                if (opens && entry.path === openNote) {
                   setOpenNote(null)
                   setSelected(parentOf(entry.path) || null)
                   return
                 }
                 setSelected(entry.path)
-                setOpenNote(entry.kind === 'note' ? entry.path : null)
+                setOpenNote(opens ? entry.path : null)
               }}
               onNewNote={(parent) => void newNote(parent)}
+              onNewNotebook={(parent) => void newNotebook(parent)}
               onNewFolder={(parent) => void newFolder(parent)}
               onRename={(entry, name) => void rename(entry, name)}
               onTrash={(entry) => void trash(entry)}
@@ -377,7 +408,17 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           </div>
         </nav>
         <div className="skylab-main" data-tour="skylab-note">
-          {openNote ? (
+          {openNote && openIsNotebook ? (
+            <NotebookEditor
+              key={openNote}
+              path={openNote}
+              controls={editor}
+              onMissing={() => {
+                setOpenNote(null)
+                void reload()
+              }}
+            />
+          ) : openNote ? (
             <NoteEditor
               key={openNote}
               path={openNote}
@@ -394,16 +435,26 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
               <p>
                 {selectedEntry?.kind === 'folder'
                   ? `Nothing open in ${rowName(selectedEntry)} yet.`
-                  : 'Pick a note on the left, or start one.'}
+                  : 'Pick a note or notebook on the left, or start one.'}
               </p>
-              <button
-                type="button"
-                className="skylab-start"
-                onClick={() => void newNote(folder)}
-                title={`New note in ${folderName}`}
-              >
-                + New Note
-              </button>
+              <div className="skylab-start-row">
+                <button
+                  type="button"
+                  className="skylab-start"
+                  onClick={() => void newNote(folder)}
+                  title={`New note in ${folderName}`}
+                >
+                  + New Note
+                </button>
+                <button
+                  type="button"
+                  className="skylab-start"
+                  onClick={() => void newNotebook(folder)}
+                  title={`New notebook in ${folderName}`}
+                >
+                  + New Notebook
+                </button>
+              </div>
             </div>
           )}
         </div>

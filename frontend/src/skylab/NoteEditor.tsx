@@ -30,27 +30,14 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { tags } from '@lezer/highlight'
-import { SkylabConflict, SkylabRequestError, readSkylabNote, saveSkylabNote } from '../api'
+import { SkylabRequestError, readSkylabNote } from '../api'
 import { prepareMath } from '../notation/prepareMath'
+import { STATUS_TEXT, useAutosave } from './useAutosave'
 
-/** How long after the last keystroke a note saves, in milliseconds. */
-export const SAVE_DELAY_MS = 700
-
-/** Where a note's save stands, for the status line. */
-type SaveState = 'loading' | 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict'
-
-/** The status line's words for each state. */
-const STATUS_TEXT: Record<SaveState, string> = {
-  loading: 'Opening…',
-  saved: 'Saved',
-  unsaved: 'Editing…',
-  saving: 'Saving…',
-  error: 'Couldn’t save',
-  conflict: 'Changed on disk',
-}
+export { SAVE_DELAY_MS } from './useAutosave'
 
 /** Markdown's marks in the app's own colours, via the theme's variables. */
-const NOTE_HIGHLIGHT = HighlightStyle.define([
+export const NOTE_HIGHLIGHT = HighlightStyle.define([
   { tag: tags.heading1, fontSize: '1.35em', fontWeight: '700', color: 'var(--text-strong)' },
   { tag: tags.heading2, fontSize: '1.2em', fontWeight: '700', color: 'var(--text-strong)' },
   { tag: [tags.heading3, tags.heading4, tags.heading5, tags.heading6], fontWeight: '700' },
@@ -76,11 +63,11 @@ const NOTE_THEME = EditorView.theme({
   '.cm-placeholder': { color: 'var(--muted)' },
 })
 
-/** What Skylab can ask of the open note before it renames or trashes it. */
+/** What Skylab can ask of the open note (or notebook) before it renames or trashes it. */
 export interface NoteEditorHandle {
-  /** Send a save still waiting, now (before the note's path changes). */
+  /** Send a save still waiting, now (before the path changes). */
   flush: () => Promise<void>
-  /** Drop a save still waiting (the note is going to the Trash). */
+  /** Drop a save still waiting (it is going to the Trash). */
   discard: () => void
 }
 
@@ -97,7 +84,8 @@ interface NoteEditorProps {
 }
 
 /**
- * Edit one note.
+ * Edit one note. Saving (when, and never over an edit made elsewhere) is
+ * {@link useAutosave}'s job, shared with the notebook since v9.19.0.
  *
  * @param props Component props (see {@link NoteEditorProps}).
  * @returns The editor and its preview.
@@ -106,57 +94,16 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const [text, setText] = useState('')
-  const [state, setState] = useState<SaveState>('loading')
-  const [message, setMessage] = useState('')
-  // The latest text and the time the file was last read or saved at, for the
-  // save that runs after a render (the timer, and the one on the way out).
-  const latest = useRef('')
-  const version = useRef<string | null>(null)
-  const timer = useRef<number | undefined>(undefined)
-  const pending = useRef(false)
-  // The version on disk the server reported in a conflict: saving with it overwrites.
-  const theirs = useRef<string | null>(null)
+  const autosave = useAutosave(path)
+  const { state, message, loaded, failed, changed, flush, discard, keepMine, reload } = autosave
+  // Set while the text on disk replaces the editor's, which isn't an edit.
+  const replacing = useRef(false)
   const missingRef = useRef(onMissing)
   missingRef.current = onMissing
+  const changedRef = useRef(changed)
+  changedRef.current = changed
 
-  /**
-   * Save the latest text now.
-   *
-   * @param expected The version to name; the last one read by default.
-   */
-  const save = useRef(async (expected?: string | null) => {
-    window.clearTimeout(timer.current)
-    pending.current = false
-    setState('saving')
-    try {
-      const saved = await saveSkylabNote(path, latest.current, expected ?? version.current)
-      version.current = saved.version
-      // Typing during the request leaves it unsaved, with its own timer running.
-      setState(pending.current ? 'unsaved' : 'saved')
-    } catch (error) {
-      if (error instanceof SkylabConflict) {
-        theirs.current = error.version
-        setState('conflict')
-      } else {
-        setMessage(error instanceof Error ? error.message : String(error))
-        setState('error')
-      }
-    }
-  }).current
-
-  useImperativeHandle(
-    controls,
-    () => ({
-      flush: async () => {
-        if (pending.current && theirs.current === null) await save()
-      },
-      discard: () => {
-        pending.current = false
-        window.clearTimeout(timer.current)
-      },
-    }),
-    [save],
-  )
+  useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
 
   // Load the note, then build the editor around its text.
   useEffect(() => {
@@ -164,10 +111,8 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     void readSkylabNote(path)
       .then((note) => {
         if (cancelled || !host.current) return
-        latest.current = note.content
-        version.current = note.version
+        loaded(note.content, note.version)
         setText(note.content)
-        setState('saved')
         view.current = new EditorView({
           parent: host.current,
           state: EditorState.create({
@@ -183,15 +128,8 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
               EditorView.updateListener.of((update) => {
                 if (!update.docChanged) return
                 const next = update.state.doc.toString()
-                latest.current = next
                 setText(next)
-                pending.current = true
-                setState((prev) => (prev === 'conflict' ? prev : 'unsaved'))
-                window.clearTimeout(timer.current)
-                // A note in conflict waits for the reader's choice before saving again.
-                timer.current = window.setTimeout(() => {
-                  if (theirs.current === null) void save()
-                }, SAVE_DELAY_MS)
+                if (!replacing.current) changedRef.current(next)
               }),
             ],
           }),
@@ -204,46 +142,23 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
       .catch((error: unknown) => {
         if (cancelled) return
         if (error instanceof SkylabRequestError && error.status === 404) missingRef.current()
-        setMessage(error instanceof Error ? error.message : String(error))
-        setState('error')
+        failed(error instanceof Error ? error.message : String(error))
       })
     return () => {
       cancelled = true
-      // A save still waiting goes now, rather than being lost with the editor.
-      if (pending.current && theirs.current === null) void save()
-      window.clearTimeout(timer.current)
       view.current?.destroy()
       view.current = null
     }
-  }, [path, save])
-
-  /** Keep this version: overwrite what's on disk with it. */
-  const keepMine = () => {
-    const overwrite = theirs.current
-    theirs.current = null
-    void save(overwrite)
-  }
+  }, [path, loaded, failed])
 
   /** Throw this version away and load the one on disk. */
   const loadTheirs = async () => {
-    theirs.current = null
-    pending.current = false
-    window.clearTimeout(timer.current)
-    try {
-      const note = await readSkylabNote(path)
-      version.current = note.version
-      latest.current = note.content
-      setText(note.content)
-      const editor = view.current
-      editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: note.content } })
-      // The dispatch above counts as an edit; it isn't one.
-      pending.current = false
-      window.clearTimeout(timer.current)
-      setState('saved')
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error))
-      setState('error')
-    }
+    const content = await reload()
+    const editor = view.current
+    if (content === null || !editor) return
+    replacing.current = true
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
+    replacing.current = false
   }
 
   return (
