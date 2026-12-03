@@ -167,6 +167,17 @@ export function renameSkylabEntry(path: string, name: string): Promise<{ path: s
 }
 
 /**
+ * Move a file or folder into another folder, keeping its name.
+ *
+ * @param path What to move.
+ * @param to The folder it goes into ("" for the top).
+ * @returns Its new path.
+ */
+export function moveSkylabEntry(path: string, to: string): Promise<{ path: string }> {
+  return call('/api/skylab/move', { method: 'POST', body: { path, to } })
+}
+
+/**
  * Move a file or folder to the system Trash.
  *
  * @param path What to throw away.

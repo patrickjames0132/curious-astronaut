@@ -529,6 +529,7 @@ short-circuit is service-level behavior, tested in
 | `POST /api/skylab/notes` | start an empty note in a folder (`Untitled`, numbered if taken) |
 | `POST /api/skylab/folders` | make a folder (`New folder`, numbered if taken) |
 | `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken |
+| `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop) |
 | `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
 | `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
 

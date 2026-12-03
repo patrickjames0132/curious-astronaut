@@ -22,6 +22,7 @@ import {
   createSkylabFolder,
   createSkylabNote,
   fetchSkylabTree,
+  moveSkylabEntry,
   renameSkylabEntry,
   trashSkylabEntry,
   type SkylabEntry,
@@ -73,6 +74,9 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
   const [openNote, setOpenNote] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [preview, setPreview] = useState(previewRemembered)
+  // A row being dragged, and the folder a drop would land in ("" the top).
+  const [dragging, setDragging] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const editor = useRef<NoteEditorHandle>(null)
 
   /** Read the tree again from disk; the reader may have changed it in Finder. */
@@ -180,6 +184,42 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     })
 
   /**
+   * Move a row into a folder (a drag dropped); whatever was under it, the
+   * open note included, follows, as with a rename.
+   *
+   * @param from The row's path.
+   * @param folder The folder it goes into ("" the top).
+   * @returns Once it's moved and the tree re-read.
+   */
+  const move = (from: string, folder: string) =>
+    act(async () => {
+      if (isWithin(openNote, from)) await editor.current?.flush()
+      const { path } = await moveSkylabEntry(from, folder)
+      setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
+      setOpenNote((prev) => (prev ? movedPath(prev, from, path) : prev))
+      setExpanded(
+        (prev) =>
+          new Set([...[...prev].map((item) => movedPath(item, from, path)), ...lineage(folder)]),
+      )
+    })
+
+  /**
+   * Whether the row being dragged may go into a folder: not where it already
+   * is, and never a folder into itself.
+   *
+   * @param folder The folder ("" the top).
+   * @returns True when a drop there would move something.
+   */
+  const canDrop = (folder: string) =>
+    dragging !== null && folder !== parentOf(dragging) && !isWithin(folder, dragging)
+
+  /** The drag is over, dropped or not. */
+  const endDrag = () => {
+    setDragging(null)
+    setDropTarget(null)
+  }
+
+  /**
    * Delete a row: the backend sends it to the system Trash.
    *
    * @param entry The row.
@@ -256,7 +296,31 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
               + Folder
             </button>
           </div>
-          <div className="skylab-tree">
+          {/* Empty space in the tree is the top level: drop there to move
+              something out of every folder. */}
+          <div
+            className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
+            onDragOver={(event) => {
+              if (!dragging) return
+              if (!canDrop('')) {
+                setDropTarget(null)
+                return
+              }
+              event.preventDefault()
+              setDropTarget('')
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDropTarget(null)
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              const from = dragging
+              endDrag()
+              if (from && canDrop('')) void move(from, '')
+            }}
+          >
             {tree && entries.length === 0 && (
               <p className="skylab-tree-empty">
                 Nothing here yet. Start a note, or open a paper’s Skylab card to get its folder.
@@ -277,6 +341,17 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
                 })
               }
               openNote={openNote}
+              dragging={dragging}
+              dropTarget={dropTarget}
+              canDrop={canDrop}
+              onDragStart={setDragging}
+              onDragEnd={endDrag}
+              onDragTarget={setDropTarget}
+              onDrop={(folder) => {
+                const from = dragging
+                endDrag()
+                if (from) void move(from, folder)
+              }}
               onSelect={(entry) => {
                 // A folder closes the open note, back to its "+ New Note"
                 // page; the open note clicked again closes too, selecting

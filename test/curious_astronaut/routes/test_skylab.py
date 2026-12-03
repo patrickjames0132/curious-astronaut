@@ -81,6 +81,16 @@ def test_folder_rename_and_trash(client, monkeypatch):
     assert sent == ["Thoughts"]
 
 
+def test_move_and_its_refusals(client):
+    client.post("/api/skylab/folders", json={"name": "Box"})
+    client.post("/api/skylab/notes", json={"name": "n"})
+    assert client.post("/api/skylab/move", json={"path": "n.md", "to": "Box"}).json == {"path": "Box/n.md"}
+    assert client.post("/api/skylab/move", json={"path": "Box", "to": "Box"}).status_code == 400
+    assert client.post("/api/skylab/move", json={"path": "Box/n.md"}).status_code == 400
+    client.post("/api/skylab/notes", json={"name": "n"})
+    assert client.post("/api/skylab/move", json={"path": "n.md", "to": "Box"}).status_code == 409
+
+
 def test_locate_makes_the_papers_folder(client):
     body = {
         "exploration": {"id": "exp-1", "name": "Deep RL"},

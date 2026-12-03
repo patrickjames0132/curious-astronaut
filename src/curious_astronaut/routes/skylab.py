@@ -11,6 +11,7 @@ PUT  /api/skylab/note     -> save a note; 409 if it changed on disk
 POST /api/skylab/notes    -> start a new note in a folder
 POST /api/skylab/folders  -> make a folder
 POST /api/skylab/rename   -> rename a file or folder where it sits
+POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
 POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
 
@@ -203,6 +204,28 @@ def api_skylab_rename() -> ResponseReturnValue:
         return jsonify({"error": "path and name are required"}), 400
     try:
         return jsonify({"path": workspace.rename(path, name)})
+    except SkylabError as error:
+        return _refusal(error)
+
+
+@bp.post("/api/skylab/move")
+def api_skylab_move() -> ResponseReturnValue:
+    """Move a file or folder into another folder, keeping its name.
+
+    Body:
+        ``{path, to}``: what to move, and the folder it goes into ("" is the
+        top).
+
+    Returns:
+        JSON ``{path}``, its new path; 409 when the name is taken there, 400
+        for a folder moved inside itself.
+    """
+    payload = _body()
+    path, destination = _text(payload, "path"), _text(payload, "to")
+    if not path or destination is None:
+        return jsonify({"error": "path and to are required"}), 400
+    try:
+        return jsonify({"path": workspace.move(path, destination)})
     except SkylabError as error:
         return _refusal(error)
 

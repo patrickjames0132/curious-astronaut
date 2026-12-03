@@ -72,6 +72,15 @@ row itself turned into Trash / ✕, and Patrick found both awkward. **A
 confirmation is a OnePager ticket for the whole app** (explorations, threads
 and Skylab alike), not a Skylab one-off.
 
+**Drag a row onto a folder to move it there** (v9.18.0), or onto the tree's
+empty space for the top level. The folder a drop would land in glows purple
+(`.drop-target`); dropping on a file lands in that file's folder; holding
+over a closed folder for `SPRING_OPEN_MS` (600ms) opens it. Skylab owns the
+drag's state (`dragging`, `dropTarget`), and `canDrop` refuses a row's own
+folder and a folder going inside itself, so neither ever lights. As with a
+rename, the open note follows its file, and a save still waiting goes first.
+The backend's `move` refuses a name already taken in the destination.
+
 The tree is re-read after every change and **whenever the window regains
 focus**, so notes made or moved in Finder show up on return. A refusal from
 the server (a name taken, a note gone) shows in the header.

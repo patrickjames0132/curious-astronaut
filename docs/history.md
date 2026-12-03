@@ -4271,6 +4271,28 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab: drag to move, and a folder found wherever it goes**
+      *(v9.18.0; Patrick, 2026-12-03)* — the item stage 1 left open. Drag a
+      note or folder onto a folder to move it there, or onto the tree's empty
+      space for the top level. The folder a drop would land in glows purple,
+      a drop on a file lands in that file's folder, and holding over a closed
+      folder for 600ms springs it open. Nothing lights for a no-op or a folder
+      into itself. As with a rename, the open note follows its file, and a
+      save still waiting goes first (`POST /api/skylab/move`,
+      `workspace.move`).
+
+      **Moved folders are still found** (Patrick's pick over "a moved folder
+      is yours now"): `locate` searches the whole tree for the ownership
+      marker, breadth-first, never through a symlink, the shallowest copy
+      winning if a folder was duplicated in Finder. Because the same paper
+      can have a folder in several explorations, a paper's marker now names
+      its exploration too; a v9.17.x marker without it is recognised where
+      v9.17.x put it and upgraded there.
+
+      A drop onto a taken name is refused with a line in the header for now.
+      An overwrite prompt (Replace / Keep both) joined the app-wide Delete
+      confirmation ticket under UI & rendering polish.
+
 - [x] **Skylab: a way out of the editor, and a shorter button** *(v9.17.1;
       Patrick, 2026-12-03)* — two polish items from using stage 1. Once a
       note was open there was no way back to a folder's "+ New Note" page:
