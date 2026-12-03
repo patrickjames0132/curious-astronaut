@@ -97,6 +97,11 @@ are saved too, so a notebook reopens as it was left.
 - Renaming or moving an **open** notebook remounts it, so its kernel restarts
   and its variables go. Its cells and saved outputs stay.
 - `input()` isn't supported (`allow_stdin` is off).
+- **On Windows, Interrupt lands between Python steps**, so a blocking call
+  (`time.sleep`, some I/O) runs to its end before the cell stops. A Python
+  loop stops at once. This is ipykernel's Windows behaviour (it interrupts by
+  scheduling Python's own interrupt handler, not with a real signal), found
+  when CI's Windows runner took the full 30 seconds on a `time.sleep(30)`.
 
 ## Verified by
 
