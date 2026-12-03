@@ -13,6 +13,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import sys
@@ -107,11 +108,14 @@ def test_rich_display_and_errors(pool, tmp_path):
 
 
 def test_interrupt_stops_a_cell_and_the_kernel_lives_on(pool, tmp_path):
+    # A busy Python loop, not time.sleep: on Windows an interrupt only lands
+    # between Python steps, so a blocking sleep runs to its end first (CI's
+    # Windows runner took the full 30s). A loop stops at once everywhere.
     kernel_id = pool.start(tmp_path)
     run(pool, kernel_id, "y = 'kept'")
     threading.Timer(1.0, pool.interrupt, args=(kernel_id,)).start()
     started = time.monotonic()
-    events = run(pool, kernel_id, "import time\ntime.sleep(30)")
+    events = run(pool, kernel_id, "import time\nend = time.time() + 30\nwhile time.time() < end:\n    pass")
     assert time.monotonic() - started < 10
     assert outputs(events)[0]["ename"] == "KeyboardInterrupt"
     assert outputs(run(pool, kernel_id, "print(y)"))[0]["text"] == "kept\n"
@@ -162,7 +166,9 @@ def test_the_default_pool_refuses_until_the_notebooks_python_is_built(tmp_path):
 
 
 def test_its_kernel_spec_is_private_and_names_the_python(pool, tmp_path):
-    folder = pool._spec_folder(Path("/some/python"))
-    spec = (folder / "skylab" / "kernel.json").read_text()
-    assert '"/some/python"' in spec
+    python = Path("/some/python")
+    folder = pool._spec_folder(python)
+    spec = json.loads((folder / "skylab" / "kernel.json").read_text())
+    # Compared as a path: Windows writes it with backslashes.
+    assert Path(spec["argv"][0]) == python
     assert folder.is_relative_to(tmp_path)  # under the test's data folder, never ~/.jupyter
