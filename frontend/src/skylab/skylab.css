@@ -729,6 +729,7 @@
   color: var(--muted);
   font-size: 12.5px;
 }
+.skylab-earlier-link,
 .skylab-earlier button {
   padding: 0;
   border: none;
@@ -753,4 +754,34 @@
   .proposal {
     transition: none;
   }
+}
+
+/* A new cell's lines (v9.21.0): past the cells' 52px gutter, in a box like a
+   cell's code, under the proposal's header. */
+.proposal-cell {
+  padding: 8px 8px 8px 52px;
+}
+.proposal-cell .proposal-lines {
+  max-height: 520px;
+  padding: 8px 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+/* The earlier-chats banner over the open file (v9.21.0). */
+.skylab-earlier-banner {
+  flex-wrap: nowrap;
+}
+.skylab-earlier-banner .skylab-earlier-words {
+  min-width: 0;
+}
+.skylab-earlier-banner .skylab-earlier-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--skylab-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }

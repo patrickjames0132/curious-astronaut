@@ -132,8 +132,9 @@ How it fits together:
 - **`proposals`** holds them all, in memory, this session: pending,
   accepted (with its **Undo**), or rejected. The notebook shows a changed
   cell's diff in place of its editor, and a new cell after the one it would
-  follow, built like a cell (its box at the cells' width, the gutter with a
-  green +, the change in the content's column; dashed until accepted)
+  follow, layered like a cell (Patrick): the proposal's box at the cells'
+  width with its header (Accept, Reject) across the top, and the lines in an
+  inner box past the cells' gutter, as a cell's code sits
   (`ProposalView`, long unchanged runs folded); a
   note shows one proposal at a time in place of its text. With more than
   one waiting, a bar offers **Accept all** and **Reject all**. A run of new
@@ -147,6 +148,10 @@ How it fits together:
   save, rebuilding only a replaced cell's editor (rebuilding every cell
   threw the page back to the top, Patrick); a note's go through CodeMirror, so ⌘Z takes them back too, and the
   Undo under the block only acts while the note is as the change left it.
+- **Banners over the file** have a ✕: the notebook's notices (a copied
+  interpreter path, say), and **where the file's earlier chats are**, the
+  same pointer as in Nova's panel (`EarlierChatsBanner`, dismissed per file
+  for the session).
 - **Around the chat** (`NovaAsides`, lent as the view's `notice` and
   `footer`): **Accept all / Reject all** under the last message, as over
   the file; and, over the ask bar, **where the file's earlier chats are**.

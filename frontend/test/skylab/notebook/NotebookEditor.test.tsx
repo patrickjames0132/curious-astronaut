@@ -73,6 +73,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.useRealTimers()
+  clearProposals()
 })
 
 /**
@@ -377,6 +378,9 @@ it('copies the notebooks’ Python path for an IDE’s interpreter', async () =>
   fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
   expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
+  // A notice goes away with its ✕.
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByText(/choose it as the interpreter/)).toBeNull()
 })
 
 it('names every header action for tooltips and screen readers, labels or not', async () => {
@@ -445,11 +449,13 @@ it('shows Nova’s proposals inline, and changes the notebook only on Accept', a
   // The new cell waits after the cell it would follow, before the next one,
   // built like a cell: its box, with the change inside.
   const added = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
-  const order = [...document.querySelectorAll('.nb-cell')].map((element) =>
+  const order = [...document.querySelectorAll('.nb-cell, .nb-cell-proposed')].map((element) =>
     element.getAttribute('aria-label'),
   )
   expect(order).toEqual(['Cell 1, code', 'Proposed Markdown cell', 'Cell 2, code'])
-  expect(added.closest('.nb-cell-proposed > .nb-body')).toBeTruthy()
+  // Layered like a cell: the header across the box, the lines in an inner box.
+  expect(added.querySelector(':scope > .proposal-head')).toBeTruthy()
+  expect(added.querySelector(':scope > .proposal-cell > .proposal-lines')).toBeTruthy()
   expect(screen.getByText('2 changes from Nova, waiting for you')).toBeTruthy()
   expect(cells.source(cells.idAt(2)!)).toBe('y = 2')
 

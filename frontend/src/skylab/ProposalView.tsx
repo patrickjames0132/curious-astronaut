@@ -57,6 +57,9 @@ export function folded(lines: DiffLine[], context = CONTEXT_LINES): ShownLine[] 
  * @param props.after The text it proposes.
  * @param props.title What it is: "Nova suggests a change to this cell".
  * @param props.acceptable Whether Accept can act (the file is on screen).
+ * @param props.inCell Lay the lines out as a cell's content (a new cell): the
+ *   header across the whole box, the lines in an inner box past the cells'
+ *   gutter, as a cell's code sits (Patrick).
  * @returns The diff and its buttons.
  */
 export default function ProposalView({
@@ -65,14 +68,33 @@ export default function ProposalView({
   after,
   title,
   acceptable = true,
+  inCell = false,
 }: {
   proposal: Proposal
   before: string
   after: string
   title: string
   acceptable?: boolean
+  inCell?: boolean
 }) {
-  const lines = lineDiff(before, after).filter((line) => before !== '' || line.kind !== 'removed')
+  const diff = lineDiff(before, after).filter((line) => before !== '' || line.kind !== 'removed')
+  const lines = (
+    <pre className="proposal-lines">
+      {folded(diff).map((line, index) =>
+        line.kind === 'fold' ? (
+          <span key={index} className="proposal-fold">
+            {`⋯ ${line.count} unchanged line${line.count > 1 ? 's' : ''}\n`}
+          </span>
+        ) : (
+          <span key={index} className={`proposal-${line.kind}`}>
+            {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}
+            {line.text}
+            {'\n'}
+          </span>
+        ),
+      )}
+    </pre>
+  )
   return (
     <div
       className="proposal"
@@ -103,21 +125,7 @@ export default function ProposalView({
           </button>
         </span>
       </div>
-      <pre className="proposal-lines">
-        {folded(lines).map((line, index) =>
-          line.kind === 'fold' ? (
-            <span key={index} className="proposal-fold">
-              {`⋯ ${line.count} unchanged line${line.count > 1 ? 's' : ''}\n`}
-            </span>
-          ) : (
-            <span key={index} className={`proposal-${line.kind}`}>
-              {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}
-              {line.text}
-              {'\n'}
-            </span>
-          ),
-        )}
-      </pre>
+      {inCell ? <div className="proposal-cell">{lines}</div> : lines}
     </div>
   )
 }

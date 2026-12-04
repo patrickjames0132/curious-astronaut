@@ -30,6 +30,7 @@ import {
   type SkylabTree,
 } from '../api'
 import { useOpening } from './readerTrip'
+import { EarlierChatsBanner } from './NovaAsides'
 import { moveProposals } from './proposals'
 import { useAppDispatch } from '../store'
 import { skylabPathMoved } from '../store/explorations'
@@ -541,6 +542,9 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
         </nav>
         <div className="skylab-main" data-tour="skylab-note">
           {children}
+          {/* Where this file's earlier chats with Nova are, when they're in
+              another exploration (v9.21.0), as in Nova's panel. */}
+          {openNote && /\.(md|ipynb)$/i.test(openNote) && <EarlierChatsBanner path={openNote} />}
           {openNote && openIsNotebook ? (
             <NotebookEditor
               key={openNote}

@@ -13,7 +13,7 @@ import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import explorations from '../../src/store/explorations'
-import { EarlierChats, PendingBar } from '../../src/skylab/NovaAsides'
+import { EarlierChats, EarlierChatsBanner, PendingBar } from '../../src/skylab/NovaAsides'
 import { SKYLAB_FOLLOW_EVENT } from '../../src/skylab/openRequest'
 import { showFile } from '../../src/skylab/onScreen'
 import { clearProposals, pendingIn, propose } from '../../src/skylab/proposals'
@@ -53,7 +53,7 @@ it('points to the file’s chats in other explorations, and follows one there', 
   cleanup()
   renderHere(<EarlierChats path="RL/n.ipynb" name="n" />)
   const link = await screen.findByRole('button', { name: 'Deep RL' })
-  expect(screen.getByRole('note').textContent).toBe('Earlier chats about n are inDeep RL')
+  expect(screen.getByRole('note').textContent).toBe('Earlier chats about n are in Deep RL')
   expect(screen.queryByRole('button', { name: 'This one' })).toBeNull()
   fireEvent.click(link)
   expect(follow).toHaveBeenCalledWith({ exploration: 'other', path: 'RL/n.ipynb' })
@@ -74,4 +74,21 @@ it('offers Accept all under the chat once more than one change waits', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Accept all' }))
   expect(sources()).toEqual(['a = 1', 'one', 'two'])
   expect(pendingIn('n.ipynb')).toEqual([])
+})
+
+it('shows the same over the file as a banner, until its ✕ dismisses it', async () => {
+  vi.spyOn(api, 'fetchSkylabChats').mockResolvedValue([
+    { id: 'other', name: 'Deep RL', questions: 2 },
+  ])
+  renderHere(<EarlierChatsBanner path="RL/dqn.ipynb" />)
+  expect((await screen.findByRole('note')).textContent).toContain(
+    'Earlier chats about dqn are in Deep RL',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('note')).toBeNull()
+  // Dismissed for the session: shown again, it stays away.
+  cleanup()
+  renderHere(<EarlierChatsBanner path="RL/dqn.ipynb" />)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(screen.queryByRole('note')).toBeNull()
 })

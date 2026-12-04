@@ -643,34 +643,29 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           proposal.change.kind === 'new-cell' && anchorOf(proposal, numberOf) === anchor,
       )
       .map((proposal) => (
-        // Built like a cell (Patrick): the cell's box at the cells' width,
-        // its gutter, and the change in the content's column.
+        // The proposal's own box at the cells' width, its header across the
+        // top, and the lines in an inner box past the gutter, where a cell's
+        // code sits (Patrick: layered like a cell, with Accept above).
         <section
           key={proposal.id}
-          className="nb-cell nb-cell-proposed"
+          className="nb-cell-proposed"
           aria-label={`Proposed ${
             proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
               ? 'Markdown'
               : 'code'
           } cell`}
         >
-          <div className="nb-gutter">
-            <span className="nb-proposed-mark" title="Not in the notebook until you accept it">
-              +
-            </span>
-          </div>
-          <div className="nb-body">
-            <ProposalView
-              proposal={proposal}
-              before=""
-              after={proposal.code}
-              title={
-                proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
-                  ? 'Nova suggests a new Markdown cell'
-                  : 'Nova suggests a new code cell'
-              }
-            />
-          </div>
+          <ProposalView
+            proposal={proposal}
+            before=""
+            after={proposal.code}
+            inCell
+            title={
+              proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
+                ? 'Nova suggests a new Markdown cell'
+                : 'Nova suggests a new code cell'
+            }
+          />
         </section>
       ))
 
@@ -876,9 +871,18 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           </div>
         )}
         {notice && kernelState !== 'setup-failed' && kernelState !== 'failed' && (
-          <p className="nb-banner" role="status">
-            {notice}
-          </p>
+          <div className="nb-banner" role="status">
+            <span>{notice}</span>
+            <button
+              type="button"
+              className="nb-banner-close"
+              onClick={() => setNotice('')}
+              title="Dismiss"
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
         )}
         {pending.length > 1 && (
           <div className="proposal-bar" role="group" aria-label="Nova’s changes">
