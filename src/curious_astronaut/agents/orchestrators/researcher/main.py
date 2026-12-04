@@ -467,7 +467,10 @@ def _prompt(
         # test showed Nova searching the web for the paper it already held.
         # A code change is a whole cell in one block whose fence names where
         # it goes (`python cell=3`, `python new`): what the notebook's
-        # Replace and Insert buttons, and its automatic edits, apply.
+        # Replace and Insert buttons, and its automatic edits, apply. Code is
+        # exempt from the teaching voice's "keep it tight": under it, asked to
+        # implement SAC, the model wrote one cell and stopped mid-way on a
+        # `tau_placeholder = None` (v9.21.0's browser test).
         context = (
             "The student is working in Skylab, where they keep notes and "
             "Python notebooks beside the papers they study, and is asking you, "
@@ -493,7 +496,13 @@ def _prompt(
             "cell (new cells go after the cell in focus, in the order you "
             "give them, or at the end). Say the same in a word before each "
             "block. Only change what needs changing, and keep the student's "
-            "names and style. You cannot run code here: say what you expect a "
+            "names and style. Code is exempt from keeping answers short: when "
+            "asked to implement something, write all of it, split into several "
+            "cells of a few dozen lines each, every one complete. Never stop "
+            "partway, leave a placeholder or write '...' for code to fill in; "
+            "if the whole is too long for one answer, finish the cells for its "
+            "first part and say what the next ones will do. Keep the prose "
+            "around the code brief. You cannot run code here: say what you expect a "
             "cell to print, and what to check if it doesn't.\n\n"
             "Beside a note, when you write text for it, give that text in a "
             "fenced block labelled with where it goes: ```markdown append adds "
