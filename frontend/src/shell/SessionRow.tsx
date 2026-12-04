@@ -3,9 +3,12 @@
  * Description: Shared exploration and thread rows, with consistent rename/delete controls.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { SavedSessionMeta } from '../api'
 import { usePresence } from '../ui/usePresence'
+/** The least room, in px, the menu keeps from the window's bottom edge. */
+const MENU_MARGIN = 8
+
 /** Props for {@link SessionRow}. */
 interface SessionRowProps {
   session: Pick<SavedSessionMeta, 'name'>
@@ -59,6 +62,49 @@ export default function SessionRow({
   const [menuOpen, setMenuOpen] = useState(false)
   // Stays mounted through its exit fade after the menu closes (ui/usePresence).
   const menu = usePresence(menuOpen)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // Where the open menu sits on screen. The menu is `position: fixed`, so the
+  // list it belongs to can't clip it: the Explorations dialog and the rail's
+  // sessions band both scroll (`overflow: auto`), and an absolutely placed
+  // menu on their last row was cut off at their bottom edge (Patrick). Hidden
+  // until measured, which happens before the first paint.
+  const [placement, setPlacement] = useState<CSSProperties | null>(null)
+
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const menuBox = menuRef.current
+    if (!menuOpen || !row || !menuBox) return
+    const rowRect = row.getBoundingClientRect()
+    // Under the row as before, its right edge 4px in from the row's; above
+    // it when the window has no room below for the whole menu.
+    const right = window.innerWidth - rowRect.right + 4
+    const fitsBelow = rowRect.bottom + menuBox.offsetHeight + MENU_MARGIN <= window.innerHeight
+    setPlacement(
+      fitsBelow
+        ? { top: rowRect.bottom, right, transformOrigin: 'top right' }
+        : { bottom: window.innerHeight - rowRect.top, right, transformOrigin: 'bottom right' },
+    )
+  }, [menuOpen])
+
+  // Fixed means it no longer rides along when its list scrolls or the window
+  // resizes, so either closes it rather than leave it floating off its row.
+  // Only a scroll that moves the row counts: a chat streaming in elsewhere
+  // scrolls too, and mustn't snatch the menu away.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = () => setMenuOpen(false)
+    const closeIfRowMoves = (event: Event) => {
+      const row = rowRef.current
+      if (row && event.target instanceof Node && event.target.contains(row)) close()
+    }
+    window.addEventListener('scroll', closeIfRowMoves, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', closeIfRowMoves, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [menuOpen])
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(session.name)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -102,6 +148,7 @@ export default function SessionRow({
 
   return (
     <div
+      ref={rowRef}
       className={`rail-item rail-session${active ? ' active' : ''}`}
       data-tour={active ? 'session-row' : undefined}
     >
@@ -155,7 +202,9 @@ export default function SessionRow({
               the reader's next click. */}
           {menuOpen && <div className="rail-menu-scrim" onClick={() => setMenuOpen(false)} />}
           <div
-            className={`rail-menu${menu.closing ? ' closing' : ''}`}
+            ref={menuRef}
+            className={`rail-menu rail-menu-floating${menu.closing ? ' closing' : ''}`}
+            style={placement ?? { visibility: 'hidden' }}
             role="menu"
             onAnimationEnd={menu.onAnimationEnd}
           >

@@ -5981,6 +5981,35 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Even chips, evenly spaced icons, and a ⋮ menu nothing clips**
+      *(v9.21.1; Patrick, 2026-12-03)* — three fixes. **Chip heights:** in
+      the full-screen chat's tool row, 📚 Library filters stood a few px
+      taller than Model and Paper filters, because an emoji's line metrics
+      are taller than text or a drawn SVG. The 📚 glyph now sets
+      `line-height: 1`, and the row's chips are pinned to 26px (Paper
+      filters' natural height), so no icon or font fallback can make one
+      taller again. **Docked icon spacing:** Model and 📚 inside the docked
+      ask bar looked far apart, then uneven. The eye measures ink, not boxes:
+      the network glyph fills ~12px of its 15px box, while send's solid
+      circle starts at its box edge. The circles went 34px → 30px, and 📚 was
+      pulled in so the ink gaps on both sides of 📚 match. Then Patrick asked
+      for 3px more air everywhere, so both gaps are ~17px. **Lesson
+      recorded:** the first two passes were measured on a mock-up (the
+      landing's pickers moved into the bar), where 📚 is a bare
+      `.scope-wrap`; docked, it's wrapped in `.source-presence` (its
+      slide-in slot), so a `.scope-wrap + .scope-wrap` rule matched nothing
+      on the real bar. Measuring a real docked bar found it. The rule now
+      targets `.model-picker + .source-presence`, whose slot animation
+      already runs the same margin, so the slide still lands smoothly.
+      **⋮ menu clipped:** a row's menu was absolutely placed inside its list,
+      and both the Explorations dialog and the rail's sessions band scroll
+      (`overflow: auto`), so the last row's Delete was cut off at the
+      dialog's edge. The menu is now `position: fixed`, placed from the
+      row's on-screen box, and flips above the row when there's no room
+      below. A scroll that moves its row, or a window resize, closes it; a
+      chat streaming in elsewhere doesn't. Covered by
+      `test/shell/SessionRow.test.tsx`.
+
 - [x] **Nova blasts off from the full-screen chat's top-left margin**
       *(v9.21.0; Patrick, 2026-12-03)* — Patrick painted Nova blasting off
       on a tractor-beam ring and asked for it at the top of the left margin,

@@ -59,6 +59,17 @@ hover controls, Rename/Delete menu and inline name editing (Enter or blur saves;
 Escape cancels). Deleting an active thread returns to a General chat and
 discards its transcript.
 
+**The ⋮ menu floats free of its list** (Patrick). It is `position: fixed`
+(`.rail-menu-floating`), placed from the row's on-screen box: under the row,
+or above it when the window has no room below. An absolutely placed menu was
+clipped by whatever list held its row, since the Explorations dialog and the
+rail's sessions band both scroll (`overflow: auto`), so the last row's
+Delete was cut off at the dialog's bottom edge. Fixed, it no longer follows
+its row, so a scroll that moves the row (not one elsewhere, like a chat
+streaming in) or a window resize closes it. This relies on nothing between
+the row and the viewport having a `transform`, which would trap a fixed
+child; `useSlide`'s row animations leave none behind once they finish.
+
 **Chats and Papers** (v8.31.0, Patrick). One General chat meant a reader
 who'd used it for a search had to clear it to talk about anything else, so
 an exploration can hold several chats now — and once it could, a flat list
