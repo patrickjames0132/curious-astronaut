@@ -90,6 +90,7 @@ import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
+import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
 import HopDots from './HopDots'
 import ComposerNotes from './ComposerNotes'
@@ -1621,56 +1622,65 @@ export default function Teacher({
     // the ones it can retry or answer quickly (v9.0.0).
     if (view) {
       const lights = !!passages && owns(index)
+      // Beside a notebook (v9.21.0), the code in an answer to a question
+      // asked here offers Insert and Replace, aimed at the cell the question
+      // was asked from.
+      const codeActions =
+        view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
+          ? (code: string) => <CodeActions code={code} cellId={chat[index - 1]?.tag?.cellId} />
+          : null
       return (
-        <ChatMessage
-          key={`c${index}`}
-          message={message}
-          {...tags(message, index)}
-          onThreadOpen={(id) => void dispatch(openChat(id))}
-          // A lecture's turn is its beats (v8.50.0): nothing of its own to
-          // light, so it is neither clicked nor shown lit as a whole.
-          active={!message.beats?.length && lights && passages?.active === index}
-          onActivate={
-            passages &&
-            lights &&
-            message.role === 'assistant' &&
-            !message.failed &&
-            !message.beats?.length
-              ? () => passages.onActivate(index)
-              : undefined
-          }
-          onQuote={lights ? passages?.onQuote : undefined}
-          activeBeat={
-            lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
-          }
-          beatsOpen={openByReader[index] ?? index === newestLecture}
-          onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
-          onBeatClick={
-            lights && passages?.onBeat
-              ? (beatIndex) => passages.onBeat?.(index, beatIndex)
-              : undefined
-          }
-          onBeatStep={
-            lights && passages?.onBeat
-              ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
-              : undefined
-          }
-          streaming={asking}
-          working={asking && isLive(message, index)}
-          onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
-          onQuick={
-            asking && index === chat.length - 1 && owns(index) && !message.beats?.length
-              ? () => retryInView(index, true)
-              : undefined
-          }
-          onPaperSeed={onPaperSeed}
-          provider={viewProvider}
-          onEnlarge={setLightbox}
-          askInstead={placedInstead(message, index)}
-          onEdit={editable(message, index)}
-          turn={index}
-          {...elsewhere(message, index)}
-        />
+        <CodeActionsContext.Provider key={`c${index}`} value={codeActions}>
+          <ChatMessage
+            key={`c${index}`}
+            message={message}
+            {...tags(message, index)}
+            onThreadOpen={(id) => void dispatch(openChat(id))}
+            // A lecture's turn is its beats (v8.50.0): nothing of its own to
+            // light, so it is neither clicked nor shown lit as a whole.
+            active={!message.beats?.length && lights && passages?.active === index}
+            onActivate={
+              passages &&
+              lights &&
+              message.role === 'assistant' &&
+              !message.failed &&
+              !message.beats?.length
+                ? () => passages.onActivate(index)
+                : undefined
+            }
+            onQuote={lights ? passages?.onQuote : undefined}
+            activeBeat={
+              lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
+            }
+            beatsOpen={openByReader[index] ?? index === newestLecture}
+            onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
+            onBeatClick={
+              lights && passages?.onBeat
+                ? (beatIndex) => passages.onBeat?.(index, beatIndex)
+                : undefined
+            }
+            onBeatStep={
+              lights && passages?.onBeat
+                ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
+                : undefined
+            }
+            streaming={asking}
+            working={asking && isLive(message, index)}
+            onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
+            onQuick={
+              asking && index === chat.length - 1 && owns(index) && !message.beats?.length
+                ? () => retryInView(index, true)
+                : undefined
+            }
+            onPaperSeed={onPaperSeed}
+            provider={viewProvider}
+            onEnlarge={setLightbox}
+            askInstead={placedInstead(message, index)}
+            onEdit={editable(message, index)}
+            turn={index}
+            {...elsewhere(message, index)}
+          />
+        </CodeActionsContext.Provider>
       )
     }
     // Clicking the bubble re-lights the answer's whole grounding set — so it's

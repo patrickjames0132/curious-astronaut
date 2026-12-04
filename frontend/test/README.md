@@ -133,10 +133,15 @@ test/
     Skylab.test.tsx           — the view (editor stubbed): opening at a
                                 paper's folder, notes vs other files, new
                                 notes, Delete, renames, refusals
+    useSkylabView.test.ts     — asking from Skylab: the file, the focused
+                                cell, the tag; the tag's label and key
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out
     notebook/
+      CodeActions.test.tsx    — Insert; Replace shown first, applied on confirm;
+                                only under Python blocks (v9.21.0)
+      diff.test.ts            — the line diff behind that preview
       intelligence.test.ts    — ruff positions as offsets, completion kinds,
                                 when autocomplete asks
       model.test.ts           — .ipynb read and written as Jupyter would,

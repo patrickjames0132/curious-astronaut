@@ -979,7 +979,10 @@ export async function streamAskSkylab(
 ): Promise<void> {
   const { file, content, focus, ...rest } = body
   await relayAssistant(
-    await postAssistant({ ...rest, view: { kind: 'skylab', file, content, focus } }, handlers.signal),
+    await postAssistant(
+      { ...rest, view: { kind: 'skylab', file, content, focus } },
+      handlers.signal,
+    ),
     handlers,
   )
 }

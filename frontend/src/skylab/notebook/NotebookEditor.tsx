@@ -53,6 +53,9 @@ import {
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
 import { showFile } from '../onScreen'
+import { askSkylab } from '../useSkylabView'
+import { keepChatInView } from '../../assistant/keepChatInView'
+import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
 import { CodeGlyph, MarkdownGlyph, OpenGlyph } from './icons'
 import Cell from './Cell'
@@ -135,6 +138,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [apps, setApps] = useState<SkylabApps | null>(null)
   const lintable = useRef(true)
 
+  const dispatch = useAppDispatch()
+  const provider = useAppSelector((state) => state.workspace.provider)
   const kernel = useRef<string | null>(null)
   const latest = useRef<Notebook | null>(null)
   latest.current = notebook
@@ -559,6 +564,33 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     }
   }
 
+  /**
+   * Fix with Nova (v9.21.0): focus the failing cell, open Nova's dock, and
+   * ask why the cell failed; the answer's Replace aims at this cell.
+   *
+   * @param cellId The failing cell.
+   * @param number Its 1-based number, for the question's words.
+   * @param error What it raised.
+   * @param error.ename The exception's name.
+   * @param error.evalue Its message.
+   */
+  const fixWithNova = (
+    cellId: string,
+    number: number,
+    error: { ename: string; evalue: string },
+  ) => {
+    setSelected(cellId)
+    selectedRef.current = cellId
+    keepChatInView()
+    void dispatch(
+      askSkylab({
+        threadId: '',
+        question: `Cell ${number} fails with ${error.ename}: ${error.evalue}. Why, and how do I fix it?`,
+        provider,
+      }),
+    )
+  }
+
   const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
   const cells = notebook?.cells ?? []
 
@@ -804,6 +836,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               updateCells((all) => all.filter((each) => each.id !== cell.id))
               setSelected(neighbour?.id ?? null)
             }}
+            onFix={(error) => fixWithNova(cell.id, index + 1, error)}
             diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
             complete={complete}
             inspect={inspect}

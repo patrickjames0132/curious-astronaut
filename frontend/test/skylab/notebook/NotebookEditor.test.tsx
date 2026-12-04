@@ -6,14 +6,32 @@
  *   a vanished kernel replaced once, and autosaving the .ipynb. Real CodeMirror; the API stubbed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import type { ReactElement } from 'react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import workspace from '../../../src/store/workspace'
+import transcript from '../../../src/store/transcript'
+import explorations from '../../../src/store/explorations'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { startCompletion } from '@codemirror/autocomplete'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../../src/api'
 import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../src/api'
+import { KEEP_CHAT_EVENT } from '../../../src/assistant/keepChatInView'
 import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
 import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
+
+/**
+ * Render inside a store, as the app does: the notebook asks Nova through it.
+ *
+ * @param ui What to render.
+ * @returns The render result.
+ */
+function renderInStore(ui: ReactElement) {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  return render(<Provider store={store}>{ui}</Provider>)
+}
 
 const READY: SkylabPython = { state: 'ready', detail: '', packages: ['ipykernel'], lab: true }
 
@@ -67,7 +85,7 @@ async function open(...sources: string[]) {
     content: notebookOf(...sources),
     version: '1796266771493388715',
   })
-  const view = render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  const view = renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
   // The kernel's "Ready" and the cells' editors arrive separately; on a slow
   // runner (CI's Ubuntu) Ready came first and a test found no editor yet.
@@ -177,7 +195,7 @@ it('sets up Python first when it isn’t there, saying so', async () => {
     content: notebookOf('1'),
     version: '1',
   })
-  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText(/Setting up Python for notebooks/)).toBeTruthy())
   expect(build).toHaveBeenCalled()
   await act(async () => {
@@ -193,7 +211,7 @@ it('says what to install when the lab extra is missing, and starts no kernel', a
     content: notebookOf('1'),
     version: '1',
   })
-  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText(/curious-astronaut\[lab\]/)).toBeTruthy())
   expect(api.startSkylabKernel).not.toHaveBeenCalled()
 })
@@ -373,4 +391,36 @@ it('names every header action for tooltips and screen readers, labels or not', a
     const button = screen.getByRole('button', { name })
     expect(button.title).not.toBe('')
   }
+})
+
+it('Fix with Nova opens the dock and asks why the failing cell failed, from that cell', async () => {
+  runsAs({
+    '1/0': [
+      {
+        type: 'output',
+        output: {
+          output_type: 'error',
+          ename: 'ZeroDivisionError',
+          evalue: 'division by zero',
+          traceback: ['ZeroDivisionError: division by zero'],
+        },
+      },
+      { type: 'done' },
+    ],
+  })
+  const stream = vi.spyOn(api, 'streamAskSkylab').mockResolvedValue()
+  const opened = vi.fn()
+  window.addEventListener(KEEP_CHAT_EVENT, opened)
+  await open('x = 1', '1/0')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 2' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Fix with Nova' }))
+  await waitFor(() => expect(stream).toHaveBeenCalled())
+  window.removeEventListener(KEEP_CHAT_EVENT, opened)
+  expect(opened).toHaveBeenCalled()
+  const body = stream.mock.calls[0][0]
+  expect(body.question).toBe(
+    'Cell 2 fails with ZeroDivisionError: division by zero. Why, and how do I fix it?',
+  )
+  expect(body.file).toBe('n.ipynb')
+  expect(body.focus).toBe(1)
 })

@@ -25,8 +25,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
+import type { Element as HastElement, ElementContent } from 'hast'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -38,6 +39,18 @@ import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
 import { remarkCite } from './remarkCite'
 import { remarkQuote } from './remarkQuote'
+import { CodeActionsContext } from '../../skylab/notebook/CodeActions'
+
+/**
+ * The text inside a Markdown syntax node, all its text descendants joined.
+ *
+ * @param node The node.
+ * @returns Its text.
+ */
+function hastText(node: HastElement | ElementContent): string {
+  if (node.type === 'text') return node.value
+  return 'children' in node ? node.children.map(hastText).join('') : ''
+}
 
 /**
  * One node, lit — the companion to `GraphGlyph`, marking the chips that
@@ -122,8 +135,27 @@ export default function AnswerMarkdown({
   /** Light a quoted passage in the paper being read (the Reader's, v8.45.0). */
   onQuote?: (quote: string) => void
 }) {
+  // Beside a notebook (v9.21.0), Python blocks offer Insert and Replace.
+  const codeActions = useContext(CodeActionsContext)
   const components = useMemo<Components>(
     () => ({
+      // A code block, with the notebook's buttons under it when there are any.
+      pre: ({ node, children }) => {
+        const code = node?.children.find(
+          (child): child is HastElement => child.type === 'element' && child.tagName === 'code',
+        )
+        const classes = code?.properties?.className
+        const language = (Array.isArray(classes) ? classes : [])
+          .map(String)
+          .find((name) => name.startsWith('language-'))
+        const python = !language || /^language-(python|py|ipython|python3)$/.test(language)
+        return (
+          <>
+            <pre>{children}</pre>
+            {codeActions && code && python && codeActions(hastText(code).replace(/\n$/, ''))}
+          </>
+        )
+      },
       // Links always open in a new tab — an answer lives in a docked panel.
       a: ({ href, children }) => (
         <a href={href} target="_blank" rel="noreferrer">
@@ -268,7 +300,7 @@ export default function AnswerMarkdown({
           <q className="paper-quote-plain">{children}</q>
         ),
     }),
-    [graphRefs, sourceRefs, paperRefs, onRefClick, onPaperSeed, provider, onQuote],
+    [graphRefs, sourceRefs, paperRefs, onRefClick, onPaperSeed, provider, onQuote, codeActions],
   )
 
   // Dollars sorted out before remark-math ever sees them — money in prose is

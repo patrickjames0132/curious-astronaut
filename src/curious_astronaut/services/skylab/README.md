@@ -122,6 +122,17 @@ Nothing is ever deleted for good. `trash` hands the path to **send2trash**
 dependency since v9.17.0. The tree's 🗑 Delete calls it at once, like the rail's
 Delete; a confirmation for every Delete in the app is a OnePager ticket.
 
+## The paper a file belongs to (v9.21.0)
+
+Nova grounds a question asked in Skylab in the paper whose folder the file
+sits in. `paper_of(path)` walks up from the file to the nearest folder marked
+as a paper's. It's the marker that counts, so a dragged folder still works.
+A paper's marker now also carries **`ref`**, how Nova reads the paper (its
+arXiv id when it has one, else the provider's id), and its **`title`**: the
+card sends both to `locate`, which writes them into a new marker and fills
+them into an older one the next time it's opened. Owning a folder still
+compares only `kind`, `id` and `exploration`.
+
 ## Notebooks (v9.19.0)
 
 `.ipynb` files are `notebook` in the tree and read and save through the same

@@ -529,6 +529,16 @@ export const SKYLAB_TOUR: TourStep[] = [
       'asks which version to keep rather than overwriting it.',
   },
   {
+    target: NOVA_SPOT,
+    presentIf: NOVA_PRESENT,
+    title: 'Nova, beside your notebook',
+    body:
+      'Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
+      'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
+      'Fix with Nova asks for you. Code in its answers comes with Insert as new cell and ' +
+      'Replace cell, which shows the change first. Nothing runs until you run it.',
+  },
+  {
     target: '[data-tour="skylab-root"]',
     title: 'Where the files are',
     body:

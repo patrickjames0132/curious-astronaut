@@ -413,3 +413,92 @@
     padding: 3px 8px;
   }
 }
+
+/* --- Nova beside the notebook (v9.21.0) --- */
+.nb-error-block {
+  position: relative;
+}
+.nb-fix {
+  margin: 2px 12px 6px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 55%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
+  color: var(--skylab-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.nb-fix:hover,
+.nb-fix:focus-visible {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--skylab-ink) 35%, transparent);
+}
+/* Under a code block in Nova's answer: Insert, Replace, and the change. */
+.nb-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 10px;
+}
+.nb-code-actions > button,
+.nb-diff-actions > button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nb-code-actions > button:hover,
+.nb-code-actions > button:focus-visible,
+.nb-diff-actions > button:hover {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+}
+.nb-code-done {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nb-diff {
+  flex-basis: 100%;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 45%, var(--border));
+  border-radius: 8px;
+  background: var(--panel);
+}
+.nb-diff-title {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--text-strong);
+}
+.nb-diff-lines {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0 0 8px;
+  font: 12px/1.45 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.nb-diff-removed {
+  display: block;
+  background: color-mix(in srgb, #d9705c 16%, transparent);
+  color: #d9705c;
+}
+.nb-diff-added {
+  display: block;
+  background: color-mix(in srgb, #6cbf7a 16%, transparent);
+  color: #6cbf7a;
+}
+.nb-diff-same {
+  display: block;
+  color: var(--muted);
+}
+.nb-diff-actions {
+  display: flex;
+  gap: 6px;
+}
+.nb-diff-actions .nb-diff-confirm {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+}

@@ -75,6 +75,8 @@ export interface CellProps {
   onType: (type: CellType) => void
   /** Clear its outputs and run count (code cells). */
   onClear: () => void
+  /** Ask Nova why it failed (v9.21.0), from an error in its outputs. */
+  onFix?: (error: { ename: string; evalue: string }) => void
   /** ruff's problems in this cell (v9.20.0). */
   diagnostics: LintDiagnostic[]
   /** Ask the kernel what could be typed at the cursor; null without a kernel. */
@@ -278,7 +280,7 @@ export default function Cell(props: CellProps) {
             inspect={props.inspect}
           />
         )}
-        {cell.type === 'code' && <Outputs outputs={cell.outputs} />}
+        {cell.type === 'code' && <Outputs outputs={cell.outputs} onFix={props.onFix} />}
       </div>
       <div className="nb-cell-tools" onClick={(event) => event.stopPropagation()}>
         {/* Sized to the option it shows, not its longest ("Markdown"), which

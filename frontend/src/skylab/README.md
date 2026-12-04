@@ -23,6 +23,9 @@ skylab/
   notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header
   paths.ts       — pure rules over workspace-relative paths
+  onScreen.ts    — the file on screen, for Nova (v9.21.0)
+  useSkylabView.ts — what Skylab lends Nova, and askSkylab (v9.21.0)
+  openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
   skylab.css     — the view, and the rail beaker's glow
 ```
 
@@ -54,6 +57,34 @@ dock in Skylab yet.
 `box-shadow` on the card, which brightens on hover. The card's resting glow
 (Patrick: "a nice neon purple that glows") went to every card on the card
 home at review, each in its own accent (`tools/README.md`).
+
+## Nova beside Skylab (v9.21.0, stage 4)
+
+Settled with Patrick on 2026-12-03, all three of his picks:
+- **The exploration's chats.** Nova talks in the same chats as everywhere
+  else, its questions tagged **`<file> › Skylab`**; a click on the tag
+  reopens Skylab at the file.
+- **A preview before Replace.** The change shows line by line before
+  anything is replaced.
+- **Notes too.** Nova works beside a note as well as a notebook.
+
+How it fits together:
+- **Nova docks beside Skylab.** The shell puts Skylab inside the body, in
+  front of the paper's surface, which stays mounted behind it, hidden, so
+  Nova stays where it is and docks beside it like any view (right, bottom or
+  floating). While it's closed, its astronaut floats over the note area.
+- **The file on screen** is registered by its editor (`onScreen`): its
+  path, its text as it stands (unsaved edits included), and for a notebook
+  the cell in focus and the edits an answer can make. `useSkylabView` reads
+  it, and `askSkylab` sends the file, its text and the focused cell to the
+  backend's `skylab` view, which adds the paper the file's folder belongs to.
+- **Code in an answer** about the notebook on screen (`notebook/CodeActions`)
+  offers **Insert as new cell** and **Replace cell n**, aimed at the cell the
+  question was asked from (the tag's `cellId`). Replace shows the change line
+  by line first (`notebook/diff`) and changes nothing until confirmed;
+  nothing ever runs.
+- **Fix with Nova**, under any error output, focuses the failing cell, opens
+  the dock and asks why it failed, so its answer's Replace aims at that cell.
 
 ## The tree
 
