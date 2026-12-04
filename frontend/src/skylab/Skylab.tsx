@@ -48,7 +48,7 @@ const PREVIEW_KEY = 'ca.skylabPreview'
 /** localStorage keys for the file tree's panel: its width, and whether it's open (v9.20.1). */
 const TREE_WIDTH_KEY = 'ca.skylabTreeWidth'
 const TREE_OPEN_KEY = 'ca.skylabTreeOpen'
-/** The folded file tree's strip, px: room for the » that opens it. */
+/** The folded file tree's strip, px: room for the File Explorer folder that opens it. */
 export const TREE_FOLDED_WIDTH = 34
 
 /** Props for {@link Skylab}. */
@@ -108,7 +108,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const [preview, setPreview] = useState(previewRemembered)
   // The file tree's panel (v9.20.1, Patrick): resized by dragging its right
   // edge, like the app's other side panels; folded by « at its foot (or a
-  // drag well past its floor) to a strip whose » opens it again, as does a
+  // drag well past its floor) to a strip whose glowing folder opens it again, as does a
   // drag outward from the strip. Both are remembered.
   const [treeOpen, setTreeOpen] = useState(treeOpenRemembered)
   const foldTree = (open: boolean) => {
@@ -406,6 +406,19 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           data-tour={treeOpen ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
+          {/* Folded, the strip holds just this (Patrick): a glowing folder,
+              the way back to the files. */}
+          {!treeOpen && (
+            <button
+              type="button"
+              className="skylab-side-reopen"
+              onClick={() => foldTree(true)}
+              title="File Explorer"
+              aria-label="File Explorer"
+            >
+              <FolderGlyph open={false} />
+            </button>
+          )}
           <div
             className="skylab-side-inner"
             style={{ width: treePanel.width }}
@@ -532,7 +545,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
               )}
             </div>
           </div>
-          <div className="skylab-side-foot">
+          <div className="skylab-side-foot" hidden={!treeOpen}>
             <button
               type="button"
               className="skylab-fold"

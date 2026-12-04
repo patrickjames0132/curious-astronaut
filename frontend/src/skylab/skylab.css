@@ -913,3 +913,47 @@ button.skylab-crumb:focus-visible {
   bottom: 18px;
   right: 22px;
 }
+
+/* The folded file panel's one control (v9.21.0, Patrick): a glowing purple
+   folder at the top of the strip, opening the files. */
+.skylab-side-reopen {
+  position: absolute;
+  top: 12px;
+  /* Centred by its margins, not a transform: the pop-in animation sets its
+     own transform, which threw it half off the strip. */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--skylab-ink);
+  cursor: pointer;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--skylab-ink) 75%, transparent))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--skylab-ink) 45%, transparent));
+  animation: pop var(--motion-pop, 0.15s) var(--ease-rise, ease) both;
+}
+.skylab-side-reopen svg {
+  width: 18px;
+  height: 18px;
+}
+.skylab-side-reopen:hover,
+.skylab-side-reopen:focus-visible {
+  background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
+  filter: drop-shadow(0 0 6px var(--skylab-ink))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--skylab-ink) 60%, transparent));
+}
+.skylab-side-foot[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skylab-side-reopen {
+    animation: none;
+  }
+}
