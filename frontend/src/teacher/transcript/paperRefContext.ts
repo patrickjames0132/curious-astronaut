@@ -14,8 +14,12 @@
 
 import { createContext } from 'react'
 
-/** Opens the paper at a place (`section:4.2`, …); null: no paper to open. */
-export type PaperRefOpener = ((target: string) => void) | null
+/** Opens the paper at a place (`section:4.2`, …), given too the link Nova
+ *  wrote for it, if it wrote one (opened in a new tab when it's to another
+ *  paper); null: no paper to open. */
+export type PaperRefOpener =
+  | ((target: string, link?: { href: string; paper: string }) => void)
+  | null
 
 /** The opener for the answers inside it. */
 export const PaperRefContext = createContext<PaperRefOpener>(null)

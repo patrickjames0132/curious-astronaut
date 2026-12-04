@@ -53,3 +53,44 @@ it('leaves them as words with no paper to open', () => {
   expect(screen.queryAllByRole('link')).toHaveLength(0)
   expect(container.textContent).toContain('Section 4.2 gives the loss')
 })
+
+const LINKED =
+  'See [Section 2](https://ar5iv.labs.arxiv.org/html/1312.5602#S2), ' +
+  '[Algorithm 1](https://ar5iv.labs.arxiv.org/html/1312.5602#:~:text=Deep%20Q) and ' +
+  "[Gymnasium's CartPole](https://gymnasium.farama.org/cart_pole/)."
+
+it('opens a link Nova wrote to a place in the paper in the Reader, one link deep', () => {
+  const open = vi.fn()
+  render(
+    <PaperRefContext.Provider value={open}>
+      <AnswerMarkdown text={LINKED} />
+    </PaperRefContext.Provider>,
+  )
+  const links = screen.getAllByRole('link')
+  // One link each, never a Reader link inside a web link.
+  expect(links.map((link) => link.textContent)).toEqual([
+    'Section 2',
+    'Algorithm 1',
+    "Gymnasium's CartPole",
+  ])
+  expect(document.querySelectorAll('a a')).toHaveLength(0)
+  fireEvent.click(links[0])
+  fireEvent.click(links[1])
+  expect(open.mock.calls).toEqual([
+    [
+      'id:S2|section:2',
+      { href: 'https://ar5iv.labs.arxiv.org/html/1312.5602#S2', paper: '1312.5602' },
+    ],
+    [
+      'algorithm:1',
+      { href: 'https://ar5iv.labs.arxiv.org/html/1312.5602#:~:text=Deep%20Q', paper: '1312.5602' },
+    ],
+  ])
+  // The web stays the web, in a new tab.
+  expect(links[2].getAttribute('target')).toBe('_blank')
+})
+
+it('sends every link to a new tab with no paper to open', () => {
+  render(<AnswerMarkdown text={LINKED} />)
+  for (const link of screen.getAllByRole('link')) expect(link.getAttribute('target')).toBe('_blank')
+})

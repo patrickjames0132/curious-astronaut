@@ -153,7 +153,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
       notice: file ? createElement(EarlierChats, { path: file.path, name: tag.title }) : undefined,
       openPlace:
         file && hasPaper
-          ? (target: string) => void dispatch(openPaperRef(file.path, target))
+          ? (target: string, link?: { href: string; paper: string }) =>
+              void dispatch(openPaperRef(file.path, target, link))
           : undefined,
       footer: file ? createElement(PendingBar, { path: file.path }) : undefined,
       copy: {

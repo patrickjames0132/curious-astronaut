@@ -80,7 +80,7 @@ export interface AssistantView {
   footer?: ReactNode
   /** Opens the view's paper at a place its answers name ("Section 4.2"),
    *  making those places links (Skylab, beside a paper's file, v9.21.0). */
-  openPlace?: (target: string) => void
+  openPlace?: (target: string, link?: { href: string; paper: string }) => void
   /** Whether there is anything to ask over yet (a course; a readable paper);
    *  the bar won't send until there is. */
   available: boolean

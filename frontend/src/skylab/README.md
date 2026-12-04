@@ -153,6 +153,15 @@ How it fits together:
   text is in. The shell's Skylab-closing key includes the tool, so the
   paper whose card home Skylab was opened from still shows its Reader. A
   place the paper hasn't (or a PDF-only paper) opens the Reader at the top.
+  **Nova's own links to the paper count too**: its first answers linked
+  places itself ("[Section 2](https://ar5iv…/1312.5602#S2)"), and the
+  plugin's link inside that web link let the web link win, off to the paper
+  online (Patrick). Now the plugin leaves links' words alone, and
+  `AnswerMarkdown` reads a link to an arXiv or ar5iv paper as a place: its
+  anchor first (the Reader's ids are the same LaTeXML ids, `S2`, `S2.E1`),
+  then the place its words name. A link to another paper opens in a new tab;
+  every other link always did. The framing also asks for places as plain
+  words, never links.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

@@ -68,11 +68,29 @@ function* everyBlock(blocks: ReaderBlock[]): Generator<ReaderBlock> {
  *
  * @param sections The document's sections.
  * @param target `section:4.2`, `equation:5`, `figure:3`, `table:1`,
- *   `algorithm:1`.
+ *   `algorithm:1`, `id:S2.E1` (an anchor of the paper's arXiv HTML), or
+ *   several joined by `|`, tried in turn.
  * @returns The section's or block's id, or null when the paper has no such
  *   place (or the answer got its number wrong).
  */
 export function resolvePaperRef(sections: ReaderSection[], target: string): string | null {
+  // Several, tried in turn: a link's anchor, then the place its words name.
+  if (target.includes('|')) {
+    for (const each of target.split('|')) {
+      const found = resolvePaperRef(sections, each)
+      if (found) return found
+    }
+    return null
+  }
+  if (target.startsWith('id:')) {
+    const id = target.slice(3)
+    for (const section of sections) {
+      if (section.id === id) return id
+      for (const block of everyBlock(section.blocks))
+        if ('id' in block && block.id === id) return id
+    }
+    return null
+  }
   const [kind, wanted] = target.split(':')
   if (!wanted) return null
   if (kind === 'section') {

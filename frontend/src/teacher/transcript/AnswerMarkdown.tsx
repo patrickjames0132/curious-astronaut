@@ -40,7 +40,7 @@ import type { PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
 import { remarkCite } from './remarkCite'
-import { remarkPaperRef } from './remarkPaperRef'
+import { placeOfLink, remarkPaperRef } from './remarkPaperRef'
 import { PaperRefContext } from './paperRefContext'
 import { remarkQuote } from './remarkQuote'
 import { CodeActionsContext } from '../../skylab/notebook/CodeActions'
@@ -172,11 +172,32 @@ export default function AnswerMarkdown({
         )
       },
       // Links always open in a new tab — an answer lives in a docked panel.
-      a: ({ href, children }) => (
-        <a href={href} target="_blank" rel="noreferrer">
-          {children}
-        </a>
-      ),
+      a: ({ href, children, node }) => {
+        // A link Nova wrote to a place in the paper ("[Section 2](…ar5iv…#S2)")
+        // opens it in the Reader when there's one to open (v9.21.0).
+        const place = openPlace && href && node ? placeOfLink(href, hastText(node)) : null
+        if (place && openPlace)
+          return (
+            <a
+              href={href}
+              className="paper-place"
+              title="Open this in the paper's Reader"
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                openPlace(place.target, { href: href!, paper: place.paper })
+              }}
+            >
+              {children}
+            </a>
+          )
+        // Everything else leaves the app in a new tab, never this one.
+        return (
+          <a href={href} target="_blank" rel="noreferrer">
+            {children}
+          </a>
+        )
+      },
       // The synthetic citation element from remarkCite. Clickable only when its
       // index resolves to a node; otherwise it degrades to the bare `[n]` text.
       citeref: ({ index, children }: { index?: string; children?: ReactNode }) => {

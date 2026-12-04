@@ -13,7 +13,7 @@ import explorations, { threadTool } from '../../src/store/explorations'
 import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 import { takeReaderJump } from '../../src/reader/paperRefs'
-import { openPaperRef } from '../../src/skylab/openPaperRef'
+import { openPaperRef, samePaper } from '../../src/skylab/openPaperRef'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -69,4 +69,20 @@ it('opens nothing for a file outside a paper’s folder', async () => {
   const before = active(store)
   await store.dispatch(openPaperRef('loose/scratch.md', 'section:1'))
   expect(active(store)).toEqual(before)
+})
+
+it('opens a link to another paper in a new tab, not this one', async () => {
+  vi.spyOn(api, 'fetchSkylabPaper').mockResolvedValue({
+    id: 'CorpusId:1',
+    ref: '1312.5602',
+    title: 'Playing Atari',
+  })
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  const store = makeStore()
+  const before = active(store)
+  const elsewhere = { href: 'https://arxiv.org/abs/1509.06461', paper: '1509.06461' }
+  await store.dispatch(openPaperRef('RL/Atari/dqn.ipynb', 'section:3', elsewhere))
+  expect(opened).toHaveBeenCalledWith(elsewhere.href, '_blank', 'noreferrer')
+  expect(active(store)).toEqual(before)
+  expect(samePaper('arXiv:1312.5602v2', '1312.5602')).toBe(true)
 })

@@ -39,16 +39,37 @@ export function paperOfFile(path: string): Promise<SkylabPaper | null> {
 }
 
 /**
+ * Whether an arXiv id in a link is a paper's, versions and `arXiv:` aside.
+ *
+ * @param linked The id in the link.
+ * @param ref The paper's ref (its arXiv id, when it has one).
+ * @returns Whether they name one paper.
+ */
+export function samePaper(linked: string, ref: string): boolean {
+  const bare = (id: string) =>
+    id
+      .replace(/^arxiv:/i, '')
+      .replace(/v\d+$/, '')
+      .toLowerCase()
+  return bare(linked) === bare(ref)
+}
+
+/**
  * Open the Reader of a file's paper at a place.
  *
  * @param path The Skylab file the answer was about.
- * @param target Where: `section:4.2`, `equation:5`, `figure:3`, …
+ * @param target Where: `section:4.2`, `equation:5`, `figure:3`, `id:S2`, …
+ * @param link The link Nova wrote for it, if it wrote one: its address and
+ *   the arXiv id in it. A link to another paper opens in a new tab instead.
  * @returns The thunk; it settles once the Reader is opening.
  */
-export function openPaperRef(path: string, target: string) {
+export function openPaperRef(path: string, target: string, link?: { href: string; paper: string }) {
   return async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
     const paper = await paperOfFile(path)
-    if (!paper) return
+    if (!paper || (link && !samePaper(link.paper, paper.ref))) {
+      if (link) window.open(link.href, '_blank', 'noreferrer')
+      return
+    }
     const state = getState()
     const record = state.explorations.byId[state.explorations.activeId]
     const known = record?.threads.find(

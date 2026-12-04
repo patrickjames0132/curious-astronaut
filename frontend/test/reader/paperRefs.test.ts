@@ -51,6 +51,11 @@ it('finds each place by its number or label', () => {
   expect(resolvePaperRef(SECTIONS, 'figure:3')).toBe('F3')
   expect(resolvePaperRef(SECTIONS, 'table:1')).toBe('T1')
   expect(resolvePaperRef(SECTIONS, 'algorithm:1')).toBe('A1')
+  // An anchor of the paper's arXiv HTML, then the words as a fallback.
+  expect(resolvePaperRef(SECTIONS, 'id:E6')).toBe('E6')
+  expect(resolvePaperRef(SECTIONS, 'id:S4.SS2')).toBe('S4.SS2')
+  expect(resolvePaperRef(SECTIONS, 'id:S9|section:3')).toBe('S3')
+  expect(resolvePaperRef(SECTIONS, 'id:S9|section:9')).toBeNull()
   // Not in this paper (or a number the answer got wrong): nowhere.
   expect(resolvePaperRef(SECTIONS, 'section:9')).toBeNull()
   expect(resolvePaperRef(SECTIONS, 'figure:1')).toBeNull()
