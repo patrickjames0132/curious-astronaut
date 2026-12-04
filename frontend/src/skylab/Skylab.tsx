@@ -406,8 +406,8 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           data-tour={treeOpen ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
-          {/* Folded, the strip holds just this (Patrick): a glowing folder,
-              the way back to the files. */}
+          {/* Folded, the strip's way back to the files (Patrick): a glowing
+              folder at its top, as well as the » at its foot. */}
           {!treeOpen && (
             <button
               type="button"
@@ -545,7 +545,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
               )}
             </div>
           </div>
-          <div className="skylab-side-foot" hidden={!treeOpen}>
+          <div className="skylab-side-foot">
             <button
               type="button"
               className="skylab-fold"

@@ -914,8 +914,8 @@ button.skylab-crumb:focus-visible {
   right: 22px;
 }
 
-/* The folded file panel's one control (v9.21.0, Patrick): a glowing purple
-   folder at the top of the strip, opening the files. */
+/* The folded file panel's glowing purple folder (v9.21.0, Patrick), at the
+   top of the strip, opening the files; the » at its foot stays too. */
 .skylab-side-reopen {
   position: absolute;
   top: 12px;
@@ -948,9 +948,6 @@ button.skylab-crumb:focus-visible {
   background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
   filter: drop-shadow(0 0 6px var(--skylab-ink))
     drop-shadow(0 0 14px color-mix(in srgb, var(--skylab-ink) 60%, transparent));
-}
-.skylab-side-foot[hidden] {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .skylab-side-reopen {

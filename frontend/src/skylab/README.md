@@ -331,9 +331,9 @@ The backend's `move` refuses a name already taken in the destination.
 **The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
 edge, as with the app's other side panels: `ui/useResizablePanel` with
 `side: 'left'`, 200–560px, and at most 45% of the window, the width
-remembered. **«** at its foot folds it to a 34px strip holding just a
-**glowing purple folder** at its top, *File Explorer*, which opens it again
-(v9.21.0, Patrick; it replaced a » at the strip's foot). Dragging well past
+remembered. **«** at its foot folds it to a 34px strip with a **glowing
+purple folder** at its top, *File Explorer*, and **»** at its foot, either
+opening it again (v9.21.0, Patrick: redundant, and both wanted). Dragging well past
 the floor folds it too, and dragging the strip outward reopens it, as the
 app's left rail does. « sits at the open panel's right end, by the edge it
 folds toward. It opens at

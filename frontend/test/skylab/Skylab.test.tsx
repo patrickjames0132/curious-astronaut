@@ -311,7 +311,7 @@ it('closes', async () => {
   expect(onClose).toHaveBeenCalled()
 })
 
-it('folds the file tree with «, leaving a File Explorer folder that opens it again, remembered', async () => {
+it('folds the file tree with «, leaving » and a File Explorer folder to open it again, remembered', async () => {
   localStorage.removeItem('ca.skylabTreeOpen')
   const view = render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
@@ -330,8 +330,8 @@ it('folds the file tree with «, leaving a File Explorer folder that opens it ag
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   expect(panel().className).toContain('folded')
-  // Folded, the strip holds just the folder (Patrick): no » below it.
-  expect(screen.queryByRole('button', { name: 'Show the files' })).toBeNull()
+  // Folded, the strip has the folder at its top as well as » at its foot.
+  expect(screen.getByRole('button', { name: 'Show the files' })).toBeTruthy()
   const folder = screen.getByRole('button', { name: 'File Explorer' })
   expect(folder.title).toBe('File Explorer')
   fireEvent.click(folder)
