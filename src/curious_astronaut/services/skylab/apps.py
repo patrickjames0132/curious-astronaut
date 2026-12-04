@@ -219,6 +219,30 @@ def available() -> list[App]:
     return found
 
 
+def split_command(command: str, windows: bool = os.name == "nt") -> list[str]:
+    """Split a command into arguments the way its platform's shell would.
+
+    On Windows, ``shlex``'s non-POSIX mode keeps backslashes (paths) but also
+    keeps the quotes around a quoted part, so ``"C:/Program Files/x.exe"``
+    would reach the program with its quotes on, and it wouldn't start. A
+    matching pair of quotes around a part is taken off. (CI's Windows runner
+    caught it, v9.20.1.)
+
+    Args:
+        command: The command as the reader wrote it.
+        windows: Split the Windows way (by default, on Windows).
+
+    Returns:
+        Its arguments.
+    """
+    if not windows:
+        return shlex.split(command)
+    return [
+        part[1:-1] if len(part) >= 2 and part[0] == part[-1] and part[0] in "\"'" else part
+        for part in shlex.split(command, posix=False)
+    ]
+
+
 def command_for(app_id: str, file: Path) -> list[str]:
     """The command that opens a file in one of the apps.
 
@@ -237,7 +261,7 @@ def command_for(app_id: str, file: Path) -> list[str]:
         apps = config.skylab.open_with
         try:
             custom = apps[int(app_id.removeprefix("custom:"))]
-            parts = shlex.split(custom.command, posix=os.name != "nt")
+            parts = split_command(custom.command)
         except (ValueError, IndexError) as error:
             raise SkylabError("That app isn't in Settings any more.") from error
         if not parts:
