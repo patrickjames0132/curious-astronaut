@@ -14,8 +14,10 @@
  *   undone): **Insert as new cell** and **Replace cell n** beside a notebook,
  *   **Add to note** and **Replace note** beside a note, each proposing it.
  *
- * A finished answer's labelled blocks are proposed on their own
- * (`useSkylabView`'s `proposeAnswer`). Acting needs the file on screen; from
+ * An answer's labelled blocks are proposed on their own, each as soon as it
+ * is written (`useSkylabView`'s `proposeAnswer`), so Accept and Reject show
+ * while Nova is still writing; until then, and for an unlabelled block until
+ * the answer ends, the block shows nothing. Acting needs the file on screen; from
  * anywhere else the block offers to open it. Nothing ever runs.
  *
  * `CodeActionsContext` carries them to `teacher/transcript/AnswerMarkdown`,
@@ -93,15 +95,20 @@ function whereOf(proposal: Proposal, file: SkylabFile | null): string {
  * @param props.language The fence's language, '' for none.
  * @param props.cellId The cell the question was asked from, if any: where a
  *   new cell goes, and what Replace changes when the fence names no cell.
+ * @param props.writing Whether Nova is still writing the answer: a block not
+ *   yet proposed then shows nothing, since a labelled one is proposed the
+ *   moment its fence closes and an unlabelled one waits for the end.
  * @returns The buttons, or nothing for a block that isn't a change to the file.
  */
 export function CodeActions({
+  writing = false,
   path,
   code,
   meta,
   language = 'python',
   cellId,
 }: {
+  writing?: boolean
   path: string
   code: string
   meta?: string
@@ -175,6 +182,8 @@ export function CodeActions({
       </div>
     )
 
+  // Still being written: no Insert under a block that's about to be proposed.
+  if (writing && !proposal) return null
   const rejected = proposal?.status === 'rejected' && (
     <span className="nb-code-done" role="status">
       Rejected.

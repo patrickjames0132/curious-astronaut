@@ -1629,6 +1629,7 @@ export default function Teacher({
         view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
           ? (code: string, meta?: string, language?: string) => (
               <CodeActions
+                writing={asking && isLive(message, index)}
                 path={chat[index - 1]?.tag?.path ?? ''}
                 code={code}
                 meta={meta}
@@ -1919,6 +1920,9 @@ export default function Teacher({
             />
           </>
         )}
+        {/* Under the last message, what the view adds there (Skylab's
+            Accept all / Reject all, v9.21.0). */}
+        {chat.length > 0 && view?.footer}
         {chat.length === 0 &&
           !standIn &&
           (view ? (
@@ -1963,6 +1967,7 @@ export default function Teacher({
       <div className="ask-dock" ref={askRef}>
         {/* One line each, cut short with an ⓘ for the whole when the panel
             is narrow (v8.25.0, `ComposerNotes`). */}
+        {view?.notice}
         <ComposerNotes
           notes={[
             ...(!view && hasGraph && pickedCount > 0

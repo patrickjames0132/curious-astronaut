@@ -116,3 +116,18 @@ def test_refusals_map_to_status_codes(client):
     client.post("/api/skylab/notes", json={"name": "b"})
     taken = client.post("/api/skylab/rename", json={"path": "a.md", "name": "b"})
     assert taken.status_code == 409
+
+
+def test_chats_names_the_explorations_that_asked_about_a_file(client):
+    """GET /api/skylab/chats (v9.21.0): where a file's chats with Nova are."""
+    from curious_astronaut.storage import sessions
+
+    saved = sessions.save_session(
+        {
+            "name": "Deep RL",
+            "chat": [{"role": "user", "text": "why?", "tag": {"tool": "skylab", "path": "RL/n.md"}}],
+        }
+    )
+    response = client.get("/api/skylab/chats", query_string={"path": "RL/n.md"})
+    assert response.get_json() == {"explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1}]}
+    assert client.get("/api/skylab/chats").status_code == 400

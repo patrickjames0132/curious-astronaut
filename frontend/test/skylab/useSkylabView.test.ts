@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Asking Nova from Skylab — the file as it stands, the cell in focus, a tag naming the
  *   file and that cell; nothing asked with no file on screen; the tag's label and filter key; and
- *   a finished answer's labelled changes proposed in the file (never a failed one's).
+ *   an answer's labelled changes proposed in the file, each as soon as it is written.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -16,7 +16,7 @@ import { placePhrase, skylabTag, tagLabel } from '../../src/store/chats'
 import { tagKey } from '../../src/assistant/TagFilter'
 import { askSkylab } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
-import { clearProposals, pendingIn } from '../../src/skylab/proposals'
+import { clearProposals, pendingIn, reject } from '../../src/skylab/proposals'
 import { fakeCells, fakeNote } from './notebook/fakeCells'
 
 let hide: () => void = () => {}
@@ -109,16 +109,31 @@ it('proposes a finished answer’s labelled changes, changing nothing yet', asyn
   ])
 })
 
-it('proposes nothing from a failed answer', async () => {
-  vi.spyOn(api, 'streamAskSkylab').mockImplementation(async (_body, handlers) => {
-    handlers.onToken?.(ANSWER)
-    handlers.onError?.('The model stopped.')
-  })
+it('proposes each block the moment its fence closes, while Nova is still writing', async () => {
   const { cells } = fakeCells('a = 1')
   hide = showFile({ path: 'n2.ipynb', content: () => '{}', cells })
+  const seen: string[][] = []
+  vi.spyOn(api, 'streamAskSkylab').mockImplementation(async (_body, handlers) => {
+    const tokens = [
+      'Here:\n```python new\nprint(',
+      '1)\n',
+      '```\nAnd:\n',
+      '```python new\nprint(2)\n```\n',
+    ]
+    for (const token of tokens) {
+      handlers.onToken?.(token)
+      seen.push(pendingIn('n2.ipynb').map((proposal) => proposal.code))
+      // The reader turns the first down as soon as it shows.
+      if (seen.length === 3) reject(pendingIn('n2.ipynb')[0].id)
+    }
+    handlers.onError?.('The model stopped.')
+  })
   const store = configureStore({ reducer: { workspace, transcript, explorations } })
   await store.dispatch(askSkylab({ threadId: '', question: 'again', provider: 's2' }))
-  expect(pendingIn('n2.ipynb')).toEqual([])
+  // Nothing mid-block; the first once closed; then (rejected, never again) the second.
+  expect(seen).toEqual([[], [], ['print(1)'], ['print(2)']])
+  // A block written before the answer failed stays proposed: Accept is still the reader's.
+  expect(pendingIn('n2.ipynb').map((proposal) => proposal.code)).toEqual(['print(2)'])
 })
 
 it('proposes a note’s labelled Markdown', async () => {

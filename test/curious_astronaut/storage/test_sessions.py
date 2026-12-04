@@ -275,3 +275,25 @@ def test_the_seed_columns_are_lifted_from_either_blob_shape():
     graphless = sessions.save_session({"name": "Just a chat", "chat": []})
     assert graphless["seed_id"] is None
     assert graphless["seed_title"] is None
+
+
+def _asked(path: str, question: str = "why?") -> dict:
+    """A question asked beside a Skylab file, as the chat stores it."""
+    return {"role": "user", "text": question, "tag": {"threadId": "", "tool": "skylab", "path": path}}
+
+
+def test_skylab_chats_finds_the_explorations_that_asked_about_a_file():
+    """v9.21.0: Nova's panel points back to a file's chats in other explorations."""
+    file = "RL/Atari/try it.ipynb"
+    asked = sessions.save_session(
+        _payload(name="Deep RL", threads=[{"chat": [_asked(file), {"role": "assistant"}, _asked(file, "and?")]}])
+    )
+    _touch(asked["id"], 100.0)
+    other = sessions.save_session(_payload(name="Other file", threads=[{"chat": [_asked("RL/notes.md")]}]))
+    # Named only in an answer's prose, or a different tool's tag: not a question about it.
+    sessions.save_session(
+        _payload(name="Mentions", chat=[{"role": "assistant", "text": file, "tag": {"tool": "reader", "path": file}}])
+    )
+    assert sessions.skylab_chats(file) == [{"id": asked["id"], "name": "Deep RL", "questions": 2}]
+    assert sessions.skylab_chats("RL/notes.md")[0]["id"] == other["id"]
+    assert sessions.skylab_chats("nowhere.md") == []

@@ -14,6 +14,7 @@ POST /api/skylab/rename   -> rename a file or folder where it sits
 POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
 POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
+GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
 
 A note's ``version`` is its modification time in nanoseconds, **sent as a
 string**. As a JSON number it was rounded by the browser (19 digits, past
@@ -33,6 +34,7 @@ from flask.typing import ResponseReturnValue
 
 from ..services.skylab import workspace
 from ..services.skylab.workspace import Note, SkylabError
+from ..storage import sessions
 
 bp = Blueprint("skylab", __name__)
 
@@ -250,6 +252,23 @@ def api_skylab_trash() -> ResponseReturnValue:
     except OSError:
         return jsonify({"error": "The system Trash refused it."}), 500
     return jsonify({"trashed": True})
+
+
+@bp.get("/api/skylab/chats")
+def api_skylab_chats() -> ResponseReturnValue:
+    """The explorations whose chats asked Nova about a file (v9.21.0).
+
+    Query:
+        ``path``: the file's workspace-relative path.
+
+    Returns:
+        JSON ``{explorations: [{id, name, questions}]}``, or 400 without a
+        path.
+    """
+    path = request.args.get("path", "").strip()
+    if not path:
+        return jsonify({"error": "path is required"}), 400
+    return jsonify({"explorations": sessions.skylab_chats(path)})
 
 
 @bp.post("/api/skylab/locate")

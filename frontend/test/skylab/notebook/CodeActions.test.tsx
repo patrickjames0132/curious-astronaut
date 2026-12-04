@@ -13,7 +13,7 @@ import AnswerMarkdown from '../../../src/teacher/transcript/AnswerMarkdown'
 import { CodeActions, CodeActionsContext } from '../../../src/skylab/notebook/CodeActions'
 import { showFile } from '../../../src/skylab/onScreen'
 import { SKYLAB_OPEN_EVENT } from '../../../src/skylab/openRequest'
-import { clearProposals, pendingIn } from '../../../src/skylab/proposals'
+import { clearProposals, pendingIn, propose } from '../../../src/skylab/proposals'
 import { fakeCells, fakeNote } from './fakeCells'
 
 let hide: () => void = () => {}
@@ -107,6 +107,16 @@ it('proposes Markdown to a note, and nothing for Python beside one', () => {
   cleanup()
   const { container } = render(<CodeActions path="RL/sac.md" code="x = 1" language="python" />)
   expect(container.innerHTML).toBe('')
+})
+
+it('shows nothing under a block still being written, but a proposal’s buttons at once', () => {
+  notebookOnScreen()
+  const { container } = render(<CodeActions writing path="RL/n.ipynb" code="print(" cellId="c1" />)
+  expect(container.innerHTML).toBe('')
+  cleanup()
+  propose('RL/n.ipynb', 'print(1)', { kind: 'new-cell', afterId: 'c1', cellType: 'code' })
+  render(<CodeActions writing path="RL/n.ipynb" code="print(1)" cellId="c1" />)
+  expect(button('Accept')).toBeTruthy()
 })
 
 it('offers to open the file when it isn’t the one on screen', () => {

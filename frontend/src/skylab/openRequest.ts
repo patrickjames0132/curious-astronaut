@@ -7,6 +7,7 @@
  * beside, and a click on it should go there. Whether Skylab is open, and at
  * what, is the shell's own state (`App.tsx`), so the ask travels as a window
  * event, the way `assistant/keepChatInView` asks the shell to open the dock.
+ * So does a follow: another exploration opened with Skylab kept at the file.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -22,4 +23,27 @@ export const SKYLAB_OPEN_EVENT = 'curious-astronaut:skylab-open'
  */
 export function requestSkylabOpen(path: string): void {
   window.dispatchEvent(new CustomEvent<string>(SKYLAB_OPEN_EVENT, { detail: path }))
+}
+
+/** The event the shell listens for to open another exploration and Skylab
+ *  at a file in it; its `detail` says which (v9.21.0). */
+export const SKYLAB_FOLLOW_EVENT = 'curious-astronaut:skylab-follow'
+
+/** What a follow names: the exploration, and the file to stay on. */
+export interface SkylabFollow {
+  exploration: string
+  path: string
+}
+
+/**
+ * Ask the shell to open another exploration, keeping Skylab open at a file:
+ * where that file's earlier chats with Nova are.
+ *
+ * @param exploration The exploration's id.
+ * @param path The file's workspace-relative path.
+ */
+export function requestSkylabFollow(exploration: string, path: string): void {
+  window.dispatchEvent(
+    new CustomEvent<SkylabFollow>(SKYLAB_FOLLOW_EVENT, { detail: { exploration, path } }),
+  )
 }

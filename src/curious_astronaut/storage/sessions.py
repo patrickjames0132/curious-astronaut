@@ -368,3 +368,69 @@ def delete_session(session_id: str) -> bool:
     with _connect() as conn:
         cur = conn.execute("DELETE FROM saved_sessions WHERE id = ?", (session_id,))
         return cur.rowcount > 0
+
+
+def _skylab_questions(node: object, path: str) -> int:
+    """How many questions in a session blob were asked beside a Skylab file.
+
+    A question asked in Skylab carries a tag naming the file
+    (``{"tool": "skylab", "path": ...}``, v9.21.0); walked for wherever the
+    blob keeps its chats, so a chat moved or nested still counts.
+
+    Args:
+        node: Any part of the blob.
+        path: The file's workspace-relative path.
+
+    Returns:
+        The questions found.
+    """
+    if isinstance(node, list):
+        return sum(_skylab_questions(each, path) for each in node)
+    if not isinstance(node, dict):
+        return 0
+    tag = node.get("tag")
+    found = int(
+        node.get("role") == "user"
+        and isinstance(tag, dict)
+        and tag.get("tool") == "skylab"
+        and tag.get("path") == path
+    )
+    return found + sum(_skylab_questions(value, path) for value in node.values())
+
+
+def skylab_chats(path: str) -> list[dict]:
+    """The explorations whose chats hold questions asked beside a Skylab file.
+
+    Skylab is global but chats belong to the exploration they were asked in,
+    so from another exploration a file's earlier conversation with Nova is
+    out of sight; this is how Nova's panel points back to it (v9.21.0,
+    Patrick). Rows are narrowed in SQL by the path's JSON spelling before any
+    blob is parsed.
+
+    Args:
+        path: The file's workspace-relative path.
+
+    Returns:
+        ``{id, name, questions}`` per exploration with any, most recently
+        updated first.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    spelled = json.dumps(path)
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, data FROM saved_sessions WHERE instr(data, ?) > 0 "
+            "ORDER BY updated_at DESC",
+            (spelled,),
+        ).fetchall()
+    found = []
+    for row in rows:
+        try:
+            data = json.loads(row["data"])
+        except (ValueError, TypeError):
+            continue
+        questions = _skylab_questions(data, path)
+        if questions:
+            found.append({"id": row["id"], "name": row["name"], "questions": questions})
+    return found

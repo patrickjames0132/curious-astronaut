@@ -532,6 +532,7 @@ short-circuit is service-level behavior, tested in
 | `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop) |
 | `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
 | `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
+| `GET /api/skylab/chats?path=` | the explorations whose chats asked Nova about a file, `{explorations: [{id, name, questions}]}` (v9.21.0: Nova's panel points to them, since chats are each exploration's and Skylab is global) |
 
 Every `path` is relative to the Skylab folder. The route maps
 `services/skylab/workspace`'s refusals onto statuses: outside the root 400,

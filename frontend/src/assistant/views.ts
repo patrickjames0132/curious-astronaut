@@ -16,6 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { ReactNode } from 'react'
 import type { Provider, TurnTag, TurnTool } from '../api'
 import type { AppDispatch, RootState } from '../store'
 import type { ThreadRecord } from '../store/explorations'
@@ -72,6 +73,11 @@ export interface AssistantView {
    *  else, it would lose the note or notebook it was asked about. */
   placeable?: boolean
   copy: AssistantCopy
+  /** A line over the ask bar, when the view has something to point at
+   *  (Skylab: a file's chats in another exploration, v9.21.0). */
+  notice?: ReactNode
+  /** Under the chat's last message (Skylab: Accept all / Reject all). */
+  footer?: ReactNode
   /** Whether there is anything to ask over yet (a course; a readable paper);
    *  the bar won't send until there is. */
   available: boolean

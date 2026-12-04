@@ -134,12 +134,14 @@ test/
                                 paper's folder, notes vs other files, new
                                 notes, Delete, renames, refusals
     useSkylabView.test.ts     — asking from Skylab: the file, the focused
-                                cell, the tag; the tag's label and key; a
-                                finished answer's changes proposed (not a
-                                failed one's)
+                                cell, the tag; the tag's label and key; an
+                                answer's changes proposed as each block is
+                                written
     proposals.test.ts         — nothing changed until Accept; new cells in
                                 order; Reject, Undo, accept-all
     ProposalView.test.ts      — the diff's unchanged runs folded
+    NovaAsides.test.tsx       — the file's chats in other explorations, and
+                                following one; Accept all under the chat
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out; Nova's

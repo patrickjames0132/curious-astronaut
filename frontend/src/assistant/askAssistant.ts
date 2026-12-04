@@ -134,6 +134,9 @@ export interface GraphAnswer {
   onDiscovery?: (discovery: Discovery) => void
   /** The finished answer's prose, to resolve its `[n]` markers. */
   onAnswered?: (text: string) => void
+  /** The answer's prose so far, after every token (Skylab proposes each
+   *  block as its fence closes, v9.21.0). */
+  onProse?: (text: string) => void
   /** The answer's prose, only when it ended whole: not failed, not stopped
    *  (Skylab's proposals, v9.21.0, which must never propose half). */
   onCompleted?: (text: string) => void
@@ -245,6 +248,7 @@ export function streamAnswer(
             produced = true
             prose += token
             dispatch(tokenAppended(token, key))
+            graph.onProse?.(prose)
           },
           onTrace: (trace) => dispatch(traceAdded(trace, key)),
           onDiscovery: graph.onDiscovery,

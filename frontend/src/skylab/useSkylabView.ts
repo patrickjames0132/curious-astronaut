@@ -8,14 +8,16 @@
  * view it is a file, not a paper: its questions are tagged with the file
  * (`store/chats`' `skylabTag`), a click on the tag opens Skylab there, and
  * the router never places them elsewhere (`placeable: false`), where they'd
- * lose the file. A finished answer's changes wait in the file as proposals,
- * to accept or reject (`proposeAnswer`, `proposals`).
+ * lose the file. An answer's changes wait in the file as proposals, each
+ * from the moment its block is written, to accept or reject (`proposeAnswer`,
+ * `proposals`). Its panel also points to the file's chats in other
+ * explorations, and offers Accept all under the chat (`NovaAsides`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useMemo } from 'react'
+import { createElement, useMemo } from 'react'
 import { streamAskSkylab, type Provider } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
@@ -23,6 +25,7 @@ import type { AppDispatch } from '../store'
 import { skylabTag } from '../store/chats'
 import { cellEdits, noteEdits } from './notebook/novaEdits'
 import { propose } from './proposals'
+import { EarlierChats, PendingBar } from './NovaAsides'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 
 /**
@@ -38,6 +41,9 @@ export function askSkylab(request: AssistantQuestion) {
     if (!file) return
     const focus = file.focus?.() ?? null
     const tag = { ...skylabTag(file.path), ...(focus && { cellId: focus.id }) }
+    // The blocks this answer has proposed, so one rejected mid-answer isn't
+    // proposed again by the next token.
+    const proposed = new Set<string>()
     await dispatch(
       streamAnswer(
         tag,
@@ -47,8 +53,10 @@ export function askSkylab(request: AssistantQuestion) {
             { ...body, file: file.path, content: file.content(), focus: focus?.index },
             handlers,
           ),
+        // Each block is proposed the moment its fence closes, while Nova is
+        // still writing (Patrick: not only once the answer ends).
         file.cells || file.note
-          ? { onCompleted: (prose) => proposeAnswer(file.path, prose, focus?.id ?? null) }
+          ? { onProse: (prose) => proposeAnswer(file.path, prose, focus?.id ?? null, proposed) }
           : {},
       ),
     )
@@ -56,37 +64,52 @@ export function askSkylab(request: AssistantQuestion) {
 }
 
 /**
- * Propose a finished answer's labelled changes in the file it was asked
- * about, as Windsurf does (v9.21.0): each waits inline there, red and green,
- * until accepted or rejected (`proposals`). A notebook's `cell=n` blocks are
- * found by number now, before any is accepted; its `new` blocks wait after
- * the cell the question was asked from, in order. A note's `append` and
- * `note` blocks wait in turn. Only while that file is still on screen;
- * otherwise, and for unlabelled blocks, the answer's buttons propose them.
+ * Propose an answer's labelled changes in the file it was asked about, as
+ * Windsurf does (v9.21.0): each waits inline there, red and green, until
+ * accepted or rejected (`proposals`). Called as the answer streams: a block
+ * is proposed once its fence closes (only closed fences are read), so
+ * Accept and Reject show while Nova is still writing. A notebook's `cell=n`
+ * blocks are found by number then; its `new` blocks wait after the cell the
+ * question was asked from, in order. A note's `append` and `note` blocks
+ * wait in turn. Only while that file is on screen; otherwise, and for
+ * unlabelled blocks, the answer's buttons propose them.
  *
  * @param path The notebook or note the question was asked about.
- * @param prose The finished answer.
+ * @param prose The answer so far.
  * @param focusId The cell it was asked from: where new cells go.
+ * @param proposed The blocks this answer has already proposed; added to.
  */
-export function proposeAnswer(path: string, prose: string, focusId: string | null): void {
+export function proposeAnswer(
+  path: string,
+  prose: string,
+  focusId: string | null,
+  proposed: Set<string> = new Set(),
+): void {
   const file = fileOnScreen()
   if (file?.path !== path) return
+  const fresh = (code: string) => {
+    if (proposed.has(code)) return false
+    proposed.add(code)
+    return true
+  }
   if (file.cells) {
     const cells = file.cells
     const afterId = focusId && cells.number(focusId) > 0 ? focusId : null
     for (const edit of cellEdits(prose)) {
-      if (edit.target?.kind === 'insert')
-        propose(path, edit.code, { kind: 'new-cell', afterId, cellType: edit.cellType })
-      else if (edit.target?.kind === 'replace') {
+      if (edit.target?.kind === 'insert') {
+        if (fresh(edit.code))
+          propose(path, edit.code, { kind: 'new-cell', afterId, cellType: edit.cellType })
+      } else if (edit.target?.kind === 'replace') {
         const cellId = cells.idAt(edit.target.number)
         const before = cellId ? cells.source(cellId) : undefined
-        if (cellId && before !== undefined && before !== edit.code)
+        if (cellId && before !== undefined && before !== edit.code && fresh(edit.code))
           propose(path, edit.code, { kind: 'cell', cellId })
       }
     }
   } else if (file.note) {
     for (const edit of noteEdits(prose))
-      if (edit.target) propose(path, edit.text, { kind: 'note', mode: edit.target })
+      if (edit.target && fresh(edit.text))
+        propose(path, edit.text, { kind: 'note', mode: edit.target })
   }
 }
 
@@ -110,6 +133,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
       available: !!file,
       placeable: false,
       ask: askSkylab,
+      notice: file ? createElement(EarlierChats, { path: file.path, name: tag.title }) : undefined,
+      footer: file ? createElement(PendingBar, { path: file.path }) : undefined,
       copy: {
         hint:
           'Ask Nova about this ' +

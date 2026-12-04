@@ -206,6 +206,29 @@ export function locateSkylabFolder(
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
 }
 
+/** An exploration whose chats asked Nova about a file. */
+export interface SkylabChats {
+  id: string
+  name: string
+  /** The questions it asked beside the file. */
+  questions: number
+}
+
+/**
+ * The explorations whose chats asked Nova about a file (v9.21.0): Skylab is
+ * global but chats are each exploration's, so this is how Nova's panel
+ * points back to a file's earlier conversation.
+ *
+ * @param path The file's workspace-relative path.
+ * @returns They, most recently updated first.
+ */
+export async function fetchSkylabChats(path: string): Promise<SkylabChats[]> {
+  const { explorations } = await call<{ explorations: SkylabChats[] }>(
+    `/api/skylab/chats?path=${encodeURIComponent(path)}`,
+  )
+  return explorations
+}
+
 // --- Notebooks (v9.19.0): the notebooks' Python, and one kernel per open notebook ---
 
 /** Where the notebooks' own Python stands (`GET /api/skylab/python`). */

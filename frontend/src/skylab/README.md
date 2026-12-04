@@ -27,6 +27,7 @@ skylab/
   proposals.ts   — Nova's changes waiting to be accepted or rejected
                    (v9.21.0)
   ProposalView.tsx — one proposal inline: red and green, Accept, Reject
+  NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
@@ -105,13 +106,17 @@ How it fits together:
 - **Nova labels each block** with where it goes (` ```python cell=3 `,
   ` ```python new `, ` ```markdown new `; beside a note ` ```markdown
   append ` or ` ```markdown note `), read by `notebook/novaEdits`.
-- **A finished answer's labelled blocks are proposed** (`proposeAnswer`,
-  on `streamAnswer`'s `onCompleted`, so never a failed or stopped answer's):
-  a `cell=n` is found by number then, new cells wait after the cell the
-  question was asked from, in order. Only while that file is on screen;
-  otherwise, and for an unlabelled block, its buttons in the answer
-  (**Insert as new cell**, **Replace cell n**, **Add to note**, **Replace
-  note**) propose it.
+- **An answer's labelled blocks are proposed as they're written**
+  (`proposeAnswer`, on `streamAnswer`'s `onProse`, after every token):
+  each the moment its fence closes, so Accept and Reject show while Nova is
+  still writing (Patrick: not only at the end). The answer remembers what
+  it proposed, so one rejected mid-answer isn't proposed again; a block
+  written before an answer failed stays proposed, since accepting is still
+  the reader's. A `cell=n` is found by number then, new cells wait after
+  the cell the question was asked from, in order. Only while that file is
+  on screen; otherwise, and for an unlabelled block once the answer ends,
+  its buttons (**Insert as new cell**, **Replace cell n**, **Add to note**,
+  **Replace note**) propose it. A block still being written shows nothing.
 - **`proposals`** holds them all, in memory, this session: pending,
   accepted (with its **Undo**), or rejected. The notebook shows a changed
   cell's diff in place of its editor and a new cell as a green cell after
@@ -123,6 +128,15 @@ How it fits together:
 - **Accepted changes are ordinary edits**: a notebook's commit at once and
   save; a note's go through CodeMirror, so ⌘Z takes them back too, and the
   Undo under the block only acts while the note is as the change left it.
+- **Around the chat** (`NovaAsides`, lent as the view's `notice` and
+  `footer`): **Accept all / Reject all** under the last message, as over
+  the file; and, over the ask bar, **where the file's earlier chats are**.
+  Skylab is global but chats are each exploration's, so from another one a
+  file's conversation was out of sight (Patrick, choosing a pointer over
+  switching chats for him). `GET /api/skylab/chats` finds the explorations
+  that asked about it; a click opens one with Skylab kept at the file (a
+  window event; the shell lets that one exploration switch through without
+  closing Skylab).
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ * Description: What Skylab adds around Nova's chat — the other explorations whose chats asked about
+ *   the file (never this one), each opening there with Skylab kept at the file; and Accept all /
+ *   Reject all under the chat once more than one change waits.
+ * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+import { configureStore } from '@reduxjs/toolkit'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { Provider } from 'react-redux'
+import { afterEach, expect, it, vi } from 'vitest'
+import * as api from '../../src/api'
+import explorations from '../../src/store/explorations'
+import { EarlierChats, PendingBar } from '../../src/skylab/NovaAsides'
+import { SKYLAB_FOLLOW_EVENT } from '../../src/skylab/openRequest'
+import { showFile } from '../../src/skylab/onScreen'
+import { clearProposals, pendingIn, propose } from '../../src/skylab/proposals'
+import { fakeCells } from './notebook/fakeCells'
+
+let hide: () => void = () => {}
+
+afterEach(() => {
+  cleanup()
+  hide()
+  clearProposals()
+  vi.restoreAllMocks()
+})
+
+/**
+ * Render inside a store whose open exploration is the one there.
+ *
+ * @param ui What to render.
+ * @returns The store's open exploration id.
+ */
+function renderHere(ui: ReactElement) {
+  const store = configureStore({ reducer: { explorations } })
+  render(<Provider store={store}>{ui}</Provider>)
+  return store.getState().explorations.activeId
+}
+
+it('points to the file’s chats in other explorations, and follows one there', async () => {
+  const fetch = vi.spyOn(api, 'fetchSkylabChats')
+  const follow = vi.fn()
+  window.addEventListener(SKYLAB_FOLLOW_EVENT, (event) => follow((event as CustomEvent).detail))
+  fetch.mockResolvedValue([])
+  const here = renderHere(<EarlierChats path="RL/n.ipynb" name="n" />)
+  fetch.mockResolvedValue([
+    { id: here, name: 'This one', questions: 4 },
+    { id: 'other', name: 'Deep RL', questions: 2 },
+  ])
+  cleanup()
+  renderHere(<EarlierChats path="RL/n.ipynb" name="n" />)
+  const link = await screen.findByRole('button', { name: 'Deep RL' })
+  expect(screen.getByRole('note').textContent).toBe('Earlier chats about n are inDeep RL')
+  expect(screen.queryByRole('button', { name: 'This one' })).toBeNull()
+  fireEvent.click(link)
+  expect(follow).toHaveBeenCalledWith({ exploration: 'other', path: 'RL/n.ipynb' })
+  expect(fetch).toHaveBeenCalledWith('RL/n.ipynb')
+})
+
+it('offers Accept all under the chat once more than one change waits', () => {
+  const { cells, sources } = fakeCells('a = 1')
+  hide = showFile({ path: 'n.ipynb', content: () => '{}', cells })
+  const { container } = render(<PendingBar path="n.ipynb" />)
+  act(() => {
+    propose('n.ipynb', 'one', { kind: 'new-cell', afterId: null, cellType: 'code' })
+  })
+  expect(container.innerHTML).toBe('')
+  act(() => {
+    propose('n.ipynb', 'two', { kind: 'new-cell', afterId: null, cellType: 'code' })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Accept all' }))
+  expect(sources()).toEqual(['a = 1', 'one', 'two'])
+  expect(pendingIn('n.ipynb')).toEqual([])
+})

@@ -58,7 +58,7 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
-import { SKYLAB_OPEN_EVENT } from './skylab/openRequest'
+import { SKYLAB_FOLLOW_EVENT, SKYLAB_OPEN_EVENT, type SkylabFollow } from './skylab/openRequest'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -421,10 +421,31 @@ export default function App() {
   // the reader asked to see that, not the notes.
   const skylabLeftFor = `${openSessionId}:${activeThread?.id}`
   const [skylabBase, setSkylabBase] = useState(skylabLeftFor)
+  // Except when Nova's panel followed a file's earlier chats into another
+  // exploration (v9.21.0): Skylab stays, at that file.
+  // The change that arrives in the followed exploration is consumed; any
+  // other (a failed follow, the next switch) closes Skylab as usual.
+  const [following, setFollowing] = useState<SkylabFollow | null>(null)
   if (skylabBase !== skylabLeftFor) {
     setSkylabBase(skylabLeftFor)
-    if (skylab) setSkylab(null)
+    const arrived = following !== null && following.exploration === openSessionId
+    if (following) setFollowing(null)
+    if (skylab && !arrived) setSkylab(null)
   }
+
+  // Following a file's earlier chats: open their exploration, Skylab kept
+  // at the file.
+  useEffect(() => {
+    const onFollow = (event: Event) => {
+      const follow = (event as CustomEvent<SkylabFollow>).detail
+      setFollowing(follow)
+      void openExploration(follow.exploration).then(() =>
+        setSkylab((prev) => ({ at: follow.path, seq: (prev?.seq ?? 0) + 1 })),
+      )
+    }
+    window.addEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
+    return () => window.removeEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
+  }, [openExploration])
 
   // The floating layer over whichever surface is up — search hits, the build
   // progress, the error. Built once here rather than inline so the graph and
