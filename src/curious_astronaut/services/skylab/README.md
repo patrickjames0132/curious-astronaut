@@ -131,7 +131,10 @@ A paper's marker now also carries **`ref`**, how Nova reads the paper (its
 arXiv id when it has one, else the provider's id), and its **`title`**: the
 card sends both to `locate`, which writes them into a new marker and fills
 them into an older one the next time it's opened. Owning a folder still
-compares only `kind`, `id` and `exploration`.
+compares only `kind`, `id` and `exploration`. `paper_of` also names the exploration
+whose folder the paper's sits in (from the marker, or the exploration folder
+above it for markers older than that), so a place link clicked from another
+exploration opens that exploration's paper thread (v9.21.0).
 
 ## Notebooks (v9.19.0)
 

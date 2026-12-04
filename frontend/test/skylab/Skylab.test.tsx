@@ -5,6 +5,7 @@
  *   (to the Trash, at once), and closing. The note editor is stubbed; it has its own tests.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { setOpening } from '../../src/skylab/readerTrip'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
@@ -85,6 +86,17 @@ it('offers Preview only while a note is open', async () => {
   expect(preview().hidden).toBe(true)
   fireEvent.click(note)
   expect(preview().hidden).toBe(false)
+})
+
+it('says in its header when a place link is opening its paper', async () => {
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  await screen.findByText('~/Documents/Skylab')
+  act(() => setOpening('Playing Atari'))
+  expect(screen.getByRole('status', { name: '' }).textContent).toContain(
+    'Opening Playing Atari in the Reader…',
+  )
+  act(() => setOpening(null))
+  expect(screen.queryByText(/Opening Playing Atari/)).toBeNull()
 })
 
 it('closes the open note when a folder is clicked', async () => {

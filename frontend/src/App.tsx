@@ -59,6 +59,7 @@ import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
 import { SKYLAB_FOLLOW_EVENT, SKYLAB_OPEN_EVENT, type SkylabFollow } from './skylab/openRequest'
+import { lendExplorationOpener } from './skylab/readerTrip'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -434,6 +435,18 @@ export default function App() {
     if (following) setFollowing(null)
     if (skylab && !arrived) setSkylab(null)
   }
+
+  // A place link in a file of another exploration's folder opens that
+  // exploration's thread for its paper (v9.21.0, `skylab/readerTrip`): the
+  // switch is ours to lend, refused for one deleted since.
+  useEffect(() => {
+    lendExplorationOpener(async (id) => {
+      if (!sessions.some((session) => session.id === id)) return false
+      await openExploration(id)
+      return true
+    })
+    return () => lendExplorationOpener(null)
+  }, [sessions, openExploration])
 
   // Following a file's earlier chats: open their exploration, Skylab kept
   // at the file.

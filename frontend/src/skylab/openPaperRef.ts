@@ -5,10 +5,12 @@
  * A place Nova names in an answer about a Skylab file, opened in the paper's
  * Reader (v9.21.0, Patrick: "Section 4.2" should be a link, as its web
  * finds are). The paper is the one the file's folder belongs to
- * (`GET /api/skylab/paper`); its thread in this exploration is resumed, or
- * opened as a new paper thread when there is none (Patrick's choice), and
- * shown on its Reader, which takes the place left for it
- * (`reader/paperRefs`). Leaving Skylab for it is the shell's: a thread or
+ * (`GET /api/skylab/paper`); its thread in the exploration whose folder the
+ * file sits in is resumed (switching to it), or opened as a new paper
+ * thread when there is none (Patrick's choice), and shown on its Reader,
+ * which takes the place left for it (`reader/paperRefs`). Skylab's header
+ * says it's opening meanwhile, and the Reader offers the way back
+ * (`readerTrip`). Leaving Skylab for it is the shell's: a thread or
  * tool change closes Skylab.
  *
  * Authors:
@@ -17,6 +19,7 @@
 
 import { fetchSkylabPaper, type SkylabPaper } from '../api'
 import { requestReaderJump } from '../reader/paperRefs'
+import { setOpening, setSkylabTrip, switchExploration } from './readerTrip'
 import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, type AppDispatch, type RootState } from '../store'
 import { activateThread, openPaper, openTool } from '../store/workspace'
@@ -66,24 +69,39 @@ export function samePaper(linked: string, ref: string): boolean {
  */
 export function openPaperRef(path: string, target: string, link?: { href: string; paper: string }) {
   return async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
-    const paper = await paperOfFile(path)
-    if (!paper || (link && !samePaper(link.paper, paper.ref))) {
-      if (link) window.open(link.href, '_blank', 'noreferrer')
-      return
+    // Said at once: the lookup, another exploration, a new paper fetched can
+    // all take a while, and a link that does nothing looks dead.
+    setOpening('the paper')
+    try {
+      const paper = await paperOfFile(path)
+      if (!paper || (link && !samePaper(link.paper, paper.ref))) {
+        if (link) window.open(link.href, '_blank', 'noreferrer')
+        return
+      }
+      setOpening(paper.title)
+      const from = getState().explorations.activeId
+      // A file in another exploration's folder: that exploration's thread
+      // for the paper, not a new one here (Patrick). One deleted since:
+      // here after all.
+      if (paper.exploration && paper.exploration !== from)
+        await switchExploration(paper.exploration)
+      const state = getState()
+      const record = state.explorations.byId[state.explorations.activeId]
+      const known = record?.threads.find(
+        (thread) => thread.paper?.id === paper.id || thread.data.graph_ref?.seed.id === paper.id,
+      )
+      if (known) await dispatch(activateThread(known.id))
+      else await dispatch(openPaper({ seed: paper.ref || paper.id }))
+      // Keyed by the id the paper is known by now: a new thread's, from its lookup.
+      const after = getState()
+      const opened = after.explorations.byId[after.explorations.activeId]
+      const thread = opened?.threads.find((each) => each.id === opened.activeThreadId)
+      requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
+      if (thread) setSkylabTrip({ path, exploration: from, threadId: thread.id })
+      await dispatch(openTool('reader'))
+    } finally {
+      setOpening(null)
     }
-    const state = getState()
-    const record = state.explorations.byId[state.explorations.activeId]
-    const known = record?.threads.find(
-      (thread) => thread.paper?.id === paper.id || thread.data.graph_ref?.seed.id === paper.id,
-    )
-    if (known) await dispatch(activateThread(known.id))
-    else await dispatch(openPaper({ seed: paper.ref || paper.id }))
-    // Keyed by the id the paper is known by now: a new thread's, from its lookup.
-    const after = getState()
-    const opened = after.explorations.byId[after.explorations.activeId]
-    const thread = opened?.threads.find((each) => each.id === opened.activeThreadId)
-    requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
-    await dispatch(openTool('reader'))
   }
 }
 

@@ -139,6 +139,8 @@ def test_paper_names_the_paper_a_files_folder_belongs_to(client):
 
     folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
     response = client.get("/api/skylab/paper", query_string={"path": f"{folder}/notes.md"})
-    assert response.get_json() == {"paper": {"id": "p1", "ref": "1312.5602", "title": "Playing Atari"}}
+    assert response.get_json() == {
+        "paper": {"id": "p1", "ref": "1312.5602", "title": "Playing Atari", "exploration": "exp-1"}
+    }
     assert client.get("/api/skylab/paper", query_string={"path": "loose.md"}).get_json() == {"paper": None}
     assert client.get("/api/skylab/paper").status_code == 400

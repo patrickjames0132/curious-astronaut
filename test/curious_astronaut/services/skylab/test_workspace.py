@@ -319,6 +319,7 @@ def test_paper_of_finds_the_paper_a_file_sits_under_wherever_it_was_dragged():
         "id": "p1",
         "ref": "1312.5602",
         "title": "Playing Atari",
+        "exploration": "exp-1",
     }
     workspace.create_folder("", "Elsewhere")
     moved = workspace.move(folder, "Elsewhere")
@@ -334,3 +335,14 @@ def test_locate_fills_in_a_markers_reading_ref_the_next_time_it_is_opened():
     assert workspace.paper_of(f"{folder}/n.md")["ref"] == "p1"  # the id until a ref is known
     assert workspace.locate("exp-1", "RL", "p1", "Atari", paper_ref="1312.5602") == folder
     assert workspace.paper_of(f"{folder}/n.md")["ref"] == "1312.5602"
+
+
+def test_paper_of_names_the_exploration_of_a_marker_from_before_markers_did(tmp_path):
+    """A paper marker written before v9.21.0 has no exploration; the folder
+    above it does, so a link from elsewhere still finds the paper's own."""
+    import json
+
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari")
+    marker = workspace.resolve(folder) / ".skylab.json"
+    marker.write_text(json.dumps({"kind": "paper", "id": "p1"}))
+    assert workspace.paper_of(f"{folder}/n.md")["exploration"] == "exp-1"

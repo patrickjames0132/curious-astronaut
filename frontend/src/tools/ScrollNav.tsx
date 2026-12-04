@@ -20,6 +20,7 @@ import { useAppDispatch } from '../store'
 import type { ThreadRecord, ThreadTool } from '../store/explorations'
 import { openTool } from '../store/workspace'
 import ReturnPill from './ReturnPill'
+import SkylabReturnPill from '../skylab/SkylabReturnPill'
 
 /** How far down the pane still counts as the top of the page, in pixels. */
 export const AT_TOP = 120
@@ -75,6 +76,8 @@ export default function ScrollNav({
   const dispatch = useAppDispatch()
   return (
     <div className="tool-nav">
+      {/* Back to Skylab, over a Reader a place link opened (v9.21.0). */}
+      {tool === 'reader' && <SkylabReturnPill threadId={thread.id} />}
       {atTop && thread.returnTo?.from === tool ? (
         <ReturnPill to={thread.returnTo.tool} />
       ) : atTop ? (

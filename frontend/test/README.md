@@ -147,9 +147,12 @@ test/
     NovaAsides.test.tsx       — the file's chats in other explorations, and
                                 following one; Accept all under the chat
     openPaperRef.test.ts      — a place opened in the file's paper's Reader:
-                                a new thread, or the one there
+                                a new thread, or the one there, or the one in
+                                the folder's exploration; "Opening…" meanwhile
     SkylabMarkdown.test.tsx   — a file's own Markdown: Reader links, the web
                                 in a new tab
+    SkylabReturnPill.test.tsx — Back to Skylab, only over the Reader a link
+                                opened; following back to its exploration
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out; Nova's

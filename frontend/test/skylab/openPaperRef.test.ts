@@ -14,8 +14,19 @@ import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 import { takeReaderJump } from '../../src/reader/paperRefs'
 import { openPaperRef, samePaper } from '../../src/skylab/openPaperRef'
+import {
+  lendExplorationOpener,
+  setSkylabTrip,
+  useOpening,
+  useSkylabTrip,
+} from '../../src/skylab/readerTrip'
+import { renderHook } from '@testing-library/react'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  lendExplorationOpener(null)
+  setSkylabTrip(null)
+})
 
 /**
  * The open exploration's active thread.
@@ -85,4 +96,62 @@ it('opens a link to another paper in a new tab, not this one', async () => {
   expect(opened).toHaveBeenCalledWith(elsewhere.href, '_blank', 'noreferrer')
   expect(active(store)).toEqual(before)
   expect(samePaper('arXiv:1312.5602v2', '1312.5602')).toBe(true)
+})
+
+it('says it’s opening meanwhile, and leaves the way back to Skylab', async () => {
+  let release: () => void = () => {}
+  vi.spyOn(api, 'fetchSkylabPaper').mockResolvedValue({ id: 'P', ref: '1312.5602', title: 'DQN' })
+  vi.spyOn(api, 'fetchPaperDetail').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({ id: 'P', arxiv_id: '1312.5602', title: 'DQN' } as Awaited<
+            ReturnType<typeof api.fetchPaperDetail>
+          >)
+      }),
+  )
+  const opening = renderHook(() => useOpening())
+  const trip = renderHook(() => useSkylabTrip())
+  const store = makeStore()
+  const from = store.getState().explorations.activeId
+  const done = store.dispatch(openPaperRef('RL/Trip/dqn.ipynb', 'section:2'))
+  await vi.waitFor(() => expect(opening.result.current).toBe('DQN'))
+  release()
+  await done
+  opening.rerender()
+  expect(opening.result.current).toBeNull()
+  trip.rerender()
+  expect(trip.result.current).toEqual({
+    path: 'RL/Trip/dqn.ipynb',
+    exploration: from,
+    threadId: active(store).thread.id,
+  })
+})
+
+it('goes to the exploration whose folder the file is in, not a new paper here', async () => {
+  vi.spyOn(api, 'fetchSkylabPaper').mockResolvedValue({
+    id: 'P',
+    ref: '1312.5602',
+    title: 'DQN',
+    exploration: 'theirs',
+  })
+  const detail = vi.spyOn(api, 'fetchPaperDetail').mockResolvedValue({
+    id: 'P',
+    arxiv_id: '1312.5602',
+    title: 'DQN',
+  } as Awaited<ReturnType<typeof api.fetchPaperDetail>>)
+  const switched: string[] = []
+  // Stands in for the shell: "theirs" already has the paper's thread.
+  const store = makeStore()
+  await store.dispatch(openPaperRef('RL/Theirs/dqn.ipynb', 'section:1'))
+  const theirThread = active(store).thread.id
+  detail.mockClear()
+  lendExplorationOpener(async (id) => {
+    switched.push(id)
+    return true
+  })
+  await store.dispatch(openPaperRef('RL/Theirs/dqn.ipynb', 'section:2'))
+  expect(switched).toEqual(['theirs'])
+  expect(detail).not.toHaveBeenCalled()
+  expect(active(store).thread.id).toBe(theirThread)
 })

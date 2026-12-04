@@ -29,6 +29,7 @@ import {
   type SkylabEntry,
   type SkylabTree,
 } from '../api'
+import { useOpening } from './readerTrip'
 import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
@@ -90,6 +91,7 @@ function previewRemembered(): boolean {
  * @returns The view.
  */
 export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
+  const opening = useOpening()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -312,13 +314,21 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
         <span
           className="skylab-root"
           data-tour="skylab-root"
-          title="Your notes are plain Markdown files in this folder: open them in Finder or any editor. Settings → General changes where it is."
+          title="Your notes are plain Markdown files in this folder: open them in Finder or any editor. Settings → Skylab changes where it is."
         >
           {tree?.root ?? ''}
         </span>
         {failure && (
           <span className="skylab-failure" role="alert">
             {failure}
+          </span>
+        )}
+        {/* A place link opening its paper (v9.21.0, `readerTrip`): said at
+            once, or the link looked dead until the paper arrived. */}
+        {opening && (
+          <span className="skylab-opening" role="status">
+            <span className="spin" aria-hidden="true" />
+            Opening {opening} in the Reader…
           </span>
         )}
         <span className="skylab-head-actions">

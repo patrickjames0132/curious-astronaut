@@ -30,6 +30,8 @@ skylab/
   NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
   openPaperRef.ts — a place Nova names, opened in its paper's Reader;
                    usePaperPlaces
+  readerTrip.ts  — opening a paper from a link, and the way back to Skylab
+  SkylabReturnPill.tsx — Back to Skylab, over the Reader a link opened
   SkylabMarkdown.tsx — a notebook's Markdown cells and a note's preview:
                    math, Reader links, web links in a new tab
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
@@ -172,6 +174,18 @@ How it fits together:
   links (Patrick, the second time round: those were the links he'd
   clicked, not the chat's). Both editors provide the opener
   (`usePaperPlaces`, shared with Nova's view) for a file in a paper's folder.
+  **The trip there and back** (`readerTrip`, Patrick's next test):
+  - a file in **another exploration's** folder opens that exploration's
+    thread for the paper (`paper_of` names the folder's exploration; the
+    shell lends its exploration switch), not a new paper here, which had
+    meant fetching it again;
+  - while it opens, Skylab's header says **Opening *paper* in the
+    Reader…** with a spinner: a lookup, a switch or a new paper fetched
+    can take a while, and the link looked dead until the paper appeared;
+  - the Reader it opened shows **Back to Skylab** (`SkylabReturnPill`,
+    drawn by `tools/ScrollNav` beside its own button), back to the file,
+    following to the exploration the link was clicked in if it went to
+    another.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

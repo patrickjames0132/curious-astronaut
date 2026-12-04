@@ -212,6 +212,8 @@ export interface SkylabPaper {
   /** What it's read by: its arXiv id when known. */
   ref: string
   title: string
+  /** The exploration whose folder it's in, when known. */
+  exploration?: string
 }
 
 /**

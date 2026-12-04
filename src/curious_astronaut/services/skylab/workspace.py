@@ -658,9 +658,11 @@ def paper_of(relative: str) -> dict[str, str] | None:
         relative: The file's workspace-relative path.
 
     Returns:
-        ``{id, ref, title}`` (``ref`` how Nova reads it, falling back to the
-        id; ``title`` falling back to the folder's name), or None when no
-        folder above it belongs to a paper.
+        ``{id, ref, title, exploration?}`` (``ref`` how Nova reads it,
+        falling back to the id; ``title`` falling back to the folder's name;
+        ``exploration`` the one whose folder it sits in, so a link from
+        another exploration goes to that exploration's paper thread), or
+        None when no folder above it belongs to a paper.
     """
     try:
         folder = resolve(relative).parent
@@ -670,11 +672,32 @@ def paper_of(relative: str) -> dict[str, str] | None:
     while folder.is_relative_to(base) and folder != base:
         marker = _marker(folder)
         if marker and marker.get("kind") == "paper":
-            return {
+            found = {
                 "id": marker["id"],
                 "ref": marker.get("ref") or marker["id"],
                 "title": marker.get("title") or folder.name,
             }
+            owner = marker.get("exploration") or _exploration_above(folder.parent, base)
+            return {**found, "exploration": owner} if owner else found
+        folder = folder.parent
+    return None
+
+
+def _exploration_above(folder: Path, base: Path) -> str | None:
+    """The exploration whose folder holds this one, for a paper marker made
+    before markers named it.
+
+    Args:
+        folder: Where to start looking, upwards.
+        base: The workspace root, where looking stops.
+
+    Returns:
+        The exploration's id, or None.
+    """
+    while folder.is_relative_to(base) and folder != base:
+        marker = _marker(folder)
+        if marker and marker.get("kind") == "exploration":
+            return str(marker["id"])
         folder = folder.parent
     return None
 
