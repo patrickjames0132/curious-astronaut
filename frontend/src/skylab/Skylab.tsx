@@ -29,7 +29,8 @@ import {
   type SkylabEntry,
   type SkylabTree,
 } from '../api'
-import FileTree from './FileTree'
+import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
+import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
 import NotebookEditor from './notebook/NotebookEditor'
 import SkylabIcon from './SkylabIcon'
@@ -38,6 +39,11 @@ import './skylab.css'
 
 /** localStorage key remembering whether the rendered preview shows. */
 const PREVIEW_KEY = 'ca.skylabPreview'
+/** localStorage keys for the file tree's panel: its width, and whether it's open (v9.20.1). */
+const TREE_WIDTH_KEY = 'ca.skylabTreeWidth'
+const TREE_OPEN_KEY = 'ca.skylabTreeOpen'
+/** The folded file tree's strip, px: room for the » that opens it. */
+export const TREE_FOLDED_WIDTH = 34
 
 /** Props for {@link Skylab}. */
 interface SkylabProps {
@@ -50,7 +56,20 @@ interface SkylabProps {
 }
 
 /**
- * Read a remembered preference from localStorage, tolerating a browser that refuses.
+ * Read whether the file tree was left open, tolerating a browser that refuses storage.
+ *
+ * @returns Whether it was left open (it's open by default).
+ */
+function treeOpenRemembered(): boolean {
+  try {
+    return localStorage.getItem(TREE_OPEN_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Read whether the preview was left showing, tolerating a browser that refuses.
  *
  * @returns Whether the preview was left showing (it shows by default).
  */
@@ -76,6 +95,33 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
   const [openNote, setOpenNote] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [preview, setPreview] = useState(previewRemembered)
+  // The file tree's panel (v9.20.1, Patrick): resized by dragging its right
+  // edge, like the app's other side panels; folded by « at its foot (or a
+  // drag well past its floor) to a strip whose » opens it again, as does a
+  // drag outward from the strip. Both are remembered.
+  const [treeOpen, setTreeOpen] = useState(treeOpenRemembered)
+  const foldTree = (open: boolean) => {
+    setTreeOpen(open)
+    try {
+      localStorage.setItem(TREE_OPEN_KEY, open ? '1' : '0')
+    } catch {
+      // storage blocked: the choice lasts for this visit only
+    }
+  }
+  // 340px by default, so the new-item buttons show their words at first.
+  const treePanel = useResizablePanel(TREE_WIDTH_KEY, 340, {
+    min: 200,
+    max: 560,
+    maxFraction: 0.45,
+    side: 'left',
+    fold: {
+      collapsed: !treeOpen,
+      collapsedWidth: TREE_FOLDED_WIDTH,
+      closeAt: 140,
+      openAt: 120,
+      onToggle: () => foldTree(!treeOpen),
+    },
+  })
   // A row being dragged, and the folder a drop would land in ("" the top).
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -297,115 +343,166 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
         </span>
       </header>
       <div className="skylab-body">
-        <nav className="skylab-side" data-tour="skylab-tree" aria-label="Skylab files">
-          <div className="skylab-side-actions">
-            <button
-              type="button"
-              className="skylab-tool"
-              onClick={() => void newNote(folder)}
-              title={`New note in ${folderName}`}
-            >
-              + Note
-            </button>
-            <button
-              type="button"
-              className="skylab-tool"
-              data-tour="skylab-new-notebook"
-              onClick={() => void newNotebook(folder)}
-              title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
-            >
-              + Notebook
-            </button>
-            <button
-              type="button"
-              className="skylab-tool"
-              onClick={() => void newFolder(folder)}
-              title={`New folder in ${folderName}`}
-            >
-              + Folder
-            </button>
-          </div>
-          {/* Empty space in the tree is the top level: drop there to move
-              something out of every folder. */}
+        {/* One panel whose width animates between open and folded (v9.20.1,
+            Patrick: smooth). Its contents keep their open width in an inner
+            layer, so folding clips them away rather than reflowing them, and
+            they fade as they go. No animation mid-drag: the edge tracks the
+            pointer. */}
+        <nav
+          className={`skylab-side${treeOpen ? '' : ' folded'}${treePanel.dragging ? ' dragging' : ''}`}
+          style={{ width: treeOpen ? treePanel.width : TREE_FOLDED_WIDTH }}
+          // Folded, the tour's files stop finds nothing and is skipped.
+          data-tour={treeOpen ? 'skylab-tree' : undefined}
+          aria-label="Skylab files"
+        >
           <div
-            className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
-            onDragOver={(event) => {
-              if (!dragging) return
-              if (!canDrop('')) {
-                setDropTarget(null)
-                return
-              }
-              event.preventDefault()
-              setDropTarget('')
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                setDropTarget(null)
-              }
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              const from = dragging
-              endDrag()
-              if (from && canDrop('')) void move(from, '')
-            }}
+            className="skylab-side-inner"
+            style={{ width: treePanel.width }}
+            inert={!treeOpen}
+            aria-hidden={!treeOpen}
           >
-            {tree && entries.length === 0 && (
-              <p className="skylab-tree-empty">
-                Nothing here yet. Start a note, or open a paper’s Skylab card to get its folder.
-              </p>
-            )}
-            <FileTree
-              entries={entries}
-              expanded={expanded}
-              selected={selected}
-              renaming={renaming}
-              onRenameStarted={() => setRenaming(null)}
-              onToggle={(path) =>
-                setExpanded((prev) => {
-                  const next = new Set(prev)
-                  if (next.has(path)) next.delete(path)
-                  else next.add(path)
-                  return next
-                })
-              }
-              openNote={openNote}
-              dragging={dragging}
-              dropTarget={dropTarget}
-              canDrop={canDrop}
-              onDragStart={setDragging}
-              onDragEnd={endDrag}
-              onDragTarget={setDropTarget}
-              onDrop={(folder) => {
-                const from = dragging
-                endDrag()
-                if (from) void move(from, folder)
-              }}
-              onSelect={(entry) => {
-                // A folder closes the open note, back to its "+ New Note"
-                // page; the open note clicked again closes too, selecting
-                // its folder (Patrick: the editor was a dead end).
-                const opens = entry.kind === 'note' || entry.kind === 'notebook'
-                if (opens && entry.path === openNote) {
-                  setOpenNote(null)
-                  setSelected(parentOf(entry.path) || null)
+            {/* + and an icon always; the word too while the panel is wide
+              enough, so nothing wraps (Patrick: "+" over "Note" when narrow). */}
+            <div className="skylab-side-actions">
+              <button
+                type="button"
+                className="skylab-tool"
+                onClick={() => void newNote(folder)}
+                title={`New note in ${folderName}`}
+                aria-label="+ Note"
+              >
+                <span aria-hidden="true">+</span>
+                <PageGlyph />
+                <span className="skylab-tool-label">Note</span>
+              </button>
+              <button
+                type="button"
+                className="skylab-tool"
+                data-tour="skylab-new-notebook"
+                onClick={() => void newNotebook(folder)}
+                title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
+                aria-label="+ Notebook"
+              >
+                <span aria-hidden="true">+</span>
+                <NotebookGlyph />
+                <span className="skylab-tool-label">Notebook</span>
+              </button>
+              <button
+                type="button"
+                className="skylab-tool"
+                onClick={() => void newFolder(folder)}
+                title={`New folder in ${folderName}`}
+                aria-label="+ Folder"
+              >
+                <span aria-hidden="true">+</span>
+                <FolderGlyph open={false} />
+                <span className="skylab-tool-label">Folder</span>
+              </button>
+            </div>
+            {/* Empty space in the tree is the top level: drop there to move
+              something out of every folder. */}
+            <div
+              className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
+              onDragOver={(event) => {
+                if (!dragging) return
+                if (!canDrop('')) {
+                  setDropTarget(null)
                   return
                 }
-                setSelected(entry.path)
-                setOpenNote(opens ? entry.path : null)
+                event.preventDefault()
+                setDropTarget('')
               }}
-              onNewNote={(parent) => void newNote(parent)}
-              onNewNotebook={(parent) => void newNotebook(parent)}
-              onNewFolder={(parent) => void newFolder(parent)}
-              onRename={(entry, name) => void rename(entry, name)}
-              onTrash={(entry) => void trash(entry)}
-            />
-            {tree?.truncated && (
-              <p className="skylab-tree-empty">
-                The folder holds more than Skylab lists; the rest is still on disk.
-              </p>
-            )}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setDropTarget(null)
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                const from = dragging
+                endDrag()
+                if (from && canDrop('')) void move(from, '')
+              }}
+            >
+              {tree && entries.length === 0 && (
+                <p className="skylab-tree-empty">
+                  Nothing here yet. Start a note, or open a paper’s Skylab card to get its folder.
+                </p>
+              )}
+              <FileTree
+                entries={entries}
+                expanded={expanded}
+                selected={selected}
+                renaming={renaming}
+                onRenameStarted={() => setRenaming(null)}
+                onToggle={(path) =>
+                  setExpanded((prev) => {
+                    const next = new Set(prev)
+                    if (next.has(path)) next.delete(path)
+                    else next.add(path)
+                    return next
+                  })
+                }
+                openNote={openNote}
+                dragging={dragging}
+                dropTarget={dropTarget}
+                canDrop={canDrop}
+                onDragStart={setDragging}
+                onDragEnd={endDrag}
+                onDragTarget={setDropTarget}
+                onDrop={(folder) => {
+                  const from = dragging
+                  endDrag()
+                  if (from) void move(from, folder)
+                }}
+                onSelect={(entry) => {
+                  // A folder closes the open note, back to its "+ New Note"
+                  // page; the open note clicked again closes too, selecting
+                  // its folder (Patrick: the editor was a dead end).
+                  const opens = entry.kind === 'note' || entry.kind === 'notebook'
+                  if (opens && entry.path === openNote) {
+                    setOpenNote(null)
+                    setSelected(parentOf(entry.path) || null)
+                    return
+                  }
+                  setSelected(entry.path)
+                  setOpenNote(opens ? entry.path : null)
+                }}
+                onNewNote={(parent) => void newNote(parent)}
+                onNewNotebook={(parent) => void newNotebook(parent)}
+                onNewFolder={(parent) => void newFolder(parent)}
+                onRename={(entry, name) => void rename(entry, name)}
+                onTrash={(entry) => void trash(entry)}
+              />
+              {tree?.truncated && (
+                <p className="skylab-tree-empty">
+                  The folder holds more than Skylab lists; the rest is still on disk.
+                </p>
+              )}
+            </div>
           </div>
+          <div className="skylab-side-foot">
+            <button
+              type="button"
+              className="skylab-fold"
+              onClick={() => foldTree(!treeOpen)}
+              title={treeOpen ? 'Hide the files' : 'Show the files'}
+              aria-label={treeOpen ? 'Hide the files' : 'Show the files'}
+              aria-expanded={treeOpen}
+            >
+              {treeOpen ? '«' : '»'}
+            </button>
+          </div>
+          <div
+            className="skylab-side-handle"
+            onPointerDown={treePanel.onHandlePointerDown}
+            title={
+              treeOpen
+                ? 'Drag to resize the files; drag it narrow to fold them away'
+                : 'Drag to open the files'
+            }
+            aria-hidden="true"
+          />
         </nav>
         <div className="skylab-main" data-tour="skylab-note">
           {openNote && openIsNotebook ? (

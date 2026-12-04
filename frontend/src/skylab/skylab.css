@@ -100,8 +100,12 @@
   display: flex;
 }
 .skylab-side {
-  width: 280px;
+  /* Its width is the drag's (useResizablePanel), inline; folding and
+     opening animate it, with the docked panels' timing. */
+  position: relative;
+  overflow: hidden;
   flex-shrink: 0;
+  transition: width var(--motion-panel, 280ms) var(--ease-rise, ease);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border);
@@ -357,9 +361,6 @@
 }
 /* Narrow screens stack the preview under the note rather than squeezing both. */
 @media (max-width: 900px) {
-  .skylab-side {
-    width: 210px;
-  }
   .skylab-note.with-preview .skylab-note-panes {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -456,4 +457,122 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
+}
+
+/* --- the file tree's panel: resize, fold (v9.20.1) --- */
+/* No animation mid-drag: the edge follows the pointer exactly. */
+.skylab-side.dragging {
+  transition: none;
+}
+/* The contents keep the open width while the panel narrows around them,
+   so folding clips them away instead of reflowing them; they fade too. */
+.skylab-side-inner {
+  flex: 1;
+  min-height: 0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  container-name: skylab-side;
+  transition: opacity var(--motion-panel, 280ms) var(--ease-rise, ease);
+}
+.skylab-side.folded .skylab-side-inner {
+  opacity: 0;
+}
+.skylab-side-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 3;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+}
+.skylab-side-handle:hover,
+.skylab-side.dragging .skylab-side-handle {
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    var(--skylab-ink) 2px,
+    var(--skylab-ink) 5px,
+    transparent 5px
+  );
+}
+.skylab-side-foot {
+  display: flex;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+/* « sits at the open panel's right end, by the edge it folds toward; »
+   centres in the folded strip. */
+.skylab-side-foot {
+  width: 100%;
+  justify-content: flex-end;
+  transition:
+    padding var(--motion-panel, 280ms) var(--ease-rise, ease),
+    border-color var(--motion-panel, 280ms) var(--ease-rise, ease);
+}
+.skylab-side.folded .skylab-side-foot {
+  justify-content: center;
+  padding: 6px 5px;
+  border-top-color: transparent;
+}
+.skylab-fold {
+  width: 24px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.skylab-fold:hover,
+.skylab-fold:focus-visible {
+  background: var(--hover);
+  color: var(--skylab-ink);
+}
+/* The new-item buttons: + and an icon always, the word while there's room.
+   The words go below 330px of panel: the three need about 290px with
+   their padding, and the margin covers a wider font (Patrick, v9.20.1:
+   "+ Folder" was clipped at the old 300px cutoff). Belt and braces: the
+   buttons may also shrink, their words trimming to "…", so nothing is ever
+   cut off at the panel's edge. */
+.skylab-side-actions {
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+}
+.skylab-side-actions .skylab-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+.skylab-side-actions .skylab-tool svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.skylab-side-actions .skylab-tool-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container skylab-side (max-width: 330px) {
+  .skylab-side-actions .skylab-tool-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skylab-side,
+  .skylab-side-inner,
+  .skylab-side-foot {
+    transition: none;
+  }
 }

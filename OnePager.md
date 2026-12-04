@@ -2131,6 +2131,23 @@ than deleted so the plan doesn't get re-proposed.
          VS Code / PyCharm"** on a notebook, with the notebooks' Python path
          shown, so heavy debugging happens in a real IDE on the same file
          with the same packages. (Patrick noticed the missing squiggles first.)
+      **Ticket: a "Notebook Python" setting** (filed 2026-12-03, Patrick
+      asking where kernels live). Today every notebook runs in Skylab's own
+      environment (`data/skylab-python`, built by uv; its private kernel spec
+      at `data/skylab-kernels/skylab/kernel.json`). Let the reader point
+      notebooks at **an existing virtual environment** instead: a single
+      setting in Settings → General, defaulting to Skylab's own, taking a
+      path to a venv or its Python. The spec only names an interpreter, so
+      the kernel side is small. The work is:
+      - checking the chosen Python has `ipykernel`, and offering to install
+        it (`uv pip install ipykernel --python …`) when it doesn't;
+      - saying which environment a notebook runs in (the header's kernel
+        chip);
+      - deciding what `%pip install` should do there: it installs into the
+        reader's own venv, which is their call to make.
+
+      A **per-notebook picker** (this notebook in my project's venv, that one
+      in Skylab's) can follow if one setting proves too coarse.
       4. **Nova in Skylab.** Skylab hides the workspace today, Nova included.
          Dock Nova beside the open notebook (as beside the Reader), aware of
          the notebook and its paper. Then **"Fix with Nova"** on any error

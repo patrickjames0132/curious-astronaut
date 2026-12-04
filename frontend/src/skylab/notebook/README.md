@@ -77,8 +77,9 @@ can still be written and saved.
 ## The header, wide and narrow (v9.20.1)
 
 Every header action has an icon: ▶ ■ ↻ for Run all, Interrupt and Restart;
-the broom; **+ `</>`** for a code cell and **+ M↓** (the Markdown mark,
-Patrick's reference) for a Markdown cell; and an arrow out of a box for
+the broom; **`</>`** for a code cell and **M↓** (the Markdown mark,
+Patrick's reference) for a Markdown cell, with no "+" (Patrick: redundant
+beside an icon whose tooltip says "Add"); and an arrow out of a box for
 "Open in…". **Below 860px of notebook width the labels drop away** and the
 icons stay, their tooltips saying what each does (Patrick). It's a CSS
 container query on `.nb`, so it follows the notebook's own width, not the

@@ -69,6 +69,9 @@ async function open(...sources: string[]) {
   })
   const view = render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
+  // The kernel's "Ready" and the cells' editors arrive separately; on a slow
+  // runner (CI's Ubuntu) Ready came first and a test found no editor yet.
+  await waitFor(() => expect(document.querySelectorAll('.cm-editor')).toHaveLength(sources.length))
   return view
 }
 

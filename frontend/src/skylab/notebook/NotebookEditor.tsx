@@ -655,9 +655,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             title="Add a code cell below the selected one"
             aria-label="Add a code cell"
           >
-            <span className="nb-plus" aria-hidden="true">
-              +
-            </span>
             <CodeGlyph />
             <span className="nb-label">Code</span>
           </button>
@@ -667,9 +664,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             title="Add a Markdown cell below the selected one"
             aria-label="Add a Markdown cell"
           >
-            <span className="nb-plus" aria-hidden="true">
-              +
-            </span>
             <MarkdownGlyph />
             <span className="nb-label">Markdown</span>
           </button>

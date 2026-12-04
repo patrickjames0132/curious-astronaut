@@ -401,11 +401,6 @@
 .nb-actions .nb-symbol {
   font-size: 11px;
 }
-.nb-actions .nb-plus {
-  margin-right: -2px;
-  font-size: 13px;
-  font-weight: 600;
-}
 .nb-actions .nb-caret {
   font-size: 9px;
   opacity: 0.7;
