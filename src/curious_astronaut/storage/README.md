@@ -97,6 +97,8 @@ list backed by it would work all afternoon and then quietly empty overnight.
   JSON spelling) and only those blobs parsed and walked for user turns with
   that tag. Cheap at a person's few dozen explorations; an index would only
   pay at thousands.
+  Each exploration also names the chat that asked most about the file
+  (`chat`), which Nova's panel opens when the reader follows there.
 - **`move_skylab_paths` follows a moved Skylab file** (v9.21.0): the
   rename and move routes call it, and every saved blob's Skylab tags at or
   under the old path take the new one. It leaves `updated_at` alone, like

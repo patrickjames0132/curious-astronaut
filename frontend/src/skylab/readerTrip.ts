@@ -25,6 +25,18 @@
 import { useSyncExternalStore } from 'react'
 import type { ThreadTool } from '../store/explorations'
 
+/** A line in Skylab's header: following earlier chats to another
+ *  exploration (busy), then where you are now (v9.21.0). */
+export interface SkylabStatus {
+  text: string
+  busy: boolean
+  /** The whole of it, on hover, when the header has room for less. */
+  detail?: string
+}
+
+/** How long the line saying where you are now stays, in ms. */
+export const ARRIVED_MS = 6000
+
 /** Where Back to Skylab goes, and which Reader shows it. */
 export interface SkylabTrip {
   /** The Skylab file the link was in. */
@@ -44,6 +56,8 @@ export interface SkylabTrip {
 }
 
 let opening: string | null = null
+let status: SkylabStatus | null = null
+let statusTimer: ReturnType<typeof setTimeout> | null = null
 let trip: SkylabTrip | null = null
 let openExploration: ((id: string) => Promise<boolean>) | null = null
 const listeners = new Set<() => void>()
@@ -62,6 +76,37 @@ function changed() {
 export function setOpening(what: string | null): void {
   opening = what
   changed()
+}
+
+/**
+ * Say something in Skylab's header, or clear it (null). A line that isn't
+ * busy clears itself after a while.
+ *
+ * @param next The line, or null.
+ */
+export function setSkylabStatus(next: SkylabStatus | null): void {
+  if (statusTimer) clearTimeout(statusTimer)
+  statusTimer = null
+  status = next
+  if (next && !next.busy)
+    statusTimer = setTimeout(() => {
+      status = null
+      changed()
+    }, ARRIVED_MS)
+  changed()
+}
+
+/**
+ * Skylab's header line, kept current.
+ *
+ * @returns The line, or null.
+ */
+export function useSkylabStatus(): SkylabStatus | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => status,
+    () => null,
+  )
 }
 
 /**

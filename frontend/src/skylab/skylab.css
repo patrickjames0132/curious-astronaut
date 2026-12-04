@@ -821,3 +821,29 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* The panel's earlier-chats line, under Nova's header (v9.21.0). */
+.skylab-earlier {
+  margin: 8px 12px 0;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.skylab-earlier .skylab-earlier-words {
+  flex: 1;
+  min-width: 0;
+}
+.skylab-earlier .skylab-earlier-close {
+  flex-shrink: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+/* Nova's astronaut over Skylab: the bottom-right corner, not the top-right,
+   where the notebook's Saved and the note's status sit (Patrick). Once
+   dragged, its own spot. */
+.skylab-main .assistant-launcher-wrap:not([style*='top']) {
+  top: auto;
+  bottom: 18px;
+  right: 22px;
+}

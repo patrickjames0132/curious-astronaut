@@ -77,7 +77,12 @@ function EarlierWords({
           <button
             type="button"
             className="skylab-earlier-link"
-            onClick={() => requestSkylabFollow(exploration.id, path)}
+            onClick={() =>
+              requestSkylabFollow(exploration.id, path, {
+                chat: exploration.chat,
+                name: exploration.name,
+              })
+            }
             title={`Open ${exploration.name}, staying on ${name} (${exploration.questions} question${exploration.questions > 1 ? 's' : ''} asked there)`}
           >
             {exploration.name}
@@ -89,9 +94,13 @@ function EarlierWords({
   )
 }
 
+/** Files whose line in Nova's panel was dismissed, this session. */
+const dismissedInPanel = new Set<string>()
+
 /**
- * The other explorations where Nova was asked about this file, over Nova's
- * ask bar.
+ * The other explorations where Nova was asked about this file, at the top
+ * of Nova's panel under its header (Patrick: not down by the ask bar), with
+ * a ✕ like the banner over the file.
  *
  * @param props Component props.
  * @param props.path The file on screen.
@@ -100,10 +109,23 @@ function EarlierWords({
  */
 export function EarlierChats({ path, name }: { path: string; name: string }) {
   const elsewhere = useEarlierChats(path)
-  if (!elsewhere.length) return null
+  const [, setHidden] = useState(0)
+  if (!elsewhere.length || dismissedInPanel.has(path)) return null
   return (
     <div className="skylab-earlier" role="note">
       <EarlierWords path={path} name={name} elsewhere={elsewhere} />
+      <button
+        type="button"
+        className="skylab-earlier-close"
+        onClick={() => {
+          dismissedInPanel.add(path)
+          setHidden((prev) => prev + 1)
+        }}
+        title="Dismiss"
+        aria-label="Dismiss"
+      >
+        ✕
+      </button>
     </div>
   )
 }

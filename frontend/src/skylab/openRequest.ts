@@ -35,6 +35,10 @@ export const SKYLAB_FOLLOW_EVENT = 'curious-astronaut:skylab-follow'
 export interface SkylabFollow {
   exploration: string
   path: string
+  /** The chat to show in Nova's panel there: the one that asked about it. */
+  chat?: string | null
+  /** The exploration's name, for Skylab's header meanwhile. */
+  name?: string
 }
 
 /**
@@ -43,10 +47,19 @@ export interface SkylabFollow {
  *
  * @param exploration The exploration's id.
  * @param path The file's workspace-relative path.
+ * @param extra The chat to show there, and the exploration's name.
+ * @param extra.chat The chat that asked about the file.
+ * @param extra.name The exploration's name.
  */
-export function requestSkylabFollow(exploration: string, path: string): void {
+export function requestSkylabFollow(
+  exploration: string,
+  path: string,
+  extra: { chat?: string | null; name?: string } = {},
+): void {
   window.dispatchEvent(
-    new CustomEvent<SkylabFollow>(SKYLAB_FOLLOW_EVENT, { detail: { exploration, path } }),
+    new CustomEvent<SkylabFollow>(SKYLAB_FOLLOW_EVENT, {
+      detail: { exploration, path, ...extra },
+    }),
   )
 }
 

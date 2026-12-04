@@ -29,7 +29,7 @@ import {
   type SkylabEntry,
   type SkylabTree,
 } from '../api'
-import { useOpening } from './readerTrip'
+import { useOpening, useSkylabStatus } from './readerTrip'
 import { EarlierChatsBanner } from './NovaAsides'
 import { moveProposals } from './proposals'
 import { useAppDispatch } from '../store'
@@ -97,6 +97,7 @@ function previewRemembered(): boolean {
 export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const dispatch = useAppDispatch()
   const opening = useOpening()
+  const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -346,6 +347,12 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
         )}
         {/* A place link opening its paper (v9.21.0, `readerTrip`): said at
             once, or the link looked dead until the paper arrived. */}
+        {!opening && skylabStatus && (
+          <span className="skylab-opening" role="status" title={skylabStatus.detail}>
+            {skylabStatus.busy && <span className="spin" aria-hidden="true" />}
+            {skylabStatus.text}
+          </span>
+        )}
         {opening && (
           <span className="skylab-opening" role="status">
             <span className="spin" aria-hidden="true" />

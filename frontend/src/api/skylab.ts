@@ -236,6 +236,8 @@ export interface SkylabChats {
   name: string
   /** The questions it asked beside the file. */
   questions: number
+  /** The chat that asked most, shown when following there. */
+  chat?: string | null
 }
 
 /**

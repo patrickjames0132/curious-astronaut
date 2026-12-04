@@ -129,7 +129,9 @@ def test_chats_names_the_explorations_that_asked_about_a_file(client):
         }
     )
     response = client.get("/api/skylab/chats", query_string={"path": "RL/n.md"})
-    assert response.get_json() == {"explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1}]}
+    assert response.get_json() == {
+        "explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1, "chat": None}]
+    }
     assert client.get("/api/skylab/chats").status_code == 400
 
 

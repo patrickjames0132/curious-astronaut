@@ -141,6 +141,8 @@ test/
                                 cell, the tag; the tag's label and key; an
                                 answer's changes proposed as each block is
                                 written
+    readerTrip.test.ts        — Skylab's header line, busy then clearing;
+                                a trip's scrolled-away mark
     proposals.test.ts         — nothing changed until Accept; new cells in
                                 order; Reject, Undo, accept-all
     ProposalView.test.ts      — the diff's unchanged runs folded

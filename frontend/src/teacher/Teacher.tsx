@@ -1889,6 +1889,9 @@ export default function Teacher({
           that does the same job more honestly. So the sections are gone and
           the two shapes are now the same shape. The follow-the-bottom effect
           above watches this box, so a streaming answer keeps itself in view. */}
+      {/* What the view points at, under the header (Skylab: a file's chats
+          in another exploration, v9.21.0). */}
+      {view?.notice}
       <div
         className="teacher-scroll"
         ref={scrollRef}
@@ -1970,7 +1973,6 @@ export default function Teacher({
       <div className="ask-dock" ref={askRef}>
         {/* One line each, cut short with an ⓘ for the whole when the panel
             is narrow (v8.25.0, `ComposerNotes`). */}
-        {view?.notice}
         <ComposerNotes
           notes={[
             ...(!view && hasGraph && pickedCount > 0

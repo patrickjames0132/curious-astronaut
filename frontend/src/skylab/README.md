@@ -151,6 +151,16 @@ How it fits together:
   save, rebuilding only a replaced cell's editor (rebuilding every cell
   threw the page back to the top, Patrick); a note's go through CodeMirror, so ⌘Z takes them back too, and the
   Undo under the block only acts while the note is as the change left it.
+- **Following earlier chats isn't a quiet switch** (Patrick: it looked like
+  a dead link). Skylab's header says **Opening *exploration*…**, then
+  **Now in *exploration*** (the whole sentence on hover, cleared after a few
+  seconds), and Nova's panel opens on the chat that asked most about the
+  file (`skylab_chats` names it), not whichever was last open there. The
+  pointer itself sits under Nova's header, with a ✕, as well as over the
+  file.
+- **Nova's astronaut over Skylab** starts in the bottom-right corner, not
+  the top-right, where the notebook's Saved and the note's status sit; once
+  dragged, it keeps its own spot.
 - **Banners over the file** have a ✕: the notebook's notices (a copied
   interpreter path, say), and **where the file's earlier chats are**, the
   same pointer as in Nova's panel (`EarlierChatsBanner`, dismissed per file

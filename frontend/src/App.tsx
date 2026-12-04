@@ -43,7 +43,7 @@ import {
   providerSet,
   switchProvider,
 } from './store/workspace'
-import { threadTool } from './store/explorations'
+import { dockChatSet, threadTool } from './store/explorations'
 import SideBar from './shell/SideBar'
 import { useExplorations } from './shell/useExplorations'
 import './shell/shell.css'
@@ -72,7 +72,8 @@ import {
   SKYLAB_RETURN_EVENT,
   type SkylabFollow,
 } from './skylab/openRequest'
-import { lendExplorationOpener, type SkylabTrip } from './skylab/readerTrip'
+import { lendExplorationOpener, setSkylabStatus, type SkylabTrip } from './skylab/readerTrip'
+import { keepChatInView } from './assistant/keepChatInView'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -503,16 +504,35 @@ export default function App() {
   // Following a file's earlier chats: open their exploration, Skylab kept
   // at the file.
   useEffect(() => {
+    // Not a quiet switch behind Skylab (Patrick: it looked like a dead
+    // link): Skylab's header says it's opening, then where you are; Nova's
+    // panel opens on the chat that asked about the file.
     const onFollow = (event: Event) => {
       const follow = (event as CustomEvent<SkylabFollow>).detail
+      const name = follow.name ?? 'that exploration'
+      const file =
+        follow.path
+          .split('/')
+          .pop()
+          ?.replace(/\.(md|ipynb)$/i, '') ?? follow.path
       setFollowing(follow)
-      void openExploration(follow.exploration).then(() =>
-        setSkylab((prev) => ({ at: follow.path, seq: (prev?.seq ?? 0) + 1 })),
-      )
+      setSkylabStatus({ text: `Opening ${name}…`, busy: true })
+      void openExploration(follow.exploration)
+        .then(() => {
+          if (follow.chat) dispatch(dockChatSet(follow.chat))
+          keepChatInView()
+          setSkylab((prev) => ({ at: follow.path, seq: (prev?.seq ?? 0) + 1 }))
+          setSkylabStatus({
+            text: `Now in ${name}`,
+            detail: `Now in ${name}: its chats about ${file} are in Nova’s panel.`,
+            busy: false,
+          })
+        })
+        .catch(() => setSkylabStatus(null))
     }
     window.addEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
     return () => window.removeEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
-  }, [openExploration])
+  }, [openExploration, dispatch])
 
   // The floating layer over whichever surface is up — search hits, the build
   // progress, the error. Built once here rather than inline so the graph and

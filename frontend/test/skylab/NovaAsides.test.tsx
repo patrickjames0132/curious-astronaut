@@ -48,15 +48,20 @@ it('points to the file’s chats in other explorations, and follows one there', 
   const here = renderHere(<EarlierChats path="RL/n.ipynb" name="n" />)
   fetch.mockResolvedValue([
     { id: here, name: 'This one', questions: 4 },
-    { id: 'other', name: 'Deep RL', questions: 2 },
+    { id: 'other', name: 'Deep RL', questions: 2, chat: 'c7' },
   ])
   cleanup()
   renderHere(<EarlierChats path="RL/n.ipynb" name="n" />)
   const link = await screen.findByRole('button', { name: 'Deep RL' })
-  expect(screen.getByRole('note').textContent).toBe('Earlier chats about n are in Deep RL')
+  expect(screen.getByRole('note').textContent).toBe('Earlier chats about n are in Deep RL✕')
   expect(screen.queryByRole('button', { name: 'This one' })).toBeNull()
   fireEvent.click(link)
-  expect(follow).toHaveBeenCalledWith({ exploration: 'other', path: 'RL/n.ipynb' })
+  expect(follow).toHaveBeenCalledWith({
+    exploration: 'other',
+    path: 'RL/n.ipynb',
+    chat: 'c7',
+    name: 'Deep RL',
+  })
   expect(fetch).toHaveBeenCalledWith('RL/n.ipynb')
 })
 
@@ -89,6 +94,20 @@ it('shows the same over the file as a banner, until its ✕ dismisses it', async
   // Dismissed for the session: shown again, it stays away.
   cleanup()
   renderHere(<EarlierChatsBanner path="RL/dqn.ipynb" />)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(screen.queryByRole('note')).toBeNull()
+})
+
+it('dismisses the line in Nova’s panel with its ✕, for the session', async () => {
+  vi.spyOn(api, 'fetchSkylabChats').mockResolvedValue([
+    { id: 'other', name: 'Deep RL', questions: 2, chat: null },
+  ])
+  renderHere(<EarlierChats path="RL/sac.md" name="sac" />)
+  await screen.findByRole('note')
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('note')).toBeNull()
+  cleanup()
+  renderHere(<EarlierChats path="RL/sac.md" name="sac" />)
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(screen.queryByRole('note')).toBeNull()
 })

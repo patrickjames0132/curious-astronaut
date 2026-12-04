@@ -411,8 +411,8 @@ def skylab_chats(path: str) -> list[dict]:
         path: The file's workspace-relative path.
 
     Returns:
-        ``{id, name, questions}`` per exploration with any, most recently
-        updated first.
+        ``{id, name, questions, chat}`` per exploration with any, most
+        recently updated first; ``chat`` the chat that asked most, to show.
 
     Raises:
         sqlite3.Error: On database failures.
@@ -432,8 +432,33 @@ def skylab_chats(path: str) -> list[dict]:
             continue
         questions = _skylab_questions(data, path)
         if questions:
-            found.append({"id": row["id"], "name": row["name"], "questions": questions})
+            found.append(
+                {"id": row["id"], "name": row["name"], "questions": questions, "chat": _busiest_chat(data, path)}
+            )
     return found
+
+
+def _busiest_chat(data: dict, path: str) -> str | None:
+    """The chat in a blob that asked most about a Skylab file: the one to
+    show when following its earlier chats there.
+
+    Args:
+        data: A session blob.
+        path: The file's workspace-relative path.
+
+    Returns:
+        That chat thread's id, or None (a blob from before threads).
+    """
+    exploration = data.get("exploration")
+    threads = exploration.get("threads") if isinstance(exploration, dict) else None
+    best, most = None, 0
+    for thread in threads if isinstance(threads, list) else []:
+        if not isinstance(thread, dict) or not isinstance(thread.get("id"), str):
+            continue
+        asked = _skylab_questions(thread.get("data"), path)
+        if asked > most:
+            best, most = thread["id"], asked
+    return best
 
 
 def _moved(path: str, old: str, new: str) -> str | None:

@@ -73,8 +73,8 @@ export interface AssistantView {
    *  else, it would lose the note or notebook it was asked about. */
   placeable?: boolean
   copy: AssistantCopy
-  /** A line over the ask bar, when the view has something to point at
-   *  (Skylab: a file's chats in another exploration, v9.21.0). */
+  /** A line under the panel's header, when the view has something to point
+   *  at (Skylab: a file's chats in another exploration, v9.21.0). */
   notice?: ReactNode
   /** Under the chat's last message (Skylab: Accept all / Reject all). */
   footer?: ReactNode
