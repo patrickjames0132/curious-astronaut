@@ -31,6 +31,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSettings, locateSkylabFolder } from './api'
+import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
 import { useAppDispatch, useAppSelector } from './store'
@@ -392,7 +393,13 @@ export default function App() {
     try {
       const { path } = await locateSkylabFolder(
         { id: openSessionId, name: exploration?.name ?? '' },
-        { id: paperId, title: paperTitle ?? '' },
+        // ref: how Nova reads the paper beside its notes (v9.21.0), the
+        // arXiv id the Reader reads it by when there is one.
+        {
+          id: paperId,
+          title: paperTitle ?? '',
+          ref: (activeThread && documentRef(activeThread)) || paperId,
+        },
       )
       openSkylab(path)
     } catch {

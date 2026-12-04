@@ -134,6 +134,9 @@ export interface GraphAnswer {
   onDiscovery?: (discovery: Discovery) => void
   /** The finished answer's prose, to resolve its `[n]` markers. */
   onAnswered?: (text: string) => void
+  /** The answer's prose, only when it ended whole: not failed, not stopped
+   *  (Skylab's automatic edits, v9.21.0, which must never apply half). */
+  onCompleted?: (text: string) => void
 }
 
 /**
@@ -257,7 +260,10 @@ export function streamAnswer(
         },
       )
       graph.onAnswered?.(prose)
-      if (!failed && !ctrl.signal.aborted) dispatch(turnCompleted(key))
+      if (!failed && !ctrl.signal.aborted) {
+        dispatch(turnCompleted(key))
+        graph.onCompleted?.(prose)
+      }
     } catch (error) {
       if (!ctrl.signal.aborted) failure = error instanceof Error ? error.message : String(error)
     } finally {

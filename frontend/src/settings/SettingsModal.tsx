@@ -1074,6 +1074,29 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'skylab-nova-edits',
+    section: 'general',
+    label: 'Nova’s notebook edits',
+    hint: 'How code Nova writes in an answer reaches your notebook. Ask first shows each change, line by line, and applies it when you press Insert or Replace. Automatic applies it as the answer ends, with an Undo under each change. Either way, nothing runs until you run it.',
+    control: (draft, edit) => (
+      <select
+        value={draft.skylab?.nova_edits ?? 'ask'}
+        onChange={(event) =>
+          edit((next) => {
+            next.skylab = {
+              open_with: [],
+              ...next.skylab,
+              nova_edits: event.target.value as 'ask' | 'auto',
+            }
+          })
+        }
+      >
+        <option value="ask">Ask first</option>
+        <option value="auto">Automatic</option>
+      </select>
+    ),
+  },
+  {
     key: 'cache-ttl',
     section: 'general',
     label: 'Graph cache lifetime',

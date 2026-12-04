@@ -142,6 +142,7 @@
     "default_theme": "dark"
   },
   "skylab": {
-    "open_with": []
+    "open_with": [],
+    "nova_edits": "ask"
   }
 }

@@ -195,12 +195,13 @@ export function trashSkylabEntry(path: string): Promise<{ trashed: boolean }> {
  * @param exploration The saved exploration.
  * @param exploration.id Its id.
  * @param exploration.name Its name now, for a new folder.
- * @param paper The paper, for its own subfolder.
+ * @param paper The paper, for its own subfolder; `ref` is what Nova reads it
+ *   by (its arXiv id when it has one), kept in the folder's marker (v9.21.0).
  * @returns The folder's path.
  */
 export function locateSkylabFolder(
   exploration: { id: string; name: string },
-  paper?: { id: string; title: string },
+  paper?: { id: string; title: string; ref?: string },
 ): Promise<{ path: string }> {
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
 }

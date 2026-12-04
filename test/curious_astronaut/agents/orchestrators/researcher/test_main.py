@@ -1244,7 +1244,9 @@ def test_skylab_frames_the_notebook_and_asks_for_whole_cells(monkeypatch):
         list(researcher.answer("why does cell 3 fail?", workspace="--- Cell 3 (code) ---", paper_search=False))
     prompt = seen["turns"][0][-1].parts[-1].content
     assert "working in Skylab" in prompt
-    assert "give each cell whole, ready to run, in its own ```python block" in prompt
+    # The paper first, and fences that name where each cell goes.
+    assert "you have already read it" in prompt and "Don't search the web" in prompt
+    assert "```python cell=3 replaces cell 3" in prompt and "```python new" in prompt
     assert "--- Cell 3 (code) ---" in prompt
     assert "reading a research paper in the Reader" not in prompt
     assert "find_papers" not in seen["tools"]

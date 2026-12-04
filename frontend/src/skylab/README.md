@@ -68,6 +68,19 @@ Settled with Patrick on 2026-12-03, all three of his picks:
   anything is replaced.
 - **Notes too.** Nova works beside a note as well as a notebook.
 
+And two more from his first browser test of it:
+- **A mode for Nova's edits** (Settings › General › *Nova's notebook
+  edits*, `skylab.nova_edits`): **Ask first** (the default) shows every
+  change, Insert included, and makes it on a click; **Automatic** makes a
+  finished answer's changes itself, with an Undo under each block. Neither
+  ever runs a cell. Stage 5 grows this into the three run modes.
+- **The paper first.** Nova was reading the paper (its answers cited the
+  sections) but showed only its web and library searches, and ran them every
+  time. The answer now opens with a **📖 Read *paper*** step, the framing
+  tells it the paper is its source and searching is the exception, and the
+  paper card sends the arXiv id (`documentRef`) so it reads the structured
+  text with its equations, not the PDF.
+
 How it fits together:
 - **Nova docks beside Skylab.** The shell puts Skylab inside the body, in
   front of the paper's surface, which stays mounted behind it, hidden, so
@@ -79,10 +92,18 @@ How it fits together:
   it, and `askSkylab` sends the file, its text and the focused cell to the
   backend's `skylab` view, which adds the paper the file's folder belongs to.
 - **Code in an answer** about the notebook on screen (`notebook/CodeActions`)
-  offers **Insert as new cell** and **Replace cell n**, aimed at the cell the
-  question was asked from (the tag's `cellId`). Replace shows the change line
-  by line first (`notebook/diff`) and changes nothing until confirmed;
-  nothing ever runs.
+  offers **Insert as new cell** and **Replace cell n**. Nova labels each
+  fence with where it goes (` ```python cell=3 `, ` ```python new `;
+  `notebook/novaEdits` reads it); a fence that names no cell aims at the
+  cell the question was asked from (the tag's `cellId`), and new cells go
+  after it. Both show the change line by line first (`notebook/diff`) and
+  change nothing until confirmed; a change made offers its **Undo**
+  (in memory, this session). Nothing ever runs.
+- **Automatic** (`applyIfAutomatic`): when an answer ends whole (never a
+  failed or stopped one: `streamAnswer`'s `onCompleted`) and the setting
+  says so, its labelled blocks are made into the notebook at once, cells
+  found by number before any insert shifts them. Only while that notebook
+  is still on screen; otherwise the buttons stay.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's Replace aims at that cell.
 

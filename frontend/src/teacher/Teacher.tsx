@@ -1623,11 +1623,13 @@ export default function Teacher({
     if (view) {
       const lights = !!passages && owns(index)
       // Beside a notebook (v9.21.0), the code in an answer to a question
-      // asked here offers Insert and Replace, aimed at the cell the question
-      // was asked from.
+      // asked here offers Insert and Replace, aimed at the cell its fence
+      // names, else the cell the question was asked from.
       const codeActions =
         view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
-          ? (code: string) => <CodeActions code={code} cellId={chat[index - 1]?.tag?.cellId} />
+          ? (code: string, meta?: string) => (
+              <CodeActions code={code} meta={meta} cellId={chat[index - 1]?.tag?.cellId} />
+            )
           : null
       return (
         <CodeActionsContext.Provider key={`c${index}`} value={codeActions}>

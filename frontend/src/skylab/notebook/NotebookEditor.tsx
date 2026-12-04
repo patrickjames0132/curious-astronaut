@@ -186,11 +186,22 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   )
 
   // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
-  // focus, and the edits an answer's Insert and Replace make.
+  // focus, and the edits an answer's Insert, Replace and Undo make. They
+  // commit at once, not through a state updater, so the next read (a cell's
+  // number, another edit of the same answer) already sees them.
   const loaded_ = notebook !== null
   useEffect(() => {
     if (!loaded_) return
     const cellsNow = () => latest.current?.cells ?? []
+    const commit = (change: (cells: NotebookCell[]) => NotebookCell[], select: string | null) => {
+      const now = latest.current
+      if (!now) return
+      const next = { ...now, cells: change(now.cells) }
+      latest.current = next
+      setNotebook(next)
+      setEpoch((prev) => prev + 1)
+      if (select) setSelected(select)
+    }
     return showFile({
       path,
       content: () => (latest.current ? serializeNotebook(latest.current) : ''),
@@ -201,23 +212,24 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
       cells: {
         source: (cellId) => cellsNow().find((cell) => cell.id === cellId)?.source,
         number: (cellId) => cellsNow().findIndex((cell) => cell.id === cellId) + 1,
-        replace: (cellId, source) => {
-          updateCell(cellId, (prev) => ({ ...prev, source }))
-          setEpoch((prev) => prev + 1)
-          setSelected(cellId)
-        },
+        idAt: (number) => cellsNow()[number - 1]?.id,
+        replace: (cellId, source) =>
+          commit(
+            (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
+            cellId,
+          ),
         insertAfter: (cellId, source) => {
           const made = { ...newCell('code'), source }
-          updateCells((all) => {
+          commit((all) => {
             const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
             return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
-          })
-          setEpoch((prev) => prev + 1)
-          setSelected(made.id)
+          }, made.id)
+          return made.id
         },
+        remove: (cellId) => commit((all) => all.filter((cell) => cell.id !== cellId), null),
       },
     })
-  }, [loaded_, path, updateCell, updateCells])
+  }, [loaded_, path])
 
   // Load the notebook.
   useEffect(() => {

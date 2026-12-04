@@ -463,8 +463,11 @@ def _prompt(
     elif workspace:
         # Skylab's assistant (v9.21.0): the researcher, graph-free, beside the
         # reader's own note or notebook, and the paper its folder belongs to
-        # when it belongs to one. Code changes come as a whole cell in one
-        # block, which is what the notebook's Replace and Insert buttons take.
+        # when it belongs to one. The paper is the source: the first browser
+        # test showed Nova searching the web for the paper it already held.
+        # A code change is a whole cell in one block whose fence names where
+        # it goes (`python cell=3`, `python new`): what the notebook's
+        # Replace and Insert buttons, and its automatic edits, apply.
         context = (
             "The student is working in Skylab, where they keep notes and "
             "Python notebooks beside the papers they study, and is asking you, "
@@ -474,18 +477,25 @@ def _prompt(
             "belongs to when it belongs to one. Help them understand and build "
             "the idea: explain the paper in terms of their code, find why a "
             "cell fails from its traceback, and implement steps of the paper. "
-            "Ground your answers in the paper when there is one: name its "
-            "sections, equations and notation, and say where the code departs "
-            "from it. When you change or write code, give each cell whole, "
-            "ready to run, in its own ```python block, and say which cell "
-            "number it replaces or that it is a new cell. Only fix what is "
-            "wrong, and keep the student's names and style. You cannot run "
-            "code here: say what you expect a cell to print, and what to check "
-            "if it doesn't. There is no citation graph and no find_papers, so "
-            "there are no numbered papers and no [n] citations; ignore any "
-            "instruction above to search the literature. Search the student's "
-            "library or the web only when the question reaches past the paper "
-            "and the notebook.\n\n"
+            "When there is a paper, it is your source and you have already "
+            "read it: work from it first, name its sections, equations and "
+            "notation, follow its algorithm as written, and say where the code "
+            "departs from it. Don't search the web or the library for the "
+            "paper, its equations or an implementation of it; search only for "
+            "what neither the paper nor the notebook holds and you don't "
+            "already know, such as a library's current API, which is rarely "
+            "needed. There is no citation graph and no find_papers, so there "
+            "are no numbered papers and no [n] citations; ignore any "
+            "instruction above to search the literature.\n\n"
+            "When you write or change code, give each cell whole and ready to "
+            "run in its own fenced block, and label the fence with where it "
+            "goes: ```python cell=3 replaces cell 3, and ```python new is a new "
+            "cell (new cells go after the cell in focus, in the order you "
+            "give them, or at the end). Say the same in a word before each "
+            "block. Only change what needs changing, and keep the student's "
+            "names and style. You cannot run code here: say what you expect a "
+            "cell to print, and what to check if it doesn't. For a note, write "
+            "Markdown they can keep.\n\n"
             + workspace
         )
     elif reading:

@@ -5,7 +5,7 @@
  * The note or notebook open in Skylab, for Nova (v9.21.0). The editor that
  * shows a file registers it here: its path, its text as it stands (unsaved
  * edits included), and for a notebook the cell in focus and the edits Nova's
- * answers can make (insert a cell, replace one). Nova's Skylab view reads it
+ * answers can make (insert a cell, replace one, and undo either). Nova's Skylab view reads it
  * (`useSkylabView`); a code block in an answer applies to it.
  *
  * A registry rather than props through the shell, as `tools/busy` is: the
@@ -25,10 +25,14 @@ export interface SkylabCells {
   source: (cellId: string) => string | undefined
   /** A cell's 1-based number by id, or 0 when it's gone. */
   number: (cellId: string) => number
+  /** The id of the cell with a 1-based number, or undefined past the end. */
+  idAt: (number: number) => string | undefined
   /** Replace a cell's source. */
   replace: (cellId: string, source: string) => void
-  /** Add a code cell after one (or at the end, for null). */
-  insertAfter: (cellId: string | null, source: string) => void
+  /** Add a code cell after one (or at the end, for null); returns its id. */
+  insertAfter: (cellId: string | null, source: string) => string
+  /** Remove a cell (an inserted cell's Undo). */
+  remove: (cellId: string) => void
 }
 
 /** The file on screen in Skylab. */

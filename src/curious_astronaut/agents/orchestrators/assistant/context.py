@@ -492,7 +492,7 @@ def _notebook_lines(content: str, focus: object) -> str:
     return "\n\n".join(blocks)
 
 
-def skylab_context(view: dict, provider: Provider) -> str:
+def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
     """What a question asked in Skylab lends the model (v9.21.0).
 
     The file as it stands on screen (a notebook laid out cell by cell with
@@ -506,13 +506,15 @@ def skylab_context(view: dict, provider: Provider) -> str:
         provider: Who to ask for a non-arXiv paper's PDF.
 
     Returns:
-        The block for the researcher's prompt, or '' when the view names no
-        file.
+        ``(block, read)``: the block for the researcher's prompt, or '' when
+        the view names no file; and the title of the paper laid out in it,
+        or '' when there is none, for the answer's "Read" step (Nova reads
+        the paper before it answers, and the reader should see that it did).
     """
     file = _clip(view.get("file"), 1_000)
     content = _clip(view.get("content"), SKYLAB_LIMIT * 4)
     if not file:
-        return ""
+        return "", ""
     focus = view.get("focus") if isinstance(view.get("focus"), int) else None
     if file.lower().endswith(".ipynb"):
         laid_out = _notebook_lines(content, focus)
@@ -521,10 +523,12 @@ def skylab_context(view: dict, provider: Provider) -> str:
         body = f"The note {file}:\n\n{content or '(it is empty)'}"
     block = body[:SKYLAB_LIMIT]
     paper = skylab_workspace.paper_of(file)
-    if paper:
-        reading, _error = reading_context(paper["ref"], None, provider, paper["title"])
-        block += (
-            f"\n\nThis file sits in the folder of the paper “{paper['title']}”. "
-            + (f"The paper:\n\n{reading}" if reading else "Its text isn't available to read.")
-        )
-    return block
+    if not paper:
+        return block, ""
+    reading, _error = reading_context(paper["ref"], None, provider, paper["title"])
+    block += (
+        f"\n\nThis file sits in the folder of the paper “{paper['title']}”, "
+        "and it is the student's subject: "
+        + (f"the paper is below, already read for you.\n\n{reading}" if reading else "its text isn't available to read.")
+    )
+    return block, paper["title"] if reading else ""

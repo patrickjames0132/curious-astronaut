@@ -8,18 +8,20 @@
  * view it is a file, not a paper: its questions are tagged with the file
  * (`store/chats`' `skylabTag`), a click on the tag opens Skylab there, and
  * the router never places them elsewhere (`placeable: false`), where they'd
- * lose the file.
+ * lose the file. Under the "Automatic" setting a finished answer's code is
+ * made into the notebook's cells (`applyIfAutomatic`, `notebook/novaEdits`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useMemo } from 'react'
-import { streamAskSkylab, type Provider } from '../api'
+import { getSettings, streamAskSkylab, type NovaEdits, type Provider } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
 import { skylabTag } from '../store/chats'
+import { applyEdits, codeEdits, rememberApplied } from './notebook/novaEdits'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 
 /**
@@ -36,14 +38,50 @@ export function askSkylab(request: AssistantQuestion) {
     const focus = file.focus?.() ?? null
     const tag = { ...skylabTag(file.path), ...(focus && { cellId: focus.id }) }
     await dispatch(
-      streamAnswer(tag, request, (body, handlers) =>
-        streamAskSkylab(
-          { ...body, file: file.path, content: file.content(), focus: focus?.index },
-          handlers,
-        ),
+      streamAnswer(
+        tag,
+        request,
+        (body, handlers) =>
+          streamAskSkylab(
+            { ...body, file: file.path, content: file.content(), focus: focus?.index },
+            handlers,
+          ),
+        file.cells
+          ? { onCompleted: (prose) => void applyIfAutomatic(file.path, prose, focus?.id ?? null) }
+          : {},
       ),
     )
   }
+}
+
+/**
+ * Under the "Automatic" setting (`skylab.nova_edits`), make a finished
+ * answer's edits to the notebook it was asked about, each with an Undo under
+ * its block. Only while that notebook is still the one on screen; otherwise,
+ * and under "Ask first", the blocks keep their buttons. Never runs a cell.
+ *
+ * @param path The notebook the question was asked about.
+ * @param prose The finished answer.
+ * @param focusId The cell it was asked from: where new cells go.
+ * @returns Once the edits are made, or found not to be wanted.
+ */
+export async function applyIfAutomatic(
+  path: string,
+  prose: string,
+  focusId: string | null,
+): Promise<void> {
+  const edits = codeEdits(prose)
+  if (!edits.length) return
+  let mode: NovaEdits = 'ask'
+  try {
+    mode = (await getSettings()).config.skylab?.nova_edits ?? 'ask'
+  } catch {
+    return
+  }
+  const file = fileOnScreen()
+  if (mode !== 'auto' || !file?.cells || file.path !== path) return
+  for (const { code, applied } of applyEdits(file.cells, edits, focusId))
+    rememberApplied(path, code, applied)
 }
 
 /**
@@ -71,8 +109,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           'Ask Nova about this ' +
           (notebook ? 'notebook' : 'note') +
           ': why a cell fails, how a step of the paper becomes code, what an output means. ' +
-          'Code it suggests comes with Insert and Replace buttons, shown as a change first; ' +
-          'nothing runs until you run it.',
+          'Code it suggests comes with Insert and Replace, shown as a change first (or made for ' +
+          'you, with an Undo, under Settings › Nova’s notebook edits); nothing runs until you run it.',
         context: file
           ? `Asking about ${tag.title}${notebook ? ', from the cell you’re in' : ''}`
           : 'Open a note or notebook to ask Nova about it',

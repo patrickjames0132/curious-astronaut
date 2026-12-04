@@ -535,8 +535,9 @@ export const SKYLAB_TOUR: TourStep[] = [
     body:
       'Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
       'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
-      'Fix with Nova asks for you. Code in its answers comes with Insert as new cell and ' +
-      'Replace cell, which shows the change first. Nothing runs until you run it.',
+      'Fix with Nova asks for you. Code in its answers comes with Insert and Replace, each ' +
+      'showing the change first; or, under Settings › Nova’s notebook edits, Nova makes the ' +
+      'changes itself, with an Undo under each. Nothing runs until you run it.',
   },
   {
     target: '[data-tour="skylab-root"]',

@@ -14,6 +14,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import itertools
 from typing import Callable, Iterator
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -303,6 +304,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
     if not question:
         raise RequestError("question is required")
     lent: dict = {}
+    read = ""
     if kind == "general":
         lent = _filters(view, provider)
     elif kind == "citations":
@@ -315,7 +317,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         lent["seed"], lent["nodes"] = _papers(view)
         lent["across"] = True
     elif kind == "skylab":
-        lent["workspace"] = context.skylab_context(view, provider)
+        lent["workspace"], read = context.skylab_context(view, provider)
         if not lent["workspace"]:
             raise RequestError("file is required")
     elif kind == "reader":
@@ -323,7 +325,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         boxed, figures = context.boxed_figures(view.get("figures"))
         lent["reading"] = _reading(view, provider) + highlight + boxed
         lent["images"] = [*images, *figures]
-    return researcher.answer(
+    answer = researcher.answer(
         question=question,
         history=context.resumed_history(request),
         sibling_context=context.sibling_context(request),
@@ -336,6 +338,12 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         model=_model(request),
         **lent,
     )
+    if not read:
+        return answer
+    # Skylab lays the paper in the prompt rather than leaving it to a tool,
+    # so without this the answer's steps showed only its searches, and read
+    # as if Nova never opened the paper (v9.21.0's first browser test).
+    return itertools.chain([events.ReadTrace(ok=True, index=None, title=read, detail="full")], answer)
 
 
 def _lecture(view: dict) -> Iterator[events.Event]:

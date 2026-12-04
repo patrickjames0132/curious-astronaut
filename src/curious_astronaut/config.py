@@ -920,6 +920,12 @@ class SkylabConfig(ConfigModel):
         description="Apps of the reader's own for a notebook's 'Open in…', after the "
         "ones Skylab finds by itself (VS Code, Cursor, PyCharm). Empty by default.",
     )
+    nova_edits: Literal["ask", "auto"] = Field(
+        default="ask",
+        description="How Nova's code reaches a notebook (v9.21.0): 'ask' shows each "
+        "change first and applies it on a click; 'auto' applies it when the answer "
+        "ends, with an Undo. Never runs it, either way.",
+    )
 
 
 class Config(ConfigModel):

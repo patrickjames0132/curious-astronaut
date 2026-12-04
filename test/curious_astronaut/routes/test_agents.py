@@ -857,3 +857,19 @@ def test_the_skylab_view_answers_from_the_notebook_without_paper_search(client, 
     assert client.post("/api/assistant", json={"question": "x", "view": {"kind": "skylab"}}).status_code == 400
     lecture_asked = client.post("/api/assistant", json={"question": "x", "workflow": "lecture", "view": view})
     assert lecture_asked.status_code == 400
+
+
+def test_the_skylab_view_shows_the_paper_it_read(client, monkeypatch):
+    """A file in a paper's folder: the answer opens with a "Read" step naming
+    the paper, since the paper rides in the prompt, not through a tool."""
+    from curious_astronaut.agents.orchestrators.assistant import context
+
+    def fake_run(**kwargs):
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    monkeypatch.setattr(context, "skylab_context", lambda view, provider: ("The note n.md", "Playing Atari"))
+    view = {"kind": "skylab", "file": "n.md", "content": "x"}
+    shown = frames(client.post("/api/assistant", json={"question": "what is gamma?", "view": view}))
+    assert shown[0] == ("trace", {"action": "read", "ok": True, "index": None, "title": "Playing Atari", "detail": "full"})
+    assert shown[1:] == [("token", {"text": "ok"}), ("done", {})]

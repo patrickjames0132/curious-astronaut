@@ -152,7 +152,13 @@ export default function AnswerMarkdown({
         return (
           <>
             <pre>{children}</pre>
-            {codeActions && code && python && codeActions(hastText(code).replace(/\n$/, ''))}
+            {codeActions &&
+              code &&
+              python &&
+              codeActions(
+                hastText(code).replace(/\n$/, ''),
+                (code.data as { meta?: string } | undefined)?.meta,
+              )}
           </>
         )
       },

@@ -138,7 +138,7 @@ def test_skylab_lays_a_notebook_out_cell_by_cell_with_the_focus_marked():
         },
         {"cell_type": "code", "source": "plt.plot(q)", "outputs": [{"output_type": "display_data", "data": {"image/png": "AAAA", "text/plain": "<Figure>"}}]},
     )
-    block = context.skylab_context({"file": "RL/n.ipynb", "content": content, "focus": 2}, "s2")
+    block, read = context.skylab_context({"file": "RL/n.ipynb", "content": content, "focus": 2}, "s2")
     assert "--- Cell 1 (Markdown) ---\n# Q-learning\nFrom Eq. 3." in block
     assert "--- Cell 2 (code) ---\nq = np.zeros(4)" in block and "[stdout]\n[0. 0. 0. 0.]" in block
     assert "--- Cell 3 (code)  <- the cell in focus ---" in block
@@ -146,6 +146,7 @@ def test_skylab_lays_a_notebook_out_cell_by_cell_with_the_focus_marked():
     assert "[error] IndexError: index 9 is out of bounds" in block
     assert "\u001b[" not in block
     assert "[a plot or image]" in block and "AAAA" not in block
+    assert read == ""
 
 
 def test_skylab_lends_a_note_and_the_paper_its_folder_belongs_to(monkeypatch):
@@ -160,23 +161,24 @@ def test_skylab_lends_a_note_and_the_paper_its_folder_belongs_to(monkeypatch):
         return "THE PAPER BEING READ: 'Playing Atari'", ""
 
     monkeypatch.setattr(context, "reading_context", fake_reading)
-    block = context.skylab_context({"file": f"{folder}/notes.md", "content": "My notes on DQN."}, "s2")
+    block, read = context.skylab_context({"file": f"{folder}/notes.md", "content": "My notes on DQN."}, "s2")
     assert block.startswith(f"The note {folder}/notes.md:\n\nMy notes on DQN.")
     assert "sits in the folder of the paper “Playing Atari”" in block
     assert "THE PAPER BEING READ: 'Playing Atari'" in block
     assert asked == [("1312.5602", "Playing Atari")]
+    assert read == "Playing Atari"
 
 
 def test_skylab_without_a_paper_or_a_file():
     from curious_astronaut.agents.orchestrators.assistant import context
 
-    loose = context.skylab_context({"file": "scratch.md", "content": "x"}, "s2")
-    assert "folder of the paper" not in loose
-    assert context.skylab_context({"content": "x"}, "s2") == ""
+    loose, loose_read = context.skylab_context({"file": "scratch.md", "content": "x"}, "s2")
+    assert "folder of the paper" not in loose and loose_read == ""
+    assert context.skylab_context({"content": "x"}, "s2") == ("", "")
 
 
 def test_skylab_keeps_a_huge_notebook_bounded():
     from curious_astronaut.agents.orchestrators.assistant import context
 
     big = _notebook(*[{"cell_type": "code", "source": "x = 1\n" * 400} for _ in range(100)])
-    assert len(context.skylab_context({"file": "big.ipynb", "content": big}, "s2")) <= context.SKYLAB_LIMIT
+    assert len(context.skylab_context({"file": "big.ipynb", "content": big}, "s2")[0]) <= context.SKYLAB_LIMIT

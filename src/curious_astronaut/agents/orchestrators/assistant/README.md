@@ -56,8 +56,13 @@ What `run` reads off `request["view"]`; everything else (`question`,
   with ANSI stripped, a plot named not sent, at most 40,000 characters), then
   appends the paper whose folder it sits in (`services/skylab`'s `paper_of`,
   read with the Reader's `reading_context`). The researcher frames it as
-  Skylab's assistant and asks for code as whole cells in ```python blocks,
-  which the notebook's Insert and Replace take.
+  Skylab's assistant: the paper is its source, already read, and searching
+  the web or library is the exception; code comes as whole cells in fences
+  labelled with where they go (```python cell=3, ```python new), which the
+  notebook's Insert, Replace and automatic edits take. The paper rides in
+  the prompt, not through a tool, so `_answer` opens the stream with a
+  `ReadTrace` naming it: without one the answer showed only its searches,
+  and read as if Nova never opened the paper (v9.21.0's first browser test).
 - **`papers`**: `papers` (two or more full node shapes, validated like the
   Citation Graph's `nodes`; the first is the seed). The researcher answers
   with `across`: it compares them, reads and expands them, and searches
