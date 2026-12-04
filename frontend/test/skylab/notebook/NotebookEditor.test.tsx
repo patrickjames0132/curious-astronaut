@@ -466,3 +466,36 @@ it('shows Nova’s proposals inline, and changes the notebook only on Accept', a
   expect(document.querySelectorAll('.nb-cell')).toHaveLength(2)
   clearProposals()
 })
+
+it('keeps the other cells in place when a change is accepted, so the page stays put', async () => {
+  await open('x = 1', 'y = 2')
+  const cells = fileOnScreen()!.cells!
+  const editors = () => [...document.querySelectorAll('.cm-editor')]
+  const [first, second] = editors()
+  act(() => {
+    propose('n.ipynb', 'z = 3', { kind: 'new-cell', afterId: cells.idAt(2)!, cellType: 'code' })
+  })
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Nova suggests a new code cell' })).getByRole(
+      'button',
+      { name: 'Accept' },
+    ),
+  )
+  // The cells already there kept their editors: nothing was rebuilt.
+  await waitFor(() => expect(editors()).toHaveLength(3))
+  expect(first.isConnected && second.isConnected).toBe(true)
+  // A replacement rebuilds its own cell's editor, and only that one.
+  act(() => {
+    propose('n.ipynb', 'y = 20', { kind: 'cell', cellId: cells.idAt(2)! })
+  })
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Nova suggests a change to cell 2' })).getByRole(
+      'button',
+      { name: 'Accept' },
+    ),
+  )
+  await waitFor(() => expect(editors()[1].textContent).toContain('y = 20'))
+  expect(first.isConnected).toBe(true)
+  expect(second.isConnected).toBe(false)
+  clearProposals()
+})

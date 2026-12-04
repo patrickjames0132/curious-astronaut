@@ -144,7 +144,8 @@ How it fits together:
   tooltips. **Show** scrolls the file to the change and makes it glow a
   moment, so the eye finds it even when it was already in view.
 - **Accepted changes are ordinary edits**: a notebook's commit at once and
-  save; a note's go through CodeMirror, so ⌘Z takes them back too, and the
+  save, rebuilding only a replaced cell's editor (rebuilding every cell
+  threw the page back to the top, Patrick); a note's go through CodeMirror, so ⌘Z takes them back too, and the
   Undo under the block only acts while the note is as the change left it.
 - **Around the chat** (`NovaAsides`, lent as the view's `notice` and
   `footer`): **Accept all / Reject all** under the last message, as over

@@ -136,6 +136,11 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [notebook, setNotebook] = useState<Notebook | null>(null)
   // Bumped when the notebook is replaced wholesale, so every cell's editor is rebuilt.
   const [epoch, setEpoch] = useState(0)
+  // Bumped per cell when Nova's accepted change replaces its source, so that
+  // one editor is rebuilt. Bumping `epoch` for it rebuilt every cell, which
+  // emptied the page for a moment and threw the scroll back to the top
+  // (Patrick, accepting an inserted cell).
+  const [rebuilt, setRebuilt] = useState<Record<string, number>>({})
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<Set<string>>(() => new Set())
   const [kernelState, setKernelState] = useState<KernelState>('checking')
@@ -205,13 +210,19 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   useEffect(() => {
     if (!loaded_) return
     const cellsNow = () => latest.current?.cells ?? []
-    const commit = (change: (cells: NotebookCell[]) => NotebookCell[], select: string | null) => {
+    const commit = (
+      change: (cells: NotebookCell[]) => NotebookCell[],
+      select: string | null,
+      rebuild?: string,
+    ) => {
       const now = latest.current
       if (!now) return
       const next = { ...now, cells: change(now.cells) }
       latest.current = next
       setNotebook(next)
-      setEpoch((prev) => prev + 1)
+      // Only a replaced cell's editor needs rebuilding (it holds its own
+      // text); a new or removed cell is just one more or less in the list.
+      if (rebuild) setRebuilt((prev) => ({ ...prev, [rebuild]: (prev[rebuild] ?? 0) + 1 }))
       if (select) setSelected(select)
     }
     return showFile({
@@ -228,6 +239,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
         replace: (cellId, source) =>
           commit(
             (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
+            cellId,
             cellId,
           ),
         insertAfter: (cellId, source, type = 'code') => {
@@ -888,6 +900,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           {cells.map((cell, index) => (
             <Fragment key={cell.id}>
               <Cell
+                key={rebuilt[cell.id] ?? 0}
                 cell={cell}
                 index={index + 1}
                 proposal={pending.find(
