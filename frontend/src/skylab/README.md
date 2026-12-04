@@ -181,7 +181,10 @@ How it fits together:
     meant fetching it again;
   - while it opens, Skylab's header says **Opening *paper* in the
     Reader…** with a spinner: a lookup, a switch or a new paper fetched
-    can take a while, and the link looked dead until the paper appeared;
+    can take a while, and the link looked dead until the paper appeared.
+    Skylab's rail item and its card on a paper's card home spin too, in
+    case the reader left Skylab meanwhile (in the folded rail, in the
+    beaker's place);
   - the Reader it opened shows **Back to Skylab** (`SkylabReturnPill`,
     drawn by `tools/ScrollNav` in the ↑'s place at the top of the page,
     Back to top scrolled down: one pill, Patrick), back to the file,

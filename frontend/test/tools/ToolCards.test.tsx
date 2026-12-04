@@ -4,8 +4,9 @@
  * Description: A paper thread's card home — header, its four tool cards and the Skylab doorway, and the one-time paper fetch.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { setOpening } from '../../src/skylab/readerTrip'
 import { configureStore } from '@reduxjs/toolkit'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import ToolCards from '../../src/tools/ToolCards'
@@ -128,6 +129,26 @@ it('shows the Skylab card only with a way to open Skylab, and opens it', () => {
   expect(onOpenSkylab).toHaveBeenCalledTimes(1)
   // A doorway, not a tool: the thread stays where it is.
   expect(onOpen).not.toHaveBeenCalled()
+})
+
+it('shows the Skylab card opening the Reader while a place link opens its paper', () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const record = newExploration('saved')
+  const thread = paperThread(true)
+  record.threads.push(thread)
+  record.activeThreadId = thread.id
+  store.dispatch(explorationOpened(record))
+  render(
+    <Provider store={store}>
+      <ToolCards thread={thread} onOpen={() => {}} onOpenSkylab={() => {}} />
+    </Provider>,
+  )
+  act(() => setOpening('Playing Atari'))
+  expect(
+    screen.getByRole('status', { name: 'Skylab: opening Playing Atari in the Reader' }).textContent,
+  ).toBe('Opening the Reader…')
+  act(() => setOpening(null))
+  expect(screen.queryByRole('status', { name: /Skylab: opening/ })).toBeNull()
 })
 
 it('fetches a missing paper once and keeps it on the thread', async () => {

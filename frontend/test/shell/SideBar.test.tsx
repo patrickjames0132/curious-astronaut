@@ -4,6 +4,7 @@
  * Description: Shared row controls and exploration-owned collapsible thread navigation.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { setOpening } from '../../src/skylab/readerTrip'
 import { configureStore } from '@reduxjs/toolkit'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider, useSelector } from 'react-redux'
@@ -203,4 +204,19 @@ it('opens the exploration tree from the folded rail and closes after selecting a
   expect(screen.getByRole('button', { name: 'Explorations' }).getAttribute('aria-expanded')).toBe(
     'false',
   )
+})
+
+it('spins on Skylab while a place link opens its paper, open or folded', async () => {
+  await setup()
+  const skylab = () => document.querySelector<HTMLElement>('.rail-skylab')!
+  expect(skylab().querySelector('.spin')).toBeNull()
+  act(() => setOpening('Playing Atari'))
+  expect(screen.getByRole('status', { name: 'Opening the Reader' })).toBeTruthy()
+  expect(skylab().title).toBe('Opening Playing Atari in the Reader…')
+  cleanup()
+  await setup(false)
+  // Folded, in the beaker's place.
+  expect(skylab().querySelector('.rail-glyph .spin')).toBeTruthy()
+  act(() => setOpening(null))
+  expect(skylab().querySelector('.spin')).toBeNull()
 })

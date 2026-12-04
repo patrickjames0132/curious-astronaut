@@ -31,6 +31,7 @@ import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
+import { useOpening } from '../skylab/readerTrip'
 import type { Provider, SavedSessionMeta } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
@@ -258,6 +259,7 @@ export default function SideBar({
   onProviderChange,
   loadingGraph,
 }: SideBarProps) {
+  const opening = useOpening()
   const explorationsDialog = useRef<HTMLDialogElement>(null)
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
@@ -451,15 +453,23 @@ export default function SideBar({
           onClick={onToggleSkylab}
           aria-pressed={skylabOpen}
           title={
-            skylabOpen
-              ? 'Close Skylab, back to where you were'
-              : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
+            opening
+              ? `Opening ${opening} in the Reader…`
+              : skylabOpen
+                ? 'Close Skylab, back to where you were'
+                : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
           }
         >
+          {/* A place link opening its paper (v9.21.0): the spinner after
+              the name, or in the beaker's place when the rail is folded,
+              seen even if the reader left Skylab meanwhile. */}
           <span className="rail-glyph" aria-hidden="true">
-            <SkylabIcon size={16} />
+            {opening && !open ? <span className="spin" /> : <SkylabIcon size={16} />}
           </span>
           {open && <span className="rail-label">Skylab</span>}
+          {open && opening && (
+            <span className="spin rail-skylab-spin" role="status" aria-label="Opening the Reader" />
+          )}
         </button>
         <button
           type="button"
