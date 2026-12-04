@@ -36,6 +36,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -542,6 +544,46 @@ def trash(relative: str) -> None:
     if not path.exists():
         raise NotFound("That isn't there any more.")
     send2trash(path)
+
+
+def absolute(relative: str) -> Path:
+    """The real path of something in the workspace, for opening it elsewhere.
+
+    Args:
+        relative: Its workspace-relative path.
+
+    Returns:
+        Its absolute path.
+
+    Raises:
+        NotFound: Nothing is there.
+    """
+    path = resolve(relative)
+    if not path.exists():
+        raise NotFound("That isn't there any more.")
+    return path
+
+
+def reveal(relative: str) -> None:
+    """Show a file or folder in the system's file manager (Finder, Explorer…).
+
+    The file itself is selected where the platform allows (macOS, Windows);
+    elsewhere its folder opens.
+
+    Args:
+        relative: Its workspace-relative path.
+
+    Raises:
+        NotFound: Nothing is there.
+    """
+    path = absolute(relative)
+    if sys.platform == "darwin":
+        command = ["open", "-R", str(path)]
+    elif os.name == "nt":
+        command = ["explorer", f"/select,{path}"]
+    else:
+        command = ["xdg-open", str(path if path.is_dir() else path.parent)]
+    subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def _marker(folder: Path) -> dict[str, str] | None:

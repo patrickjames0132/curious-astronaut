@@ -137,6 +137,8 @@ test/
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out
     notebook/
+      intelligence.test.ts    — ruff positions as offsets, completion kinds,
+                                when autocomplete asks
       model.test.ts           — .ipynb read and written as Jupyter would,
                                 ids, line lists, joined streams; ANSI
       Outputs.test.tsx        — the MIME choice, images, coloured errors,

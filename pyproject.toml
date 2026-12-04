@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "9.19.0"
+version = "9.20.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -90,7 +90,9 @@ corpus = ["duckdb>=1.5"]
 # and uv builds the notebooks' own Python environment on first use, so the
 # kernels never run in, or install into, the app's venv. ipykernel, numpy and
 # friends live in THAT environment, not here.
-lab = ["jupyter-client>=8.6", "uv>=0.9"]
+# ruff (v9.20.0) puts the red squiggles under a notebook's broken code: it lints
+# .ipynb natively, cell by cell, and a single binary needs nothing else.
+lab = ["jupyter-client>=8.6", "uv>=0.9", "ruff>=0.14"]
 
 [project.urls]
 Homepage = "https://github.com/patrickjames0132/curious-astronaut"

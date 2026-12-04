@@ -172,3 +172,28 @@ def test_its_kernel_spec_is_private_and_names_the_python(pool, tmp_path):
     # Compared as a path: Windows writes it with backslashes.
     assert Path(spec["argv"][0]) == python
     assert folder.is_relative_to(tmp_path)  # under the test's data folder, never ~/.jupyter
+
+
+def test_completion_knows_the_live_variables(pool, tmp_path):
+    kernel_id = pool.start(tmp_path)
+    run(pool, kernel_id, "learning_rate = 0.1\nlearning_steps = 5")
+    found = pool.complete(kernel_id, "print(learning_", 15)
+    assert {"learning_rate", "learning_steps"} <= set(found["matches"])
+    assert (found["start"], found["end"]) == (6, 15)
+
+
+def test_docs_for_the_name_at_the_cursor(pool, tmp_path):
+    kernel_id = pool.start(tmp_path)
+    text = pool.inspect(kernel_id, "len", 3)
+    assert text and "len" in text
+    assert pool.inspect(kernel_id, "not_a_name_anywhere", 5) is None
+
+
+def test_completion_while_a_cell_runs_gives_up_instead_of_freezing(pool, tmp_path, monkeypatch):
+    monkeypatch.setattr(kernels, "ASK_TIMEOUT", 0.5)
+    kernel_id = pool.start(tmp_path)
+    cell = pool.execute(kernel_id, "import time\nend = time.time() + 3\nwhile time.time() < end:\n    pass")
+    started = time.monotonic()
+    assert pool.complete(kernel_id, "pri", 3)["matches"] == []
+    assert time.monotonic() - started < 2
+    list(pool.stream(kernel_id, cell))

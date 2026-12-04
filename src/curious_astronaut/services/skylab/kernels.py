@@ -62,6 +62,15 @@ logger = logging.getLogger(__name__)
 #: browser and the app gives up on an idle connection during a slow cell.
 KEEPALIVE_SECONDS = 15.0
 
+#: How long a completion or docs request waits for the kernel, in seconds. A
+#: kernel busy running a cell answers only after it: better no suggestions
+#: than a frozen editor.
+ASK_TIMEOUT = 3.0
+
+#: How long the reader waits on the output socket per loop, in seconds: also
+#: how late a completion's reply can be noticed, so it stays short.
+POLL_SECONDS = 0.1
+
 #: How long a kernel may take to start answering, in seconds.
 READY_TIMEOUT = 60.0
 
@@ -93,6 +102,8 @@ class _Kernel:
     #: Stops the current reader thread (each reader gets its own).
     stop: threading.Event = field(default_factory=threading.Event)
     reader: threading.Thread | None = None
+    #: Shell requests waiting for their reply (completion, docs), by message id.
+    replies: dict[str, queue.Queue[dict[str, Any]]] = field(default_factory=dict)
 
 
 def _to_event(message: dict[str, Any]) -> dict[str, Any] | None:
@@ -244,7 +255,7 @@ class KernelPool:
         while not stop.is_set():
             self._drain_shell(kernel)
             try:
-                message = kernel.client.get_iopub_msg(timeout=0.5)
+                message = kernel.client.get_iopub_msg(timeout=POLL_SECONDS)
             except queue.Empty:
                 continue
             except Exception:  # the channel closed under us: the kernel is going
@@ -261,9 +272,11 @@ class KernelPool:
 
     @staticmethod
     def _drain_shell(kernel: _Kernel) -> None:
-        """Throw away the shell channel's replies (each cell's execute_reply).
+        """Route the shell channel's replies: to whoever asked, or away.
 
-        Everything a cell shows arrives on iopub; its reply only says it
+        A completion's or docs request's reply goes to the request waiting
+        for it (v9.20.0). A cell's ``execute_reply`` is thrown away:
+        everything a cell shows arrives on iopub, and its reply only says it
         finished, which iopub's ``idle`` already did. Unread, the replies
         would pile up for the life of the kernel.
 
@@ -273,9 +286,81 @@ class KernelPool:
         with kernel.lock:
             while True:
                 try:
-                    kernel.client.get_shell_msg(timeout=0)
+                    reply = kernel.client.get_shell_msg(timeout=0)
                 except queue.Empty:
                     return
+                waiting = kernel.replies.pop(reply["parent_header"].get("msg_id", ""), None)
+                if waiting is not None:
+                    waiting.put(reply["content"])
+
+    def _ask(self, kernel_id: str, request: str, **arguments: Any) -> dict[str, Any] | None:
+        """Send a shell request and wait (briefly) for its reply.
+
+        Args:
+            kernel_id: The kernel.
+            request: The client method: ``complete`` or ``inspect``.
+            **arguments: Its arguments.
+
+        Returns:
+            The reply's content, or None when the kernel didn't answer within
+            :data:`ASK_TIMEOUT` (busy running a cell, most likely).
+        """
+        kernel = self._get(kernel_id)
+        inbox: queue.Queue[dict[str, Any]] = queue.Queue()
+        with kernel.gate, kernel.lock:
+            message_id: str = getattr(kernel.client, request)(**arguments)
+            kernel.replies[message_id] = inbox
+        try:
+            return inbox.get(timeout=ASK_TIMEOUT)
+        except queue.Empty:
+            with kernel.lock:
+                kernel.replies.pop(message_id, None)
+            return None
+
+    def complete(self, kernel_id: str, code: str, cursor: int) -> dict[str, Any]:
+        """What could be typed at the cursor, from the live kernel.
+
+        Because it is the kernel answering, it knows the notebook's real
+        variables: ``df.`` lists the DataFrame's actual columns.
+
+        Args:
+            kernel_id: The notebook's kernel.
+            code: The cell's source.
+            cursor: The cursor's offset in it.
+
+        Returns:
+            ``{matches, start, end, types}``: the suggestions, the span of
+            ``code`` they replace, and each one's kind where the kernel says
+            (``function``, ``class``…); no matches if it didn't answer.
+        """
+        reply = self._ask(kernel_id, "complete", code=code, cursor_pos=cursor)
+        if not reply or reply.get("status") != "ok":
+            return {"matches": [], "start": cursor, "end": cursor, "types": {}}
+        kinds = reply.get("metadata", {}).get("_jupyter_types_experimental", [])
+        return {
+            "matches": list(reply.get("matches", [])),
+            "start": reply.get("cursor_start", cursor),
+            "end": reply.get("cursor_end", cursor),
+            "types": {kind["text"]: kind.get("type", "") for kind in kinds if "text" in kind},
+        }
+
+    def inspect(self, kernel_id: str, code: str, cursor: int) -> str | None:
+        """The docs for the name at the cursor, from the live kernel.
+
+        Args:
+            kernel_id: The notebook's kernel.
+            code: The cell's source.
+            cursor: The cursor's offset in it.
+
+        Returns:
+            The signature and docstring as plain text (with IPython's ANSI
+            colours), or None when there's nothing there or no answer.
+        """
+        reply = self._ask(kernel_id, "inspect", code=code, cursor_pos=cursor, detail_level=0)
+        if not reply or reply.get("status") != "ok" or not reply.get("found"):
+            return None
+        text = reply.get("data", {}).get("text/plain")
+        return text if isinstance(text, str) else None
 
     def _get(self, kernel_id: str) -> _Kernel:
         """A running kernel by id.

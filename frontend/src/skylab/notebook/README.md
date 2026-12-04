@@ -11,7 +11,10 @@ notebook/
   NotebookEditor.tsx — the notebook: its kernel's life, the run queue,
                        autosave, the header's actions and banners
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
+  BroomGlyph.tsx     — the broom: clear a cell's output
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
+  intelligence.ts    — squiggles, completions and hover docs as CodeMirror
+                       pieces (v9.20.0)
   model.ts           — reading and writing .ipynb (pure)
   ansi.ts            — a traceback's ANSI colours as styled runs (pure)
   notebook.css
@@ -57,16 +60,52 @@ can still be written and saved.
   output, so animations work.
 - **An error stops the queue**, and **Interrupt** empties it, as in Jupyter.
   **Restart** clears the variables but keeps the cells and outputs.
-- **Clearing output** (Patrick, at v9.19.0's review): 🧹 in a code cell's
-  tools clears that cell's outputs and run count, and **🧹 Clear outputs** in
-  the header clears every cell's. The kernel keeps its variables, and the
-  cleared notebook saves like any edit. A hand-drawn line broom was tried and
-  dropped (it read oddly at 14px), so the broom stays an emoji for now; Delete
+- **Clearing output** (Patrick, at v9.19.0's review): a broom in a code
+  cell's tools clears that cell's outputs and run count, and **Clear
+  outputs** in the header clears every cell's. The kernel keeps its
+  variables, and the cleared notebook saves like any edit. The broom is
+  `BroomGlyph`, the second attempt (v9.20.0, from Patrick's reference): drawn
+  upright on the 24-unit icon grid and turned 45°. The first, freehand on a
+  16-unit grid, read oddly and stood in as the 🧹 emoji for v9.19.0. Delete
   is the app's line trash can (`ui/ClearGlyph`). The type picker fits the
   option it shows (CSS `field-sizing`, with a width worked out from the label
   where a browser lacks it), not its longest.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
+
+## IDE intelligence (v9.20.0, stage 3)
+
+Patrick's first find while testing stage 2 was that broken code wasn't
+underlined. Everything here is borrowed:
+
+- **Squiggles: ruff**, over the whole notebook as it stands (unsaved edits
+  included), `LINT_DELAY_MS` after the last change. ruff reads an `.ipynb`
+  cell by cell the way Python will run it, so a name from an earlier cell
+  isn't "undefined" and `%pip` isn't a syntax error. The backend returns each
+  problem with its cell's index among **all** cells, and the notebook pairs it
+  with the cell that was at that index when it sent the text. Syntax errors
+  and undefined names are red; the rest are amber. Hovering an underline shows
+  ruff's message. An install without the `lab` extra stops asking.
+- **Autocomplete: the live kernel** (`complete_request`, as JupyterLab does),
+  so suggestions know the real variables (`df.` lists the DataFrame's
+  columns). It asks after a word character or a dot, or on Ctrl+Space, then
+  narrows the same list as typing goes on (`validFor`). The kernel's kinds
+  pick CodeMirror's icons. A kernel busy running a cell answers nothing
+  rather than freezing the editor (the backend gives up after 3s).
+- **Hover docs: the live kernel too** (`inspect_request`): a name's signature
+  and docstring, in IPython's colours, in a box that scrolls.
+- **Open in…** in the header lists **only the IDEs installed here**
+  (Patrick, at review: a `vscode://` link on a machine without VS Code did
+  nothing). The server finds VS Code, Cursor and PyCharm by itself and adds
+  the reader's own from Settings → General → **Open notebooks with**. The
+  menu asks each time it opens, so a new install shows up. When none is
+  found, it says where to add one. Choosing one saves the notebook first, then
+  sends only the app's **id**: the command is the server's, never the
+  browser's. **Show in Finder** is named for the machine the files are on
+  (Explorer on Windows, "file manager" elsewhere), as the server reports it.
+  **Copy Python path** copies the interpreter to set in the IDE, so the
+  notebook runs there with the same packages. Heavy debugging belongs in a real IDE (the OnePager's
+  reorder); "Fix with Nova" and a visual debugger come later.
 
 ## Outputs, and why HTML is sandboxed
 
@@ -107,6 +146,8 @@ are saved too, so a notebook reopens as it was left.
 
 `test/skylab/notebook/`:
 
+- `intelligence.test.ts` covers ruff's rows and columns as offsets, zero-width
+  problems made visible, completion kinds, and when autocomplete asks.
 - `model.test.ts` covers the `.ipynb` round trip (Jupyter's own shape
   preserved), ids, line lists, joined streams, and ANSI.
 - `Outputs.test.tsx` covers text, the MIME choice, images, SVG through
@@ -115,8 +156,9 @@ are saved too, so a notebook reopens as it was left.
 - `NotebookEditor.test.tsx` runs real CodeMirror against a stubbed API: the
   kernel started and stopped with the notebook, streamed outputs and counts,
   Run all stopping at an error, Interrupt, a vanished kernel replaced once,
-  setting up Python first, a missing `lab` extra, and the autosave naming
-  the version it read.
+  setting up Python first, a missing `lab` extra, the autosave naming
+  the version it read, squiggles landing in the right cell, completion asking
+  the kernel with the cell's code and cursor, and "Open in…".
 
 The kernel side is tested against a real ipykernel in
 `test/curious_astronaut/services/skylab/test_kernels.py`.

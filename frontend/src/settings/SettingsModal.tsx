@@ -157,6 +157,75 @@ function agentEntry(
   return entry as { model: string; extras: Record<string, number> }
 }
 
+/** One of the reader's own apps for a notebook's "Open in…". */
+interface OpenWithApp {
+  name: string
+  command: string
+}
+
+/**
+ * Parse "Open notebooks with" text: one app per line, `Name: command`. A line
+ * without a colon, or with nothing after it, isn't an app yet.
+ *
+ * @param text What the reader typed.
+ * @returns The apps it names.
+ */
+export function parseOpenWith(text: string): OpenWithApp[] {
+  return text
+    .split('\n')
+    .map((line) => {
+      const colon = line.indexOf(':')
+      return colon < 0
+        ? null
+        : { name: line.slice(0, colon).trim(), command: line.slice(colon + 1).trim() }
+    })
+    .filter((app): app is OpenWithApp => Boolean(app && app.name && app.command))
+}
+
+/**
+ * "Open notebooks with": the reader's own apps, one per line as `Name: command`.
+ * The text is kept as typed while it is being edited (re-deriving it from the
+ * parsed list each keystroke would eat a half-typed line); the list is what's
+ * saved. Skylab finds VS Code, Cursor and PyCharm by itself, so this is only
+ * for anything else.
+ *
+ * @param props Component props.
+ * @param props.value The saved apps.
+ * @param props.onChange Receives the parsed apps on every edit.
+ * @returns The text box.
+ */
+function OpenWithInput({
+  value,
+  onChange,
+}: {
+  value: OpenWithApp[]
+  onChange: (apps: OpenWithApp[]) => void
+}) {
+  const asText = (apps: OpenWithApp[]) =>
+    apps.map((app) => `${app.name}: ${app.command}`).join('\n')
+  const [text, setText] = useState(() => asText(value))
+  // Follow a change made elsewhere (a discarded draft), not our own edits.
+  const saved = JSON.stringify(value)
+  const [seen, setSeen] = useState(saved)
+  if (saved !== seen) {
+    setSeen(saved)
+    if (saved !== JSON.stringify(parseOpenWith(text))) setText(asText(value))
+  }
+  return (
+    <textarea
+      className="settings-wide"
+      rows={3}
+      spellCheck={false}
+      placeholder={'Spyder: spyder {file}\nSublime: open -a "Sublime Text" {file}'}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value)
+        onChange(parseOpenWith(event.target.value))
+      }}
+    />
+  )
+}
+
 /**
  * A number input that can't produce a value its config field would reject.
  *
@@ -983,6 +1052,22 @@ const ROW_DEFS: RowDef[] = [
         onChange={(event) =>
           edit((next) => {
             next.storage.skylab_dir = event.target.value.trim() || null
+          })
+        }
+      />
+    ),
+  },
+  {
+    key: 'skylab-open-with',
+    section: 'general',
+    label: 'Open notebooks with',
+    hint: 'Apps for a notebook’s “Open in…”, besides the ones Skylab finds by itself (VS Code, Cursor, PyCharm). One per line as Name: command; {file} becomes the notebook’s path, or it goes on the end. Run without a shell.',
+    control: (draft, edit) => (
+      <OpenWithInput
+        value={draft.skylab?.open_with ?? []}
+        onChange={(apps) =>
+          edit((next) => {
+            next.skylab = { ...next.skylab, open_with: apps }
           })
         }
       />

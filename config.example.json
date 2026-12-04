@@ -140,5 +140,8 @@
   },
   "ui": {
     "default_theme": "dark"
+  },
+  "skylab": {
+    "open_with": []
   }
 }

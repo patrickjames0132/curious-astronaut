@@ -12,7 +12,10 @@ skylab/
                    with a conflict check), new/rename/move/trash, and the
                    folders explorations and papers own
   environment.py — the notebooks' own Python, built by uv on first use
-  kernels.py     — one kernel per open notebook, through jupyter_client
+  kernels.py     — one kernel per open notebook, through jupyter_client;
+                   completion and docs from it (v9.20.0)
+  lint.py        — the notebook's squiggles: ruff over the .ipynb (v9.20.0)
+  apps.py        — "Open in…": the IDEs installed here, and opening one
 ```
 
 ## The shape, and why
@@ -176,6 +179,55 @@ server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
   and a crash of the app takes its kernels with it, because ipykernel watches
   its parent (the spike checked it with `kill -9`).
 
+## IDE intelligence (v9.20.0)
+
+- **`lint.py` runs ruff over the whole notebook** as an `.ipynb` (from stdin),
+  so names carry across cells and IPython magics parse. It always runs
+  **`--isolated`** with its rules spelled out (`RULES` less `IGNORED`):
+  otherwise ruff picks up the nearest `pyproject.toml`, this repo's in a
+  checkout, and the first probe flagged import sorting. ruff numbers cells
+  from 1 across all cells, Markdown included, and the service returns 0-based
+  indexes in the same count. Syntax errors and undefined names are `error`;
+  the rest are `warning`. Unused imports and imports below the top are off,
+  as noise while a notebook is half-written. ruff ships in the `lab` extra.
+- **`complete` and `inspect` ask the live kernel** (`complete_request`,
+  `inspect_request`) over the shell channel. The reader thread, which used to
+  throw every shell reply away, now **routes** them: a reply whose request is
+  waiting (`_Kernel.replies`) goes to it, and an `execute_reply` is still
+  dropped. To keep completions quick, the reader polls every `POLL_SECONDS`
+  (0.1s, down from 0.5s). A kernel busy running a cell answers only after it,
+  so a request gives up after `ASK_TIMEOUT` (3s) with no suggestions rather
+  than freezing the editor.
+- **`absolute` and `reveal`** give a file's real path (for "Open in VS Code"
+  and for configuring PyCharm) and show it in Finder, Explorer, or the Linux
+  file manager. Both sit behind the same containment as everything else.
+
+## "Open in…" (`apps.py`)
+
+**Only what's installed is offered.** At review, a `vscode://` link on a
+machine without VS Code did nothing, so the server finds the IDEs itself:
+- **Known IDEs** (`KNOWN`: VS Code, Cursor, PyCharm, PyCharm CE). On macOS
+  they're found by their app bundles in `/Applications`, `~/Applications` and
+  JetBrains Toolbox's folders, with Spotlight by bundle id as a fallback.
+  Spotlight alone found nothing on Patrick's Mac, though both apps were in
+  `/Applications`. Elsewhere, they're found by their launchers on the PATH,
+  **then where their installers put them** (`KnownApp.installs`, glob
+  patterns over `${ProgramFiles}` and `${LOCALAPPDATA}`, JetBrains Toolbox's
+  scripts and snap), the newest version winning. PyCharm's Windows installer
+  leaves the PATH alone by default, so on Windows that second look is how it's
+  found. The tests simulate these folders; the real check is a Windows
+  machine.
+- **The reader's own**: `skylab.open_with` in config.json (Settings →
+  General → Open notebooks with), each a name and a command.
+
+**Commands never come from the browser:** it sends an app's id
+(`custom:<n>` for the reader's own). A custom command is split like a shell
+would (`shlex`) but **run without one**, with `{file}` replaced by the
+notebook's path as one argument, or the path appended when there's no
+`{file}`. macOS opens a found app with `open -a <bundle> <file>`, and
+elsewhere the launcher is run with the file. `file_manager()` names "Show in
+…" for the server's platform.
+
 ## Verified by
 
 `test/curious_astronaut/services/skylab/test_workspace.py` runs against a real
@@ -188,11 +240,17 @@ rename, trash, and `locate` surviving a Finder rename and never taking over
 another folder. `test/curious_astronaut/routes/test_skylab.py` covers the
 HTTP surface and each refusal's status code.
 
-`test_kernels.py` runs a **real ipykernel** from the app's own Python (a dev
+`test_lint.py` runs real ruff: errors placed in the right cell counting
+Markdown, names across cells and magics fine, unused imports off, and the
+repo's own config never applied. `test_kernels.py` runs a **real ipykernel** from the app's own Python (a dev
 dependency, so no test builds the environment or touches the network): outputs
 in `.ipynb` form, variables kept between cells, the working folder, rich
 display and errors, interrupt, restart ending a waiting cell, no process left
-after shutdown, and the private kernel spec. `test_environment.py` stubs uv and
+after shutdown, the private kernel spec, and (v9.20.0) completion that
+knows the live variables, docs at the cursor, and a completion asked during a
+running cell giving up instead of freezing. `test_apps.py` covers only
+installed IDEs offered (macOS bundles, PATH launchers), the reader's own
+apps with `{file}` as one argument, no shell, and the file manager's name. `test_environment.py` stubs uv and
 checks the seeded, app-Python build, `ready` only after a full install, and a
 failure's reason. `routes/test_skylab_kernels.py` runs a cell over the real app
 and reads its SSE back.

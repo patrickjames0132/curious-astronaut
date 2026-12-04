@@ -39,10 +39,20 @@ import {
   runSkylabCell,
   shutdownSkylabKernel,
   startSkylabKernel,
+  completeSkylabCode,
+  fetchSkylabApps,
+  inspectSkylabCode,
+  openSkylabFileIn,
+  lintSkylabNotebook,
+  revealSkylabFile,
+  whereSkylabFile,
   type CellEvent,
+  type LintDiagnostic,
+  type SkylabApps,
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import BroomGlyph from './BroomGlyph'
 import Cell from './Cell'
 import {
   appendOutput,
@@ -55,8 +65,14 @@ import {
 } from './model'
 import './notebook.css'
 
+/** How long after the last change the notebook is linted, in ms. */
+export const LINT_DELAY_MS = 500
+
 /** How often to ask whether the notebooks' Python has finished building, in ms. */
 export const SETUP_POLL_MS = 1500
+
+/** No problems: one shared empty list, so a clean cell's underlines don't redraw. */
+const NO_PROBLEMS: LintDiagnostic[] = []
 
 /** Where the notebook's kernel stands, for the header's chip. */
 export type KernelState =
@@ -109,6 +125,13 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [notice, setNotice] = useState('')
   const [running, setRunning] = useState<string | null>(null)
   const [queued, setQueued] = useState<string[]>([])
+  // ruff's problems, by cell id (v9.20.0); and the "Open in…" menu.
+  const [problems, setProblems] = useState<Map<string, LintDiagnostic[]>>(() => new Map())
+  const [openMenu, setOpenMenu] = useState(false)
+  // What "Open in…" can offer: asked of the server each time the menu opens,
+  // so an IDE installed (or added in Settings) meanwhile shows up.
+  const [apps, setApps] = useState<SkylabApps | null>(null)
+  const lintable = useRef(true)
 
   const kernel = useRef<string | null>(null)
   const latest = useRef<Notebook | null>(null)
@@ -411,6 +434,93 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     }
   }
 
+  // Lint a moment after each change (ruff, over the notebook as it stands,
+  // unsaved edits included), and give each cell its own problems. An install
+  // without the lab extra has no ruff: it stops asking.
+  useEffect(() => {
+    if (!notebook || !lintable.current) return
+    const snapshot = notebook.cells
+    const timer = window.setTimeout(() => {
+      lintSkylabNotebook(serializeNotebook(notebook))
+        .then((found) => {
+          const byCell = new Map<string, LintDiagnostic[]>()
+          for (const item of found) {
+            const cellId = snapshot[item.cell]?.id
+            if (cellId) byCell.set(cellId, [...(byCell.get(cellId) ?? []), item])
+          }
+          setProblems(byCell)
+        })
+        .catch((error: unknown) => {
+          if (error instanceof KernelRequestError && error.missingExtra) lintable.current = false
+        })
+    }, LINT_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [notebook])
+
+  /**
+   * Ask the kernel what could be typed at the cursor.
+   *
+   * @param code The cell's source.
+   * @param cursor The cursor's offset.
+   * @returns The suggestions, or null without a kernel (or on any failure).
+   */
+  const complete = useCallback(async (code: string, cursor: number) => {
+    if (!kernel.current) return null
+    return completeSkylabCode(kernel.current, code, cursor).catch(() => null)
+  }, [])
+
+  /**
+   * Ask the kernel for the docs at the cursor.
+   *
+   * @param code The cell's source.
+   * @param cursor The cursor's offset.
+   * @returns The docs, or null.
+   */
+  const inspect = useCallback(async (code: string, cursor: number) => {
+    if (!kernel.current) return null
+    return inspectSkylabCode(kernel.current, code, cursor).catch(() => null)
+  }, [])
+
+  /** Open or close "Open in…", asking the server what it can offer as it opens. */
+  const toggleOpenMenu = () => {
+    setOpenMenu((prev) => !prev)
+    if (!openMenu)
+      void fetchSkylabApps()
+        .then(setApps)
+        .catch(() => setApps({ apps: [], fileManager: 'file manager' }))
+  }
+
+  /**
+   * One of "Open in…"'s choices: an IDE by its id, the file manager, or the
+   * Python path for an IDE's interpreter.
+   *
+   * @param choice Where to open it.
+   */
+  const openElsewhere = async (choice: { app: string } | 'reveal' | 'python') => {
+    setOpenMenu(false)
+    try {
+      if (choice === 'reveal') {
+        await revealSkylabFile(path)
+        return
+      }
+      if (typeof choice === 'object') {
+        // Save first, so the IDE opens what's on screen.
+        await flush()
+        await openSkylabFileIn(path, choice.app)
+        return
+      }
+      const where = await whereSkylabFile(path)
+      if (where.python) {
+        await navigator.clipboard.writeText(where.python)
+        setNotice(`Copied ${where.python}. In PyCharm or VS Code, choose it as the interpreter.`)
+      } else {
+        setNotice('Skylab’s Python isn’t set up yet: open a notebook’s kernel first.')
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
   const cells = notebook?.cells ?? []
 
@@ -428,6 +538,57 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           {KERNEL_TEXT[kernelState]}
         </span>
         <span className="nb-actions">
+          <span className="nb-open">
+            <button
+              type="button"
+              onClick={toggleOpenMenu}
+              aria-expanded={openMenu}
+              title="Open this notebook in an IDE, for heavy debugging"
+            >
+              Open in… ▾
+            </button>
+            {openMenu && (
+              <>
+                <div className="skylab-menu-scrim" onClick={() => setOpenMenu(false)} />
+                <div className="skylab-menu nb-open-menu" role="menu">
+                  {apps === null ? (
+                    <span className="nb-open-note">Looking for IDEs…</span>
+                  ) : apps.apps.length === 0 ? (
+                    <span className="nb-open-note">
+                      No IDE found here. Add one in Settings → General → Open notebooks with.
+                    </span>
+                  ) : (
+                    apps.apps.map((app) => (
+                      <button
+                        key={app.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void openElsewhere({ app: app.id })}
+                      >
+                        {app.name}
+                      </button>
+                    ))
+                  )}
+                  <div className="nb-open-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void openElsewhere('reveal')}
+                  >
+                    Show in {apps?.fileManager ?? 'Finder'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void openElsewhere('python')}
+                    title="For PyCharm (or any IDE): use this as the interpreter, and its packages match the notebook's"
+                  >
+                    Copy Python path
+                  </button>
+                </div>
+              </>
+            )}
+          </span>
           <button
             type="button"
             onClick={() => run(cells.map((cell) => cell.id))}
@@ -467,7 +628,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             title="Clear every cell’s output and run count; the kernel keeps its variables"
             className="nb-with-icon"
           >
-            🧹 Clear outputs
+            <BroomGlyph />
+            Clear outputs
           </button>
           <button
             type="button"
@@ -583,6 +745,9 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               updateCells((all) => all.filter((each) => each.id !== cell.id))
               setSelected(neighbour?.id ?? null)
             }}
+            diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
+            complete={complete}
+            inspect={inspect}
             onClear={() =>
               updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
             }

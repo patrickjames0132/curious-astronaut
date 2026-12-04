@@ -900,6 +900,28 @@ class UIConfig(ConfigModel):
     )
 
 
+class OpenWithConfig(ConfigModel):
+    """One of the reader's own apps for Skylab's "Open in…"."""
+
+    name: str = Field(description="What the menu calls it, e.g. 'Spyder'.")
+    command: str = Field(
+        description="The command that opens a notebook in it, split like a shell "
+        "would but run without one. '{file}' is replaced by the notebook's path, "
+        "e.g. 'spyder {file}' or, on macOS, 'open -a \"Spyder\" {file}'; with no "
+        "'{file}' the path goes on the end."
+    )
+
+
+class SkylabConfig(ConfigModel):
+    """Skylab, the reader's notes and notebooks (the folder itself is ``storage.skylab_dir``)."""
+
+    open_with: list[OpenWithConfig] = Field(
+        default_factory=list,
+        description="Apps of the reader's own for a notebook's 'Open in…', after the "
+        "ones Skylab finds by itself (VS Code, Cursor, PyCharm). Empty by default.",
+    )
+
+
 class Config(ConfigModel):
     """All configuration, grouped by the part of the app that consumes it."""
 
@@ -911,6 +933,9 @@ class Config(ConfigModel):
     server: ServerConfig
     llm: LLMConfig
     ui: UIConfig
+    # A default, unlike the sections above: a config.json from before v9.20.0
+    # has no "skylab" and must still start.
+    skylab: SkylabConfig = Field(default_factory=SkylabConfig)
 
 
 CONFIG_PATH = PROJECT_ROOT / "config.json"

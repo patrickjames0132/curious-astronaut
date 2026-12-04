@@ -513,7 +513,10 @@ export const SKYLAB_TOUR: TourStep[] = [
       'A notebook mixes Python cells that run with Markdown cells for your notes, saved as an ' +
       '.ipynb that Jupyter and VS Code open too. Shift+Enter runs a cell and moves on; Run all ' +
       'goes top to bottom and stops at an error. The first notebook sets up a Python of its own ' +
-      'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else.',
+      'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else. ' +
+      'Broken code is underlined as you type, suggestions come from your live variables, and ' +
+      'hovering a name shows its docs. Open in… hands the notebook to VS Code or PyCharm for ' +
+      'heavy debugging.',
   },
   {
     target: '[data-tour="skylab-note"]',

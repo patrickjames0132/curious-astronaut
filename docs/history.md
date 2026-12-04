@@ -4271,6 +4271,49 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab, stage 3: IDE intelligence in the notebook** *(v9.20.0;
+      Patrick, 2026-12-03)* — the first gap Patrick found while testing
+      stage 2 was that broken code wasn't underlined. Every piece is
+      borrowed:
+      - **Red squiggles: ruff**, over the whole notebook as an `.ipynb`, half
+        a second after typing stops. It reads the notebook cell by cell as
+        Python will run it, so a name from an earlier cell isn't "undefined"
+        and `%pip` isn't a syntax error. It always runs `--isolated` with its
+        rules spelled out: the first probe picked up this repo's own config
+        and flagged import sorting. ruff numbers cells across all of them,
+        Markdown included. Syntax errors and undefined names are red, the rest
+        amber, and unused imports are off. ruff joined the `lab` extra
+        (9 MB).
+      - **Autocomplete and hover docs: the live kernel** (`complete_request`,
+        `inspect_request`), so suggestions know the real variables. The
+        kernel's reader thread now routes shell replies to whoever asked
+        rather than dropping them all, and polls every 0.1s. A kernel busy
+        running a cell answers nothing within 3s rather than freezing the
+        editor.
+      - **Open in…** lists **only the IDEs installed here** (Patrick, at
+        review: a `vscode://` link on a machine without VS Code did nothing).
+        VS Code, Cursor and PyCharm are found by app bundle on macOS
+        (Spotlight alone missed both of Patrick's), and on Windows and Linux
+        by PATH, then where their installers put them. PyCharm's Windows
+        installer leaves the PATH alone, so Program Files and
+        `%LOCALAPPDATA%\Programs` are searched, newest version first. Then
+        come the reader's own apps (`skylab.open_with`, Settings → General →
+        Open notebooks with, `Name: command` with `{file}`). The browser sends
+        an app id only; commands come from config and run without a shell.
+        Also in the menu: **Show in Finder / Explorer**, named for the machine
+        the files are on, and **Copy Python path** for an IDE's interpreter.
+      - **Polish at review:** every header button is one height (symbols and
+        emoji had made some taller), and the broom is redrawn from Patrick's
+        reference: upright on the 24-unit icon grid, turned 45°, and checked
+        as a rendered image this time. It replaces v9.19.0's 🧹 stand-in.
+
+      **Verified by** real ruff (`test_lint.py`), completion and docs against
+      a real kernel, IDE detection with simulated macOS, Windows and Linux
+      installs (`test_apps.py`), and the notebook's own tests (squiggles in the
+      right cell, completion asking with the cell's code and cursor, the menu
+      offering only what's found). Windows detection still wants a check on
+      a real Windows machine.
+
 - [x] **Skylab, stage 2: notebooks that run Python** *(v9.19.0; workshopped
       and tested with Patrick 2026-12-03)* — code and Markdown cells in an
       `.ipynb` beside the reader's notes, run by a real Jupyter kernel, in our

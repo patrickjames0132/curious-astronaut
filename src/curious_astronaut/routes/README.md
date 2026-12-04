@@ -552,6 +552,14 @@ gone 404, taken or changed on disk 409. The design is in
 | `POST /api/skylab/kernels/<id>/restart` | restart; the variables go |
 | `POST /api/skylab/kernels/<id>/shutdown` | stop it (the notebook closed); POST so a closing page's `keepalive` fetch can call it |
 
+| `POST /api/skylab/kernels/<id>/complete` | suggestions at the cursor from the live kernel, `{code, cursor}` in, `{matches, start, end, types}` out (v9.20.0) |
+| `POST /api/skylab/kernels/<id>/inspect` | the docs for the name at the cursor: `{text}`, or null |
+| `POST /api/skylab/lint` | the notebook's problems by cell (ruff), `{content}` in, `{diagnostics}` out; 503 without the `lab` extra |
+| `GET /api/skylab/where?path=` | a file's real path, and the notebooks' Python (null until built), for opening it in an IDE |
+| `POST /api/skylab/reveal` | show a file in Finder / Explorer / the file manager |
+| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found, then the reader's own), and the file manager's name |
+| `POST /api/skylab/open` | open a notebook in one, `{path, app}`: an app **id** only, never a command |
+
 A kernel or cell that isn't running is a 404. The design (why `jupyter_client`
 and SSE rather than `jupyter_server`, the reader thread, the restart gate) is
 in `services/skylab/README.md`.

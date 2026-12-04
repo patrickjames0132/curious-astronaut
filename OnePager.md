@@ -2120,7 +2120,10 @@ than deleted so the plan doesn't get re-proposed.
       first try. That moves Nova's notebook work up, ahead of the compute
       providers, and makes Nova the first debugger.
 
-      3. **IDE intelligence, all borrowed.** Red squiggles as you type: **ruff**
+      3. ✓ **Shipped in v9.20.0** (full record in `docs/history.md`; "Open
+         in…" grew at review to list only installed IDEs, found per platform,
+         plus the reader's own from Settings). **IDE intelligence, all
+         borrowed.** Red squiggles as you type: **ruff**
          (syntax errors and likely bugs) through CodeMirror's lint add-on.
          Autocomplete and hover docs from **the kernel itself**
          (`complete_request`, `inspect_request`, as JupyterLab does), so they
