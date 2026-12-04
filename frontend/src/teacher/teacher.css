@@ -211,6 +211,32 @@
   user-select: none;
   animation: fade 0.55s var(--ease-fade) both;
 }
+/* Nova blasting off from the top of the left margin, the mirror of the wave
+   (Patrick). `public/nova-blastoff.webp` is cut the same way as the wave:
+   Patrick's painting on white paper, flipped so he points into the column,
+   with the paper keyed out to transparent and its fringe un-premultiplied,
+   and the exhaust feathered out before the painting's bottom edge (it ran
+   off the paper, which cropped it flat) and lifted and tinted light so it
+   glows on a dark page too. It shares the wave's gap and
+   hide-when-narrow rule, measured the same way from the other side: `right`
+   is from the padding edge, so the column's left edge is
+   100cqw + 48px - gutter from it. He is drawn wider than the wave, 112px,
+   because the beam takes up the bottom of his picture: at 112px he looks
+   the same size as the wave (Patrick). */
+.teacher.landing > .nova-margin.nova-blastoff {
+  --nova: 112px;
+  left: auto;
+  right: calc(100cqw + 48px - var(--gutter) + var(--nova-gap));
+  bottom: auto;
+  top: 64px;
+}
+/* His own hide width, from his own size: 24 + 112 + 8 = 144px of gutter,
+   so a 960px content box. Moves with --nova above. */
+@container (width < 960px) {
+  .teacher.landing > .nova-margin.nova-blastoff {
+    display: none;
+  }
+}
 /* Too narrow to hold him whole: gone, not squeezed. He needs a gutter of
    gap + Nova + air = 24 + 80 + 8 = 112px, and the gutter is
    (width - 720px) / 2 + 24px, so the landing's content box must be at
