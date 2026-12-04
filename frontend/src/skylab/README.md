@@ -87,6 +87,28 @@ folder and a folder going inside itself, so neither ever lights. As with a
 rename, the open note follows its file, and a save still waiting goes first.
 The backend's `move` refuses a name already taken in the destination.
 
+**The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
+edge, as with the app's other side panels: `ui/useResizablePanel` with
+`side: 'left'`, 200–560px, and at most 45% of the window, the width
+remembered. **«** at its foot folds it to a 34px strip whose **»** opens it
+again. Dragging well past the floor folds it too, and dragging the strip
+outward reopens it, as the app's left rail does. « sits at the open panel's
+right end, by the edge it folds toward; » centres in the strip. It opens at
+340px by default. Open or folded is
+remembered. **Folding and opening animate**: it's one panel whose width
+eases between open and its strip, with the docked panels' timing
+(`--motion-panel`). Its contents ride in an inner layer that keeps the open
+width (`.skylab-side-inner`), so they're clipped away rather than reflowed
+mid-motion, and they fade as they go (`inert` while folded). There's no
+animation mid-drag, so the edge tracks the pointer, and none under reduced
+motion. The new-item buttons are **+ and an icon** (the tree's own page,
+notebook and folder) with the word beside them, and the words drop away
+below 330px of panel (a container query), so a narrow panel never wraps "+"
+over "Note" (the bug that started this). The cutoff was 300px until "+ Folder"
+was clipped just above it. The buttons may also shrink, their words trimming
+to "…", so nothing is cut off at the edge if a font runs wider than the
+cutoff assumes.
+
 The tree is re-read after every change and **whenever the window regains
 focus**, so notes made or moved in Finder show up on return. A refusal from
 the server (a name taken, a note gone) shows in the header.

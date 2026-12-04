@@ -223,3 +223,34 @@ it('closes', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Close Skylab' }))
   expect(onClose).toHaveBeenCalled()
 })
+
+it('folds the file tree with « and opens it again with », remembering it', async () => {
+  localStorage.removeItem('ca.skylabTreeOpen')
+  const view = render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  await screen.findByText('~/Documents/Skylab')
+  const panel = () => screen.getByRole('navigation', { name: 'Skylab files' })
+  expect(panel().className).not.toContain('folded')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Hide the files' }))
+  // One panel, narrowed to its strip; its contents out of reach while folded.
+  expect(panel().className).toContain('folded')
+  expect(panel().style.width).toBe('34px')
+  expect(panel().querySelector('.skylab-side-inner')!.hasAttribute('inert')).toBe(true)
+  expect(localStorage.getItem('ca.skylabTreeOpen')).toBe('0')
+
+  // Remembered across a reopen of Skylab.
+  view.unmount()
+  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  await screen.findByText('~/Documents/Skylab')
+  expect(panel().className).toContain('folded')
+  fireEvent.click(screen.getByRole('button', { name: 'Show the files' }))
+  expect(panel().className).not.toContain('folded')
+  expect(localStorage.getItem('ca.skylabTreeOpen')).toBe('1')
+})
+
+it('keeps the new-item buttons named whether or not their words show', async () => {
+  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  await screen.findByText('~/Documents/Skylab')
+  for (const name of ['+ Note', '+ Notebook', '+ Folder'])
+    expect(screen.getByRole('button', { name }).title).toMatch(/^New /)
+})

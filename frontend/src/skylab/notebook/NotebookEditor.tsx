@@ -53,6 +53,7 @@ import {
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
 import BroomGlyph from './BroomGlyph'
+import { CodeGlyph, MarkdownGlyph, OpenGlyph } from './icons'
 import Cell from './Cell'
 import {
   appendOutput,
@@ -543,9 +544,14 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               type="button"
               onClick={toggleOpenMenu}
               aria-expanded={openMenu}
+              aria-label="Open in…"
               title="Open this notebook in an IDE, for heavy debugging"
             >
-              Open in… ▾
+              <OpenGlyph />
+              <span className="nb-label">Open in…</span>
+              <span className="nb-caret" aria-hidden="true">
+                ▾
+              </span>
             </button>
             {openMenu && (
               <>
@@ -594,24 +600,36 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             onClick={() => run(cells.map((cell) => cell.id))}
             disabled={!canRun || cells.length === 0}
             title="Run every code cell, top to bottom; an error stops the run"
+            aria-label="Run all"
           >
-            ▶ Run all
+            <span className="nb-symbol" aria-hidden="true">
+              ▶
+            </span>
+            <span className="nb-label">Run all</span>
           </button>
           <button
             type="button"
             onClick={interrupt}
             disabled={!running}
             title="Stop the running cell; the kernel keeps its variables"
+            aria-label="Interrupt"
           >
-            ■ Interrupt
+            <span className="nb-symbol" aria-hidden="true">
+              ■
+            </span>
+            <span className="nb-label">Interrupt</span>
           </button>
           <button
             type="button"
             onClick={() => void restart()}
             disabled={!canRun}
             title="Restart the kernel: every variable goes, the cells and outputs stay"
+            aria-label="Restart"
           >
-            ↻ Restart
+            <span className="nb-symbol" aria-hidden="true">
+              ↻
+            </span>
+            <span className="nb-label">Restart</span>
           </button>
           <button
             type="button"
@@ -626,24 +644,28 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               !cells.some((cell) => cell.outputs.length > 0 || cell.executionCount !== null)
             }
             title="Clear every cell’s output and run count; the kernel keeps its variables"
-            className="nb-with-icon"
+            aria-label="Clear outputs"
           >
             <BroomGlyph />
-            Clear outputs
+            <span className="nb-label">Clear outputs</span>
           </button>
           <button
             type="button"
             onClick={() => addCell('code')}
             title="Add a code cell below the selected one"
+            aria-label="Add a code cell"
           >
-            + Code
+            <CodeGlyph />
+            <span className="nb-label">Code</span>
           </button>
           <button
             type="button"
             onClick={() => addCell('markdown')}
             title="Add a Markdown cell below the selected one"
+            aria-label="Add a Markdown cell"
           >
-            + Markdown
+            <MarkdownGlyph />
+            <span className="nb-label">Markdown</span>
           </button>
         </span>
         <span

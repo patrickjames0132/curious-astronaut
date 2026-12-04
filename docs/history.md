@@ -4271,6 +4271,35 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab: a header and a file tree that fit any width** *(v9.20.1;
+      Patrick, 2026-12-03)* — polish after v9.20.0.
+      - **The notebook header collapses to icons.** Every action has one: ▶ ■ ↻,
+        the broom, an arrow out of a box for "Open in…", and **`</>`** and
+        **M↓** (the Markdown mark, Patrick's reference) to add a code or
+        Markdown cell. A first cut put a "+" before those two, which Patrick
+        called redundant. Below 860px of notebook width the labels drop and
+        the tooltips stay. It's a container query on the notebook, so a
+        docked panel narrowing it counts too.
+      - **The file tree resizes and folds.** Drag its right edge, as with the
+        app's other side panels (`useResizablePanel`, left-docked, 200–560px,
+        width remembered). **«** at its foot, anchored right, folds it to a
+        34px strip whose **»** opens it again, and a long drag does the same.
+        Folding is **animated**: one panel whose width eases with the docked
+        panels' timing, while its contents keep the open width in an inner
+        layer, so they're clipped away and fade rather than reflowing.
+      - **The new-item buttons never wrap.** They're **+ and an icon** with
+        their word, and the words drop below 330px of panel. Patrick saw "+"
+        stacked over "Note", and then "+ Folder" clipped at a first cutoff
+        of 300px. As a backstop, the buttons may also shrink, their words
+        trimming to "…".
+      - **"Open in…" on Windows:** a custom command with a quoted part
+        (`"C:\Program Files\…\edit.exe" {file}`) kept its quotes in
+        Windows' split and never started. CI's Windows runner caught it after
+        v9.20.0 shipped (`split_command`). The same runs fixed tests that
+        assumed macOS (path separators; Reveal opens the folder on Linux)
+        and a notebook test that read the editor before it had rendered on a
+        slow runner.
+
 - [x] **Skylab, stage 3: IDE intelligence in the notebook** *(v9.20.0;
       Patrick, 2026-12-03)* — the first gap Patrick found while testing
       stage 2 was that broken code wasn't underlined. Every piece is

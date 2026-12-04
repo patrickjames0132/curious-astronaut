@@ -86,7 +86,7 @@ interface FileTreeProps extends FileTreeActions, FileTreeDrag {
  * @param props.open Whether it is unfolded.
  * @returns The icon.
  */
-function FolderGlyph({ open }: { open: boolean }) {
+export function FolderGlyph({ open }: { open: boolean }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
@@ -109,7 +109,7 @@ function FolderGlyph({ open }: { open: boolean }) {
  *
  * @returns The icon.
  */
-function NotebookGlyph() {
+export function NotebookGlyph() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
@@ -129,7 +129,7 @@ function NotebookGlyph() {
  *
  * @returns The icon.
  */
-function PageGlyph() {
+export function PageGlyph() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
