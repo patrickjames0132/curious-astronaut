@@ -595,6 +595,21 @@ describe('SettingsModal', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull()
   })
 
+  it('Graphs splits into Citation Graph and a greyed-out Knowledge Graph', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Graphs'))
+    // The landing page: both pages offered, the Knowledge Graph inert.
+    const [knowledgeNav, knowledgeLink] = screen.getAllByText('Knowledge Graph')
+    for (const knowledge of [knowledgeNav, knowledgeLink]) {
+      expect(knowledge.closest('button')?.disabled).toBe(true)
+      expect(knowledge.closest('button')?.title).toBe('The Knowledge Graph has no settings yet.')
+    }
+    expect(screen.queryByLabelText('Size graphs automatically')).toBeNull()
+    openSubPage('Citation Graph')
+    expect(screen.getByLabelText('Size graphs automatically')).toBeTruthy()
+    expect(screen.getByText('Papers per year')).toBeTruthy()
+  })
+
   it('the ? runs the settings tour, which walks the nav for its stops', async () => {
     await renderOpen()
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull()
@@ -602,7 +617,7 @@ describe('SettingsModal', () => {
     const tour = await screen.findByRole('dialog', { name: 'Guided tour' })
     expect(tour.textContent).toContain('Find any setting')
     // Two Nexts in: the config-file stop, which stages General (already
-    // there); a third stages Graph and the pane follows the tour.
+    // there); a third stages Graphs ▸ Citation Graph and the pane follows the tour.
     fireEvent.click(screen.getByText('Next'))
     fireEvent.click(screen.getByText('Next'))
     fireEvent.click(screen.getByText('Next'))

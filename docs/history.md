@@ -5981,6 +5981,21 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Settings ▸ Graphs: Citation Graph and Knowledge Graph** *(v9.22.0;
+      Patrick, 2026-12-03)* — the Graph settings section is now **Graphs**,
+      split into two sub-pages the way Agents splits into Model Providers and
+      Agent Settings. *Citation Graph* holds all four existing rows
+      (automatic sizing and the three recent-years numbers). *Knowledge
+      Graph* has no settings yet. Patrick wanted the structure in place
+      anyway, so it's shown greyed out and inert, in the nav and on the
+      section's landing page, with a tooltip saying it has no settings yet.
+      A page entry opts into that with a `disabled` reason, which both the
+      nav button and the landing link read; giving it rows later means
+      dropping the field and tagging the rows `page: 'knowledge'`. The
+      section's blurb now describes both graphs. The settings tour's Graph
+      size stop stages `graph/citation`, and the main tour's count-slider
+      step and the user guide now say Settings ▸ Graphs ▸ Citation Graph.
+
 - [x] **Even chips, evenly spaced icons, and a ⋮ menu nothing clips**
       *(v9.21.1; Patrick, 2026-12-03)* — three fixes. **Chip heights:** in
       the full-screen chat's tool row, 📚 Library filters stood a few px
