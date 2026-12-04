@@ -722,3 +722,18 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* A proposal its answer's Show scrolled to: a moment's glow (v9.21.0). */
+.proposal {
+  transition: box-shadow 0.4s ease;
+}
+.proposal.proposal-shown {
+  box-shadow:
+    0 0 0 2px var(--skylab-ink),
+    0 0 18px color-mix(in srgb, var(--skylab-ink) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposal {
+    transition: none;
+  }
+}

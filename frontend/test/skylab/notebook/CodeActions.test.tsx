@@ -44,7 +44,10 @@ it('proposes a new cell, then accepts it from the answer and undoes it', () => {
   // Proposed, not made: it waits in the notebook.
   expect(sources()).toHaveLength(2)
   expect(pendingIn('RL/n.ipynb')).toHaveLength(1)
-  expect(screen.getByRole('status').textContent).toBe('A new code cell, waiting for you.')
+  // Just the buttons; what waits is the group's name and Accept's tooltip.
+  const waiting = screen.getByRole('group', { name: 'A new code cell' })
+  expect(waiting.textContent).toBe('AcceptRejectShow')
+  expect(button('Accept').title).toBe('Make this change: a new code cell')
 
   fireEvent.click(button('Accept'))
   expect(sources()).toEqual(['a = 1', 'print(1)', 'q = np.zeros(4)\nq[9]'])
@@ -58,7 +61,7 @@ it('proposes a replacement, and Reject leaves the cell alone', () => {
   const sources = notebookOnScreen()
   render(<CodeActions path="RL/n.ipynb" code={'q = np.zeros(10)\nq[9]'} cellId="c2" />)
   fireEvent.click(button('Replace cell 2'))
-  expect(screen.getByRole('status').textContent).toBe('A change to cell 2, waiting for you.')
+  expect(screen.getByRole('group', { name: 'A change to cell 2' })).toBeTruthy()
   fireEvent.click(button('Reject'))
   expect(sources()[1]).toBe('q = np.zeros(4)\nq[9]')
   expect(screen.getByRole('status').textContent).toBe('Rejected.')
@@ -146,4 +149,19 @@ it('puts the buttons under Python and Markdown blocks in an answer, and only the
   )
   expect(seen).toEqual(['q = np.zeros(10)|cell=2|python', '## Notes|new|markdown'])
   expect(screen.getAllByText('actions')).toHaveLength(2)
+})
+
+it('Show scrolls the file to the change and makes it glow', async () => {
+  notebookOnScreen()
+  render(<CodeActions path="RL/n.ipynb" code="print(1)" cellId="c1" />)
+  fireEvent.click(button('Insert as new cell'))
+  const proposal = pendingIn('RL/n.ipynb')[0]
+  const inFile = document.createElement('div')
+  inFile.dataset.proposal = proposal.id
+  inFile.scrollIntoView = vi.fn()
+  document.body.append(inFile)
+  fireEvent.click(button('Show'))
+  await vi.waitFor(() => expect(inFile.classList.contains('proposal-shown')).toBe(true))
+  expect(inFile.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+  inFile.remove()
 })

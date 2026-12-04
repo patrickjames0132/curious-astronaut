@@ -7,8 +7,8 @@
  * Windsurf: shown inline in the file, red and green, and made only when
  * accepted (`skylab/proposals`). Under a block, then:
  *
- * - **waiting**: where it waits, with **Accept**, **Reject** and **Show**
- *   (scrolls to it in the file);
+ * - **waiting**: **Accept**, **Reject** and **Show** (scrolls the file to it
+ *   and makes it glow), on one line, where it waits in their tooltips;
  * - **accepted**: what it did, with **Undo**;
  * - **not proposed** (a block whose fence names no place, or one rejected or
  *   undone): **Insert as new cell** and **Replace cell n** beside a notebook,
@@ -53,17 +53,26 @@ export type CodeActionsRenderer =
 /** What `AnswerMarkdown` asks for under a Python or Markdown block. */
 export const CodeActionsContext = createContext<CodeActionsRenderer>(null)
 
+/** How long a shown proposal glows, in ms. */
+export const SHOW_GLOW_MS = 1400
+
 /**
- * Scroll a proposal into view in the file, once it's drawn.
+ * Scroll a proposal into view in the file, once it's drawn, and make it
+ * glow a moment so the eye lands on it (Patrick asked what Show did: the
+ * scroll alone was easy to miss when it was already in view).
  *
  * @param id The proposal.
  */
 export function showProposal(id: string): void {
-  requestAnimationFrame(() =>
-    document
-      .querySelector(`[data-proposal="${id}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-  )
+  requestAnimationFrame(() => {
+    const element = document.querySelector<HTMLElement>(`[data-proposal="${id}"]`)
+    if (!element) return
+    element.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    element.classList.remove('proposal-shown')
+    void element.offsetWidth // restart the glow if it's already running
+    element.classList.add('proposal-shown')
+    window.setTimeout(() => element.classList.remove('proposal-shown'), SHOW_GLOW_MS)
+  })
 }
 
 /**
@@ -136,24 +145,30 @@ export function CodeActions({
   const proposal = proposalFor(path, code)
   if (proposal?.status === 'pending')
     return (
-      <div className="nb-code-actions">
-        <span className="nb-code-done" role="status">
-          {whereOf(proposal, file)}, waiting for you.
-        </span>
+      // Just the buttons, on one line (Patrick): what waits is in their tooltips.
+      <div className="nb-code-actions" role="group" aria-label={whereOf(proposal, file)}>
         {file ? (
           <>
             <button
               type="button"
               className="nb-accept"
               onClick={() => accept(proposal.id)}
-              title="Make this change"
+              title={`Make this change: ${whereOf(proposal, file).toLowerCase()}`}
             >
               Accept
             </button>
-            <button type="button" onClick={() => reject(proposal.id)} title="Leave it as it is">
+            <button
+              type="button"
+              onClick={() => reject(proposal.id)}
+              title="Turn it down; the file stays as it is"
+            >
               Reject
             </button>
-            <button type="button" onClick={() => showProposal(proposal.id)} title="Scroll to it">
+            <button
+              type="button"
+              onClick={() => showProposal(proposal.id)}
+              title={`Scroll the ${/\.ipynb$/i.test(path) ? 'notebook' : 'note'} to this change`}
+            >
               Show
             </button>
           </>

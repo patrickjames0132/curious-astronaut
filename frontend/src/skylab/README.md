@@ -126,6 +126,10 @@ How it fits together:
   one waiting, a bar offers **Accept all** and **Reject all**. A run of new
   cells keeps its order however they're accepted (`anchorOf`). Accepting
   needs the file on screen; from elsewhere the answer offers to open it.
+  Under a waiting block it's just **Accept · Reject · Show** on one line
+  (Patrick: the "waiting for you" line went); what waits is in their
+  tooltips. **Show** scrolls the file to the change and makes it glow a
+  moment, so the eye finds it even when it was already in view.
 - **Accepted changes are ordinary edits**: a notebook's commit at once and
   save; a note's go through CodeMirror, so ⌘Z takes them back too, and the
   Undo under the block only acts while the note is as the change left it.

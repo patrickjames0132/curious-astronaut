@@ -436,12 +436,14 @@
 /* Under a code block in Nova's answer: Insert, Replace, and the change. */
 .nb-code-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   margin: -2px 0 10px;
 }
 .nb-code-actions > button {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
