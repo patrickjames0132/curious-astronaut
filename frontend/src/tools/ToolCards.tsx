@@ -20,6 +20,7 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { threadPaperSet, type ThreadRecord, type ThreadTool } from '../store/explorations'
 import { documentRef } from '../reader/askReader'
 import AuthorList from '../ui/AuthorList'
+import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
 import SkylabIcon from '../skylab/SkylabIcon'
 import { useBusy } from './busy'
 import { useOpening } from '../skylab/readerTrip'
@@ -221,6 +222,13 @@ export default function ToolCards({
             <p className="tool-home-summary">
               {paper.tldr && <span className="tool-home-label">TL;DR</span>}
               {summary}
+            </p>
+          )}
+          {/* The paper itself, a click away (v9.24.0, Patrick): the same
+              Abstract ↗ / PDF ↗ the Citation Graph's detail panel offers. */}
+          {(paper.url || pdfUrl(paper)) && (
+            <p className="tool-home-links">
+              <PaperLinks paper={paper} />
             </p>
           )}
         </header>

@@ -164,12 +164,6 @@
   align-items: center;
   margin-top: 16px;
 }
-.detail-actions a {
-  padding: 7px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  font-size: 13px;
-}
 /* The primary action gets its own full-width row under the link chips. */
 .detail-actions .explore-btn {
   flex: 1 1 100%;

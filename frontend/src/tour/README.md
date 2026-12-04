@@ -259,13 +259,14 @@ whose target is missing. That is the right behaviour at runtime and a poor one
 while editing — a typo'd selector doesn't fail, it just quietly shortens the
 tour.
 
-**Nova's panel is shared stops.** `NOVA_PANEL_STOPS` (the turns, the chat
-picker, its 🗑, the "Showing:" filter, the chat bar, and the bar's model and 📚
+**Nova's panel is shared stops.** `NOVA_PANEL_STOPS` (the turns, the
+exploration and chat pickers, the chat's 🗑, the "Showing:" filter, the chat bar, and the bar's model and 📚
 buttons) is spread into the cards tour and every tool tour (Citation
 Graph, Knowledge Graph, Reader, Criticisms) after its own Nova stop, staged `'assistant'`. The
 🗑, the filter and the 📚 only render when they apply, so they carry no
 `presentIf` and drop out quietly when absent. The anchors are
-`assistant-turns` (`teacher/Teacher`'s scroller), `dock-chat` and
+`assistant-turns` (`teacher/Teacher`'s scroller), `dock-exploration`
+(`assistant/DockExplorationPicker`, v9.24.0), `dock-chat` and
 `dock-chat-delete` (`assistant/DockChatPicker`), `chat-filter`
 (`assistant/TagFilter`), and the bar's existing `ask`, `source-scope` and
 `model-picker`. The home tour's 📚 and model stops share their wording.

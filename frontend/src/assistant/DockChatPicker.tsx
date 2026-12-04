@@ -8,6 +8,11 @@
  * view (Patrick, at 2a's browser test: switching here rather than a button
  * between full screen and docked). The rail still opens a chat full screen.
  *
+ * Since v9.24.0 the line is a breadcrumb, `Exploration ▾ › Chat ▾`
+ * (Patrick): `DockExplorationPicker` names the exploration before the chat
+ * and switches between explorations as the rail does. The 🗑 stays after
+ * the chat, the thing it deletes; an exploration is deleted from the rail.
+ *
  * A 🗑 beside it deletes the docked chat (Patrick), and the dock falls back
  * to the first chat left. The last chat's 🗑 starts it over as a `New chat`,
  * so it shows only once that chat has been talked in (v9.3.0). Two clicks, as the rail's
@@ -26,15 +31,24 @@ import { dockChatSet } from '../store/explorations'
 import { deleteThread, newDockChat } from '../store/workspace'
 import ClearGlyph from '../ui/ClearGlyph'
 import { usePresence } from '../ui/usePresence'
+import DockExplorationPicker, { type DockExplorations } from './DockExplorationPicker'
 
 /**
  * Render the dock's chat and its picker.
  *
  * @param props Component props.
  * @param props.chatId The dock's chat, its key.
+ * @param props.explorations The shell's explorations, for the breadcrumb's
+ *                           first half; absent, the line names the chat only.
  * @returns The line, or nothing when the chat isn't found.
  */
-export default function DockChatPicker({ chatId }: { chatId: string }) {
+export default function DockChatPicker({
+  chatId,
+  explorations,
+}: {
+  chatId: string
+  explorations?: DockExplorations
+}) {
   const dispatch = useAppDispatch()
   const record = useAppSelector((state) => state.explorations.byId[state.explorations.activeId])
   const chats = record ? explorationChats(record) : []
@@ -101,21 +115,79 @@ export default function DockChatPicker({ chatId }: { chatId: string }) {
     setOpen(false)
   }
   return (
-    <div className="teacher-chat scope-wrap" ref={wrapRef} data-tour="dock-chat">
+    <div className="teacher-chat">
       <div className="teacher-chat-row">
-        <button
-          type="button"
-          className="teacher-chat-btn"
-          onClick={() => setOpen(!open)}
-          aria-haspopup="true"
-          aria-expanded={open}
-          title="The chat Nova talks in, beside every view: switch to another, or start one"
-        >
-          In <strong>{current.label}</strong>
-          <span className="teacher-chat-caret" aria-hidden="true">
-            ▾
-          </span>
-        </button>
+        {/* A breadcrumb, `Exploration ▾ › Chat ▾` (v9.24.0, Patrick): each
+            half its own menu, anchored under its own name. */}
+        {explorations && (
+          <>
+            <DockExplorationPicker explorations={explorations} />
+            <span className="teacher-chat-sep" aria-hidden="true">
+              ›
+            </span>
+          </>
+        )}
+        <div className="scope-wrap teacher-chat-pick" ref={wrapRef} data-tour="dock-chat">
+          <button
+            type="button"
+            className="teacher-chat-btn"
+            onClick={() => setOpen(!open)}
+            aria-haspopup="true"
+            aria-expanded={open}
+            title="The chat Nova talks in, beside every view: switch to another, or start one"
+          >
+            {!explorations && 'In '}
+            <strong>{current.label}</strong>
+            <span className="teacher-chat-caret" aria-hidden="true">
+              ▾
+            </span>
+          </button>
+          {popover.present && (
+            <div
+              className={`scope-pop teacher-chat-pop${popover.closing ? ' closing' : ''}`}
+              onAnimationEnd={popover.onAnimationEnd}
+              role="group"
+              aria-label="Chats"
+            >
+              <div className="scope-pop-head">
+                <span>Talk in</span>
+                <span className="scope-pop-actions">
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close the chat picker"
+                  >
+                    ✕
+                  </button>
+                </span>
+              </div>
+              {chats.map((chat) => (
+                <label key={chat.key} className="scope-item">
+                  <input
+                    type="radio"
+                    name="dock-chat"
+                    checked={chat.key === chatId}
+                    onChange={() => choose(chat.key)}
+                  />
+                  <span className="scope-item-title" title={chat.label}>
+                    {chat.label}
+                  </span>
+                </label>
+              ))}
+              <button
+                type="button"
+                className="teacher-chat-new"
+                onClick={() => {
+                  void dispatch(newDockChat())
+                  setOpen(false)
+                }}
+              >
+                ＋ New chat
+              </button>
+            </div>
+          )}
+        </div>
         {deletable && (
           <button
             ref={deleteRef}
@@ -148,51 +220,6 @@ export default function DockChatPicker({ chatId }: { chatId: string }) {
           </button>
         )}
       </div>
-      {popover.present && (
-        <div
-          className={`scope-pop teacher-chat-pop${popover.closing ? ' closing' : ''}`}
-          onAnimationEnd={popover.onAnimationEnd}
-          role="group"
-          aria-label="Chats"
-        >
-          <div className="scope-pop-head">
-            <span>Talk in</span>
-            <span className="scope-pop-actions">
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setOpen(false)}
-                aria-label="Close the chat picker"
-              >
-                ✕
-              </button>
-            </span>
-          </div>
-          {chats.map((chat) => (
-            <label key={chat.key} className="scope-item">
-              <input
-                type="radio"
-                name="dock-chat"
-                checked={chat.key === chatId}
-                onChange={() => choose(chat.key)}
-              />
-              <span className="scope-item-title" title={chat.label}>
-                {chat.label}
-              </span>
-            </label>
-          ))}
-          <button
-            type="button"
-            className="teacher-chat-new"
-            onClick={() => {
-              void dispatch(newDockChat())
-              setOpen(false)
-            }}
-          >
-            ＋ New chat
-          </button>
-        </div>
-      )}
     </div>
   )
 }

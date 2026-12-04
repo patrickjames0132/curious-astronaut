@@ -40,6 +40,7 @@ import MathText from '../notation/MathText'
 import MarkIcon from '../ui/MarkIcon'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import AuthorList from '../ui/AuthorList'
+import PaperLinks from '../ui/PaperLinks'
 import './detail.css'
 
 /** Where one of a paper's Expand buttons stands. `fresh` marks a hop that
@@ -567,22 +568,7 @@ export default function DetailPanel({
           <SummarySection node={node} onGenerateTldr={onGenerateTldr} />
         )}
         <div className="detail-actions" data-tour="detail-actions">
-          {node.url && (
-            <a href={node.url} target="_blank" rel="noreferrer">
-              Abstract ↗
-            </a>
-          )}
-          {node.url && node.arxiv_id ? (
-            <a href={node.url.replace('/abs/', '/pdf/')} target="_blank" rel="noreferrer">
-              PDF ↗
-            </a>
-          ) : (
-            node.oa_pdf && (
-              <a href={node.oa_pdf} target="_blank" rel="noreferrer">
-                PDF ↗
-              </a>
-            )
-          )}
+          <PaperLinks paper={node} />
           {onTogglePin && (
             <button type="button" className="ghost-btn" onClick={onTogglePin}>
               {isPinned ? 'Unpin' : 'Pin'}

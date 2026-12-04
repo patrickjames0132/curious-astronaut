@@ -6038,6 +6038,37 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The dock names its exploration: `Exploration ▾ › Chat ▾`**
+      *(v9.24.0; Patrick, 2026-12-04)* — the line under Nova's docked title
+      named only the chat ("In …"), so moving to another exploration meant
+      opening the rail. It's now a breadcrumb: the exploration first, its own
+      menu of the rail's list (`useExplorations`, newest-updated first, the
+      current one ticked) with ＋ New exploration, then › and the chat
+      picker as before, minus its "In". The new
+      `assistant/DockExplorationPicker` gets the list and the rail's own
+      open/new handlers through App → Teacher, so a click lands exactly where
+      the rail's would. A new exploration not yet saved heads it by its
+      record's title. Both names ellipsize, the exploration capped at 55% so
+      the chat stays readable. **The 🗑:** Patrick wasn't sure what the new
+      half meant for it; it stays after the chat, the thing it deletes, and
+      deletes only the chat. Renaming and deleting explorations stay in the
+      rail's ⋮, since a bin that could take every chat with it is too heavy
+      for a header. The tour gains a `dock-exploration` stop, and its chat
+      and 🗑 stops say where they sit now. Covered by
+      `test/assistant/DockExplorationPicker.test.tsx`.
+
+- [x] **Abstract ↗ and PDF ↗ on the card home, and the abstract from the
+      Reader** *(v9.24.0; Patrick, 2026-12-04)* — the Citation Graph's
+      detail panel linked a paper's abstract and PDF; its card home didn't.
+      Those chips are now one component, `ui/PaperLinks` (with `pdfUrl`, the
+      rule for which PDF: arXiv's, else the provider's free `oa_pdf`, else
+      none), shown by both, under the card home's summary. The abstract is
+      the paper's `url`, which every provider fills: arXiv's page, else a
+      Semantic Scholar page, a DOI, or an OpenAlex work. The Reader's "Not
+      on arXiv" state, where no free copy exists anywhere, now offers
+      **Open the abstract ↗** to that same page. Covered by
+      `test/tools/ToolCards.test.tsx` and `test/reader/Reader.test.tsx`.
+
 - [x] **A background build stays off the other tools** *(v9.22.1; Patrick,
       2026-12-04)* — start a Citation Graph build, back out with ↑ while
       it's still building, then open the Reader or the Knowledge Graph: the

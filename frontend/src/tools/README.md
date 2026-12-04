@@ -165,6 +165,11 @@ mounted through the move would cost more than the effect is worth.
   have no `paper`. For those, the home fetches it once on mount and stores it
   on the thread with `threadPaperSet`, so it saves with the thread and is not
   fetched again. Until then the thread's own title heads the page.
+- **The paper is a click away** (v9.24.0, Patrick). Under the summary, the
+  same Abstract ↗ and PDF ↗ chips as the Citation Graph's detail panel,
+  from one component (`ui/PaperLinks`) so the two pick the same links: the
+  abstract is the paper's `url` (arXiv's page, else the provider's), the PDF
+  arXiv's, else the free copy a provider found (`oa_pdf`), else none.
 - **General has no cards.** It has no seed, so there is nothing for a tool to
   work on. It stays the search and chat surface.
 - **No assistant on the cards.** Since v8.15.0 the assistant docks beside

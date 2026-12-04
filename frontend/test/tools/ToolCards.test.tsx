@@ -88,6 +88,37 @@ it('heads the page with the paper and opens the graph card', () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it('links the paper’s abstract and its arXiv PDF, as the detail panel does (v9.24.0)', () => {
+  const thread = paperThread(true)
+  thread.paper = { ...thread.paper!, url: 'https://arxiv.org/abs/1312.5602' }
+  mount(thread)
+  expect(screen.getByRole('link', { name: 'Abstract ↗' }).getAttribute('href')).toBe(
+    'https://arxiv.org/abs/1312.5602',
+  )
+  expect(screen.getByRole('link', { name: 'PDF ↗' }).getAttribute('href')).toBe(
+    'https://arxiv.org/pdf/1312.5602',
+  )
+})
+
+it('links a non-arXiv paper’s free PDF, or only its abstract when it has none', () => {
+  const thread = paperThread(true)
+  thread.paper = {
+    ...thread.paper!,
+    arxiv_id: null,
+    url: 'https://doi.org/10.1038/nature14236',
+    oa_pdf: 'https://example.org/dqn.pdf',
+  }
+  mount(thread)
+  expect(screen.getByRole('link', { name: 'PDF ↗' }).getAttribute('href')).toBe(
+    'https://example.org/dqn.pdf',
+  )
+  cleanup()
+  // A fresh record: the store froze the first one.
+  mount({ ...thread, paper: { ...thread.paper, oa_pdf: null } })
+  expect(screen.getByRole('link', { name: 'Abstract ↗' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'PDF ↗' })).toBeNull()
+})
+
 it('opens the Knowledge Graph card', () => {
   const { onOpen } = mount(paperThread(true))
   fireEvent.click(screen.getByRole('button', { name: /Knowledge Graph/ }))

@@ -676,7 +676,8 @@ work is `contents/`'s `useTourRail`, which Criticisms shares.
   ar5iv's 30s+ timeouts, old papers included. The credit at the end of the
   text names whichever rendered it (`source` on the document).
 - **Three ways to have nothing to read**, each said plainly: the paper isn't
-  on arXiv (`not_arxiv`), neither renderer could convert it (`no_render`,
+  on arXiv (`not_arxiv`, with a link to its abstract on the provider's own
+  page since v9.24.0: a DOI, a Semantic Scholar or OpenAlex page), neither renderer could convert it (`no_render`,
   with a link to the PDF), or neither answered (`error`, with Try again).
 - **The source is credited** at the end of the text, with a link to the
   ar5iv page. Showing it in a local app is like viewing it in a browser;
