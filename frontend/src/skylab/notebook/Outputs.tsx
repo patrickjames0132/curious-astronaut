@@ -35,6 +35,10 @@ export const MIME_ORDER = [
   'text/html',
   'image/png',
   'image/jpeg',
+  // Animations (v9.21.0): a trained agent's rollout, written as a GIF by
+  // IPython's Image, showed as its text fallback (Patrick's CartPole).
+  'image/gif',
+  'image/webp',
   'image/svg+xml',
   'text/markdown',
   'text/latex',
@@ -116,6 +120,8 @@ function MimeBundle({ data }: { data: Record<string, unknown> }) {
       return <SandboxedHtml html={textOf(value)} />
     case 'image/png':
     case 'image/jpeg':
+    case 'image/gif':
+    case 'image/webp':
       return (
         <img
           className="nb-image"

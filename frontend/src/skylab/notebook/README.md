@@ -132,7 +132,10 @@ underlined. Everything here is borrowed:
 ## Outputs, and why HTML is sandboxed
 
 From a display's MIME bundle, the richest kind Skylab can show safely wins
-(`MIME_ORDER`): HTML, PNG/JPEG, SVG, Markdown, LaTeX, JSON, then plain text.
+(`MIME_ORDER`): HTML, PNG/JPEG, GIF/WebP, SVG, Markdown, LaTeX, JSON, then
+plain text. GIF and WebP since v9.21.0: an animation (a trained agent's
+rollout, as IPython's `Image` writes it) showed as its text fallback,
+`<IPython.core.display.Image object>` (Patrick's CartPole).
 **HTML never runs in the app.** An `.ipynb` someone sends you can carry a
 script in its saved outputs, so HTML (a pandas table, say) goes into an
 `<iframe sandbox="allow-same-origin">` with no `allow-scripts`: it can't run
