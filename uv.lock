@@ -586,7 +586,7 @@ nvtx = [
 
 [[package]]
 name = "curious-astronaut"
-version = "9.21.0"
+version = "9.21.1"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
