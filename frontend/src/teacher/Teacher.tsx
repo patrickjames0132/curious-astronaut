@@ -80,6 +80,7 @@ import {
 } from '../store/transcript'
 import { quotedMessage, type PassageQuote } from '../assistant/askAssistant'
 import DockChatPicker from '../assistant/DockChatPicker'
+import type { DockExplorations } from '../assistant/DockExplorationPicker'
 import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTags'
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
 import { highlightSet, passagesLit } from '../store/highlight'
@@ -241,6 +242,7 @@ export default function Teacher({
   quote = null,
   onQuoteClear,
   skylab = false,
+  explorations,
 }: {
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */
   collapsed?: boolean
@@ -272,6 +274,9 @@ export default function Teacher({
   /** Skylab is on screen (v9.21.0): Nova docks beside it, asking about the
    *  note or notebook open there, ahead of the paper's view behind it. */
   skylab?: boolean
+  /** The shell's explorations, for the docked header's breadcrumb
+   *  (`Exploration ▾ › Chat ▾`, v9.24.0). */
+  explorations?: DockExplorations
 }) {
   const chat = useAppSelector((state) => selectConversation(state).chat)
   // The graph on screen, so a turn answered over a different one can say which.
@@ -1886,7 +1891,7 @@ export default function Teacher({
             </div>
           </div>
         )}
-        {!landing && <DockChatPicker chatId={activeKey} />}
+        {!landing && <DockChatPicker chatId={activeKey} explorations={explorations} />}
       </div>
 
       {/* One scroller, holding the conversation and nothing else.

@@ -8,6 +8,9 @@ ui/
   AuthorList.tsx       — author lists over 160 characters collapse to an ellipsis
                          with a keyboard-accessible expand/collapse control
                          (detail panel, card home, Knowledge Graph panel)
+  PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips, and `pdfUrl`, the
+                         rule for which PDF (arXiv's, else `oa_pdf`): the
+                         detail panel and the card home (v9.24.0)
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)

@@ -1315,6 +1315,13 @@ export default function Reader({
             Open the PDF on arXiv
           </a>
         )}
+        {/* Nothing to read here, but the paper's own page has its abstract
+            (v9.24.0, Patrick): a DOI, a Semantic Scholar or OpenAlex page. */}
+        {doc.reason === 'not_arxiv' && paper?.url && (
+          <a className="reader-retry" href={paper.url} target="_blank" rel="noreferrer noopener">
+            Open the abstract ↗
+          </a>
+        )}
       </div>
     )
   } else {

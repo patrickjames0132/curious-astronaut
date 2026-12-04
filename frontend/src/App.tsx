@@ -807,6 +807,16 @@ export default function App() {
               onFloatChange={setFloating}
               quote={quote?.threadId === activeThread?.id ? quote : null}
               onQuoteClear={() => setQuote(null)}
+              explorations={{
+                sessions,
+                activeId: openSessionId,
+                // As the rail's rows and its ＋ do (SideBar below).
+                onOpen: (id) => void openExploration(id),
+                onNew: () => {
+                  setSkylab(null)
+                  goHome()
+                },
+              }}
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}

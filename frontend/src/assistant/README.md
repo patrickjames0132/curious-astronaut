@@ -37,7 +37,15 @@ assistant/
                         that expands right into a compact confirmation; a
                         second click deletes it (v9.0.0), and on the last
                         chat leaves a new empty one, so the last chat shows
-                        it only once talked in (v9.3.0, `chatDeletable`)
+                        it only once talked in (v9.3.0, `chatDeletable`).
+                        Since v9.24.0 a breadcrumb, `Exploration ▾ › Chat ▾`:
+                        the 🗑 sits after the chat and deletes only it
+  DockExplorationPicker.tsx — the breadcrumb's first half (v9.24.0): the
+                        exploration this chat belongs to, and a menu of the
+                        rail's own list (`shell/useExplorations`, handed down
+                        through App → Teacher) to open another or start one.
+                        It does what the rail's rows and ＋ do, so the two
+                        can't disagree; rename and delete stay in the rail
   AssistantLauncher.tsx — the astronaut, top-right until dragged of the view's canvas: opens it
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:

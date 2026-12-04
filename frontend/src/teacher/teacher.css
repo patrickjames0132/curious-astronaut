@@ -591,6 +591,22 @@
 .teacher-chat-row .teacher-chat-btn {
   min-width: 0;
 }
+/* The breadcrumb's two halves (v9.24.0): each shrinks, ellipsizing its own
+   name, and the exploration never takes more than its share, so the chat
+   (the thing Nova talks in) stays readable beside a long exploration title. */
+.teacher-exploration,
+.teacher-chat-pick {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.teacher-exploration {
+  max-width: 55%;
+}
+.teacher-chat-sep {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
 .teacher-chat-delete {
   flex-shrink: 0;
   display: grid;

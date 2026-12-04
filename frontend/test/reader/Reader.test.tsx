@@ -861,6 +861,14 @@ it('names a paper that is not on arXiv', async () => {
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Not on arXiv' })).toBeTruthy())
 })
 
+it('links the abstract of a paper with nothing to read (v9.24.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
+  const paper = { ...THREAD.paper!, arxiv_id: null, url: 'https://doi.org/10.1038/nature14236' }
+  mount(<Reader thread={{ ...THREAD, paper }} />)
+  const link = await screen.findByRole('link', { name: 'Open the abstract ↗' })
+  expect(link.getAttribute('href')).toBe('https://doi.org/10.1038/nature14236')
+})
+
 it('enlarges a figure panel with its caption', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
   mount(<Reader thread={THREAD} />)

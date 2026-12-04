@@ -99,21 +99,32 @@ const CHAT_WITH_NOVA: TourStep = {
  */
 const NOVA_PANEL_STOPS: TourStep[] = [
   {
+    target: '[data-tour="dock-exploration"]',
+    stage: 'assistant',
+    presentIf: NOVA_PRESENT,
+    title: 'Which exploration you’re in',
+    body:
+      'Under the title, the first name is the exploration you’re in. Click it to ' +
+      'switch to another one, or ＋ New exploration to start fresh, without opening ' +
+      'the sidebar. Rename or delete explorations from the sidebar’s ⋮ menu.',
+  },
+  {
     target: '[data-tour="dock-chat"]',
     stage: 'assistant',
     presentIf: NOVA_PRESENT,
     title: 'Which chat Nova talks in',
     body:
-      'Under the title, “In …” names the chat Nova is talking in. It’s the same chat ' +
-      'beside every view, so the conversation follows you. Click it to switch to ' +
-      'another chat, or ＋ New chat to start fresh.',
+      'After the ›, the chat Nova is talking in. It’s the same chat beside every ' +
+      'view, so the conversation follows you. Click it to switch to another chat, ' +
+      'or ＋ New chat to start fresh.',
   },
   {
     target: '[data-tour="dock-chat-delete"]',
     stage: 'assistant',
     title: 'Delete a chat',
     body:
-      'The 🗑 beside it deletes this chat and all its messages. Click once and it asks ' +
+      'The 🗑 after the chat’s name deletes that chat and all its messages (never the ' +
+      'exploration). Click once and it asks ' +
       '“Delete this chat?”; click again to confirm. There’s no undo. Delete your last ' +
       'chat and Nova starts a new one.',
   },
