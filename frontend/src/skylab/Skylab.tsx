@@ -30,6 +30,9 @@ import {
   type SkylabTree,
 } from '../api'
 import { useOpening } from './readerTrip'
+import { moveProposals } from './proposals'
+import { useAppDispatch } from '../store'
+import { skylabPathMoved } from '../store/explorations'
 import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
@@ -91,6 +94,7 @@ function previewRemembered(): boolean {
  * @returns The view.
  */
 export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
+  const dispatch = useAppDispatch()
   const opening = useOpening()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
@@ -238,6 +242,20 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     })
 
   /**
+   * What follows a file or folder that moved (v9.21.0): the questions asked
+   * beside it in the chats held here (the server rewrote the saved ones) and
+   * its waiting proposals.
+   *
+   * @param from Where it was.
+   * @param to Where it is now.
+   */
+  const followed = (from: string, to: string) => {
+    if (from === to) return
+    dispatch(skylabPathMoved({ from, to }))
+    moveProposals(from, to)
+  }
+
+  /**
    * Rename a row; whatever was under it (the open note included) follows.
    *
    * @param entry The row.
@@ -248,6 +266,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     act(async () => {
       if (isWithin(openNote, entry.path)) await editor.current?.flush()
       const { path } = await renameSkylabEntry(entry.path, name)
+      followed(entry.path, path)
       setSelected((prev) => (prev ? movedPath(prev, entry.path, path) : prev))
       setOpenNote((prev) => (prev ? movedPath(prev, entry.path, path) : prev))
       setExpanded((prev) => new Set([...prev].map((item) => movedPath(item, entry.path, path))))
@@ -265,6 +284,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     act(async () => {
       if (isWithin(openNote, from)) await editor.current?.flush()
       const { path } = await moveSkylabEntry(from, folder)
+      followed(from, path)
       setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
       setOpenNote((prev) => (prev ? movedPath(prev, from, path) : prev))
       setExpanded(

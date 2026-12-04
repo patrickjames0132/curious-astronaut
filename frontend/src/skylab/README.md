@@ -207,6 +207,61 @@ append ` or ` ```markdown note `), read by `notebook/novaEdits`.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 
+## Rare cases worth remembering (v9.21.0)
+
+Collected at Patrick's request, so the edges of how a file knows its paper,
+and how chats follow a file, aren't rediscovered the hard way.
+
+**How a file knows its paper.** `paper_of` asks, in order:
+1. **The notebook itself.** A notebook made in a paper's folder records the
+   paper in its own metadata (`metadata.curious_astronaut.paper`), and keeps
+   it wherever it's moved. So does an older notebook the first time Skylab
+   moves it out of a paper's folder: it takes the paper of the folder it's
+   leaving.
+2. **The nearest paper folder above it** (its hidden `.skylab.json`). Notes
+   are plain Markdown with nowhere to carry a paper, so a note always goes by
+   its folder.
+
+What follows from that:
+- **A note moved into another paper's folder** belongs to that paper now:
+  Nova reads that paper, and "Section 4.1" in it opens that paper's 4.1.
+  Nova's own links to the original paper's arXiv page don't match the
+  folder's paper, so they open in a new tab.
+- **A note (or a loose notebook) moved to Skylab's top level or an
+  exploration's folder** has no paper: places are words again, and Nova
+  answers about it without a paper.
+- **A notebook copied in Finder** keeps the paper it carries, wherever the
+  copy lands, even into another paper's folder.
+- **A notebook moved in Finder** out of its paper's folder, if it was made
+  before notebooks carried their paper, goes by its new folder: only a move
+  made in Skylab gives it its paper first.
+
+**When a place link fetches a paper into a new thread.** Normally it opens
+the paper's own thread, in the exploration whose folder the file is in,
+switching to it. It fetches the paper again only when there is no such
+thread to open:
+1. **That exploration was deleted.** Skylab never deletes your files, so its
+   folders stay; the link opens the paper in the exploration you're in.
+2. **The paper's thread was deleted** from its exploration while its Skylab
+   folder stayed.
+3. **An older paper folder was moved out of its exploration's folder.** Paper
+   folders made before v9.21.0 don't name their exploration; it's read from
+   the exploration folder they sit in, and outside one it's unknown, so the
+   link looks in the exploration you're in.
+The fetch can take a while; Skylab's header, its rail item and its card all
+show "Opening … in the Reader…" meanwhile.
+
+**Chats that follow a file.** A question asked beside a file is tagged with
+its path. Renaming or moving the file, or a folder above it, **in Skylab**
+rewrites those tags in every saved exploration (and in the chats loaded
+here), and its waiting proposals follow it. Not covered:
+- **Moves and renames made in Finder**: the tags keep the old path, so those
+  answers lose their Accept/Reject and links beside the file, and their tags
+  open nothing.
+- **A deleted file**: its tags open nothing.
+- **Proposals** live in memory only: a reload forgets the waiting ones (the
+  answer's buttons can propose them again).
+
 ## The tree
 
 Folders come first, then files, case-insensitively, as the backend sends

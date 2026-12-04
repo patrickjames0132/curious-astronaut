@@ -346,3 +346,45 @@ def test_paper_of_names_the_exploration_of_a_marker_from_before_markers_did(tmp_
     marker = workspace.resolve(folder) / ".skylab.json"
     marker.write_text(json.dumps({"kind": "paper", "id": "p1"}))
     assert workspace.paper_of(f"{folder}/n.md")["exploration"] == "exp-1"
+
+
+def test_a_notebook_made_beside_a_paper_carries_it_wherever_it_moves():
+    """v9.21.0: moved out of its paper's folder, a notebook still knows its
+    paper: to the top, or into another paper's folder, where the folder would
+    name the other one."""
+    import json
+
+    atari = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    sac = workspace.locate("exp-2", "Control", "p2", "Soft Actor-Critic", paper_ref="1801.01290")
+    made = workspace.create_notebook(atari, "dqn")
+    carried = json.loads(made.content)["metadata"]["curious_astronaut"]["paper"]
+    assert carried == {"id": "p1", "ref": "1312.5602", "title": "Playing Atari", "exploration": "exp-1"}
+
+    top = workspace.move(made.path, "")
+    assert workspace.paper_of(top)["id"] == "p1"
+    into_sac = workspace.move(top, sac)
+    assert workspace.paper_of(into_sac)["id"] == "p1"
+    # A note has nowhere to carry it: its folder says.
+    workspace.write_note(f"{sac}/n.md", "x", None)
+    assert workspace.paper_of(f"{sac}/n.md")["id"] == "p2"
+    # A loose notebook carries nothing, and its folder decides.
+    loose = workspace.create_notebook("", "scratch")
+    assert "curious_astronaut" not in json.loads(loose.content)["metadata"]
+
+
+def test_moving_takes_the_paper_into_older_notebooks_first():
+    """A notebook made before notebooks carried their paper takes it from its
+    folder as it leaves, alone or inside a moved folder; its cells survive."""
+    import json
+
+    atari = workspace.locate("exp-1", "RL", "p1", "Playing Atari")
+    old = {"cells": [{"cell_type": "code", "source": "x = 1", "metadata": {}, "outputs": [], "execution_count": None}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+    workspace.write_note(f"{atari}/old.ipynb", json.dumps(old), None)
+    workspace.create_folder(atari, "drafts")
+    workspace.write_note(f"{atari}/drafts/deep.ipynb", json.dumps(old), None)
+
+    moved = workspace.move(f"{atari}/old.ipynb", "")
+    assert workspace.paper_of(moved)["id"] == "p1"
+    assert json.loads(workspace.read_note(moved).content)["cells"][0]["source"] == "x = 1"
+    folder = workspace.move(f"{atari}/drafts", "")
+    assert workspace.paper_of(f"{folder}/deep.ipynb")["id"] == "p1"

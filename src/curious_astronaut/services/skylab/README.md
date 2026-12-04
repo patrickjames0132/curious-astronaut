@@ -134,7 +134,13 @@ them into an older one the next time it's opened. Owning a folder still
 compares only `kind`, `id` and `exploration`. `paper_of` also names the exploration
 whose folder the paper's sits in (from the marker, or the exploration folder
 above it for markers older than that), so a place link clicked from another
-exploration opens that exploration's paper thread (v9.21.0).
+exploration opens that exploration's paper thread (v9.21.0). A notebook's own metadata comes first, though:
+one made in a paper's folder records the paper there
+(`metadata.curious_astronaut.paper`, `NOTEBOOK_KEY`), and `move` writes it
+into any notebook leaving a paper's folder without one, so a notebook keeps
+its paper wherever it goes. The rename and move routes also rewrite the
+chats asked beside the file (`storage/sessions.move_skylab_paths`). The rare
+cases this leaves are listed in `frontend/src/skylab/README.md`.
 
 ## Notebooks (v9.19.0)
 

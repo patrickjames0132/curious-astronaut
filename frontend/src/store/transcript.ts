@@ -61,6 +61,8 @@ import {
   threadActivated,
   type ExplorationsState,
   type ThreadRecord,
+  retagSkylab,
+  skylabPathMoved,
 } from './explorations'
 import { restoreSession, workspaceCleared } from './workspace'
 
@@ -793,6 +795,11 @@ const transcriptSlice = createSlice({
       // it's first opened: one started in the dock beside a paper (its ＋, or
       // the last chat's delete) is never opened, and a question asked in it
       // would otherwise land nowhere.
+      // A Skylab file moved (v9.21.0): the open chats' questions follow it.
+      .addCase(skylabPathMoved, (state, action) => {
+        for (const conversation of Object.values(state.byKey))
+          retagSkylab(conversation.chat, action.payload.from, action.payload.to)
+      })
       .addCase(generalChatAdded, (state, action) => {
         state.byKey[action.payload] ??= emptyConversation()
       })

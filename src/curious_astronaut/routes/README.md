@@ -528,8 +528,8 @@ short-circuit is service-level behavior, tested in
 | `PUT /api/skylab/note` | save a note, `{path, content, version?}`; **409 `{conflict: true, version}`** when it changed on disk since that version. `version` is the file's nanosecond modification time **as a string**: as a JSON number the browser rounded it (19 digits, past 2^53) and every save was a false conflict |
 | `POST /api/skylab/notes` | start an empty note in a folder (`Untitled`, numbered if taken) |
 | `POST /api/skylab/folders` | make a folder (`New folder`, numbered if taken) |
-| `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken |
-| `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop) |
+| `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken. Saved chats asked beside it follow it (v9.21.0) |
+| `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop). Notebooks leaving a paper's folder take its paper with them, and saved chats follow (v9.21.0) |
 | `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
 | `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
 | `GET /api/skylab/paper?path=` | the paper a file's folder belongs to, `{paper: {id, ref, title}}`, `null` outside a paper's folder (v9.21.0: what a section Nova names links to) |

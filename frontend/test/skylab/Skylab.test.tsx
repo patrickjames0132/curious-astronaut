@@ -5,6 +5,13 @@
  *   (to the Trash, at once), and closing. The note editor is stubbed; it has its own tests.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { configureStore } from '@reduxjs/toolkit'
+import type { ReactElement } from 'react'
+import { Provider } from 'react-redux'
+import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
+import { clearProposals, pendingIn, propose } from '../../src/skylab/proposals'
+import transcript from '../../src/store/transcript'
+import workspace from '../../src/store/workspace'
 import { setOpening } from '../../src/skylab/readerTrip'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -39,6 +46,21 @@ const TREE: SkylabTree = {
   ],
 }
 
+/**
+ * Wrap in a store: Skylab moves the chats asked beside a file it moves (v9.21.0).
+ *
+ * @param ui Skylab.
+ * @returns It, inside a store.
+ */
+function inStore(ui: ReactElement) {
+  testStore = configureStore({ reducer: { workspace, transcript, explorations } })
+  return <Provider store={testStore}>{ui}</Provider>
+}
+
+let testStore: ReturnType<typeof makeTestStore>
+/** The store shape, for its type. */
+const makeTestStore = () => configureStore({ reducer: { workspace, transcript, explorations } })
+
 beforeEach(() => {
   vi.spyOn(api, 'fetchSkylabTree').mockResolvedValue(TREE)
 })
@@ -49,7 +71,7 @@ afterEach(() => {
 })
 
 it('opens at a paper’s folder, unfolded down to it, and shows where the files are', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   expect(await screen.findByText('~/Documents/Skylab')).toBeTruthy()
   // The note inside the paper's folder is visible because its folders unfolded.
   expect(screen.getByRole('button', { name: /^notes$/ })).toBeTruthy()
@@ -57,7 +79,7 @@ it('opens at a paper’s folder, unfolded down to it, and shows where the files 
 })
 
 it('opens a note, and lists other files without opening them', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
   expect(screen.getByTestId('editor').textContent).toBe('Deep RL/Playing Atari/notes.md')
   expect((screen.getByRole('button', { name: 'scratch.png' }) as HTMLButtonElement).disabled).toBe(
@@ -66,7 +88,7 @@ it('opens a note, and lists other files without opening them', async () => {
 })
 
 it('closes the open note when it is clicked again, back to its folder’s page', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   const note = await screen.findByRole('button', { name: /^notes$/ })
   fireEvent.click(note)
   expect(screen.getByTestId('editor')).toBeTruthy()
@@ -77,7 +99,7 @@ it('closes the open note when it is clicked again, back to its folder’s page',
 })
 
 it('offers Preview only while a note is open', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   const note = await screen.findByRole('button', { name: /^notes$/ })
   const preview = () =>
     [...document.querySelectorAll<HTMLButtonElement>('.skylab-head-actions button')].find(
@@ -89,7 +111,7 @@ it('offers Preview only while a note is open', async () => {
 })
 
 it('says in its header when a place link is opening its paper', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   act(() => setOpening('Playing Atari'))
   expect(screen.getByRole('status', { name: '' }).textContent).toContain(
@@ -100,7 +122,7 @@ it('says in its header when a place link is opening its paper', async () => {
 })
 
 it('closes the open note when a folder is clicked', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
   fireEvent.click(screen.getByRole('button', { name: /^Deep RL$/ }))
   expect(screen.queryByTestId('editor')).toBeNull()
@@ -108,7 +130,7 @@ it('closes the open note when a folder is clicked', async () => {
 })
 
 it('says just “+ New Note”, with the folder in its tooltip', async () => {
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   const start = await screen.findByRole('button', { name: '+ New Note' })
   expect(start.title).toBe('New note in Playing Atari')
 })
@@ -119,7 +141,7 @@ it('starts a note in the selected folder and names it first', async () => {
     content: '',
     version: '1796266771493388715',
   })
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   fireEvent.click(screen.getByRole('button', { name: '+ Note' }))
   await waitFor(() => expect(create).toHaveBeenCalledWith('Deep RL/Playing Atari'))
@@ -128,7 +150,7 @@ it('starts a note in the selected folder and names it first', async () => {
 
 it('deletes from the row’s menu at once, to the Trash, as the rail does', async () => {
   const trash = vi.spyOn(api, 'trashSkylabEntry').mockResolvedValue({ trashed: true })
-  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: 'Options for scratch.png' }))
   const remove = screen.getByRole('menuitem', { name: /Delete/ })
   expect(remove.title).toMatch(/system Trash/)
@@ -149,7 +171,7 @@ function rowOf(name: RegExp) {
 
 it('drags a note into another folder, the open note following it', async () => {
   const move = vi.spyOn(api, 'moveSkylabEntry').mockResolvedValue({ path: 'Deep RL/notes.md' })
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
   const note = rowOf(/^notes$/)
   const folder = rowOf(/^Deep RL$/)
@@ -166,9 +188,37 @@ it('drags a note into another folder, the open note following it', async () => {
   await waitFor(() => expect(screen.getByTestId('editor').textContent).toBe('Deep RL/notes.md'))
 })
 
+it('takes the chats asked beside a moved note, and its waiting changes, with it', async () => {
+  vi.spyOn(api, 'moveSkylabEntry').mockResolvedValue({ path: 'Deep RL/notes.md' })
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
+  const record = newExploration('saved')
+  record.threads[0].data.chat = [
+    {
+      role: 'user',
+      text: '?',
+      tag: { threadId: '', title: 'notes', tool: 'skylab', path: 'Deep RL/Playing Atari/notes.md' },
+    },
+  ]
+  act(() => {
+    testStore.dispatch(explorationOpened(record))
+  })
+  propose('Deep RL/Playing Atari/notes.md', '## More', { kind: 'note', mode: 'append' })
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  fireEvent.dragStart(rowOf(/^notes$/))
+  fireEvent.dragOver(rowOf(/^Deep RL$/))
+  fireEvent.drop(rowOf(/^Deep RL$/))
+
+  await waitFor(() => expect(pendingIn('Deep RL/notes.md')).toHaveLength(1))
+  const state = testStore.getState()
+  const thread = state.explorations.byId[record.id].threads[0]
+  expect(thread.data.chat[0].tag?.path).toBe('Deep RL/notes.md')
+  expect(state.transcript.byKey[thread.id].chat[0].tag?.path).toBe('Deep RL/notes.md')
+  clearProposals()
+})
+
 it('never offers a folder to itself, or a row to the folder it is already in', async () => {
   const move = vi.spyOn(api, 'moveSkylabEntry')
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   await screen.findByRole('button', { name: /^notes$/ })
   const outer = rowOf(/^Deep RL$/)
   const inner = rowOf(/^Playing Atari$/)
@@ -188,7 +238,7 @@ it('never offers a folder to itself, or a row to the folder it is already in', a
 
 it('drops on empty space to move something to the top', async () => {
   const move = vi.spyOn(api, 'moveSkylabEntry').mockResolvedValue({ path: 'Playing Atari' })
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   await screen.findByRole('button', { name: /^notes$/ })
   const tree = document.querySelector('.skylab-tree') as HTMLElement
   fireEvent.dragStart(rowOf(/^Playing Atari$/))
@@ -199,7 +249,7 @@ it('drops on empty space to move something to the top', async () => {
 })
 
 it('springs a closed folder open when a drag holds over it', async () => {
-  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   const folder = await screen.findByRole('button', { name: /^Deep RL$/ })
   expect(folder.getAttribute('aria-expanded')).toBe('false')
   vi.useFakeTimers()
@@ -219,7 +269,7 @@ it('springs a closed folder open when a drag holds over it', async () => {
 
 it('renames a folder and keeps the open note inside it', async () => {
   vi.spyOn(api, 'renameSkylabEntry').mockResolvedValue({ path: 'Reinforcement' })
-  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Options for Deep RL' }))
   fireEvent.click(screen.getByRole('menuitem', { name: /Rename/ }))
@@ -235,7 +285,7 @@ it('shows a refusal in the header', async () => {
   vi.spyOn(api, 'createSkylabFolder').mockRejectedValue(
     new Error('That folder isn’t there any more.'),
   )
-  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   fireEvent.click(screen.getByRole('button', { name: '+ Folder' }))
   expect((await screen.findByRole('alert')).textContent).toMatch(/isn’t there/)
@@ -243,14 +293,14 @@ it('shows a refusal in the header', async () => {
 
 it('closes', async () => {
   const onClose = vi.fn()
-  render(<Skylab at="" atSeq={1} onClose={onClose} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={onClose} />))
   fireEvent.click(await screen.findByRole('button', { name: 'Close Skylab' }))
   expect(onClose).toHaveBeenCalled()
 })
 
 it('folds the file tree with « and opens it again with », remembering it', async () => {
   localStorage.removeItem('ca.skylabTreeOpen')
-  const view = render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  const view = render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   const panel = () => screen.getByRole('navigation', { name: 'Skylab files' })
   expect(panel().className).not.toContain('folded')
@@ -264,7 +314,7 @@ it('folds the file tree with « and opens it again with », remembering it', asy
 
   // Remembered across a reopen of Skylab.
   view.unmount()
-  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   expect(panel().className).toContain('folded')
   fireEvent.click(screen.getByRole('button', { name: 'Show the files' }))
@@ -273,7 +323,7 @@ it('folds the file tree with « and opens it again with », remembering it', asy
 })
 
 it('keeps the new-item buttons named whether or not their words show', async () => {
-  render(<Skylab at="" atSeq={1} onClose={() => {}} />)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   for (const name of ['+ Note', '+ Notebook', '+ Folder'])
     expect(screen.getByRole('button', { name }).title).toMatch(/^New /)

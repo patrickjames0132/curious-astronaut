@@ -144,3 +144,19 @@ def test_paper_names_the_paper_a_files_folder_belongs_to(client):
     }
     assert client.get("/api/skylab/paper", query_string={"path": "loose.md"}).get_json() == {"paper": None}
     assert client.get("/api/skylab/paper").status_code == 400
+
+
+def test_rename_and_move_carry_the_chats_asked_beside_a_file(client):
+    """v9.21.0: the routes follow the file in the saved chats."""
+    from curious_astronaut.services.skylab import workspace
+    from curious_astronaut.storage import sessions
+
+    workspace.create_folder("", "RL")
+    workspace.write_note("RL/n.md", "x", None)
+    saved = sessions.save_session(
+        {"name": "E", "chat": [{"role": "user", "text": "?", "tag": {"tool": "skylab", "path": "RL/n.md"}}]}
+    )
+    renamed = client.post("/api/skylab/rename", json={"path": "RL/n.md", "name": "notes"}).get_json()["path"]
+    assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == renamed == "RL/notes.md"
+    moved = client.post("/api/skylab/move", json={"path": renamed, "to": ""}).get_json()["path"]
+    assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == moved == "notes.md"

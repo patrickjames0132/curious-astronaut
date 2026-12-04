@@ -297,3 +297,23 @@ def test_skylab_chats_finds_the_explorations_that_asked_about_a_file():
     assert sessions.skylab_chats(file) == [{"id": asked["id"], "name": "Deep RL", "questions": 2}]
     assert sessions.skylab_chats("RL/notes.md")[0]["id"] == other["id"]
     assert sessions.skylab_chats("nowhere.md") == []
+
+
+def test_move_skylab_paths_follows_a_moved_file_or_folder_in_every_chat():
+    """v9.21.0: after a rename or a move, chats asked beside a file still name it."""
+    note, deep, other = "RL/Atari/dqn.ipynb", "RL/Atari/drafts/try.md", "RL/notes.md"
+    one = sessions.save_session(_payload(threads=[{"chat": [_asked(note), _asked(deep)]}]))
+    two = sessions.save_session(_payload(threads=[{"chat": [_asked(other)]}]))
+    _touch(one["id"], 5.0)
+
+    assert sessions.move_skylab_paths("RL/Atari", "Atari") == 1
+    data = sessions.get_session(one["id"])["data"]
+    assert [turn["tag"]["path"] for turn in data["threads"][0]["chat"]] == [
+        "Atari/dqn.ipynb",
+        "Atari/drafts/try.md",
+    ]
+    # Not a working session on it: it keeps its place in the list.
+    assert sessions.get_session(one["id"])["updated_at"] == 5.0
+    assert sessions.get_session(two["id"])["data"]["threads"][0]["chat"][0]["tag"]["path"] == other
+    # A path that only starts the same isn't under it.
+    assert sessions.move_skylab_paths("RL/note", "x") == 0

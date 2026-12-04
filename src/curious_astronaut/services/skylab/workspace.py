@@ -72,6 +72,14 @@ EMPTY_NOTEBOOK = {
     "nbformat_minor": 5,
 }
 
+#: Where a notebook keeps the paper it was made beside, in its own metadata
+#: (v9.21.0): ``metadata.curious_astronaut.paper`` = ``{id, ref, title,
+#: exploration?}``. A notebook moved out of its paper's folder still knows
+#: its paper, so Nova still reads it and its links still open it, where a
+#: folder would name another paper or none. Notes are plain Markdown with
+#: nowhere to keep it: they go by their folder.
+NOTEBOOK_KEY = "curious_astronaut"
+
 #: Largest note the editor will open, in bytes. Notes are prose; a file this
 #: big is something else that happens to end in .md.
 MAX_NOTE_BYTES = 2_000_000
@@ -439,7 +447,12 @@ def create_notebook(folder: str, name: str | None = None) -> Note:
     parent = _folder_or_root(folder)
     stem = clean_name(name.removesuffix(NOTEBOOK_SUFFIX), "Untitled") if name else "Untitled"
     path = _free_name(parent, stem, NOTEBOOK_SUFFIX)
-    content = json.dumps(EMPTY_NOTEBOOK, indent=1) + "\n"
+    notebook = json.loads(json.dumps(EMPTY_NOTEBOOK))
+    # Made beside a paper: it carries the paper from the start.
+    paper = _paper_above(parent)
+    if paper:
+        notebook["metadata"][NOTEBOOK_KEY] = {"paper": paper}
+    content = json.dumps(notebook, indent=1, ensure_ascii=False) + "\n"
     path.write_text(content, encoding="utf-8")
     return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
 
@@ -524,6 +537,8 @@ def move(relative: str, folder: str) -> str:
     target = destination / path.name
     if target.exists():
         raise AlreadyExists(f"Something called “{path.name}” is already there.")
+    # Notebooks leaving their paper's folder take the paper with them.
+    _carry_papers_under(path)
     path.rename(target)
     return relative_to_root(target)
 
@@ -648,11 +663,12 @@ def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
 
 
 def paper_of(relative: str) -> dict[str, str] | None:
-    """The paper whose folder a file sits in, if any: for Nova's grounding.
+    """The paper a file belongs to, if any: for Nova's grounding and links.
 
-    Walks up from the file to the nearest folder marked as a paper's
-    (v9.21.0). A paper's folder may have been dragged anywhere, so it's the
-    marker that counts, not the path's shape.
+    A notebook's own metadata first (``NOTEBOOK_KEY``: the paper it was made
+    beside, which it carries when moved), then the nearest folder at or
+    above it marked as a paper's (v9.21.0). A paper's folder may have been
+    dragged anywhere, so it's the marker that counts, not the path's shape.
 
     Args:
         relative: The file's workspace-relative path.
@@ -665,9 +681,22 @@ def paper_of(relative: str) -> dict[str, str] | None:
         None when no folder above it belongs to a paper.
     """
     try:
-        folder = resolve(relative).parent
+        path = resolve(relative)
     except SkylabError:
         return None
+    carried = _carried_paper(path)
+    return carried or _paper_above(path.parent)
+
+
+def _paper_above(folder: Path) -> dict[str, str] | None:
+    """The paper of the nearest folder at or above this one marked a paper's.
+
+    Args:
+        folder: Where to start looking, upwards.
+
+    Returns:
+        ``{id, ref, title, exploration?}``, or None.
+    """
     base = root()
     while folder.is_relative_to(base) and folder != base:
         marker = _marker(folder)
@@ -681,6 +710,89 @@ def paper_of(relative: str) -> dict[str, str] | None:
             return {**found, "exploration": owner} if owner else found
         folder = folder.parent
     return None
+
+
+def _carried_paper(path: Path) -> dict[str, str] | None:
+    """The paper a notebook carries in its own metadata, if it carries one.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The paper, or None: not a notebook, unreadable, or carrying none.
+    """
+    if path.suffix.lower() != NOTEBOOK_SUFFIX or not path.is_file():
+        return None
+    try:
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    metadata = notebook.get("metadata") if isinstance(notebook, dict) else None
+    ours = metadata.get(NOTEBOOK_KEY) if isinstance(metadata, dict) else None
+    paper = ours.get("paper") if isinstance(ours, dict) else None
+    if not isinstance(paper, dict) or not isinstance(paper.get("id"), str):
+        return None
+    return {key: str(value) for key, value in paper.items() if isinstance(value, str) and value}
+
+
+def _carry_paper(path: Path, paper: dict[str, str]) -> None:
+    """Write a paper into a notebook's metadata, unless it carries one.
+
+    Written in place like a save (a temporary file, then a rename), keeping
+    the file's own indentation of one space, as Jupyter writes it.
+
+    Args:
+        path: The notebook.
+        paper: The paper to carry.
+    """
+    if _carried_paper(path) is not None:
+        return
+    try:
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(notebook, dict):
+        return
+    metadata = notebook.setdefault("metadata", {})
+    if not isinstance(metadata, dict):
+        return
+    ours = metadata.setdefault(NOTEBOOK_KEY, {})
+    if not isinstance(ours, dict):
+        return
+    ours["paper"] = paper
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".skylab-", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(notebook, indent=1, ensure_ascii=False) + "\n")
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
+def _carry_papers_under(path: Path) -> None:
+    """Before a move: every notebook at or under this path takes the paper
+    its folder gives it now, if it carries none, so it keeps it wherever it
+    lands.
+
+    Args:
+        path: The file or folder about to move.
+    """
+    notebooks = (
+        [path]
+        if path.is_file()
+        else [
+            each
+            for each in path.rglob(f"*{NOTEBOOK_SUFFIX}")
+            if not any(part.startswith(".") for part in each.relative_to(path).parts)
+        ]
+    )
+    for notebook in notebooks:
+        if notebook.suffix.lower() != NOTEBOOK_SUFFIX:
+            continue
+        paper = _paper_above(notebook.parent)
+        if paper:
+            _carry_paper(notebook, paper)
 
 
 def _exploration_above(folder: Path, base: Path) -> str | None:

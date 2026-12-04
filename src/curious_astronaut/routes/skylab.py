@@ -206,7 +206,9 @@ def api_skylab_rename() -> ResponseReturnValue:
     if not path or not name or not name.strip():
         return jsonify({"error": "path and name are required"}), 400
     try:
-        return jsonify({"path": workspace.rename(path, name)})
+        moved = workspace.rename(path, name)
+        sessions.move_skylab_paths(path, moved)
+        return jsonify({"path": moved})
     except SkylabError as error:
         return _refusal(error)
 
@@ -228,7 +230,10 @@ def api_skylab_move() -> ResponseReturnValue:
     if not path or destination is None:
         return jsonify({"error": "path and to are required"}), 400
     try:
-        return jsonify({"path": workspace.move(path, destination)})
+        moved = workspace.move(path, destination)
+        # Chats asked beside it, or anything under it, follow it (v9.21.0).
+        sessions.move_skylab_paths(path, moved)
+        return jsonify({"path": moved})
     except SkylabError as error:
         return _refusal(error)
 

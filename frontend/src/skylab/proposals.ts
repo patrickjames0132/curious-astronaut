@@ -231,6 +231,30 @@ export function useProposals(): number {
   )
 }
 
+/**
+ * A file or folder moved: its proposals, and those of anything under it,
+ * follow it (v9.21.0).
+ *
+ * @param from Where it was.
+ * @param to Where it is now.
+ */
+export function moveProposals(from: string, to: string): void {
+  let moved = false
+  for (const proposal of proposals.values()) {
+    const path =
+      proposal.path === from
+        ? to
+        : proposal.path.startsWith(`${from}/`)
+          ? `${to}${proposal.path.slice(from.length)}`
+          : null
+    if (path) {
+      proposal.path = path
+      moved = true
+    }
+  }
+  if (moved) changed()
+}
+
 /** Forget every proposal (the tests' clean slate). */
 export function clearProposals(): void {
   proposals.clear()

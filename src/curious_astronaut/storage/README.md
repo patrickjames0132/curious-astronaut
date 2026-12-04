@@ -97,6 +97,10 @@ list backed by it would work all afternoon and then quietly empty overnight.
   JSON spelling) and only those blobs parsed and walked for user turns with
   that tag. Cheap at a person's few dozen explorations; an index would only
   pay at thousands.
+- **`move_skylab_paths` follows a moved Skylab file** (v9.21.0): the
+  rename and move routes call it, and every saved blob's Skylab tags at or
+  under the old path take the new one. It leaves `updated_at` alone, like
+  `rename_session`: following a file isn't working on the exploration.
 - **An overwrite moves `updated_at` only when the conversation changed**
   (v9.8.0). The autosave re-POSTs on every settled change, and most are the
   view moving: the open thread, the Reader's page, the tool beside a paper.

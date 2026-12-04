@@ -434,3 +434,89 @@ def skylab_chats(path: str) -> list[dict]:
         if questions:
             found.append({"id": row["id"], "name": row["name"], "questions": questions})
     return found
+
+
+def _moved(path: str, old: str, new: str) -> str | None:
+    """A path after a file or folder moved, or None when the move missed it.
+
+    Args:
+        path: A file's path.
+        old: Where the moved file or folder was.
+        new: Where it is now.
+
+    Returns:
+        The path now, or None when it wasn't at or under ``old``.
+    """
+    if path == old:
+        return new
+    if path.startswith(old + "/"):
+        return new + path[len(old) :]
+    return None
+
+
+def _retag(node: object, old: str, new: str) -> bool:
+    """Point a blob's Skylab tags at a moved file's new path, in place.
+
+    Args:
+        node: Any part of a session blob.
+        old: Where the moved file or folder was.
+        new: Where it is now.
+
+    Returns:
+        Whether any tag changed.
+    """
+    changed = False
+    if isinstance(node, list):
+        for each in node:
+            changed = _retag(each, old, new) or changed
+    elif isinstance(node, dict):
+        tag = node.get("tag")
+        if isinstance(tag, dict) and tag.get("tool") == "skylab" and isinstance(tag.get("path"), str):
+            moved = _moved(tag["path"], old, new)
+            if moved is not None:
+                tag["path"] = moved
+                changed = True
+        for value in node.values():
+            changed = _retag(value, old, new) or changed
+    return changed
+
+
+def move_skylab_paths(old: str, new: str) -> int:
+    """Follow a Skylab file or folder that moved, in every saved chat.
+
+    A question asked beside a file is tagged with its path (v9.21.0); after
+    a rename or a move those tags named a file that wasn't there, so its
+    answers lost their Accept and links beside it and their tags opened
+    nothing (Patrick). Rows are narrowed in SQL by the old path's JSON
+    spelling; ``updated_at`` is left alone, since following a file isn't
+    working on the exploration.
+
+    Args:
+        old: Where the file or folder was, workspace-relative.
+        new: Where it is now.
+
+    Returns:
+        How many explorations changed.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    if not old or old == new:
+        return 0
+    spelled = json.dumps(old)[1:-1]
+    changed = 0
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, data FROM saved_sessions WHERE instr(data, ?) > 0", (spelled,)
+        ).fetchall()
+        for row in rows:
+            try:
+                data = json.loads(row["data"])
+            except (ValueError, TypeError):
+                continue
+            if _retag(data, old, new):
+                conn.execute(
+                    "UPDATE saved_sessions SET data = ? WHERE id = ?", (json.dumps(data), row["id"])
+                )
+                changed += 1
+    return changed
