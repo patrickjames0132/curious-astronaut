@@ -76,6 +76,7 @@ import { focusCriticism } from '../criticisms/focus'
 import { conceptOf, pdfContentsNotes, textNotesInPdf, useConceptNotes } from './useConceptNotes'
 import { useAnchoredCard } from './useAnchoredCard'
 import { useMarginNotes } from './useMarginNotes'
+import { READER_JUMP_EVENT, resolvePaperRef, takeReaderJump } from './paperRefs'
 import { boxesOf, findPassage, indexText, scrollToRange, type LitBox } from './passages'
 import { glide as glideTo } from './glide'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
@@ -484,6 +485,22 @@ export default function Reader({
     // it faded before the eye found it).
     markLanded(element)
   }, [])
+
+  // A place Nova named in an answer about a Skylab file (v9.21.0,
+  // `paperRefs`): taken once the text is in, or at once if it already was.
+  const readerPaperId = thread.paper?.id ?? thread.data.graph_ref?.seed.id
+  useEffect(() => {
+    if (!doc?.available) return
+    const sections = doc.sections
+    const take = () => {
+      const target = takeReaderJump(readerPaperId)
+      const id = target ? resolvePaperRef(sections, target) : null
+      if (id) jump(id)
+    }
+    take()
+    window.addEventListener(READER_JUMP_EVENT, take)
+    return () => window.removeEventListener(READER_JUMP_EVENT, take)
+  }, [doc, readerPaperId, jump])
 
   // The citation cards (v8.43.0): the bibliography matched to the papers it
   // names, once the text is in; a card shows an entry's own text meanwhile.

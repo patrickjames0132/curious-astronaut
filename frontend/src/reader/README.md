@@ -27,6 +27,8 @@ reader/
   useBoxDraw.ts   — a box drawn with ⌥-drag, over the PDF's pages or the text
   textBox.ts      — what a box over the text takes: whole elements, figures as images
   glide.ts        — every scroll the Reader makes itself, kept to its target as the page settles
+  paperRefs.ts    — a place an answer names ("Section 4.2"), found in the document and jumped to
+                    once the Reader opens (v9.21.0, Nova in Skylab)
   useAnchoredCard.ts — when a card shows, stays and goes, and where it sits
   selectionText.ts — what a highlight says (formulas as LaTeX) and where it's from
   askReader.ts    — the Reader Assistant's asking: what it sends, the

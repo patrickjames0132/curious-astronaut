@@ -14,6 +14,9 @@ transcript/
   AnswerMarkdown.tsx — Markdown + KaTeX + citation rendering for answers
   remarkCite.ts      — the remark plugin that turns [n]/[Sn] markers into chips
   remarkQuote.ts     — the Reader Assistant's ⟦quotes⟧ of the paper, as buttons
+  remarkPaperRef.ts  — places an answer names ("Section 4.2", "Eq. (5)") as
+                       links into the paper's Reader (v9.21.0)
+  paperRefContext.ts — what those links open; none outside Skylab
   provenance.ts      — the counts under an answer -> the one grounding line
                        (a lecture's comes from its scope instead — see below)
 ```

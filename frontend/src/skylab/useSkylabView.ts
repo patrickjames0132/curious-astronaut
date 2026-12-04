@@ -17,15 +17,16 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { createElement, useMemo } from 'react'
+import { createElement, useEffect, useMemo, useState } from 'react'
 import { streamAskSkylab, type Provider } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
-import type { AppDispatch } from '../store'
+import { useAppDispatch, type AppDispatch } from '../store'
 import { skylabTag } from '../store/chats'
 import { cellEdits, noteEdits } from './notebook/novaEdits'
 import { propose } from './proposals'
 import { EarlierChats, PendingBar } from './NovaAsides'
+import { openPaperRef, paperOfFile } from './openPaperRef'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 
 /**
@@ -122,6 +123,22 @@ export function proposeAnswer(
  */
 export function useSkylabView(open: boolean, provider: Provider): AssistantView | null {
   const file = useFileOnScreen()
+  const dispatch = useAppDispatch()
+  // Whether the file sits in a paper's folder: then the places its answers
+  // name ("Section 4.2") link into that paper's Reader.
+  const path = file?.path ?? null
+  const [paperFor, setPaperFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!path) return
+    let cancelled = false
+    void paperOfFile(path).then((paper) => {
+      if (!cancelled) setPaperFor(paper ? path : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+  const hasPaper = !!path && paperFor === path
   return useMemo<AssistantView | null>(() => {
     if (!open) return null
     const tag = file ? skylabTag(file.path) : { ...skylabTag(''), title: 'Skylab' }
@@ -134,6 +151,10 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
       placeable: false,
       ask: askSkylab,
       notice: file ? createElement(EarlierChats, { path: file.path, name: tag.title }) : undefined,
+      openPlace:
+        file && hasPaper
+          ? (target: string) => void dispatch(openPaperRef(file.path, target))
+          : undefined,
       footer: file ? createElement(PendingBar, { path: file.path }) : undefined,
       copy: {
         hint:
@@ -151,12 +172,13 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
           'it’s in. On an error, Fix with Nova asks why the cell failed. Its changes are ' +
           'proposals: Accept or Reject each in the file or under the answer, and Undo one ' +
-          'accepted. It talks in the chat you were last in (switch it under the title).',
+          'accepted. A section, equation or figure of the paper it names is a link into the ' +
+          'paper’s Reader. It talks in the chat you were last in (switch it under the title).',
         placeholder: file
           ? `Ask Nova about ${tag.title}…`
           : 'Open a note or notebook to ask Nova about it',
         className: 'skylab-assistant',
       },
     }
-  }, [file, open, provider])
+  }, [file, open, provider, hasPaper, dispatch])
 }

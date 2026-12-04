@@ -1,3 +1,4 @@
+import { PaperRefContext } from './transcript/paperRefContext'
 import { openChat, openTag, selectScope } from '../store/workspace'
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
@@ -1640,55 +1641,57 @@ export default function Teacher({
           : null
       return (
         <CodeActionsContext.Provider key={`c${index}`} value={codeActions}>
-          <ChatMessage
-            key={`c${index}`}
-            message={message}
-            {...tags(message, index)}
-            onThreadOpen={(id) => void dispatch(openChat(id))}
-            // A lecture's turn is its beats (v8.50.0): nothing of its own to
-            // light, so it is neither clicked nor shown lit as a whole.
-            active={!message.beats?.length && lights && passages?.active === index}
-            onActivate={
-              passages &&
-              lights &&
-              message.role === 'assistant' &&
-              !message.failed &&
-              !message.beats?.length
-                ? () => passages.onActivate(index)
-                : undefined
-            }
-            onQuote={lights ? passages?.onQuote : undefined}
-            activeBeat={
-              lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
-            }
-            beatsOpen={openByReader[index] ?? index === newestLecture}
-            onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
-            onBeatClick={
-              lights && passages?.onBeat
-                ? (beatIndex) => passages.onBeat?.(index, beatIndex)
-                : undefined
-            }
-            onBeatStep={
-              lights && passages?.onBeat
-                ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
-                : undefined
-            }
-            streaming={asking}
-            working={asking && isLive(message, index)}
-            onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
-            onQuick={
-              asking && index === chat.length - 1 && owns(index) && !message.beats?.length
-                ? () => retryInView(index, true)
-                : undefined
-            }
-            onPaperSeed={onPaperSeed}
-            provider={viewProvider}
-            onEnlarge={setLightbox}
-            askInstead={placedInstead(message, index)}
-            onEdit={editable(message, index)}
-            turn={index}
-            {...elsewhere(message, index)}
-          />
+          <PaperRefContext.Provider value={codeActions ? (view.openPlace ?? null) : null}>
+            <ChatMessage
+              key={`c${index}`}
+              message={message}
+              {...tags(message, index)}
+              onThreadOpen={(id) => void dispatch(openChat(id))}
+              // A lecture's turn is its beats (v8.50.0): nothing of its own to
+              // light, so it is neither clicked nor shown lit as a whole.
+              active={!message.beats?.length && lights && passages?.active === index}
+              onActivate={
+                passages &&
+                lights &&
+                message.role === 'assistant' &&
+                !message.failed &&
+                !message.beats?.length
+                  ? () => passages.onActivate(index)
+                  : undefined
+              }
+              onQuote={lights ? passages?.onQuote : undefined}
+              activeBeat={
+                lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
+              }
+              beatsOpen={openByReader[index] ?? index === newestLecture}
+              onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
+              onBeatClick={
+                lights && passages?.onBeat
+                  ? (beatIndex) => passages.onBeat?.(index, beatIndex)
+                  : undefined
+              }
+              onBeatStep={
+                lights && passages?.onBeat
+                  ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
+                  : undefined
+              }
+              streaming={asking}
+              working={asking && isLive(message, index)}
+              onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
+              onQuick={
+                asking && index === chat.length - 1 && owns(index) && !message.beats?.length
+                  ? () => retryInView(index, true)
+                  : undefined
+              }
+              onPaperSeed={onPaperSeed}
+              provider={viewProvider}
+              onEnlarge={setLightbox}
+              askInstead={placedInstead(message, index)}
+              onEdit={editable(message, index)}
+              turn={index}
+              {...elsewhere(message, index)}
+            />
+          </PaperRefContext.Provider>
         </CodeActionsContext.Provider>
       )
     }

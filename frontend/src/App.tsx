@@ -419,7 +419,9 @@ export default function App() {
 
   // Going to another exploration or thread from the rail leaves Skylab:
   // the reader asked to see that, not the notes.
-  const skylabLeftFor = `${openSessionId}:${activeThread?.id}`
+  // The tool too (v9.21.0): a place Nova names opens the Reader of the paper
+  // whose card home Skylab may have been opened from, the same thread.
+  const skylabLeftFor = `${openSessionId}:${activeThread?.id}:${activeThread ? threadTool(activeThread) : ''}`
   const [skylabBase, setSkylabBase] = useState(skylabLeftFor)
   // Except when Nova's panel followed a file's earlier chats into another
   // exploration (v9.21.0): Skylab stays, at that file.

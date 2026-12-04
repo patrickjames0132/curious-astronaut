@@ -9,6 +9,8 @@
  *   • math via remark-math + rehype-katex (the same KaTeX the rest of the app
  *     uses through `MathText` — beats, the detail panel, and search hits keep
  *     `MathText`; only answers get the fuller Markdown treatment),
+ *   • places in the paper ("Section 4.2", `remarkPaperRef`), links into its
+ *     Reader when `PaperRefContext` gives a way there (Nova in Skylab, v9.21.0)
  *   • `[n]` markers via `remarkCite`, made clickable when the answer's `graphRefs`
  *     map resolves them to a graph node (glowing that one paper on click) —
  *     and, with no graph to glow, resolved through `paperRefs` into a button
@@ -38,6 +40,8 @@ import type { PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
 import { remarkCite } from './remarkCite'
+import { remarkPaperRef } from './remarkPaperRef'
+import { PaperRefContext } from './paperRefContext'
 import { remarkQuote } from './remarkQuote'
 import { CodeActionsContext } from '../../skylab/notebook/CodeActions'
 
@@ -99,7 +103,7 @@ function GraphGlyph() {
   )
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCite, remarkQuote]
+const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCite, remarkQuote, remarkPaperRef]
 const REHYPE_PLUGINS = [rehypeKatex]
 
 /**
@@ -137,6 +141,7 @@ export default function AnswerMarkdown({
 }) {
   // Beside a notebook (v9.21.0), Python blocks offer Insert and Replace.
   const codeActions = useContext(CodeActionsContext)
+  const openPlace = useContext(PaperRefContext)
   const components = useMemo<Components>(
     () => ({
       // A code block, with the notebook's buttons under it when there are any.
@@ -309,8 +314,38 @@ export default function AnswerMarkdown({
         ) : (
           <q className="paper-quote-plain">{children}</q>
         ),
+      // A place in the paper the answer names (v9.21.0, `remarkPaperRef`):
+      // a link into the paper's Reader when there's a paper to open, else
+      // the words it was.
+      paperref: ({ target, children }: { target?: string; children?: ReactNode }) =>
+        target && openPlace ? (
+          <a
+            href="#"
+            className="paper-place"
+            title="Open this in the paper's Reader"
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              openPlace(target)
+            }}
+          >
+            {children}
+          </a>
+        ) : (
+          <>{children}</>
+        ),
     }),
-    [graphRefs, sourceRefs, paperRefs, onRefClick, onPaperSeed, provider, onQuote, codeActions],
+    [
+      graphRefs,
+      sourceRefs,
+      paperRefs,
+      onRefClick,
+      onPaperSeed,
+      provider,
+      onQuote,
+      codeActions,
+      openPlace,
+    ],
   )
 
   // Dollars sorted out before remark-math ever sees them — money in prose is

@@ -537,7 +537,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
       'Fix with Nova asks for you. The changes it writes, code and the Markdown that explains ' +
       'it, wait in the file in red and green until you Accept or Reject them, there or under ' +
-      'its answer. Nothing runs until you run it.',
+      'its answer. Sections and equations it names open in the paper’s Reader. Nothing runs ' +
+      'until you run it.',
   },
   {
     target: '[data-tour="skylab-root"]',

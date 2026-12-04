@@ -206,6 +206,28 @@ export function locateSkylabFolder(
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
 }
 
+/** The paper a Skylab folder belongs to. */
+export interface SkylabPaper {
+  id: string
+  /** What it's read by: its arXiv id when known. */
+  ref: string
+  title: string
+}
+
+/**
+ * The paper a file's folder belongs to (v9.21.0): what a section Nova names
+ * in an answer about the file links to.
+ *
+ * @param path The file's workspace-relative path.
+ * @returns The paper, or null outside a paper's folder.
+ */
+export async function fetchSkylabPaper(path: string): Promise<SkylabPaper | null> {
+  const { paper } = await call<{ paper: SkylabPaper | null }>(
+    `/api/skylab/paper?path=${encodeURIComponent(path)}`,
+  )
+  return paper
+}
+
 /** An exploration whose chats asked Nova about a file. */
 export interface SkylabChats {
   id: string

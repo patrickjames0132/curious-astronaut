@@ -15,6 +15,7 @@ POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
 POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
 GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
+GET  /api/skylab/paper    -> the paper a file's folder belongs to
 
 A note's ``version`` is its modification time in nanoseconds, **sent as a
 string**. As a JSON number it was rounded by the browser (19 digits, past
@@ -252,6 +253,25 @@ def api_skylab_trash() -> ResponseReturnValue:
     except OSError:
         return jsonify({"error": "The system Trash refused it."}), 500
     return jsonify({"trashed": True})
+
+
+@bp.get("/api/skylab/paper")
+def api_skylab_paper() -> ResponseReturnValue:
+    """The paper a file's folder belongs to (v9.21.0).
+
+    What a section Nova names in an answer about the file links to: that
+    paper's Reader.
+
+    Query:
+        ``path``: the file's workspace-relative path.
+
+    Returns:
+        JSON ``{paper: {id, ref, title} | null}``, or 400 without a path.
+    """
+    path = request.args.get("path", "").strip()
+    if not path:
+        return jsonify({"error": "path is required"}), 400
+    return jsonify({"paper": workspace.paper_of(path)})
 
 
 @bp.get("/api/skylab/chats")

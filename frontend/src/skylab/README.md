@@ -28,6 +28,7 @@ skylab/
                    (v9.21.0)
   ProposalView.tsx — one proposal inline: red and green, Accept, Reject
   NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
+  openPaperRef.ts — a place Nova names, opened in its paper's Reader
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
@@ -137,6 +138,17 @@ How it fits together:
   that asked about it; a click opens one with Skylab kept at the file (a
   window event; the shell lets that one exploration switch through without
   closing Skylab).
+- **Places in the paper are links** (Patrick: "Section 4.2" should link,
+  as the web finds do). `remarkPaperRef` marks "Section 4.2", "§3",
+  "Appendix B", "Eq. (5)", "Figure 3", "Table 1", "Algorithm 1" in any
+  answer; the Skylab view lends `openPlace` only for a file in a paper's
+  folder (`GET /api/skylab/paper`), so elsewhere they stay words. A click
+  (`openPaperRef`) resumes the paper's thread in this exploration, or opens
+  it as a new paper thread (Patrick's choice), shows its Reader, and leaves
+  the place for it (`reader/paperRefs`), which the Reader jumps to once its
+  text is in. The shell's Skylab-closing key includes the tool, so the
+  paper whose card home Skylab was opened from still shows its Reader. A
+  place the paper hasn't (or a PDF-only paper) opens the Reader at the top.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

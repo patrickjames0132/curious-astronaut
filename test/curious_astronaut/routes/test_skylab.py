@@ -131,3 +131,14 @@ def test_chats_names_the_explorations_that_asked_about_a_file(client):
     response = client.get("/api/skylab/chats", query_string={"path": "RL/n.md"})
     assert response.get_json() == {"explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1}]}
     assert client.get("/api/skylab/chats").status_code == 400
+
+
+def test_paper_names_the_paper_a_files_folder_belongs_to(client):
+    """GET /api/skylab/paper (v9.21.0): what Nova's section links open."""
+    from curious_astronaut.services.skylab import workspace
+
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    response = client.get("/api/skylab/paper", query_string={"path": f"{folder}/notes.md"})
+    assert response.get_json() == {"paper": {"id": "p1", "ref": "1312.5602", "title": "Playing Atari"}}
+    assert client.get("/api/skylab/paper", query_string={"path": "loose.md"}).get_json() == {"paper": None}
+    assert client.get("/api/skylab/paper").status_code == 400

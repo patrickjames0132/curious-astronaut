@@ -1250,6 +1250,8 @@ def test_skylab_frames_the_notebook_and_asks_for_whole_cells(monkeypatch):
     assert "```markdown append" in prompt and "```markdown note" in prompt
     # Code isn't held to the voice's brevity, and never left half-written.
     assert "exempt from keeping answers short" in prompt and "placeholder" in prompt
+    # Places in the paper named as it numbers them, so they link into the Reader.
+    assert "'Section 4.2', 'Eq. (5)'" in prompt
     # The notebook explains itself, in Markdown cells beside the code.
     assert "```markdown new cell before each code cell" in prompt
     assert "--- Cell 3 (code) ---" in prompt

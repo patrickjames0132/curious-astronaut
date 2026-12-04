@@ -93,6 +93,8 @@ test/
                                 prose goes, and the one-click correction; a
                                 question's tag, a link or plain text (v9.0.0)
     transcript/remarkCite.test.ts — [n] markers → citeref nodes, on mdast
+    transcript/remarkPaperRef.test.tsx — places an answer names, links only
+                                with a paper to open
     transcript/AnswerMarkdown.test.tsx — clickable `[n]` chips, end to end
     transcript/provenance.test.ts — the grounding line's honest cases
   figures/
@@ -106,6 +108,8 @@ test/
                                 swapped for node buttons; a written lesson's
                                 images land inline, described and credited
   reader/
+    paperRefs.test.ts         — a place found by number or label; the jump
+                                left for one paper's Reader
     Reader.test.tsx           — the Reader over a stubbed document: the text,
                                 the contents, citation cards (v8.43.0), the
                                 Knowledge Graph notes (v8.44.0), the
@@ -142,6 +146,8 @@ test/
     ProposalView.test.ts      — the diff's unchanged runs folded
     NovaAsides.test.tsx       — the file's chats in other explorations, and
                                 following one; Accept all under the chat
+    openPaperRef.test.ts      — a place opened in the file's paper's Reader:
+                                a new thread, or the one there
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
                                 answers, the save on the way out; Nova's
