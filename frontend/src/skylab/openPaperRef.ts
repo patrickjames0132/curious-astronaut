@@ -17,7 +17,8 @@
 
 import { fetchSkylabPaper, type SkylabPaper } from '../api'
 import { requestReaderJump } from '../reader/paperRefs'
-import type { AppDispatch, RootState } from '../store'
+import { useEffect, useMemo, useState } from 'react'
+import { useAppDispatch, type AppDispatch, type RootState } from '../store'
 import { activateThread, openPaper, openTool } from '../store/workspace'
 
 /** Each file's paper, looked up once: a folder's paper doesn't change. */
@@ -84,4 +85,39 @@ export function openPaperRef(path: string, target: string, link?: { href: string
     requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
     await dispatch(openTool('reader'))
   }
+}
+
+/** Opens a file's paper at a place, given the link Nova wrote, if any. */
+export type PlaceOpener = (target: string, link?: { href: string; paper: string }) => void
+
+/**
+ * How to open the places a Skylab file's text names in its paper's Reader:
+ * an opener while the file sits in a paper's folder, null otherwise (then
+ * "Section 4.2" stays words). Shared by Nova's answers about the file and
+ * the file's own Markdown (a notebook's cells, a note's preview).
+ *
+ * @param path The file, or null for none.
+ * @returns The opener, or null.
+ */
+export function usePaperPlaces(path: string | null): PlaceOpener | null {
+  const dispatch = useAppDispatch()
+  const [paperFor, setPaperFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!path) return
+    let cancelled = false
+    void paperOfFile(path).then((paper) => {
+      if (!cancelled) setPaperFor(paper ? path : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+  return useMemo(
+    () =>
+      path && paperFor === path
+        ? (target: string, link?: { href: string; paper: string }) =>
+            void dispatch(openPaperRef(path, target, link))
+        : null,
+    [path, paperFor, dispatch],
+  )
 }

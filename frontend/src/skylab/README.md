@@ -28,7 +28,10 @@ skylab/
                    (v9.21.0)
   ProposalView.tsx — one proposal inline: red and green, Accept, Reject
   NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
-  openPaperRef.ts — a place Nova names, opened in its paper's Reader
+  openPaperRef.ts — a place Nova names, opened in its paper's Reader;
+                   usePaperPlaces
+  SkylabMarkdown.tsx — a notebook's Markdown cells and a note's preview:
+                   math, Reader links, web links in a new tab
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
@@ -162,6 +165,13 @@ How it fits together:
   then the place its words name. A link to another paper opens in a new tab;
   every other link always did. The framing also asks for places as plain
   words, never links.
+  **The file's own Markdown follows the same rules** (`SkylabMarkdown`): the
+  notebook's Markdown cells, which is where Nova's accepted explanations
+  land, and a note's preview. They rendered bare Markdown, so their web
+  links replaced Curious Astronaut in its own tab and their sections weren't
+  links (Patrick, the second time round: those were the links he'd
+  clicked, not the chat's). Both editors provide the opener
+  (`usePaperPlaces`, shared with Nova's view) for a file in a paper's folder.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

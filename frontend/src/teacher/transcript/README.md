@@ -18,6 +18,7 @@ transcript/
                        and links it wrote to an arXiv paper's places, as
                        links into the paper's Reader (v9.21.0)
   paperRefContext.ts — what those links open; none outside Skylab
+  hastText.ts        — a hast node's text (a code block's code, a link's words)
   provenance.ts      — the counts under an answer -> the one grounding line
                        (a lecture's comes from its scope instead — see below)
 ```

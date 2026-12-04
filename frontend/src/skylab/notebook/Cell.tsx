@@ -13,10 +13,6 @@
  */
 
 import { useEffect, useRef } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import rehypeKatex from 'rehype-katex'
 import { EditorState, Prec } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, placeholder } from '@codemirror/view'
 import { setDiagnostics } from '@codemirror/lint'
@@ -25,7 +21,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
-import { prepareMath } from '../../notation/prepareMath'
+import SkylabMarkdown from '../SkylabMarkdown'
 import { NOTE_HIGHLIGHT } from '../NoteEditor'
 import ClearGlyph from '../../ui/ClearGlyph'
 import BroomGlyph from './BroomGlyph'
@@ -273,9 +269,7 @@ export default function Cell(props: CellProps) {
             title="Double-click to edit"
           >
             {cell.source.trim() ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                {prepareMath(cell.source)}
-              </ReactMarkdown>
+              <SkylabMarkdown>{cell.source}</SkylabMarkdown>
             ) : (
               <p className="nb-empty-markdown">Double-click to write Markdown.</p>
             )}

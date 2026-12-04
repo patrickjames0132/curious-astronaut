@@ -29,7 +29,7 @@
 
 import { useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import type { Element as HastElement, ElementContent } from 'hast'
+import type { Element as HastElement } from 'hast'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -39,22 +39,12 @@ import 'katex/dist/katex.min.css'
 import type { PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
+import { hastText } from './hastText'
 import { remarkCite } from './remarkCite'
 import { placeOfLink, remarkPaperRef } from './remarkPaperRef'
 import { PaperRefContext } from './paperRefContext'
 import { remarkQuote } from './remarkQuote'
 import { CodeActionsContext } from '../../skylab/notebook/CodeActions'
-
-/**
- * The text inside a Markdown syntax node, all its text descendants joined.
- *
- * @param node The node.
- * @returns Its text.
- */
-function hastText(node: HastElement | ElementContent): string {
-  if (node.type === 'text') return node.value
-  return 'children' in node ? node.children.map(hastText).join('') : ''
-}
 
 /**
  * One node, lit — the companion to `GraphGlyph`, marking the chips that

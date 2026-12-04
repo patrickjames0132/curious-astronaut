@@ -6,6 +6,12 @@
  *   answers, and the save that goes on the way out.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { configureStore } from '@reduxjs/toolkit'
+import type { ReactElement } from 'react'
+import { Provider } from 'react-redux'
+import explorations from '../../src/store/explorations'
+import transcript from '../../src/store/transcript'
+import workspace from '../../src/store/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -39,6 +45,17 @@ it('sends back the exact version it read, digit for digit, and the one it saved 
   expect(save).toHaveBeenLastCalledWith('n.md', 'ab', SAVED)
 })
 
+/**
+ * Wrap in a store: a note's Markdown can open its paper's Reader (v9.21.0).
+ *
+ * @param ui The editor.
+ * @returns It, inside a store.
+ */
+function inStore(ui: ReactElement) {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  return <Provider store={store}>{ui}</Provider>
+}
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -69,7 +86,7 @@ async function open(content: string, preview = true) {
   const read = vi
     .spyOn(api, 'readSkylabNote')
     .mockResolvedValue({ path: 'n.md', content, version: READ })
-  const view = render(<NoteEditor path="n.md" preview={preview} onMissing={() => {}} />)
+  const view = render(inStore(<NoteEditor path="n.md" preview={preview} onMissing={() => {}} />))
   await waitFor(() => expect(document.querySelector('.cm-editor')).toBeTruthy())
   return { read, view }
 }
@@ -151,7 +168,7 @@ it('sends a waiting save when the note is closed', async () => {
 it('tells Skylab when the note is gone', async () => {
   vi.spyOn(api, 'readSkylabNote').mockRejectedValue(new SkylabRequestError('gone', 404))
   const onMissing = vi.fn()
-  render(<NoteEditor path="gone.md" preview={false} onMissing={onMissing} />)
+  render(inStore(<NoteEditor path="gone.md" preview={false} onMissing={onMissing} />))
   await waitFor(() => expect(onMissing).toHaveBeenCalled())
 })
 

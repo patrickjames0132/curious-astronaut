@@ -1,4 +1,3 @@
-import { PaperRefContext } from './transcript/paperRefContext'
 import { openChat, openTag, selectScope } from '../store/workspace'
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
@@ -91,6 +90,7 @@ import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
+import { PaperRefContext } from './transcript/paperRefContext'
 import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
 import HopDots from './HopDots'
