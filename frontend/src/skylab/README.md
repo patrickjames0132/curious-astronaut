@@ -131,8 +131,10 @@ How it fits together:
   **Replace note**) propose it. A block still being written shows nothing.
 - **`proposals`** holds them all, in memory, this session: pending,
   accepted (with its **Undo**), or rejected. The notebook shows a changed
-  cell's diff in place of its editor and a new cell as a green cell after
-  the one it would follow (`ProposalView`, long unchanged runs folded); a
+  cell's diff in place of its editor, and a new cell after the one it would
+  follow, built like a cell (its box at the cells' width, the gutter with a
+  green +, the change in the content's column; dashed until accepted)
+  (`ProposalView`, long unchanged runs folded); a
   note shows one proposal at a time in place of its text. With more than
   one waiting, a bar offers **Accept all** and **Reject all**. A run of new
   cells keeps its order however they're accepted (`anchorOf`). Accepting

@@ -442,12 +442,14 @@ it('shows Nova’s proposals inline, and changes the notebook only on Accept', a
   const change = screen.getByRole('group', { name: 'Nova suggests a change to cell 2' })
   expect(change.querySelector('.proposal-removed')!.textContent).toContain('y = 2')
   expect(change.querySelector('.proposal-added')!.textContent).toContain('y = 20')
-  // The new cell waits after the cell it would follow, before the next one.
+  // The new cell waits after the cell it would follow, before the next one,
+  // built like a cell: its box, with the change inside.
   const added = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
-  const order = [...document.querySelectorAll('.nb-cell, .proposal')].map((element) =>
+  const order = [...document.querySelectorAll('.nb-cell')].map((element) =>
     element.getAttribute('aria-label'),
   )
-  expect(order.indexOf(added.getAttribute('aria-label'))).toBe(1)
+  expect(order).toEqual(['Cell 1, code', 'Proposed Markdown cell', 'Cell 2, code'])
+  expect(added.closest('.nb-cell-proposed > .nb-body')).toBeTruthy()
   expect(screen.getByText('2 changes from Nova, waiting for you')).toBeTruthy()
   expect(cells.source(cells.idAt(2)!)).toBe('y = 2')
 

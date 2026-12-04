@@ -471,8 +471,25 @@
   font-size: 12px;
 }
 
-/* A new cell Nova proposes (v9.21.0): the cells' own width (Patrick: not
-   indented to their code). */
+/* A new cell Nova proposes (v9.21.0), built like a cell: its box at the
+   cells' width, the gutter, and the change where a cell's content goes
+   (Patrick: the box, not the content, should match the cells). Dashed
+   until accepted. */
 .nb-cell-proposed {
-  margin: 6px 0;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--skylab-ink) 55%, var(--border));
+}
+.nb-cell-proposed .proposal {
+  margin: 8px 0;
+}
+.nb-proposed-mark {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, #6cbf7a 16%, transparent);
+  color: #6cbf7a;
+  font-size: 16px;
+  line-height: 1;
 }
