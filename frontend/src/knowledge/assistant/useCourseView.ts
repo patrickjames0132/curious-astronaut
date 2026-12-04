@@ -14,6 +14,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { paperTag } from '../../store/chats'
 import { useMemo } from 'react'
 import type { AssistantView } from '../../assistant/views'
 import type { ThreadRecord } from '../../store/explorations'
@@ -32,6 +33,8 @@ export function useCourseView(thread: ThreadRecord | undefined): AssistantView |
       thread
         ? {
             tool: 'knowledge',
+            tag: paperTag(thread, 'knowledge'),
+            provider: thread.data.provider ?? 's2',
             thread,
             available: !!thread.knowledge,
             ask: askCourse,

@@ -2148,12 +2148,20 @@ than deleted so the plan doesn't get re-proposed.
 
       A **per-notebook picker** (this notebook in my project's venv, that one
       in Skylab's) can follow if one setting proves too coarse.
-      4. **Nova in Skylab.** Skylab hides the workspace today, Nova included.
-         Dock Nova beside the open notebook (as beside the Reader), aware of
-         the notebook and its paper. Then **"Fix with Nova"** on any error
-         output: the traceback, the cell and the paper go to Nova, which
-         proposes the fix. Small, and it proves Nova can work in a notebook.
-      5. **Nova implements a paper** (the old stage 6, grown). Nova reads the
+      4. ✓ **Shipped in v9.23.0**: **Nova in Skylab** (full record in
+         `docs/history.md`). Nova docks beside the open note or notebook,
+         reads it as it stands with the paper its folder belongs to, and
+         **"Fix with Nova"** sits under every error. It grew well past the
+         plan in testing: changes as **proposals**, inline red and green with
+         Accept and Reject (Windsurf's shape, no auto-apply setting);
+         Markdown explanation cells beside the code; places in the paper as
+         links into its Reader, with Back to Skylab; and chats that follow a
+         moved file or point to another exploration's.
+      5. **Nova implements a paper** (the old stage 6, grown). *Stage 4
+         already delivered part of it: Nova writes code with Markdown cells
+         citing the paper, as proposals the reader accepts, and those
+         citations link to the Reader. What's left is Nova running cells
+         itself, in the three modes below.* Nova reads the
          paper (the Reader's text, equations and sections) and writes a
          notebook into the paper's folder: code, with Markdown cells
          explaining each step and **citing where it comes from** ("Eq. 3,

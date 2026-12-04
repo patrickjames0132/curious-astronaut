@@ -200,7 +200,7 @@ def test_locate_makes_an_exploration_and_paper_folder_once():
     marker = json.loads((workspace.root() / "RL the basics" / workspace.MARKER).read_text())
     assert marker == {"kind": "exploration", "id": "exp-1"}
     paper = json.loads((workspace.root() / path / workspace.MARKER).read_text())
-    assert paper == {"kind": "paper", "id": "paper-9", "exploration": "exp-1"}
+    assert paper == {"kind": "paper", "id": "paper-9", "exploration": "exp-1", "title": "Playing Atari"}
     # Asking again finds the same folders rather than making new ones.
     assert workspace.locate("exp-1", "RL: the basics", "paper-9", "Playing Atari") == path
     assert workspace.locate("exp-1", "RL: the basics") == "RL the basics"
@@ -274,7 +274,7 @@ def test_a_v9_17_paper_marker_is_recognised_in_place_and_upgraded():
     (legacy / workspace.MARKER).write_text(json.dumps({"kind": "paper", "id": "p1"}))
     assert workspace.locate("exp-1", "RL", "p1", "Atari") == "RL/Atari"
     upgraded = json.loads((legacy / workspace.MARKER).read_text())
-    assert upgraded == {"kind": "paper", "id": "p1", "exploration": "exp-1"}
+    assert upgraded == {"kind": "paper", "id": "p1", "exploration": "exp-1", "title": "Atari"}
 
 
 def test_a_folder_copied_in_finder_resolves_to_the_shallowest_copy():
@@ -310,3 +310,81 @@ def test_something_that_is_not_a_notebook_is_never_saved_over_one(content):
     workspace.create_notebook("", "n")
     with pytest.raises(workspace.SkylabError):
         workspace.write_note("n.ipynb", content, None)
+
+
+def test_paper_of_finds_the_paper_a_file_sits_under_wherever_it_was_dragged():
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    workspace.write_note(f"{folder}/deep/try.ipynb", '{"cells": []}', None)
+    assert workspace.paper_of(f"{folder}/deep/try.ipynb") == {
+        "id": "p1",
+        "ref": "1312.5602",
+        "title": "Playing Atari",
+        "exploration": "exp-1",
+    }
+    workspace.create_folder("", "Elsewhere")
+    moved = workspace.move(folder, "Elsewhere")
+    assert workspace.paper_of(f"{moved}/deep/try.ipynb")["ref"] == "1312.5602"
+    # A file in an exploration's folder, or the reader's own, has no paper.
+    workspace.write_note("RL/loose.md", "x", None)
+    assert workspace.paper_of("RL/loose.md") is None
+    assert workspace.paper_of("../outside.md") is None
+
+
+def test_locate_fills_in_a_markers_reading_ref_the_next_time_it_is_opened():
+    folder = workspace.locate("exp-1", "RL", "p1", "Atari")
+    assert workspace.paper_of(f"{folder}/n.md")["ref"] == "p1"  # the id until a ref is known
+    assert workspace.locate("exp-1", "RL", "p1", "Atari", paper_ref="1312.5602") == folder
+    assert workspace.paper_of(f"{folder}/n.md")["ref"] == "1312.5602"
+
+
+def test_paper_of_names_the_exploration_of_a_marker_from_before_markers_did(tmp_path):
+    """A paper marker written before v9.21.0 has no exploration; the folder
+    above it does, so a link from elsewhere still finds the paper's own."""
+    import json
+
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari")
+    marker = workspace.resolve(folder) / ".skylab.json"
+    marker.write_text(json.dumps({"kind": "paper", "id": "p1"}))
+    assert workspace.paper_of(f"{folder}/n.md")["exploration"] == "exp-1"
+
+
+def test_a_notebook_made_beside_a_paper_carries_it_wherever_it_moves():
+    """v9.21.0: moved out of its paper's folder, a notebook still knows its
+    paper: to the top, or into another paper's folder, where the folder would
+    name the other one."""
+    import json
+
+    atari = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    sac = workspace.locate("exp-2", "Control", "p2", "Soft Actor-Critic", paper_ref="1801.01290")
+    made = workspace.create_notebook(atari, "dqn")
+    carried = json.loads(made.content)["metadata"]["curious_astronaut"]["paper"]
+    assert carried == {"id": "p1", "ref": "1312.5602", "title": "Playing Atari", "exploration": "exp-1"}
+
+    top = workspace.move(made.path, "")
+    assert workspace.paper_of(top)["id"] == "p1"
+    into_sac = workspace.move(top, sac)
+    assert workspace.paper_of(into_sac)["id"] == "p1"
+    # A note has nowhere to carry it: its folder says.
+    workspace.write_note(f"{sac}/n.md", "x", None)
+    assert workspace.paper_of(f"{sac}/n.md")["id"] == "p2"
+    # A loose notebook carries nothing, and its folder decides.
+    loose = workspace.create_notebook("", "scratch")
+    assert "curious_astronaut" not in json.loads(loose.content)["metadata"]
+
+
+def test_moving_takes_the_paper_into_older_notebooks_first():
+    """A notebook made before notebooks carried their paper takes it from its
+    folder as it leaves, alone or inside a moved folder; its cells survive."""
+    import json
+
+    atari = workspace.locate("exp-1", "RL", "p1", "Playing Atari")
+    old = {"cells": [{"cell_type": "code", "source": "x = 1", "metadata": {}, "outputs": [], "execution_count": None}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+    workspace.write_note(f"{atari}/old.ipynb", json.dumps(old), None)
+    workspace.create_folder(atari, "drafts")
+    workspace.write_note(f"{atari}/drafts/deep.ipynb", json.dumps(old), None)
+
+    moved = workspace.move(f"{atari}/old.ipynb", "")
+    assert workspace.paper_of(moved)["id"] == "p1"
+    assert json.loads(workspace.read_note(moved).content)["cells"][0]["source"] == "x = 1"
+    folder = workspace.move(f"{atari}/drafts", "")
+    assert workspace.paper_of(f"{folder}/deep.ipynb")["id"] == "p1"

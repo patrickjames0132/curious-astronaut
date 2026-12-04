@@ -368,3 +368,180 @@ def delete_session(session_id: str) -> bool:
     with _connect() as conn:
         cur = conn.execute("DELETE FROM saved_sessions WHERE id = ?", (session_id,))
         return cur.rowcount > 0
+
+
+def _skylab_questions(node: object, path: str) -> int:
+    """How many questions in a session blob were asked beside a Skylab file.
+
+    A question asked in Skylab carries a tag naming the file
+    (``{"tool": "skylab", "path": ...}``, v9.21.0); walked for wherever the
+    blob keeps its chats, so a chat moved or nested still counts.
+
+    Args:
+        node: Any part of the blob.
+        path: The file's workspace-relative path.
+
+    Returns:
+        The questions found.
+    """
+    if isinstance(node, list):
+        return sum(_skylab_questions(each, path) for each in node)
+    if not isinstance(node, dict):
+        return 0
+    tag = node.get("tag")
+    found = int(
+        node.get("role") == "user"
+        and isinstance(tag, dict)
+        and tag.get("tool") == "skylab"
+        and tag.get("path") == path
+    )
+    return found + sum(_skylab_questions(value, path) for value in node.values())
+
+
+def skylab_chats(path: str) -> list[dict]:
+    """The explorations whose chats hold questions asked beside a Skylab file.
+
+    Skylab is global but chats belong to the exploration they were asked in,
+    so from another exploration a file's earlier conversation with Nova is
+    out of sight; this is how Nova's panel points back to it (v9.21.0,
+    Patrick). Rows are narrowed in SQL by the path's JSON spelling before any
+    blob is parsed.
+
+    Args:
+        path: The file's workspace-relative path.
+
+    Returns:
+        ``{id, name, questions, chat}`` per exploration with any, most
+        recently updated first; ``chat`` the chat that asked most, to show.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    spelled = json.dumps(path)
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, data FROM saved_sessions WHERE instr(data, ?) > 0 "
+            "ORDER BY updated_at DESC",
+            (spelled,),
+        ).fetchall()
+    found = []
+    for row in rows:
+        try:
+            data = json.loads(row["data"])
+        except (ValueError, TypeError):
+            continue
+        questions = _skylab_questions(data, path)
+        if questions:
+            found.append(
+                {"id": row["id"], "name": row["name"], "questions": questions, "chat": _busiest_chat(data, path)}
+            )
+    return found
+
+
+def _busiest_chat(data: dict, path: str) -> str | None:
+    """The chat in a blob that asked most about a Skylab file: the one to
+    show when following its earlier chats there.
+
+    Args:
+        data: A session blob.
+        path: The file's workspace-relative path.
+
+    Returns:
+        That chat thread's id, or None (a blob from before threads).
+    """
+    exploration = data.get("exploration")
+    threads = exploration.get("threads") if isinstance(exploration, dict) else None
+    best, most = None, 0
+    for thread in threads if isinstance(threads, list) else []:
+        if not isinstance(thread, dict) or not isinstance(thread.get("id"), str):
+            continue
+        asked = _skylab_questions(thread.get("data"), path)
+        if asked > most:
+            best, most = thread["id"], asked
+    return best
+
+
+def _moved(path: str, old: str, new: str) -> str | None:
+    """A path after a file or folder moved, or None when the move missed it.
+
+    Args:
+        path: A file's path.
+        old: Where the moved file or folder was.
+        new: Where it is now.
+
+    Returns:
+        The path now, or None when it wasn't at or under ``old``.
+    """
+    if path == old:
+        return new
+    if path.startswith(old + "/"):
+        return new + path[len(old) :]
+    return None
+
+
+def _retag(node: object, old: str, new: str) -> bool:
+    """Point a blob's Skylab tags at a moved file's new path, in place.
+
+    Args:
+        node: Any part of a session blob.
+        old: Where the moved file or folder was.
+        new: Where it is now.
+
+    Returns:
+        Whether any tag changed.
+    """
+    changed = False
+    if isinstance(node, list):
+        for each in node:
+            changed = _retag(each, old, new) or changed
+    elif isinstance(node, dict):
+        tag = node.get("tag")
+        if isinstance(tag, dict) and tag.get("tool") == "skylab" and isinstance(tag.get("path"), str):
+            moved = _moved(tag["path"], old, new)
+            if moved is not None:
+                tag["path"] = moved
+                changed = True
+        for value in node.values():
+            changed = _retag(value, old, new) or changed
+    return changed
+
+
+def move_skylab_paths(old: str, new: str) -> int:
+    """Follow a Skylab file or folder that moved, in every saved chat.
+
+    A question asked beside a file is tagged with its path (v9.21.0); after
+    a rename or a move those tags named a file that wasn't there, so its
+    answers lost their Accept and links beside it and their tags opened
+    nothing (Patrick). Rows are narrowed in SQL by the old path's JSON
+    spelling; ``updated_at`` is left alone, since following a file isn't
+    working on the exploration.
+
+    Args:
+        old: Where the file or folder was, workspace-relative.
+        new: Where it is now.
+
+    Returns:
+        How many explorations changed.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    if not old or old == new:
+        return 0
+    spelled = json.dumps(old)[1:-1]
+    changed = 0
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, data FROM saved_sessions WHERE instr(data, ?) > 0", (spelled,)
+        ).fetchall()
+        for row in rows:
+            try:
+                data = json.loads(row["data"])
+            except (ValueError, TypeError):
+                continue
+            if _retag(data, old, new):
+                conn.execute(
+                    "UPDATE saved_sessions SET data = ? WHERE id = ?", (json.dumps(data), row["id"])
+                )
+                changed += 1
+    return changed

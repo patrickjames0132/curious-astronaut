@@ -52,8 +52,13 @@ test/
     prepareMath.test.ts       — money is not math: what remark-math is
                                 allowed to see
   settings/
+    OpenWithList.test.tsx     — the apps list: New, edit in place, Enter
+                                and Escape, empty rows going, move, delete;
+                                found apps hidden and shown again
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
+    SkylabDirInput.test.tsx   — the Skylab folder: the default written out,
+                                and saved as no setting
   store/
     library.test.ts           — one shared copy of the uploaded sources
     transcript.test.ts        — the exploration lecture's show/hide/drop, and a
@@ -93,6 +98,8 @@ test/
                                 prose goes, and the one-click correction; a
                                 question's tag, a link or plain text (v9.0.0)
     transcript/remarkCite.test.ts — [n] markers → citeref nodes, on mdast
+    transcript/remarkPaperRef.test.tsx — places an answer names, links only
+                                with a paper to open
     transcript/AnswerMarkdown.test.tsx — clickable `[n]` chips, end to end
     transcript/provenance.test.ts — the grounding line's honest cases
   figures/
@@ -106,6 +113,8 @@ test/
                                 swapped for node buttons; a written lesson's
                                 images land inline, described and credited
   reader/
+    paperRefs.test.ts         — a place found by number or label; the jump
+                                left for one paper's Reader
     Reader.test.tsx           — the Reader over a stubbed document: the text,
                                 the contents, citation cards (v8.43.0), the
                                 Knowledge Graph notes (v8.44.0), the
@@ -133,10 +142,39 @@ test/
     Skylab.test.tsx           — the view (editor stubbed): opening at a
                                 paper's folder, notes vs other files, new
                                 notes, Delete, renames, refusals
+    useSkylabView.test.ts     — asking from Skylab: the file, the focused
+                                cell, the tag; the tag's label and key; an
+                                answer's changes proposed as each block is
+                                written
+    readerTrip.test.ts        — Skylab's header line, busy then clearing;
+                                a trip's scrolled-away mark
+    proposals.test.ts         — nothing changed until Accept; new cells in
+                                order; Reject, Undo, accept-all
+    ProposalView.test.ts      — the diff's unchanged runs folded
+    NovaAsides.test.tsx       — the file's chats in other explorations, and
+                                following one; Accept all under the chat
+    openPaperRef.test.ts      — a place opened in the file's paper's Reader:
+                                a new thread, or the one there, or the one in
+                                the folder's exploration; "Opening…" meanwhile
+    SkylabCrumbs.test.tsx     — the header's breadcrumb: folders opening,
+                                the path on disk copied
+    SkylabMarkdown.test.tsx   — a file's own Markdown: Reader links, the web
+                                in a new tab
+    SkylabReturnPill.test.tsx — Back to Skylab, only over the Reader a link
+                                opened; following back to its exploration
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
-                                answers, the save on the way out
+                                answers, the save on the way out; Nova's
+                                write and its proposal in place of the note
     notebook/
+      CodeActions.test.tsx    — Insert and Replace proposing; Accept, Reject,
+                                Undo; the fence's cell; notes; Open from
+                                elsewhere; under Python and Markdown blocks
+      diff.test.ts            — the line diff behind that preview
+      fakeCells.ts            — an in-memory notebook's cells, for the two
+                                above and novaEdits
+      novaEdits.test.ts       — fence targets, cell kinds, an answer's
+                                closed blocks, a note's blocks
       intelligence.test.ts    — ruff positions as offsets, completion kinds,
                                 when autocomplete asks
       model.test.ts           — .ipynb read and written as Jupyter would,
@@ -146,8 +184,11 @@ test/
       NotebookEditor.test.tsx — real CodeMirror, API stubbed: the kernel's
                                 life, streamed runs, Run all stopping at an
                                 error, Interrupt, a vanished kernel, setting
-                                up Python, a missing lab extra, autosave
+                                up Python, a missing lab extra, autosave;
+                                Nova's proposals inline, made on Accept
   tools/
+    ScrollNav.test.tsx        — the ↑ or Back to top; Back to Skylab in the
+                                ↑'s place over a Reader a link opened
     ToolCards.test.tsx        — the card home's paper header, its four
                                 tool cards and the Skylab doorway, and the
                                 one-time paper fetch

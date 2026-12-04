@@ -26,6 +26,8 @@ export interface SkylabEntry {
 export interface SkylabTree {
   /** The folder on disk, for display (`~/Documents/Skylab`). */
   root: string
+  /** The folder's full path on disk, for copying (v9.21.0). */
+  root_path?: string
   entries: SkylabEntry[]
   /** The listing stopped at the server's cap. */
   truncated: boolean
@@ -195,14 +197,72 @@ export function trashSkylabEntry(path: string): Promise<{ trashed: boolean }> {
  * @param exploration The saved exploration.
  * @param exploration.id Its id.
  * @param exploration.name Its name now, for a new folder.
- * @param paper The paper, for its own subfolder.
+ * @param paper The paper, for its own subfolder; `ref` is what Nova reads it
+ *   by (its arXiv id when it has one), kept in the folder's marker (v9.21.0).
  * @returns The folder's path.
  */
 export function locateSkylabFolder(
   exploration: { id: string; name: string },
-  paper?: { id: string; title: string },
+  paper?: { id: string; title: string; ref?: string },
 ): Promise<{ path: string }> {
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
+}
+
+/** The paper a Skylab folder belongs to. */
+export interface SkylabPaper {
+  id: string
+  /** What it's read by: its arXiv id when known. */
+  ref: string
+  title: string
+  /** The exploration whose folder it's in, when known. */
+  exploration?: string
+}
+
+/**
+ * The paper a file's folder belongs to (v9.21.0): what a section Nova names
+ * in an answer about the file links to.
+ *
+ * @param path The file's workspace-relative path.
+ * @returns The paper, or null outside a paper's folder.
+ */
+export async function fetchSkylabPaper(path: string): Promise<SkylabPaper | null> {
+  const { paper } = await call<{ paper: SkylabPaper | null }>(
+    `/api/skylab/paper?path=${encodeURIComponent(path)}`,
+  )
+  return paper
+}
+
+/** An exploration whose chats asked Nova about a file. */
+export interface SkylabChats {
+  id: string
+  name: string
+  /** The questions it asked beside the file. */
+  questions: number
+  /** The chat that asked most, shown when following there. */
+  chat?: string | null
+}
+
+/** A file's chats, and the exploration it was made in. */
+export interface SkylabFileChats {
+  /** The explorations whose chats asked Nova about it. */
+  explorations: SkylabChats[]
+  /** The one whose folder it's in, saved: where it was made. */
+  home: { id: string; name: string; chat: string | null } | null
+}
+
+/**
+ * The explorations whose chats asked Nova about a file (v9.21.0): Skylab is
+ * global but chats are each exploration's, so this is how Nova's panel
+ * points back to a file's earlier conversation.
+ *
+ * @param path The file's workspace-relative path.
+ * @returns They, most recently updated first, and the one it was made in.
+ */
+export async function fetchSkylabChats(path: string): Promise<SkylabFileChats> {
+  const { explorations, home } = await call<SkylabFileChats>(
+    `/api/skylab/chats?path=${encodeURIComponent(path)}`,
+  )
+  return { explorations, home: home ?? null }
 }
 
 // --- Notebooks (v9.19.0): the notebooks' Python, and one kernel per open notebook ---
@@ -487,6 +547,26 @@ export interface SkylabApps {
  */
 export function fetchSkylabApps(): Promise<SkylabApps> {
   return kernelCall('/api/skylab/apps')
+}
+
+/** An IDE found on this machine, as Settings lists it (v9.21.0). */
+export interface FoundApp {
+  id: string
+  name: string
+  /** Where it is: its app bundle or launcher. */
+  where: string
+  /** Removed from "Open in…" (`skylab.hidden_apps`). */
+  hidden: boolean
+}
+
+/**
+ * The IDEs found on this machine, hidden or not: the defaults Settings lists.
+ *
+ * @returns They, in Skylab's order.
+ */
+export async function fetchFoundApps(): Promise<FoundApp[]> {
+  const { found } = await kernelCall<{ found: FoundApp[] }>('/api/skylab/apps/found')
+  return found
 }
 
 /**

@@ -14,7 +14,8 @@ tools/
   ScrollNav.tsx — the button over a scrolling tool's page (the Reader,
                   Criticisms): the ↑ at the top (or the way back, when
                   opened from another tool), Back to top below, and
-                  `useAtTop`, which says which
+                  `useAtTop`, which says which; over a Reader a Skylab
+                  link opened, Back to Skylab in the ↑'s place (v9.21.0)
   ReturnPill.tsx — the way back to the tool this one was opened from, and
                   its words (`RETURN_PILLS`); drawn by App.tsx and ScrollNav
   tools.css     — the home, the cards, `.tool-nav` holding `.tool-back` (the

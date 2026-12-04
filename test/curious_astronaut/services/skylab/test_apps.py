@@ -132,3 +132,19 @@ def test_a_quoted_part_loses_its_quotes_and_keeps_its_backslashes_on_windows():
         "Sublime Text",
         "{file}",
     ]
+
+
+def test_a_found_app_the_reader_removed_stays_out_of_open_in(mac, monkeypatch):
+    """v9.21.0: found apps are defaults the reader can remove; removed, they're
+    remembered (so the next start doesn't bring them back) and listed for
+    Settings to restore. One installed later still appears."""
+    (mac / "PyCharm.app").mkdir()
+    (mac / "Visual Studio Code.app").mkdir()
+    monkeypatch.setattr(config.skylab, "hidden_apps", ["pycharm"])
+    assert apps.available() == [{"id": "vscode", "name": "VS Code"}]
+    assert apps.found_apps() == [
+        {"id": "vscode", "name": "VS Code", "where": str(mac / "Visual Studio Code.app"), "hidden": False},
+        {"id": "pycharm", "name": "PyCharm", "where": str(mac / "PyCharm.app"), "hidden": True},
+    ]
+    (mac / "Cursor.app").mkdir()
+    assert [app["id"] for app in apps.available()] == ["vscode", "cursor"]

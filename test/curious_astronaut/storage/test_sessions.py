@@ -275,3 +275,65 @@ def test_the_seed_columns_are_lifted_from_either_blob_shape():
     graphless = sessions.save_session({"name": "Just a chat", "chat": []})
     assert graphless["seed_id"] is None
     assert graphless["seed_title"] is None
+
+
+def _asked(path: str, question: str = "why?") -> dict:
+    """A question asked beside a Skylab file, as the chat stores it."""
+    return {"role": "user", "text": question, "tag": {"threadId": "", "tool": "skylab", "path": path}}
+
+
+def test_skylab_chats_finds_the_explorations_that_asked_about_a_file():
+    """v9.21.0: Nova's panel points back to a file's chats in other explorations."""
+    file = "RL/Atari/try it.ipynb"
+    asked = sessions.save_session(
+        _payload(name="Deep RL", threads=[{"chat": [_asked(file), {"role": "assistant"}, _asked(file, "and?")]}])
+    )
+    _touch(asked["id"], 100.0)
+    other = sessions.save_session(_payload(name="Other file", threads=[{"chat": [_asked("RL/notes.md")]}]))
+    # Named only in an answer's prose, or a different tool's tag: not a question about it.
+    sessions.save_session(
+        _payload(name="Mentions", chat=[{"role": "assistant", "text": file, "tag": {"tool": "reader", "path": file}}])
+    )
+    assert sessions.skylab_chats(file) == [
+        {"id": asked["id"], "name": "Deep RL", "questions": 2, "chat": None}
+    ]
+    assert sessions.skylab_chats("RL/notes.md")[0]["id"] == other["id"]
+    assert sessions.skylab_chats("nowhere.md") == []
+
+
+def test_move_skylab_paths_follows_a_moved_file_or_folder_in_every_chat():
+    """v9.21.0: after a rename or a move, chats asked beside a file still name it."""
+    note, deep, other = "RL/Atari/dqn.ipynb", "RL/Atari/drafts/try.md", "RL/notes.md"
+    one = sessions.save_session(_payload(threads=[{"chat": [_asked(note), _asked(deep)]}]))
+    two = sessions.save_session(_payload(threads=[{"chat": [_asked(other)]}]))
+    _touch(one["id"], 5.0)
+
+    assert sessions.move_skylab_paths("RL/Atari", "Atari") == 1
+    data = sessions.get_session(one["id"])["data"]
+    assert [turn["tag"]["path"] for turn in data["threads"][0]["chat"]] == [
+        "Atari/dqn.ipynb",
+        "Atari/drafts/try.md",
+    ]
+    # Not a working session on it: it keeps its place in the list.
+    assert sessions.get_session(one["id"])["updated_at"] == 5.0
+    assert sessions.get_session(two["id"])["data"]["threads"][0]["chat"][0]["tag"]["path"] == other
+    # A path that only starts the same isn't under it.
+    assert sessions.move_skylab_paths("RL/note", "x") == 0
+
+
+def test_skylab_chats_names_the_chat_that_asked_most():
+    """Following earlier chats shows the one that holds them, not whichever was last open."""
+    file = "RL/dqn.ipynb"
+    blob = {
+        "name": "Deep RL",
+        "exploration": {
+            "threads": [
+                {"id": "c1", "data": {"chat": [_asked(file)]}},
+                {"id": "c2", "data": {"chat": [_asked(file), _asked(file, "and?")]}},
+                {"id": "c3", "data": {"chat": []}},
+            ]
+        },
+    }
+    saved = sessions.save_session(blob)
+    assert sessions.skylab_chats(file)[0]["chat"] == "c2"
+    assert sessions.skylab_chats(file)[0]["id"] == saved["id"]

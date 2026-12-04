@@ -27,7 +27,17 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { PaperRefContext } from '../../teacher/transcript/paperRefContext'
+import { usePaperPlaces } from '../openPaperRef'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
 import {
   KernelRequestError,
   SkylabRequestError,
@@ -52,6 +62,12 @@ import {
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import { showFile } from '../onScreen'
+import ProposalView from '../ProposalView'
+import { anchorOf, pendingIn, settleAll, useProposals } from '../proposals'
+import { askSkylab } from '../useSkylabView'
+import { keepChatInView } from '../../assistant/keepChatInView'
+import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
 import { CodeGlyph, MarkdownGlyph, OpenGlyph } from './icons'
 import Cell from './Cell'
@@ -120,6 +136,11 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [notebook, setNotebook] = useState<Notebook | null>(null)
   // Bumped when the notebook is replaced wholesale, so every cell's editor is rebuilt.
   const [epoch, setEpoch] = useState(0)
+  // Bumped per cell when Nova's accepted change replaces its source, so that
+  // one editor is rebuilt. Bumping `epoch` for it rebuilt every cell, which
+  // emptied the page for a moment and threw the scroll back to the top
+  // (Patrick, accepting an inserted cell).
+  const [rebuilt, setRebuilt] = useState<Record<string, number>>({})
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<Set<string>>(() => new Set())
   const [kernelState, setKernelState] = useState<KernelState>('checking')
@@ -134,9 +155,13 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [apps, setApps] = useState<SkylabApps | null>(null)
   const lintable = useRef(true)
 
+  const dispatch = useAppDispatch()
+  const provider = useAppSelector((state) => state.workspace.provider)
   const kernel = useRef<string | null>(null)
   const latest = useRef<Notebook | null>(null)
   latest.current = notebook
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
   const queue = useRef<string[]>([])
   const draining = useRef(false)
   const closed = useRef(false)
@@ -176,6 +201,59 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
       updateCells((cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell))),
     [updateCells],
   )
+
+  // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
+  // focus, and the edits its accepted proposals (and their Undo) make. They
+  // commit at once, not through a state updater, so the next read (a cell's
+  // number, another edit of the same answer) already sees them.
+  const loaded_ = notebook !== null
+  useEffect(() => {
+    if (!loaded_) return
+    const cellsNow = () => latest.current?.cells ?? []
+    const commit = (
+      change: (cells: NotebookCell[]) => NotebookCell[],
+      select: string | null,
+      rebuild?: string,
+    ) => {
+      const now = latest.current
+      if (!now) return
+      const next = { ...now, cells: change(now.cells) }
+      latest.current = next
+      setNotebook(next)
+      // Only a replaced cell's editor needs rebuilding (it holds its own
+      // text); a new or removed cell is just one more or less in the list.
+      if (rebuild) setRebuilt((prev) => ({ ...prev, [rebuild]: (prev[rebuild] ?? 0) + 1 }))
+      if (select) setSelected(select)
+    }
+    return showFile({
+      path,
+      content: () => (latest.current ? serializeNotebook(latest.current) : ''),
+      focus: () => {
+        const index = cellsNow().findIndex((cell) => cell.id === selectedRef.current)
+        return index < 0 ? null : { id: cellsNow()[index].id, index }
+      },
+      cells: {
+        source: (cellId) => cellsNow().find((cell) => cell.id === cellId)?.source,
+        number: (cellId) => cellsNow().findIndex((cell) => cell.id === cellId) + 1,
+        idAt: (number) => cellsNow()[number - 1]?.id,
+        replace: (cellId, source) =>
+          commit(
+            (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
+            cellId,
+            cellId,
+          ),
+        insertAfter: (cellId, source, type = 'code') => {
+          const made = { ...newCell(type), source }
+          commit((all) => {
+            const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
+            return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
+          }, made.id)
+          return made.id
+        },
+        remove: (cellId) => commit((all) => all.filter((cell) => cell.id !== cellId), null),
+      },
+    })
+  }, [loaded_, path])
 
   // Load the notebook.
   useEffect(() => {
@@ -522,277 +600,376 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     }
   }
 
+  /**
+   * Fix with Nova (v9.21.0): focus the failing cell, open Nova's dock, and
+   * ask why the cell failed; the answer's Replace aims at this cell.
+   *
+   * @param cellId The failing cell.
+   * @param number Its 1-based number, for the question's words.
+   * @param error What it raised.
+   * @param error.ename The exception's name.
+   * @param error.evalue Its message.
+   */
+  const fixWithNova = (
+    cellId: string,
+    number: number,
+    error: { ename: string; evalue: string },
+  ) => {
+    setSelected(cellId)
+    selectedRef.current = cellId
+    keepChatInView()
+    void dispatch(
+      askSkylab({
+        threadId: '',
+        question: `Cell ${number} fails with ${error.ename}: ${error.evalue}. Why, and how do I fix it?`,
+        provider,
+      }),
+    )
+  }
+
   const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
   const cells = notebook?.cells ?? []
 
-  return (
-    <div className="nb">
-      <div className="skylab-note-bar nb-bar">
-        <span className="skylab-note-path" title={path}>
-          {path.replace(/\.ipynb$/i, '')}
-        </span>
-        <span
-          className={`nb-kernel is-${kernelState}`}
-          role="status"
-          title="This notebook’s kernel"
+  // Nova's proposals for this notebook (v9.21.0): a changed cell shows its
+  // diff in place of its editor (`Cell`'s `proposal`), a new cell waits as a
+  // green cell of its own after the cell it would follow.
+  useProposals()
+  const pending = notebook ? pendingIn(path) : []
+  const numberOf = (cellId: string) => cells.findIndex((cell) => cell.id === cellId) + 1
+  const proposedAfter = (anchor: string | null) =>
+    pending
+      .filter(
+        (proposal) =>
+          proposal.change.kind === 'new-cell' && anchorOf(proposal, numberOf) === anchor,
+      )
+      .map((proposal) => (
+        // The proposal's own box at the cells' width, its header across the
+        // top, and the lines in an inner box past the gutter, where a cell's
+        // code sits (Patrick: layered like a cell, with Accept above).
+        <section
+          key={proposal.id}
+          className="nb-cell-proposed"
+          aria-label={`Proposed ${
+            proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
+              ? 'Markdown'
+              : 'code'
+          } cell`}
         >
-          {KERNEL_TEXT[kernelState]}
-        </span>
-        <span className="nb-actions">
-          <span className="nb-open">
-            <button
-              type="button"
-              onClick={toggleOpenMenu}
-              aria-expanded={openMenu}
-              aria-label="Open in…"
-              title="Open this notebook in an IDE, for heavy debugging"
-            >
-              <OpenGlyph />
-              <span className="nb-label">Open in…</span>
-              <span className="nb-caret" aria-hidden="true">
-                ▾
-              </span>
-            </button>
-            {openMenu && (
-              <>
-                <div className="skylab-menu-scrim" onClick={() => setOpenMenu(false)} />
-                <div className="skylab-menu nb-open-menu" role="menu">
-                  {apps === null ? (
-                    <span className="nb-open-note">Looking for IDEs…</span>
-                  ) : apps.apps.length === 0 ? (
-                    <span className="nb-open-note">
-                      No IDE found here. Add one in Settings → General → Open notebooks with.
-                    </span>
-                  ) : (
-                    apps.apps.map((app) => (
-                      <button
-                        key={app.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => void openElsewhere({ app: app.id })}
-                      >
-                        {app.name}
-                      </button>
-                    ))
-                  )}
-                  <div className="nb-open-divider" role="separator" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void openElsewhere('reveal')}
-                  >
-                    Show in {apps?.fileManager ?? 'Finder'}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void openElsewhere('python')}
-                    title="For PyCharm (or any IDE): use this as the interpreter, and its packages match the notebook's"
-                  >
-                    Copy Python path
-                  </button>
-                </div>
-              </>
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={() => run(cells.map((cell) => cell.id))}
-            disabled={!canRun || cells.length === 0}
-            title="Run every code cell, top to bottom; an error stops the run"
-            aria-label="Run all"
-          >
-            <span className="nb-symbol" aria-hidden="true">
-              ▶
-            </span>
-            <span className="nb-label">Run all</span>
-          </button>
-          <button
-            type="button"
-            onClick={interrupt}
-            disabled={!running}
-            title="Stop the running cell; the kernel keeps its variables"
-            aria-label="Interrupt"
-          >
-            <span className="nb-symbol" aria-hidden="true">
-              ■
-            </span>
-            <span className="nb-label">Interrupt</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void restart()}
-            disabled={!canRun}
-            title="Restart the kernel: every variable goes, the cells and outputs stay"
-            aria-label="Restart"
-          >
-            <span className="nb-symbol" aria-hidden="true">
-              ↻
-            </span>
-            <span className="nb-label">Restart</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updateCells((all) =>
-                all.map((cell) =>
-                  cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
-                ),
-              )
-            }
-            disabled={
-              !cells.some((cell) => cell.outputs.length > 0 || cell.executionCount !== null)
-            }
-            title="Clear every cell’s output and run count; the kernel keeps its variables"
-            aria-label="Clear outputs"
-          >
-            <BroomGlyph />
-            <span className="nb-label">Clear outputs</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => addCell('code')}
-            title="Add a code cell below the selected one"
-            aria-label="Add a code cell"
-          >
-            <CodeGlyph />
-            <span className="nb-label">Code</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => addCell('markdown')}
-            title="Add a Markdown cell below the selected one"
-            aria-label="Add a Markdown cell"
-          >
-            <MarkdownGlyph />
-            <span className="nb-label">Markdown</span>
-          </button>
-        </span>
-        <span
-          className={`skylab-note-status is-${state}`}
-          role="status"
-          title={state === 'error' ? message : undefined}
-        >
-          {STATUS_TEXT[state]}
-        </span>
-      </div>
-      {state === 'conflict' && (
-        <div className="skylab-conflict" role="alert">
-          <span>This notebook changed on disk since you opened it.</span>
-          <button type="button" onClick={keepMine}>
-            Keep this version
-          </button>
-          <button type="button" onClick={() => void loadTheirs()}>
-            Load the one on disk
-          </button>
-        </div>
-      )}
-      {kernelState === 'building' && (
-        <p className="nb-banner" role="status">
-          Setting up Python for notebooks: numpy, matplotlib and pandas, in a folder of their own.
-          The first time takes about a minute; it only happens once.
-        </p>
-      )}
-      {kernelState === 'no-lab' && (
-        <p className="nb-banner is-problem" role="alert">
-          Running code needs the <code>lab</code> extra:{' '}
-          <code>pip install 'curious-astronaut[lab]'</code>, then restart the app. You can still
-          write and save cells.
-        </p>
-      )}
-      {(kernelState === 'setup-failed' || kernelState === 'failed') && (
-        <div className="nb-banner is-problem" role="alert">
-          <span>
-            {kernelState === 'setup-failed'
-              ? 'Setting up Python for notebooks failed.'
-              : 'The kernel didn’t start.'}{' '}
-            {notice}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setNotice('')
-              void (kernelState === 'setup-failed'
-                ? buildSkylabPython().then(() => ensureKernel())
-                : ensureKernel())
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {notice && kernelState !== 'setup-failed' && kernelState !== 'failed' && (
-        <p className="nb-banner" role="status">
-          {notice}
-        </p>
-      )}
-      <div className="nb-cells" key={epoch}>
-        {notebook && cells.length === 0 && (
-          <div className="nb-empty">
-            <p>An empty notebook. Add a cell to start.</p>
-          </div>
-        )}
-        {cells.map((cell, index) => (
-          <Cell
-            key={cell.id}
-            cell={cell}
-            index={index + 1}
-            selected={selected === cell.id}
-            running={running === cell.id}
-            queued={queued.includes(cell.id)}
-            editing={editing.has(cell.id)}
-            onSelect={() => setSelected(cell.id)}
-            onEdit={(on) =>
-              setEditing((prev) => {
-                const next = new Set(prev)
-                if (on) next.add(cell.id)
-                else next.delete(cell.id)
-                return next
-              })
-            }
-            onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
-            onRun={(advance) => runCell(cell.id, advance)}
-            onMove={(step) =>
-              updateCells((all) => {
-                const at = all.findIndex((each) => each.id === cell.id)
-                const to = at + step
-                if (to < 0 || to >= all.length) return all
-                const next = [...all]
-                ;[next[at], next[to]] = [next[to], next[at]]
-                return next
-              })
-            }
-            onDelete={() => {
-              const neighbour = cells[index + 1] ?? cells[index - 1]
-              updateCells((all) => all.filter((each) => each.id !== cell.id))
-              setSelected(neighbour?.id ?? null)
-            }}
-            diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
-            complete={complete}
-            inspect={inspect}
-            onClear={() =>
-              updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
-            }
-            onType={(type) =>
-              updateCell(cell.id, (prev) => ({
-                ...prev,
-                type,
-                ...(type !== 'code' && { outputs: [], executionCount: null }),
-              }))
+          <ProposalView
+            proposal={proposal}
+            before=""
+            after={proposal.code}
+            inCell
+            title={
+              proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
+                ? 'Nova suggests a new Markdown cell'
+                : 'Nova suggests a new code cell'
             }
           />
-        ))}
-        {notebook && (
-          <div className="nb-add">
-            <button type="button" onClick={() => addCell('code', true)}>
-              + Code
+        </section>
+      ))
+
+  // The places its Markdown names ("Section 4.2") link into its paper's
+  // Reader, for a file in a paper's folder (v9.21.0, `SkylabMarkdown`).
+  const openPlace = usePaperPlaces(path)
+
+  return (
+    <PaperRefContext.Provider value={openPlace}>
+      <div className="nb">
+        {/* The path is the header's breadcrumb now (`SkylabCrumbs`). */}
+        <div className="skylab-note-bar nb-bar">
+          <span
+            className={`nb-kernel is-${kernelState}`}
+            role="status"
+            title="This notebook’s kernel"
+          >
+            {KERNEL_TEXT[kernelState]}
+          </span>
+          <span className="nb-actions">
+            <span className="nb-open">
+              <button
+                type="button"
+                onClick={toggleOpenMenu}
+                aria-expanded={openMenu}
+                aria-label="Open in…"
+                title="Open this notebook in an IDE, for heavy debugging"
+              >
+                <OpenGlyph />
+                <span className="nb-label">Open in…</span>
+                <span className="nb-caret" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+              {openMenu && (
+                <>
+                  <div className="skylab-menu-scrim" onClick={() => setOpenMenu(false)} />
+                  <div className="skylab-menu nb-open-menu" role="menu">
+                    {apps === null ? (
+                      <span className="nb-open-note">Looking for IDEs…</span>
+                    ) : apps.apps.length === 0 ? (
+                      <span className="nb-open-note">
+                        No IDE found here. Add one in Settings → General → Open notebooks with.
+                      </span>
+                    ) : (
+                      apps.apps.map((app) => (
+                        <button
+                          key={app.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void openElsewhere({ app: app.id })}
+                        >
+                          {app.name}
+                        </button>
+                      ))
+                    )}
+                    <div className="nb-open-divider" role="separator" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void openElsewhere('reveal')}
+                    >
+                      Show in {apps?.fileManager ?? 'Finder'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void openElsewhere('python')}
+                      title="For PyCharm (or any IDE): use this as the interpreter, and its packages match the notebook's"
+                    >
+                      Copy Python path
+                    </button>
+                  </div>
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => run(cells.map((cell) => cell.id))}
+              disabled={!canRun || cells.length === 0}
+              title="Run every code cell, top to bottom; an error stops the run"
+              aria-label="Run all"
+            >
+              <span className="nb-symbol" aria-hidden="true">
+                ▶
+              </span>
+              <span className="nb-label">Run all</span>
             </button>
-            <button type="button" onClick={() => addCell('markdown', true)}>
-              + Markdown
+            <button
+              type="button"
+              onClick={interrupt}
+              disabled={!running}
+              title="Stop the running cell; the kernel keeps its variables"
+              aria-label="Interrupt"
+            >
+              <span className="nb-symbol" aria-hidden="true">
+                ■
+              </span>
+              <span className="nb-label">Interrupt</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void restart()}
+              disabled={!canRun}
+              title="Restart the kernel: every variable goes, the cells and outputs stay"
+              aria-label="Restart"
+            >
+              <span className="nb-symbol" aria-hidden="true">
+                ↻
+              </span>
+              <span className="nb-label">Restart</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateCells((all) =>
+                  all.map((cell) =>
+                    cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
+                  ),
+                )
+              }
+              disabled={
+                !cells.some((cell) => cell.outputs.length > 0 || cell.executionCount !== null)
+              }
+              title="Clear every cell’s output and run count; the kernel keeps its variables"
+              aria-label="Clear outputs"
+            >
+              <BroomGlyph />
+              <span className="nb-label">Clear outputs</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => addCell('code')}
+              title="Add a code cell below the selected one"
+              aria-label="Add a code cell"
+            >
+              <CodeGlyph />
+              <span className="nb-label">Code</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => addCell('markdown')}
+              title="Add a Markdown cell below the selected one"
+              aria-label="Add a Markdown cell"
+            >
+              <MarkdownGlyph />
+              <span className="nb-label">Markdown</span>
+            </button>
+          </span>
+          <span
+            className={`skylab-note-status is-${state}`}
+            role="status"
+            title={state === 'error' ? message : undefined}
+          >
+            {STATUS_TEXT[state]}
+          </span>
+        </div>
+        {state === 'conflict' && (
+          <div className="skylab-conflict" role="alert">
+            <span>This notebook changed on disk since you opened it.</span>
+            <button type="button" onClick={keepMine}>
+              Keep this version
+            </button>
+            <button type="button" onClick={() => void loadTheirs()}>
+              Load the one on disk
             </button>
           </div>
         )}
+        {kernelState === 'building' && (
+          <p className="nb-banner" role="status">
+            Setting up Python for notebooks: numpy, matplotlib and pandas, in a folder of their own.
+            The first time takes about a minute; it only happens once.
+          </p>
+        )}
+        {kernelState === 'no-lab' && (
+          <p className="nb-banner is-problem" role="alert">
+            Running code needs the <code>lab</code> extra:{' '}
+            <code>pip install 'curious-astronaut[lab]'</code>, then restart the app. You can still
+            write and save cells.
+          </p>
+        )}
+        {(kernelState === 'setup-failed' || kernelState === 'failed') && (
+          <div className="nb-banner is-problem" role="alert">
+            <span>
+              {kernelState === 'setup-failed'
+                ? 'Setting up Python for notebooks failed.'
+                : 'The kernel didn’t start.'}{' '}
+              {notice}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setNotice('')
+                void (kernelState === 'setup-failed'
+                  ? buildSkylabPython().then(() => ensureKernel())
+                  : ensureKernel())
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {notice && kernelState !== 'setup-failed' && kernelState !== 'failed' && (
+          <div className="nb-banner" role="status">
+            <span>{notice}</span>
+            <button
+              type="button"
+              className="nb-banner-close"
+              onClick={() => setNotice('')}
+              title="Dismiss"
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+        {pending.length > 1 && (
+          <div className="proposal-bar" role="group" aria-label="Nova’s changes">
+            <span>{pending.length} changes from Nova, waiting for you</span>
+            <button type="button" className="proposal-accept" onClick={() => settleAll(path, true)}>
+              Accept all
+            </button>
+            <button type="button" onClick={() => settleAll(path, false)}>
+              Reject all
+            </button>
+          </div>
+        )}
+        <div className="nb-cells" key={epoch}>
+          {notebook && cells.length === 0 && (
+            <div className="nb-empty">
+              <p>An empty notebook. Add a cell to start.</p>
+            </div>
+          )}
+          {cells.map((cell, index) => (
+            <Fragment key={cell.id}>
+              <Cell
+                key={rebuilt[cell.id] ?? 0}
+                cell={cell}
+                index={index + 1}
+                proposal={pending.find(
+                  (proposal) =>
+                    proposal.change.kind === 'cell' && proposal.change.cellId === cell.id,
+                )}
+                selected={selected === cell.id}
+                running={running === cell.id}
+                queued={queued.includes(cell.id)}
+                editing={editing.has(cell.id)}
+                onSelect={() => setSelected(cell.id)}
+                onEdit={(on) =>
+                  setEditing((prev) => {
+                    const next = new Set(prev)
+                    if (on) next.add(cell.id)
+                    else next.delete(cell.id)
+                    return next
+                  })
+                }
+                onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
+                onRun={(advance) => runCell(cell.id, advance)}
+                onMove={(step) =>
+                  updateCells((all) => {
+                    const at = all.findIndex((each) => each.id === cell.id)
+                    const to = at + step
+                    if (to < 0 || to >= all.length) return all
+                    const next = [...all]
+                    ;[next[at], next[to]] = [next[to], next[at]]
+                    return next
+                  })
+                }
+                onDelete={() => {
+                  const neighbour = cells[index + 1] ?? cells[index - 1]
+                  updateCells((all) => all.filter((each) => each.id !== cell.id))
+                  setSelected(neighbour?.id ?? null)
+                }}
+                onFix={(error) => fixWithNova(cell.id, index + 1, error)}
+                diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
+                complete={complete}
+                inspect={inspect}
+                onClear={() =>
+                  updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+                }
+                onType={(type) =>
+                  updateCell(cell.id, (prev) => ({
+                    ...prev,
+                    type,
+                    ...(type !== 'code' && { outputs: [], executionCount: null }),
+                  }))
+                }
+              />
+              {proposedAfter(cell.id)}
+            </Fragment>
+          ))}
+          {proposedAfter(null)}
+          {notebook && (
+            <div className="nb-add">
+              <button type="button" onClick={() => addCell('code', true)}>
+                + Code
+              </button>
+              <button type="button" onClick={() => addCell('markdown', true)}>
+                + Markdown
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </PaperRefContext.Provider>
   )
 }

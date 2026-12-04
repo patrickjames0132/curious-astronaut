@@ -6,14 +6,34 @@
  *   a vanished kernel replaced once, and autosaving the .ipynb. Real CodeMirror; the API stubbed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fileOnScreen } from '../../../src/skylab/onScreen'
+import { clearProposals, propose } from '../../../src/skylab/proposals'
+import type { ReactElement } from 'react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import workspace from '../../../src/store/workspace'
+import transcript from '../../../src/store/transcript'
+import explorations from '../../../src/store/explorations'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { startCompletion } from '@codemirror/autocomplete'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../../src/api'
 import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../src/api'
+import { KEEP_CHAT_EVENT } from '../../../src/assistant/keepChatInView'
 import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
 import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
+
+/**
+ * Render inside a store, as the app does: the notebook asks Nova through it.
+ *
+ * @param ui What to render.
+ * @returns The render result.
+ */
+function renderInStore(ui: ReactElement) {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  return render(<Provider store={store}>{ui}</Provider>)
+}
 
 const READY: SkylabPython = { state: 'ready', detail: '', packages: ['ipykernel'], lab: true }
 
@@ -53,6 +73,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.useRealTimers()
+  clearProposals()
 })
 
 /**
@@ -67,7 +88,7 @@ async function open(...sources: string[]) {
     content: notebookOf(...sources),
     version: '1796266771493388715',
   })
-  const view = render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  const view = renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
   // The kernel's "Ready" and the cells' editors arrive separately; on a slow
   // runner (CI's Ubuntu) Ready came first and a test found no editor yet.
@@ -177,7 +198,7 @@ it('sets up Python first when it isn’t there, saying so', async () => {
     content: notebookOf('1'),
     version: '1',
   })
-  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText(/Setting up Python for notebooks/)).toBeTruthy())
   expect(build).toHaveBeenCalled()
   await act(async () => {
@@ -193,7 +214,7 @@ it('says what to install when the lab extra is missing, and starts no kernel', a
     content: notebookOf('1'),
     version: '1',
   })
-  render(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
   await waitFor(() => expect(screen.getByText(/curious-astronaut\[lab\]/)).toBeTruthy())
   expect(api.startSkylabKernel).not.toHaveBeenCalled()
 })
@@ -357,6 +378,9 @@ it('copies the notebooks’ Python path for an IDE’s interpreter', async () =>
   fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
   expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
+  // A notice goes away with its ✕.
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByText(/choose it as the interpreter/)).toBeNull()
 })
 
 it('names every header action for tooltips and screen readers, labels or not', async () => {
@@ -373,4 +397,111 @@ it('names every header action for tooltips and screen readers, labels or not', a
     const button = screen.getByRole('button', { name })
     expect(button.title).not.toBe('')
   }
+})
+
+it('Fix with Nova opens the dock and asks why the failing cell failed, from that cell', async () => {
+  runsAs({
+    '1/0': [
+      {
+        type: 'output',
+        output: {
+          output_type: 'error',
+          ename: 'ZeroDivisionError',
+          evalue: 'division by zero',
+          traceback: ['ZeroDivisionError: division by zero'],
+        },
+      },
+      { type: 'done' },
+    ],
+  })
+  const stream = vi.spyOn(api, 'streamAskSkylab').mockResolvedValue()
+  const opened = vi.fn()
+  window.addEventListener(KEEP_CHAT_EVENT, opened)
+  await open('x = 1', '1/0')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 2' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Fix with Nova' }))
+  await waitFor(() => expect(stream).toHaveBeenCalled())
+  window.removeEventListener(KEEP_CHAT_EVENT, opened)
+  expect(opened).toHaveBeenCalled()
+  const body = stream.mock.calls[0][0]
+  expect(body.question).toBe(
+    'Cell 2 fails with ZeroDivisionError: division by zero. Why, and how do I fix it?',
+  )
+  expect(body.file).toBe('n.ipynb')
+  expect(body.focus).toBe(1)
+})
+
+it('shows Nova’s proposals inline, and changes the notebook only on Accept', async () => {
+  await open('x = 1', 'y = 2')
+  const cells = fileOnScreen()!.cells!
+  act(() => {
+    propose('n.ipynb', 'y = 20', { kind: 'cell', cellId: cells.idAt(2)! })
+    propose('n.ipynb', '## Why x', {
+      kind: 'new-cell',
+      afterId: cells.idAt(1)!,
+      cellType: 'markdown',
+    })
+  })
+  // The changed cell shows its diff in place of its editor, red out and green in.
+  const change = screen.getByRole('group', { name: 'Nova suggests a change to cell 2' })
+  expect(change.querySelector('.proposal-removed')!.textContent).toContain('y = 2')
+  expect(change.querySelector('.proposal-added')!.textContent).toContain('y = 20')
+  // The new cell waits after the cell it would follow, before the next one,
+  // built like a cell: its box, with the change inside.
+  const added = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
+  const order = [...document.querySelectorAll('.nb-cell, .nb-cell-proposed')].map((element) =>
+    element.getAttribute('aria-label'),
+  )
+  expect(order).toEqual(['Cell 1, code', 'Proposed Markdown cell', 'Cell 2, code'])
+  // Layered like a cell: the header across the box, the lines in an inner box.
+  expect(added.querySelector(':scope > .proposal-head')).toBeTruthy()
+  expect(added.querySelector(':scope > .proposal-cell > .proposal-lines')).toBeTruthy()
+  expect(screen.getByText('2 changes from Nova, waiting for you')).toBeTruthy()
+  expect(cells.source(cells.idAt(2)!)).toBe('y = 2')
+
+  fireEvent.click(within(change).getByRole('button', { name: 'Accept' }))
+  expect(cells.source(cells.idAt(2)!)).toBe('y = 20')
+  // Accepting redraws the cells, so the new cell's proposal is found afresh.
+  const waiting = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
+  fireEvent.click(within(waiting).getByRole('button', { name: 'Reject' }))
+  expect(
+    screen
+      .queryAllByRole('group', { name: /Nova suggests/ })
+      .map((group) => group.getAttribute('aria-label')),
+  ).toEqual([])
+  expect(document.querySelectorAll('.nb-cell')).toHaveLength(2)
+  clearProposals()
+})
+
+it('keeps the other cells in place when a change is accepted, so the page stays put', async () => {
+  await open('x = 1', 'y = 2')
+  const cells = fileOnScreen()!.cells!
+  const editors = () => [...document.querySelectorAll('.cm-editor')]
+  const [first, second] = editors()
+  act(() => {
+    propose('n.ipynb', 'z = 3', { kind: 'new-cell', afterId: cells.idAt(2)!, cellType: 'code' })
+  })
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Nova suggests a new code cell' })).getByRole(
+      'button',
+      { name: 'Accept' },
+    ),
+  )
+  // The cells already there kept their editors: nothing was rebuilt.
+  await waitFor(() => expect(editors()).toHaveLength(3))
+  expect(first.isConnected && second.isConnected).toBe(true)
+  // A replacement rebuilds its own cell's editor, and only that one.
+  act(() => {
+    propose('n.ipynb', 'y = 20', { kind: 'cell', cellId: cells.idAt(2)! })
+  })
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Nova suggests a change to cell 2' })).getByRole(
+      'button',
+      { name: 'Accept' },
+    ),
+  )
+  await waitFor(() => expect(editors()[1].textContent).toContain('y = 20'))
+  expect(first.isConnected).toBe(true)
+  expect(second.isConnected).toBe(false)
+  clearProposals()
 })

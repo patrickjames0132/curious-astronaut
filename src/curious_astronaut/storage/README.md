@@ -90,6 +90,19 @@ list backed by it would work all afternoon and then quietly empty overnight.
   places (the column and the copy inside the stored blob), or the next save
   would put the old one back; and it deliberately leaves `updated_at` alone,
   since the list sorts by it and renaming a session is not working on it.
+- **`skylab_chats` reads across explorations** (v9.21.0). Skylab is one
+  folder for every exploration, but a question asked beside a file lives in
+  the exploration it was asked in, tagged `{tool: "skylab", path}`. To point
+  back to it from elsewhere, rows are narrowed in SQL (`instr` on the path's
+  JSON spelling) and only those blobs parsed and walked for user turns with
+  that tag. Cheap at a person's few dozen explorations; an index would only
+  pay at thousands.
+  Each exploration also names the chat that asked most about the file
+  (`chat`), which Nova's panel opens when the reader follows there.
+- **`move_skylab_paths` follows a moved Skylab file** (v9.21.0): the
+  rename and move routes call it, and every saved blob's Skylab tags at or
+  under the old path take the new one. It leaves `updated_at` alone, like
+  `rename_session`: following a file isn't working on the exploration.
 - **An overwrite moves `updated_at` only when the conversation changed**
   (v9.8.0). The autosave re-POSTs on every settled change, and most are the
   view moving: the open thread, the Reader's page, the tool beside a paper.

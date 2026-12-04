@@ -22,6 +22,7 @@ import { documentRef } from '../reader/askReader'
 import AuthorList from '../ui/AuthorList'
 import SkylabIcon from '../skylab/SkylabIcon'
 import { useBusy } from './busy'
+import { useOpening } from '../skylab/readerTrip'
 import './tools.css'
 
 /** One card on the home: what it opens and how it introduces itself. */
@@ -191,6 +192,7 @@ export default function ToolCards({
   // by the same paper id it gathers for; the Reader's reading-in of the
   // paper, by the ref it reads by (`documentRef`).
   const building = useAppSelector((state) => state.workspace.loading)
+  const opening = useOpening()
   const learning = useBusy(`knowledge:${thread.id}:`)
   const reviewedId = thread.paper?.id ?? thread.data.graph_ref?.seed.id
   const gathering = useBusy(reviewedId ? `reviews:${reviewedId}:` : null)
@@ -269,6 +271,19 @@ export default function ToolCards({
                   <SkylabIcon />
                 </span>
                 <span className="tool-card-title">Skylab</span>
+                {/* A place link opening its paper (v9.21.0), seen from here
+                    too, if the reader left Skylab meanwhile. */}
+                {opening && (
+                  <span
+                    className="tool-card-status"
+                    role="status"
+                    aria-label={`Skylab: opening ${opening} in the Reader`}
+                    title={`Opening ${opening} in the Reader`}
+                  >
+                    <span className="spin" aria-hidden="true" />
+                    Opening the Reader…
+                  </span>
+                )}
               </span>
               <span className="tool-card-blurb">
                 Your notes and Python notebooks on this paper, as files in its own folder on your

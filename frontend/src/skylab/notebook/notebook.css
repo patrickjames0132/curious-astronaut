@@ -75,6 +75,13 @@
   font-size: 13px;
   color: var(--text-strong);
 }
+/* A banner's ✕, at its far end. */
+.nb-banner .nb-banner-close {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-color: transparent;
+  color: var(--muted);
+}
 .nb-banner.is-problem {
   background: color-mix(in srgb, #d9705c 10%, transparent);
 }
@@ -412,4 +419,68 @@
   .nb-actions button {
     padding: 3px 8px;
   }
+}
+
+/* --- Nova beside the notebook (v9.21.0) --- */
+.nb-error-block {
+  position: relative;
+}
+.nb-fix {
+  margin: 2px 12px 6px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 55%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
+  color: var(--skylab-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.nb-fix:hover,
+.nb-fix:focus-visible {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--skylab-ink) 35%, transparent);
+}
+/* Under a code block in Nova's answer: Insert, Replace, and the change. */
+.nb-code-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 10px;
+}
+.nb-code-actions > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nb-code-actions > button:hover,
+.nb-code-actions > button:focus-visible {
+  border-color: var(--skylab-ink);
+  color: var(--skylab-ink);
+}
+.nb-code-actions > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nb-code-actions > .nb-accept {
+  border-color: color-mix(in srgb, #6cbf7a 70%, var(--border));
+  color: #6cbf7a;
+}
+.nb-code-done {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* A new cell Nova proposes (v9.21.0): the proposal's box at the cells'
+   width, spaced like a cell; its lines in an inner box past the gutter
+   (`.proposal-cell`, skylab.css), as a cell's code sits. */
+.nb-cell-proposed {
+  margin: 0 0 12px;
 }

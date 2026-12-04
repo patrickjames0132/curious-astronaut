@@ -15,6 +15,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { requestSkylabOpen } from '../skylab/openRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
@@ -615,6 +616,12 @@ export const openTag = createAsyncThunk<
 >('workspace/openTag', async ({ tag, chatId }, { dispatch, getState }) => {
   if (!tag) {
     await dispatch(activateThread(chatId))
+    return
+  }
+  // A Skylab question (v9.21.0) names a file, not a paper: the shell opens
+  // Skylab there.
+  if (tag.tool === 'skylab') {
+    if (tag.path) requestSkylabOpen(tag.path)
     return
   }
   const { explorations } = getState()

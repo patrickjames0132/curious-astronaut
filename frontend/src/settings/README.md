@@ -98,6 +98,22 @@ overlays).
   for minimum/maximum beats (default 7–12). Its track spans 1–30, expanding to
   preserve a larger configured maximum. Reset clears both beat overrides.
 - **Every section carries a one-paragraph `blurb`** saying what it is for.
+- **Skylab has its own section** (v9.21.0, Patrick: not in General): the
+  folder it keeps notes in (`storage.skylab_dir`) and the reader's own apps
+  for a notebook's "Open in…" (`skylab.open_with`). A plain section, no
+  sub-pages, until it holds more. **Those apps are a list editor**
+  (`OpenWithList`), the way Windows edits the PATH (Patrick): a row per
+  app, New / Edit / Delete / Move up / Move down beside it, a row edited in
+  place (Enter keeps it, Escape leaves it, one left empty goes). It replaced
+  a box of `Name: command` lines, where a mistyped line silently wasn't an
+  app. No Browse: a page can't learn an app's path on disk. **The apps
+  Skylab finds here come first**, marked *found* with where they are: Delete
+  hides one (`skylab.hidden_apps`, remembered across restarts, while an app
+  installed later still shows), *Show hidden* brings them back, and their
+  command, being Skylab's, isn't edited or moved. **The Skylab folder shows
+  the folder it is** (`SkylabDirInput`): the default written out, not an
+  empty box meaning it; the default, or the box left empty, saves as no
+  setting.
 - **Library is a section of four sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*

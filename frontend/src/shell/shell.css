@@ -523,6 +523,15 @@
   outline-offset: 2px;
 }
 
+/* Skylab's item while a place link opens its paper (v9.21.0). */
+.rail-skylab-spin {
+  margin-left: auto;
+  border-top-color: var(--skylab-ink);
+}
+.rail-skylab .rail-glyph .spin {
+  border-top-color: var(--skylab-ink);
+}
+
 /* --- still working --- */
 /* Three quiet dots on an exploration whose answer is still streaming. This is
    the only status the rail carries: saving is silent by design, but a reader

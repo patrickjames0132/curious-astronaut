@@ -733,6 +733,8 @@ describe('editing a question', () => {
     const thread = { id: 'paper', title: 'Attention', data: { provider: 's2' } } as ThreadRecord
     readerView = {
       tool: 'reader',
+      tag: paperTag(thread, 'reader'),
+      provider: 's2',
       thread,
       available: true,
       ask,

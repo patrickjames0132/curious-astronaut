@@ -122,6 +122,26 @@ Nothing is ever deleted for good. `trash` hands the path to **send2trash**
 dependency since v9.17.0. The tree's 🗑 Delete calls it at once, like the rail's
 Delete; a confirmation for every Delete in the app is a OnePager ticket.
 
+## The paper a file belongs to (v9.21.0)
+
+Nova grounds a question asked in Skylab in the paper whose folder the file
+sits in. `paper_of(path)` walks up from the file to the nearest folder marked
+as a paper's. It's the marker that counts, so a dragged folder still works.
+A paper's marker now also carries **`ref`**, how Nova reads the paper (its
+arXiv id when it has one, else the provider's id), and its **`title`**: the
+card sends both to `locate`, which writes them into a new marker and fills
+them into an older one the next time it's opened. Owning a folder still
+compares only `kind`, `id` and `exploration`. `paper_of` also names the exploration
+whose folder the paper's sits in (from the marker, or the exploration folder
+above it for markers older than that), so a place link clicked from another
+exploration opens that exploration's paper thread (v9.21.0). A notebook's own metadata comes first, though:
+one made in a paper's folder records the paper there
+(`metadata.curious_astronaut.paper`, `NOTEBOOK_KEY`), and `move` writes it
+into any notebook leaving a paper's folder without one, so a notebook keeps
+its paper wherever it goes. The rename and move routes also rewrite the
+chats asked beside the file (`storage/sessions.move_skylab_paths`). The rare
+cases this leaves are listed in `frontend/src/skylab/README.md`.
+
 ## Notebooks (v9.19.0)
 
 `.ipynb` files are `notebook` in the tree and read and save through the same
@@ -218,7 +238,13 @@ machine without VS Code did nothing, so the server finds the IDEs itself:
   found. The tests simulate these folders; the real check is a Windows
   machine.
 - **The reader's own**: `skylab.open_with` in config.json (Settings →
-  General → Open notebooks with), each a name and a command.
+  Skylab → Open notebooks with), each a name and a command.
+- **Found apps are defaults the reader can remove** (v9.21.0, Patrick):
+  Settings lists them first (`found_apps`, `GET /api/skylab/apps/found`),
+  and removing one records its id in `skylab.hidden_apps`, which
+  `available` skips. Hiding rather than copying the found apps into
+  config.json is the point: a removed app stays removed across restarts,
+  and an app installed later still appears by itself.
 
 **Commands never come from the browser:** it sends an app's id
 (`custom:<n>` for the reader's own). A custom command is split like a shell

@@ -17,7 +17,9 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 
 from .... import optional
 from ....config import config
@@ -27,6 +29,7 @@ from ....services import pdf as pdf_service
 from ....services.graph import Provider
 from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
+from ....services.skylab import workspace as skylab_workspace
 
 log = logging.getLogger(__name__)
 
@@ -400,3 +403,132 @@ def boxed_figures(raw: object) -> tuple[str, list[bytes]]:
         "quote gives the caption. Read the figure from the picture."
     )
     return block, figures
+
+
+#: The most of a Skylab file Nova reads, in characters: a notebook's code is
+#: the point, but a notebook can hold megabytes of outputs.
+SKYLAB_LIMIT = 40_000
+#: The most of one output's text kept, and of a traceback's last lines.
+OUTPUT_LIMIT = 1_500
+TRACEBACK_LINES = 20
+
+#: ANSI colour codes, as IPython puts them in a traceback: noise to a model.
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _text_of(value: object) -> str:
+    """A notebook field that may be a string or a list of lines, as one string.
+
+    Args:
+        value: The field.
+
+    Returns:
+        Its text ('' for anything else).
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "".join(part for part in value if isinstance(part, str))
+    return ""
+
+
+def _output_line(output: object) -> str:
+    """One cell output, as the model reads it: text clipped, errors whole.
+
+    An error is what a fix needs, so its traceback's last lines are kept (ANSI
+    stripped); a plot is named, not sent; HTML falls back to its plain text.
+
+    Args:
+        output: The ``.ipynb`` output.
+
+    Returns:
+        The output as prompt text ('' for one with nothing to show).
+    """
+    if not isinstance(output, dict):
+        return ""
+    kind = output.get("output_type")
+    if kind == "stream":
+        return f"[{output.get('name', 'stdout')}]\n{_text_of(output.get('text'))[-OUTPUT_LIMIT:]}"
+    if kind == "error":
+        trace = _ANSI.sub("", "\n".join(_text_of(line) for line in output.get("traceback") or []))
+        lines = trace.strip().splitlines()[-TRACEBACK_LINES:]
+        head = f"[error] {output.get('ename', '')}: {output.get('evalue', '')}"
+        return head + ("\n" + "\n".join(lines) if lines else "")
+    raw = output.get("data")
+    data: dict = raw if isinstance(raw, dict) else {}
+    if any(mime.startswith("image/") for mime in data):
+        return "[a plot or image]"
+    plain = _text_of(data.get("text/plain"))
+    return f"[result]\n{plain[:OUTPUT_LIMIT]}" if plain else ""
+
+
+def _notebook_lines(content: str, focus: object) -> str:
+    """A notebook laid out for the model: each cell numbered, its outputs trimmed.
+
+    Args:
+        content: The ``.ipynb`` text, as the editor holds it.
+        focus: The 0-based index of the cell in focus, if any.
+
+    Returns:
+        The notebook as prompt text, or '' when it isn't a notebook.
+    """
+    try:
+        cells = json.loads(content).get("cells")
+    except (ValueError, AttributeError):
+        return ""
+    if not isinstance(cells, list):
+        return ""
+    blocks: list[str] = []
+    for index, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            continue
+        kind = "Markdown" if cell.get("cell_type") == "markdown" else "code"
+        marker = "  <- the cell in focus" if index == focus else ""
+        block = f"--- Cell {index + 1} ({kind}){marker} ---\n{_text_of(cell.get('source'))}"
+        outputs = [line for line in map(_output_line, cell.get("outputs") or []) if line]
+        if outputs:
+            block += "\nOutput:\n" + "\n".join(outputs)
+        blocks.append(block)
+    return "\n\n".join(blocks)
+
+
+def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
+    """What a question asked in Skylab lends the model (v9.21.0).
+
+    The file as it stands on screen (a notebook laid out cell by cell with
+    its outputs trimmed, or a note), which cell is in focus, and, when the
+    file sits in a paper's folder, that paper as the Reader would lend it,
+    so an answer about the code stays grounded in the paper it implements.
+
+    Args:
+        view: The request's ``skylab`` view: ``file``, ``content``,
+            ``focus?`` (a 0-based cell index).
+        provider: Who to ask for a non-arXiv paper's PDF.
+
+    Returns:
+        ``(block, read)``: the block for the researcher's prompt, or '' when
+        the view names no file; and the title of the paper laid out in it,
+        or '' when there is none, for the answer's "Read" step (Nova reads
+        the paper before it answers, and the reader should see that it did).
+    """
+    file = _clip(view.get("file"), 1_000)
+    content = _clip(view.get("content"), SKYLAB_LIMIT * 4)
+    if not file:
+        return "", ""
+    focus = view.get("focus") if isinstance(view.get("focus"), int) else None
+    if file.lower().endswith(".ipynb"):
+        laid_out = _notebook_lines(content, focus)
+        body = f"The notebook {file}, cell by cell:\n\n{laid_out or '(it is empty)'}"
+    else:
+        body = f"The note {file}:\n\n{content or '(it is empty)'}"
+    block = body[:SKYLAB_LIMIT]
+    paper = skylab_workspace.paper_of(file)
+    if not paper:
+        return block, ""
+    reading, _error = reading_context(paper["ref"], None, provider, paper["title"])
+    block += (
+        f"\n\nThis file sits in the folder of the paper “{paper['title']}”, "
+        "and it is the student's subject: "
+        + (f"the paper is below, already read for you.\n\n{reading}" if reading else "its text isn't available to read.")
+    )
+    return block, paper["title"] if reading else ""

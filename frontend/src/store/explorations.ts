@@ -212,6 +212,33 @@ export function threadTool(thread: ThreadRecord | undefined): ThreadTool | null 
 }
 
 export const explorationOpened = createAction<ExplorationRecord>('explorations/opened')
+
+/** A Skylab file or folder was renamed or moved (v9.21.0): the questions
+ *  asked beside it, or beside anything under it, follow it. */
+export const skylabPathMoved = createAction<{ from: string; to: string }>(
+  'explorations/skylabPathMoved',
+)
+
+/**
+ * Point the Skylab tags in some chat turns at a moved file's new path, in
+ * place (immer drafts).
+ *
+ * @param turns The turns.
+ * @param from Where the file or folder was.
+ * @param to Where it is now.
+ */
+export function retagSkylab(
+  turns: { tag?: { tool?: string; path?: string } }[],
+  from: string,
+  to: string,
+): void {
+  for (const turn of turns) {
+    const path = turn.tag?.tool === 'skylab' ? turn.tag.path : undefined
+    if (!path || !turn.tag) continue
+    if (path === from) turn.tag.path = to
+    else if (path.startsWith(`${from}/`)) turn.tag.path = `${to}${path.slice(from.length)}`
+  }
+}
 export const threadActivated = createAction<{
   explorationId: string
   thread: ThreadRecord
@@ -654,6 +681,13 @@ const slice = createSlice({
       .addCase(explorationOpened, (state, action) => {
         state.byId[action.payload.id] = action.payload
         state.activeId = action.payload.id
+      })
+      // The saved rows are rewritten by the server; these are the copies
+      // held here, which would otherwise save the old paths back.
+      .addCase(skylabPathMoved, (state, action) => {
+        for (const record of Object.values(state.byId))
+          for (const thread of record.threads)
+            retagSkylab(thread.data.chat, action.payload.from, action.payload.to)
       })
       .addCase(threadActivated, (state, action) => {
         const record = state.byId[action.payload.explorationId]

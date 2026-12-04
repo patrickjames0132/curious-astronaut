@@ -100,3 +100,22 @@ it('colours an error’s traceback', () => {
     'ZeroDivisionError: division by zero',
   )
 })
+
+it('plays an animation (a GIF, as IPython writes a rollout), not its text fallback', () => {
+  const { container } = render(
+    <Outputs
+      outputs={[
+        {
+          output_type: 'display_data',
+          data: {
+            'image/gif': 'R0lGODlhAQABAAAAACw=\n',
+            'text/plain': '<IPython.core.display.Image object>',
+          },
+        },
+      ]}
+    />,
+  )
+  const image = container.querySelector('img')!
+  expect(image.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlhAQABAAAAACw=')
+  expect(container.textContent).not.toContain('<IPython.core.display.Image object>')
+})

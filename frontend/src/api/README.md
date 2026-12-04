@@ -28,7 +28,8 @@ api/
                  (a 409 is a SkylabConflict), new/rename/move/trash, and a
                  paper's folder                            (routes/skylab.py);
                  and its notebooks (v9.19.0): the notebooks' Python, a
-                 kernel per notebook, a cell's output streamed as SSE;
+                 kernel per notebook, a cell's output streamed as SSE
+                 (Nova's Skylab view is agents.ts's streamAskSkylab);
                  and (v9.20.0) the squiggles (ruff), completion and docs
                  from the kernel, and a file's real path for an IDE
                                                     (routes/skylab_kernels.py)

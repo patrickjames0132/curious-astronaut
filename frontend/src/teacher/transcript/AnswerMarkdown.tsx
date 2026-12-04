@@ -9,6 +9,8 @@
  *   • math via remark-math + rehype-katex (the same KaTeX the rest of the app
  *     uses through `MathText` — beats, the detail panel, and search hits keep
  *     `MathText`; only answers get the fuller Markdown treatment),
+ *   • places in the paper ("Section 4.2", `remarkPaperRef`), links into its
+ *     Reader when `PaperRefContext` gives a way there (Nova in Skylab, v9.21.0)
  *   • `[n]` markers via `remarkCite`, made clickable when the answer's `graphRefs`
  *     map resolves them to a graph node (glowing that one paper on click) —
  *     and, with no graph to glow, resolved through `paperRefs` into a button
@@ -25,8 +27,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
+import type { Element as HastElement } from 'hast'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -36,8 +39,12 @@ import 'katex/dist/katex.min.css'
 import type { PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
+import { hastText } from './hastText'
 import { remarkCite } from './remarkCite'
+import { placeOfLink, remarkPaperRef } from './remarkPaperRef'
+import { PaperRefContext } from './paperRefContext'
 import { remarkQuote } from './remarkQuote'
+import { CodeActionsContext } from '../../skylab/notebook/CodeActions'
 
 /**
  * One node, lit — the companion to `GraphGlyph`, marking the chips that
@@ -86,7 +93,7 @@ function GraphGlyph() {
   )
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCite, remarkQuote]
+const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCite, remarkQuote, remarkPaperRef]
 const REHYPE_PLUGINS = [rehypeKatex]
 
 /**
@@ -122,14 +129,65 @@ export default function AnswerMarkdown({
   /** Light a quoted passage in the paper being read (the Reader's, v8.45.0). */
   onQuote?: (quote: string) => void
 }) {
+  // Beside a notebook (v9.21.0), Python blocks offer Insert and Replace.
+  const codeActions = useContext(CodeActionsContext)
+  const openPlace = useContext(PaperRefContext)
   const components = useMemo<Components>(
     () => ({
+      // A code block, with the notebook's buttons under it when there are any.
+      pre: ({ node, children }) => {
+        const code = node?.children.find(
+          (child): child is HastElement => child.type === 'element' && child.tagName === 'code',
+        )
+        const classes = code?.properties?.className
+        const language = (Array.isArray(classes) ? classes : [])
+          .map(String)
+          .find((name) => name.startsWith('language-'))
+        // Python for a notebook, Markdown for a note (v9.21.0); the actions
+        // decide which fits the file on screen.
+        const editable =
+          !language || /^language-(python|py|ipython|python3|markdown|md)$/.test(language)
+        return (
+          <>
+            <pre>{children}</pre>
+            {codeActions &&
+              code &&
+              editable &&
+              codeActions(
+                hastText(code).replace(/\n$/, ''),
+                (code.data as { meta?: string } | undefined)?.meta,
+                language?.replace(/^language-/, '') ?? '',
+              )}
+          </>
+        )
+      },
       // Links always open in a new tab — an answer lives in a docked panel.
-      a: ({ href, children }) => (
-        <a href={href} target="_blank" rel="noreferrer">
-          {children}
-        </a>
-      ),
+      a: ({ href, children, node }) => {
+        // A link Nova wrote to a place in the paper ("[Section 2](…ar5iv…#S2)")
+        // opens it in the Reader when there's one to open (v9.21.0).
+        const place = openPlace && href && node ? placeOfLink(href, hastText(node)) : null
+        if (place && openPlace)
+          return (
+            <a
+              href={href}
+              className="paper-place"
+              title="Open this in the paper's Reader"
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                openPlace(place.target, { href: href!, paper: place.paper })
+              }}
+            >
+              {children}
+            </a>
+          )
+        // Everything else leaves the app in a new tab, never this one.
+        return (
+          <a href={href} target="_blank" rel="noreferrer">
+            {children}
+          </a>
+        )
+      },
       // The synthetic citation element from remarkCite. Clickable only when its
       // index resolves to a node; otherwise it degrades to the bare `[n]` text.
       citeref: ({ index, children }: { index?: string; children?: ReactNode }) => {
@@ -267,8 +325,38 @@ export default function AnswerMarkdown({
         ) : (
           <q className="paper-quote-plain">{children}</q>
         ),
+      // A place in the paper the answer names (v9.21.0, `remarkPaperRef`):
+      // a link into the paper's Reader when there's a paper to open, else
+      // the words it was.
+      paperref: ({ target, children }: { target?: string; children?: ReactNode }) =>
+        target && openPlace ? (
+          <a
+            href="#"
+            className="paper-place"
+            title="Open this in the paper's Reader"
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              openPlace(target)
+            }}
+          >
+            {children}
+          </a>
+        ) : (
+          <>{children}</>
+        ),
     }),
-    [graphRefs, sourceRefs, paperRefs, onRefClick, onPaperSeed, provider, onQuote],
+    [
+      graphRefs,
+      sourceRefs,
+      paperRefs,
+      onRefClick,
+      onPaperSeed,
+      provider,
+      onQuote,
+      codeActions,
+      openPlace,
+    ],
   )
 
   // Dollars sorted out before remark-math ever sees them — money in prose is

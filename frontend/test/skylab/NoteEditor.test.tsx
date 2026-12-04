@@ -6,12 +6,20 @@
  *   answers, and the save that goes on the way out.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configureStore } from '@reduxjs/toolkit'
+import type { ReactElement } from 'react'
+import { Provider } from 'react-redux'
+import explorations from '../../src/store/explorations'
+import transcript from '../../src/store/transcript'
+import workspace from '../../src/store/workspace'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import { SkylabConflict, SkylabRequestError } from '../../src/api'
 import NoteEditor, { SAVE_DELAY_MS } from '../../src/skylab/NoteEditor'
+import { fileOnScreen } from '../../src/skylab/onScreen'
+import { clearProposals, propose } from '../../src/skylab/proposals'
 
 /** Versions as the server sends them: nanosecond times, 19 digits, as strings.
  *  As numbers they were rounded past 2^53 and every save was a false conflict. */
@@ -36,6 +44,17 @@ it('sends back the exact version it read, digit for digit, and the one it saved 
   })
   expect(save).toHaveBeenLastCalledWith('n.md', 'ab', SAVED)
 })
+
+/**
+ * Wrap in a store: a note's Markdown can open its paper's Reader (v9.21.0).
+ *
+ * @param ui The editor.
+ * @returns It, inside a store.
+ */
+function inStore(ui: ReactElement) {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  return <Provider store={store}>{ui}</Provider>
+}
 
 afterEach(() => {
   cleanup()
@@ -67,7 +86,7 @@ async function open(content: string, preview = true) {
   const read = vi
     .spyOn(api, 'readSkylabNote')
     .mockResolvedValue({ path: 'n.md', content, version: READ })
-  const view = render(<NoteEditor path="n.md" preview={preview} onMissing={() => {}} />)
+  const view = render(inStore(<NoteEditor path="n.md" preview={preview} onMissing={() => {}} />))
   await waitFor(() => expect(document.querySelector('.cm-editor')).toBeTruthy())
   return { read, view }
 }
@@ -149,6 +168,44 @@ it('sends a waiting save when the note is closed', async () => {
 it('tells Skylab when the note is gone', async () => {
   vi.spyOn(api, 'readSkylabNote').mockRejectedValue(new SkylabRequestError('gone', 404))
   const onMissing = vi.fn()
-  render(<NoteEditor path="gone.md" preview={false} onMissing={onMissing} />)
+  render(inStore(<NoteEditor path="gone.md" preview={false} onMissing={onMissing} />))
   await waitFor(() => expect(onMissing).toHaveBeenCalled())
+})
+
+it('takes Nova’s change to the note as an edit, and saves it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const save = vi
+    .spyOn(api, 'saveSkylabNote')
+    .mockResolvedValue({ path: 'n.md', content: '# SAC\n\n## Critics\n', version: SAVED })
+  await open('# SAC')
+  const note = fileOnScreen()!.note!
+  expect(note.text()).toBe('# SAC')
+  act(() => note.write('# SAC\n\n## Critics\n'))
+  expect(fileOnScreen()!.content()).toBe('# SAC\n\n## Critics\n')
+  await act(async () => {
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
+  })
+  expect(save).toHaveBeenLastCalledWith('n.md', '# SAC\n\n## Critics\n', READ)
+})
+
+it('shows Nova’s proposal in place of the note, and writes it only on Accept', async () => {
+  await open('# SAC')
+  act(() => {
+    propose('n.md', '## Critics', { kind: 'note', mode: 'append' })
+  })
+  const proposal = screen.getByRole('group', { name: 'Nova suggests adding to this note' })
+  const added = [...proposal.querySelectorAll('.proposal-added')].map((line) => [
+    line.querySelector('.proposal-mark')!.textContent,
+    line.querySelector('.proposal-text')!.textContent,
+  ])
+  // The mark in its margin, the text in its own column.
+  expect(added).toContainEqual(['+', '## Critics\n'])
+  expect(
+    document.querySelector<HTMLElement>('.skylab-note-edit:not(.skylab-note-proposal)')!.hidden,
+  ).toBe(true)
+  expect(fileOnScreen()!.note!.text()).toBe('# SAC')
+  fireEvent.click(within(proposal).getByRole('button', { name: 'Accept' }))
+  expect(fileOnScreen()!.note!.text()).toBe('# SAC\n\n## Critics\n')
+  expect(screen.queryByRole('group', { name: /Nova suggests/ })).toBeNull()
+  clearProposals()
 })

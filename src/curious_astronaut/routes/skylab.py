@@ -14,6 +14,8 @@ POST /api/skylab/rename   -> rename a file or folder where it sits
 POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
 POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
+GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
+GET  /api/skylab/paper    -> the paper a file's folder belongs to
 
 A note's ``version`` is its modification time in nanoseconds, **sent as a
 string**. As a JSON number it was rounded by the browser (19 digits, past
@@ -33,6 +35,7 @@ from flask.typing import ResponseReturnValue
 
 from ..services.skylab import workspace
 from ..services.skylab.workspace import Note, SkylabError
+from ..storage import sessions
 
 bp = Blueprint("skylab", __name__)
 
@@ -203,7 +206,9 @@ def api_skylab_rename() -> ResponseReturnValue:
     if not path or not name or not name.strip():
         return jsonify({"error": "path and name are required"}), 400
     try:
-        return jsonify({"path": workspace.rename(path, name)})
+        moved = workspace.rename(path, name)
+        sessions.move_skylab_paths(path, moved)
+        return jsonify({"path": moved})
     except SkylabError as error:
         return _refusal(error)
 
@@ -225,7 +230,10 @@ def api_skylab_move() -> ResponseReturnValue:
     if not path or destination is None:
         return jsonify({"error": "path and to are required"}), 400
     try:
-        return jsonify({"path": workspace.move(path, destination)})
+        moved = workspace.move(path, destination)
+        # Chats asked beside it, or anything under it, follow it (v9.21.0).
+        sessions.move_skylab_paths(path, moved)
+        return jsonify({"path": moved})
     except SkylabError as error:
         return _refusal(error)
 
@@ -252,12 +260,60 @@ def api_skylab_trash() -> ResponseReturnValue:
     return jsonify({"trashed": True})
 
 
+@bp.get("/api/skylab/paper")
+def api_skylab_paper() -> ResponseReturnValue:
+    """The paper a file's folder belongs to (v9.21.0).
+
+    What a section Nova names in an answer about the file links to: that
+    paper's Reader.
+
+    Query:
+        ``path``: the file's workspace-relative path.
+
+    Returns:
+        JSON ``{paper: {id, ref, title} | null}``, or 400 without a path.
+    """
+    path = request.args.get("path", "").strip()
+    if not path:
+        return jsonify({"error": "path is required"}), 400
+    return jsonify({"paper": workspace.paper_of(path)})
+
+
+@bp.get("/api/skylab/chats")
+def api_skylab_chats() -> ResponseReturnValue:
+    """The explorations whose chats asked Nova about a file (v9.21.0), and the
+    one it was made in.
+
+    Query:
+        ``path``: the file's workspace-relative path.
+
+    Returns:
+        JSON ``{explorations: [{id, name, questions, chat}], home: {id, name,
+        chat} | null}``, or 400 without a path. ``home`` is the exploration
+        whose folder the file is in, when it's saved.
+    """
+    path = request.args.get("path", "").strip()
+    if not path:
+        return jsonify({"error": "path is required"}), 400
+    explorations = sessions.skylab_chats(path)
+    # The exploration the file was made in (its folder's), with its name and
+    # the chat there that asked about it, if one did: the banner over the file.
+    home_id = workspace.exploration_of(path)
+    saved = sessions.get_session(home_id) if home_id else None
+    home = None
+    if saved:
+        asked = next((each for each in explorations if each["id"] == home_id), None)
+        home = {"id": home_id, "name": saved["name"], "chat": asked["chat"] if asked else None}
+    return jsonify({"explorations": explorations, "home": home})
+
+
 @bp.post("/api/skylab/locate")
 def api_skylab_locate() -> ResponseReturnValue:
     """Find, or make, the folder an exploration or one of its papers owns.
 
     Body:
-        ``{exploration: {id, name}, paper?: {id, title}}``.
+        ``{exploration: {id, name}, paper?: {id, title, ref?}}``: ``ref``
+        is how Nova reads the paper (v9.21.0).
 
     Returns:
         JSON ``{path}`` of the folder.
@@ -273,5 +329,6 @@ def api_skylab_locate() -> ResponseReturnValue:
         exploration_name=_text(exploration, "name") or "",
         paper_id=_text(paper, "id"),
         paper_title=_text(paper, "title"),
+        paper_ref=_text(paper, "ref"),
     )
     return jsonify({"path": path})

@@ -836,3 +836,40 @@ def test_the_papers_view_answers_across_its_papers(client, monkeypatch):
     assert [paper.id for paper in seen["nodes"]] == ["seed01", "sac"]
     lone = client.post("/api/assistant", json={"question": "q", "view": {"kind": "papers", "papers": [SEED]}})
     assert lone.status_code == 400
+
+
+def test_the_skylab_view_answers_from_the_notebook_without_paper_search(client, monkeypatch):
+    """Nova in Skylab (v9.21.0): the graph-free researcher, handed the file as
+    it stands on screen, never searching the literature, never routed."""
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen.update(kwargs)
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    view = {"kind": "skylab", "file": "scratch.md", "content": "Notes on Q-learning."}
+    response = client.post("/api/assistant", json={"question": "what is gamma?", "view": view})
+    assert frames(response) == [("token", {"text": "ok"}), ("done", {})]
+    assert seen["paper_search"] is False
+    assert seen["workspace"].startswith("The note scratch.md:\n\nNotes on Q-learning.")
+    # No file, no answer; and no lecture or guide in Skylab.
+    assert client.post("/api/assistant", json={"question": "x", "view": {"kind": "skylab"}}).status_code == 400
+    lecture_asked = client.post("/api/assistant", json={"question": "x", "workflow": "lecture", "view": view})
+    assert lecture_asked.status_code == 400
+
+
+def test_the_skylab_view_shows_the_paper_it_read(client, monkeypatch):
+    """A file in a paper's folder: the answer opens with a "Read" step naming
+    the paper, since the paper rides in the prompt, not through a tool."""
+    from curious_astronaut.agents.orchestrators.assistant import context
+
+    def fake_run(**kwargs):
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    monkeypatch.setattr(context, "skylab_context", lambda view, provider: ("The note n.md", "Playing Atari"))
+    view = {"kind": "skylab", "file": "n.md", "content": "x"}
+    shown = frames(client.post("/api/assistant", json={"question": "what is gamma?", "view": view}))
+    assert shown[0] == ("trace", {"action": "read", "ok": True, "index": None, "title": "Playing Atari", "detail": "full"})
+    assert shown[1:] == [("token", {"text": "ok"}), ("done", {})]

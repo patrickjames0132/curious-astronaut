@@ -504,7 +504,7 @@ export const SKYLAB_TOUR: TourStep[] = [
       'anywhere with + Folder. Click a note to open it, and click it again (or a folder) to ' +
       'close it. Drag a note or folder onto a folder to move it there, or onto empty space ' +
       'for the top; hold over a closed folder to open it. ⋮ on a row renames or deletes it. ' +
-      'Drag the panel’s edge to resize it; « at its foot folds it away, » brings it back. ' +
+      'Drag the panel’s edge to resize it; « at its foot folds it away, and » or the folder at its top brings it back. ' +
       'Deleting sends it to your system Trash, so it can still be put back.',
   },
   {
@@ -527,6 +527,18 @@ export const SKYLAB_TOUR: TourStep[] = [
       'rendered beside you as you type (Preview hides it). They save on their own a moment ' +
       'after you stop. If a note changes in another editor while it is open here, Skylab ' +
       'asks which version to keep rather than overwriting it.',
+  },
+  {
+    target: NOVA_SPOT,
+    presentIf: NOVA_PRESENT,
+    title: 'Nova, beside your notebook',
+    body:
+      'Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
+      'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
+      'Fix with Nova asks for you. The changes it writes, code and the Markdown that explains ' +
+      'it, wait in the file in red and green until you Accept or Reject them, there or under ' +
+      'its answer. Sections and equations it names open in the paper’s Reader. Nothing runs ' +
+      'until you run it.',
   },
   {
     target: '[data-tour="skylab-root"]',

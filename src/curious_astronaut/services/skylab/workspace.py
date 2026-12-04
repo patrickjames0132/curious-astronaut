@@ -72,6 +72,14 @@ EMPTY_NOTEBOOK = {
     "nbformat_minor": 5,
 }
 
+#: Where a notebook keeps the paper it was made beside, in its own metadata
+#: (v9.21.0): ``metadata.curious_astronaut.paper`` = ``{id, ref, title,
+#: exploration?}``. A notebook moved out of its paper's folder still knows
+#: its paper, so Nova still reads it and its links still open it, where a
+#: folder would name another paper or none. Notes are plain Markdown with
+#: nowhere to keep it: they go by their folder.
+NOTEBOOK_KEY = "curious_astronaut"
+
 #: Largest note the editor will open, in bytes. Notes are prose; a file this
 #: big is something else that happens to end in .md.
 MAX_NOTE_BYTES = 2_000_000
@@ -229,7 +237,12 @@ def tree() -> dict[str, Any]:
         return entries
 
     entries = walk(base)
-    return {"root": display_root(), "entries": entries, "truncated": budget[0] <= 0}
+    return {
+        "root": display_root(),
+        "root_path": str(root()),
+        "entries": entries,
+        "truncated": budget[0] <= 0,
+    }
 
 
 def _note_path(relative: str) -> Path:
@@ -439,7 +452,12 @@ def create_notebook(folder: str, name: str | None = None) -> Note:
     parent = _folder_or_root(folder)
     stem = clean_name(name.removesuffix(NOTEBOOK_SUFFIX), "Untitled") if name else "Untitled"
     path = _free_name(parent, stem, NOTEBOOK_SUFFIX)
-    content = json.dumps(EMPTY_NOTEBOOK, indent=1) + "\n"
+    notebook = json.loads(json.dumps(EMPTY_NOTEBOOK))
+    # Made beside a paper: it carries the paper from the start.
+    paper = _paper_above(parent)
+    if paper:
+        notebook["metadata"][NOTEBOOK_KEY] = {"paper": paper}
+    content = json.dumps(notebook, indent=1, ensure_ascii=False) + "\n"
     path.write_text(content, encoding="utf-8")
     return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
 
@@ -524,6 +542,8 @@ def move(relative: str, folder: str) -> str:
     target = destination / path.name
     if target.exists():
         raise AlreadyExists(f"Something called “{path.name}” is already there.")
+    # Notebooks leaving their paper's folder take the paper with them.
+    _carry_papers_under(path)
     path.rename(target)
     return relative_to_root(target)
 
@@ -647,6 +667,179 @@ def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
     return found
 
 
+def paper_of(relative: str) -> dict[str, str] | None:
+    """The paper a file belongs to, if any: for Nova's grounding and links.
+
+    A notebook's own metadata first (``NOTEBOOK_KEY``: the paper it was made
+    beside, which it carries when moved), then the nearest folder at or
+    above it marked as a paper's (v9.21.0). A paper's folder may have been
+    dragged anywhere, so it's the marker that counts, not the path's shape.
+
+    Args:
+        relative: The file's workspace-relative path.
+
+    Returns:
+        ``{id, ref, title, exploration?}`` (``ref`` how Nova reads it,
+        falling back to the id; ``title`` falling back to the folder's name;
+        ``exploration`` the one whose folder it sits in, so a link from
+        another exploration goes to that exploration's paper thread), or
+        None when no folder above it belongs to a paper.
+    """
+    try:
+        path = resolve(relative)
+    except SkylabError:
+        return None
+    carried = _carried_paper(path)
+    return carried or _paper_above(path.parent)
+
+
+def _paper_above(folder: Path) -> dict[str, str] | None:
+    """The paper of the nearest folder at or above this one marked a paper's.
+
+    Args:
+        folder: Where to start looking, upwards.
+
+    Returns:
+        ``{id, ref, title, exploration?}``, or None.
+    """
+    base = root()
+    while folder.is_relative_to(base) and folder != base:
+        marker = _marker(folder)
+        if marker and marker.get("kind") == "paper":
+            found = {
+                "id": marker["id"],
+                "ref": marker.get("ref") or marker["id"],
+                "title": marker.get("title") or folder.name,
+            }
+            owner = marker.get("exploration") or _exploration_above(folder.parent, base)
+            return {**found, "exploration": owner} if owner else found
+        folder = folder.parent
+    return None
+
+
+def _carried_paper(path: Path) -> dict[str, str] | None:
+    """The paper a notebook carries in its own metadata, if it carries one.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The paper, or None: not a notebook, unreadable, or carrying none.
+    """
+    if path.suffix.lower() != NOTEBOOK_SUFFIX or not path.is_file():
+        return None
+    try:
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    metadata = notebook.get("metadata") if isinstance(notebook, dict) else None
+    ours = metadata.get(NOTEBOOK_KEY) if isinstance(metadata, dict) else None
+    paper = ours.get("paper") if isinstance(ours, dict) else None
+    if not isinstance(paper, dict) or not isinstance(paper.get("id"), str):
+        return None
+    return {key: str(value) for key, value in paper.items() if isinstance(value, str) and value}
+
+
+def _carry_paper(path: Path, paper: dict[str, str]) -> None:
+    """Write a paper into a notebook's metadata, unless it carries one.
+
+    Written in place like a save (a temporary file, then a rename), keeping
+    the file's own indentation of one space, as Jupyter writes it.
+
+    Args:
+        path: The notebook.
+        paper: The paper to carry.
+    """
+    if _carried_paper(path) is not None:
+        return
+    try:
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(notebook, dict):
+        return
+    metadata = notebook.setdefault("metadata", {})
+    if not isinstance(metadata, dict):
+        return
+    ours = metadata.setdefault(NOTEBOOK_KEY, {})
+    if not isinstance(ours, dict):
+        return
+    ours["paper"] = paper
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".skylab-", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(notebook, indent=1, ensure_ascii=False) + "\n")
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
+def _carry_papers_under(path: Path) -> None:
+    """Before a move: every notebook at or under this path takes the paper
+    its folder gives it now, if it carries none, so it keeps it wherever it
+    lands.
+
+    Args:
+        path: The file or folder about to move.
+    """
+    notebooks = (
+        [path]
+        if path.is_file()
+        else [
+            each
+            for each in path.rglob(f"*{NOTEBOOK_SUFFIX}")
+            if not any(part.startswith(".") for part in each.relative_to(path).parts)
+        ]
+    )
+    for notebook in notebooks:
+        if notebook.suffix.lower() != NOTEBOOK_SUFFIX:
+            continue
+        paper = _paper_above(notebook.parent)
+        if paper:
+            _carry_paper(notebook, paper)
+
+
+def exploration_of(relative: str) -> str | None:
+    """The exploration a file was made in: the one whose folder it sits in
+    (v9.21.0), for the banner over it in another exploration.
+
+    Args:
+        relative: The file's workspace-relative path.
+
+    Returns:
+        The exploration's id, or None (Skylab's top level, or a folder no
+        exploration made).
+    """
+    try:
+        path = resolve(relative)
+    except SkylabError:
+        return None
+    paper = _paper_above(path.parent)
+    if paper and paper.get("exploration"):
+        return paper["exploration"]
+    return _exploration_above(path.parent, root())
+
+
+def _exploration_above(folder: Path, base: Path) -> str | None:
+    """The exploration whose folder holds this one, for a paper marker made
+    before markers named it.
+
+    Args:
+        folder: Where to start looking, upwards.
+        base: The workspace root, where looking stops.
+
+    Returns:
+        The exploration's id, or None.
+    """
+    while folder.is_relative_to(base) and folder != base:
+        marker = _marker(folder)
+        if marker and marker.get("kind") == "exploration":
+            return str(marker["id"])
+        folder = folder.parent
+    return None
+
+
 def _new_owned_folder(parent: Path, marker: dict[str, str], title: str, fallback: str) -> Path:
     """Make an owner's folder, named after it and numbered if the name is taken.
 
@@ -670,6 +863,7 @@ def locate(
     exploration_name: str,
     paper_id: str | None = None,
     paper_title: str | None = None,
+    paper_ref: str | None = None,
 ) -> str:
     """The folder an exploration (or one of its papers) owns, made if missing.
 
@@ -689,15 +883,22 @@ def locate(
         exploration_name: Its name now, for a new folder.
         paper_id: The paper's id, for the paper's own subfolder.
         paper_title: The paper's title, for a new subfolder.
+        paper_ref: How Nova reads the paper (its arXiv id when it has one,
+            else the provider's id; v9.21.0), kept in the marker with its
+            title so a question asked in Skylab is grounded in the paper.
 
     Returns:
         The folder's workspace-relative path.
     """
     marked = _marked_folders()
-    paper_marker = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
+    owner = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
+    # What the marker also carries for Nova (v9.21.0); not part of who owns it.
+    extra = {key: value for key, value in (("ref", paper_ref), ("title", paper_title)) if value}
     if paper_id:
         for folder, marker in marked:
-            if marker == paper_marker:
+            if all(marker.get(key) == value for key, value in owner.items()):
+                if any(marker.get(key) != value for key, value in extra.items()):
+                    _mark(folder, {**marker, **extra})
                 return relative_to_root(folder)
     exploration = next(
         (
@@ -716,6 +917,8 @@ def locate(
     for child in sorted(exploration.iterdir()):
         legacy = _marker(child) if child.is_dir() else None
         if legacy == {"kind": "paper", "id": paper_id}:
-            _mark(child, paper_marker)
+            _mark(child, {**owner, **extra})
             return relative_to_root(child)
-    return relative_to_root(_new_owned_folder(exploration, paper_marker, paper_title or "", "Untitled paper"))
+    return relative_to_root(
+        _new_owned_folder(exploration, {**owner, **extra}, paper_title or "", "Untitled paper")
+    )

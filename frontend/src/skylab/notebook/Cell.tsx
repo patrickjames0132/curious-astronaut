@@ -13,10 +13,6 @@
  */
 
 import { useEffect, useRef } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import rehypeKatex from 'rehype-katex'
 import { EditorState, Prec } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, placeholder } from '@codemirror/view'
 import { setDiagnostics } from '@codemirror/lint'
@@ -25,11 +21,13 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
-import { prepareMath } from '../../notation/prepareMath'
+import SkylabMarkdown from '../SkylabMarkdown'
 import { NOTE_HIGHLIGHT } from '../NoteEditor'
 import ClearGlyph from '../../ui/ClearGlyph'
 import BroomGlyph from './BroomGlyph'
 import type { KernelCompletion, LintDiagnostic } from '../../api'
+import ProposalView from '../ProposalView'
+import type { Proposal } from '../proposals'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
 import { docsElement, toCompletions, toDiagnostics, wantsCompletion } from './intelligence'
@@ -75,8 +73,13 @@ export interface CellProps {
   onType: (type: CellType) => void
   /** Clear its outputs and run count (code cells). */
   onClear: () => void
+  /** Ask Nova why it failed (v9.21.0), from an error in its outputs. */
+  onFix?: (error: { ename: string; evalue: string }) => void
   /** ruff's problems in this cell (v9.20.0). */
   diagnostics: LintDiagnostic[]
+  /** A change Nova proposes to it (v9.21.0), shown in place of its editor
+   *  until accepted or rejected. */
+  proposal?: Proposal
   /** Ask the kernel what could be typed at the cursor; null without a kernel. */
   complete: (code: string, cursor: number) => Promise<KernelCompletion | null>
   /** Ask the kernel for the docs at the cursor; null when there are none. */
@@ -252,16 +255,21 @@ export default function Cell(props: CellProps) {
         )}
       </div>
       <div className="nb-body">
-        {rendered ? (
+        {props.proposal ? (
+          <ProposalView
+            proposal={props.proposal}
+            before={cell.source}
+            after={props.proposal.code}
+            title={`Nova suggests a change to cell ${props.index}`}
+          />
+        ) : rendered ? (
           <div
             className="nb-rendered md"
             onDoubleClick={() => props.onEdit(true)}
             title="Double-click to edit"
           >
             {cell.source.trim() ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                {prepareMath(cell.source)}
-              </ReactMarkdown>
+              <SkylabMarkdown>{cell.source}</SkylabMarkdown>
             ) : (
               <p className="nb-empty-markdown">Double-click to write Markdown.</p>
             )}
@@ -278,7 +286,7 @@ export default function Cell(props: CellProps) {
             inspect={props.inspect}
           />
         )}
-        {cell.type === 'code' && <Outputs outputs={cell.outputs} />}
+        {cell.type === 'code' && <Outputs outputs={cell.outputs} onFix={props.onFix} />}
       </div>
       <div className="nb-cell-tools" onClick={(event) => event.stopPropagation()}>
         {/* Sized to the option it shows, not its longest ("Markdown"), which

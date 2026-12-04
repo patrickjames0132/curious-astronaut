@@ -294,3 +294,10 @@
 .link-btn:hover {
   color: var(--text-strong);
 }
+/* Skylab (v9.21.0) stands in the body in front of the paper's surface, which
+   stays mounted behind it. `hidden` alone loses to these surfaces' own
+   display, so it's said outright. */
+.shell-body > .tool-surface[hidden],
+.shell-body > .landing-overlays[hidden] {
+  display: none;
+}

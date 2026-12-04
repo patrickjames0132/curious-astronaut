@@ -6,6 +6,8 @@
   --skylab-glow: color-mix(in srgb, var(--skylab-ink) 55%, transparent);
   flex: 1;
   min-height: 0;
+  /* Beside Nova's dock in the body (v9.21.0): it gives way, the dock doesn't. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -35,13 +37,83 @@
   font-weight: 700;
   letter-spacing: 0.01em;
 }
-.skylab-root {
+/* Where you are (v9.21.0, `SkylabCrumbs`): the folders give way first when
+   it's long, then the Skylab folder, the file last; the header's status
+   lines keep their words (up to a cap) beside it. */
+.skylab-crumbs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.skylab-crumb {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
+  padding: 2px 3px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button.skylab-crumb {
+  cursor: pointer;
+}
+button.skylab-crumb:hover,
+button.skylab-crumb:focus-visible {
+  color: var(--skylab-ink);
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
+}
+.skylab-crumb-root {
+  flex: 0 3 auto;
+}
+.skylab-crumb-step {
+  display: flex;
+  align-items: center;
+  min-width: 2.5em;
+  flex: 0 10 auto;
+}
+.skylab-crumb-step.last {
+  min-width: 4em;
+  flex: 0 1 auto;
+}
+.skylab-crumb-step > .skylab-crumb {
+  flex: 0 1 auto;
+}
+.skylab-crumb-sep {
+  flex-shrink: 0;
+  padding: 0 2px;
+  opacity: 0.6;
+}
+.skylab-crumb-file {
+  color: var(--text-strong);
+}
+.skylab-crumb-copy {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
   color: var(--muted);
+  cursor: pointer;
+}
+.skylab-crumb-copy svg {
+  width: 14px;
+  height: 14px;
+}
+.skylab-crumb-copy:hover,
+.skylab-crumb-copy:focus-visible {
+  color: var(--skylab-ink);
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
 }
 .skylab-failure {
   min-width: 0;
@@ -50,6 +122,24 @@
   white-space: nowrap;
   font-size: 12.5px;
   color: #d9705c;
+}
+/* "Opening … in the Reader…", while a place link opens its paper. */
+.skylab-opening {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  /* Its words first: the breadcrumb beside it gives way, to a cap. */
+  flex: 0 0 auto;
+  max-width: 45%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.skylab-opening .spin {
+  border-top-color: var(--skylab-ink);
 }
 .skylab-head-actions {
   margin-left: auto;
@@ -278,6 +368,8 @@
 }
 /* --- the note --- */
 .skylab-main {
+  /* Nova's astronaut floats over it while Nova is closed (v9.21.0). */
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -296,13 +388,6 @@
   padding: 8px 22px;
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;
-}
-.skylab-note-path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
 }
 .skylab-note-status {
   margin-left: auto;
@@ -346,6 +431,17 @@
   min-height: 0;
   overflow: hidden;
   font-size: 15px;
+}
+.skylab-note-edit[hidden] {
+  display: none;
+}
+/* A note's proposal stands in its editor's place, scrolling on its own. */
+.skylab-note-proposal {
+  overflow-y: auto;
+  padding: 14px 18px 30px;
+}
+.skylab-note-proposal .proposal-lines {
+  max-height: none;
 }
 .skylab-note-preview {
   min-height: 0;
@@ -488,15 +584,17 @@
   height: 100%;
   cursor: col-resize;
 }
+/* Lit flush against the panel's border, which lights with it, so the two
+   read as one bar. The panel clips what's outside it, so the handle can't
+   straddle the border as the rail's does; lit 2px in, it sat beside the
+   line with a dark gap (Patrick). */
 .skylab-side-handle:hover,
 .skylab-side.dragging .skylab-side-handle {
-  background: linear-gradient(
-    to right,
-    transparent 2px,
-    var(--skylab-ink) 2px,
-    var(--skylab-ink) 5px,
-    transparent 5px
-  );
+  background: linear-gradient(to right, transparent 4px, var(--skylab-ink) 4px);
+}
+.skylab-side:has(> .skylab-side-handle:hover),
+.skylab-side.dragging {
+  border-right-color: var(--skylab-ink);
 }
 .skylab-side-foot {
   display: flex;
@@ -574,5 +672,281 @@
   .skylab-side-inner,
   .skylab-side-foot {
     transition: none;
+  }
+}
+
+/* A change Nova proposes, shown where it would go (v9.21.0, as Windsurf
+   does): red out, green in, with Accept and Reject. */
+.proposal {
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 45%, var(--border));
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.proposal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--skylab-ink) 8%, transparent);
+}
+.proposal-title {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proposal-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.proposal-actions > button,
+.proposal-bar button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.proposal-actions > .proposal-accept,
+.proposal-bar .proposal-accept {
+  border-color: color-mix(in srgb, #6cbf7a 70%, var(--border));
+  background: color-mix(in srgb, #6cbf7a 14%, transparent);
+  color: #6cbf7a;
+}
+.proposal-actions > button:hover,
+.proposal-bar button:hover {
+  filter: brightness(1.15);
+}
+.proposal-actions > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.proposal-lines {
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 0;
+  font: 12.5px/1.5 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+/* A line: its mark in a margin column, its text in its own, so wrapped text
+   keeps its indent. */
+.proposal-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.proposal-mark {
+  text-align: center;
+  user-select: none;
+}
+.proposal-text {
+  padding: 0 10px 0 2px;
+  white-space: pre-wrap;
+}
+.proposal-removed {
+  background: color-mix(in srgb, #d9705c 16%, transparent);
+  color: #d9705c;
+}
+.proposal-removed .proposal-text {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, #d9705c 45%, transparent);
+}
+.proposal-added {
+  background: color-mix(in srgb, #6cbf7a 16%, transparent);
+  color: #6cbf7a;
+}
+.proposal-same {
+  color: var(--muted);
+}
+.proposal-fold {
+  color: var(--muted);
+  font-style: italic;
+  opacity: 0.8;
+}
+/* "N changes from Nova", over a notebook or note with more than one. */
+.proposal-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--skylab-ink) 8%, transparent);
+  font-size: 12.5px;
+}
+.proposal-bar > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Under the chat's last message: Accept all / Reject all (v9.21.0). */
+.skylab-chat-bar {
+  margin: 4px 0 12px;
+}
+/* Over the ask bar: where this file's earlier chats are (v9.21.0). */
+.skylab-earlier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 35%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--skylab-ink) 7%, transparent);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.skylab-earlier-link,
+.skylab-earlier button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--skylab-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* A proposal its answer's Show scrolled to: a moment's glow (v9.21.0). */
+.proposal {
+  transition: box-shadow 0.4s ease;
+}
+.proposal.proposal-shown {
+  box-shadow:
+    0 0 0 2px var(--skylab-ink),
+    0 0 18px color-mix(in srgb, var(--skylab-ink) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposal {
+    transition: none;
+  }
+}
+
+/* A new cell's lines (v9.21.0), laid out as a cell: the marks in the cells'
+   52px gutter, where a cell's run button sits, and the text in a box like a
+   cell's code (drawn behind the text column), under the proposal's header.
+   Only the text is tinted green; the gutter stays the cell's. */
+.proposal-cell {
+  position: relative;
+  padding: 8px 8px 8px 0;
+}
+.proposal-cell::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 52px;
+  right: 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+.proposal-cell .proposal-lines {
+  position: relative;
+  max-height: 520px;
+  padding: 8px 0;
+}
+.proposal-cell .proposal-row {
+  grid-template-columns: 52px minmax(0, 1fr);
+  background: none;
+}
+.proposal-cell .proposal-text {
+  padding: 0 12px;
+}
+.proposal-cell .proposal-added .proposal-text {
+  background: color-mix(in srgb, #6cbf7a 16%, transparent);
+}
+.proposal-cell .proposal-removed .proposal-text {
+  background: color-mix(in srgb, #d9705c 16%, transparent);
+}
+
+/* The earlier-chats banner over the open file (v9.21.0). */
+.skylab-earlier-banner {
+  flex-wrap: nowrap;
+}
+.skylab-earlier-banner .skylab-earlier-words {
+  min-width: 0;
+}
+.skylab-earlier-banner .skylab-earlier-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--skylab-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* The panel's earlier-chats line, under Nova's header (v9.21.0). */
+.skylab-earlier {
+  margin: 8px 12px 0;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.skylab-earlier .skylab-earlier-words {
+  flex: 1;
+  min-width: 0;
+}
+.skylab-earlier .skylab-earlier-close {
+  flex-shrink: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+/* Nova's astronaut over Skylab: the bottom-right corner, not the top-right,
+   where the notebook's Saved and the note's status sit (Patrick). Once
+   dragged, its own spot. */
+.skylab-main .assistant-launcher-wrap:not([style*='top']) {
+  top: auto;
+  bottom: 18px;
+  right: 22px;
+}
+
+/* The folded file panel's purple folder (v9.21.0, Patrick; no glow), at the
+   top of the strip, opening the files; the » at its foot stays too. */
+.skylab-side-reopen {
+  position: absolute;
+  top: 12px;
+  /* Centred by its margins, not a transform: the pop-in animation sets its
+     own transform, which threw it half off the strip. */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--skylab-ink);
+  cursor: pointer;
+  animation: pop var(--motion-pop, 0.15s) var(--ease-rise, ease) both;
+}
+.skylab-side-reopen svg {
+  width: 18px;
+  height: 18px;
+}
+.skylab-side-reopen:hover,
+.skylab-side-reopen:focus-visible {
+  background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skylab-side-reopen {
+    animation: none;
   }
 }

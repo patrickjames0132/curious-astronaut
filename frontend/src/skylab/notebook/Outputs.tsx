@@ -10,6 +10,7 @@
  * script in its saved outputs, so HTML (a pandas table, say) renders in a
  * sandboxed frame with scripts **off** (`sandbox="allow-same-origin"`, no
  * `allow-scripts`): it can't run code, submit forms or navigate anything.
+ * Under an error, **Fix with Nova** (v9.21.0) asks Nova why the cell failed.
  * Same-origin, with scripts off, is only what lets the cell measure the frame
  * to fit its height. Images go through `<img>` (an SVG there can't run a
  * script either), Markdown through the chat's renderer, and everything else
@@ -34,6 +35,10 @@ export const MIME_ORDER = [
   'text/html',
   'image/png',
   'image/jpeg',
+  // Animations (v9.21.0): a trained agent's rollout, written as a GIF by
+  // IPython's Image, showed as its text fallback (Patrick's CartPole).
+  'image/gif',
+  'image/webp',
   'image/svg+xml',
   'text/markdown',
   'text/latex',
@@ -115,6 +120,8 @@ function MimeBundle({ data }: { data: Record<string, unknown> }) {
       return <SandboxedHtml html={textOf(value)} />
     case 'image/png':
     case 'image/jpeg':
+    case 'image/gif':
+    case 'image/webp':
       return (
         <img
           className="nb-image"
@@ -153,7 +160,14 @@ function MimeBundle({ data }: { data: Record<string, unknown> }) {
  * @param props.outputs The outputs, in `.ipynb` form.
  * @returns The rendered outputs, or nothing when there are none.
  */
-export default function Outputs({ outputs }: { outputs: NotebookOutput[] }) {
+export default function Outputs({
+  outputs,
+  onFix,
+}: {
+  outputs: NotebookOutput[]
+  /** Ask Nova why it failed (v9.21.0): offered under an error. */
+  onFix?: (error: { ename: string; evalue: string }) => void
+}) {
   if (outputs.length === 0) return null
   return (
     <div className="nb-outputs">
@@ -168,15 +182,26 @@ export default function Outputs({ outputs }: { outputs: NotebookOutput[] }) {
           )
         if (output.output_type === 'error')
           return (
-            <AnsiText
-              key={index}
-              className="nb-text nb-error"
-              text={
-                output.traceback.length > 0
-                  ? output.traceback.join('\n')
-                  : `${output.ename}: ${output.evalue}`
-              }
-            />
+            <div key={index} className="nb-error-block">
+              <AnsiText
+                className="nb-text nb-error"
+                text={
+                  output.traceback.length > 0
+                    ? output.traceback.join('\n')
+                    : `${output.ename}: ${output.evalue}`
+                }
+              />
+              {onFix && (
+                <button
+                  type="button"
+                  className="nb-fix"
+                  onClick={() => onFix({ ename: output.ename, evalue: output.evalue })}
+                  title="Ask Nova why this cell failed and how to fix it, with the paper beside it"
+                >
+                  Fix with Nova
+                </button>
+              )}
+            </div>
           )
         return (
           <div key={index} className="nb-display">

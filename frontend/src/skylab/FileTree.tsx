@@ -105,7 +105,8 @@ export function FolderGlyph({ open }: { open: boolean }) {
 }
 
 /**
- * A notebook: a page with a code bracket on it.
+ * A notebook: the note's page, folded corner and all, with code brackets
+ * where the note has lines, so the two read as a pair.
  *
  * @returns The icon.
  */
@@ -113,7 +114,7 @@ export function NotebookGlyph() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
-        d="M4 1.8h8.5v12.4H4V1.8Z M6.6 6.2 5 8l1.6 1.8 M9.9 6.2 11.5 8l-1.6 1.8"
+        d="M4 1.8h5.2L12.5 5v9.2H4V1.8Z M9 1.8V5.2h3.4 M7.1 8 5.7 9.6l1.4 1.6 M9.4 8l1.4 1.6-1.4 1.6"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.2"

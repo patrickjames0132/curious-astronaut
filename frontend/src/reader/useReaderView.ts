@@ -21,6 +21,7 @@ import { useAppDispatch, useAppSelector } from '../store'
 import type { ThreadRecord } from '../store/explorations'
 import { passagesCleared, passagesLit } from '../store/highlight'
 import { selectConversation } from '../store/transcript'
+import { paperTag } from '../store/chats'
 import { answerLight, askOrGuideReader, beatLight, documentRef } from './askReader'
 
 /** A stable empty transcript, for a chat that hasn't started. */
@@ -125,6 +126,8 @@ export function useReaderView(thread: ThreadRecord | undefined): AssistantView |
       thread && passages
         ? {
             tool: 'reader',
+            tag: paperTag(thread, 'reader'),
+            provider: thread.data.provider ?? 's2',
             thread,
             available: !!documentRef(thread),
             ask: askOrGuideReader,

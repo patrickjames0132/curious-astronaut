@@ -16,7 +16,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { TurnTool } from '../api'
+import type { ReactNode } from 'react'
+import type { Provider, TurnTag, TurnTool } from '../api'
 import type { AppDispatch, RootState } from '../store'
 import type { ThreadRecord } from '../store/explorations'
 import type { AssistantQuestion } from './askAssistant'
@@ -59,11 +60,27 @@ export interface AnswerPassages {
 
 /** What a view lends the assistant. */
 export interface AssistantView {
-  /** The tool it is, which is the tag its questions wear. */
-  tool: Extract<TurnTool, 'knowledge' | 'reader'>
-  /** The paper thread it answers over. */
-  thread: ThreadRecord
+  /** The tool it is: a paper's, or (v9.21.0) Skylab's. */
+  tool: Extract<TurnTool, 'knowledge' | 'reader'> | 'skylab'
+  /** The tag its questions wear: the paper and tool, or the Skylab file. */
+  tag: TurnTag
+  /** The provider its searches use: the thread's, or the shell's in Skylab. */
+  provider: Provider
+  /** The paper thread it answers over; none for Skylab, a file, not a paper. */
+  thread?: ThreadRecord
+  /** Whether a question typed here may be placed on another view by the
+   *  router (v9.0.0, stage 4b). Skylab's may not (v9.21.0): moved anywhere
+   *  else, it would lose the note or notebook it was asked about. */
+  placeable?: boolean
   copy: AssistantCopy
+  /** A line under the panel's header, when the view has something to point
+   *  at (Skylab: a file's chats in another exploration, v9.21.0). */
+  notice?: ReactNode
+  /** Under the chat's last message (Skylab: Accept all / Reject all). */
+  footer?: ReactNode
+  /** Opens the view's paper at a place its answers name ("Section 4.2"),
+   *  making those places links (Skylab, beside a paper's file, v9.21.0). */
+  openPlace?: (target: string, link?: { href: string; paper: string }) => void
   /** Whether there is anything to ask over yet (a course; a readable paper);
    *  the bar won't send until there is. */
   available: boolean

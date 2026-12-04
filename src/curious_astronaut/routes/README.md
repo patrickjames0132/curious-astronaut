@@ -523,15 +523,17 @@ short-circuit is service-level behavior, tested in
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/skylab/tree` | the whole workspace, folders first, hidden files left out: `{root, entries, truncated}` |
+| `GET /api/skylab/tree` | the whole workspace, folders first, hidden files left out: `{root, root_path, entries, truncated}` (`root` as shown, `~/…`; `root_path` whole, for copying, v9.21.0) |
 | `GET /api/skylab/note?path=` | one Markdown note's text and modification time |
 | `PUT /api/skylab/note` | save a note, `{path, content, version?}`; **409 `{conflict: true, version}`** when it changed on disk since that version. `version` is the file's nanosecond modification time **as a string**: as a JSON number the browser rounded it (19 digits, past 2^53) and every save was a false conflict |
 | `POST /api/skylab/notes` | start an empty note in a folder (`Untitled`, numbered if taken) |
 | `POST /api/skylab/folders` | make a folder (`New folder`, numbered if taken) |
-| `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken |
-| `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop) |
+| `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken. Saved chats asked beside it follow it (v9.21.0) |
+| `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop). Notebooks leaving a paper's folder take its paper with them, and saved chats follow (v9.21.0) |
 | `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
 | `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
+| `GET /api/skylab/paper?path=` | the paper a file's folder belongs to, `{paper: {id, ref, title}}`, `null` outside a paper's folder (v9.21.0: what a section Nova names links to) |
+| `GET /api/skylab/chats?path=` | the explorations whose chats asked Nova about a file, and the one it was made in: `{explorations: [{id, name, questions, chat}], home}` (v9.21.0: Nova's panel points to the chats, since chats are each exploration's and Skylab is global; the banner over the file names `home`) |
 
 Every `path` is relative to the Skylab folder. The route maps
 `services/skylab/workspace`'s refusals onto statuses: outside the root 400,
@@ -557,7 +559,8 @@ gone 404, taken or changed on disk 409. The design is in
 | `POST /api/skylab/lint` | the notebook's problems by cell (ruff), `{content}` in, `{diagnostics}` out; 503 without the `lab` extra |
 | `GET /api/skylab/where?path=` | a file's real path, and the notebooks' Python (null until built), for opening it in an IDE |
 | `POST /api/skylab/reveal` | show a file in Finder / Explorer / the file manager |
-| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found, then the reader's own), and the file manager's name |
+| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found ones the reader hasn't removed, then the reader's own), and the file manager's name |
+| `GET /api/skylab/apps/found` | the IDEs found here, each with where it is and whether it's hidden: Settings' defaults (v9.21.0) |
 | `POST /api/skylab/open` | open a notebook in one, `{path, app}`: an app **id** only, never a command |
 
 A kernel or cell that isn't running is a 404. The design (why `jupyter_client`

@@ -22,6 +22,7 @@ GET  /api/skylab/where?path=                   -> a file's real path, and the
                                                   notebooks' Python, for an IDE
 POST /api/skylab/reveal                        -> show it in Finder / Explorer
 GET  /api/skylab/apps                          -> the IDEs that can open a notebook here
+GET  /api/skylab/apps/found                    -> the IDEs found here, hidden or not (Settings)
 POST /api/skylab/open                          -> open a notebook in one of them
 
 An install without the ``lab`` extra answers 503 with ``{error, extra}``, so
@@ -381,6 +382,16 @@ def api_skylab_apps() -> Response:
         or ``file manager``.
     """
     return jsonify({"apps": apps.available(), "fileManager": apps.file_manager()})
+
+
+@bp.get("/api/skylab/apps/found")
+def api_skylab_apps_found() -> Response:
+    """The IDEs found on this machine, hidden or not, for Settings (v9.21.0).
+
+    Returns:
+        JSON ``{found: [{id, name, where, hidden}]}``.
+    """
+    return jsonify({"found": apps.found_apps()})
 
 
 @bp.post("/api/skylab/open")

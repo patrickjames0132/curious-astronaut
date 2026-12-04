@@ -27,6 +27,7 @@ Served by `routes/agents.py`: `POST /api/assistant/route` (`route`) and
 | `knowledge` | answer | no | the course: its concepts, what each needs, check-offs, lessons |
 | `reader` | answer, guide | no | the paper being read, the section or page in view first; a PDF highlight pictured; boxed figures |
 | `papers` | answer | no | several papers as numbered peers, the first heading the context (a bridge question: no one view shows them) |
+| `skylab` | answer | no | the note or notebook as it stands on screen (cells numbered, outputs trimmed, the focused cell marked), and the paper whose folder it sits in (v9.21.0) |
 
 Only the general chat searches the literature (v8.28.0): a view is its own
 map, and finding papers is the general chat's job. The bar's paper filters
@@ -48,6 +49,22 @@ What `run` reads off `request["view"]`; everything else (`question`,
   or `page:<n>` in the PDF view), `title?`, `places?` (a PDF highlight),
   `figures?` (boxed figures' image sources), and for a guided read
   `known?` / `learning?` (the course's concepts checked off, and not).
+- **`skylab`** (v9.21.0): `file` (workspace-relative), `content` (the
+  text as the editor holds it, a notebook's `.ipynb` JSON), `focus?` (the
+  0-based cell in focus). `context.skylab_context` lays it out (a cell's
+  stream output and result clipped, an error's last 20 traceback lines whole
+  with ANSI stripped, a plot named not sent, at most 40,000 characters), then
+  appends the paper whose folder it sits in (`services/skylab`'s `paper_of`,
+  read with the Reader's `reading_context`). The researcher frames it as
+  Skylab's assistant: the paper is its source, already read, and searching
+  the web or library is the exception; code comes as whole cells in fences
+  labelled with where they go (```python cell=3, ```python new), and a
+  note's text likewise (```markdown append, ```markdown note), which
+  Skylab proposes in the file, inline, to accept or reject; the notebook's
+  explanations come as Markdown cells. The paper rides in
+  the prompt, not through a tool, so `_answer` opens the stream with a
+  `ReadTrace` naming it: without one the answer showed only its searches,
+  and read as if Nova never opened the paper (v9.21.0's first browser test).
 - **`papers`**: `papers` (two or more full node shapes, validated like the
   Citation Graph's `nodes`; the first is the seed). The researcher answers
   with `across`: it compares them, reads and expands them, and searches

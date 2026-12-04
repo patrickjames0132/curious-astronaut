@@ -31,11 +31,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSettings, locateSkylabFolder } from './api'
+import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
 import { useAppDispatch, useAppSelector } from './store'
-import { errorSet, loadGraph, openTool, providerSet, switchProvider } from './store/workspace'
-import { threadTool } from './store/explorations'
+import {
+  activateThread,
+  errorSet,
+  loadGraph,
+  openTool,
+  providerSet,
+  switchProvider,
+} from './store/workspace'
+import { dockChatSet, threadTool } from './store/explorations'
 import SideBar from './shell/SideBar'
 import { useExplorations } from './shell/useExplorations'
 import './shell/shell.css'
@@ -57,6 +65,15 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
+import {
+  SKYLAB_CLOSE_EVENT,
+  SKYLAB_FOLLOW_EVENT,
+  SKYLAB_OPEN_EVENT,
+  SKYLAB_RETURN_EVENT,
+  type SkylabFollow,
+} from './skylab/openRequest'
+import { lendExplorationOpener, setSkylabStatus, type SkylabTrip } from './skylab/readerTrip'
+import { keepChatInView } from './assistant/keepChatInView'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -397,7 +414,13 @@ export default function App() {
     try {
       const { path } = await locateSkylabFolder(
         { id: openSessionId, name: exploration?.name ?? '' },
-        { id: paperId, title: paperTitle ?? '' },
+        // ref: how Nova reads the paper beside its notes (v9.21.0), the
+        // arXiv id the Reader reads it by when there is one.
+        {
+          id: paperId,
+          title: paperTitle ?? '',
+          ref: (activeThread && documentRef(activeThread)) || paperId,
+        },
       )
       openSkylab(path)
     } catch {
@@ -405,14 +428,117 @@ export default function App() {
     }
   }
 
+  // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      if (path) setSkylab((prev) => ({ at: path, seq: (prev?.seq ?? 0) + 1 }))
+    }
+    // A place link showing its paper's Reader closes Skylab (v9.21.0).
+    const onClose = () => setSkylab(null)
+    window.addEventListener(SKYLAB_OPEN_EVENT, onOpen)
+    window.addEventListener(SKYLAB_CLOSE_EVENT, onClose)
+    return () => {
+      window.removeEventListener(SKYLAB_OPEN_EVENT, onOpen)
+      window.removeEventListener(SKYLAB_CLOSE_EVENT, onClose)
+    }
+  }, [])
+
   // Going to another exploration or thread from the rail leaves Skylab:
   // the reader asked to see that, not the notes.
-  const skylabLeftFor = `${openSessionId}:${activeThread?.id}`
+  // The tool too (v9.21.0): a place Nova names opens the Reader of the paper
+  // whose card home Skylab may have been opened from, the same thread.
+  const skylabLeftFor = `${openSessionId}:${activeThread?.id}:${activeThread ? threadTool(activeThread) : ''}`
   const [skylabBase, setSkylabBase] = useState(skylabLeftFor)
+  // Except when Nova's panel followed a file's earlier chats into another
+  // exploration (v9.21.0): Skylab stays, at that file.
+  // Set while Back to Skylab puts things back (below): its own thread and
+  // tool changes mustn't close the Skylab it's reopening.
+  const returning = useRef(false)
+  // The change that arrives in the followed exploration is consumed; any
+  // other (a failed follow, the next switch) closes Skylab as usual.
+  const [following, setFollowing] = useState<SkylabFollow | null>(null)
   if (skylabBase !== skylabLeftFor) {
     setSkylabBase(skylabLeftFor)
-    if (skylab) setSkylab(null)
+    const arrived = following !== null && following.exploration === openSessionId
+    if (following) setFollowing(null)
+    if (skylab && !arrived && !returning.current) setSkylab(null)
   }
+
+  // A place link in a file of another exploration's folder opens that
+  // exploration's thread for its paper (v9.21.0, `skylab/readerTrip`): the
+  // switch is ours to lend, refused for one deleted since.
+  useEffect(() => {
+    lendExplorationOpener(async (id) => {
+      if (!sessions.some((session) => session.id === id)) return false
+      await openExploration(id)
+      return true
+    })
+    return () => lendExplorationOpener(null)
+  }, [sessions, openExploration])
+
+  // Back to Skylab from a Reader a place link opened (v9.21.0): the
+  // exploration, then the thread and tool that were under Skylab when the
+  // link was clicked (a card home, say), then Skylab at the file, so closing
+  // it lands back there, not on the Reader (Patrick).
+  const activeId = useAppSelector((state) => state.explorations.activeId)
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  useEffect(() => {
+    const onReturn = (event: Event) => {
+      const trip = (event as CustomEvent<SkylabTrip>).detail
+      returning.current = true
+      void (async () => {
+        try {
+          if (trip.exploration && trip.exploration !== activeIdRef.current)
+            await openExploration(trip.exploration)
+          if (trip.returnThreadId) await dispatch(activateThread(trip.returnThreadId))
+          if (trip.returnTool) await dispatch(openTool(trip.returnTool))
+          setSkylab((prev) => ({ at: trip.path, seq: (prev?.seq ?? 0) + 1 }))
+          // Past the renders those changes cause.
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+        } finally {
+          returning.current = false
+        }
+      })()
+    }
+    window.addEventListener(SKYLAB_RETURN_EVENT, onReturn)
+    return () => window.removeEventListener(SKYLAB_RETURN_EVENT, onReturn)
+  }, [openExploration, dispatch])
+
+  // Following a file's earlier chats: open their exploration, Skylab kept
+  // at the file.
+  useEffect(() => {
+    // Not a quiet switch behind Skylab (Patrick: it looked like a dead
+    // link): Skylab's header says it's opening, then where you are; Nova's
+    // panel opens on the chat that asked about the file.
+    const onFollow = (event: Event) => {
+      const follow = (event as CustomEvent<SkylabFollow>).detail
+      const name = follow.name ?? 'that exploration'
+      const file =
+        follow.path
+          .split('/')
+          .pop()
+          ?.replace(/\.(md|ipynb)$/i, '') ?? follow.path
+      setFollowing(follow)
+      setSkylabStatus({ text: `Opening ${name}…`, busy: true })
+      void openExploration(follow.exploration)
+        .then(() => {
+          if (follow.chat) dispatch(dockChatSet(follow.chat))
+          keepChatInView()
+          setSkylab((prev) => ({ at: follow.path, seq: (prev?.seq ?? 0) + 1 }))
+          setSkylabStatus({
+            text: `Now in ${name}`,
+            detail: `Now in ${name}: its chats about ${file} are in Nova’s panel.`,
+            busy: false,
+          })
+        })
+        .catch(() => setSkylabStatus(null))
+    }
+    window.addEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
+    return () => window.removeEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
+  }, [openExploration, dispatch])
 
   // The floating layer over whichever surface is up — search hits, the build
   // progress, the error. Built once here rather than inline so the graph and
@@ -568,13 +694,19 @@ export default function App() {
 
         <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
 
-        {skylab && <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)} />}
-
         <FigureLayerContext.Provider value={figureLayer}>
           <div
-            className={`shell-body${paperThread && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
-            hidden={!!skylab}
+            className={`shell-body${(paperThread || skylab) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
           >
+            {/* Skylab (v9.21.0) stands in the body, in front of the paper's
+                surface, which stays mounted behind it, hidden; Nova docks
+                beside it as beside any view, its astronaut over the note
+                when it's closed. */}
+            {skylab && (
+              <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)}>
+                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+              </Skylab>
+            )}
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
               A graph tool still building has nothing to draw yet, so the
@@ -583,6 +715,7 @@ export default function App() {
               <div
                 key={`surface:${activeThread?.id}:${tool}`}
                 className={`tool-surface${scroll ? ` scroll-${scroll}` : ''}`}
+                hidden={!!skylab}
                 // Played once: a surface that later swaps its own content (a
                 // graph arriving after its build) mustn't scroll in again.
                 onAnimationEnd={(event) => {
@@ -651,7 +784,9 @@ export default function App() {
                 <div className="figure-layer" ref={setFigureLayer} />
               </div>
             ) : (
-              <div className="landing-overlays">{overlays}</div>
+              <div className="landing-overlays" hidden={!!skylab}>
+                {overlays}
+              </div>
             )}
 
             {/* Graph and chat have distinct sibling keys. Both remount on thread
@@ -662,9 +797,10 @@ export default function App() {
                 astronaut. */}
             <Teacher
               key={`teacher:${epoch}`}
-              landing={!paperThread}
-              collapsed={paperThread && !assistantOpen}
-              onClose={paperThread ? () => setAssistantOpen(false) : undefined}
+              landing={!paperThread && !skylab}
+              collapsed={(paperThread || !!skylab) && !assistantOpen}
+              onClose={paperThread || skylab ? () => setAssistantOpen(false) : undefined}
+              skylab={!!skylab}
               dock={dock}
               onDockChange={setDock}
               floating={floating}
@@ -674,7 +810,7 @@ export default function App() {
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}
-            {!paperThread && <div className="figure-layer" ref={setFigureLayer} />}
+            {!paperThread && !skylab && <div className="figure-layer" ref={setFigureLayer} />}
           </div>
         </FigureLayerContext.Provider>
       </div>

@@ -23,6 +23,21 @@ skylab/
   notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header
   paths.ts       — pure rules over workspace-relative paths
+  onScreen.ts    — the file on screen, for Nova (v9.21.0)
+  proposals.ts   — Nova's changes waiting to be accepted or rejected
+                   (v9.21.0)
+  ProposalView.tsx — one proposal inline: red and green, Accept, Reject
+  NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
+  openPaperRef.ts — a place Nova names, opened in its paper's Reader;
+                   usePaperPlaces
+  readerTrip.ts  — opening a paper from a link, and the way back to Skylab
+  SkylabReturnPill.tsx — Back to Skylab, over the Reader a link opened
+  SkylabCrumbs.tsx — where you are, in the header: a breadcrumb with copy
+  SkylabMarkdown.tsx — a notebook's Markdown cells and a note's preview:
+                   math, Reader links, web links in a new tab
+  useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
+                   (v9.21.0)
+  openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
   skylab.css     — the view, and the rail beaker's glow
 ```
 
@@ -54,6 +69,236 @@ dock in Skylab yet.
 `box-shadow` on the card, which brightens on hover. The card's resting glow
 (Patrick: "a nice neon purple that glows") went to every card on the card
 home at review, each in its own accent (`tools/README.md`).
+
+
+**The header says where you are** (v9.21.0, `SkylabCrumbs`): the Skylab
+folder, the folders, and the open file (or the folder whose page is
+showing) as one breadcrumb, which replaced the root alone up here and each
+editor's own path bar below (Patrick). Long paths shorten in the middle,
+the folders first; the whole path on disk is its tooltip, and ⧉ copies it
+(the tree sends `root_path` for that). A folder in it opens its page, as
+the tree does. The header's status lines ("Opening …", "Now in …") keep
+their words beside it, up to a cap, and the breadcrumb gives way.
+## Nova beside Skylab (v9.21.0, stage 4)
+
+Settled with Patrick on 2026-12-03, all three of his picks:
+
+- **The exploration's chats.** Nova talks in the same chats as everywhere
+  else, its questions tagged **`<file> › Skylab`**; a click on the tag
+  reopens Skylab at the file.
+- **The change shown first.** Nothing Nova writes lands unseen.
+- **Notes too.** Nova works beside a note as well as a notebook.
+
+And more from his browser tests of it:
+
+- **Proposals, as Windsurf does them.** Every change Nova writes waits in
+  the file, inline, red and green, with **Accept** and **Reject** there and
+  under its block in the answer. This replaced a first take with a preview
+  dialog and an Ask first / Automatic setting: Patrick dropped the setting,
+  since a change should always be accepted. Running code is stage 5's, where
+  the run modes come in.
+- **A notebook that explains itself.** Nova's code came bare, so the
+  framing asks for a Markdown cell before each code cell (what it does, the
+  paper's section and equation, how the names map to its symbols), and a
+  `markdown new` block is proposed as a Markdown cell.
+- **Notes get the same.** A Markdown block beside a note proposes **Add to
+  note** or **Replace note** (`markdown append`, `markdown note`).
+- **The paper first.** Nova was reading the paper (its answers cited the
+  sections) but showed only its web and library searches, and ran them every
+  time. The answer now opens with a **📖 Read _paper_** step, the framing
+  tells it the paper is its source and searching is the exception, and the
+  paper card sends the arXiv id (`documentRef`) so it reads the structured
+  text with its equations, not the PDF.
+
+How it fits together:
+
+- **Nova docks beside Skylab.** The shell puts Skylab inside the body, in
+  front of the paper's surface, which stays mounted behind it, hidden, so
+  Nova stays where it is and docks beside it like any view (right, bottom or
+  floating). While it's closed, its astronaut floats over the note area.
+- **The file on screen** is registered by its editor (`onScreen`): its
+  path, its text as it stands (unsaved edits included), the cell in focus,
+  and the edits an accepted proposal makes (a notebook's cells, a note's
+  text). `useSkylabView` reads it, and `askSkylab` sends the file, its text
+  and the focused cell to the backend's `skylab` view, which adds the paper
+  the file's folder belongs to.
+- **Nova labels each block** with where it goes (` ```python cell=3 `,
+  ` ```python new after=7 `, ` ```python new ` for the end, the same with
+  `markdown`; beside a note ` ```markdown append ` or ` ```markdown note `),
+  read by `notebook/novaEdits`. New cells once went under the cell in focus,
+  so a trained agent's rendering landed near the top of the notebook
+  (Patrick); now Nova places each, and a bare `new` is the end.
+- **An answer's labelled blocks are proposed as they're written**
+  (`proposeAnswer`, on `streamAnswer`'s `onProse`, after every token):
+  each the moment its fence closes, so Accept and Reject show while Nova is
+  still writing (Patrick: not only at the end). The answer remembers what
+  it proposed, so one rejected mid-answer isn't proposed again; a block
+  written before an answer failed stays proposed, since accepting is still
+  the reader's. A `cell=n` or `after=n` is found by number then; new cells
+  after one cell, or at the end, wait in order. Only while that file is
+  on screen; otherwise, and for an unlabelled block once the answer ends,
+  its buttons (**Insert as new cell**, **Replace cell n**, **Add to note**,
+  **Replace note**) propose it. A block still being written shows nothing.
+- **`proposals`** holds them all, in memory, this session: pending,
+  accepted (with its **Undo**), or rejected. The notebook shows a changed
+  cell's diff in place of its editor, and a new cell after the one it would
+  follow, layered like a cell (Patrick): the proposal's box at the cells'
+  width with its header (Accept, Reject) across the top, and the lines in an
+  inner box past the cells' gutter, as a cell's code sits
+  (each line's + or − in the gutter, where a cell's run button sits, its
+  text in a column of its own so wrapped lines keep their indent and copied
+  code leaves the marks behind: Patrick's idea)
+  (`ProposalView`, long unchanged runs folded); a
+  note shows one proposal at a time in place of its text. With more than
+  one waiting, a bar offers **Accept all** and **Reject all**. A run of new
+  cells keeps its order however they're accepted (`anchorOf`). Accepting
+  needs the file on screen; from elsewhere the answer offers to open it.
+  Under a waiting block it's just **Accept · Reject · Show** on one line
+  (Patrick: the "waiting for you" line went); what waits is in their
+  tooltips. **Show** scrolls the file to the change and makes it glow a
+  moment, so the eye finds it even when it was already in view.
+- **Accepted changes are ordinary edits**: a notebook's commit at once and
+  save, rebuilding only a replaced cell's editor (rebuilding every cell
+  threw the page back to the top, Patrick); a note's go through CodeMirror, so ⌘Z takes them back too, and the
+  Undo under the block only acts while the note is as the change left it.
+- **Following earlier chats isn't a quiet switch** (Patrick: it looked like
+  a dead link). Skylab's header says **Opening *exploration*…**, then
+  **Now in *exploration*** (the whole sentence on hover, cleared after a few
+  seconds), and Nova's panel opens on the chat that asked most about the
+  file (`skylab_chats` names it), not whichever was last open there. The
+  pointer itself sits under Nova's header, with a ✕, as well as over the
+  file.
+- **Nova's astronaut over Skylab** starts in the bottom-right corner, not
+  the top-right, where the notebook's Saved and the note's status sit; once
+  dragged, it keeps its own spot.
+- **Banners over the file** have a ✕: the notebook's notices (a copied
+  interpreter path, say), and **"This notebook was created in …"**
+  (`EarlierChatsBanner`, dismissed per file for the session): the
+  exploration whose folder the file is in, when it isn't the open one
+  (`workspace.exploration_of`), linking there with Nova on the file's chat
+  if there is one. Nova's panel keeps its own line, "Earlier chats about …
+  are in …", about where the chats are (Patrick wanted the two worded
+  apart).
+- **Around the chat** (`NovaAsides`, lent as the view's `notice` and
+  `footer`): **Accept all / Reject all** under the last message, as over
+  the file; and, over the ask bar, **where the file's earlier chats are**.
+  Skylab is global but chats are each exploration's, so from another one a
+  file's conversation was out of sight (Patrick, choosing a pointer over
+  switching chats for him). `GET /api/skylab/chats` finds the explorations
+  that asked about it; a click opens one with Skylab kept at the file (a
+  window event; the shell lets that one exploration switch through without
+  closing Skylab).
+- **Places in the paper are links** (Patrick: "Section 4.2" should link,
+  as the web finds do). `remarkPaperRef` marks "Section 4.2", "§3",
+  "Appendix B", "Eq. (5)", "Figure 3", "Table 1", "Algorithm 1" in any
+  answer; the Skylab view lends `openPlace` only for a file in a paper's
+  folder (`GET /api/skylab/paper`), so elsewhere they stay words. A click
+  (`openPaperRef`) resumes the paper's thread in this exploration, or opens
+  it as a new paper thread (Patrick's choice), shows its Reader, and leaves
+  the place for it (`reader/paperRefs`), which the Reader jumps to once its
+  text is in. The shell's Skylab-closing key includes the tool, so the
+  paper whose card home Skylab was opened from still shows its Reader. A
+  place the paper hasn't (or a PDF-only paper) opens the Reader at the top.
+  **Nova's own links to the paper count too**: its first answers linked
+  places itself ("[Section 2](https://ar5iv…/1312.5602#S2)"), and the
+  plugin's link inside that web link let the web link win, off to the paper
+  online (Patrick). Now the plugin leaves links' words alone, and
+  `AnswerMarkdown` reads a link to an arXiv or ar5iv paper as a place: its
+  anchor first (the Reader's ids are the same LaTeXML ids, `S2`, `S2.E1`),
+  then the place its words name. A link to another paper opens in a new tab;
+  every other link always did. The framing also asks for places as plain
+  words, never links.
+  **The file's own Markdown follows the same rules** (`SkylabMarkdown`): the
+  notebook's Markdown cells, which is where Nova's accepted explanations
+  land, and a note's preview. They rendered bare Markdown, so their web
+  links replaced Curious Astronaut in its own tab and their sections weren't
+  links (Patrick, the second time round: those were the links he'd
+  clicked, not the chat's). Both editors provide the opener
+  (`usePaperPlaces`, shared with Nova's view) for a file in a paper's folder.
+  **The trip there and back** (`readerTrip`, Patrick's next test):
+  - a file in **another exploration's** folder opens that exploration's
+    thread for the paper (`paper_of` names the folder's exploration; the
+    shell lends its exploration switch), not a new paper here, which had
+    meant fetching it again;
+  - while it opens, Skylab's header says **Opening _paper_ in the
+    Reader…** with a spinner: a lookup, a switch or a new paper fetched
+    can take a while, and the link looked dead until the paper appeared.
+    Skylab's rail item and its card on a paper's card home spin too, in
+    case the reader left Skylab meanwhile (in the folded rail, in the
+    beaker's place);
+  - the Reader it opened shows **Back to Skylab** (`SkylabReturnPill`,
+    drawn by `tools/ScrollNav` in the ↑'s place: one pill, Patrick) where
+    the link landed it, until the reader scrolls the page themselves (a
+    wheel, a touch, the keys, the scrollbar, heard on the document since
+    the page isn't there until the text is), then Back to top, and Back to
+    Skylab again at the top;
+  - Back to Skylab is the shell's (`requestSkylabReturn`): back to the
+    exploration, then the thread and tool that were under Skylab when the
+    link was clicked (the trip keeps them), then Skylab at the file, with
+    its close-on-change rule held off meanwhile. So closing Skylab after
+    lands on the card home it was opened from, not on the Reader the link
+    left behind it (Patrick). The link closes Skylab itself (`requestSkylabClose`): after Back to
+    Skylab the Reader is already the thread's tool, behind Skylab, so the
+    shell's thread-or-tool rule saw no change and the link again did
+    nothing (Patrick). The place is left for the Reader a frame later,
+    once it shows, since a hidden Reader can't measure where to scroll.
+- **Fix with Nova**, under any error output, focuses the failing cell, opens
+  the dock and asks why it failed, so its answer's change aims at that cell.
+
+## Rare cases worth remembering (v9.21.0)
+
+Collected at Patrick's request, so the edges of how a file knows its paper,
+and how chats follow a file, aren't rediscovered the hard way.
+
+**How a file knows its paper.** `paper_of` asks, in order:
+1. **The notebook itself.** A notebook made in a paper's folder records the
+   paper in its own metadata (`metadata.curious_astronaut.paper`), and keeps
+   it wherever it's moved. So does an older notebook the first time Skylab
+   moves it out of a paper's folder: it takes the paper of the folder it's
+   leaving.
+2. **The nearest paper folder above it** (its hidden `.skylab.json`). Notes
+   are plain Markdown with nowhere to carry a paper, so a note always goes by
+   its folder.
+
+What follows from that:
+- **A note moved into another paper's folder** belongs to that paper now:
+  Nova reads that paper, and "Section 4.1" in it opens that paper's 4.1.
+  Nova's own links to the original paper's arXiv page don't match the
+  folder's paper, so they open in a new tab.
+- **A note (or a loose notebook) moved to Skylab's top level or an
+  exploration's folder** has no paper: places are words again, and Nova
+  answers about it without a paper.
+- **A notebook copied in Finder** keeps the paper it carries, wherever the
+  copy lands, even into another paper's folder.
+- **A notebook moved in Finder** out of its paper's folder, if it was made
+  before notebooks carried their paper, goes by its new folder: only a move
+  made in Skylab gives it its paper first.
+
+**When a place link fetches a paper into a new thread.** Normally it opens
+the paper's own thread, in the exploration whose folder the file is in,
+switching to it. It fetches the paper again only when there is no such
+thread to open:
+1. **That exploration was deleted.** Skylab never deletes your files, so its
+   folders stay; the link opens the paper in the exploration you're in.
+2. **The paper's thread was deleted** from its exploration while its Skylab
+   folder stayed.
+3. **An older paper folder was moved out of its exploration's folder.** Paper
+   folders made before v9.21.0 don't name their exploration; it's read from
+   the exploration folder they sit in, and outside one it's unknown, so the
+   link looks in the exploration you're in.
+The fetch can take a while; Skylab's header, its rail item and its card all
+show "Opening … in the Reader…" meanwhile.
+
+**Chats that follow a file.** A question asked beside a file is tagged with
+its path. Renaming or moving the file, or a folder above it, **in Skylab**
+rewrites those tags in every saved exploration (and in the chats loaded
+here), and its waiting proposals follow it. Not covered:
+- **Moves and renames made in Finder**: the tags keep the old path, so those
+  answers lose their Accept/Reject and links beside the file, and their tags
+  open nothing.
+- **A deleted file**: its tags open nothing.
+- **Proposals** live in memory only: a reload forgets the waiting ones (the
+  answer's buttons can propose them again).
 
 ## The tree
 
@@ -90,10 +335,12 @@ The backend's `move` refuses a name already taken in the destination.
 **The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
 edge, as with the app's other side panels: `ui/useResizablePanel` with
 `side: 'left'`, 200–560px, and at most 45% of the window, the width
-remembered. **«** at its foot folds it to a 34px strip whose **»** opens it
-again. Dragging well past the floor folds it too, and dragging the strip
-outward reopens it, as the app's left rail does. « sits at the open panel's
-right end, by the edge it folds toward; » centres in the strip. It opens at
+remembered. **«** at its foot folds it to a 34px strip with a **purple
+folder** at its top, *File Explorer*, and **»** at its foot, either
+opening it again (v9.21.0, Patrick: redundant, and both wanted). Dragging well past
+the floor folds it too, and dragging the strip outward reopens it, as the
+app's left rail does. « sits at the open panel's right end, by the edge it
+folds toward. It opens at
 340px by default. Open or folded is
 remembered. **Folding and opening animate**: it's one panel whose width
 eases between open and its strip, with the docked panels' timing

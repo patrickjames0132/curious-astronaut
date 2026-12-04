@@ -46,6 +46,7 @@ export interface TagChoice {
  */
 export function tagKey(tag: TurnTag | undefined): string {
   const place = shownPlace(tag)
+  if (place?.tool === 'skylab') return `skylab:${place.path ?? ''}`
   return place ? `${place.threadId}:${place.tool}` : 'general'
 }
 

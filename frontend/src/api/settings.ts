@@ -43,7 +43,12 @@ export interface AppConfig {
   graph: { cache_ttl: number; [key: string]: unknown }
   ui: { default_theme: 'dark' | 'light'; [key: string]: unknown }
   /** Skylab (v9.20.0): the reader's own apps for a notebook's "Open in…". */
-  skylab?: { open_with: { name: string; command: string }[]; [key: string]: unknown }
+  skylab?: {
+    open_with: { name: string; command: string }[]
+    /** Found apps removed from "Open in…", by id (v9.21.0). */
+    hidden_apps?: string[]
+    [key: string]: unknown
+  }
   sources: {
     semantic_enabled: boolean
     embedding: { model: string; dim: number; query_prefix: string; device: string }

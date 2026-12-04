@@ -17,7 +17,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   createSkylabFolder,
   createSkylabNote,
@@ -29,6 +29,12 @@ import {
   type SkylabEntry,
   type SkylabTree,
 } from '../api'
+import { useOpening, useSkylabStatus } from './readerTrip'
+import { EarlierChatsBanner } from './NovaAsides'
+import SkylabCrumbs from './SkylabCrumbs'
+import { moveProposals } from './proposals'
+import { useAppDispatch } from '../store'
+import { skylabPathMoved } from '../store/explorations'
 import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
@@ -42,7 +48,7 @@ const PREVIEW_KEY = 'ca.skylabPreview'
 /** localStorage keys for the file tree's panel: its width, and whether it's open (v9.20.1). */
 const TREE_WIDTH_KEY = 'ca.skylabTreeWidth'
 const TREE_OPEN_KEY = 'ca.skylabTreeOpen'
-/** The folded file tree's strip, px: room for the » that opens it. */
+/** The folded file tree's strip, px: room for the File Explorer folder that opens it. */
 export const TREE_FOLDED_WIDTH = 34
 
 /** Props for {@link Skylab}. */
@@ -53,6 +59,8 @@ interface SkylabProps {
   atSeq: number
   /** Close Skylab, back to where the reader was. */
   onClose: () => void
+  /** Floated over the note area: Nova's astronaut, while Nova is closed. */
+  children?: ReactNode
 }
 
 /**
@@ -87,7 +95,10 @@ function previewRemembered(): boolean {
  * @param props Component props (see {@link SkylabProps}).
  * @returns The view.
  */
-export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
+export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
+  const dispatch = useAppDispatch()
+  const opening = useOpening()
+  const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -97,7 +108,7 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
   const [preview, setPreview] = useState(previewRemembered)
   // The file tree's panel (v9.20.1, Patrick): resized by dragging its right
   // edge, like the app's other side panels; folded by « at its foot (or a
-  // drag well past its floor) to a strip whose » opens it again, as does a
+  // drag well past its floor) to a strip whose File Explorer folder opens it again, as does a
   // drag outward from the strip. Both are remembered.
   const [treeOpen, setTreeOpen] = useState(treeOpenRemembered)
   const foldTree = (open: boolean) => {
@@ -140,13 +151,15 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     }
   }, [])
 
-  // Open at the folder asked for: unfold down to it and select it.
+  // Open at what was asked for: a folder (a paper's card) is unfolded down to
+  // and selected; a note or notebook (v9.21.0: a question's tag in Nova's
+  // chat) is opened too.
   useEffect(() => {
     void reload()
     if (!at) return
     setExpanded((prev) => new Set([...prev, ...lineage(at)]))
     setSelected(at)
-    setOpenNote(null)
+    setOpenNote(/\.(md|ipynb)$/i.test(at) ? at : null)
   }, [at, atSeq, reload])
 
   // Coming back to the window re-reads the tree: notes made or moved in Finder show up.
@@ -232,6 +245,20 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     })
 
   /**
+   * What follows a file or folder that moved (v9.21.0): the questions asked
+   * beside it in the chats held here (the server rewrote the saved ones) and
+   * its waiting proposals.
+   *
+   * @param from Where it was.
+   * @param to Where it is now.
+   */
+  const followed = (from: string, to: string) => {
+    if (from === to) return
+    dispatch(skylabPathMoved({ from, to }))
+    moveProposals(from, to)
+  }
+
+  /**
    * Rename a row; whatever was under it (the open note included) follows.
    *
    * @param entry The row.
@@ -242,6 +269,7 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     act(async () => {
       if (isWithin(openNote, entry.path)) await editor.current?.flush()
       const { path } = await renameSkylabEntry(entry.path, name)
+      followed(entry.path, path)
       setSelected((prev) => (prev ? movedPath(prev, entry.path, path) : prev))
       setOpenNote((prev) => (prev ? movedPath(prev, entry.path, path) : prev))
       setExpanded((prev) => new Set([...prev].map((item) => movedPath(item, entry.path, path))))
@@ -259,6 +287,7 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     act(async () => {
       if (isWithin(openNote, from)) await editor.current?.flush()
       const { path } = await moveSkylabEntry(from, folder)
+      followed(from, path)
       setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
       setOpenNote((prev) => (prev ? movedPath(prev, from, path) : prev))
       setExpanded(
@@ -305,22 +334,44 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           <SkylabIcon size={22} />
           <h1>Skylab</h1>
         </span>
-        <span
-          className="skylab-root"
-          data-tour="skylab-root"
-          title="Your notes are plain Markdown files in this folder: open them in Finder or any editor. Settings → General changes where it is."
-        >
-          {tree?.root ?? ''}
-        </span>
+        {/* Where you are, as one breadcrumb (v9.21.0, Patrick): the Skylab
+            folder, the folders, the open file; it replaced each editor's own
+            path bar. */}
+        <SkylabCrumbs
+          rootLabel={tree?.root ?? ''}
+          rootPath={tree?.root_path ?? ''}
+          at={openNote ?? folder ?? ''}
+          isFile={!!openNote}
+          onFolder={(place) => {
+            setOpenNote(null)
+            setSelected(place || null)
+            if (place) setExpanded((prev) => new Set([...prev, ...lineage(place), place]))
+          }}
+        />
         {failure && (
           <span className="skylab-failure" role="alert">
             {failure}
           </span>
         )}
+        {/* A place link opening its paper (v9.21.0, `readerTrip`): said at
+            once, or the link looked dead until the paper arrived. */}
+        {!opening && skylabStatus && (
+          <span className="skylab-opening" role="status" title={skylabStatus.detail}>
+            {skylabStatus.busy && <span className="spin" aria-hidden="true" />}
+            {skylabStatus.text}
+          </span>
+        )}
+        {opening && (
+          <span className="skylab-opening" role="status">
+            <span className="spin" aria-hidden="true" />
+            Opening {opening} in the Reader…
+          </span>
+        )}
         <span className="skylab-head-actions">
-          {/* A notebook renders its own Markdown cells; Preview is the notes'. */}
+          {/* Preview is the notes': a notebook renders its own Markdown cells,
+              and a folder's page has nothing to preview. */}
           <button
-            hidden={openIsNotebook}
+            hidden={!openNote || openIsNotebook}
             type="button"
             className={`skylab-tool${preview ? ' on' : ''}`}
             onClick={() => setPreview((prev) => !prev)}
@@ -355,6 +406,19 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           data-tour={treeOpen ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
+          {/* Folded, the strip's way back to the files (Patrick): a purple
+              folder at its top, as well as the » at its foot. */}
+          {!treeOpen && (
+            <button
+              type="button"
+              className="skylab-side-reopen"
+              onClick={() => foldTree(true)}
+              title="File Explorer"
+              aria-label="File Explorer"
+            >
+              <FolderGlyph open={false} />
+            </button>
+          )}
           <div
             className="skylab-side-inner"
             style={{ width: treePanel.width }}
@@ -505,6 +569,10 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           />
         </nav>
         <div className="skylab-main" data-tour="skylab-note">
+          {children}
+          {/* Where this file's earlier chats with Nova are, when they're in
+              another exploration (v9.21.0), as in Nova's panel. */}
+          {openNote && /\.(md|ipynb)$/i.test(openNote) && <EarlierChatsBanner path={openNote} />}
           {openNote && openIsNotebook ? (
             <NotebookEditor
               key={openNote}

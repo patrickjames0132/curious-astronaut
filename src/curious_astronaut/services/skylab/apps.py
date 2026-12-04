@@ -207,13 +207,44 @@ def _locate(app: KnownApp) -> str | None:
     return None
 
 
+class FoundApp(TypedDict):
+    """An IDE found on this machine, for Settings' list."""
+
+    id: str
+    name: str
+    #: Where it is: its app bundle (macOS) or launcher.
+    where: str
+    #: The reader removed it from "Open in…" (``skylab.hidden_apps``).
+    hidden: bool
+
+
+def found_apps() -> list[FoundApp]:
+    """The IDEs Skylab found here, hidden or not (v9.21.0): Settings lists
+    them as defaults the reader can remove, and bring back.
+
+    Returns:
+        Each one, in Skylab's order.
+    """
+    hidden = set(config.skylab.hidden_apps)
+    listed: list[FoundApp] = []
+    for app in KNOWN:
+        where = _locate(app)
+        if where:
+            listed.append({"id": app.id, "name": app.name, "where": where, "hidden": app.id in hidden})
+    return listed
+
+
 def available() -> list[App]:
-    """The IDEs that can open a notebook here: found ones, then the reader's own.
+    """The IDEs that can open a notebook here: found ones (but those the
+    reader removed), then the reader's own.
 
     Returns:
         Each one's id and name, in menu order.
     """
-    found: list[App] = [{"id": app.id, "name": app.name} for app in KNOWN if _locate(app)]
+    hidden = set(config.skylab.hidden_apps)
+    found: list[App] = [
+        {"id": app.id, "name": app.name} for app in KNOWN if app.id not in hidden and _locate(app)
+    ]
     for index, custom in enumerate(config.skylab.open_with):
         found.append({"id": f"custom:{index}", "name": custom.name})
     return found

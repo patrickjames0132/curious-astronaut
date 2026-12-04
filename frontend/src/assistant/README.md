@@ -53,6 +53,21 @@ The views' own layers are thin:
 | Knowledge Graph | `knowledge/assistant/useCourseView` | `askCourse` (the `knowledge` view: the course) | `<paper> › Knowledge Graph` |
 | Reader | `reader/useReaderView` | `askOrGuideReader` (the `reader` view: the paper id and section) | `<paper> › Reader` |
 | Citation Graph, cards, Criticisms, a chat | nothing: `Teacher` asks itself (`useConversation`) | `send` | `<paper> › Citation Graph`, or General |
+| Skylab (v9.21.0) | `skylab/useSkylabView` | `askSkylab` (the `skylab` view: the file as it stands, the cell in focus) | `<file> › Skylab` |
+
+**Skylab is the one view that isn't a paper** (v9.21.0). Its tag names a
+file (`path`, an empty `threadId`, and the focused `cellId`), so a view now
+supplies its own `tag` and `provider`, and `thread` is optional. Three
+things follow, all found by mapping every tag consumer before building:
+- **The router never places a Skylab question elsewhere** (`placeable:
+  false`), where it would lose the file.
+- **A Skylab question is editable only beside its own file**: an edit from
+  elsewhere drops the turn and re-asks through `askAt`, which has no file.
+- **A click on its tag opens Skylab at the file** (`openTag` →
+  `skylab/openRequest`, a window event the shell answers).
+
+The shell keeps Nova mounted by putting Skylab inside the body, beside the
+dock, rather than hiding the body.
 
 All ask the one backend assistant, `POST /api/assistant` (v9.0.0), naming
 the view they ask from (`api/agents.ts`); the view decides what the model

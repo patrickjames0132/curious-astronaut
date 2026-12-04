@@ -22,8 +22,9 @@ from typing import Literal, get_args
 
 #: Where a question is asked from. ``general`` is a chat with no view open;
 #: ``papers`` is several of the exploration's papers at once (v9.0.0, a
-#: bridge question), which no one view shows.
-ViewKind = Literal["general", "citations", "knowledge", "reader", "papers"]
+#: bridge question), which no one view shows. ``skylab`` is a note or a
+#: notebook in Skylab (v9.21.0): a file, not a paper's view.
+ViewKind = Literal["general", "citations", "knowledge", "reader", "papers", "skylab"]
 #: What a question can set running: an answer (the researcher), a lecture
 #: over the graph (the lecturer), or a guided read of the paper in the Reader.
 Workflow = Literal["answer", "lecture", "guide"]
@@ -53,6 +54,7 @@ CAPABILITIES: dict[ViewKind, Capabilities] = {
     "knowledge": Capabilities(workflows=("answer",), paper_search=False),
     "reader": Capabilities(workflows=("answer", "guide"), paper_search=False),
     "papers": Capabilities(workflows=("answer",), paper_search=False),
+    "skylab": Capabilities(workflows=("answer",), paper_search=False),
 }
 
 

@@ -29,6 +29,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import OpenWithList from './OpenWithList'
 import { useCallback, useEffect, useId, useState } from 'react'
 import Tour from '../tour/Tour'
 import { SETTINGS_TOUR, TOUR_KEYS } from '../tour/steps'
@@ -139,6 +140,14 @@ const SECTIONS = [
       { id: 'retrieval', label: 'Retrieval' },
     ],
   },
+  {
+    // Its own section since v9.21.0 (Patrick: not in General).
+    id: 'skylab',
+    icon: '🧪',
+    label: 'Skylab',
+    blurb:
+      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
+  },
 ] as const
 
 /** A section id from {@link SECTIONS}. */
@@ -168,70 +177,53 @@ function agentEntry(
   return entry as { model: string; extras: Record<string, number> }
 }
 
-/** One of the reader's own apps for a notebook's "Open in…". */
-interface OpenWithApp {
-  name: string
-  command: string
-}
+/** Skylab's folder when Settings names none (the server's default). */
+export const DEFAULT_SKYLAB_DIR = '~/Documents/Skylab'
 
 /**
- * Parse "Open notebooks with" text: one app per line, `Name: command`. A line
- * without a colon, or with nothing after it, isn't an app yet.
- *
- * @param text What the reader typed.
- * @returns The apps it names.
- */
-export function parseOpenWith(text: string): OpenWithApp[] {
-  return text
-    .split('\n')
-    .map((line) => {
-      const colon = line.indexOf(':')
-      return colon < 0
-        ? null
-        : { name: line.slice(0, colon).trim(), command: line.slice(colon + 1).trim() }
-    })
-    .filter((app): app is OpenWithApp => Boolean(app && app.name && app.command))
-}
-
-/**
- * "Open notebooks with": the reader's own apps, one per line as `Name: command`.
- * The text is kept as typed while it is being edited (re-deriving it from the
- * parsed list each keystroke would eat a half-typed line); the list is what's
- * saved. Skylab finds VS Code, Cursor and PyCharm by itself, so this is only
- * for anything else.
+ * The Skylab folder, always showing the folder it is (v9.21.0, Patrick):
+ * the default written out rather than an empty box meaning it. Typed text
+ * is kept as typed while editing (so it can be cleared to type another);
+ * the default itself, or a box left empty, saves as no setting, which is the
+ * default.
  *
  * @param props Component props.
- * @param props.value The saved apps.
- * @param props.onChange Receives the parsed apps on every edit.
+ * @param props.value The saved folder, or null for the default.
+ * @param props.onChange Receives the folder, or null for the default.
  * @returns The text box.
  */
-function OpenWithInput({
+export function SkylabDirInput({
   value,
   onChange,
 }: {
-  value: OpenWithApp[]
-  onChange: (apps: OpenWithApp[]) => void
+  value: string | null
+  onChange: (folder: string | null) => void
 }) {
-  const asText = (apps: OpenWithApp[]) =>
-    apps.map((app) => `${app.name}: ${app.command}`).join('\n')
-  const [text, setText] = useState(() => asText(value))
+  const [text, setText] = useState(value ?? DEFAULT_SKYLAB_DIR)
   // Follow a change made elsewhere (a discarded draft), not our own edits.
-  const saved = JSON.stringify(value)
-  const [seen, setSeen] = useState(saved)
-  if (saved !== seen) {
-    setSeen(saved)
-    if (saved !== JSON.stringify(parseOpenWith(text))) setText(asText(value))
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    setSeen(value)
+    setText(value ?? DEFAULT_SKYLAB_DIR)
+  }
+  const saved = (typed: string) => {
+    const folder = typed.trim()
+    return folder && folder !== DEFAULT_SKYLAB_DIR ? folder : null
   }
   return (
-    <textarea
+    <input
+      type="text"
       className="settings-wide"
-      rows={3}
-      spellCheck={false}
-      placeholder={'Spyder: spyder {file}\nSublime: open -a "Sublime Text" {file}'}
       value={text}
+      spellCheck={false}
       onChange={(event) => {
         setText(event.target.value)
-        onChange(parseOpenWith(event.target.value))
+        const folder = saved(event.target.value)
+        setSeen(folder)
+        onChange(folder)
+      }}
+      onBlur={() => {
+        if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
       }}
     />
   )
@@ -1051,18 +1043,15 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     key: 'skylab-dir',
-    section: 'general',
+    section: 'skylab',
     label: 'Skylab folder',
-    hint: 'Where Skylab keeps your notes, as plain files you can open in Finder or any editor. Empty = ~/Documents/Skylab. Changing it starts Skylab in the new folder; move your notes over yourself.',
+    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
-      <input
-        type="text"
-        className="settings-wide"
-        placeholder="~/Documents/Skylab"
-        value={draft.storage.skylab_dir ?? ''}
-        onChange={(event) =>
+      <SkylabDirInput
+        value={draft.storage.skylab_dir}
+        onChange={(folder) =>
           edit((next) => {
-            next.storage.skylab_dir = event.target.value.trim() || null
+            next.storage.skylab_dir = folder
           })
         }
       />
@@ -1070,15 +1059,21 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     key: 'skylab-open-with',
-    section: 'general',
+    section: 'skylab',
     label: 'Open notebooks with',
-    hint: 'Apps for a notebook’s “Open in…”, besides the ones Skylab finds by itself (VS Code, Cursor, PyCharm). One per line as Name: command; {file} becomes the notebook’s path, or it goes on the end. Run without a shell.',
+    hint: 'The apps a notebook’s “Open in…” offers. Those Skylab finds here (VS Code, Cursor, PyCharm) come first: Delete removes one, and it stays removed across restarts until Show hidden brings it back. New adds one of your own; double-click it (or Edit) to change it, Enter to keep it, Escape to leave it. In its command, {file} becomes the notebook’s path, or the path goes on the end. Run without a shell.',
     control: (draft, edit) => (
-      <OpenWithInput
+      <OpenWithList
         value={draft.skylab?.open_with ?? []}
         onChange={(apps) =>
           edit((next) => {
             next.skylab = { ...next.skylab, open_with: apps }
+          })
+        }
+        hidden={draft.skylab?.hidden_apps ?? []}
+        onHiddenChange={(hidden) =>
+          edit((next) => {
+            next.skylab = { open_with: [], ...next.skylab, hidden_apps: hidden }
           })
         }
       />

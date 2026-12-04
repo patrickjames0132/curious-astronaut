@@ -18,11 +18,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { PaperRefContext } from '../teacher/transcript/paperRefContext'
+import { usePaperPlaces } from './openPaperRef'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
@@ -31,8 +29,12 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { tags } from '@lezer/highlight'
 import { SkylabRequestError, readSkylabNote } from '../api'
-import { prepareMath } from '../notation/prepareMath'
+import SkylabMarkdown from './SkylabMarkdown'
 import { STATUS_TEXT, useAutosave } from './useAutosave'
+import { showFile } from './onScreen'
+import ProposalView from './ProposalView'
+import { pendingIn, settleAll, useProposals } from './proposals'
+import { appended } from './notebook/novaEdits'
 
 export { SAVE_DELAY_MS } from './useAutosave'
 
@@ -102,6 +104,27 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
   missingRef.current = onMissing
   const changedRef = useRef(changed)
   changedRef.current = changed
+  // On screen for Nova (v9.21.0): the note as it stands, unsaved edits
+  // included, and the edits an answer can make: written through the editor,
+  // so they save like typing and its own undo (Cmd-Z) takes them back too.
+  const textRef = useRef(text)
+  textRef.current = text
+  useEffect(
+    () =>
+      showFile({
+        path,
+        content: () => view.current?.state.doc.toString() ?? textRef.current,
+        note: {
+          text: () => view.current?.state.doc.toString() ?? textRef.current,
+          write: (next) => {
+            const editor = view.current
+            if (!editor) return
+            editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: next } })
+          },
+        },
+      }),
+    [path],
+  )
 
   useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
 
@@ -161,45 +184,86 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     replacing.current = false
   }
 
+  // Nova's proposals for this note, shown one at a time (v9.21.0).
+  useProposals()
+  const waiting = pendingIn(path)
+  const proposal = waiting[0]
+
+  // The places its Markdown names ("Section 4.2") link into its paper's
+  // Reader, for a file in a paper's folder (v9.21.0, `SkylabMarkdown`).
+  const openPlace = usePaperPlaces(path)
+
   return (
-    <div className={`skylab-note${preview ? ' with-preview' : ''}`}>
-      <div className="skylab-note-bar">
-        <span className="skylab-note-path" title={path}>
-          {path.replace(/\.md$/i, '')}
-        </span>
-        <span
-          className={`skylab-note-status is-${state}`}
-          role="status"
-          title={state === 'error' ? message : undefined}
-        >
-          {STATUS_TEXT[state]}
-        </span>
-      </div>
-      {state === 'conflict' && (
-        <div className="skylab-conflict" role="alert">
-          <span>This note changed on disk since you opened it.</span>
-          <button type="button" onClick={keepMine}>
-            Keep this version
-          </button>
-          <button type="button" onClick={() => void loadTheirs()}>
-            Load the one on disk
-          </button>
+    <PaperRefContext.Provider value={openPlace}>
+      <div className={`skylab-note${preview ? ' with-preview' : ''}`}>
+        <div className="skylab-note-bar">
+          <span
+            className={`skylab-note-status is-${state}`}
+            role="status"
+            title={state === 'error' ? message : undefined}
+          >
+            {STATUS_TEXT[state]}
+          </span>
         </div>
-      )}
-      <div className="skylab-note-panes">
-        <div className="skylab-note-edit" ref={host} />
-        {preview && (
-          <div className="skylab-note-preview md" aria-label="Preview">
-            {text.trim() ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                {prepareMath(text)}
-              </ReactMarkdown>
-            ) : (
-              <p className="skylab-preview-empty">The preview appears here as you write.</p>
-            )}
+        {state === 'conflict' && (
+          <div className="skylab-conflict" role="alert">
+            <span>This note changed on disk since you opened it.</span>
+            <button type="button" onClick={keepMine}>
+              Keep this version
+            </button>
+            <button type="button" onClick={() => void loadTheirs()}>
+              Load the one on disk
+            </button>
           </div>
         )}
+        <div className="skylab-note-panes">
+          {/* Nova's proposal, in place of the text until accepted or rejected
+            (v9.21.0); the editor stays built beneath it, just hidden. */}
+          {proposal && (
+            <div className="skylab-note-edit skylab-note-proposal">
+              {waiting.length > 1 && (
+                <div className="proposal-bar" role="group" aria-label="Nova’s changes">
+                  <span>{waiting.length} changes from Nova; this is the first.</span>
+                  <button
+                    type="button"
+                    className="proposal-accept"
+                    onClick={() => settleAll(path, true)}
+                  >
+                    Accept all
+                  </button>
+                  <button type="button" onClick={() => settleAll(path, false)}>
+                    Reject all
+                  </button>
+                </div>
+              )}
+              <ProposalView
+                proposal={proposal}
+                before={text}
+                after={
+                  proposal.change.kind === 'note' && proposal.change.mode === 'append'
+                    ? appended(text, proposal.code)
+                    : `${proposal.code}\n`
+                }
+                title={
+                  proposal.change.kind === 'note' && proposal.change.mode === 'append'
+                    ? 'Nova suggests adding to this note'
+                    : 'Nova suggests rewriting this note'
+                }
+              />
+            </div>
+          )}
+          <div className="skylab-note-edit" ref={host} hidden={!!proposal} />
+          {preview && (
+            <div className="skylab-note-preview md" aria-label="Preview">
+              {text.trim() ? (
+                <SkylabMarkdown>{text}</SkylabMarkdown>
+              ) : (
+                <p className="skylab-preview-empty">The preview appears here as you write.</p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </PaperRefContext.Provider>
   )
 }

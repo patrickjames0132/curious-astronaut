@@ -16,6 +16,13 @@ notebook/
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
+  CodeActions.tsx    — under a block of Nova's answer: its proposal's
+                       Accept / Reject / Undo, or Insert and Replace (Add
+                       to note, Replace note) to propose it (v9.21.0)
+  diff.ts            — the line diff a proposal shows (v9.21.0)
+  novaEdits.ts       — reading an answer's blocks: a fence's target
+                       (cell=3, new; a note's append, note) and a cell's
+                       kind, code or Markdown (v9.21.0)
   model.ts           — reading and writing .ipynb (pure)
   ansi.ts            — a traceback's ANSI colours as styled runs (pure)
   notebook.css
@@ -125,7 +132,10 @@ underlined. Everything here is borrowed:
 ## Outputs, and why HTML is sandboxed
 
 From a display's MIME bundle, the richest kind Skylab can show safely wins
-(`MIME_ORDER`): HTML, PNG/JPEG, SVG, Markdown, LaTeX, JSON, then plain text.
+(`MIME_ORDER`): HTML, PNG/JPEG, GIF/WebP, SVG, Markdown, LaTeX, JSON, then
+plain text. GIF and WebP since v9.21.0: an animation (a trained agent's
+rollout, as IPython's `Image` writes it) showed as its text fallback,
+`<IPython.core.display.Image object>` (Patrick's CartPole).
 **HTML never runs in the app.** An `.ipynb` someone sends you can carry a
 script in its saved outputs, so HTML (a pandas table, say) goes into an
 `<iframe sandbox="allow-same-origin">` with no `allow-scripts`: it can't run

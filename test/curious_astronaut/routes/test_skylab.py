@@ -30,6 +30,10 @@ def test_note_round_trip_and_tree(client):
     assert read == saved
 
     tree = client.get("/api/skylab/tree").json
+    # The folder on disk too, whole, for the breadcrumb's copy (v9.21.0).
+    from curious_astronaut.services.skylab import workspace
+
+    assert tree["root_path"] == str(workspace.root())
     assert [entry["path"] for entry in tree["entries"]] == ["Untitled.md"]
     assert tree["truncated"] is False
 
@@ -116,3 +120,66 @@ def test_refusals_map_to_status_codes(client):
     client.post("/api/skylab/notes", json={"name": "b"})
     taken = client.post("/api/skylab/rename", json={"path": "a.md", "name": "b"})
     assert taken.status_code == 409
+
+
+def test_chats_names_the_explorations_that_asked_about_a_file(client):
+    """GET /api/skylab/chats (v9.21.0): where a file's chats with Nova are."""
+    from curious_astronaut.storage import sessions
+
+    saved = sessions.save_session(
+        {
+            "name": "Deep RL",
+            "chat": [{"role": "user", "text": "why?", "tag": {"tool": "skylab", "path": "RL/n.md"}}],
+        }
+    )
+    response = client.get("/api/skylab/chats", query_string={"path": "RL/n.md"})
+    assert response.get_json() == {
+        "explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1, "chat": None}],
+        # A file at the top of no exploration's folder was made in none.
+        "home": None,
+    }
+    assert client.get("/api/skylab/chats").status_code == 400
+
+
+def test_chats_names_the_exploration_a_file_was_made_in(client):
+    """The banner over a file says where it was made: its folder's exploration."""
+    from curious_astronaut.services.skylab import workspace
+    from curious_astronaut.storage import sessions
+
+    saved = sessions.save_session({"name": "Deep RL"})
+    paper = workspace.locate(saved["id"], "Deep RL", "p1", "Playing Atari")
+    workspace.write_note(f"{paper}/dqn.ipynb", '{"cells": [], "metadata": {}}', None)
+    folder = workspace.locate(saved["id"], "Deep RL")
+    workspace.write_note(f"{folder}/n.md", "x", None)
+    for file in (f"{paper}/dqn.ipynb", f"{folder}/n.md"):
+        home = client.get("/api/skylab/chats", query_string={"path": file}).get_json()["home"]
+        assert home == {"id": saved["id"], "name": "Deep RL", "chat": None}
+
+
+def test_paper_names_the_paper_a_files_folder_belongs_to(client):
+    """GET /api/skylab/paper (v9.21.0): what Nova's section links open."""
+    from curious_astronaut.services.skylab import workspace
+
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    response = client.get("/api/skylab/paper", query_string={"path": f"{folder}/notes.md"})
+    assert response.get_json() == {
+        "paper": {"id": "p1", "ref": "1312.5602", "title": "Playing Atari", "exploration": "exp-1"}
+    }
+    assert client.get("/api/skylab/paper", query_string={"path": "loose.md"}).get_json() == {"paper": None}
+    assert client.get("/api/skylab/paper").status_code == 400
+
+
+def test_rename_and_move_carry_the_chats_asked_beside_a_file(client):
+    """v9.21.0: the routes follow the file in the saved chats."""
+    from curious_astronaut.services.skylab import workspace
+    from curious_astronaut.storage import sessions
+
+    workspace.create_folder("", "RL")
+    workspace.write_note("RL/n.md", "x", None)
+    saved = sessions.save_session(
+        {"name": "E", "chat": [{"role": "user", "text": "?", "tag": {"tool": "skylab", "path": "RL/n.md"}}]}
+    )
+    renamed = client.post("/api/skylab/rename", json={"path": "RL/n.md", "name": "notes"}).get_json()["path"]
+    assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == renamed == "RL/notes.md"
+    moved = client.post("/api/skylab/move", json={"path": renamed, "to": ""}).get_json()["path"]
+    assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == moved == "notes.md"

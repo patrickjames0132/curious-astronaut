@@ -84,11 +84,14 @@ import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTag
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
 import { highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
-import { TURN_TOOL_NAMES, placePhrase, shownPlace, tagLabel } from '../store/chats'
+import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
+import { useSkylabView } from '../skylab/useSkylabView'
+import { PaperRefContext } from './transcript/paperRefContext'
+import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
 import HopDots from './HopDots'
 import ComposerNotes from './ComposerNotes'
@@ -163,10 +166,13 @@ export const NARROW_QUERY = '(max-width: 900px)'
  */
 function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean {
   if (!left || !right) return !left && !right
+  // A Skylab question's place is its file (v9.21.0); a paper's, its papers.
   const papers = (tag: TurnTag) =>
-    tagPapers(tag)
-      .map((paper) => paper.threadId)
-      .join()
+    tag.tool === 'skylab'
+      ? (tag.path ?? '')
+      : tagPapers(tag)
+          .map((paper) => paper.threadId)
+          .join()
   return left.tool === right.tool && papers(left) === papers(right)
 }
 
@@ -234,6 +240,7 @@ export default function Teacher({
   onFloatChange,
   quote = null,
   onQuoteClear,
+  skylab = false,
 }: {
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */
   collapsed?: boolean
@@ -262,6 +269,9 @@ export default function Teacher({
   quote?: (PassageQuote & { seq: number }) | null
   /** Let go of the attached passage (its ✕, or sent). */
   onQuoteClear?: () => void
+  /** Skylab is on screen (v9.21.0): Nova docks beside it, asking about the
+   *  note or notebook open there, ahead of the paper's view behind it. */
+  skylab?: boolean
 }) {
   const chat = useAppSelector((state) => selectConversation(state).chat)
   // The graph on screen, so a turn answered over a different one can say which.
@@ -274,10 +284,14 @@ export default function Teacher({
   // assistant): the course's and the Reader's asking, words and passages
   // (`assistant/views`). The Citation Graph's and a chat's asking are this
   // panel's own (`useConversation`), so their view is null here.
-  const tool = landing ? null : threadTool(subject)
+  // Skylab (v9.21.0) is in front of whatever paper is open: its view wins,
+  // and the paper's views stand down meanwhile.
+  const tool = landing || skylab ? null : threadTool(subject)
   const course = useCourseView(tool === 'knowledge' ? subject : undefined)
   const reader = useReaderView(tool === 'reader' ? subject : undefined)
-  const view = course ?? reader
+  const shellProvider = useAppSelector((state) => state.workspace.provider)
+  const skylabView = useSkylabView(skylab, shellProvider)
+  const view = skylabView ?? course ?? reader
   const passages = view?.passages
   // The default scope's size — the selection, else what passes the filters
   // (`scope/resolve.ts`'s last two rungs; the message's rung is per turn).
@@ -366,13 +380,13 @@ export default function Teacher({
   // Without a view of its own (the graph, the cards, Criticisms), a paper
   // whose graph is loaded asks over that graph, as `useConversation` stamps it.
   const screenTag: TurnTag | undefined = view
-    ? paperTag(view.thread, view.tool)
+    ? view.tag
     : hasGraph && subject?.identity
       ? paperTag(subject, 'graph')
       : undefined
   const owns = (index: number) => sameTag(chat[index - 1]?.tag, screenTag)
   // A view's own provider, for the papers its searches find.
-  const viewProvider = view?.thread.data.provider ?? 's2'
+  const viewProvider = view?.provider ?? 's2'
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const dispatch = useAppDispatch()
@@ -687,7 +701,8 @@ export default function Teacher({
       if (!view.available) return
       const question = attachedMessage(attached, quote ? quotedMessage(typed, quote) : typed)
       // A passage attached is about the paper it came from: never placed.
-      const placeable = !quote && !attached.some((choice) => choice.kind === 'paper')
+      const placeable =
+        view?.placeable !== false && !quote && !attached.some((choice) => choice.kind === 'paper')
       const passage = quote
       setAttached([])
       setInput('')
@@ -697,7 +712,7 @@ export default function Teacher({
       const askHere = () =>
         dispatch(
           view.ask({
-            threadId: view.thread.id,
+            threadId: view.thread?.id ?? '',
             question,
             provider: viewProvider,
             sourceIds: scopeArg,
@@ -869,7 +884,7 @@ export default function Teacher({
     if (view)
       void dispatch(
         view.ask({
-          threadId: view.thread.id,
+          threadId: view.thread?.id ?? '',
           question,
           provider: viewProvider,
           sourceIds: scopeArg,
@@ -943,7 +958,7 @@ export default function Teacher({
       // what its answer lights is read off its words, as for any question.
       void dispatch(
         view.ask({
-          threadId: view.thread.id,
+          threadId: view.thread?.id ?? '',
           question: text,
           provider: viewProvider,
           sourceIds: scopeArg,
@@ -968,8 +983,14 @@ export default function Teacher({
   // not yet the one on screen. A placed question counts as typed: only the
   // bar's typed messages are placed, and until 2026-10-30 placing dropped
   // the stamp, so a saved one has `placedFrom` alone to show for it.
+  // A Skylab question (v9.21.0) is editable only beside its own file: asked
+  // again from anywhere else (`askAt`), it would have no note or notebook.
   const editable = (message: ChatMsg, index: number) =>
-    message.role === 'user' && (message.typed || !!message.placedFrom) && !searching && !placing
+    message.role === 'user' &&
+    (message.typed || !!message.placedFrom) &&
+    !searching &&
+    !placing &&
+    !(message.tag?.tool === 'skylab' && !owns(index + 1))
       ? (body: string) => editQuestion(index, body)
       : undefined
 
@@ -1011,7 +1032,7 @@ export default function Teacher({
     dispatch(failedTurnDropped(index, activeKey))
     void dispatch(
       view.ask({
-        threadId: view.thread.id,
+        threadId: view.thread?.id ?? '',
         question: question.text,
         provider: viewProvider,
         history,
@@ -1584,7 +1605,7 @@ export default function Teacher({
         key,
         label,
         paper: place ? label.slice(0, label.lastIndexOf(' › ')) : null,
-        tool: place ? TURN_TOOL_NAMES[place.tool] : null,
+        tool: place ? placeToolName(place.tool) : null,
       })
     }
     return [...seen.values()]
@@ -1602,56 +1623,76 @@ export default function Teacher({
     // the ones it can retry or answer quickly (v9.0.0).
     if (view) {
       const lights = !!passages && owns(index)
+      // In Skylab (v9.21.0), the changes in an answer to a question asked
+      // here are proposals: waiting in the file to accept or reject, or
+      // offered as Insert / Replace (Add to note / Replace note) to propose.
+      const codeActions =
+        view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
+          ? (code: string, meta?: string, language?: string) => (
+              <CodeActions
+                writing={asking && isLive(message, index)}
+                path={chat[index - 1]?.tag?.path ?? ''}
+                code={code}
+                meta={meta}
+                language={language}
+                cellId={chat[index - 1]?.tag?.cellId}
+              />
+            )
+          : null
       return (
-        <ChatMessage
-          key={`c${index}`}
-          message={message}
-          {...tags(message, index)}
-          onThreadOpen={(id) => void dispatch(openChat(id))}
-          // A lecture's turn is its beats (v8.50.0): nothing of its own to
-          // light, so it is neither clicked nor shown lit as a whole.
-          active={!message.beats?.length && lights && passages?.active === index}
-          onActivate={
-            passages &&
-            lights &&
-            message.role === 'assistant' &&
-            !message.failed &&
-            !message.beats?.length
-              ? () => passages.onActivate(index)
-              : undefined
-          }
-          onQuote={lights ? passages?.onQuote : undefined}
-          activeBeat={
-            lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
-          }
-          beatsOpen={openByReader[index] ?? index === newestLecture}
-          onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
-          onBeatClick={
-            lights && passages?.onBeat
-              ? (beatIndex) => passages.onBeat?.(index, beatIndex)
-              : undefined
-          }
-          onBeatStep={
-            lights && passages?.onBeat
-              ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
-              : undefined
-          }
-          streaming={asking}
-          working={asking && isLive(message, index)}
-          onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
-          onQuick={
-            asking && index === chat.length - 1 && owns(index) && !message.beats?.length
-              ? () => retryInView(index, true)
-              : undefined
-          }
-          onPaperSeed={onPaperSeed}
-          provider={viewProvider}
-          onEnlarge={setLightbox}
-          askInstead={placedInstead(message, index)}
-          onEdit={editable(message, index)}
-          turn={index}
-          {...elsewhere(message, index)}
-        />
+        <CodeActionsContext.Provider key={`c${index}`} value={codeActions}>
+          <PaperRefContext.Provider value={codeActions ? (view.openPlace ?? null) : null}>
+            <ChatMessage
+              key={`c${index}`}
+              message={message}
+              {...tags(message, index)}
+              onThreadOpen={(id) => void dispatch(openChat(id))}
+              // A lecture's turn is its beats (v8.50.0): nothing of its own to
+              // light, so it is neither clicked nor shown lit as a whole.
+              active={!message.beats?.length && lights && passages?.active === index}
+              onActivate={
+                passages &&
+                lights &&
+                message.role === 'assistant' &&
+                !message.failed &&
+                !message.beats?.length
+                  ? () => passages.onActivate(index)
+                  : undefined
+              }
+              onQuote={lights ? passages?.onQuote : undefined}
+              activeBeat={
+                lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
+              }
+              beatsOpen={openByReader[index] ?? index === newestLecture}
+              onToggleBeats={message.beats?.length ? () => toggleFold(index) : undefined}
+              onBeatClick={
+                lights && passages?.onBeat
+                  ? (beatIndex) => passages.onBeat?.(index, beatIndex)
+                  : undefined
+              }
+              onBeatStep={
+                lights && passages?.onBeat
+                  ? (beatIndex, step) => passages.onBeat?.(index, beatIndex + step)
+                  : undefined
+              }
+              streaming={asking}
+              working={asking && isLive(message, index)}
+              onRetry={message.failed && owns(index) ? () => retryInView(index) : undefined}
+              onQuick={
+                asking && index === chat.length - 1 && owns(index) && !message.beats?.length
+                  ? () => retryInView(index, true)
+                  : undefined
+              }
+              onPaperSeed={onPaperSeed}
+              provider={viewProvider}
+              onEnlarge={setLightbox}
+              askInstead={placedInstead(message, index)}
+              onEdit={editable(message, index)}
+              turn={index}
+              {...elsewhere(message, index)}
+            />
+          </PaperRefContext.Provider>
+        </CodeActionsContext.Provider>
       )
     }
     // Clicking the bubble re-lights the answer's whole grounding set — so it's
@@ -1859,6 +1900,9 @@ export default function Teacher({
           that does the same job more honestly. So the sections are gone and
           the two shapes are now the same shape. The follow-the-bottom effect
           above watches this box, so a streaming answer keeps itself in view. */}
+      {/* What the view points at, under the header (Skylab: a file's chats
+          in another exploration, v9.21.0). */}
+      {view?.notice}
       <div
         className="teacher-scroll"
         ref={scrollRef}
@@ -1893,6 +1937,9 @@ export default function Teacher({
             />
           </>
         )}
+        {/* Under the last message, what the view adds there (Skylab's
+            Accept all / Reject all, v9.21.0). */}
+        {chat.length > 0 && view?.footer}
         {chat.length === 0 &&
           !standIn &&
           (view ? (
