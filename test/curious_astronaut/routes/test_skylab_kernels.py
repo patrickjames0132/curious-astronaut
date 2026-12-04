@@ -147,3 +147,20 @@ def test_completion_routes_need_a_running_kernel_and_a_cursor_inside_the_code(cl
     assert client.post("/api/skylab/kernels/nope/complete", json={"code": "ab", "cursor": 2}).status_code == 404
     assert client.post("/api/skylab/kernels/nope/complete", json={"code": "ab", "cursor": 9}).status_code == 400
     assert client.post("/api/skylab/kernels/nope/inspect", json={"code": "ab"}).status_code == 400
+
+
+def test_apps_route_and_opening_by_id_only(client, monkeypatch):
+    from curious_astronaut.services.skylab import apps
+
+    monkeypatch.setattr(apps, "available", lambda: [{"id": "pycharm", "name": "PyCharm"}])
+    listed = client.get("/api/skylab/apps").json
+    assert listed["apps"] == [{"id": "pycharm", "name": "PyCharm"}]
+    assert listed["fileManager"] in {"Finder", "Explorer", "file manager"}
+
+    opened = []
+    monkeypatch.setattr(apps, "open_in", lambda app_id, file: opened.append((app_id, file)))
+    client.post("/api/skylab/notebooks", json={})
+    assert client.post("/api/skylab/open", json={"path": "Untitled.ipynb", "app": "pycharm"}).json == {"ok": True}
+    assert opened[0][0] == "pycharm" and opened[0][1].name == "Untitled.ipynb"
+    assert client.post("/api/skylab/open", json={"path": "Untitled.ipynb"}).status_code == 400
+    assert client.post("/api/skylab/open", json={"path": "gone.ipynb", "app": "pycharm"}).status_code == 404

@@ -11,6 +11,7 @@ notebook/
   NotebookEditor.tsx — the notebook: its kernel's life, the run queue,
                        autosave, the header's actions and banners
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
+  BroomGlyph.tsx     — the broom: clear a cell's output
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
@@ -59,11 +60,13 @@ can still be written and saved.
   output, so animations work.
 - **An error stops the queue**, and **Interrupt** empties it, as in Jupyter.
   **Restart** clears the variables but keeps the cells and outputs.
-- **Clearing output** (Patrick, at v9.19.0's review): 🧹 in a code cell's
-  tools clears that cell's outputs and run count, and **🧹 Clear outputs** in
-  the header clears every cell's. The kernel keeps its variables, and the
-  cleared notebook saves like any edit. A hand-drawn line broom was tried and
-  dropped (it read oddly at 14px), so the broom stays an emoji for now; Delete
+- **Clearing output** (Patrick, at v9.19.0's review): a broom in a code
+  cell's tools clears that cell's outputs and run count, and **Clear
+  outputs** in the header clears every cell's. The kernel keeps its
+  variables, and the cleared notebook saves like any edit. The broom is
+  `BroomGlyph`, the second attempt (v9.20.0, from Patrick's reference): drawn
+  upright on the 24-unit icon grid and turned 45°. The first, freehand on a
+  16-unit grid, read oddly and stood in as the 🧹 emoji for v9.19.0. Delete
   is the app's line trash can (`ui/ClearGlyph`). The type picker fits the
   option it shows (CSS `field-sizing`, with a width worked out from the label
   where a browser lacks it), not its longest.
@@ -91,10 +94,17 @@ underlined. Everything here is borrowed:
   rather than freezing the editor (the backend gives up after 3s).
 - **Hover docs: the live kernel too** (`inspect_request`): a name's signature
   and docstring, in IPython's colours, in a box that scrolls.
-- **Open in…** in the header: **VS Code** (its own `vscode://file` link),
-  **Show in Finder** (Explorer on Windows), and **Copy Python path**, to set
-  as the interpreter in PyCharm or VS Code so the notebook runs there with the
-  same packages. Heavy debugging belongs in a real IDE (the OnePager's
+- **Open in…** in the header lists **only the IDEs installed here**
+  (Patrick, at review: a `vscode://` link on a machine without VS Code did
+  nothing). The server finds VS Code, Cursor and PyCharm by itself and adds
+  the reader's own from Settings → General → **Open notebooks with**. The
+  menu asks each time it opens, so a new install shows up. When none is
+  found, it says where to add one. Choosing one saves the notebook first, then
+  sends only the app's **id**: the command is the server's, never the
+  browser's. **Show in Finder** is named for the machine the files are on
+  (Explorer on Windows, "file manager" elsewhere), as the server reports it.
+  **Copy Python path** copies the interpreter to set in the IDE, so the
+  notebook runs there with the same packages. Heavy debugging belongs in a real IDE (the OnePager's
   reorder); "Fix with Nova" and a visual debugger come later.
 
 ## Outputs, and why HTML is sandboxed

@@ -28,6 +28,7 @@ import { python } from '@codemirror/lang-python'
 import { prepareMath } from '../../notation/prepareMath'
 import { NOTE_HIGHLIGHT } from '../NoteEditor'
 import ClearGlyph from '../../ui/ClearGlyph'
+import BroomGlyph from './BroomGlyph'
 import type { KernelCompletion, LintDiagnostic } from '../../api'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
@@ -304,7 +305,7 @@ export default function Cell(props: CellProps) {
             title="Clear this cell’s output"
             aria-label="Clear output"
           >
-            🧹
+            <BroomGlyph />
           </button>
         )}
         <button type="button" onClick={() => props.onMove(-1)} title="Move up" aria-label="Move up">

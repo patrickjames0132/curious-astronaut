@@ -78,6 +78,25 @@ yourself. See
 "skylab_dir": "~/Notes/Skylab"
 ```
 
+## `skylab.open_with` — your own apps for "Open in…"
+
+A notebook's **Open in…** lists the IDEs Skylab finds by itself (VS Code,
+Cursor, PyCharm), then these. Each is a name and a command; `{file}` becomes
+the notebook's path, or the path goes on the end. Commands are split like a
+shell would split them but **run without a shell**, and only ever come from
+this file: the browser names an app, never a command. Empty by default
+(v9.20.0); Settings → General → **Open notebooks with** edits it, one per line
+as `Name: command`.
+
+```json
+"skylab": {
+  "open_with": [
+    { "name": "Spyder", "command": "spyder {file}" },
+    { "name": "Sublime", "command": "open -a \"Sublime Text\" {file}" }
+  ]
+}
+```
+
 ## `graph` — neighborhood size
 
 The app **sizes every relation itself** — there are no per-relation count

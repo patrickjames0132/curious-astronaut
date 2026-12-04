@@ -21,6 +21,8 @@ POST /api/skylab/lint                          -> a notebook's problems, by cell
 GET  /api/skylab/where?path=                   -> a file's real path, and the
                                                   notebooks' Python, for an IDE
 POST /api/skylab/reveal                        -> show it in Finder / Explorer
+GET  /api/skylab/apps                          -> the IDEs that can open a notebook here
+POST /api/skylab/open                          -> open a notebook in one of them
 
 An install without the ``lab`` extra answers 503 with ``{error, extra}``, so
 the notebook can say exactly what to install.
@@ -37,7 +39,7 @@ from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..optional import MissingExtra, available
-from ..services.skylab import environment, kernels, lint, workspace
+from ..services.skylab import apps, environment, kernels, lint, workspace
 from ..services.skylab.workspace import SkylabError
 from .sse import sse, sse_response
 
@@ -364,6 +366,43 @@ def api_skylab_reveal() -> ResponseReturnValue:
         return jsonify({"error": "path is required"}), 400
     try:
         workspace.reveal(path)
+    except SkylabError as error:
+        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
+    return jsonify({"ok": True})
+
+
+@bp.get("/api/skylab/apps")
+def api_skylab_apps() -> Response:
+    """The IDEs that can open a notebook on this machine, and the file manager's name.
+
+    Returns:
+        JSON ``{apps: [{id, name}], fileManager}``: installed IDEs Skylab
+        found, then the reader's own from Settings; ``Finder``, ``Explorer``
+        or ``file manager``.
+    """
+    return jsonify({"apps": apps.available(), "fileManager": apps.file_manager()})
+
+
+@bp.post("/api/skylab/open")
+def api_skylab_open() -> ResponseReturnValue:
+    """Open a notebook in one of the IDEs.
+
+    Body:
+        ``{path, app}``: the notebook, and an app's id from ``/apps``. Only
+        an id: commands come from Skylab's own list or the reader's config,
+        never from the request.
+
+    Returns:
+        JSON ``{ok: true}``; 404 when the file is gone, 400 when the app
+        isn't installed or won't start.
+    """
+    payload = request.get_json(silent=True)
+    payload = payload if isinstance(payload, dict) else {}
+    path, app_id = payload.get("path"), payload.get("app")
+    if not isinstance(path, str) or not isinstance(app_id, str):
+        return jsonify({"error": "path and app are required"}), 400
+    try:
+        apps.open_in(app_id, workspace.absolute(path))
     except SkylabError as error:
         return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
     return jsonify({"ok": True})

@@ -40,15 +40,19 @@ import {
   shutdownSkylabKernel,
   startSkylabKernel,
   completeSkylabCode,
+  fetchSkylabApps,
   inspectSkylabCode,
+  openSkylabFileIn,
   lintSkylabNotebook,
   revealSkylabFile,
   whereSkylabFile,
   type CellEvent,
   type LintDiagnostic,
+  type SkylabApps,
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import BroomGlyph from './BroomGlyph'
 import Cell from './Cell'
 import {
   appendOutput,
@@ -63,13 +67,6 @@ import './notebook.css'
 
 /** How long after the last change the notebook is linted, in ms. */
 export const LINT_DELAY_MS = 500
-
-/** The file manager's name on this platform, for "Show in …". */
-const FILE_MANAGER = /Mac/i.test(navigator.platform)
-  ? 'Finder'
-  : /Win/i.test(navigator.platform)
-    ? 'Explorer'
-    : 'file manager'
 
 /** How often to ask whether the notebooks' Python has finished building, in ms. */
 export const SETUP_POLL_MS = 1500
@@ -131,6 +128,9 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   // ruff's problems, by cell id (v9.20.0); and the "Open in…" menu.
   const [problems, setProblems] = useState<Map<string, LintDiagnostic[]>>(() => new Map())
   const [openMenu, setOpenMenu] = useState(false)
+  // What "Open in…" can offer: asked of the server each time the menu opens,
+  // so an IDE installed (or added in Settings) meanwhile shows up.
+  const [apps, setApps] = useState<SkylabApps | null>(null)
   const lintable = useRef(true)
 
   const kernel = useRef<string | null>(null)
@@ -481,23 +481,36 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     return inspectSkylabCode(kernel.current, code, cursor).catch(() => null)
   }, [])
 
+  /** Open or close "Open in…", asking the server what it can offer as it opens. */
+  const toggleOpenMenu = () => {
+    setOpenMenu((prev) => !prev)
+    if (!openMenu)
+      void fetchSkylabApps()
+        .then(setApps)
+        .catch(() => setApps({ apps: [], fileManager: 'file manager' }))
+  }
+
   /**
-   * One of "Open in…"'s choices.
+   * One of "Open in…"'s choices: an IDE by its id, the file manager, or the
+   * Python path for an IDE's interpreter.
    *
    * @param choice Where to open it.
    */
-  const openElsewhere = async (choice: 'vscode' | 'reveal' | 'python') => {
+  const openElsewhere = async (choice: { app: string } | 'reveal' | 'python') => {
     setOpenMenu(false)
     try {
       if (choice === 'reveal') {
         await revealSkylabFile(path)
         return
       }
+      if (typeof choice === 'object') {
+        // Save first, so the IDE opens what's on screen.
+        await flush()
+        await openSkylabFileIn(path, choice.app)
+        return
+      }
       const where = await whereSkylabFile(path)
-      if (choice === 'vscode') {
-        // VS Code's own link scheme: it opens the file, if VS Code is installed.
-        window.location.href = `vscode://file${where.file.startsWith('/') ? '' : '/'}${where.file}`
-      } else if (where.python) {
+      if (where.python) {
         await navigator.clipboard.writeText(where.python)
         setNotice(`Copied ${where.python}. In PyCharm or VS Code, choose it as the interpreter.`)
       } else {
@@ -528,7 +541,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           <span className="nb-open">
             <button
               type="button"
-              onClick={() => setOpenMenu((prev) => !prev)}
+              onClick={toggleOpenMenu}
               aria-expanded={openMenu}
               title="Open this notebook in an IDE, for heavy debugging"
             >
@@ -538,19 +551,31 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               <>
                 <div className="skylab-menu-scrim" onClick={() => setOpenMenu(false)} />
                 <div className="skylab-menu nb-open-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void openElsewhere('vscode')}
-                  >
-                    VS Code
-                  </button>
+                  {apps === null ? (
+                    <span className="nb-open-note">Looking for IDEs…</span>
+                  ) : apps.apps.length === 0 ? (
+                    <span className="nb-open-note">
+                      No IDE found here. Add one in Settings → General → Open notebooks with.
+                    </span>
+                  ) : (
+                    apps.apps.map((app) => (
+                      <button
+                        key={app.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void openElsewhere({ app: app.id })}
+                      >
+                        {app.name}
+                      </button>
+                    ))
+                  )}
+                  <div className="nb-open-divider" role="separator" />
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => void openElsewhere('reveal')}
                   >
-                    Show in {FILE_MANAGER}
+                    Show in {apps?.fileManager ?? 'Finder'}
                   </button>
                   <button
                     type="button"
@@ -603,7 +628,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             title="Clear every cell’s output and run count; the kernel keeps its variables"
             className="nb-with-icon"
           >
-            🧹 Clear outputs
+            <BroomGlyph />
+            Clear outputs
           </button>
           <button
             type="button"

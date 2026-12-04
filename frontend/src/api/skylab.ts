@@ -471,3 +471,31 @@ export function whereSkylabFile(path: string): Promise<{ file: string; python: s
 export function revealSkylabFile(path: string): Promise<unknown> {
   return kernelCall('/api/skylab/reveal', { path })
 }
+
+/** What "Open in…" can offer on this machine. */
+export interface SkylabApps {
+  /** Installed IDEs Skylab found, then the reader's own from Settings. */
+  apps: { id: string; name: string }[]
+  /** `Finder`, `Explorer` or `file manager`: the machine the files are on. */
+  fileManager: string
+}
+
+/**
+ * The IDEs that can open a notebook here, and the file manager's name.
+ *
+ * @returns What "Open in…" can offer.
+ */
+export function fetchSkylabApps(): Promise<SkylabApps> {
+  return kernelCall('/api/skylab/apps')
+}
+
+/**
+ * Open a notebook in one of the IDEs (by its id; the command is the server's).
+ *
+ * @param path The notebook's path.
+ * @param app The app's id, from {@link fetchSkylabApps}.
+ * @returns Once it's started.
+ */
+export function openSkylabFileIn(path: string, app: string): Promise<unknown> {
+  return kernelCall('/api/skylab/open', { path, app })
+}

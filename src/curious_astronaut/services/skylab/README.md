@@ -15,6 +15,7 @@ skylab/
   kernels.py     — one kernel per open notebook, through jupyter_client;
                    completion and docs from it (v9.20.0)
   lint.py        — the notebook's squiggles: ruff over the .ipynb (v9.20.0)
+  apps.py        — "Open in…": the IDEs installed here, and opening one
 ```
 
 ## The shape, and why
@@ -201,6 +202,32 @@ server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
   and for configuring PyCharm) and show it in Finder, Explorer, or the Linux
   file manager. Both sit behind the same containment as everything else.
 
+## "Open in…" (`apps.py`)
+
+**Only what's installed is offered.** At review, a `vscode://` link on a
+machine without VS Code did nothing, so the server finds the IDEs itself:
+- **Known IDEs** (`KNOWN`: VS Code, Cursor, PyCharm, PyCharm CE). On macOS
+  they're found by their app bundles in `/Applications`, `~/Applications` and
+  JetBrains Toolbox's folders, with Spotlight by bundle id as a fallback.
+  Spotlight alone found nothing on Patrick's Mac, though both apps were in
+  `/Applications`. Elsewhere, they're found by their launchers on the PATH,
+  **then where their installers put them** (`KnownApp.installs`, glob
+  patterns over `${ProgramFiles}` and `${LOCALAPPDATA}`, JetBrains Toolbox's
+  scripts and snap), the newest version winning. PyCharm's Windows installer
+  leaves the PATH alone by default, so on Windows that second look is how it's
+  found. The tests simulate these folders; the real check is a Windows
+  machine.
+- **The reader's own**: `skylab.open_with` in config.json (Settings →
+  General → Open notebooks with), each a name and a command.
+
+**Commands never come from the browser:** it sends an app's id
+(`custom:<n>` for the reader's own). A custom command is split like a shell
+would (`shlex`) but **run without one**, with `{file}` replaced by the
+notebook's path as one argument, or the path appended when there's no
+`{file}`. macOS opens a found app with `open -a <bundle> <file>`, and
+elsewhere the launcher is run with the file. `file_manager()` names "Show in
+…" for the server's platform.
+
 ## Verified by
 
 `test/curious_astronaut/services/skylab/test_workspace.py` runs against a real
@@ -221,7 +248,9 @@ in `.ipynb` form, variables kept between cells, the working folder, rich
 display and errors, interrupt, restart ending a waiting cell, no process left
 after shutdown, the private kernel spec, and (v9.20.0) completion that
 knows the live variables, docs at the cursor, and a completion asked during a
-running cell giving up instead of freezing. `test_environment.py` stubs uv and
+running cell giving up instead of freezing. `test_apps.py` covers only
+installed IDEs offered (macOS bundles, PATH launchers), the reader's own
+apps with `{file}` as one argument, no shell, and the file manager's name. `test_environment.py` stubs uv and
 checks the seeded, app-Python build, `ready` only after a full install, and a
 failure's reason. `routes/test_skylab_kernels.py` runs a cell over the real app
 and reads its SSE back.

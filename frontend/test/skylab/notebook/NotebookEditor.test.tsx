@@ -314,22 +314,44 @@ it('asks the live kernel for completions with the cell’s code and cursor', asy
   await waitFor(() => expect(complete).toHaveBeenCalledWith('k1', 'learn', 5))
 })
 
-it('copies the notebooks’ Python path for an IDE, and shows the file in the file manager', async () => {
+it('offers only the IDEs found here, opens by id after saving, and names the file manager', async () => {
+  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({
+    apps: [{ id: 'pycharm', name: 'PyCharm' }],
+    fileManager: 'Explorer',
+  })
+  const openIn = vi.spyOn(api, 'openSkylabFileIn').mockResolvedValue({})
+  const reveal = vi.spyOn(api, 'revealSkylabFile').mockResolvedValue({})
+  await open('1')
+
+  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
+  const pycharm = await screen.findByRole('menuitem', { name: 'PyCharm' })
+  expect(screen.queryByRole('menuitem', { name: 'VS Code' })).toBeNull()
+  fireEvent.click(pycharm)
+  await waitFor(() => expect(openIn).toHaveBeenCalledWith('n.ipynb', 'pycharm'))
+
+  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Show in Explorer' }))
+  await waitFor(() => expect(reveal).toHaveBeenCalledWith('n.ipynb'))
+})
+
+it('says where to add an IDE when none is found', async () => {
+  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({ apps: [], fileManager: 'Finder' })
+  await open('1')
+  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
+  expect(await screen.findByText(/No IDE found here\. Add one in Settings/)).toBeTruthy()
+})
+
+it('copies the notebooks’ Python path for an IDE’s interpreter', async () => {
+  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({ apps: [], fileManager: 'Finder' })
   vi.spyOn(api, 'whereSkylabFile').mockResolvedValue({
     file: '/Users/me/Documents/Skylab/n.ipynb',
     python: '/data/skylab-python/bin/python',
   })
-  const reveal = vi.spyOn(api, 'revealSkylabFile').mockResolvedValue({})
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   await open('1')
-
   fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
   expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
-
-  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
-  fireEvent.click(screen.getByRole('menuitem', { name: /Show in/ }))
-  await waitFor(() => expect(reveal).toHaveBeenCalledWith('n.ipynb'))
 })

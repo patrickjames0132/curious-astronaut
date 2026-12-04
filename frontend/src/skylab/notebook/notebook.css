@@ -369,3 +369,26 @@
 .nb .cm-diagnostic-warning {
   border-left-color: #d9a441;
 }
+.nb-open-note {
+  display: block;
+  max-width: 240px;
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.nb-open-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* Every header button one height, whatever it holds: a symbol (▶ ↻) or an
+   emoji (🧹) makes its line taller than plain text, and "Open in…" sat a few
+   pixels short of the rest (Patrick, at v9.20.0's review). */
+.nb-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  line-height: 1;
+}
