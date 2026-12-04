@@ -16,12 +16,13 @@ notebook/
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
-  CodeActions.tsx    — Insert and Replace under code in Nova's answers,
-                       with the change shown first, then Undo (v9.21.0)
+  CodeActions.tsx    — Insert and Replace under code in Nova's answers
+                       (Add to note and Replace note beside a note), the
+                       change shown first, then Undo (v9.21.0)
   diff.ts            — the line diff that preview shows (v9.21.0)
-  novaEdits.ts       — a fence's target (cell=3, new), an answer's edits
-                       made at once, and what was applied, for its Undo
-                       (v9.21.0)
+  novaEdits.ts       — a fence's target (cell=3, new; a note's append,
+                       note), an answer's edits made at once, and what
+                       was applied, for its Undo (v9.21.0)
   model.ts           — reading and writing .ipynb (pure)
   ansi.ts            — a traceback's ANSI colours as styled runs (pure)
   notebook.css

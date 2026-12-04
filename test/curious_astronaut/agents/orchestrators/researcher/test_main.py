@@ -1247,6 +1247,7 @@ def test_skylab_frames_the_notebook_and_asks_for_whole_cells(monkeypatch):
     # The paper first, and fences that name where each cell goes.
     assert "you have already read it" in prompt and "Don't search the web" in prompt
     assert "```python cell=3 replaces cell 3" in prompt and "```python new" in prompt
+    assert "```markdown append" in prompt and "```markdown note" in prompt
     assert "--- Cell 3 (code) ---" in prompt
     assert "reading a research paper in the Reader" not in prompt
     assert "find_papers" not in seen["tools"]

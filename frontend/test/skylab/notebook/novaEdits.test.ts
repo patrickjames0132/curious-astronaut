@@ -2,19 +2,24 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Nova's code as notebook edits — a fence's label read as a cell to replace or a new
  *   cell; only closed Python fences taken from an answer; an answer's edits made at once (cells
- *   found by number before anything moves, new cells in order after the focus) and each undone.
+ *   found by number before anything moves, new cells in order after the focus) and each undone;
+ *   a note's Markdown blocks, added or replacing it, and their Undo.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { expect, it } from 'vitest'
 import {
+  appended,
   appliedFor,
   applyEdits,
+  applyNoteEdits,
   codeEdits,
   fenceTarget,
+  noteEdits,
+  noteTarget,
   rememberApplied,
   undoApplied,
 } from '../../../src/skylab/notebook/novaEdits'
-import { fakeCells } from './fakeCells'
+import { fakeCells, fakeNote } from './fakeCells'
 
 it('reads where a fence sends its code', () => {
   expect(fenceTarget('cell=3')).toEqual({ kind: 'replace', number: 3 })
@@ -96,4 +101,51 @@ it('remembers an applied edit by file and code until it is undone', () => {
   undoApplied('n.ipynb', 'a = 2')
   expect(sources()).toEqual(['a = 1'])
   expect(appliedFor('n.ipynb', 'a = 2')).toBeUndefined()
+})
+
+it('reads a note’s blocks: added to its end, or replacing it whole', () => {
+  expect(noteTarget('append')).toBe('append')
+  expect(noteTarget('note')).toBe('replace')
+  expect(noteTarget(undefined)).toBeNull()
+  const answer = [
+    'Add this:',
+    '````markdown append',
+    '## SAC',
+    '```python',
+    'x = 1',
+    '```',
+    '````',
+    '```python new',
+    'print(1)',
+    '```',
+    '```md',
+    'loose',
+    '```',
+  ].join('\n')
+  expect(noteEdits(answer)).toEqual([
+    { target: 'append', text: '## SAC\n```python\nx = 1\n```' },
+    { target: null, text: 'loose' },
+  ])
+})
+
+it('changes a note, the replacement first, then each addition, each undone', () => {
+  const { note, text } = fakeNote('# Notes\n\nold\n\n')
+  const made = applyNoteEdits(note, [
+    { target: 'append', text: 'first' },
+    { target: 'replace', text: '# Notes\n\nnew' },
+    { target: null, text: 'left to its buttons' },
+    { target: 'append', text: 'second' },
+  ])
+  expect(text()).toBe('# Notes\n\nnew\n\nfirst\n\nsecond\n')
+  expect(made.map((each) => each.applied.label)).toEqual([
+    'Note replaced.',
+    'Added to the note.',
+    'Added to the note.',
+  ])
+  made[2].applied.undo()
+  expect(text()).toBe('# Notes\n\nnew\n\nfirst\n')
+  // An Undo out of turn leaves a note changed since alone.
+  made[0].applied.undo()
+  expect(text()).toBe('# Notes\n\nnew\n\nfirst\n')
+  expect(appended('', 'only')).toBe('only\n')
 })

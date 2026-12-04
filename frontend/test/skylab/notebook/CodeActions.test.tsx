@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Nova's code in a notebook answer — Insert and Replace each shown as a change first
  *   and applied only on confirm, then undoable; the cell the fence names; nothing without a
- *   notebook on screen; and AnswerMarkdown offering them under Python blocks, with the label.
+ *   notebook on screen; Add to note and Replace note beside a note; and AnswerMarkdown offering
+ *   them under Python and Markdown blocks, with the label and language.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -11,7 +12,7 @@ import { afterEach, expect, it } from 'vitest'
 import AnswerMarkdown from '../../../src/teacher/transcript/AnswerMarkdown'
 import { CodeActions, CodeActionsContext } from '../../../src/skylab/notebook/CodeActions'
 import { showFile } from '../../../src/skylab/onScreen'
-import { fakeCells } from './fakeCells'
+import { fakeCells, fakeNote } from './fakeCells'
 
 let hide: () => void = () => {}
 
@@ -87,28 +88,50 @@ it('offers no Replace without a cell, or for code the cell already holds', () =>
   expect(screen.queryByRole('button', { name: /Replace/ })).toBeNull()
 })
 
+it('offers Add to note and Replace note under Markdown beside a note', () => {
+  const { note, text } = fakeNote('# SAC\n')
+  hide = showFile({ path: 'RL/sac.md', content: note.text, note })
+  render(<CodeActions code="## Critics" language="markdown" meta="append" />)
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+    'Add to note…',
+    'Replace note…',
+  ])
+  fireEvent.click(screen.getByRole('button', { name: 'Add to note…' }))
+  const preview = screen.getByRole('dialog', { name: 'Add to note' })
+  expect(preview.querySelector('.nb-diff-same')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(text()).toBe('# SAC\n\n## Critics\n')
+  expect(screen.getByRole('status').textContent).toBe('Added to the note.')
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(text()).toBe('# SAC\n')
+  cleanup()
+  // Python beside a note, Markdown beside a notebook: nothing.
+  const { container } = render(<CodeActions code="x = 1" language="python" />)
+  expect(container.innerHTML).toBe('')
+})
+
 it('offers nothing when no notebook is on screen', () => {
   const { container } = render(<CodeActions code="print(1)" cellId="c1" />)
   expect(container.innerHTML).toBe('')
 })
 
-it('puts the buttons under Python blocks in an answer, and only there', () => {
+it('puts the buttons under Python and Markdown blocks in an answer, and only there', () => {
   notebookOnScreen()
   const seen: string[] = []
   render(
     <CodeActionsContext.Provider
-      value={(code, meta) => {
-        seen.push(`${code}|${meta ?? ''}`)
+      value={(code, meta, language) => {
+        seen.push(`${code}|${meta ?? ''}|${language}`)
         return <span>actions</span>
       }}
     >
       <AnswerMarkdown
         text={
-          'Try:\n\n```python cell=2\nq = np.zeros(10)\n```\n\nor in a shell:\n\n```bash\npip install numpy\n```\n'
+          'Try:\n\n```python cell=2\nq = np.zeros(10)\n```\n\nor in a shell:\n\n```bash\npip install numpy\n```\n\n```markdown append\n## Notes\n```\n'
         }
       />
     </CodeActionsContext.Provider>,
   )
-  expect(seen).toEqual(['q = np.zeros(10)|cell=2'])
-  expect(screen.getAllByText('actions')).toHaveLength(1)
+  expect(seen).toEqual(['q = np.zeros(10)|cell=2|python', '## Notes|append|markdown'])
+  expect(screen.getAllByText('actions')).toHaveLength(2)
 })

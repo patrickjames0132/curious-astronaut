@@ -12,6 +12,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import { SkylabConflict, SkylabRequestError } from '../../src/api'
 import NoteEditor, { SAVE_DELAY_MS } from '../../src/skylab/NoteEditor'
+import { fileOnScreen } from '../../src/skylab/onScreen'
 
 /** Versions as the server sends them: nanosecond times, 19 digits, as strings.
  *  As numbers they were rounded past 2^53 and every save was a false conflict. */
@@ -151,4 +152,20 @@ it('tells Skylab when the note is gone', async () => {
   const onMissing = vi.fn()
   render(<NoteEditor path="gone.md" preview={false} onMissing={onMissing} />)
   await waitFor(() => expect(onMissing).toHaveBeenCalled())
+})
+
+it('takes Nova’s change to the note as an edit, and saves it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const save = vi
+    .spyOn(api, 'saveSkylabNote')
+    .mockResolvedValue({ path: 'n.md', content: '# SAC\n\n## Critics\n', version: SAVED })
+  await open('# SAC')
+  const note = fileOnScreen()!.note!
+  expect(note.text()).toBe('# SAC')
+  act(() => note.write('# SAC\n\n## Critics\n'))
+  expect(fileOnScreen()!.content()).toBe('# SAC\n\n## Critics\n')
+  await act(async () => {
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
+  })
+  expect(save).toHaveBeenLastCalledWith('n.md', '# SAC\n\n## Critics\n', READ)
 })

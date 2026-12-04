@@ -922,9 +922,9 @@ class SkylabConfig(ConfigModel):
     )
     nova_edits: Literal["ask", "auto"] = Field(
         default="ask",
-        description="How Nova's code reaches a notebook (v9.21.0): 'ask' shows each "
-        "change first and applies it on a click; 'auto' applies it when the answer "
-        "ends, with an Undo. Never runs it, either way.",
+        description="How Nova's code and notes reach the file open in Skylab (v9.21.0): "
+        "'ask' shows each change first and makes it on a click; 'auto' makes it when "
+        "the answer ends, with an Undo. Never runs code, either way.",
     )
 
 

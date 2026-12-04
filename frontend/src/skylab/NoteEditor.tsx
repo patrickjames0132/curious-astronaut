@@ -103,10 +103,27 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
   missingRef.current = onMissing
   const changedRef = useRef(changed)
   changedRef.current = changed
-  // On screen for Nova (v9.21.0): the note as it stands, unsaved edits included.
+  // On screen for Nova (v9.21.0): the note as it stands, unsaved edits
+  // included, and the edits an answer can make: written through the editor,
+  // so they save like typing and its own undo (Cmd-Z) takes them back too.
   const textRef = useRef(text)
   textRef.current = text
-  useEffect(() => showFile({ path, content: () => textRef.current }), [path])
+  useEffect(
+    () =>
+      showFile({
+        path,
+        content: () => view.current?.state.doc.toString() ?? textRef.current,
+        note: {
+          text: () => view.current?.state.doc.toString() ?? textRef.current,
+          write: (next) => {
+            const editor = view.current
+            if (!editor) return
+            editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: next } })
+          },
+        },
+      }),
+    [path],
+  )
 
   useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
 

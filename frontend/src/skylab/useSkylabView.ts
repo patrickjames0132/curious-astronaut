@@ -21,7 +21,13 @@ import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
 import { skylabTag } from '../store/chats'
-import { applyEdits, codeEdits, rememberApplied } from './notebook/novaEdits'
+import {
+  applyEdits,
+  applyNoteEdits,
+  codeEdits,
+  noteEdits,
+  rememberApplied,
+} from './notebook/novaEdits'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 
 /**
@@ -46,7 +52,7 @@ export function askSkylab(request: AssistantQuestion) {
             { ...body, file: file.path, content: file.content(), focus: focus?.index },
             handlers,
           ),
-        file.cells
+        file.cells || file.note
           ? { onCompleted: (prose) => void applyIfAutomatic(file.path, prose, focus?.id ?? null) }
           : {},
       ),
@@ -56,11 +62,12 @@ export function askSkylab(request: AssistantQuestion) {
 
 /**
  * Under the "Automatic" setting (`skylab.nova_edits`), make a finished
- * answer's edits to the notebook it was asked about, each with an Undo under
- * its block. Only while that notebook is still the one on screen; otherwise,
+ * answer's edits to the notebook or note it was asked about, each with an
+ * Undo under its block (a note's: only the blocks labelled `append` or
+ * `note`). Only while that notebook is still the one on screen; otherwise,
  * and under "Ask first", the blocks keep their buttons. Never runs a cell.
  *
- * @param path The notebook the question was asked about.
+ * @param path The notebook or note the question was asked about.
  * @param prose The finished answer.
  * @param focusId The cell it was asked from: where new cells go.
  * @returns Once the edits are made, or found not to be wanted.
@@ -70,8 +77,10 @@ export async function applyIfAutomatic(
   prose: string,
   focusId: string | null,
 ): Promise<void> {
-  const edits = codeEdits(prose)
-  if (!edits.length) return
+  const notebook = /\.ipynb$/i.test(path)
+  const cellEdits = notebook ? codeEdits(prose) : []
+  const textEdits = notebook ? [] : noteEdits(prose).filter((edit) => edit.target)
+  if (!cellEdits.length && !textEdits.length) return
   let mode: NovaEdits = 'ask'
   try {
     mode = (await getSettings()).config.skylab?.nova_edits ?? 'ask'
@@ -79,9 +88,13 @@ export async function applyIfAutomatic(
     return
   }
   const file = fileOnScreen()
-  if (mode !== 'auto' || !file?.cells || file.path !== path) return
-  for (const { code, applied } of applyEdits(file.cells, edits, focusId))
-    rememberApplied(path, code, applied)
+  if (mode !== 'auto' || file?.path !== path) return
+  const made = file.cells
+    ? applyEdits(file.cells, cellEdits, focusId)
+    : file.note
+      ? applyNoteEdits(file.note, textEdits)
+      : []
+  for (const { code, applied } of made) rememberApplied(path, code, applied)
 }
 
 /**
@@ -109,8 +122,11 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           'Ask Nova about this ' +
           (notebook ? 'notebook' : 'note') +
           ': why a cell fails, how a step of the paper becomes code, what an output means. ' +
-          'Code it suggests comes with Insert and Replace, shown as a change first (or made for ' +
-          'you, with an Undo, under Settings › Nova’s notebook edits); nothing runs until you run it.',
+          (notebook
+            ? 'Code it suggests comes with Insert and Replace'
+            : 'Notes it writes come with Add to note and Replace note') +
+          ', shown as a change first (or made for you, with an Undo, under Settings › Nova’s ' +
+          'edits in Skylab); nothing runs until you run it.',
         context: file
           ? `Asking about ${tag.title}${notebook ? ', from the cell you’re in' : ''}`
           : 'Open a note or notebook to ask Nova about it',

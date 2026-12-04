@@ -494,8 +494,13 @@ def _prompt(
             "give them, or at the end). Say the same in a word before each "
             "block. Only change what needs changing, and keep the student's "
             "names and style. You cannot run code here: say what you expect a "
-            "cell to print, and what to check if it doesn't. For a note, write "
-            "Markdown they can keep.\n\n"
+            "cell to print, and what to check if it doesn't.\n\n"
+            "Beside a note, when you write text for it, give that text in a "
+            "fenced block labelled with where it goes: ```markdown append adds "
+            "it to the end of the note, and ```markdown note replaces the whole "
+            "note (give the whole note then, keeping what still stands). Use "
+            "four backticks for that fence when the text holds a code block "
+            "of its own. Say the same in a word before the block.\n\n"
             + workspace
         )
     elif reading:

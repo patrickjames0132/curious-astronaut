@@ -1,10 +1,10 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: An in-memory notebook's cells for the tests of Nova's edits — the `SkylabCells` the
- *   notebook editor registers, over a plain list, so an edit and its Undo can be read back.
+ * Description: An in-memory notebook's cells (and note) for the tests of Nova's edits — what the
+ *   editors register, over a plain list or string, so an edit and its Undo can be read back.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import type { SkylabCells } from '../../../src/skylab/onScreen'
+import type { SkylabCells, SkylabNote } from '../../../src/skylab/onScreen'
 
 /**
  * Cells over a list of `{id, source}`, numbered from 1.
@@ -33,4 +33,16 @@ export function fakeCells(...sources: string[]) {
     },
   }
   return { cells, sources: () => list.map((cell) => cell.source) }
+}
+
+/**
+ * A note's text over a string, as the note editor registers it.
+ *
+ * @param text Its text to begin with.
+ * @returns The note, and a reader of its text.
+ */
+export function fakeNote(text: string) {
+  let now = text
+  const note: SkylabNote = { text: () => now, write: (next) => (now = next) }
+  return { note, text: () => now }
 }

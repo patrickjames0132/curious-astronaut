@@ -58,8 +58,9 @@ What `run` reads off `request["view"]`; everything else (`question`,
   read with the Reader's `reading_context`). The researcher frames it as
   Skylab's assistant: the paper is its source, already read, and searching
   the web or library is the exception; code comes as whole cells in fences
-  labelled with where they go (```python cell=3, ```python new), which the
-  notebook's Insert, Replace and automatic edits take. The paper rides in
+  labelled with where they go (```python cell=3, ```python new), and a
+  note's text likewise (```markdown append, ```markdown note), which
+  Skylab's Insert, Replace, Add to note and automatic edits take. The paper rides in
   the prompt, not through a tool, so `_answer` opens the stream with a
   `ReadTrace` naming it: without one the answer showed only its searches,
   and read as if Nova never opened the paper (v9.21.0's first browser test).

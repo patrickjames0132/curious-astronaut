@@ -148,16 +148,20 @@ export default function AnswerMarkdown({
         const language = (Array.isArray(classes) ? classes : [])
           .map(String)
           .find((name) => name.startsWith('language-'))
-        const python = !language || /^language-(python|py|ipython|python3)$/.test(language)
+        // Python for a notebook, Markdown for a note (v9.21.0); the actions
+        // decide which fits the file on screen.
+        const editable =
+          !language || /^language-(python|py|ipython|python3|markdown|md)$/.test(language)
         return (
           <>
             <pre>{children}</pre>
             {codeActions &&
               code &&
-              python &&
+              editable &&
               codeActions(
                 hastText(code).replace(/\n$/, ''),
                 (code.data as { meta?: string } | undefined)?.meta,
+                language?.replace(/^language-/, '') ?? '',
               )}
           </>
         )

@@ -5,7 +5,8 @@
  * The note or notebook open in Skylab, for Nova (v9.21.0). The editor that
  * shows a file registers it here: its path, its text as it stands (unsaved
  * edits included), and for a notebook the cell in focus and the edits Nova's
- * answers can make (insert a cell, replace one, and undo either). Nova's Skylab view reads it
+ * answers can make (insert a cell, replace one, and undo either; for a note,
+ * add to it or replace it). Nova's Skylab view reads it
  * (`useSkylabView`); a code block in an answer applies to it.
  *
  * A registry rather than props through the shell, as `tools/busy` is: the
@@ -35,6 +36,14 @@ export interface SkylabCells {
   remove: (cellId: string) => void
 }
 
+/** A note's text, as Nova's answers can change it. */
+export interface SkylabNote {
+  /** Its text in the editor now. */
+  text: () => string
+  /** Replace its text, as an edit (saved like typing, undoable in the editor). */
+  write: (text: string) => void
+}
+
 /** The file on screen in Skylab. */
 export interface SkylabFile {
   /** Its workspace-relative path. */
@@ -45,6 +54,8 @@ export interface SkylabFile {
   focus?: () => { id: string; index: number } | null
   /** A notebook's cells, for Nova's answers to change. */
   cells?: SkylabCells
+  /** A note's text, for Nova's answers to change. */
+  note?: SkylabNote
 }
 
 let current: SkylabFile | null = null

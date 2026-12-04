@@ -8,7 +8,9 @@
  * researcher asks for it). `fenceTarget` reads that label for the buttons
  * under one block (`CodeActions`); `codeEdits` reads a whole answer, and
  * `applyEdits` makes its changes at once, for the "Automatic" setting
- * (`skylab.nova_edits`), keeping an Undo for each.
+ * (`skylab.nova_edits`), keeping an Undo for each. A note takes Markdown
+ * the same way: ```` ```markdown append ```` adds to its end, ```` ```markdown
+ * note ```` replaces it whole (`noteEdits`, `applyNoteEdits`).
  *
  * What was applied is remembered here, by file and code, so the block's
  * buttons can say so and offer the Undo. In memory only: an Undo means
@@ -19,7 +21,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import type { SkylabCells } from '../onScreen'
+import type { SkylabCells, SkylabNote } from '../onScreen'
 
 /** Where a code block goes: over a numbered cell, or in as a new one. */
 export type FenceTarget = { kind: 'replace'; number: number } | { kind: 'insert' }
@@ -56,35 +58,147 @@ export function fenceTarget(meta: string | undefined): FenceTarget | null {
 /** A fence's opening line: its backticks, language and label. */
 const OPENING = /^(`{3,})[ \t]*([\w+-]*)[ \t]*(.*)$/
 /** The languages a block is Python in. */
-const PYTHON = /^(python3?|py|ipython)$/i
+export const PYTHON = /^(python3?|py|ipython)$/i
+/** The languages a block is Markdown in: text for a note. */
+export const MARKDOWN = /^(markdown|md)$/i
+
+/** One fenced block of an answer. */
+interface FencedBlock {
+  language: string
+  meta: string
+  code: string
+}
 
 /**
- * The code blocks of an answer, in order. Read line by line, as Markdown
+ * The fenced blocks of an answer, in order. Read line by line, as Markdown
  * does, so one block's closing fence is never taken for the next one's
- * opening. Only closed fences count, so an answer cut off mid-block never
+ * opening, and a longer fence (four backticks) holds a shorter one inside
+ * it. Only closed fences count, so an answer cut off mid-block never
  * applies half a cell.
+ *
+ * @param markdown The answer's text.
+ * @returns Its blocks.
+ */
+function fencedBlocks(markdown: string): FencedBlock[] {
+  const blocks: FencedBlock[] = []
+  let open: { ticks: string; language: string; meta: string; lines: string[] } | null = null
+  for (const line of markdown.split('\n')) {
+    const bare = line.trim()
+    if (open) {
+      if (/^`+$/.test(bare) && bare.length >= open.ticks.length) {
+        blocks.push({ language: open.language, meta: open.meta, code: open.lines.join('\n') })
+        open = null
+      } else open.lines.push(line)
+      continue
+    }
+    const opening = OPENING.exec(bare)
+    if (opening) open = { ticks: opening[1], language: opening[2], meta: opening[3], lines: [] }
+  }
+  return blocks
+}
+
+/**
+ * The Python blocks of an answer, as edits to a notebook.
  *
  * @param markdown The answer's text.
  * @returns Its Python blocks as edits.
  */
 export function codeEdits(markdown: string): CellEdit[] {
-  const edits: CellEdit[] = []
-  let open: { ticks: string; language: string; meta: string; lines: string[] } | null = null
-  for (const line of markdown.split('\n')) {
-    if (open) {
-      if (line.trim().startsWith(open.ticks) && /^`+$/.test(line.trim())) {
-        const target = fenceTarget(open.meta)
-        // An unlabelled block (no language) is Python only when it names a cell.
-        if (PYTHON.test(open.language) || (!open.language && target))
-          edits.push({ target, code: open.lines.join('\n') })
-        open = null
-      } else open.lines.push(line)
-      continue
-    }
-    const opening = OPENING.exec(line.trim())
-    if (opening) open = { ticks: opening[1], language: opening[2], meta: opening[3], lines: [] }
+  return fencedBlocks(markdown).flatMap(({ language, meta, code }) => {
+    const target = fenceTarget(meta)
+    // An unlabelled block (no language) is Python only when it names a cell.
+    return PYTHON.test(language) || (!language && target) ? [{ target, code }] : []
+  })
+}
+
+// --- Notes: Nova's Markdown, added to the end of a note or replacing it ---
+
+/** Where a Markdown block goes in a note. */
+export type NoteTarget = 'append' | 'replace'
+
+/**
+ * Where a Markdown fence's label sends its text: `append` adds it to the
+ * end of the note, `note` replaces the whole note.
+ *
+ * @param meta The fence's words after the language.
+ * @returns The target, or null when the label names none.
+ */
+export function noteTarget(meta: string | undefined): NoteTarget | null {
+  if (!meta) return null
+  if (/\b(append|add)\b/i.test(meta)) return 'append'
+  return /\b(note|replace|whole)\b/i.test(meta) ? 'replace' : null
+}
+
+/** One Markdown block of an answer, as an edit to a note. */
+export interface NoteEdit {
+  target: NoteTarget | null
+  text: string
+}
+
+/**
+ * The Markdown blocks of an answer, as edits to a note.
+ *
+ * @param markdown The answer's text.
+ * @returns Its Markdown blocks.
+ */
+export function noteEdits(markdown: string): NoteEdit[] {
+  return fencedBlocks(markdown).flatMap(({ language, meta, code }) => {
+    const target = noteTarget(meta)
+    return MARKDOWN.test(language) || (!language && target) ? [{ target, text: code }] : []
+  })
+}
+
+/**
+ * The note with a block added to its end, a blank line between.
+ *
+ * @param note The note's text now.
+ * @param text The block.
+ * @returns The note after.
+ */
+export function appended(note: string, text: string): string {
+  const body = note.replace(/\s+$/, '')
+  return body ? `${body}\n\n${text}\n` : `${text}\n`
+}
+
+/**
+ * Change a note, keeping what it was for the Undo.
+ *
+ * @param note The note on screen.
+ * @param target Add to its end, or replace it whole.
+ * @param text The block.
+ * @returns What was done.
+ */
+export function editNote(note: SkylabNote, target: NoteTarget, text: string): AppliedEdit {
+  const before = note.text()
+  const after = target === 'append' ? appended(before, text) : `${text}\n`
+  note.write(after)
+  return {
+    label: target === 'append' ? 'Added to the note.' : 'Note replaced.',
+    // Only while the note is as this left it: a later edit isn't undone.
+    undo: () => {
+      if (note.text() === after) note.write(before)
+    },
   }
-  return edits
+}
+
+/**
+ * Make an answer's labelled edits to a note at once: a whole-note
+ * replacement first (the last, if several), then each addition in order.
+ *
+ * @param note The note on screen.
+ * @param edits The answer's edits.
+ * @returns What was applied, one per edit made, in order.
+ */
+export function applyNoteEdits(
+  note: SkylabNote,
+  edits: NoteEdit[],
+): { code: string; applied: AppliedEdit }[] {
+  const whole = edits.filter((edit) => edit.target === 'replace').at(-1)
+  const ordered = [...(whole ? [whole] : []), ...edits.filter((edit) => edit.target === 'append')]
+  return ordered.map((edit) => ({
+    code: edit.text,
+    applied: editNote(note, edit.target as NoteTarget, edit.text),
+  }))
 }
 
 /**

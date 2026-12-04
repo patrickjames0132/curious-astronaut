@@ -69,8 +69,8 @@ Settled with Patrick on 2026-12-03, all three of his picks:
 - **Notes too.** Nova works beside a note as well as a notebook.
 
 And two more from his first browser test of it:
-- **A mode for Nova's edits** (Settings › General › *Nova's notebook
-  edits*, `skylab.nova_edits`): **Ask first** (the default) shows every
+- **A mode for Nova's edits** (Settings › General › *Nova's edits in
+  Skylab*, `skylab.nova_edits`): **Ask first** (the default) shows every
   change, Insert included, and makes it on a click; **Automatic** makes a
   finished answer's changes itself, with an Undo under each block. Neither
   ever runs a cell. Stage 5 grows this into the three run modes.
@@ -99,10 +99,18 @@ How it fits together:
   after it. Both show the change line by line first (`notebook/diff`) and
   change nothing until confirmed; a change made offers its **Undo**
   (in memory, this session). Nothing ever runs.
+- **Notes get the same** (his next test: Nova wrote good notes but couldn't
+  put them in the note). A Markdown block in an answer beside a note offers
+  **Add to note** and **Replace note**, the fence's label (`markdown
+  append`, `markdown note`) putting its own first; an addition previews just
+  what's added. The note editor writes them through CodeMirror, so they save
+  like typing and Cmd-Z takes them back too; the Undo under the block only
+  acts while the note is as the change left it.
 - **Automatic** (`applyIfAutomatic`): when an answer ends whole (never a
   failed or stopped one: `streamAnswer`'s `onCompleted`) and the setting
   says so, its labelled blocks are made into the notebook at once, cells
-  found by number before any insert shifts them. Only while that notebook
+  found by number before any insert shifts them; a note takes its
+  whole-note replacement first, then each addition in order. Only while that notebook
   is still on screen; otherwise the buttons stay.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's Replace aims at that cell.

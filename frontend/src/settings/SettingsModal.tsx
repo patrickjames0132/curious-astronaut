@@ -1076,8 +1076,8 @@ const ROW_DEFS: RowDef[] = [
   {
     key: 'skylab-nova-edits',
     section: 'general',
-    label: 'Nova’s notebook edits',
-    hint: 'How code Nova writes in an answer reaches your notebook. Ask first shows each change, line by line, and applies it when you press Insert or Replace. Automatic applies it as the answer ends, with an Undo under each change. Either way, nothing runs until you run it.',
+    label: 'Nova’s edits in Skylab',
+    hint: 'How what Nova writes in an answer reaches the notebook or note you asked from. Ask first shows each change, line by line, and makes it when you press Insert, Replace or Add. Automatic makes it as the answer ends, with an Undo under each change. Either way, nothing runs until you run it.',
     control: (draft, edit) => (
       <select
         value={draft.skylab?.nova_edits ?? 'ask'}

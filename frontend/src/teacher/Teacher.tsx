@@ -1624,11 +1624,17 @@ export default function Teacher({
       const lights = !!passages && owns(index)
       // Beside a notebook (v9.21.0), the code in an answer to a question
       // asked here offers Insert and Replace, aimed at the cell its fence
-      // names, else the cell the question was asked from.
+      // names, else the cell the question was asked from; beside a note,
+      // its Markdown offers Add to note and Replace note.
       const codeActions =
         view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
-          ? (code: string, meta?: string) => (
-              <CodeActions code={code} meta={meta} cellId={chat[index - 1]?.tag?.cellId} />
+          ? (code: string, meta?: string, language?: string) => (
+              <CodeActions
+                code={code}
+                meta={meta}
+                language={language}
+                cellId={chat[index - 1]?.tag?.cellId}
+              />
             )
           : null
       return (

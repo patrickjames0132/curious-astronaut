@@ -16,7 +16,7 @@
  * typed; everything else rides along untouched (the whole object round-trips
  * back to the server on save, so unknown sections must be preserved).
  */
-/** How Nova's code reaches a notebook: 'ask' previews it, 'auto' applies it. */
+/** How Nova's edits reach a notebook or note: 'ask' previews them, 'auto' makes them. */
 export type NovaEdits = 'ask' | 'auto'
 
 export interface AppConfig {
@@ -48,7 +48,7 @@ export interface AppConfig {
   /** Skylab (v9.20.0): the reader's own apps for a notebook's "Open in…". */
   skylab?: {
     open_with: { name: string; command: string }[]
-    /** How Nova's code reaches a notebook: shown first, or applied (v9.21.0). */
+    /** How Nova's edits reach the file in Skylab: shown first, or made (v9.21.0). */
     nova_edits?: NovaEdits
     [key: string]: unknown
   }

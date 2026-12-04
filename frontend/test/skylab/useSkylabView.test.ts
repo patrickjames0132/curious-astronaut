@@ -17,7 +17,7 @@ import { tagKey } from '../../src/assistant/TagFilter'
 import { askSkylab } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
 import { appliedFor } from '../../src/skylab/notebook/novaEdits'
-import { fakeCells } from './notebook/fakeCells'
+import { fakeCells, fakeNote } from './notebook/fakeCells'
 
 let hide: () => void = () => {}
 
@@ -124,4 +124,19 @@ it('leaves the notebook alone under Ask first, or when the answer fails', async 
   await store.dispatch(askSkylab({ threadId: '', question: 'again', provider: 's2' }))
   expect(settings).not.toHaveBeenCalled()
   expect(sources()).toEqual(['a = 1'])
+})
+
+it('adds a finished answer’s labelled Markdown to the note under Automatic', async () => {
+  vi.spyOn(api, 'getSettings').mockResolvedValue(settingsWith('auto'))
+  vi.spyOn(api, 'streamAskSkylab').mockImplementation(async (_body, handlers) => {
+    handlers.onToken?.(
+      'Added:\n\n```markdown append\n## Critics\n```\n\n```markdown\nunlabelled\n```\n',
+    )
+  })
+  const { note, text } = fakeNote('# SAC')
+  hide = showFile({ path: 'sac.md', content: note.text, note })
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  await store.dispatch(askSkylab({ threadId: '', question: 'document it', provider: 's2' }))
+  await vi.waitFor(() => expect(text()).toBe('# SAC\n\n## Critics\n'))
+  expect(appliedFor('sac.md', '## Critics')?.label).toBe('Added to the note.')
 })
