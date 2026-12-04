@@ -134,9 +134,26 @@ def test_chats_names_the_explorations_that_asked_about_a_file(client):
     )
     response = client.get("/api/skylab/chats", query_string={"path": "RL/n.md"})
     assert response.get_json() == {
-        "explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1, "chat": None}]
+        "explorations": [{"id": saved["id"], "name": "Deep RL", "questions": 1, "chat": None}],
+        # A file at the top of no exploration's folder was made in none.
+        "home": None,
     }
     assert client.get("/api/skylab/chats").status_code == 400
+
+
+def test_chats_names_the_exploration_a_file_was_made_in(client):
+    """The banner over a file says where it was made: its folder's exploration."""
+    from curious_astronaut.services.skylab import workspace
+    from curious_astronaut.storage import sessions
+
+    saved = sessions.save_session({"name": "Deep RL"})
+    paper = workspace.locate(saved["id"], "Deep RL", "p1", "Playing Atari")
+    workspace.write_note(f"{paper}/dqn.ipynb", '{"cells": [], "metadata": {}}', None)
+    folder = workspace.locate(saved["id"], "Deep RL")
+    workspace.write_note(f"{folder}/n.md", "x", None)
+    for file in (f"{paper}/dqn.ipynb", f"{folder}/n.md"):
+        home = client.get("/api/skylab/chats", query_string={"path": file}).get_json()["home"]
+        assert home == {"id": saved["id"], "name": "Deep RL", "chat": None}
 
 
 def test_paper_names_the_paper_a_files_folder_belongs_to(client):

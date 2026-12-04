@@ -4271,6 +4271,63 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab, stage 4: Nova in Skylab** *(v9.23.0; Patrick, 2026-12-03 to
+      12-04)* — Nova docks beside the open note or notebook and reads it,
+      with the paper its folder belongs to. Planned as a dock plus "Fix with
+      Nova"; a long round of testing grew it into Nova's working shape in a
+      notebook. His three picks up front: the exploration's own chats, the
+      change shown before it's made, and notes as well as notebooks.
+      - **Nova beside Skylab.** Skylab now sits in the shell's body, so
+        Nova docks beside it like any view; its astronaut floats bottom-right
+        while closed. Questions are tagged **`file › Skylab`** (a click
+        reopens the file) and never placed elsewhere by the router. Nova
+        reads the file as it stands, unsaved edits included: a notebook cell
+        by cell, outputs trimmed, errors whole, plots named, the cell in
+        focus marked.
+      - **The paper first.** A file in a paper's folder brings the paper (the
+        Reader's structured text, by arXiv id, which the paper card now
+        records); the answer opens with a **📖 Read** step, and searching the
+        web or library is the exception. Nova first ran both searches on
+        every question, even an install error.
+      - **Changes are proposals, as Windsurf does them.** Nova labels each
+        block with where it goes (`python cell=3`, `python new after=7`,
+        `markdown new`, a note's `markdown append` / `markdown note`); each
+        is proposed **the moment its fence closes**, inline: a changed cell's
+        red and green in place of its editor, a new cell layered like one
+        (the header across, the code past the gutter, the + and − in the
+        margin). **Accept** / **Reject** there and under the answer (with
+        **Show**), Accept all / Reject all over the file and under the chat,
+        **Undo** after. A first take had a preview dialog and an Ask first /
+        Automatic setting; Patrick dropped the setting, since a change should
+        always be accepted. Running cells stays stage 5's.
+      - **A notebook that explains itself.** Nova puts a Markdown cell before
+        each code cell (what it does, the section and equation, the names'
+        mapping to the paper's symbols), places new cells by the notebook's
+        flow (the end, by default), and isn't held to the chat's brevity for
+        code: under it, asked to implement SAC, it stopped mid-cell.
+      - **Places in the paper are links.** "Section 4.2", "Eq. (5)",
+        "Figure 3", "Algorithm 1" (and Nova's own links to the paper online)
+        open the paper's Reader there, in Nova's answers and in the
+        notebook's own Markdown; other links open in a new tab. The paper's
+        thread is resumed in the folder's own exploration, or opened new;
+        Skylab's header, rail item and card say **Opening … in the Reader**
+        meanwhile; the Reader shows **Back to Skylab** where the link landed,
+        which puts back what was under Skylab.
+      - **Files that move.** A notebook made beside a paper carries it in its
+        own metadata, so it keeps its paper wherever it goes; renaming or
+        moving a file in Skylab carries the chats asked beside it, in every
+        exploration. A file's chats in another exploration are pointed to
+        under Nova's header, the file itself says which exploration it was
+        created in, and following either opens Nova on the file's chat. The rare cases are written down in
+        `frontend/src/skylab/README.md`.
+      - **Polish along the way:** the open file's path as one breadcrumb in
+        Skylab's header with a copy button; Settings gets a **Skylab**
+        section, the folder's default written out, and "Open notebooks with"
+        as a list editor in which found IDEs are removable defaults
+        (`skylab.hidden_apps`); dismissable banners; a purple File Explorer
+        folder (with ») on the folded file panel; notebook outputs play **GIF** and
+        WebP (Patrick's trained CartPole agent).
+
 - [x] **Skylab: a header and a file tree that fit any width** *(v9.20.1;
       Patrick, 2026-12-03)* — polish after v9.20.0.
       - **The notebook header collapses to icons.** Every action has one: ▶ ■ ↻,

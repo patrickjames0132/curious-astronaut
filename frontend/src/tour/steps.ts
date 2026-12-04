@@ -504,7 +504,7 @@ export const SKYLAB_TOUR: TourStep[] = [
       'anywhere with + Folder. Click a note to open it, and click it again (or a folder) to ' +
       'close it. Drag a note or folder onto a folder to move it there, or onto empty space ' +
       'for the top; hold over a closed folder to open it. ⋮ on a row renames or deletes it. ' +
-      'Drag the panel’s edge to resize it; « at its foot folds it away, and » or the glowing folder brings it back. ' +
+      'Drag the panel’s edge to resize it; « at its foot folds it away, and » or the folder at its top brings it back. ' +
       'Deleting sends it to your system Trash, so it can still be put back.',
   },
   {

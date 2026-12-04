@@ -19,8 +19,10 @@ Then dig in:
   explains any passage, equation or figure you highlight.
 - **Criticisms**: the weaknesses later papers found, quoted from the papers that
   raised them.
-- **Skylab**: your notes, as plain Markdown files in a folder on your machine,
-  one folder per exploration and paper.
+- **Skylab**: your notes and Python notebooks, as plain files in a folder on
+  your machine, one folder per exploration and paper. Nova works beside them:
+  it reads the paper, explains it in code, fixes a failing cell, and proposes
+  its changes inline for you to accept or reject.
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
   PDFs and the web, and cites its sources.
 

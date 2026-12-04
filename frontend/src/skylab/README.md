@@ -172,9 +172,13 @@ How it fits together:
   the top-right, where the notebook's Saved and the note's status sit; once
   dragged, it keeps its own spot.
 - **Banners over the file** have a ✕: the notebook's notices (a copied
-  interpreter path, say), and **where the file's earlier chats are**, the
-  same pointer as in Nova's panel (`EarlierChatsBanner`, dismissed per file
-  for the session).
+  interpreter path, say), and **"This notebook was created in …"**
+  (`EarlierChatsBanner`, dismissed per file for the session): the
+  exploration whose folder the file is in, when it isn't the open one
+  (`workspace.exploration_of`), linking there with Nova on the file's chat
+  if there is one. Nova's panel keeps its own line, "Earlier chats about …
+  are in …", about where the chats are (Patrick wanted the two worded
+  apart).
 - **Around the chat** (`NovaAsides`, lent as the view's `notice` and
   `footer`): **Accept all / Reject all** under the last message, as over
   the file; and, over the ask bar, **where the file's earlier chats are**.
@@ -331,8 +335,8 @@ The backend's `move` refuses a name already taken in the destination.
 **The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
 edge, as with the app's other side panels: `ui/useResizablePanel` with
 `side: 'left'`, 200–560px, and at most 45% of the window, the width
-remembered. **«** at its foot folds it to a 34px strip with a **glowing
-purple folder** at its top, *File Explorer*, and **»** at its foot, either
+remembered. **«** at its foot folds it to a 34px strip with a **purple
+folder** at its top, *File Explorer*, and **»** at its foot, either
 opening it again (v9.21.0, Patrick: redundant, and both wanted). Dragging well past
 the floor folds it too, and dragging the strip outward reopens it, as the
 app's left rail does. « sits at the open panel's right end, by the edge it

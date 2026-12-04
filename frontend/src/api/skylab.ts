@@ -242,19 +242,27 @@ export interface SkylabChats {
   chat?: string | null
 }
 
+/** A file's chats, and the exploration it was made in. */
+export interface SkylabFileChats {
+  /** The explorations whose chats asked Nova about it. */
+  explorations: SkylabChats[]
+  /** The one whose folder it's in, saved: where it was made. */
+  home: { id: string; name: string; chat: string | null } | null
+}
+
 /**
  * The explorations whose chats asked Nova about a file (v9.21.0): Skylab is
  * global but chats are each exploration's, so this is how Nova's panel
  * points back to a file's earlier conversation.
  *
  * @param path The file's workspace-relative path.
- * @returns They, most recently updated first.
+ * @returns They, most recently updated first, and the one it was made in.
  */
-export async function fetchSkylabChats(path: string): Promise<SkylabChats[]> {
-  const { explorations } = await call<{ explorations: SkylabChats[] }>(
+export async function fetchSkylabChats(path: string): Promise<SkylabFileChats> {
+  const { explorations, home } = await call<SkylabFileChats>(
     `/api/skylab/chats?path=${encodeURIComponent(path)}`,
   )
-  return explorations
+  return { explorations, home: home ?? null }
 }
 
 // --- Notebooks (v9.19.0): the notebooks' Python, and one kernel per open notebook ---

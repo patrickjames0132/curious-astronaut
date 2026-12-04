@@ -800,6 +800,27 @@ def _carry_papers_under(path: Path) -> None:
             _carry_paper(notebook, paper)
 
 
+def exploration_of(relative: str) -> str | None:
+    """The exploration a file was made in: the one whose folder it sits in
+    (v9.21.0), for the banner over it in another exploration.
+
+    Args:
+        relative: The file's workspace-relative path.
+
+    Returns:
+        The exploration's id, or None (Skylab's top level, or a folder no
+        exploration made).
+    """
+    try:
+        path = resolve(relative)
+    except SkylabError:
+        return None
+    paper = _paper_above(path.parent)
+    if paper and paper.get("exploration"):
+        return paper["exploration"]
+    return _exploration_above(path.parent, root())
+
+
 def _exploration_above(folder: Path, base: Path) -> str | None:
     """The exploration whose folder holds this one, for a paper marker made
     before markers named it.

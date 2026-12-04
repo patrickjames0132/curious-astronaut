@@ -108,7 +108,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const [preview, setPreview] = useState(previewRemembered)
   // The file tree's panel (v9.20.1, Patrick): resized by dragging its right
   // edge, like the app's other side panels; folded by « at its foot (or a
-  // drag well past its floor) to a strip whose glowing folder opens it again, as does a
+  // drag well past its floor) to a strip whose File Explorer folder opens it again, as does a
   // drag outward from the strip. Both are remembered.
   const [treeOpen, setTreeOpen] = useState(treeOpenRemembered)
   const foldTree = (open: boolean) => {
@@ -406,7 +406,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           data-tour={treeOpen ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
-          {/* Folded, the strip's way back to the files (Patrick): a glowing
+          {/* Folded, the strip's way back to the files (Patrick): a purple
               folder at its top, as well as the » at its foot. */}
           {!treeOpen && (
             <button

@@ -22,6 +22,45 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### A Skylab link did nothing after Back to Skylab (v9.23.0, before release)
+
+- **Symptom.** A section link in a notebook opened the paper's Reader; Back
+  to Skylab returned; the same link again did nothing, with no spinner, as
+  if dead.
+- **Root cause.** Back to Skylab only reopened Skylab over the paper's
+  thread, whose tool was still the Reader. The second click re-activated the
+  active thread and opened the tool it was already on, so nothing changed,
+  and the shell closes Skylab only when the thread or tool *changes*. The
+  Reader jumped to the section, unseen behind Skylab. The spinner had shown,
+  for an instant, since the paper was already known.
+- **Fix.** The link closes Skylab itself (`requestSkylabClose`) and leaves
+  the place for the Reader a frame later, once it shows (a hidden Reader
+  can't measure where to scroll). Back to Skylab now also puts back the
+  thread and tool that were under Skylab, so closing it lands there, not on
+  the Reader.
+- **Lesson / guard.** A "close on change" rule misses the change that isn't
+  one. `openPaperRef.test.ts` asserts Skylab is closed before the jump is
+  left, on a second click to the same thread.
+
+### Nova stopped mid-cell implementing a paper (v9.23.0, before release)
+
+- **Symptom.** Asked to implement SAC in a notebook, Nova wrote one cell and
+  ended it on `tau_placeholder = None`. The server saw a clean, complete
+  answer: no error, no token limit, no retry.
+- **Root cause.** Our own prompt. The researcher's shared teaching voice
+  says "Keep it tight: a few short paragraphs at most", right for an
+  explanation and wrong for an implementation, so the model squeezed the
+  code and gave up partway. (A cut-off structured answer would have failed
+  to parse and been retried; this one was the model's own ending.)
+- **Fix.** The Skylab framing exempts code and its explanation cells from
+  keeping answers short: write all of it, in cells of a few dozen lines,
+  never a placeholder or `...`, and say what the next part will do if it's
+  too long for one answer.
+- **Lesson / guard.** A voice rule written for one view applies to every
+  view that borrows the voice; check what a new view asks for against it.
+  `test_skylab_frames_the_notebook_and_asks_for_whole_cells` pins the
+  exemption.
+
 ### Every Skylab save was "Changed on disk" (v9.17.0, before release)
 
 - **Symptom.** The first browser test of Skylab: every edit to a note

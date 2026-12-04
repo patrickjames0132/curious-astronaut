@@ -281,19 +281,30 @@ def api_skylab_paper() -> ResponseReturnValue:
 
 @bp.get("/api/skylab/chats")
 def api_skylab_chats() -> ResponseReturnValue:
-    """The explorations whose chats asked Nova about a file (v9.21.0).
+    """The explorations whose chats asked Nova about a file (v9.21.0), and the
+    one it was made in.
 
     Query:
         ``path``: the file's workspace-relative path.
 
     Returns:
-        JSON ``{explorations: [{id, name, questions}]}``, or 400 without a
-        path.
+        JSON ``{explorations: [{id, name, questions, chat}], home: {id, name,
+        chat} | null}``, or 400 without a path. ``home`` is the exploration
+        whose folder the file is in, when it's saved.
     """
     path = request.args.get("path", "").strip()
     if not path:
         return jsonify({"error": "path is required"}), 400
-    return jsonify({"explorations": sessions.skylab_chats(path)})
+    explorations = sessions.skylab_chats(path)
+    # The exploration the file was made in (its folder's), with its name and
+    # the chat there that asked about it, if one did: the banner over the file.
+    home_id = workspace.exploration_of(path)
+    saved = sessions.get_session(home_id) if home_id else None
+    home = None
+    if saved:
+        asked = next((each for each in explorations if each["id"] == home_id), None)
+        home = {"id": home_id, "name": saved["name"], "chat": asked["chat"] if asked else None}
+    return jsonify({"explorations": explorations, "home": home})
 
 
 @bp.post("/api/skylab/locate")
