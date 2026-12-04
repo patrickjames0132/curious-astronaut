@@ -229,7 +229,12 @@ export function CodeActions({
     const number = replaceId ? cells.number(replaceId) : 0
     const before = replaceId ? cells.source(replaceId) : undefined
     const replaceable = number > 0 && before !== undefined && before !== code
-    const afterId = focusNumber > 0 ? (cellId ?? null) : null
+    // Where Insert puts it: after the cell the fence names (`new after=7`),
+    // else after the cell the question was asked from, else at the end.
+    const namedAfter =
+      target?.kind === 'insert' && target.after ? cells.idAt(target.after) : undefined
+    const afterId = namedAfter ?? (focusNumber > 0 ? (cellId ?? null) : null)
+    const afterNumber = afterId ? cells.number(afterId) : 0
     return (
       <div className="nb-code-actions">
         {rejected}
@@ -237,8 +242,8 @@ export function CodeActions({
           type="button"
           onClick={() => offer(propose(path, code, { kind: 'new-cell', afterId, cellType }))}
           title={
-            (focusNumber > 0
-              ? `Propose it as a new cell after cell ${focusNumber}`
+            (afterNumber > 0
+              ? `Propose it as a new cell after cell ${afterNumber}`
               : 'Propose it as a new cell at the end') + ', to accept or reject there'
           }
         >

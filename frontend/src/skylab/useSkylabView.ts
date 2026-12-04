@@ -57,7 +57,7 @@ export function askSkylab(request: AssistantQuestion) {
         // Each block is proposed the moment its fence closes, while Nova is
         // still writing (Patrick: not only once the answer ends).
         file.cells || file.note
-          ? { onProse: (prose) => proposeAnswer(file.path, prose, focus?.id ?? null, proposed) }
+          ? { onProse: (prose) => proposeAnswer(file.path, prose, proposed) }
           : {},
       ),
     )
@@ -69,21 +69,21 @@ export function askSkylab(request: AssistantQuestion) {
  * Windsurf does (v9.21.0): each waits inline there, red and green, until
  * accepted or rejected (`proposals`). Called as the answer streams: a block
  * is proposed once its fence closes (only closed fences are read), so
- * Accept and Reject show while Nova is still writing. A notebook's `cell=n`
- * blocks are found by number then; its `new` blocks wait after the cell the
- * question was asked from, in order. A note's `append` and `note` blocks
- * wait in turn. Only while that file is on screen; otherwise, and for
- * unlabelled blocks, the answer's buttons propose them.
+ * Accept and Reject show while Nova is still writing. A notebook's cells
+ * are found by number then: `cell=n` replaces one, `new after=n` waits
+ * after one, and a bare `new` at the end (Patrick: under the cell in focus,
+ * a trained agent's rendering landed near the top); a run of them keeps its
+ * order. A note's `append` and `note` blocks wait in turn. Only while that
+ * file is on screen; otherwise, and for unlabelled blocks, the answer's
+ * buttons propose them.
  *
  * @param path The notebook or note the question was asked about.
  * @param prose The answer so far.
- * @param focusId The cell it was asked from: where new cells go.
  * @param proposed The blocks this answer has already proposed; added to.
  */
 export function proposeAnswer(
   path: string,
   prose: string,
-  focusId: string | null,
   proposed: Set<string> = new Set(),
 ): void {
   const file = fileOnScreen()
@@ -95,9 +95,10 @@ export function proposeAnswer(
   }
   if (file.cells) {
     const cells = file.cells
-    const afterId = focusId && cells.number(focusId) > 0 ? focusId : null
     for (const edit of cellEdits(prose)) {
       if (edit.target?.kind === 'insert') {
+        const { after } = edit.target
+        const afterId = after ? (cells.idAt(after) ?? null) : null
         if (fresh(edit.code))
           propose(path, edit.code, { kind: 'new-cell', afterId, cellType: edit.cellType })
       } else if (edit.target?.kind === 'replace') {

@@ -6,9 +6,12 @@
  * each block's fence with where it goes (the Skylab framing in the
  * researcher asks for it):
  *
- * - in a notebook, ```` ```python cell=3 ```` replaces cell 3 and
- *   ```` ```python new ```` is a new code cell; ```` ```markdown new ```` and
- *   ```` ```markdown cell=2 ```` do the same for its explanations;
+ * - in a notebook, ```` ```python cell=3 ```` replaces cell 3,
+ *   ```` ```python new after=7 ```` is a new code cell after cell 7, and
+ *   ```` ```python new ```` one at the end (Patrick: added under the cell
+ *   in focus, the rendering of a trained agent landed near the top);
+ *   ```` ```markdown new ```` and ```` ```markdown cell=2 ```` do the same
+ *   for its explanations;
  * - in a note, ```` ```markdown append ```` adds to its end and
  *   ```` ```markdown note ```` replaces it whole.
  *
@@ -23,7 +26,10 @@
 export type ProposedCellType = 'code' | 'markdown'
 
 /** Where a notebook block goes: over a numbered cell, or in as a new one. */
-export type FenceTarget = { kind: 'replace'; number: number } | { kind: 'insert' }
+export type FenceTarget =
+  | { kind: 'replace'; number: number }
+  /** A new cell after a numbered one, or (no `after`) at the end. */
+  | { kind: 'insert'; after?: number }
 
 /** One block of an answer, as a change to a notebook. */
 export interface CellEdit {
@@ -52,14 +58,17 @@ export const MARKDOWN = /^(markdown|md)$/i
 /**
  * Where a notebook fence's label sends its block.
  *
- * @param meta The fence's words after the language (`cell=3`, `new`).
+ * @param meta The fence's words after the language (`cell=3`, `new`,
+ *   `new after=7`).
  * @returns The target, or null when the label names none.
  */
 export function fenceTarget(meta: string | undefined): FenceTarget | null {
   if (!meta) return null
   const cell = /\bcell\s*=\s*(\d+)\b/i.exec(meta)
   if (cell) return { kind: 'replace', number: Number(cell[1]) }
-  return /\bnew\b/i.test(meta) ? { kind: 'insert' } : null
+  if (!/\bnew\b/i.test(meta)) return null
+  const after = /\bafter\s*=\s*(\d+)\b/i.exec(meta)
+  return after ? { kind: 'insert', after: Number(after[1]) } : { kind: 'insert' }
 }
 
 /**

@@ -518,15 +518,17 @@
   height: 100%;
   cursor: col-resize;
 }
+/* Lit flush against the panel's border, which lights with it, so the two
+   read as one bar. The panel clips what's outside it, so the handle can't
+   straddle the border as the rail's does; lit 2px in, it sat beside the
+   line with a dark gap (Patrick). */
 .skylab-side-handle:hover,
 .skylab-side.dragging .skylab-side-handle {
-  background: linear-gradient(
-    to right,
-    transparent 2px,
-    var(--skylab-ink) 2px,
-    var(--skylab-ink) 5px,
-    transparent 5px
-  );
+  background: linear-gradient(to right, transparent 4px, var(--skylab-ink) 4px);
+}
+.skylab-side:has(> .skylab-side-handle:hover),
+.skylab-side.dragging {
+  border-right-color: var(--skylab-ink);
 }
 .skylab-side-foot {
   display: flex;

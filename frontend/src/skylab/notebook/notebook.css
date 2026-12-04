@@ -471,7 +471,8 @@
   font-size: 12px;
 }
 
-/* A new cell Nova proposes (v9.21.0): green until accepted. */
+/* A new cell Nova proposes (v9.21.0): the cells' own width (Patrick: not
+   indented to their code). */
 .nb-cell-proposed {
-  margin: 6px 0 6px 44px;
+  margin: 6px 0;
 }

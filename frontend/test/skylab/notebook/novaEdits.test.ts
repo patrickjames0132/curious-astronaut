@@ -19,6 +19,7 @@ it('reads where a notebook fence sends its block', () => {
   expect(fenceTarget('cell=3')).toEqual({ kind: 'replace', number: 3 })
   expect(fenceTarget('cell = 12 ')).toEqual({ kind: 'replace', number: 12 })
   expect(fenceTarget('new')).toEqual({ kind: 'insert' })
+  expect(fenceTarget('new after=7')).toEqual({ kind: 'insert', after: 7 })
   expect(fenceTarget('title="x"')).toBeNull()
   expect(fenceTarget(undefined)).toBeNull()
 })

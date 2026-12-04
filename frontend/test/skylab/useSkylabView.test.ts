@@ -75,8 +75,8 @@ const ANSWER = [
   '```python cell=1',
   'a = 2',
   '```',
-  'Why:',
-  '```markdown new',
+  'Why, after cell 1:',
+  '```markdown new after=1',
   '## Doubling a',
   '```',
   '```python new',
@@ -105,7 +105,8 @@ it('proposes a finished answer’s labelled changes, changing nothing yet', asyn
   expect(pendingIn('n.ipynb').map((proposal) => [proposal.code, proposal.change])).toEqual([
     ['a = 2', { kind: 'cell', cellId: 'c1' }],
     ['## Doubling a', { kind: 'new-cell', afterId: 'c1', cellType: 'markdown' }],
-    ['print(a)', { kind: 'new-cell', afterId: 'c1', cellType: 'code' }],
+    // A bare `new` goes at the end, not under the cell in focus.
+    ['print(a)', { kind: 'new-cell', afterId: null, cellType: 'code' }],
   ])
 })
 

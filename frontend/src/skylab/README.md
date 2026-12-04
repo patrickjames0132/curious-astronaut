@@ -113,16 +113,19 @@ How it fits together:
   and the focused cell to the backend's `skylab` view, which adds the paper
   the file's folder belongs to.
 - **Nova labels each block** with where it goes (` ```python cell=3 `,
-  ` ```python new `, ` ```markdown new `; beside a note ` ```markdown
-append ` or ` ```markdown note `), read by `notebook/novaEdits`.
+  ` ```python new after=7 `, ` ```python new ` for the end, the same with
+  `markdown`; beside a note ` ```markdown append ` or ` ```markdown note `),
+  read by `notebook/novaEdits`. New cells once went under the cell in focus,
+  so a trained agent's rendering landed near the top of the notebook
+  (Patrick); now Nova places each, and a bare `new` is the end.
 - **An answer's labelled blocks are proposed as they're written**
   (`proposeAnswer`, on `streamAnswer`'s `onProse`, after every token):
   each the moment its fence closes, so Accept and Reject show while Nova is
   still writing (Patrick: not only at the end). The answer remembers what
   it proposed, so one rejected mid-answer isn't proposed again; a block
   written before an answer failed stays proposed, since accepting is still
-  the reader's. A `cell=n` is found by number then, new cells wait after
-  the cell the question was asked from, in order. Only while that file is
+  the reader's. A `cell=n` or `after=n` is found by number then; new cells
+  after one cell, or at the end, wait in order. Only while that file is
   on screen; otherwise, and for an unlabelled block once the answer ends,
   its buttons (**Insert as new cell**, **Replace cell n**, **Add to note**,
   **Replace note**) propose it. A block still being written shows nothing.
