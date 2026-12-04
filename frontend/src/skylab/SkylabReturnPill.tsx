@@ -5,8 +5,9 @@
  * **Back to Skylab** (v9.21.0, Patrick): over the Reader a place link in
  * Skylab opened (`readerTrip`), back to the file the link was in, and to
  * the exploration it was clicked in when the link went to another one's
- * paper. Drawn by `tools/ScrollNav` beside its own button, since the Reader
- * opens mid-paper, scrolled to the place.
+ * paper. Drawn by `tools/ScrollNav` in the ↑'s place at the top of the
+ * page; scrolled down, Back to top shows instead (Patrick: one pill, not
+ * two).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

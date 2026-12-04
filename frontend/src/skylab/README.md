@@ -183,7 +183,8 @@ How it fits together:
     Reader…** with a spinner: a lookup, a switch or a new paper fetched
     can take a while, and the link looked dead until the paper appeared;
   - the Reader it opened shows **Back to Skylab** (`SkylabReturnPill`,
-    drawn by `tools/ScrollNav` beside its own button), back to the file,
+    drawn by `tools/ScrollNav` in the ↑'s place at the top of the page,
+    Back to top scrolled down: one pill, Patrick), back to the file,
     following to the exploration the link was clicked in if it went to
     another.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens

@@ -178,6 +178,8 @@ test/
                                 up Python, a missing lab extra, autosave;
                                 Nova's proposals inline, made on Accept
   tools/
+    ScrollNav.test.tsx        — the ↑ or Back to top; Back to Skylab in the
+                                ↑'s place over a Reader a link opened
     ToolCards.test.tsx        — the card home's paper header, its four
                                 tool cards and the Skylab doorway, and the
                                 one-time paper fetch
