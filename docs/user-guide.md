@@ -264,7 +264,7 @@ just before the bar's rounded right end.
    filter later hides, which stay drawn with a dotted ring. Click the
    **Curious Astronaut** brand anytime to go home. By default the app **sizes each graph
    for you** (how many landmark citers to ship, where the Latest bands start —
-   per seed); turn **"Size graphs automatically" off** in Settings ▸ Graph to
+   per seed); turn **"Size graphs automatically" off** in Settings ▸ Graphs ▸ Citation Graph to
    have it ship everything it can and size the bands yourself, and each filter
    chip gains a **count slider** to trim how many of that relation you see.
 4. **Learn** (Nova's panel):

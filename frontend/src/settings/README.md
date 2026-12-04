@@ -31,8 +31,9 @@ overlays).
   spinner stops there and a typed-in lower value is clamped, so a bounded
   knob can't reach the save bar looking valid. The server still validates —
   this is the second line, not the only one.
-- **The Graph section is browser state, not the config file.** Its four rows
-  (`adaptive` plus the three band-shape numbers) read and write
+- **The Graphs section is browser state, not the config file.** Its four rows
+  (`adaptive` plus the three band-shape numbers, all on the Citation Graph
+  sub-page) read and write
   `graph/buildShape.ts` directly and apply **immediately**, so they never
   appear in the Save bar — the same write-through the config-file location row
   uses, for the same reason: they aren't part of the file's contents. The
@@ -152,6 +153,14 @@ overlays).
   everything — and the pane's heading becomes a breadcrumb (`Agents › Model
   Providers`). Tabs were tried first and framed the two as views of one thing,
   which they aren't: one holds vendor credentials, the other per-agent tuning.
+- **The Graphs section is two sub-pages too** (Patrick, 2026-12-03):
+  *Citation Graph*, which holds all four of its rows, and *Knowledge Graph*,
+  which has no settings yet. The section is named Graphs, plural. Knowledge
+  Graph is there anyway, greyed out and inert, with a tooltip saying it has
+  no settings yet, so the section's shape is already in place when it gets
+  some. A page entry marks itself that way with a `disabled` reason, which
+  both the nav button and the landing link read; to bring it to life, drop
+  the field and give rows `page: 'knowledge'`.
 - **A section with sub-pages opens on its own landing page** (`page === ''`):
   the blurb plus a plain text link per sub-page. Dropping the reader straight
   into an arbitrary first child never says what the section as a whole is, and
