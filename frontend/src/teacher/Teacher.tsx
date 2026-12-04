@@ -1770,6 +1770,17 @@ export default function Teacher({
       {landing && chat.length > 0 && (
         <img className="nova-margin" src="/nova-wave.webp" alt="" aria-hidden="true" />
       )}
+      {/* And blasting off from the top of the left margin, opposite the
+          wave (Patrick). Same rules: decorative, fixed size, hidden rather
+          than squeezed when the margin is narrow. */}
+      {landing && chat.length > 0 && (
+        <img
+          className="nova-margin nova-blastoff"
+          src="/nova-blastoff.webp"
+          alt=""
+          aria-hidden="true"
+        />
+      )}
       <div className="teacher-head">
         {/* The landing surface has no panel title and nothing to close — the
             row would be an empty strip of chrome. */}

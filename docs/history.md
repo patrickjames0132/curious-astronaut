@@ -5981,6 +5981,31 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Nova blasts off from the full-screen chat's top-left margin**
+      *(v9.21.0; Patrick, 2026-12-03)* — Patrick painted Nova blasting off
+      on a tractor-beam ring and asked for it at the top of the left margin,
+      opposite the waving Nova (v9.7.0). **The cut**
+      (`public/nova-blastoff.webp`): the painting faced away from the column,
+      so it was mirrored first. Then the paper was keyed out against white
+      like the wave's, with three additions. (1) The beam's rings enclose
+      pockets of paper that no border flood-fill reaches, so enclosed paper
+      outside the figure's convex hull is keyed out too (inside the hull it's
+      the body's highlights, kept). (2) The exhaust ran off the painting's
+      bottom edge and cropped flat, so its alpha is feathered to nothing over
+      the last 50 source rows. 170 rows was tried first and erased the
+      trail. (3) A pale glow keyed against white becomes a translucent deep
+      blue, which is a glow on white but a dark smudge on the dark page. So
+      the paper's alpha is lifted above its grain (7%), and the bluish pixels
+      are recoloured light cyan, which reads as light on both themes.
+      **Placement:** it shares the wave's `.nova-margin` rules and overrides
+      the anchor: 24px left of the column, 64px down (24px was too high). It
+      is drawn 112px wide, not 80px, because the beam fills the bottom of the
+      picture, so at 112px Nova himself matches the wave's size. That gives
+      it its own hide width (a 960px content box), so on a narrowing window
+      it goes a little before the wave. Patrick offered to AI-paint a longer
+      exhaust if the faint trail ever bothers him; the cut would take it
+      as is. The source JPG stays out of the repo like the others.
+
 - [x] **The 📚 Library filters chip animates in with the first source and out
       with the last** *(v9.13.0; Patrick, 2026-11-29)* — the chip used to pop
       into Nova's tool row (or the docked bar) on the first upload and vanish
