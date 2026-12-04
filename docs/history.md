@@ -8077,6 +8077,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Infrastructure, quality & tooling
 
+- [x] **Dead `restoreSession` thunk removed** *(v9.22.2; Patrick,
+      2026-12-04)* — the pre-v7.22.0 way to reopen a save (fetch it, rebuild
+      or reuse its graph, migrate old shapes, mint a conversation key) had
+      had no caller since v7.22.0 moved reopening to `shell/useExplorations`
+      and `store/threadPersistence`, yet kept its reducer cases in three
+      slices and its own tests. Noticed while fixing v9.22.1, since it still
+      set `workspace.loading`. Gone: the thunk, its `workspace`/`highlight`/
+      `transcript` cases, and the four tests of its rebuild logic. Kept: the
+      six legacy-save tests (old `refs` maps, v6/v7 lecture folding), which
+      check helpers the live path still uses; they now drive
+      `migrateExploration` and live in `test/store/threads.test.ts`.
+
 - [x] **Flaky Reader tests fixed at the cause** *(v9.16.1)* — two tests in
       `frontend/test/reader/Reader.test.tsx` failed now and then on CI's
       `ubuntu-latest` runner only: "goes to the reference from the card,

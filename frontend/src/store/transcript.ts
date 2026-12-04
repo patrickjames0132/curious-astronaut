@@ -62,7 +62,7 @@ import {
   type ExplorationsState,
   type ThreadRecord,
 } from './explorations'
-import { restoreSession, workspaceCleared } from './workspace'
+import { workspaceCleared } from './workspace'
 
 /** One conversation: a thread's, or since v8.25.0 one of its tools' (`store/chats`). */
 export interface Conversation {
@@ -800,13 +800,6 @@ const transcriptSlice = createSlice({
         const key = action.payload?.conversationKey ?? newConversationKey()
         state.byKey[key] = emptyConversation()
         state.activeKey = key
-      })
-      // A restored exploration brings its saved transcript along, under the
-      // key the restore minted for it.
-      .addCase(restoreSession.fulfilled, (state, action) => {
-        const { conversationKey, transcript } = action.payload
-        state.byKey[conversationKey] = { ...emptyConversation(), ...transcript }
-        state.activeKey = conversationKey
       })
   },
 })

@@ -34,7 +34,7 @@ import explorations, {
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
 import { paperTag } from '../../src/store/chats'
-import type { GraphResponse, SavedSession } from '../../src/api'
+import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
 
 vi.mock('../../src/api', async (original) => ({
   ...(await original<typeof import('../../src/api')>()),
@@ -592,5 +592,97 @@ describe('the dock’s chat (v9.0.0)', () => {
       openTag({ tag: { threadId: 'gone', title: 'Gone', tool: 'graph' }, chatId: chat }),
     )
     expect(activeThread(store).id).toBe(chat)
+  })
+})
+
+describe('restoring a save from before the graphRefs rename', () => {
+  /** A legacy save: `[n]` maps under the old bare `refs` key, on both a chat
+   *  turn and a per-mode cached lecture beat. Read the way the app reads it,
+   *  through `migrateExploration`, whose General chat holds the turns. */
+  const LEGACY_SAVE = {
+    id: 'saved-1',
+    name: 'Legacy',
+    data: {
+      seed: { id: 'seed', arxiv_id: null, title: 'Seed' },
+      nodes: [],
+      edges: [],
+      chat: [
+        { role: 'user', text: 'Why attention?' },
+        { role: 'assistant', text: 'Because [1].', refs: { '1': 'node-attention' } },
+      ],
+      lectures: {
+        history: [
+          { heading: 'One', text: 'As [2] showed.', node_ids: [], refs: { '2': 'node-rnn' } },
+        ],
+      },
+    },
+  }
+
+  /** Migrate a save body and hand back its General chat. */
+  function restored(data: Record<string, unknown>): ChatMsg[] {
+    const record = migrateExploration({ id: 'saved-x', name: 'x', data } as SavedSession)
+    return record.threads.find((thread) => thread.id === record.chatId)!.data.chat
+  }
+
+  it('carries the old `refs` maps onto the current field names', () => {
+    // A dropped map is the worst outcome here: the turn restores looking
+    // perfectly fine, with every citation quietly reduced to inert text.
+    const chat = restored(LEGACY_SAVE.data)
+    expect(chat[1].graphRefs).toEqual({ '1': 'node-attention' })
+    // The save's lecture is folded in as the last turn (there is no slot any
+    // more), and its beat's map has to survive that fold — the backfill is
+    // the whole reason the beat's citations still work.
+    expect(chat[2].beats?.[0].graph_refs).toEqual({ '2': 'node-rnn' })
+  })
+
+  const BEAT = { heading: 'Roots', text: 'It began with recurrence.', node_ids: [] }
+
+  it('folds a v7.17.0-era slot lecture in as the last turn', () => {
+    // The destination slot is gone, so a restore that did not fold would
+    // silently discard the reader's lecture.
+    const chat = restored({
+      chat: [{ role: 'user', text: 'hi' }],
+      lecture: [BEAT],
+      lectureSources: { S1: { id: 'src1', title: 'Sutton & Barto' } },
+    })
+    expect(chat).toHaveLength(2)
+    const turn = chat[1]
+    expect(turn.role).toBe('assistant')
+    expect(turn.beats?.map((beat) => beat.heading)).toEqual(['Roots'])
+    // The `[Sn]` index rides on the turn, where ChatMessage already reads it.
+    expect(turn.sourceRefs).toEqual({ S1: { id: 'src1', title: 'Sutton & Barto' } })
+    // No invented question, and no reroute offer: the reader never typed
+    // anything and no model guessed anything.
+    expect(turn.routedTo).toBeUndefined()
+  })
+
+  it('picks the mode that was on screen out of a v6-era cache', () => {
+    const chat = restored({
+      chat: [],
+      lectures: { history: [BEAT], frontier: [{ ...BEAT, heading: 'Frontier' }] },
+      activeMode: 'frontier',
+      lectureSources: { frontier: { S1: { id: 'src1', title: 'Book' } } },
+    })
+    expect(chat[0].beats?.map((beat) => beat.heading)).toEqual(['Frontier'])
+    expect(chat[0].sourceRefs).toEqual({ S1: { id: 'src1', title: 'Book' } })
+  })
+
+  it('falls back to an ancient flat beats array', () => {
+    const chat = restored({ chat: [], beats: [BEAT] })
+    expect(chat[0].beats?.map((beat) => beat.heading)).toEqual(['Roots'])
+  })
+
+  it('adds no turn when the save holds no lecture at all', () => {
+    const chat = restored({ chat: [{ role: 'user', text: 'hi' }] })
+    expect(chat).toHaveLength(1)
+  })
+
+  it('leaves a current save untouched', () => {
+    const chat = restored({
+      ...LEGACY_SAVE.data,
+      chat: [{ role: 'assistant', text: 'Because [1].', graphRefs: { '1': 'node-new' } }],
+      lectures: {},
+    })
+    expect(chat[0].graphRefs).toEqual({ '1': 'node-new' })
   })
 })
