@@ -19,7 +19,17 @@
 
 import { fetchSkylabPaper, type SkylabPaper } from '../api'
 import { requestReaderJump } from '../reader/paperRefs'
+import { requestSkylabClose } from './openRequest'
 import { setOpening, setSkylabTrip, switchExploration } from './readerTrip'
+
+/**
+ * Wait for the next frame: the shell's re-render after Skylab closes.
+ *
+ * @returns Once it's drawn.
+ */
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
 import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, type AppDispatch, type RootState } from '../store'
 import { activateThread, openPaper, openTool } from '../store/workspace'
@@ -96,9 +106,15 @@ export function openPaperRef(path: string, target: string, link?: { href: string
       const after = getState()
       const opened = after.explorations.byId[after.explorations.activeId]
       const thread = opened?.threads.find((each) => each.id === opened.activeThreadId)
-      requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
       if (thread) setSkylabTrip({ path, exploration: from, threadId: thread.id })
       await dispatch(openTool('reader'))
+      // Closed here, not only by the shell's thread-or-tool rule: after Back
+      // to Skylab, the Reader is already the thread's tool, behind Skylab,
+      // and the link again changed nothing (Patrick). The place is left
+      // once the Reader shows, since a hidden one can't measure where it is.
+      requestSkylabClose()
+      await nextFrame()
+      requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
     } finally {
       setOpening(null)
     }

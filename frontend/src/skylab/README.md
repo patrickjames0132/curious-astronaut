@@ -189,7 +189,11 @@ How it fits together:
     drawn by `tools/ScrollNav` in the ↑'s place at the top of the page,
     Back to top scrolled down: one pill, Patrick), back to the file,
     following to the exploration the link was clicked in if it went to
-    another.
+    another. The link closes Skylab itself (`requestSkylabClose`): after Back to
+    Skylab the Reader is already the thread's tool, behind Skylab, so the
+    shell's thread-or-tool rule saw no change and the link again did
+    nothing (Patrick). The place is left for the Reader a frame later,
+    once it shows, since a hidden Reader can't measure where to scroll.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 

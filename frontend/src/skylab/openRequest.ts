@@ -47,3 +47,16 @@ export function requestSkylabFollow(exploration: string, path: string): void {
     new CustomEvent<SkylabFollow>(SKYLAB_FOLLOW_EVENT, { detail: { exploration, path } }),
   )
 }
+
+/** The event the shell listens for to close Skylab (v9.21.0). */
+export const SKYLAB_CLOSE_EVENT = 'curious-astronaut:skylab-close'
+
+/**
+ * Ask the shell to close Skylab: a place link showing its paper's Reader.
+ * The shell closes Skylab on its own when the thread or tool changes, but
+ * not when the Reader it opens is already the one behind Skylab (back to
+ * Skylab, then the link again).
+ */
+export function requestSkylabClose(): void {
+  window.dispatchEvent(new Event(SKYLAB_CLOSE_EVENT))
+}

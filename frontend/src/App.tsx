@@ -58,7 +58,12 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
-import { SKYLAB_FOLLOW_EVENT, SKYLAB_OPEN_EVENT, type SkylabFollow } from './skylab/openRequest'
+import {
+  SKYLAB_CLOSE_EVENT,
+  SKYLAB_FOLLOW_EVENT,
+  SKYLAB_OPEN_EVENT,
+  type SkylabFollow,
+} from './skylab/openRequest'
 import { lendExplorationOpener } from './skylab/readerTrip'
 import Tour from './tour/Tour'
 import {
@@ -414,8 +419,14 @@ export default function App() {
       const path = (event as CustomEvent<string>).detail
       if (path) setSkylab((prev) => ({ at: path, seq: (prev?.seq ?? 0) + 1 }))
     }
+    // A place link showing its paper's Reader closes Skylab (v9.21.0).
+    const onClose = () => setSkylab(null)
     window.addEventListener(SKYLAB_OPEN_EVENT, onOpen)
-    return () => window.removeEventListener(SKYLAB_OPEN_EVENT, onOpen)
+    window.addEventListener(SKYLAB_CLOSE_EVENT, onClose)
+    return () => {
+      window.removeEventListener(SKYLAB_OPEN_EVENT, onOpen)
+      window.removeEventListener(SKYLAB_CLOSE_EVENT, onClose)
+    }
   }, [])
 
   // Going to another exploration or thread from the rail leaves Skylab:

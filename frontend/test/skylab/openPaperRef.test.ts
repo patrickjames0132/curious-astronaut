@@ -13,6 +13,7 @@ import explorations, { threadTool } from '../../src/store/explorations'
 import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 import { takeReaderJump } from '../../src/reader/paperRefs'
+import { SKYLAB_CLOSE_EVENT } from '../../src/skylab/openRequest'
 import { openPaperRef, samePaper } from '../../src/skylab/openPaperRef'
 import {
   lendExplorationOpener,
@@ -154,4 +155,24 @@ it('goes to the exploration whose folder the file is in, not a new paper here', 
   expect(switched).toEqual(['theirs'])
   expect(detail).not.toHaveBeenCalled()
   expect(active(store).thread.id).toBe(theirThread)
+})
+
+it('closes Skylab even when its Reader is already the one behind it', async () => {
+  vi.spyOn(api, 'fetchSkylabPaper').mockResolvedValue({ id: 'Q', ref: '1509.06461', title: 'DDQN' })
+  vi.spyOn(api, 'fetchPaperDetail').mockResolvedValue({
+    id: 'Q',
+    arxiv_id: '1509.06461',
+    title: 'DDQN',
+  } as Awaited<ReturnType<typeof api.fetchPaperDetail>>)
+  const store = makeStore()
+  await store.dispatch(openPaperRef('RL/Again/ddqn.ipynb', 'section:1'))
+  takeReaderJump('Q')
+  // Back to Skylab, then the link again: the thread and its tool are as they were.
+  const order: string[] = []
+  const closed = () => order.push(takeReaderJump('Q') ? 'jump already left' : 'closed first')
+  window.addEventListener(SKYLAB_CLOSE_EVENT, closed)
+  await store.dispatch(openPaperRef('RL/Again/ddqn.ipynb', 'section:2'))
+  window.removeEventListener(SKYLAB_CLOSE_EVENT, closed)
+  expect(order).toEqual(['closed first'])
+  expect(takeReaderJump('Q')).toBe('section:2')
 })
