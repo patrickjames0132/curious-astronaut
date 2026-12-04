@@ -135,6 +135,11 @@ def test_reveal_opens_the_file_manager_on_the_file(client, monkeypatch):
 
     opened = []
     monkeypatch.setattr(workspace.subprocess, "Popen", lambda command, **kwargs: opened.append(command))
+    # macOS's command, whatever runs the test: Linux opens the folder instead
+    # (its file managers can't select one file), so CI's Ubuntu failed this.
+    # (sys.platform alone: changing os.name would make Python build the wrong
+    # kind of path on Windows.)
+    monkeypatch.setattr(workspace.sys, "platform", "darwin")
     client.post("/api/skylab/notebooks", json={})
     assert client.post("/api/skylab/reveal", json={"path": "Untitled.ipynb"}).json == {"ok": True}
     assert len(opened) == 1

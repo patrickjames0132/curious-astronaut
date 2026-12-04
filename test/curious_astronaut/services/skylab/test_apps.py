@@ -106,7 +106,8 @@ def test_windows_finds_pycharm_where_its_installer_put_it_newest_first(monkeypat
     monkeypatch.setenv("LOCALAPPDATA", str(local))
 
     assert apps.available() == [{"id": "vscode", "name": "VS Code"}, {"id": "pycharm", "name": "PyCharm"}]
-    assert apps.command_for("pycharm", FILE)[0].endswith("PyCharm 2025.3/bin/pycharm64.exe")
+    # Compared as a path: Windows writes it with backslashes.
+    assert Path(apps.command_for("pycharm", FILE)[0]).parent.parent.name == "PyCharm 2025.3"
 
 
 def test_an_unset_environment_variable_finds_nothing(monkeypatch):
@@ -116,3 +117,18 @@ def test_an_unset_environment_variable_finds_nothing(monkeypatch):
     monkeypatch.delenv("ProgramFiles", raising=False)
     monkeypatch.setattr(apps.os.path, "expanduser", lambda path: path.replace("~", "/nonexistent-home"))
     assert [app for app in apps.available() if not app["id"].startswith("custom:")] == []
+
+
+def test_a_quoted_part_loses_its_quotes_and_keeps_its_backslashes_on_windows():
+    # Windows' split kept the quotes on, so the program never started (CI, v9.20.1).
+    assert apps.split_command(r'"C:\Program Files\Editor\edit.exe" --new {file}', windows=True) == [
+        r"C:\Program Files\Editor\edit.exe",
+        "--new",
+        "{file}",
+    ]
+    assert apps.split_command('open -a "Sublime Text" {file}', windows=False) == [
+        "open",
+        "-a",
+        "Sublime Text",
+        "{file}",
+    ]
