@@ -135,6 +135,9 @@ How it fits together:
   follow, layered like a cell (Patrick): the proposal's box at the cells'
   width with its header (Accept, Reject) across the top, and the lines in an
   inner box past the cells' gutter, as a cell's code sits
+  (each line's + or − in the gutter, where a cell's run button sits, its
+  text in a column of its own so wrapped lines keep their indent and copied
+  code leaves the marks behind: Patrick's idea)
   (`ProposalView`, long unchanged runs folded); a
   note shows one proposal at a time in place of its text. With more than
   one waiting, a bar offers **Accept all** and **Reject all**. A run of new

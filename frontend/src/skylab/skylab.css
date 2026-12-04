@@ -671,14 +671,25 @@
   padding: 6px 0;
   font: 12.5px/1.5 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
-.proposal-lines > span {
-  display: block;
-  padding: 0 10px;
+/* A line: its mark in a margin column, its text in its own, so wrapped text
+   keeps its indent. */
+.proposal-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.proposal-mark {
+  text-align: center;
+  user-select: none;
+}
+.proposal-text {
+  padding: 0 10px 0 2px;
   white-space: pre-wrap;
 }
 .proposal-removed {
   background: color-mix(in srgb, #d9705c 16%, transparent);
   color: #d9705c;
+}
+.proposal-removed .proposal-text {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, #d9705c 45%, transparent);
 }
@@ -756,16 +767,41 @@
   }
 }
 
-/* A new cell's lines (v9.21.0): past the cells' 52px gutter, in a box like a
-   cell's code, under the proposal's header. */
+/* A new cell's lines (v9.21.0), laid out as a cell: the marks in the cells'
+   52px gutter, where a cell's run button sits, and the text in a box like a
+   cell's code (drawn behind the text column), under the proposal's header.
+   Only the text is tinted green; the gutter stays the cell's. */
 .proposal-cell {
-  padding: 8px 8px 8px 52px;
+  position: relative;
+  padding: 8px 8px 8px 0;
 }
-.proposal-cell .proposal-lines {
-  max-height: 520px;
-  padding: 8px 0;
+.proposal-cell::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 52px;
+  right: 8px;
   border-radius: 7px;
   background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+.proposal-cell .proposal-lines {
+  position: relative;
+  max-height: 520px;
+  padding: 8px 0;
+}
+.proposal-cell .proposal-row {
+  grid-template-columns: 52px minmax(0, 1fr);
+  background: none;
+}
+.proposal-cell .proposal-text {
+  padding: 0 12px;
+}
+.proposal-cell .proposal-added .proposal-text {
+  background: color-mix(in srgb, #6cbf7a 16%, transparent);
+}
+.proposal-cell .proposal-removed .proposal-text {
+  background: color-mix(in srgb, #d9705c 16%, transparent);
 }
 
 /* The earlier-chats banner over the open file (v9.21.0). */

@@ -194,8 +194,12 @@ it('shows Nova’s proposal in place of the note, and writes it only on Accept',
     propose('n.md', '## Critics', { kind: 'note', mode: 'append' })
   })
   const proposal = screen.getByRole('group', { name: 'Nova suggests adding to this note' })
-  const added = [...proposal.querySelectorAll('.proposal-added')].map((line) => line.textContent)
-  expect(added).toContain('+ ## Critics\n')
+  const added = [...proposal.querySelectorAll('.proposal-added')].map((line) => [
+    line.querySelector('.proposal-mark')!.textContent,
+    line.querySelector('.proposal-text')!.textContent,
+  ])
+  // The mark in its margin, the text in its own column.
+  expect(added).toContainEqual(['+', '## Critics\n'])
   expect(
     document.querySelector<HTMLElement>('.skylab-note-edit:not(.skylab-note-proposal)')!.hidden,
   ).toBe(true)

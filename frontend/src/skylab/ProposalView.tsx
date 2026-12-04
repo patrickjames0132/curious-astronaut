@@ -81,15 +81,25 @@ export default function ProposalView({
   const lines = (
     <pre className="proposal-lines">
       {folded(diff).map((line, index) =>
+        // Each line a row: its + or − in the margin, its text in a column of
+        // its own, so a wrapped line keeps its indent and copying the code
+        // leaves the marks behind (Patrick: the marks in the margin).
         line.kind === 'fold' ? (
-          <span key={index} className="proposal-fold">
-            {`⋯ ${line.count} unchanged line${line.count > 1 ? 's' : ''}\n`}
+          <span key={index} className="proposal-row proposal-fold">
+            <span className="proposal-mark" aria-hidden="true" />
+            <span className="proposal-text">
+              {`⋯ ${line.count} unchanged line${line.count > 1 ? 's' : ''}\n`}
+            </span>
           </span>
         ) : (
-          <span key={index} className={`proposal-${line.kind}`}>
-            {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}
-            {line.text}
-            {'\n'}
+          <span key={index} className={`proposal-row proposal-${line.kind}`}>
+            <span className="proposal-mark" aria-hidden="true">
+              {line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ''}
+            </span>
+            <span className="proposal-text">
+              {line.text}
+              {'\n'}
+            </span>
           </span>
         ),
       )}
