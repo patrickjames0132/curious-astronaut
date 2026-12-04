@@ -59,6 +59,9 @@ export interface TurnTag {
   /** The note or notebook a Skylab question was asked beside, by its
    *  workspace-relative path (`skylab` only, v9.21.0). */
   path?: string
+  /** The notebook cell in focus when it was asked, by id: what its answer's
+   *  "Replace cell" changes (`skylab` only, v9.21.0). */
+  cellId?: string
 }
 
 export interface ChatMsg {

@@ -6,6 +6,8 @@
   --skylab-glow: color-mix(in srgb, var(--skylab-ink) 55%, transparent);
   flex: 1;
   min-height: 0;
+  /* Beside Nova's dock in the body (v9.21.0): it gives way, the dock doesn't. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -278,6 +280,8 @@
 }
 /* --- the note --- */
 .skylab-main {
+  /* Nova's astronaut floats over it while Nova is closed (v9.21.0). */
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;

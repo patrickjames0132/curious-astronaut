@@ -57,6 +57,7 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
+import { SKYLAB_OPEN_EVENT } from './skylab/openRequest'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -399,6 +400,16 @@ export default function App() {
     }
   }
 
+  // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      if (path) setSkylab((prev) => ({ at: path, seq: (prev?.seq ?? 0) + 1 }))
+    }
+    window.addEventListener(SKYLAB_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(SKYLAB_OPEN_EVENT, onOpen)
+  }, [])
+
   // Going to another exploration or thread from the rail leaves Skylab:
   // the reader asked to see that, not the notes.
   const skylabLeftFor = `${openSessionId}:${activeThread?.id}`
@@ -563,13 +574,19 @@ export default function App() {
 
         <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
 
-        {skylab && <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)} />}
-
         <FigureLayerContext.Provider value={figureLayer}>
           <div
-            className={`shell-body${paperThread && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
-            hidden={!!skylab}
+            className={`shell-body${(paperThread || skylab) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
           >
+            {/* Skylab (v9.21.0) stands in the body, in front of the paper's
+                surface, which stays mounted behind it, hidden; Nova docks
+                beside it as beside any view, its astronaut over the note
+                when it's closed. */}
+            {skylab && (
+              <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)}>
+                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+              </Skylab>
+            )}
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
               A graph tool still building has nothing to draw yet, so the
@@ -578,6 +595,7 @@ export default function App() {
               <div
                 key={`surface:${activeThread?.id}:${tool}`}
                 className={`tool-surface${scroll ? ` scroll-${scroll}` : ''}`}
+                hidden={!!skylab}
                 // Played once: a surface that later swaps its own content (a
                 // graph arriving after its build) mustn't scroll in again.
                 onAnimationEnd={(event) => {
@@ -646,7 +664,9 @@ export default function App() {
                 <div className="figure-layer" ref={setFigureLayer} />
               </div>
             ) : (
-              <div className="landing-overlays">{overlays}</div>
+              <div className="landing-overlays" hidden={!!skylab}>
+                {overlays}
+              </div>
             )}
 
             {/* Graph and chat have distinct sibling keys. Both remount on thread
@@ -657,9 +677,10 @@ export default function App() {
                 astronaut. */}
             <Teacher
               key={`teacher:${epoch}`}
-              landing={!paperThread}
-              collapsed={paperThread && !assistantOpen}
-              onClose={paperThread ? () => setAssistantOpen(false) : undefined}
+              landing={!paperThread && !skylab}
+              collapsed={(paperThread || !!skylab) && !assistantOpen}
+              onClose={paperThread || skylab ? () => setAssistantOpen(false) : undefined}
+              skylab={!!skylab}
               dock={dock}
               onDockChange={setDock}
               floating={floating}
@@ -669,7 +690,7 @@ export default function App() {
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}
-            {!paperThread && <div className="figure-layer" ref={setFigureLayer} />}
+            {!paperThread && !skylab && <div className="figure-layer" ref={setFigureLayer} />}
           </div>
         </FigureLayerContext.Provider>
       </div>

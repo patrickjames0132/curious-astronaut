@@ -33,6 +33,7 @@ import { tags } from '@lezer/highlight'
 import { SkylabRequestError, readSkylabNote } from '../api'
 import { prepareMath } from '../notation/prepareMath'
 import { STATUS_TEXT, useAutosave } from './useAutosave'
+import { showFile } from './onScreen'
 
 export { SAVE_DELAY_MS } from './useAutosave'
 
@@ -102,6 +103,10 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
   missingRef.current = onMissing
   const changedRef = useRef(changed)
   changedRef.current = changed
+  // On screen for Nova (v9.21.0): the note as it stands, unsaved edits included.
+  const textRef = useRef(text)
+  textRef.current = text
+  useEffect(() => showFile({ path, content: () => textRef.current }), [path])
 
   useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
 

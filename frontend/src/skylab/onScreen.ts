@@ -1,0 +1,88 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * The note or notebook open in Skylab, for Nova (v9.21.0). The editor that
+ * shows a file registers it here: its path, its text as it stands (unsaved
+ * edits included), and for a notebook the cell in focus and the edits Nova's
+ * answers can make (insert a cell, replace one). Nova's Skylab view reads it
+ * (`useSkylabView`); a code block in an answer applies to it.
+ *
+ * A registry rather than props through the shell, as `tools/busy` is: the
+ * editor lives deep in Skylab and Nova's panel at the shell's edge, and only
+ * one file is ever on screen. Getters, not values, so whatever reads it gets
+ * the text as it is at that moment.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useSyncExternalStore } from 'react'
+
+/** A notebook's cells, as Nova's answers can change them. */
+export interface SkylabCells {
+  /** A cell's source by id, or undefined when it's gone. */
+  source: (cellId: string) => string | undefined
+  /** A cell's 1-based number by id, or 0 when it's gone. */
+  number: (cellId: string) => number
+  /** Replace a cell's source. */
+  replace: (cellId: string, source: string) => void
+  /** Add a code cell after one (or at the end, for null). */
+  insertAfter: (cellId: string | null, source: string) => void
+}
+
+/** The file on screen in Skylab. */
+export interface SkylabFile {
+  /** Its workspace-relative path. */
+  path: string
+  /** Its text as the editor holds it now (a notebook's `.ipynb` JSON). */
+  content: () => string
+  /** The notebook cell in focus: its id and 0-based index, or null. */
+  focus?: () => { id: string; index: number } | null
+  /** A notebook's cells, for Nova's answers to change. */
+  cells?: SkylabCells
+}
+
+let current: SkylabFile | null = null
+const listeners = new Set<() => void>()
+
+/**
+ * Put a file on screen (an editor mounting); returns how to take it off.
+ *
+ * @param file The file.
+ * @returns Takes it off again, if it's still the one on screen.
+ */
+export function showFile(file: SkylabFile): () => void {
+  current = file
+  listeners.forEach((listener) => listener())
+  return () => {
+    if (current !== file) return
+    current = null
+    listeners.forEach((listener) => listener())
+  }
+}
+
+/**
+ * The file on screen now, read once (inside a thunk or a handler).
+ *
+ * @returns It, or null when no note or notebook is open.
+ */
+export function fileOnScreen(): SkylabFile | null {
+  return current
+}
+
+/**
+ * The file on screen, kept current in a component.
+ *
+ * @returns It, or null.
+ */
+export function useFileOnScreen(): SkylabFile | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => current,
+    () => null,
+  )
+}

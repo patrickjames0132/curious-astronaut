@@ -89,6 +89,7 @@ import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats
 import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
+import { useSkylabView } from '../skylab/useSkylabView'
 import { conversationHistory } from './history'
 import HopDots from './HopDots'
 import ComposerNotes from './ComposerNotes'
@@ -237,6 +238,7 @@ export default function Teacher({
   onFloatChange,
   quote = null,
   onQuoteClear,
+  skylab = false,
 }: {
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */
   collapsed?: boolean
@@ -265,6 +267,9 @@ export default function Teacher({
   quote?: (PassageQuote & { seq: number }) | null
   /** Let go of the attached passage (its ✕, or sent). */
   onQuoteClear?: () => void
+  /** Skylab is on screen (v9.21.0): Nova docks beside it, asking about the
+   *  note or notebook open there, ahead of the paper's view behind it. */
+  skylab?: boolean
 }) {
   const chat = useAppSelector((state) => selectConversation(state).chat)
   // The graph on screen, so a turn answered over a different one can say which.
@@ -277,10 +282,14 @@ export default function Teacher({
   // assistant): the course's and the Reader's asking, words and passages
   // (`assistant/views`). The Citation Graph's and a chat's asking are this
   // panel's own (`useConversation`), so their view is null here.
-  const tool = landing ? null : threadTool(subject)
+  // Skylab (v9.21.0) is in front of whatever paper is open: its view wins,
+  // and the paper's views stand down meanwhile.
+  const tool = landing || skylab ? null : threadTool(subject)
   const course = useCourseView(tool === 'knowledge' ? subject : undefined)
   const reader = useReaderView(tool === 'reader' ? subject : undefined)
-  const view = course ?? reader
+  const shellProvider = useAppSelector((state) => state.workspace.provider)
+  const skylabView = useSkylabView(skylab, shellProvider)
+  const view = skylabView ?? course ?? reader
   const passages = view?.passages
   // The default scope's size — the selection, else what passes the filters
   // (`scope/resolve.ts`'s last two rungs; the message's rung is per turn).

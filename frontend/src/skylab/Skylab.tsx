@@ -17,7 +17,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   createSkylabFolder,
   createSkylabNote,
@@ -53,6 +53,8 @@ interface SkylabProps {
   atSeq: number
   /** Close Skylab, back to where the reader was. */
   onClose: () => void
+  /** Floated over the note area: Nova's astronaut, while Nova is closed. */
+  children?: ReactNode
 }
 
 /**
@@ -87,7 +89,7 @@ function previewRemembered(): boolean {
  * @param props Component props (see {@link SkylabProps}).
  * @returns The view.
  */
-export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
+export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -140,13 +142,15 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
     }
   }, [])
 
-  // Open at the folder asked for: unfold down to it and select it.
+  // Open at what was asked for: a folder (a paper's card) is unfolded down to
+  // and selected; a note or notebook (v9.21.0: a question's tag in Nova's
+  // chat) is opened too.
   useEffect(() => {
     void reload()
     if (!at) return
     setExpanded((prev) => new Set([...prev, ...lineage(at)]))
     setSelected(at)
-    setOpenNote(null)
+    setOpenNote(/\.(md|ipynb)$/i.test(at) ? at : null)
   }, [at, atSeq, reload])
 
   // Coming back to the window re-reads the tree: notes made or moved in Finder show up.
@@ -505,6 +509,7 @@ export default function Skylab({ at, atSeq, onClose }: SkylabProps) {
           />
         </nav>
         <div className="skylab-main" data-tour="skylab-note">
+          {children}
           {openNote && openIsNotebook ? (
             <NotebookEditor
               key={openNote}

@@ -52,6 +52,7 @@ import {
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import { showFile } from '../onScreen'
 import BroomGlyph from './BroomGlyph'
 import { CodeGlyph, MarkdownGlyph, OpenGlyph } from './icons'
 import Cell from './Cell'
@@ -137,6 +138,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const kernel = useRef<string | null>(null)
   const latest = useRef<Notebook | null>(null)
   latest.current = notebook
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
   const queue = useRef<string[]>([])
   const draining = useRef(false)
   const closed = useRef(false)
@@ -176,6 +179,40 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
       updateCells((cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell))),
     [updateCells],
   )
+
+  // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
+  // focus, and the edits an answer's Insert and Replace make.
+  const loaded_ = notebook !== null
+  useEffect(() => {
+    if (!loaded_) return
+    const cellsNow = () => latest.current?.cells ?? []
+    return showFile({
+      path,
+      content: () => (latest.current ? serializeNotebook(latest.current) : ''),
+      focus: () => {
+        const index = cellsNow().findIndex((cell) => cell.id === selectedRef.current)
+        return index < 0 ? null : { id: cellsNow()[index].id, index }
+      },
+      cells: {
+        source: (cellId) => cellsNow().find((cell) => cell.id === cellId)?.source,
+        number: (cellId) => cellsNow().findIndex((cell) => cell.id === cellId) + 1,
+        replace: (cellId, source) => {
+          updateCell(cellId, (prev) => ({ ...prev, source }))
+          setEpoch((prev) => prev + 1)
+          setSelected(cellId)
+        },
+        insertAfter: (cellId, source) => {
+          const made = { ...newCell('code'), source }
+          updateCells((all) => {
+            const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
+            return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
+          })
+          setEpoch((prev) => prev + 1)
+          setSelected(made.id)
+        },
+      },
+    })
+  }, [loaded_, path, updateCell, updateCells])
 
   // Load the notebook.
   useEffect(() => {
