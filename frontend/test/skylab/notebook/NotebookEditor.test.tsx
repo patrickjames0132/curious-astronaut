@@ -214,9 +214,9 @@ it('saves the .ipynb a moment after an edit, naming the version it read', async 
 
 it('adds code and Markdown cells', async () => {
   await open('1')
-  fireEvent.click(screen.getAllByRole('button', { name: '+ Markdown' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Add a Markdown cell' }))
   expect(screen.getByRole('region', { name: 'Cell 2, markdown' })).toBeTruthy()
-  fireEvent.click(screen.getAllByRole('button', { name: '+ Code' })[1])
+  fireEvent.click(screen.getByRole('button', { name: '+ Code' }))
   expect(screen.getByRole('region', { name: 'Cell 3, code' })).toBeTruthy()
 })
 
@@ -354,4 +354,20 @@ it('copies the notebooks’ Python path for an IDE’s interpreter', async () =>
   fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
   expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
+})
+
+it('names every header action for tooltips and screen readers, labels or not', async () => {
+  await open('1')
+  for (const name of [
+    'Open in…',
+    'Run all',
+    'Interrupt',
+    'Restart',
+    'Clear outputs',
+    'Add a code cell',
+    'Add a Markdown cell',
+  ]) {
+    const button = screen.getByRole('button', { name })
+    expect(button.title).not.toBe('')
+  }
 })

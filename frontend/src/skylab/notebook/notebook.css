@@ -313,15 +313,6 @@
 .nb-type {
   field-sizing: content;
 }
-.nb-actions .nb-with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.nb-actions .nb-with-icon svg {
-  width: 13px;
-  height: 13px;
-}
 
 /* --- IDE intelligence (v9.20.0) --- */
 .nb-open {
@@ -391,4 +382,39 @@
   gap: 4px;
   height: 26px;
   line-height: 1;
+}
+
+/* --- the header's icons, and its labels dropping away when narrow (v9.20.1) ---
+   Every action has an icon; below COMPACT the labels hide and the icons stay,
+   the tooltips (title) saying what each does (Patrick). Keyed to the
+   notebook's own width, not the window's: Nova or the file tree can narrow
+   it too. */
+.nb {
+  container-type: inline-size;
+  container-name: notebook;
+}
+.nb-actions button svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.nb-actions .nb-symbol {
+  font-size: 11px;
+}
+.nb-actions .nb-plus {
+  margin-right: -2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nb-actions .nb-caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+@container notebook (max-width: 860px) {
+  .nb-actions .nb-label {
+    display: none;
+  }
+  .nb-actions button {
+    padding: 3px 8px;
+  }
 }

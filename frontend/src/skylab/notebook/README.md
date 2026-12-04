@@ -12,6 +12,7 @@ notebook/
                        autosave, the header's actions and banners
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
   BroomGlyph.tsx     — the broom: clear a cell's output
+  icons.tsx          — the header's other line icons: </>, M↓, open
   Outputs.tsx        — a code cell's outputs, HTML sandboxed
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
@@ -72,6 +73,19 @@ can still be written and saved.
   where a browser lacks it), not its longest.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
+
+## The header, wide and narrow (v9.20.1)
+
+Every header action has an icon: ▶ ■ ↻ for Run all, Interrupt and Restart;
+the broom; **+ `</>`** for a code cell and **+ M↓** (the Markdown mark,
+Patrick's reference) for a Markdown cell; and an arrow out of a box for
+"Open in…". **Below 860px of notebook width the labels drop away** and the
+icons stay, their tooltips saying what each does (Patrick). It's a CSS
+container query on `.nb`, so it follows the notebook's own width, not the
+window's: a docked panel can narrow it too. Each button carries an
+`aria-label`, because a hidden label also leaves the button's accessible
+name. Code and Markdown stay two buttons, one click each, rather than one +
+opening a menu.
 
 ## IDE intelligence (v9.20.0, stage 3)
 
