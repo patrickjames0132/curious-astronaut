@@ -836,3 +836,24 @@ def test_the_papers_view_answers_across_its_papers(client, monkeypatch):
     assert [paper.id for paper in seen["nodes"]] == ["seed01", "sac"]
     lone = client.post("/api/assistant", json={"question": "q", "view": {"kind": "papers", "papers": [SEED]}})
     assert lone.status_code == 400
+
+
+def test_the_skylab_view_answers_from_the_notebook_without_paper_search(client, monkeypatch):
+    """Nova in Skylab (v9.21.0): the graph-free researcher, handed the file as
+    it stands on screen, never searching the literature, never routed."""
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen.update(kwargs)
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    view = {"kind": "skylab", "file": "scratch.md", "content": "Notes on Q-learning."}
+    response = client.post("/api/assistant", json={"question": "what is gamma?", "view": view})
+    assert frames(response) == [("token", {"text": "ok"}), ("done", {})]
+    assert seen["paper_search"] is False
+    assert seen["workspace"].startswith("The note scratch.md:\n\nNotes on Q-learning.")
+    # No file, no answer; and no lecture or guide in Skylab.
+    assert client.post("/api/assistant", json={"question": "x", "view": {"kind": "skylab"}}).status_code == 400
+    lecture_asked = client.post("/api/assistant", json={"question": "x", "workflow": "lecture", "view": view})
+    assert lecture_asked.status_code == 400

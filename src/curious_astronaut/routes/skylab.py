@@ -257,7 +257,8 @@ def api_skylab_locate() -> ResponseReturnValue:
     """Find, or make, the folder an exploration or one of its papers owns.
 
     Body:
-        ``{exploration: {id, name}, paper?: {id, title}}``.
+        ``{exploration: {id, name}, paper?: {id, title, ref?}}``: ``ref``
+        is how Nova reads the paper (v9.21.0).
 
     Returns:
         JSON ``{path}`` of the folder.
@@ -273,5 +274,6 @@ def api_skylab_locate() -> ResponseReturnValue:
         exploration_name=_text(exploration, "name") or "",
         paper_id=_text(paper, "id"),
         paper_title=_text(paper, "title"),
+        paper_ref=_text(paper, "ref"),
     )
     return jsonify({"path": path})

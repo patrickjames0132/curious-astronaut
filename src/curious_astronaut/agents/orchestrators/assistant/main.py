@@ -314,6 +314,10 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
     elif kind == "papers":
         lent["seed"], lent["nodes"] = _papers(view)
         lent["across"] = True
+    elif kind == "skylab":
+        lent["workspace"] = context.skylab_context(view, provider)
+        if not lent["workspace"]:
+            raise RequestError("file is required")
     elif kind == "reader":
         highlight, images = context.highlight_context(view.get("paper"), provider, view.get("places"))
         boxed, figures = context.boxed_figures(view.get("figures"))
@@ -407,7 +411,7 @@ def run(request: dict) -> Iterator[events.Event]:
     view = request.get("view")
     kind = view_kind(view)
     if kind is None or not isinstance(view, dict):
-        raise RequestError("view.kind must be one of general, citations, knowledge, reader, papers")
+        raise RequestError("view.kind must be one of general, citations, knowledge, reader, papers, skylab")
     workflow = request.get("workflow", "answer")
     if workflow not in CAPABILITIES[kind].workflows:
         raise RequestError(f"the {kind} view has no {workflow!r} workflow")

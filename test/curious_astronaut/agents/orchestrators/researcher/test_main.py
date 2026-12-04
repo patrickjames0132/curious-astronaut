@@ -1233,6 +1233,23 @@ def test_the_paper_being_read_stands_where_the_graph_would(monkeypatch):
     assert "find_papers" not in seen["tools"]
 
 
+def test_skylab_frames_the_notebook_and_asks_for_whole_cells(monkeypatch):
+    """Skylab's assistant (v9.21.0): graph-free, the note or notebook laid out,
+    code changes asked for as whole cells (what Replace and Insert take), no
+    paper search, and no Reader framing."""
+    seen: dict = {}
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    model = scripted([final("ok", [], kind="conversational")], seen=seen)
+    with researcher.agent.override(model=model):
+        list(researcher.answer("why does cell 3 fail?", workspace="--- Cell 3 (code) ---", paper_search=False))
+    prompt = seen["turns"][0][-1].parts[-1].content
+    assert "working in Skylab" in prompt
+    assert "give each cell whole, ready to run, in its own ```python block" in prompt
+    assert "--- Cell 3 (code) ---" in prompt
+    assert "reading a research paper in the Reader" not in prompt
+    assert "find_papers" not in seen["tools"]
+
+
 def test_a_pictured_highlight_goes_with_the_question(monkeypatch):
     """v8.45.0: a passage highlighted in the Reader's PDF view is sent as a
     picture beside the prompt, so the model reads an equation off the page."""

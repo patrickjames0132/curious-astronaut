@@ -647,6 +647,38 @@ def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
     return found
 
 
+def paper_of(relative: str) -> dict[str, str] | None:
+    """The paper whose folder a file sits in, if any: for Nova's grounding.
+
+    Walks up from the file to the nearest folder marked as a paper's
+    (v9.21.0). A paper's folder may have been dragged anywhere, so it's the
+    marker that counts, not the path's shape.
+
+    Args:
+        relative: The file's workspace-relative path.
+
+    Returns:
+        ``{id, ref, title}`` (``ref`` how Nova reads it, falling back to the
+        id; ``title`` falling back to the folder's name), or None when no
+        folder above it belongs to a paper.
+    """
+    try:
+        folder = resolve(relative).parent
+    except SkylabError:
+        return None
+    base = root()
+    while folder.is_relative_to(base) and folder != base:
+        marker = _marker(folder)
+        if marker and marker.get("kind") == "paper":
+            return {
+                "id": marker["id"],
+                "ref": marker.get("ref") or marker["id"],
+                "title": marker.get("title") or folder.name,
+            }
+        folder = folder.parent
+    return None
+
+
 def _new_owned_folder(parent: Path, marker: dict[str, str], title: str, fallback: str) -> Path:
     """Make an owner's folder, named after it and numbered if the name is taken.
 
@@ -670,6 +702,7 @@ def locate(
     exploration_name: str,
     paper_id: str | None = None,
     paper_title: str | None = None,
+    paper_ref: str | None = None,
 ) -> str:
     """The folder an exploration (or one of its papers) owns, made if missing.
 
@@ -689,15 +722,22 @@ def locate(
         exploration_name: Its name now, for a new folder.
         paper_id: The paper's id, for the paper's own subfolder.
         paper_title: The paper's title, for a new subfolder.
+        paper_ref: How Nova reads the paper (its arXiv id when it has one,
+            else the provider's id; v9.21.0), kept in the marker with its
+            title so a question asked in Skylab is grounded in the paper.
 
     Returns:
         The folder's workspace-relative path.
     """
     marked = _marked_folders()
-    paper_marker = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
+    owner = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
+    # What the marker also carries for Nova (v9.21.0); not part of who owns it.
+    extra = {key: value for key, value in (("ref", paper_ref), ("title", paper_title)) if value}
     if paper_id:
         for folder, marker in marked:
-            if marker == paper_marker:
+            if all(marker.get(key) == value for key, value in owner.items()):
+                if any(marker.get(key) != value for key, value in extra.items()):
+                    _mark(folder, {**marker, **extra})
                 return relative_to_root(folder)
     exploration = next(
         (
@@ -716,6 +756,8 @@ def locate(
     for child in sorted(exploration.iterdir()):
         legacy = _marker(child) if child.is_dir() else None
         if legacy == {"kind": "paper", "id": paper_id}:
-            _mark(child, paper_marker)
+            _mark(child, {**owner, **extra})
             return relative_to_root(child)
-    return relative_to_root(_new_owned_folder(exploration, paper_marker, paper_title or "", "Untitled paper"))
+    return relative_to_root(
+        _new_owned_folder(exploration, {**owner, **extra}, paper_title or "", "Untitled paper")
+    )

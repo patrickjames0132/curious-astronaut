@@ -200,7 +200,7 @@ def test_locate_makes_an_exploration_and_paper_folder_once():
     marker = json.loads((workspace.root() / "RL the basics" / workspace.MARKER).read_text())
     assert marker == {"kind": "exploration", "id": "exp-1"}
     paper = json.loads((workspace.root() / path / workspace.MARKER).read_text())
-    assert paper == {"kind": "paper", "id": "paper-9", "exploration": "exp-1"}
+    assert paper == {"kind": "paper", "id": "paper-9", "exploration": "exp-1", "title": "Playing Atari"}
     # Asking again finds the same folders rather than making new ones.
     assert workspace.locate("exp-1", "RL: the basics", "paper-9", "Playing Atari") == path
     assert workspace.locate("exp-1", "RL: the basics") == "RL the basics"
@@ -274,7 +274,7 @@ def test_a_v9_17_paper_marker_is_recognised_in_place_and_upgraded():
     (legacy / workspace.MARKER).write_text(json.dumps({"kind": "paper", "id": "p1"}))
     assert workspace.locate("exp-1", "RL", "p1", "Atari") == "RL/Atari"
     upgraded = json.loads((legacy / workspace.MARKER).read_text())
-    assert upgraded == {"kind": "paper", "id": "p1", "exploration": "exp-1"}
+    assert upgraded == {"kind": "paper", "id": "p1", "exploration": "exp-1", "title": "Atari"}
 
 
 def test_a_folder_copied_in_finder_resolves_to_the_shallowest_copy():
@@ -310,3 +310,27 @@ def test_something_that_is_not_a_notebook_is_never_saved_over_one(content):
     workspace.create_notebook("", "n")
     with pytest.raises(workspace.SkylabError):
         workspace.write_note("n.ipynb", content, None)
+
+
+def test_paper_of_finds_the_paper_a_file_sits_under_wherever_it_was_dragged():
+    folder = workspace.locate("exp-1", "RL", "p1", "Playing Atari", paper_ref="1312.5602")
+    workspace.write_note(f"{folder}/deep/try.ipynb", '{"cells": []}', None)
+    assert workspace.paper_of(f"{folder}/deep/try.ipynb") == {
+        "id": "p1",
+        "ref": "1312.5602",
+        "title": "Playing Atari",
+    }
+    workspace.create_folder("", "Elsewhere")
+    moved = workspace.move(folder, "Elsewhere")
+    assert workspace.paper_of(f"{moved}/deep/try.ipynb")["ref"] == "1312.5602"
+    # A file in an exploration's folder, or the reader's own, has no paper.
+    workspace.write_note("RL/loose.md", "x", None)
+    assert workspace.paper_of("RL/loose.md") is None
+    assert workspace.paper_of("../outside.md") is None
+
+
+def test_locate_fills_in_a_markers_reading_ref_the_next_time_it_is_opened():
+    folder = workspace.locate("exp-1", "RL", "p1", "Atari")
+    assert workspace.paper_of(f"{folder}/n.md")["ref"] == "p1"  # the id until a ref is known
+    assert workspace.locate("exp-1", "RL", "p1", "Atari", paper_ref="1312.5602") == folder
+    assert workspace.paper_of(f"{folder}/n.md")["ref"] == "1312.5602"
