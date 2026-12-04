@@ -878,7 +878,7 @@ export const GRAPH_TOUR: TourStep[] = [
   {
     target: '[data-tour="relations"]',
     stage: 'controls',
-    // Only while the build is user-sized — Settings ▸ Graph with automatic
+    // Only while the build is user-sized — Settings ▸ Graphs ▸ Citation Graph with automatic
     // sizing switched off, which is what grows a slider under each chip. An
     // adaptive graph has none, so the step stays out of the way.
     presentIf: '.rel-cap-slider',
@@ -887,7 +887,7 @@ export const GRAPH_TOUR: TourStep[] = [
       "Because you've turned off automatic sizing, the graph ships everything it can " +
       'and each chip now heads a count slider. Drag one to keep only that many of that ' +
       'relation, most-cited first — a display trim, so widening it back costs no ' +
-      'rebuild. Turn automatic sizing back on in Settings ▸ Graph and the app ' +
+      'rebuild. Turn automatic sizing back on in Settings ▸ Graphs ▸ Citation Graph and the app ' +
       'picks these numbers per paper instead.',
   },
   {
@@ -1139,7 +1139,7 @@ export const SETTINGS_TOUR: TourStep[] = [
     target: SETTINGS_NAV,
     title: 'The sections',
     body:
-      'General, Graph, Data Providers, Agents and Library. Everything here is one ' +
+      'General, Graphs, Data Providers, Agents and Library. Everything here is one ' +
       'config file, edited in place: change something and a Save bar appears at the ' +
       'bottom; nothing touches the file until you press Save, and a saved change applies ' +
       'to the running app without a restart.',
@@ -1161,7 +1161,7 @@ export const SETTINGS_TOUR: TourStep[] = [
       'Left on, Curious Astronaut sizes each graph from the seed’s own citation pool. Turn it off to ' +
       'set the band shape yourself. These live in this browser, not the file, and apply as ' +
       'you change them — the current graph rebuilds when you close settings.',
-    stage: 'graph',
+    stage: 'graph/citation',
     presentIf: SETTINGS_NAV,
   },
   {

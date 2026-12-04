@@ -75,6 +75,21 @@
   background: var(--hover);
 }
 
+/* A sub-page with nothing on it yet (Graph ▸ Knowledge Graph): there, so the
+   section's shape is visible, but greyed and inert. Its tooltip says why. */
+.settings-nav-item:disabled,
+.settings-landing-link:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+.settings-nav-item:disabled:hover {
+  background: none;
+}
+.settings-landing-link:disabled:hover {
+  text-decoration: none;
+}
+
 .settings-nav-item.active {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--text-strong);

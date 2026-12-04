@@ -286,9 +286,9 @@ it('keeps the ↑ live over a build, and leaves the build off the cards', async 
   )
   await act(async () => {
     await store.dispatch(loadGraph({ seed: 'paper' }))
-    await store.dispatch(openTool('knowledge'))
+    await store.dispatch(openTool('graph'))
   })
-  // A build under way (a rebuild, say): its card and scrim over the tool.
+  // A build under way (a rebuild, say): its card and scrim over the graph.
   act(() => {
     store.dispatch({ type: 'workspace/loadGraph/pending', meta: { requestId: 'r', arg: {} } })
   })
@@ -301,4 +301,37 @@ it('keeps the ↑ live over a build, and leaves the build off the cards', async 
   // On the cards, the build is its card's ring, not a card over them.
   expect(screen.queryByText('Building graph…')).toBeNull()
   expect(document.querySelector('.canvas-scrim')).toBeNull()
+})
+
+it('keeps a background build off the other tools opened from the cards', async () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>,
+  )
+  await act(async () => {
+    await store.dispatch(loadGraph({ seed: 'paper' }))
+    await store.dispatch(openTool('graph'))
+  })
+  act(() => {
+    store.dispatch({ type: 'workspace/loadGraph/pending', meta: { requestId: 'r', arg: {} } })
+  })
+  expect(screen.getByText('Building graph…')).toBeTruthy()
+  // Backed out mid-build, then on to a tool that never needed the graph:
+  // the build card used to come back over it.
+  await act(async () => {
+    await store.dispatch(openTool('cards'))
+    await store.dispatch(openTool('knowledge'))
+  })
+  expect(store.getState().workspace.loading).toBe(true)
+  expect(screen.queryByText('Building graph…')).toBeNull()
+  expect(document.querySelector('.canvas-scrim')).toBeNull()
+  const back = screen.getByRole('button', { name: 'Back to this paper’s cards' })
+  expect(back.closest('.tool-nav')?.classList.contains('over-scrim')).toBe(false)
+  // Back on the graph it's waiting on, the build covers it again.
+  await act(async () => {
+    await store.dispatch(openTool('graph'))
+  })
+  expect(screen.getByText('Building graph…')).toBeTruthy()
 })

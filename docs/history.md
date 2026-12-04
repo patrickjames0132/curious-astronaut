@@ -5981,6 +5981,90 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **A background build stays off the other tools** *(v9.22.1; Patrick,
+      2026-12-04)* — start a Citation Graph build, back out with ↑ while
+      it's still building, then open the Reader or the Knowledge Graph: the
+      "Building graph…" card and its scrim came back over a view that never
+      needed the graph. The overlay was gated on `loading && tool !==
+      'cards'` (v9.11.0 kept it off the cards when the card spinner landed),
+      so every tool but the cards counted as waiting on the build. It's now
+      `buildCovering = loading && tool === 'graph'` in `App.tsx`, which also
+      drives the ↑'s `over-scrim` lift: only the Citation Graph is covered,
+      and going back to it mid-build brings the card back. A first cut also
+      covered General (no cards to carry a spinner); Patrick asked why, and
+      no build ever runs there, so it was dropped. Covered by
+      `test/App.test.tsx`; the existing overlay test now builds on the graph
+      rather than the Knowledge Graph.
+
+- [x] **Settings ▸ Graphs: Citation Graph and Knowledge Graph** *(v9.22.0;
+      Patrick, 2026-12-03)* — the Graph settings section is now **Graphs**,
+      split into two sub-pages the way Agents splits into Model Providers and
+      Agent Settings. *Citation Graph* holds all four existing rows
+      (automatic sizing and the three recent-years numbers). *Knowledge
+      Graph* has no settings yet. Patrick wanted the structure in place
+      anyway, so it's shown greyed out and inert, in the nav and on the
+      section's landing page, with a tooltip saying it has no settings yet.
+      A page entry opts into that with a `disabled` reason, which both the
+      nav button and the landing link read; giving it rows later means
+      dropping the field and tagging the rows `page: 'knowledge'`. The
+      section's blurb now describes both graphs. The settings tour's Graph
+      size stop stages `graph/citation`, and the main tour's count-slider
+      step and the user guide now say Settings ▸ Graphs ▸ Citation Graph.
+
+- [x] **Even chips, evenly spaced icons, and a ⋮ menu nothing clips**
+      *(v9.21.1; Patrick, 2026-12-03)* — three fixes. **Chip heights:** in
+      the full-screen chat's tool row, 📚 Library filters stood a few px
+      taller than Model and Paper filters, because an emoji's line metrics
+      are taller than text or a drawn SVG. The 📚 glyph now sets
+      `line-height: 1`, and the row's chips are pinned to 26px (Paper
+      filters' natural height), so no icon or font fallback can make one
+      taller again. **Docked icon spacing:** Model and 📚 inside the docked
+      ask bar looked far apart, then uneven. The eye measures ink, not boxes:
+      the network glyph fills ~12px of its 15px box, while send's solid
+      circle starts at its box edge. The circles went 34px → 30px, and 📚 was
+      pulled in so the ink gaps on both sides of 📚 match. Then Patrick asked
+      for 3px more air everywhere, so both gaps are ~17px. **Lesson
+      recorded:** the first two passes were measured on a mock-up (the
+      landing's pickers moved into the bar), where 📚 is a bare
+      `.scope-wrap`; docked, it's wrapped in `.source-presence` (its
+      slide-in slot), so a `.scope-wrap + .scope-wrap` rule matched nothing
+      on the real bar. Measuring a real docked bar found it. The rule now
+      targets `.model-picker + .source-presence`, whose slot animation
+      already runs the same margin, so the slide still lands smoothly.
+      **⋮ menu clipped:** a row's menu was absolutely placed inside its list,
+      and both the Explorations dialog and the rail's sessions band scroll
+      (`overflow: auto`), so the last row's Delete was cut off at the
+      dialog's edge. The menu is now `position: fixed`, placed from the
+      row's on-screen box, and flips above the row when there's no room
+      below. A scroll that moves its row, or a window resize, closes it; a
+      chat streaming in elsewhere doesn't. Covered by
+      `test/shell/SessionRow.test.tsx`.
+
+- [x] **Nova blasts off from the full-screen chat's top-left margin**
+      *(v9.21.0; Patrick, 2026-12-03)* — Patrick painted Nova blasting off
+      on a tractor-beam ring and asked for it at the top of the left margin,
+      opposite the waving Nova (v9.7.0). **The cut**
+      (`public/nova-blastoff.webp`): the painting faced away from the column,
+      so it was mirrored first. Then the paper was keyed out against white
+      like the wave's, with three additions. (1) The beam's rings enclose
+      pockets of paper that no border flood-fill reaches, so enclosed paper
+      outside the figure's convex hull is keyed out too (inside the hull it's
+      the body's highlights, kept). (2) The exhaust ran off the painting's
+      bottom edge and cropped flat, so its alpha is feathered to nothing over
+      the last 50 source rows. 170 rows was tried first and erased the
+      trail. (3) A pale glow keyed against white becomes a translucent deep
+      blue, which is a glow on white but a dark smudge on the dark page. So
+      the paper's alpha is lifted above its grain (7%), and the bluish pixels
+      are recoloured light cyan, which reads as light on both themes.
+      **Placement:** it shares the wave's `.nova-margin` rules and overrides
+      the anchor: 24px left of the column, 64px down (24px was too high). It
+      is drawn 112px wide, not 80px, because the beam fills the bottom of the
+      picture, so at 112px Nova himself matches the wave's size. That gives
+      it its own hide width (a 960px content box), so on a narrowing window
+      it goes a little before the wave. Patrick offered to AI-paint a longer
+      exhaust if the faint trail ever bothers him; the cut would take it
+      as is. The source JPG stays out of the repo like the others.
+
 - [x] **The 📚 Library filters chip animates in with the first source and out
       with the last** *(v9.13.0; Patrick, 2026-11-29)* — the chip used to pop
       into Nova's tool row (or the docked bar) on the first upload and vanish
@@ -7992,6 +8076,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
         Library, Settings, light/dark and Help.
 
 ### Infrastructure, quality & tooling
+
+- [x] **Dead `restoreSession` thunk removed** *(v9.22.2; Patrick,
+      2026-12-04)* — the pre-v7.22.0 way to reopen a save (fetch it, rebuild
+      or reuse its graph, migrate old shapes, mint a conversation key) had
+      had no caller since v7.22.0 moved reopening to `shell/useExplorations`
+      and `store/threadPersistence`, yet kept its reducer cases in three
+      slices and its own tests. Noticed while fixing v9.22.1, since it still
+      set `workspace.loading`. Gone: the thunk, its `workspace`/`highlight`/
+      `transcript` cases, and the four tests of its rebuild logic. Kept: the
+      six legacy-save tests (old `refs` maps, v6/v7 lecture folding), which
+      check helpers the live path still uses; they now drive
+      `migrateExploration` and live in `test/store/threads.test.ts`.
 
 - [x] **Flaky Reader tests fixed at the cause** *(v9.16.1)* — two tests in
       `frontend/test/reader/Reader.test.tsx` failed now and then on CI's

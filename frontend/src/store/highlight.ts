@@ -27,7 +27,7 @@ import type { PayloadAction } from '@reduxjs/toolkit'
 import type { PdfPlace } from '../api'
 import { explorationOpened, threadActivated } from './explorations'
 import { chatCleared } from './transcript'
-import { loadGraph, restoreSession, workspaceCleared } from './workspace'
+import { loadGraph, workspaceCleared } from './workspace'
 
 /** The passages lit in a thread's Reader (v8.45.0). */
 export interface LitPassages {
@@ -99,7 +99,6 @@ const highlightSlice = createSlice({
       .addCase(explorationOpened, () => initialState)
       .addCase(threadActivated, () => initialState)
       .addCase(loadGraph.fulfilled, () => initialState)
-      .addCase(restoreSession.fulfilled, () => initialState)
       .addCase(workspaceCleared, () => initialState)
       // Clearing the chat clears what its answers lit (Patrick). Since
       // v9.0.0 the Reader's answers live in the dock's chat, the one a clear

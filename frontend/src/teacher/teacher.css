@@ -211,6 +211,32 @@
   user-select: none;
   animation: fade 0.55s var(--ease-fade) both;
 }
+/* Nova blasting off from the top of the left margin, the mirror of the wave
+   (Patrick). `public/nova-blastoff.webp` is cut the same way as the wave:
+   Patrick's painting on white paper, flipped so he points into the column,
+   with the paper keyed out to transparent and its fringe un-premultiplied,
+   and the exhaust feathered out before the painting's bottom edge (it ran
+   off the paper, which cropped it flat) and lifted and tinted light so it
+   glows on a dark page too. It shares the wave's gap and
+   hide-when-narrow rule, measured the same way from the other side: `right`
+   is from the padding edge, so the column's left edge is
+   100cqw + 48px - gutter from it. He is drawn wider than the wave, 112px,
+   because the beam takes up the bottom of his picture: at 112px he looks
+   the same size as the wave (Patrick). */
+.teacher.landing > .nova-margin.nova-blastoff {
+  --nova: 112px;
+  left: auto;
+  right: calc(100cqw + 48px - var(--gutter) + var(--nova-gap));
+  bottom: auto;
+  top: 64px;
+}
+/* His own hide width, from his own size: 24 + 112 + 8 = 144px of gutter,
+   so a 960px content box. Moves with --nova above. */
+@container (width < 960px) {
+  .teacher.landing > .nova-margin.nova-blastoff {
+    display: none;
+  }
+}
 /* Too narrow to hold him whole: gone, not squeezed. He needs a gutter of
    gap + Nova + air = 24 + 80 + 8 = 112px, and the gutter is
    (width - 720px) / 2 + 24px, so the landing's content box must be at
@@ -414,6 +440,19 @@
 }
 .ask-tools .scope-btn-icon {
   font-size: 13px;
+  /* 📚 is an emoji, and emoji fonts carry taller line metrics than the text
+     and drawn SVG icons of the chips beside it, so at the inherited line
+     height it stood the Library chip a few px taller than Model and Paper
+     filters (Patrick). The glyph doesn't need the line box: keep it tight. */
+  line-height: 1;
+}
+/* And pin the row's chips to one height outright (4px padding + an 18px line
+   + 2px border, `.bar-toggle`'s natural size), so no icon, emoji or font
+   fallback can make one chip taller than the others again. */
+.ask-tools .scope-btn,
+.ask-tools .bar-toggle {
+  box-sizing: border-box;
+  height: 26px;
 }
 /* The row sits at the bottom of the page, so the popover has to open upward —
    downward would run it straight off the viewport. It also reads as a menu
@@ -1691,6 +1730,32 @@
 }
 .teacher-ask .scope-btn {
   position: relative;
+}
+/* Model, 📚 and send are spaced by their ink, not their boxes (Patrick).
+   Two 34px circles plus the bar's 6px gap first put the glyphs 40px apart,
+   which read as two strangers. Then 30px circles touching still looked
+   uneven, because the eye measures what's drawn: the network glyph fills
+   only ~12px of its 15px box, while send's solid circle starts at its box
+   edge, so it was ~18px of air from Model to 📚 and ~15px from 📚 to send.
+   Measured in the browser on a real docked bar: pulling 📚 in by the bar's
+   6px gap plus 3px (send moves with it) made both ~14px; the rule below
+   then added 3px to each, so the circles touch rather than overlap. 📚 is the `.source-presence` slot (its arrive/leave animation runs
+   this same margin to -6px at 0fr, so it slides to and from this value),
+   not a bare `.scope-wrap`: a `.scope-wrap + .scope-wrap` rule matched
+   nothing docked. Without a library there's no slot, and send keeps its
+   gap. */
+.teacher-ask .scope-wrap .scope-btn {
+  width: 30px;
+  height: 30px;
+}
+.teacher-ask .model-picker + .source-presence {
+  margin-inline-start: -6px;
+}
+/* Then 3px more air between everything (Patrick, once it read even): the
+   margin above went from -9px to -6px, and send steps 3px further out, so
+   both gaps are ~17px. `~` so it holds with or without 📚 in between. */
+.teacher-ask .model-picker ~ button {
+  margin-inline-start: 3px;
 }
 .teacher-ask .scope-btn-label {
   display: none;

@@ -93,9 +93,20 @@ const SECTIONS = [
         <circle cx="19" cy="19" r="2.5" fill="var(--panel)" />
       </svg>
     ),
-    label: 'Graph',
+    label: 'Graphs',
     blurb:
-      "How big a graph comes back and how far back its recent-citer queries reach. Left automatic, Curious Astronaut sizes each graph from the seed's own citation pool; turn that off to size it yourself.",
+      "The app's two graphs. The Citation Graph is the map of papers a search builds: how big it comes back and how far back its recent-citer queries reach — left automatic, Curious Astronaut sizes each one from the seed's own citation pool; turn that off to size it yourself. The Knowledge Graph, the concepts Nova teaches a paper through, has no settings yet.",
+    // Split like Agents (Patrick, 2026-12-03): one page per graph. The
+    // Knowledge Graph has nothing to set yet, so its page is there but
+    // greyed out — the structure is in place for when it does.
+    pages: [
+      { id: 'citation', label: 'Citation Graph' },
+      {
+        id: 'knowledge',
+        label: 'Knowledge Graph',
+        disabled: 'The Knowledge Graph has no settings yet.',
+      },
+    ],
   },
   {
     id: 'providers',
@@ -840,7 +851,7 @@ const VENDOR_LABELS: Record<string, string> = {
 }
 
 /**
- * The adaptive switch — the Graph section's headline control.
+ * The adaptive switch — the Graphs section's headline control.
  *
  * Unlike every other row here it edits **no config draft**: the build shape
  * belongs to the browser, not the file (see `graph/buildShape.ts`), so it reads
@@ -1088,6 +1099,7 @@ const ROW_DEFS: RowDef[] = [
   {
     key: 'adaptive',
     section: 'graph',
+    page: 'citation',
     tour: 'settings-adaptive',
     group: 'Sizing',
     label: 'Size graphs automatically',
@@ -1097,6 +1109,7 @@ const ROW_DEFS: RowDef[] = [
   {
     key: 'cluster-start',
     section: 'graph',
+    page: 'citation',
     group: 'Recent years',
     label: 'Cluster start year',
     hint: 'Earliest year to run a per-year citer query for. These queries are what puts a paper too new to have out-cited anything on the graph at all. Blank falls back to the count below. Only used while automatic sizing is off.',
@@ -1107,6 +1120,7 @@ const ROW_DEFS: RowDef[] = [
   {
     key: 'number-of-bands',
     section: 'graph',
+    page: 'citation',
     group: 'Recent years',
     label: 'Number of years',
     hint: 'How many one-year queries to run below the most-cited cutoff, when no cluster start year is set.',
@@ -1115,6 +1129,7 @@ const ROW_DEFS: RowDef[] = [
   {
     key: 'nodes-per-band',
     section: 'graph',
+    page: 'citation',
     group: 'Recent years',
     label: 'Papers per year',
     hint: 'Top-N most-cited papers each one-year query keeps. Capped at 200 — a single provider query can return no more.',
@@ -1997,6 +2012,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         key={sub.id}
                         className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
                         onClick={() => setPage(sub.id)}
+                        // A page with nothing on it yet (the Knowledge Graph)
+                        // is shown greyed out, with the reason as its tooltip.
+                        disabled={'disabled' in sub}
+                        title={'disabled' in sub ? sub.disabled : undefined}
                       >
                         {sub.label}
                       </button>
@@ -2146,6 +2165,8 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       type="button"
                       className="settings-landing-link"
                       onClick={() => setPage(sub.id)}
+                      disabled={'disabled' in sub}
+                      title={'disabled' in sub ? sub.disabled : undefined}
                     >
                       {sub.label}
                     </button>

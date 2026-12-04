@@ -114,6 +114,12 @@ export default function App() {
   const tool = threadTool(activeThread)
   const paperThread = tool !== null
   const showGraph = !!graph && tool === 'graph'
+  // A build's card and scrim cover only the view that's waiting on it, the
+  // Citation Graph. The other tools never needed the build, so a reader who
+  // backed out of one mid-build and opened the Reader or Knowledge Graph used
+  // to find the "Building graph…" card back over a view it had nothing to do
+  // with; the build stays on the Citation Graph card's ring instead.
+  const buildCovering = loading && tool === 'graph'
 
   // Moving between a paper's cards and one of its tools reads as a scroll:
   // the cards come down from above, a tool comes up from below. Only within
@@ -561,7 +567,7 @@ export default function App() {
         // Over the build's scrim while one runs: going back up mid-build is
         // the point now that the card shows it working (it sat under the
         // scrim until then, and looked disabled).
-        <div className={`tool-nav${loading ? ' over-scrim' : ''}`}>
+        <div className={`tool-nav${buildCovering ? ' over-scrim' : ''}`}>
           {/* Where a tool was opened from another for one thing (a concept's
               lesson from the Reader, a citing paper from Criticisms), the
               way back takes the ↑'s place (v8.44.0, Patrick: the two side by
@@ -592,10 +598,9 @@ export default function App() {
         </div>
       )}
       {/* A build left running in the background (the reader went back up to
-          the cards) shows as its card's spinner, not over the cards. */}
-      {((loading && tool !== 'cards') || openRequestId || error) && (
-        <div className="canvas-scrim" />
-      )}
+          the cards) shows as its card's spinner, not over the cards, nor
+          over another tool opened from them (see `buildCovering`). */}
+      {(buildCovering || openRequestId || error) && <div className="canvas-scrim" />}
       {openRequestId && !loading && (
         <div className="overlay overlay-card">
           <div className="overlay-loading">
@@ -603,7 +608,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {loading && tool !== 'cards' && (
+      {buildCovering && (
         <div className="overlay overlay-card">
           <div className="overlay-loading">
             <span className="spin" /> {buildProgress?.label ?? 'Building graph…'}

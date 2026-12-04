@@ -21,7 +21,6 @@ import type { PayloadAction } from '@reduxjs/toolkit'
 import {
   fetchGraphStream,
   fetchPaperDetail,
-  getSession,
   saveSession,
   type Beat,
   type ChatMsg,
@@ -876,96 +875,6 @@ export function restoredLectureTurn(
 }
 
 /**
- * Reopen a saved exploration.
- *
- * Three shapes arrive here and each restores differently:
- *
- * - **Graphless** (no `graph_ref`, no `nodes`) — a conversation held before
- *   any graph existed. Restores to the landing chat with its transcript;
- *   `graph: null` is a valid resting state the store already expresses.
- * - **Reference** (the current shape) — the graph is rebuilt from
- *   `graph_ref.seed_ref`. Instant while the server's 1-day snapshot cache is
- *   warm; a real provider fetch when it is not, which is the cost Patrick
- *   accepted for keeping the conversation, not the graph, as the stored
- *   thing. A rebuild that **fails** (provider down, seed no longer
- *   resolvable) is not fatal: the conversation still restores, graphless,
- *   rather than losing the whole exploration to an unreachable API.
- * - **Legacy** (`nodes` inline, pre-2026-08-29) — used directly, no rebuild,
- *   so an old save keeps the exact papers it was stored with.
- *
- * The discovered papers are merged back over the rebuilt graph by the
- * reducer, since no rebuild can reproduce them.
- */
-export const restoreSession = createAsyncThunk('workspace/restoreSession', async (id: string) => {
-  // Minted here so the transcript slice and the shell agree on which
-  // conversation this restore produced, without either having to guess.
-  const conversationKey = nanoid()
-  const saved = await getSession(id)
-  const data = saved.data
-  let graph: GraphResponse | null = null
-  let seedRef: string | null = null
-
-  if (data.nodes?.length && data.seed) {
-    // Legacy: the whole graph is right here. The folds rewrite relation tags
-    // this build no longer has — a pre-v7.17.0 save carries `latest` nodes,
-    // which belong to no filter chip and would come back invisible.
-    const restoredNodes = foldRetiredNodeRels(data.nodes)
-    graph = {
-      seed: {
-        id: data.seed.id,
-        arxiv_id: data.seed.arxiv_id ?? null,
-        title: data.seed.title,
-      },
-      nodes: restoredNodes,
-      edges: foldRetiredEdgeTypes(data.edges ?? []),
-      counts: countRels(restoredNodes),
-    }
-    seedRef = data.seed.arxiv_id || data.seed.id
-  } else if (data.graph_ref) {
-    seedRef = data.graph_ref.seed_ref
-    try {
-      // The stream API directly, NOT `loadGraph` — dispatching that thunk
-      // would fire its own fulfilled reducer, which resets the discovery
-      // arrays and the epoch, racing the restore's own reducer below.
-      graph = await fetchGraphStream(data.graph_ref.seed_ref, data.provider ?? 's2')
-    } catch {
-      // The conversation is the durable half and it survives this.
-      graph = null
-    }
-  }
-
-  const lectureTurn = restoredLectureTurn(data, withBeatGraphRefs)
-
-  return {
-    conversationKey,
-    // The name it is already stored under. Without this the shell has no way
-    // to tell the autosave that this conversation is an EXISTING exploration,
-    // and its first save would re-title it — discarding a name the reader may
-    // have set by hand.
-    name: saved.name,
-    graph,
-    seedRef,
-    // Folded like the graph's own: a discovery merged onto the old `latest`
-    // relation would otherwise belong to no chip either.
-    discoveredNodes: foldRetiredNodeRels(data.discovered_nodes ?? []),
-    discoveredEdges: foldRetiredEdgeTypes(data.discovered_edges ?? []),
-    layout: data.layout ?? DEFAULT_LAYOUT,
-    // Pre-v5.0.0 saves have no provider; the app was S2-backed then, so default there.
-    provider: data.provider ?? ('s2' as const),
-    // (Old saves may carry a hist_trace field from the retired lecture
-    // backfill — ignored; lectures no longer expand the graph.)
-    transcript: {
-      // A pre-v7.21.0 save's lecture is appended as the last turn (see
-      // `restoredLectureTurn`). Last rather than first because the save does
-      // not record *when* it was played, and the slot's `lectureShown` was
-      // true — it was the thing the reader had on screen, so the end of the
-      // transcript is the least wrong place for it.
-      chat: [...(data.chat ?? []).map(withGraphRefs), ...(lectureTurn ? [lectureTurn] : [])],
-    },
-  }
-})
-
-/**
  * Save the current exploration. The store IS the source of truth.
  *
  * **A graphless exploration is a normal save.** This used to throw
@@ -975,7 +884,8 @@ export const restoreSession = createAsyncThunk('workspace/restoreSession', async
  * end, so it is gone.
  *
  * What goes on the wire is the *conversation* plus a `graph_ref`, not the
- * graph: reopening rebuilds it (see `restoreSession`). The discovery arrays
+ * graph: reopening rebuilds it (see `activateThread` and
+ * `shell/useExplorations`). The discovery arrays
  * are the deliberate exception — no rebuild can reproduce a paper the agent
  * found mid-chat, so those travel with the conversation that produced them.
  */
@@ -1387,32 +1297,6 @@ const workspaceSlice = createSlice({
         state.loading = false
         state.buildProgress = null
         state.error = action.error.message ?? 'Failed to load graph'
-      })
-      .addCase(restoreSession.pending, (state) => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(restoreSession.fulfilled, (state, action) => {
-        state.graph = action.payload.graph
-        // The saved reference, so a later Refresh busts the same cache key the
-        // rebuild just used. Null on a graphless exploration.
-        state.seedRef = action.payload.seedRef
-        // Merged back over the rebuilt graph: the agent's finds are stored
-        // precisely because no rebuild reproduces them. Dropped when the
-        // rebuild failed — they hang off a graph that isn't there.
-        state.discoveredNodes = action.payload.graph ? action.payload.discoveredNodes : []
-        state.discoveredEdges = action.payload.graph ? action.payload.discoveredEdges : []
-        state.visibleNodeIds = []
-        state.selectedNodeIds = []
-        state.layout = action.payload.layout
-        state.provider = action.payload.provider
-        state.graphProvider = action.payload.provider
-        state.epoch += 1
-        state.loading = false
-      })
-      .addCase(restoreSession.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.error.message ?? 'Failed to restore session'
       })
   },
 })

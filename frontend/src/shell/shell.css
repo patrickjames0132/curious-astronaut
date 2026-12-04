@@ -316,6 +316,15 @@
   border-radius: 10px;
   box-shadow: 0 10px 30px var(--shadow);
 }
+/* A row's ⋮ menu (SessionRow) floats free of the list it belongs to: fixed,
+   placed from the row's on-screen box, so a scrolling list — the Explorations
+   dialog, the rail's sessions band — can't clip it at its edge. Its `top`,
+   `bottom`, `right` and transform origin come from SessionRow. */
+.rail-menu-floating {
+  position: fixed;
+  top: auto;
+  right: auto;
+}
 .rail-menu button {
   display: flex;
   align-items: center;

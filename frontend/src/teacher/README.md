@@ -374,6 +374,28 @@ laptop window with the rail open. Patrick chose hiding over a squeezed Nova,
 knowing that trade. The source JPG stays out of the repo like
 the others.
 
+**Nova blasting off, top-left (Patrick).** Opposite the wave, a second
+painting (`public/nova-blastoff.webp`) sits at the top of the left margin,
+64px down and the same 24px gap from the column's left edge. It shares the
+wave's `.nova-margin` rules (decorative, fixed size, shown only once there's
+a conversation, hidden rather than squeezed) and overrides the anchor
+(`right`/`top` for `left`/`bottom`) and the size: 112px wide, because the
+beam fills the bottom of the picture, so at 112px Nova himself reads the same
+size as the 80px wave. The larger size gives it its own hide width, a 960px
+content box (24 + 112 + 8 = 144px of gutter), so on a narrowing window it
+goes a little before the wave does. The painting faced away from the column,
+so it was mirrored before cutting. The cut differs from the wave's in two
+ways. The beam's rings enclose pockets of paper, so besides the paper
+reachable from the border, enclosed paper outside the figure's convex hull is
+keyed out too; enclosed white inside the hull is the body's highlights and
+stays. And the exhaust needed three things. It ran off the painting's bottom edge,
+which cropped it flat, so its alpha is feathered to nothing over the last 50
+source rows (170 erased the trail). Keying a pale glow against white leaves
+it nearly clear, so after dropping the paper's grain (7%) the paper's alpha
+is lifted. And a keyed pale blue turns into a translucent deep blue, which is
+a glow on white but a dark smudge on a dark page, so the bluish paper pixels
+are recoloured a light cyan, which reads as light on both themes.
+
 ## Verification
 
 `test/teacher/useConversation.test.tsx` runs the real hook through a lecture and
