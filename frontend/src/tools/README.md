@@ -115,9 +115,13 @@ What counts as "working", per tool:
   the build's scrim at 15 and its card at 20). Until then the scrim covered
   it, so it looked disabled, and there was no way out of a build but to wait. The workspace is always
   the active thread's, and the cards only show for the active thread. The
-  full "Building graph…" card and its scrim stay off the cards (`App.tsx`):
-  `openTool` switches to the graph before it builds, so they're only skipped
-  for a build the reader has walked away from.
+  full "Building graph…" card and its scrim cover only the Citation Graph,
+  never the cards or another tool
+  (`buildCovering` in `App.tsx`): `openTool` switches to the graph before it
+  builds, so they're only skipped for a build the reader has walked away
+  from. Until v9.22.1 they covered every tool but the cards, so backing out
+  of a build and opening the Reader or Knowledge Graph brought the card back
+  over a view that never needed the graph.
 - **Knowledge Graph**: any lesson, refit or breakdown for this thread, held in
   `busy.ts` under `knowledge:<thread id>:` (see `knowledge/README.md`).
 - **Criticisms**: its gather for this paper, under `reviews:<paper id>:`, the

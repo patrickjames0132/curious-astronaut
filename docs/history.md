@@ -5981,6 +5981,21 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **A background build stays off the other tools** *(v9.22.1; Patrick,
+      2026-12-04)* — start a Citation Graph build, back out with ↑ while
+      it's still building, then open the Reader or the Knowledge Graph: the
+      "Building graph…" card and its scrim came back over a view that never
+      needed the graph. The overlay was gated on `loading && tool !==
+      'cards'` (v9.11.0 kept it off the cards when the card spinner landed),
+      so every tool but the cards counted as waiting on the build. It's now
+      `buildCovering = loading && tool === 'graph'` in `App.tsx`, which also
+      drives the ↑'s `over-scrim` lift: only the Citation Graph is covered,
+      and going back to it mid-build brings the card back. A first cut also
+      covered General (no cards to carry a spinner); Patrick asked why, and
+      no build ever runs there, so it was dropped. Covered by
+      `test/App.test.tsx`; the existing overlay test now builds on the graph
+      rather than the Knowledge Graph.
+
 - [x] **Settings ▸ Graphs: Citation Graph and Knowledge Graph** *(v9.22.0;
       Patrick, 2026-12-03)* — the Graph settings section is now **Graphs**,
       split into two sub-pages the way Agents splits into Model Providers and
