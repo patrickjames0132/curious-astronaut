@@ -2,7 +2,8 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The button over a scrolling tool's page — the ↑ at the top, Back to top scrolled
- *   down; and over a Reader a Skylab link opened, Back to Skylab in the ↑'s place, one pill only.
+ *   down; over a Reader a Skylab link opened, Back to Skylab in the ↑'s place, where the link
+ *   landed it until the reader scrolls away, then Back to top.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -11,7 +12,7 @@ import { Provider } from 'react-redux'
 import { afterEach, expect, it } from 'vitest'
 import explorations, { type ThreadRecord } from '../../src/store/explorations'
 import ScrollNav from '../../src/tools/ScrollNav'
-import { setSkylabTrip } from '../../src/skylab/readerTrip'
+import { setSkylabTrip, tripScrolledAway } from '../../src/skylab/readerTrip'
 
 afterEach(() => {
   cleanup()
@@ -51,9 +52,19 @@ it('shows the ↑ at the top and Back to top scrolled down', () => {
   expect(buttons(false)).toEqual(['Back to top'])
 })
 
-it('shows Back to Skylab in the ↑’s place over a Reader a Skylab link opened', () => {
+it('shows Back to Skylab where a Skylab link landed the Reader, until scrolled away', () => {
   act(() => setSkylabTrip({ path: 'RL/dqn.ipynb', exploration: 'x', threadId: 't1' }))
-  expect(buttons(true)).toEqual(['Back to Skylab'])
+  // Landed mid-paper: still the way back.
+  expect(buttons(false)).toEqual(['Back to Skylab'])
   cleanup()
+  // Scrolled away by the reader: Back to top; at the top again, the way back.
+  act(() => tripScrolledAway('t1'))
   expect(buttons(false)).toEqual(['Back to top'])
+  cleanup()
+  expect(buttons(true)).toEqual(['Back to Skylab'])
+  // Another Reader's scrolling leaves this trip alone.
+  act(() => setSkylabTrip({ path: 'RL/dqn.ipynb', exploration: 'x', threadId: 't1' }))
+  act(() => tripScrolledAway('t2'))
+  cleanup()
+  expect(buttons(false)).toEqual(['Back to Skylab'])
 })

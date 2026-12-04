@@ -35,7 +35,14 @@ import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
 import { useAppDispatch, useAppSelector } from './store'
-import { errorSet, loadGraph, openTool, providerSet, switchProvider } from './store/workspace'
+import {
+  activateThread,
+  errorSet,
+  loadGraph,
+  openTool,
+  providerSet,
+  switchProvider,
+} from './store/workspace'
 import { threadTool } from './store/explorations'
 import SideBar from './shell/SideBar'
 import { useExplorations } from './shell/useExplorations'
@@ -62,9 +69,10 @@ import {
   SKYLAB_CLOSE_EVENT,
   SKYLAB_FOLLOW_EVENT,
   SKYLAB_OPEN_EVENT,
+  SKYLAB_RETURN_EVENT,
   type SkylabFollow,
 } from './skylab/openRequest'
-import { lendExplorationOpener } from './skylab/readerTrip'
+import { lendExplorationOpener, type SkylabTrip } from './skylab/readerTrip'
 import Tour from './tour/Tour'
 import {
   CARDS_TOUR,
@@ -437,6 +445,9 @@ export default function App() {
   const [skylabBase, setSkylabBase] = useState(skylabLeftFor)
   // Except when Nova's panel followed a file's earlier chats into another
   // exploration (v9.21.0): Skylab stays, at that file.
+  // Set while Back to Skylab puts things back (below): its own thread and
+  // tool changes mustn't close the Skylab it's reopening.
+  const returning = useRef(false)
   // The change that arrives in the followed exploration is consumed; any
   // other (a failed follow, the next switch) closes Skylab as usual.
   const [following, setFollowing] = useState<SkylabFollow | null>(null)
@@ -444,7 +455,7 @@ export default function App() {
     setSkylabBase(skylabLeftFor)
     const arrived = following !== null && following.exploration === openSessionId
     if (following) setFollowing(null)
-    if (skylab && !arrived) setSkylab(null)
+    if (skylab && !arrived && !returning.current) setSkylab(null)
   }
 
   // A place link in a file of another exploration's folder opens that
@@ -458,6 +469,36 @@ export default function App() {
     })
     return () => lendExplorationOpener(null)
   }, [sessions, openExploration])
+
+  // Back to Skylab from a Reader a place link opened (v9.21.0): the
+  // exploration, then the thread and tool that were under Skylab when the
+  // link was clicked (a card home, say), then Skylab at the file, so closing
+  // it lands back there, not on the Reader (Patrick).
+  const activeId = useAppSelector((state) => state.explorations.activeId)
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  useEffect(() => {
+    const onReturn = (event: Event) => {
+      const trip = (event as CustomEvent<SkylabTrip>).detail
+      returning.current = true
+      void (async () => {
+        try {
+          if (trip.exploration && trip.exploration !== activeIdRef.current)
+            await openExploration(trip.exploration)
+          if (trip.returnThreadId) await dispatch(activateThread(trip.returnThreadId))
+          if (trip.returnTool) await dispatch(openTool(trip.returnTool))
+          setSkylab((prev) => ({ at: trip.path, seq: (prev?.seq ?? 0) + 1 }))
+          // Past the renders those changes cause.
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+        } finally {
+          returning.current = false
+        }
+      })()
+    }
+    window.addEventListener(SKYLAB_RETURN_EVENT, onReturn)
+    return () => window.removeEventListener(SKYLAB_RETURN_EVENT, onReturn)
+  }, [openExploration, dispatch])
 
   // Following a file's earlier chats: open their exploration, Skylab kept
   // at the file.

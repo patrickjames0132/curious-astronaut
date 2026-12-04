@@ -32,6 +32,7 @@ function nextFrame(): Promise<void> {
 }
 import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, type AppDispatch, type RootState } from '../store'
+import { threadTool } from '../store/explorations'
 import { activateThread, openPaper, openTool } from '../store/workspace'
 
 /** Each file's paper, looked up once: a folder's paper doesn't change. */
@@ -89,7 +90,10 @@ export function openPaperRef(path: string, target: string, link?: { href: string
         return
       }
       setOpening(paper.title)
-      const from = getState().explorations.activeId
+      const before = getState()
+      const from = before.explorations.activeId
+      const under = before.explorations.byId[from]
+      const underThread = under?.threads.find((each) => each.id === under.activeThreadId)
       // A file in another exploration's folder: that exploration's thread
       // for the paper, not a new one here (Patrick). One deleted since:
       // here after all.
@@ -106,7 +110,14 @@ export function openPaperRef(path: string, target: string, link?: { href: string
       const after = getState()
       const opened = after.explorations.byId[after.explorations.activeId]
       const thread = opened?.threads.find((each) => each.id === opened.activeThreadId)
-      if (thread) setSkylabTrip({ path, exploration: from, threadId: thread.id })
+      if (thread)
+        setSkylabTrip({
+          path,
+          exploration: from,
+          threadId: thread.id,
+          returnThreadId: underThread?.id,
+          returnTool: threadTool(underThread),
+        })
       await dispatch(openTool('reader'))
       // Closed here, not only by the shell's thread-or-tool rule: after Back
       // to Skylab, the Reader is already the thread's tool, behind Skylab,

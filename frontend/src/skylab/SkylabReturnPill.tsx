@@ -3,9 +3,10 @@
  *
  * Description:
  * **Back to Skylab** (v9.21.0, Patrick): over the Reader a place link in
- * Skylab opened (`readerTrip`), back to the file the link was in, and to
- * the exploration it was clicked in when the link went to another one's
- * paper. Drawn by `tools/ScrollNav` in the ↑'s place at the top of the
+ * Skylab opened (`readerTrip`), back to the file the link was in, with
+ * the exploration, thread and tool that were under Skylab when it was
+ * clicked put back first (the shell's `requestSkylabReturn`), so closing
+ * Skylab then lands where the reader was before, not on this Reader. Drawn by `tools/ScrollNav` in the ↑'s place at the top of the
  * page; scrolled down, Back to top shows instead (Patrick: one pill, not
  * two).
  *
@@ -13,8 +14,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useAppSelector } from '../store'
-import { requestSkylabFollow, requestSkylabOpen } from './openRequest'
+import { requestSkylabReturn } from './openRequest'
 import { setSkylabTrip, useSkylabTrip } from './readerTrip'
 
 /**
@@ -26,7 +26,6 @@ import { setSkylabTrip, useSkylabTrip } from './readerTrip'
  */
 export default function SkylabReturnPill({ threadId }: { threadId: string }) {
   const trip = useSkylabTrip()
-  const here = useAppSelector((state) => state.explorations.activeId)
   if (!trip || trip.threadId !== threadId) return null
   const name =
     trip.path
@@ -39,9 +38,7 @@ export default function SkylabReturnPill({ threadId }: { threadId: string }) {
       className="tool-return skylab-return"
       onClick={() => {
         setSkylabTrip(null)
-        if (trip.exploration && trip.exploration !== here)
-          requestSkylabFollow(trip.exploration, trip.path)
-        else requestSkylabOpen(trip.path)
+        requestSkylabReturn(trip)
       }}
       title={`Back to ${name} in Skylab`}
       aria-label="Back to Skylab"

@@ -80,9 +80,10 @@ export default function ScrollNav({
   return (
     <div className="tool-nav">
       {/* Over a Reader a Skylab place link opened (v9.21.0), the way back
-          takes the ↑'s place at the top, as a tool's own way back does
-          (Patrick: the two side by side read as a pair). */}
-      {atTop && fromSkylab ? (
+          takes the ↑'s place, as a tool's own way back does (Patrick: the
+          two side by side read as a pair): where the link landed it, until
+          the reader scrolls away, and at the top. */}
+      {fromSkylab && (atTop || !trip?.scrolledAway) ? (
         <SkylabReturnPill threadId={thread.id} />
       ) : atTop && thread.returnTo?.from === tool ? (
         <ReturnPill to={thread.returnTo.tool} />

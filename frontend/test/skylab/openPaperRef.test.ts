@@ -115,6 +115,7 @@ it('says it’s opening meanwhile, and leaves the way back to Skylab', async () 
   const trip = renderHook(() => useSkylabTrip())
   const store = makeStore()
   const from = store.getState().explorations.activeId
+  const underId = active(store).thread.id
   const done = store.dispatch(openPaperRef('RL/Trip/dqn.ipynb', 'section:2'))
   await vi.waitFor(() => expect(opening.result.current).toBe('DQN'))
   release()
@@ -126,6 +127,9 @@ it('says it’s opening meanwhile, and leaves the way back to Skylab', async () 
     path: 'RL/Trip/dqn.ipynb',
     exploration: from,
     threadId: active(store).thread.id,
+    // What was under Skylab: the exploration's chat, which has no tool.
+    returnThreadId: underId,
+    returnTool: null,
   })
 })
 

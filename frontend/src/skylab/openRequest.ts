@@ -16,6 +16,8 @@
 /** The event the shell listens for; its `detail` is the file's path. */
 export const SKYLAB_OPEN_EVENT = 'curious-astronaut:skylab-open'
 
+import type { SkylabTrip } from './readerTrip'
+
 /**
  * Ask the shell to open Skylab at a note or notebook.
  *
@@ -59,4 +61,19 @@ export const SKYLAB_CLOSE_EVENT = 'curious-astronaut:skylab-close'
  */
 export function requestSkylabClose(): void {
   window.dispatchEvent(new Event(SKYLAB_CLOSE_EVENT))
+}
+
+/** The event the shell listens for to go back to Skylab from a Reader a
+ *  place link opened; its `detail` is the trip (v9.21.0). */
+export const SKYLAB_RETURN_EVENT = 'curious-astronaut:skylab-return'
+
+/**
+ * Ask the shell to go back to Skylab: to the exploration and the thread and
+ * tool that were under it when the link was clicked, then Skylab at the
+ * file. The shell's, since each step would otherwise close Skylab.
+ *
+ * @param trip Where to go back to.
+ */
+export function requestSkylabReturn(trip: SkylabTrip): void {
+  window.dispatchEvent(new CustomEvent<SkylabTrip>(SKYLAB_RETURN_EVENT, { detail: trip }))
 }

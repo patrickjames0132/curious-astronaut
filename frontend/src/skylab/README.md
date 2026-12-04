@@ -72,6 +72,7 @@ home at review, each in its own accent (`tools/README.md`).
 ## Nova beside Skylab (v9.21.0, stage 4)
 
 Settled with Patrick on 2026-12-03, all three of his picks:
+
 - **The exploration's chats.** Nova talks in the same chats as everywhere
   else, its questions tagged **`<file> › Skylab`**; a click on the tag
   reopens Skylab at the file.
@@ -79,6 +80,7 @@ Settled with Patrick on 2026-12-03, all three of his picks:
 - **Notes too.** Nova works beside a note as well as a notebook.
 
 And more from his browser tests of it:
+
 - **Proposals, as Windsurf does them.** Every change Nova writes waits in
   the file, inline, red and green, with **Accept** and **Reject** there and
   under its block in the answer. This replaced a first take with a preview
@@ -93,12 +95,13 @@ And more from his browser tests of it:
   note** or **Replace note** (`markdown append`, `markdown note`).
 - **The paper first.** Nova was reading the paper (its answers cited the
   sections) but showed only its web and library searches, and ran them every
-  time. The answer now opens with a **📖 Read *paper*** step, the framing
+  time. The answer now opens with a **📖 Read _paper_** step, the framing
   tells it the paper is its source and searching is the exception, and the
   paper card sends the arXiv id (`documentRef`) so it reads the structured
   text with its equations, not the PDF.
 
 How it fits together:
+
 - **Nova docks beside Skylab.** The shell puts Skylab inside the body, in
   front of the paper's surface, which stays mounted behind it, hidden, so
   Nova stays where it is and docks beside it like any view (right, bottom or
@@ -111,7 +114,7 @@ How it fits together:
   the file's folder belongs to.
 - **Nova labels each block** with where it goes (` ```python cell=3 `,
   ` ```python new `, ` ```markdown new `; beside a note ` ```markdown
-  append ` or ` ```markdown note `), read by `notebook/novaEdits`.
+append ` or ` ```markdown note `), read by `notebook/novaEdits`.
 - **An answer's labelled blocks are proposed as they're written**
   (`proposeAnswer`, on `streamAnswer`'s `onProse`, after every token):
   each the moment its fence closes, so Accept and Reject show while Nova is
@@ -179,17 +182,24 @@ How it fits together:
     thread for the paper (`paper_of` names the folder's exploration; the
     shell lends its exploration switch), not a new paper here, which had
     meant fetching it again;
-  - while it opens, Skylab's header says **Opening *paper* in the
+  - while it opens, Skylab's header says **Opening _paper_ in the
     Reader…** with a spinner: a lookup, a switch or a new paper fetched
     can take a while, and the link looked dead until the paper appeared.
     Skylab's rail item and its card on a paper's card home spin too, in
     case the reader left Skylab meanwhile (in the folded rail, in the
     beaker's place);
   - the Reader it opened shows **Back to Skylab** (`SkylabReturnPill`,
-    drawn by `tools/ScrollNav` in the ↑'s place at the top of the page,
-    Back to top scrolled down: one pill, Patrick), back to the file,
-    following to the exploration the link was clicked in if it went to
-    another. The link closes Skylab itself (`requestSkylabClose`): after Back to
+    drawn by `tools/ScrollNav` in the ↑'s place: one pill, Patrick) where
+    the link landed it, until the reader scrolls the page themselves (a
+    wheel, a touch, the keys, the scrollbar, heard on the document since
+    the page isn't there until the text is), then Back to top, and Back to
+    Skylab again at the top;
+  - Back to Skylab is the shell's (`requestSkylabReturn`): back to the
+    exploration, then the thread and tool that were under Skylab when the
+    link was clicked (the trip keeps them), then Skylab at the file, with
+    its close-on-change rule held off meanwhile. So closing Skylab after
+    lands on the card home it was opened from, not on the Reader the link
+    left behind it (Patrick). The link closes Skylab itself (`requestSkylabClose`): after Back to
     Skylab the Reader is already the thread's tool, behind Skylab, so the
     shell's thread-or-tool rule saw no change and the link again did
     nothing (Patrick). The place is left for the Reader a frame later,

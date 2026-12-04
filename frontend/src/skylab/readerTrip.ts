@@ -23,6 +23,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
+import type { ThreadTool } from '../store/explorations'
 
 /** Where Back to Skylab goes, and which Reader shows it. */
 export interface SkylabTrip {
@@ -32,6 +33,14 @@ export interface SkylabTrip {
   exploration: string
   /** The paper thread whose Reader it opened. */
   threadId: string
+  /** What was under Skylab when the link was clicked, put back on the way
+   *  back, so closing Skylab then lands there (a card home), not on the
+   *  Reader the link left behind it. */
+  returnThreadId?: string
+  returnTool?: ThreadTool | null
+  /** The reader has scrolled the Reader since the link landed it: Back to
+   *  Skylab gives way to Back to top (Patrick: not before). */
+  scrolledAway?: boolean
 }
 
 let opening: string | null = null
@@ -62,6 +71,17 @@ export function setOpening(what: string | null): void {
  */
 export function setSkylabTrip(next: SkylabTrip | null): void {
   trip = next
+  changed()
+}
+
+/**
+ * The reader scrolled the Reader a link opened, themselves.
+ *
+ * @param threadId The Reader's thread.
+ */
+export function tripScrolledAway(threadId: string): void {
+  if (!trip || trip.threadId !== threadId || trip.scrolledAway) return
+  trip = { ...trip, scrolledAway: true }
   changed()
 }
 

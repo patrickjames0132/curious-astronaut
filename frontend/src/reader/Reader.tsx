@@ -77,6 +77,7 @@ import { conceptOf, pdfContentsNotes, textNotesInPdf, useConceptNotes } from './
 import { useAnchoredCard } from './useAnchoredCard'
 import { useMarginNotes } from './useMarginNotes'
 import { READER_JUMP_EVENT, resolvePaperRef, takeReaderJump } from './paperRefs'
+import { tripScrolledAway } from '../skylab/readerTrip'
 import { boxesOf, findPassage, indexText, scrollToRange, type LitBox } from './passages'
 import { glide as glideTo } from './glide'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
@@ -98,6 +99,9 @@ import {
 import { readerSelectionText, selectionSource } from './selectionText'
 import './reader.css'
 import { trackBusy } from '../tools/busy'
+
+/** The keys that scroll a page, when not typing (v9.21.0). */
+const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
 
 /** Sections deeper than this (paragraph headings) stay out of the contents. */
 const CONTENTS_DEPTH = 3
@@ -501,6 +505,44 @@ export default function Reader({
     window.addEventListener(READER_JUMP_EVENT, take)
     return () => window.removeEventListener(READER_JUMP_EVENT, take)
   }, [doc, readerPaperId, jump])
+
+  // Scrolling the page yourself, after a Skylab link landed it somewhere
+  // (v9.21.0): Back to Skylab gives way to Back to top. The reader's own
+  // scrolling only, not the jump's glide: a wheel, a touch, the keys, or a
+  // press on the scrollbar.
+  const readerThreadId = thread.id
+  useEffect(() => {
+    // On the document, checked against the page when it happens: the page
+    // isn't there yet when this runs, until the paper's text is in.
+    const inPage = (target: EventTarget | null) =>
+      target instanceof Node && !!pageRef.current?.contains(target)
+    const away = () => tripScrolledAway(readerThreadId)
+    const onScroll = (event: Event) => {
+      if (inPage(event.target)) away()
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const typing =
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))
+      const shown = pageRef.current?.offsetParent != null
+      if (!typing && shown && SCROLL_KEYS.has(event.key)) away()
+    }
+    const onPress = (event: PointerEvent) => {
+      // A press on the page's own scrollbar, past its content's width.
+      const pane = pageRef.current
+      if (pane && event.target === pane && event.offsetX >= pane.clientWidth) away()
+    }
+    document.addEventListener('wheel', onScroll, { passive: true, capture: true })
+    document.addEventListener('touchmove', onScroll, { passive: true, capture: true })
+    document.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('wheel', onScroll, { capture: true })
+      document.removeEventListener('touchmove', onScroll, { capture: true })
+      document.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [readerThreadId])
 
   // The citation cards (v8.43.0): the bibliography matched to the papers it
   // names, once the text is in; a card shows an entry's own text meanwhile.
