@@ -166,6 +166,58 @@ function agentEntry(
   return entry as { model: string; extras: Record<string, number> }
 }
 
+/** Skylab's folder when Settings names none (the server's default). */
+export const DEFAULT_SKYLAB_DIR = '~/Documents/Skylab'
+
+/**
+ * The Skylab folder, always showing the folder it is (v9.21.0, Patrick):
+ * the default written out rather than an empty box meaning it. Typed text
+ * is kept as typed while editing (so it can be cleared to type another);
+ * the default itself, or a box left empty, saves as no setting, which is the
+ * default.
+ *
+ * @param props Component props.
+ * @param props.value The saved folder, or null for the default.
+ * @param props.onChange Receives the folder, or null for the default.
+ * @returns The text box.
+ */
+export function SkylabDirInput({
+  value,
+  onChange,
+}: {
+  value: string | null
+  onChange: (folder: string | null) => void
+}) {
+  const [text, setText] = useState(value ?? DEFAULT_SKYLAB_DIR)
+  // Follow a change made elsewhere (a discarded draft), not our own edits.
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    setSeen(value)
+    setText(value ?? DEFAULT_SKYLAB_DIR)
+  }
+  const saved = (typed: string) => {
+    const folder = typed.trim()
+    return folder && folder !== DEFAULT_SKYLAB_DIR ? folder : null
+  }
+  return (
+    <input
+      type="text"
+      className="settings-wide"
+      value={text}
+      spellCheck={false}
+      onChange={(event) => {
+        setText(event.target.value)
+        const folder = saved(event.target.value)
+        setSeen(folder)
+        onChange(folder)
+      }}
+      onBlur={() => {
+        if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
+      }}
+    />
+  )
+}
+
 /**
  * A number input that can't produce a value its config field would reject.
  *
@@ -982,16 +1034,13 @@ const ROW_DEFS: RowDef[] = [
     key: 'skylab-dir',
     section: 'skylab',
     label: 'Skylab folder',
-    hint: 'Where Skylab keeps your notes, as plain files you can open in Finder or any editor. Empty = ~/Documents/Skylab. Changing it starts Skylab in the new folder; move your notes over yourself.',
+    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
-      <input
-        type="text"
-        className="settings-wide"
-        placeholder="~/Documents/Skylab"
-        value={draft.storage.skylab_dir ?? ''}
-        onChange={(event) =>
+      <SkylabDirInput
+        value={draft.storage.skylab_dir}
+        onChange={(folder) =>
           edit((next) => {
-            next.storage.skylab_dir = event.target.value.trim() || null
+            next.storage.skylab_dir = folder
           })
         }
       />
@@ -1001,13 +1050,19 @@ const ROW_DEFS: RowDef[] = [
     key: 'skylab-open-with',
     section: 'skylab',
     label: 'Open notebooks with',
-    hint: 'Apps for a notebook’s “Open in…”, besides the ones Skylab finds by itself (VS Code, Cursor, PyCharm). New adds one; double-click a row (or Edit) to change it, Enter to keep it, Escape to leave it. In the command, {file} becomes the notebook’s path, or the path goes on the end. Run without a shell.',
+    hint: 'The apps a notebook’s “Open in…” offers. Those Skylab finds here (VS Code, Cursor, PyCharm) come first: Delete removes one, and it stays removed across restarts until Show hidden brings it back. New adds one of your own; double-click it (or Edit) to change it, Enter to keep it, Escape to leave it. In its command, {file} becomes the notebook’s path, or the path goes on the end. Run without a shell.',
     control: (draft, edit) => (
       <OpenWithList
         value={draft.skylab?.open_with ?? []}
         onChange={(apps) =>
           edit((next) => {
             next.skylab = { ...next.skylab, open_with: apps }
+          })
+        }
+        hidden={draft.skylab?.hidden_apps ?? []}
+        onHiddenChange={(hidden) =>
+          edit((next) => {
+            next.skylab = { open_with: [], ...next.skylab, hidden_apps: hidden }
           })
         }
       />

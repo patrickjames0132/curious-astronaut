@@ -105,7 +105,14 @@ overlays).
   app, New / Edit / Delete / Move up / Move down beside it, a row edited in
   place (Enter keeps it, Escape leaves it, one left empty goes). It replaced
   a box of `Name: command` lines, where a mistyped line silently wasn't an
-  app. No Browse: a page can't learn an app's path on disk.
+  app. No Browse: a page can't learn an app's path on disk. **The apps
+  Skylab finds here come first**, marked *found* with where they are: Delete
+  hides one (`skylab.hidden_apps`, remembered across restarts, while an app
+  installed later still shows), *Show hidden* brings them back, and their
+  command, being Skylab's, isn't edited or moved. **The Skylab folder shows
+  the folder it is** (`SkylabDirInput`): the default written out, not an
+  empty box meaning it; the default, or the box left empty, saves as no
+  setting.
 - **Library is a section of four sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*

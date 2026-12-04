@@ -9,9 +9,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as api from '../../src/api'
 import OpenWithList, { type OpenWithApp } from '../../src/settings/OpenWithList'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 /**
  * The list, holding its own value as Settings' draft does.
@@ -19,10 +23,13 @@ afterEach(cleanup)
  * @param initial The apps to start with.
  * @returns The change spy.
  */
-function mount(initial: OpenWithApp[]) {
+function mount(initial: OpenWithApp[], found: api.FoundApp[] = [], hidden: string[] = []) {
+  vi.spyOn(api, 'fetchFoundApps').mockResolvedValue(found)
   const changed = vi.fn()
+  const hiddenChanged = vi.fn()
   function Harness() {
     const [apps, setApps] = useState(initial)
+    const [hide, setHide] = useState(hidden)
     return (
       <OpenWithList
         value={apps}
@@ -30,11 +37,16 @@ function mount(initial: OpenWithApp[]) {
           changed(next)
           setApps(next)
         }}
+        hidden={hide}
+        onHiddenChange={(next) => {
+          hiddenChanged(next)
+          setHide(next)
+        }}
       />
     )
   }
   render(<Harness />)
-  return changed
+  return Object.assign(changed, { hiddenChanged })
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -89,4 +101,27 @@ it('moves and deletes the chosen row, and offers neither with none chosen', () =
   // The chosen row moved with its choice: Delete takes B.
   fireEvent.click(button('Delete'))
   expect(changed).toHaveBeenLastCalledWith([{ name: 'A', command: 'a' }])
+})
+
+const FOUND: api.FoundApp[] = [
+  { id: 'vscode', name: 'VS Code', where: '/Applications/Visual Studio Code.app', hidden: false },
+  { id: 'pycharm', name: 'PyCharm', where: '/Applications/PyCharm.app', hidden: false },
+]
+
+it('lists the apps found here first, as defaults that Delete hides and Show hidden restores', async () => {
+  const changed = mount([{ name: 'Spyder', command: 'spyder' }], FOUND, ['pycharm'])
+  expect(await screen.findByRole('option', { name: /VS Code/ })).toBeTruthy()
+  // PyCharm was removed before: hidden, and offered back.
+  expect(rows()).toEqual(['VS Codefound/Applications/Visual Studio Code.app', 'Spyderspyder'])
+  fireEvent.click(screen.getByRole('option', { name: /VS Code/ }))
+  // A found app's command is Skylab's: no Edit, no moving.
+  expect((button('Edit') as HTMLButtonElement).disabled).toBe(true)
+  expect((button('Move down') as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(button('Delete'))
+  expect(changed.hiddenChanged).toHaveBeenLastCalledWith(['pycharm', 'vscode'])
+  expect(rows()).toEqual(['Spyderspyder'])
+  fireEvent.click(button('Show hidden apps (2)'))
+  expect(changed.hiddenChanged).toHaveBeenLastCalledWith([])
+  expect(rows()).toHaveLength(3)
+  expect(changed).not.toHaveBeenCalled()
 })

@@ -541,6 +541,26 @@ export function fetchSkylabApps(): Promise<SkylabApps> {
   return kernelCall('/api/skylab/apps')
 }
 
+/** An IDE found on this machine, as Settings lists it (v9.21.0). */
+export interface FoundApp {
+  id: string
+  name: string
+  /** Where it is: its app bundle or launcher. */
+  where: string
+  /** Removed from "Open in…" (`skylab.hidden_apps`). */
+  hidden: boolean
+}
+
+/**
+ * The IDEs found on this machine, hidden or not: the defaults Settings lists.
+ *
+ * @returns They, in Skylab's order.
+ */
+export async function fetchFoundApps(): Promise<FoundApp[]> {
+  const { found } = await kernelCall<{ found: FoundApp[] }>('/api/skylab/apps/found')
+  return found
+}
+
 /**
  * Open a notebook in one of the IDEs (by its id; the command is the server's).
  *

@@ -559,7 +559,8 @@ gone 404, taken or changed on disk 409. The design is in
 | `POST /api/skylab/lint` | the notebook's problems by cell (ruff), `{content}` in, `{diagnostics}` out; 503 without the `lab` extra |
 | `GET /api/skylab/where?path=` | a file's real path, and the notebooks' Python (null until built), for opening it in an IDE |
 | `POST /api/skylab/reveal` | show a file in Finder / Explorer / the file manager |
-| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found, then the reader's own), and the file manager's name |
+| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found ones the reader hasn't removed, then the reader's own), and the file manager's name |
+| `GET /api/skylab/apps/found` | the IDEs found here, each with where it is and whether it's hidden: Settings' defaults (v9.21.0) |
 | `POST /api/skylab/open` | open a notebook in one, `{path, app}`: an app **id** only, never a command |
 
 A kernel or cell that isn't running is a 404. The design (why `jupyter_client`

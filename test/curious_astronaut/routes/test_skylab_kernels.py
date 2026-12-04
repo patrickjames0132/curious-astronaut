@@ -169,3 +169,12 @@ def test_apps_route_and_opening_by_id_only(client, monkeypatch):
     assert opened[0][0] == "pycharm" and opened[0][1].name == "Untitled.ipynb"
     assert client.post("/api/skylab/open", json={"path": "Untitled.ipynb"}).status_code == 400
     assert client.post("/api/skylab/open", json={"path": "gone.ipynb", "app": "pycharm"}).status_code == 404
+
+
+def test_found_apps_route_lists_them_hidden_or_not(client, monkeypatch):
+    """GET /api/skylab/apps/found (v9.21.0): Settings' defaults, to remove and restore."""
+    from curious_astronaut.services.skylab import apps
+
+    found = [{"id": "vscode", "name": "VS Code", "where": "/Applications/Visual Studio Code.app", "hidden": True}]
+    monkeypatch.setattr(apps, "found_apps", lambda: found)
+    assert client.get("/api/skylab/apps/found").json == {"found": found}

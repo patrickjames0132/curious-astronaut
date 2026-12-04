@@ -2,13 +2,21 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * "Open notebooks with" (Settings › Skylab, v9.21.0): the reader's own apps
- * for a notebook's "Open in…", besides the ones Skylab finds by itself (VS
- * Code, Cursor, PyCharm). Edited as a list, the way Windows edits the PATH
- * (Patrick): a row per app, its name and command; **New**, **Edit**,
- * **Delete**, **Move up** and **Move down** beside the list; a row edited in
- * place, Enter keeping it and Escape leaving it as it was. It replaced a box
- * of `Name: command` lines, where a mistyped line simply wasn't an app.
+ * "Open notebooks with" (Settings › Skylab, v9.21.0): the apps a notebook's
+ * "Open in…" offers. Edited as a list, the way Windows edits the PATH
+ * (Patrick): **New**, **Edit**, **Delete**, **Move up** and **Move down**
+ * beside it, a row edited in place (Enter keeps it, Escape leaves it as it
+ * was, one left empty goes). It replaced a box of `Name: command` lines,
+ * where a mistyped line simply wasn't an app.
+ *
+ * Two kinds of row:
+ * - **Found**: the IDEs Skylab finds on this machine (VS Code, Cursor,
+ *   PyCharm), first and marked so, with where they are. Defaults the reader
+ *   can remove (Patrick): Delete hides one (`skylab.hidden_apps`), which is
+ *   remembered, so it doesn't come back on the next start, while an app
+ *   installed later still appears; **Show hidden** brings them back. Their
+ *   command is Skylab's, so they aren't edited or moved.
+ * - **Your own**: a name and a command (`skylab.open_with`), after them.
  *
  * No Browse: a page can't learn an app's path on disk. `{file}` in a command
  * becomes the notebook's path, or the path goes on the end; the command runs
@@ -18,7 +26,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
+import { fetchFoundApps, type FoundApp } from '../api'
 
 /** One app of the reader's own. */
 export interface OpenWithApp {
@@ -35,25 +44,53 @@ interface Editing {
   fresh: boolean
 }
 
+/** A row's key: a found app by id, or one of the reader's own by place. */
+type RowKey = `found:${string}` | `own:${number}`
+
 /**
  * The list.
  *
  * @param props Component props.
- * @param props.value The saved apps.
- * @param props.onChange Receives the apps after every kept change.
+ * @param props.value The reader's own apps.
+ * @param props.onChange Receives them after every kept change.
+ * @param props.hidden The found apps removed, by id.
+ * @param props.onHiddenChange Receives those after one is removed or restored.
  * @returns The list and its buttons.
  */
 export default function OpenWithList({
   value,
   onChange,
+  hidden,
+  onHiddenChange,
 }: {
   value: OpenWithApp[]
   onChange: (apps: OpenWithApp[]) => void
+  hidden: string[]
+  onHiddenChange: (hidden: string[]) => void
 }) {
-  const [selected, setSelected] = useState<number | null>(null)
+  const [found, setFound] = useState<FoundApp[]>([])
+  const [selected, setSelected] = useState<RowKey | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
-  const rows = editing?.fresh ? [...value, { name: '', command: '' }] : value
-  const chosen = selected !== null && selected < value.length ? selected : null
+  useEffect(() => {
+    let cancelled = false
+    fetchFoundApps()
+      .then((apps) => {
+        if (!cancelled) setFound(apps)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const shown = found.filter((app) => !hidden.includes(app.id))
+  const hiddenHere = found.filter((app) => hidden.includes(app.id))
+  const own = editing?.fresh ? [...value, { name: '', command: '' }] : value
+  const chosenFound = selected?.startsWith('found:') ? selected.slice('found:'.length) : null
+  const chosenOwn =
+    selected?.startsWith('own:') && Number(selected.slice('own:'.length)) < value.length
+      ? Number(selected.slice('own:'.length))
+      : null
 
   /** Keep the row being edited; one left without a name or a command goes. */
   const keep = () => {
@@ -75,34 +112,34 @@ export default function OpenWithList({
   }
 
   /**
-   * Start editing a row.
+   * Start editing one of the reader's own.
    *
-   * @param index The row.
+   * @param index Its place.
    */
   const edit = (index: number) => {
-    setSelected(index)
+    setSelected(`own:${index}`)
     setEditing({ index, ...value[index], fresh: false })
   }
 
   /**
-   * Move the chosen row up or down.
+   * Move the chosen app of the reader's own up or down.
    *
    * @param step -1 up, 1 down.
    */
   const move = (step: -1 | 1) => {
-    if (chosen === null) return
-    const to = chosen + step
+    if (chosenOwn === null) return
+    const to = chosenOwn + step
     if (to < 0 || to >= value.length) return
     const next = [...value]
-    ;[next[chosen], next[to]] = [next[to], next[chosen]]
-    setSelected(to)
+    ;[next[chosenOwn], next[to]] = [next[to], next[chosenOwn]]
+    setSelected(`own:${to}`)
     onChange(next)
   }
 
-  /** Delete the chosen row. */
+  /** Delete the chosen row: hide a found app, drop one of the reader's own. */
   const remove = () => {
-    if (chosen === null) return
-    onChange(value.filter((_app, index) => index !== chosen))
+    if (chosenFound) onHiddenChange([...hidden, chosenFound])
+    else if (chosenOwn !== null) onChange(value.filter((_app, index) => index !== chosenOwn))
     setSelected(null)
   }
 
@@ -122,15 +159,34 @@ export default function OpenWithList({
     }
   }
 
+  const nothing = shown.length === 0 && own.length === 0
   return (
     <div className="open-with">
       <ul className="open-with-list" role="listbox" aria-label="Apps to open notebooks with">
-        {rows.length === 0 && (
-          <li className="open-with-empty">
-            None of your own yet. VS Code, Cursor and PyCharm are found by themselves.
-          </li>
+        {nothing && (
+          <li className="open-with-empty">No apps found here yet. New adds one of your own.</li>
         )}
-        {rows.map((app, index) =>
+        {shown.map((app) => (
+          <li
+            key={app.id}
+            className={`open-with-row found${chosenFound === app.id ? ' selected' : ''}`}
+            role="option"
+            aria-selected={chosenFound === app.id}
+            tabIndex={0}
+            onClick={() => setSelected(`found:${app.id}`)}
+            onKeyDown={(event) => {
+              if (event.key === 'Delete' || event.key === 'Backspace') remove()
+            }}
+            title={`Found on this machine: ${app.where}. Delete removes it from “Open in…”.`}
+          >
+            <span className="open-with-name">
+              {app.name}
+              <span className="open-with-found">found</span>
+            </span>
+            <code className="open-with-command">{app.where}</code>
+          </li>
+        ))}
+        {own.map((app, index) =>
           editing?.index === index ? (
             <li
               key={`editing-${index}`}
@@ -164,11 +220,11 @@ export default function OpenWithList({
           ) : (
             <li
               key={`${index}-${app.name}`}
-              className={`open-with-row${chosen === index ? ' selected' : ''}`}
+              className={`open-with-row${chosenOwn === index ? ' selected' : ''}`}
               role="option"
-              aria-selected={chosen === index}
+              aria-selected={chosenOwn === index}
               tabIndex={0}
-              onClick={() => setSelected(index)}
+              onClick={() => setSelected(`own:${index}`)}
               onDoubleClick={() => edit(index)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') edit(index)
@@ -186,7 +242,7 @@ export default function OpenWithList({
         <button
           type="button"
           onClick={() => {
-            setSelected(value.length)
+            setSelected(`own:${value.length}`)
             setEditing({ index: value.length, name: '', command: '', fresh: true })
           }}
           disabled={!!editing}
@@ -195,29 +251,46 @@ export default function OpenWithList({
         </button>
         <button
           type="button"
-          onClick={() => chosen !== null && edit(chosen)}
-          disabled={chosen === null || !!editing}
+          onClick={() => chosenOwn !== null && edit(chosenOwn)}
+          disabled={chosenOwn === null || !!editing}
+          title={chosenFound ? 'A found app’s command is Skylab’s own' : undefined}
         >
           Edit
         </button>
-        <button type="button" onClick={remove} disabled={chosen === null || !!editing}>
+        <button
+          type="button"
+          onClick={remove}
+          disabled={(chosenOwn === null && !chosenFound) || !!editing}
+        >
           Delete
         </button>
         <button
           type="button"
           onClick={() => move(-1)}
-          disabled={chosen === null || chosen === 0 || !!editing}
+          disabled={chosenOwn === null || chosenOwn === 0 || !!editing}
         >
           Move up
         </button>
         <button
           type="button"
           onClick={() => move(1)}
-          disabled={chosen === null || chosen === value.length - 1 || !!editing}
+          disabled={chosenOwn === null || chosenOwn === value.length - 1 || !!editing}
         >
           Move down
         </button>
       </div>
+      {hiddenHere.length > 0 && (
+        <button
+          type="button"
+          className="open-with-restore"
+          onClick={() =>
+            onHiddenChange(hidden.filter((id) => !hiddenHere.some((app) => app.id === id)))
+          }
+          title={`Removed: ${hiddenHere.map((app) => app.name).join(', ')}`}
+        >
+          Show hidden apps ({hiddenHere.length})
+        </button>
+      )}
     </div>
   )
 }

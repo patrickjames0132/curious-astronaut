@@ -920,6 +920,12 @@ class SkylabConfig(ConfigModel):
         description="Apps of the reader's own for a notebook's 'Open in…', after the "
         "ones Skylab finds by itself (VS Code, Cursor, PyCharm). Empty by default.",
     )
+    hidden_apps: list[str] = Field(
+        default_factory=list,
+        description="Found apps the reader removed from 'Open in…' (v9.21.0), by id "
+        "('vscode', 'cursor', 'pycharm', 'pycharm-ce'). Remembered, so they don't come "
+        "back on the next start; an app installed later still appears.",
+    )
 
 
 class Config(ConfigModel):

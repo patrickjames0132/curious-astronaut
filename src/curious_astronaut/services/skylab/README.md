@@ -238,7 +238,13 @@ machine without VS Code did nothing, so the server finds the IDEs itself:
   found. The tests simulate these folders; the real check is a Windows
   machine.
 - **The reader's own**: `skylab.open_with` in config.json (Settings →
-  General → Open notebooks with), each a name and a command.
+  Skylab → Open notebooks with), each a name and a command.
+- **Found apps are defaults the reader can remove** (v9.21.0, Patrick):
+  Settings lists them first (`found_apps`, `GET /api/skylab/apps/found`),
+  and removing one records its id in `skylab.hidden_apps`, which
+  `available` skips. Hiding rather than copying the found apps into
+  config.json is the point: a removed app stays removed across restarts,
+  and an app installed later still appears by itself.
 
 **Commands never come from the browser:** it sends an app's id
 (`custom:<n>` for the reader's own). A custom command is split like a shell

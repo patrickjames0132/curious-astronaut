@@ -865,3 +865,28 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
 }
+
+/* A found app: marked, and where it is in place of a command. */
+.open-with-found {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 10.5px;
+  vertical-align: 1px;
+}
+.open-with-restore {
+  grid-column: 1;
+  justify-self: start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.open-with-restore:hover {
+  text-decoration: underline;
+}

@@ -53,9 +53,12 @@ test/
                                 allowed to see
   settings/
     OpenWithList.test.tsx     — the apps list: New, edit in place, Enter
-                                and Escape, empty rows going, move, delete
+                                and Escape, empty rows going, move, delete;
+                                found apps hidden and shown again
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
+    SkylabDirInput.test.tsx   — the Skylab folder: the default written out,
+                                and saved as no setting
   store/
     library.test.ts           — one shared copy of the uploaded sources
     transcript.test.ts        — the exploration lecture's show/hide/drop, and a
