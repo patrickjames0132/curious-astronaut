@@ -10,10 +10,10 @@ import type { SkylabCells, SkylabNote } from '../../../src/skylab/onScreen'
  * Cells over a list of `{id, source}`, numbered from 1.
  *
  * @param sources Each cell's source; the ids are c1, c2, ….
- * @returns The cells, and a reader of every source in order.
+ * @returns The cells, a reader of every source in order, and of every cell's type.
  */
 export function fakeCells(...sources: string[]) {
-  let list = sources.map((source, index) => ({ id: `c${index + 1}`, source }))
+  let list = sources.map((source, index) => ({ id: `c${index + 1}`, source, type: 'code' }))
   let made = 0
   const cells: SkylabCells = {
     source: (cellId) => list.find((cell) => cell.id === cellId)?.source,
@@ -22,8 +22,8 @@ export function fakeCells(...sources: string[]) {
     replace: (cellId, source) => {
       list = list.map((cell) => (cell.id === cellId ? { ...cell, source } : cell))
     },
-    insertAfter: (cellId, source) => {
-      const cell = { id: `new${++made}`, source }
+    insertAfter: (cellId, source, type = 'code') => {
+      const cell = { id: `new${++made}`, source, type }
       const at = cellId === null ? -1 : list.findIndex((each) => each.id === cellId)
       list = at < 0 ? [...list, cell] : [...list.slice(0, at + 1), cell, ...list.slice(at + 1)]
       return cell.id
@@ -32,7 +32,11 @@ export function fakeCells(...sources: string[]) {
       list = list.filter((cell) => cell.id !== cellId)
     },
   }
-  return { cells, sources: () => list.map((cell) => cell.source) }
+  return {
+    cells,
+    sources: () => list.map((cell) => cell.source),
+    types: () => list.map((cell) => cell.type),
+  }
 }
 
 /**

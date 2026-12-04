@@ -8,26 +8,21 @@
  * view it is a file, not a paper: its questions are tagged with the file
  * (`store/chats`' `skylabTag`), a click on the tag opens Skylab there, and
  * the router never places them elsewhere (`placeable: false`), where they'd
- * lose the file. Under the "Automatic" setting a finished answer's code is
- * made into the notebook's cells (`applyIfAutomatic`, `notebook/novaEdits`).
+ * lose the file. A finished answer's changes wait in the file as proposals,
+ * to accept or reject (`proposeAnswer`, `proposals`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useMemo } from 'react'
-import { getSettings, streamAskSkylab, type NovaEdits, type Provider } from '../api'
+import { streamAskSkylab, type Provider } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
 import { skylabTag } from '../store/chats'
-import {
-  applyEdits,
-  applyNoteEdits,
-  codeEdits,
-  noteEdits,
-  rememberApplied,
-} from './notebook/novaEdits'
+import { cellEdits, noteEdits } from './notebook/novaEdits'
+import { propose } from './proposals'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 
 /**
@@ -53,7 +48,7 @@ export function askSkylab(request: AssistantQuestion) {
             handlers,
           ),
         file.cells || file.note
-          ? { onCompleted: (prose) => void applyIfAutomatic(file.path, prose, focus?.id ?? null) }
+          ? { onCompleted: (prose) => proposeAnswer(file.path, prose, focus?.id ?? null) }
           : {},
       ),
     )
@@ -61,40 +56,38 @@ export function askSkylab(request: AssistantQuestion) {
 }
 
 /**
- * Under the "Automatic" setting (`skylab.nova_edits`), make a finished
- * answer's edits to the notebook or note it was asked about, each with an
- * Undo under its block (a note's: only the blocks labelled `append` or
- * `note`). Only while that notebook is still the one on screen; otherwise,
- * and under "Ask first", the blocks keep their buttons. Never runs a cell.
+ * Propose a finished answer's labelled changes in the file it was asked
+ * about, as Windsurf does (v9.21.0): each waits inline there, red and green,
+ * until accepted or rejected (`proposals`). A notebook's `cell=n` blocks are
+ * found by number now, before any is accepted; its `new` blocks wait after
+ * the cell the question was asked from, in order. A note's `append` and
+ * `note` blocks wait in turn. Only while that file is still on screen;
+ * otherwise, and for unlabelled blocks, the answer's buttons propose them.
  *
  * @param path The notebook or note the question was asked about.
  * @param prose The finished answer.
  * @param focusId The cell it was asked from: where new cells go.
- * @returns Once the edits are made, or found not to be wanted.
  */
-export async function applyIfAutomatic(
-  path: string,
-  prose: string,
-  focusId: string | null,
-): Promise<void> {
-  const notebook = /\.ipynb$/i.test(path)
-  const cellEdits = notebook ? codeEdits(prose) : []
-  const textEdits = notebook ? [] : noteEdits(prose).filter((edit) => edit.target)
-  if (!cellEdits.length && !textEdits.length) return
-  let mode: NovaEdits = 'ask'
-  try {
-    mode = (await getSettings()).config.skylab?.nova_edits ?? 'ask'
-  } catch {
-    return
-  }
+export function proposeAnswer(path: string, prose: string, focusId: string | null): void {
   const file = fileOnScreen()
-  if (mode !== 'auto' || file?.path !== path) return
-  const made = file.cells
-    ? applyEdits(file.cells, cellEdits, focusId)
-    : file.note
-      ? applyNoteEdits(file.note, textEdits)
-      : []
-  for (const { code, applied } of made) rememberApplied(path, code, applied)
+  if (file?.path !== path) return
+  if (file.cells) {
+    const cells = file.cells
+    const afterId = focusId && cells.number(focusId) > 0 ? focusId : null
+    for (const edit of cellEdits(prose)) {
+      if (edit.target?.kind === 'insert')
+        propose(path, edit.code, { kind: 'new-cell', afterId, cellType: edit.cellType })
+      else if (edit.target?.kind === 'replace') {
+        const cellId = cells.idAt(edit.target.number)
+        const before = cellId ? cells.source(cellId) : undefined
+        if (cellId && before !== undefined && before !== edit.code)
+          propose(path, edit.code, { kind: 'cell', cellId })
+      }
+    }
+  } else if (file.note) {
+    for (const edit of noteEdits(prose))
+      if (edit.target) propose(path, edit.text, { kind: 'note', mode: edit.target })
+  }
 }
 
 /**
@@ -122,18 +115,18 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           'Ask Nova about this ' +
           (notebook ? 'notebook' : 'note') +
           ': why a cell fails, how a step of the paper becomes code, what an output means. ' +
-          (notebook
-            ? 'Code it suggests comes with Insert and Replace'
-            : 'Notes it writes come with Add to note and Replace note') +
-          ', shown as a change first (or made for you, with an Undo, under Settings › Nova’s ' +
-          'edits in Skylab); nothing runs until you run it.',
+          'Its changes wait in the ' +
+          (notebook ? 'notebook' : 'note') +
+          ', in red and green, until you accept or reject them, there or under its answer; ' +
+          'nothing runs until you run it.',
         context: file
           ? `Asking about ${tag.title}${notebook ? ', from the cell you’re in' : ''}`
           : 'Open a note or notebook to ask Nova about it',
         tip:
           'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
-          'it’s in. On an error, Fix with Nova asks why the cell failed. It talks in the chat ' +
-          'you were last in (switch it under the title).',
+          'it’s in. On an error, Fix with Nova asks why the cell failed. Its changes are ' +
+          'proposals: Accept or Reject each in the file or under the answer, and Undo one ' +
+          'accepted. It talks in the chat you were last in (switch it under the title).',
         placeholder: file
           ? `Ask Nova about ${tag.title}…`
           : 'Open a note or notebook to ask Nova about it',

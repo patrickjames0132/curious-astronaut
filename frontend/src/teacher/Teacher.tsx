@@ -1622,14 +1622,14 @@ export default function Teacher({
     // the ones it can retry or answer quickly (v9.0.0).
     if (view) {
       const lights = !!passages && owns(index)
-      // Beside a notebook (v9.21.0), the code in an answer to a question
-      // asked here offers Insert and Replace, aimed at the cell its fence
-      // names, else the cell the question was asked from; beside a note,
-      // its Markdown offers Add to note and Replace note.
+      // In Skylab (v9.21.0), the changes in an answer to a question asked
+      // here are proposals: waiting in the file to accept or reject, or
+      // offered as Insert / Replace (Add to note / Replace note) to propose.
       const codeActions =
         view.tool === 'skylab' && message.role === 'assistant' && !message.failed && owns(index)
           ? (code: string, meta?: string, language?: string) => (
               <CodeActions
+                path={chat[index - 1]?.tag?.path ?? ''}
                 code={code}
                 meta={meta}
                 language={language}

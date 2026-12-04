@@ -27,7 +27,15 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
 import {
   KernelRequestError,
   SkylabRequestError,
@@ -53,6 +61,8 @@ import {
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
 import { showFile } from '../onScreen'
+import ProposalView from '../ProposalView'
+import { anchorOf, pendingIn, settleAll, useProposals } from '../proposals'
 import { askSkylab } from '../useSkylabView'
 import { keepChatInView } from '../../assistant/keepChatInView'
 import { useAppDispatch, useAppSelector } from '../../store'
@@ -186,7 +196,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   )
 
   // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
-  // focus, and the edits an answer's Insert, Replace and Undo make. They
+  // focus, and the edits its accepted proposals (and their Undo) make. They
   // commit at once, not through a state updater, so the next read (a cell's
   // number, another edit of the same answer) already sees them.
   const loaded_ = notebook !== null
@@ -218,8 +228,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
             cellId,
           ),
-        insertAfter: (cellId, source) => {
-          const made = { ...newCell('code'), source }
+        insertAfter: (cellId, source, type = 'code') => {
+          const made = { ...newCell(type), source }
           commit((all) => {
             const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
             return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
@@ -606,6 +616,33 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
   const cells = notebook?.cells ?? []
 
+  // Nova's proposals for this notebook (v9.21.0): a changed cell shows its
+  // diff in place of its editor (`Cell`'s `proposal`), a new cell waits as a
+  // green cell of its own after the cell it would follow.
+  useProposals()
+  const pending = notebook ? pendingIn(path) : []
+  const numberOf = (cellId: string) => cells.findIndex((cell) => cell.id === cellId) + 1
+  const proposedAfter = (anchor: string | null) =>
+    pending
+      .filter(
+        (proposal) =>
+          proposal.change.kind === 'new-cell' && anchorOf(proposal, numberOf) === anchor,
+      )
+      .map((proposal) => (
+        <div key={proposal.id} className="nb-cell-proposed">
+          <ProposalView
+            proposal={proposal}
+            before=""
+            after={proposal.code}
+            title={
+              proposal.change.kind === 'new-cell' && proposal.change.cellType === 'markdown'
+                ? 'Nova suggests a new Markdown cell'
+                : 'Nova suggests a new code cell'
+            }
+          />
+        </div>
+      ))
+
   return (
     <div className="nb">
       <div className="skylab-note-bar nb-bar">
@@ -807,6 +844,17 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           {notice}
         </p>
       )}
+      {pending.length > 1 && (
+        <div className="proposal-bar" role="group" aria-label="Nova’s changes">
+          <span>{pending.length} changes from Nova, waiting for you</span>
+          <button type="button" className="proposal-accept" onClick={() => settleAll(path, true)}>
+            Accept all
+          </button>
+          <button type="button" onClick={() => settleAll(path, false)}>
+            Reject all
+          </button>
+        </div>
+      )}
       <div className="nb-cells" key={epoch}>
         {notebook && cells.length === 0 && (
           <div className="nb-empty">
@@ -814,56 +862,62 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           </div>
         )}
         {cells.map((cell, index) => (
-          <Cell
-            key={cell.id}
-            cell={cell}
-            index={index + 1}
-            selected={selected === cell.id}
-            running={running === cell.id}
-            queued={queued.includes(cell.id)}
-            editing={editing.has(cell.id)}
-            onSelect={() => setSelected(cell.id)}
-            onEdit={(on) =>
-              setEditing((prev) => {
-                const next = new Set(prev)
-                if (on) next.add(cell.id)
-                else next.delete(cell.id)
-                return next
-              })
-            }
-            onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
-            onRun={(advance) => runCell(cell.id, advance)}
-            onMove={(step) =>
-              updateCells((all) => {
-                const at = all.findIndex((each) => each.id === cell.id)
-                const to = at + step
-                if (to < 0 || to >= all.length) return all
-                const next = [...all]
-                ;[next[at], next[to]] = [next[to], next[at]]
-                return next
-              })
-            }
-            onDelete={() => {
-              const neighbour = cells[index + 1] ?? cells[index - 1]
-              updateCells((all) => all.filter((each) => each.id !== cell.id))
-              setSelected(neighbour?.id ?? null)
-            }}
-            onFix={(error) => fixWithNova(cell.id, index + 1, error)}
-            diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
-            complete={complete}
-            inspect={inspect}
-            onClear={() =>
-              updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
-            }
-            onType={(type) =>
-              updateCell(cell.id, (prev) => ({
-                ...prev,
-                type,
-                ...(type !== 'code' && { outputs: [], executionCount: null }),
-              }))
-            }
-          />
+          <Fragment key={cell.id}>
+            <Cell
+              cell={cell}
+              index={index + 1}
+              proposal={pending.find(
+                (proposal) => proposal.change.kind === 'cell' && proposal.change.cellId === cell.id,
+              )}
+              selected={selected === cell.id}
+              running={running === cell.id}
+              queued={queued.includes(cell.id)}
+              editing={editing.has(cell.id)}
+              onSelect={() => setSelected(cell.id)}
+              onEdit={(on) =>
+                setEditing((prev) => {
+                  const next = new Set(prev)
+                  if (on) next.add(cell.id)
+                  else next.delete(cell.id)
+                  return next
+                })
+              }
+              onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
+              onRun={(advance) => runCell(cell.id, advance)}
+              onMove={(step) =>
+                updateCells((all) => {
+                  const at = all.findIndex((each) => each.id === cell.id)
+                  const to = at + step
+                  if (to < 0 || to >= all.length) return all
+                  const next = [...all]
+                  ;[next[at], next[to]] = [next[to], next[at]]
+                  return next
+                })
+              }
+              onDelete={() => {
+                const neighbour = cells[index + 1] ?? cells[index - 1]
+                updateCells((all) => all.filter((each) => each.id !== cell.id))
+                setSelected(neighbour?.id ?? null)
+              }}
+              onFix={(error) => fixWithNova(cell.id, index + 1, error)}
+              diagnostics={problems.get(cell.id) ?? NO_PROBLEMS}
+              complete={complete}
+              inspect={inspect}
+              onClear={() =>
+                updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+              }
+              onType={(type) =>
+                updateCell(cell.id, (prev) => ({
+                  ...prev,
+                  type,
+                  ...(type !== 'code' && { outputs: [], executionCount: null }),
+                }))
+              }
+            />
+            {proposedAfter(cell.id)}
+          </Fragment>
         ))}
+        {proposedAfter(null)}
         {notebook && (
           <div className="nb-add">
             <button type="button" onClick={() => addCell('code', true)}>

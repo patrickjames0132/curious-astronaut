@@ -75,6 +75,18 @@ it('closes the open note when it is clicked again, back to its folder’s page',
   expect(screen.getByText('Nothing open in Playing Atari yet.')).toBeTruthy()
 })
 
+it('offers Preview only while a note is open', async () => {
+  render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
+  const note = await screen.findByRole('button', { name: /^notes$/ })
+  const preview = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.skylab-head-actions button')].find(
+      (button) => button.textContent === 'Preview',
+    )!
+  expect(preview().hidden).toBe(true)
+  fireEvent.click(note)
+  expect(preview().hidden).toBe(false)
+})
+
 it('closes the open note when a folder is clicked', async () => {
   render(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />)
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))

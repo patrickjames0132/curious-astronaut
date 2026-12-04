@@ -134,21 +134,25 @@ test/
                                 paper's folder, notes vs other files, new
                                 notes, Delete, renames, refusals
     useSkylabView.test.ts     — asking from Skylab: the file, the focused
-                                cell, the tag; the tag's label and key; the
-                                Automatic setting's edits (not under Ask,
-                                not from a failed answer)
+                                cell, the tag; the tag's label and key; a
+                                finished answer's changes proposed (not a
+                                failed one's)
+    proposals.test.ts         — nothing changed until Accept; new cells in
+                                order; Reject, Undo, accept-all
+    ProposalView.test.ts      — the diff's unchanged runs folded
     NoteEditor.test.tsx       — real CodeMirror in jsdom: the preview, the
                                 delayed save, the on-disk conflict's two
-                                answers, the save on the way out
+                                answers, the save on the way out; Nova's
+                                write and its proposal in place of the note
     notebook/
-      CodeActions.test.tsx    — Insert and Replace shown first, applied on
-                                confirm, then Undo; the fence's cell; only
-                                under Python blocks (v9.21.0)
+      CodeActions.test.tsx    — Insert and Replace proposing; Accept, Reject,
+                                Undo; the fence's cell; notes; Open from
+                                elsewhere; under Python and Markdown blocks
       diff.test.ts            — the line diff behind that preview
       fakeCells.ts            — an in-memory notebook's cells, for the two
                                 above and novaEdits
-      novaEdits.test.ts       — fence targets, an answer's blocks, its edits
-                                made at once and undone
+      novaEdits.test.ts       — fence targets, cell kinds, an answer's
+                                closed blocks, a note's blocks
       intelligence.test.ts    — ruff positions as offsets, completion kinds,
                                 when autocomplete asks
       model.test.ts           — .ipynb read and written as Jupyter would,
@@ -158,7 +162,8 @@ test/
       NotebookEditor.test.tsx — real CodeMirror, API stubbed: the kernel's
                                 life, streamed runs, Run all stopping at an
                                 error, Interrupt, a vanished kernel, setting
-                                up Python, a missing lab extra, autosave
+                                up Python, a missing lab extra, autosave;
+                                Nova's proposals inline, made on Accept
   tools/
     ToolCards.test.tsx        — the card home's paper header, its four
                                 tool cards and the Skylab doorway, and the

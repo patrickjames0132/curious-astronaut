@@ -135,7 +135,7 @@ export interface GraphAnswer {
   /** The finished answer's prose, to resolve its `[n]` markers. */
   onAnswered?: (text: string) => void
   /** The answer's prose, only when it ended whole: not failed, not stopped
-   *  (Skylab's automatic edits, v9.21.0, which must never apply half). */
+   *  (Skylab's proposals, v9.21.0, which must never propose half). */
   onCompleted?: (text: string) => void
 }
 

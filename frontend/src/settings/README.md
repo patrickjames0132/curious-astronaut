@@ -97,6 +97,10 @@ overlays).
   for minimum/maximum beats (default 7–12). Its track spans 1–30, expanding to
   preserve a larger configured maximum. Reset clears both beat overrides.
 - **Every section carries a one-paragraph `blurb`** saying what it is for.
+- **Skylab has its own section** (v9.21.0, Patrick: not in General): the
+  folder it keeps notes in (`storage.skylab_dir`) and the reader's own apps
+  for a notebook's "Open in…" (`skylab.open_with`). A plain section, no
+  sub-pages, until it holds more.
 - **Library is a section of four sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*

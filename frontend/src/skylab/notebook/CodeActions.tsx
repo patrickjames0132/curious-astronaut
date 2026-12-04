@@ -2,44 +2,44 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The buttons under a block in Nova's answer about the file open in Skylab
- * (v9.21.0, the Lab's stage 4). Beside a notebook, under Python: **Insert as
- * new cell** and **Replace cell n**, the cell being the one the block's
- * fence names (`python cell=3`, `novaEdits`), else the one the question was
- * asked from. Beside a note, under Markdown: **Add to note** and **Replace
- * note** (`markdown append`, `markdown note`). Each first shows the change,
- * line by line (`diff`), and changes nothing until confirmed; a change made
- * offers its Undo; nothing ever runs. Applied to the file on screen
- * (`skylab/onScreen`), which saves it as any edit.
+ * The buttons under a block in Nova's answer about a file in Skylab
+ * (v9.21.0, the Lab's stage 4). Nova's changes are proposals, as in
+ * Windsurf: shown inline in the file, red and green, and made only when
+ * accepted (`skylab/proposals`). Under a block, then:
  *
- * Under the "Automatic" setting the answer's edits are already made when it
- * ends (`useSkylabView`); a block whose edit stands says so, with an Undo.
+ * - **waiting**: where it waits, with **Accept**, **Reject** and **Show**
+ *   (scrolls to it in the file);
+ * - **accepted**: what it did, with **Undo**;
+ * - **not proposed** (a block whose fence names no place, or one rejected or
+ *   undone): **Insert as new cell** and **Replace cell n** beside a notebook,
+ *   **Add to note** and **Replace note** beside a note, each proposing it.
+ *
+ * A finished answer's labelled blocks are proposed on their own
+ * (`useSkylabView`'s `proposeAnswer`). Acting needs the file on screen; from
+ * anywhere else the block offers to open it. Nothing ever runs.
  *
  * `CodeActionsContext` carries them to `teacher/transcript/AnswerMarkdown`,
  * which asks for them under each Python or Markdown block; Teacher provides
- * it only around answers to questions asked beside the file on screen.
+ * it only around answers to questions asked in Skylab.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { createContext, useState, type ReactNode } from 'react'
-import { fileOnScreen, useFileOnScreen, type SkylabCells, type SkylabNote } from '../onScreen'
-import { lineDiff } from './diff'
+import { createContext, type ReactNode } from 'react'
+import { useFileOnScreen, type SkylabFile } from '../onScreen'
+import { requestSkylabOpen } from '../openRequest'
 import {
-  MARKDOWN,
-  PYTHON,
-  appliedFor,
-  editNote,
-  fenceTarget,
-  insertCell,
-  noteTarget,
-  rememberApplied,
-  replaceCell,
-  undoApplied,
-  useAppliedVersion,
-  type AppliedEdit,
-} from './novaEdits'
+  accept,
+  pendingIn,
+  propose,
+  proposalFor,
+  reject,
+  undo,
+  useProposals,
+  type Proposal,
+} from '../proposals'
+import { MARKDOWN, cellTypeOf, fenceTarget, noteTarget } from './novaEdits'
 import './notebook.css'
 
 /** Renders the buttons under one block, given its code, fence label and
@@ -52,293 +52,219 @@ export type CodeActionsRenderer =
 export const CodeActionsContext = createContext<CodeActionsRenderer>(null)
 
 /**
- * A change, shown line by line before it's made.
+ * Scroll a proposal into view in the file, once it's drawn.
  *
- * @param props Component props.
- * @param props.title The question it asks ("Replace cell 3 with this?").
- * @param props.name The dialog's accessible name.
- * @param props.before The text now ('' for something new).
- * @param props.after The text after.
- * @param props.confirm The confirm button's word.
- * @param props.onConfirm Makes the change.
- * @param props.onCancel Closes it unchanged.
- * @returns The preview.
+ * @param id The proposal.
  */
-function ChangePreview({
-  title,
-  name,
-  before,
-  after,
-  confirm,
-  onConfirm,
-  onCancel,
-}: {
-  title: string
-  name: string
-  before: string
-  after: string
-  confirm: string
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  return (
-    <div className="nb-diff" role="dialog" aria-label={name}>
-      <p className="nb-diff-title">{title}</p>
-      <pre className="nb-diff-lines">
-        {lineDiff(before, after)
-          .filter((line) => before !== '' || line.kind !== 'removed')
-          .map((line, index) => (
-            <span key={index} className={`nb-diff-${line.kind}`}>
-              {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}
-              {line.text}
-              {'\n'}
-            </span>
-          ))}
-      </pre>
-      <div className="nb-diff-actions">
-        <button type="button" className="nb-diff-confirm" onClick={onConfirm}>
-          {confirm}
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
+export function showProposal(id: string): void {
+  requestAnimationFrame(() =>
+    document
+      .querySelector(`[data-proposal="${id}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
   )
 }
 
 /**
- * A block whose change stands: what it did, and its Undo.
+ * Where a proposal waits, in words.
  *
- * @param props Component props.
- * @param props.path The file it changed.
- * @param props.code The block.
- * @param props.applied What it did.
- * @returns The status and the button.
+ * @param proposal The proposal.
+ * @param file The file on screen, if it's this one: for a cell's number.
+ * @returns E.g. "A change to cell 3", "A new Markdown cell".
  */
-function Applied({ path, code, applied }: { path: string; code: string; applied: AppliedEdit }) {
-  return (
-    <div className="nb-code-actions">
-      <span className="nb-code-done" role="status">
-        {applied.label}
-      </span>
-      <button
-        type="button"
-        onClick={() => undoApplied(path, code)}
-        title="Put the file back as it was before this change"
-      >
-        Undo
-      </button>
-    </div>
-  )
+function whereOf(proposal: Proposal, file: SkylabFile | null): string {
+  const { change } = proposal
+  if (change.kind === 'cell') {
+    const number = file?.cells?.number(change.cellId) ?? 0
+    return number > 0 ? `A change to cell ${number}` : 'A change to a cell'
+  }
+  if (change.kind === 'new-cell')
+    return change.cellType === 'markdown' ? 'A new Markdown cell' : 'A new code cell'
+  return change.mode === 'append' ? 'An addition to the note' : 'A new version of the note'
 }
 
 /**
- * The buttons for one block, for whichever file is on screen.
+ * The buttons for one block.
  *
  * @param props Component props.
+ * @param props.path The file the question was asked about.
  * @param props.code The block's code (or Markdown).
  * @param props.meta The fence's label after the language: `cell=3`, `new`,
  *   `append`, `note`.
  * @param props.language The fence's language, '' for none.
  * @param props.cellId The cell the question was asked from, if any: where a
  *   new cell goes, and what Replace changes when the fence names no cell.
- * @returns The buttons, or nothing for a block that doesn't fit the file.
+ * @returns The buttons, or nothing for a block that isn't a change to the file.
  */
 export function CodeActions({
+  path,
   code,
   meta,
   language = 'python',
   cellId,
 }: {
+  path: string
   code: string
   meta?: string
   language?: string
   cellId?: string
 }) {
-  useAppliedVersion()
-  const file = useFileOnScreen() ?? fileOnScreen()
-  if (!file) return null
-  const applied = appliedFor(file.path, code)
-  if (file.cells && (PYTHON.test(language) || (!language && fenceTarget(meta)))) {
-    if (applied) return <Applied path={file.path} code={code} applied={applied} />
+  useProposals()
+  const shown = useFileOnScreen()
+  const file = shown?.path === path ? shown : null
+  const notebook = /\.ipynb$/i.test(path)
+  const cellType = notebook ? cellTypeOf(language, meta) : null
+  const noteBlock = !notebook && (MARKDOWN.test(language) || (!language && !!noteTarget(meta)))
+  if (!cellType && !noteBlock) return null
+  const name =
+    path
+      .split('/')
+      .pop()
+      ?.replace(/\.(md|ipynb)$/i, '') ?? path
+  const open = (
+    <button type="button" onClick={() => requestSkylabOpen(path)} title={`Open ${name} in Skylab`}>
+      Open {name}
+    </button>
+  )
+
+  const proposal = proposalFor(path, code)
+  if (proposal?.status === 'pending')
     return (
-      <CellActions path={file.path} cells={file.cells} code={code} meta={meta} cellId={cellId} />
+      <div className="nb-code-actions">
+        <span className="nb-code-done" role="status">
+          {whereOf(proposal, file)}, waiting for you.
+        </span>
+        {file ? (
+          <>
+            <button
+              type="button"
+              className="nb-accept"
+              onClick={() => accept(proposal.id)}
+              title="Make this change"
+            >
+              Accept
+            </button>
+            <button type="button" onClick={() => reject(proposal.id)} title="Leave it as it is">
+              Reject
+            </button>
+            <button type="button" onClick={() => showProposal(proposal.id)} title="Scroll to it">
+              Show
+            </button>
+          </>
+        ) : (
+          open
+        )}
+      </div>
     )
-  }
-  if (file.note && (MARKDOWN.test(language) || (!language && noteTarget(meta)))) {
-    if (applied) return <Applied path={file.path} code={code} applied={applied} />
-    return <NoteActions path={file.path} note={file.note} text={code} meta={meta} />
-  }
-  return null
-}
+  if (proposal?.status === 'accepted')
+    return (
+      <div className="nb-code-actions">
+        <span className="nb-code-done" role="status">
+          {proposal.label}
+        </span>
+        {file ? (
+          <button
+            type="button"
+            onClick={() => undo(proposal.id)}
+            title="Put the file back as it was before this change"
+          >
+            Undo
+          </button>
+        ) : (
+          open
+        )}
+      </div>
+    )
 
-/**
- * Insert and Replace for a Python block, beside a notebook.
- *
- * @param props Component props.
- * @param props.path The notebook's path.
- * @param props.cells Its cells.
- * @param props.code The block's code.
- * @param props.meta The fence's label.
- * @param props.cellId The cell the question was asked from, if any.
- * @returns The buttons, and the preview when one is pressed.
- */
-function CellActions({
-  path,
-  cells,
-  code,
-  meta,
-  cellId,
-}: {
-  path: string
-  cells: SkylabCells
-  code: string
-  meta?: string
-  cellId?: string
-}) {
-  const [previewing, setPreviewing] = useState<'insert' | 'replace' | null>(null)
-  const target = fenceTarget(meta)
-  const focusNumber = cellId ? cells.number(cellId) : 0
-  // The cell Replace changes: the fence's, else the one asked from.
-  const replaceId =
-    target?.kind === 'replace'
-      ? cells.idAt(target.number)
-      : target?.kind === 'insert'
-        ? undefined
-        : focusNumber > 0
-          ? cellId
-          : undefined
-  const number = replaceId ? cells.number(replaceId) : 0
-  const before = replaceId ? cells.source(replaceId) : undefined
-  const replaceable = number > 0 && before !== undefined && before !== code
-  const afterId = focusNumber > 0 ? (cellId ?? null) : null
+  const rejected = proposal?.status === 'rejected' && (
+    <span className="nb-code-done" role="status">
+      Rejected.
+    </span>
+  )
+  if (!file)
+    return (
+      <div className="nb-code-actions">
+        {rejected}
+        {open}
+      </div>
+    )
+  const offer = (made: Proposal) => showProposal(made.id)
 
-  const confirm = () => {
-    const made =
-      previewing === 'replace' && replaceId
-        ? replaceCell(cells, replaceId, code)
-        : insertCell(cells, afterId, code).applied
-    rememberApplied(path, code, made)
-    setPreviewing(null)
-  }
-
-  return (
-    <div className="nb-code-actions">
-      <button
-        type="button"
-        onClick={() => setPreviewing('insert')}
-        title={
-          focusNumber > 0
-            ? `See the new cell, then add it after cell ${focusNumber}`
-            : 'See the new cell, then add it at the end'
-        }
-      >
-        Insert as new cell…
-      </button>
-      {replaceable && (
+  if (notebook && file.cells && cellType) {
+    const cells = file.cells
+    const target = fenceTarget(meta)
+    const focusNumber = cellId ? cells.number(cellId) : 0
+    // The cell Replace changes: the fence's, else the one asked from.
+    const replaceId =
+      target?.kind === 'replace'
+        ? cells.idAt(target.number)
+        : target?.kind === 'insert'
+          ? undefined
+          : focusNumber > 0
+            ? cellId
+            : undefined
+    const number = replaceId ? cells.number(replaceId) : 0
+    const before = replaceId ? cells.source(replaceId) : undefined
+    const replaceable = number > 0 && before !== undefined && before !== code
+    const afterId = focusNumber > 0 ? (cellId ?? null) : null
+    return (
+      <div className="nb-code-actions">
+        {rejected}
         <button
           type="button"
-          onClick={() => setPreviewing('replace')}
-          title={`See what changes in cell ${number}, then replace it`}
+          onClick={() => offer(propose(path, code, { kind: 'new-cell', afterId, cellType }))}
+          title={
+            (focusNumber > 0
+              ? `Propose it as a new cell after cell ${focusNumber}`
+              : 'Propose it as a new cell at the end') + ', to accept or reject there'
+          }
         >
-          Replace cell {number}…
+          Insert as new cell
         </button>
-      )}
-      {previewing && (
-        <ChangePreview
-          name={previewing === 'replace' ? `Replace cell ${number}` : 'Insert as new cell'}
-          title={
-            previewing === 'replace'
-              ? `Replace cell ${number} with this?`
-              : focusNumber > 0
-                ? `Add this after cell ${focusNumber}?`
-                : 'Add this at the end?'
-          }
-          before={previewing === 'replace' ? (before ?? '') : ''}
-          after={code}
-          confirm={previewing === 'replace' ? 'Replace' : 'Insert'}
-          onConfirm={confirm}
-          onCancel={() => setPreviewing(null)}
-        />
-      )}
-    </div>
-  )
-}
-
-/**
- * Add to the note and Replace the note, for a Markdown block beside a note.
- *
- * @param props Component props.
- * @param props.path The note's path.
- * @param props.note The note.
- * @param props.text The block's Markdown.
- * @param props.meta The fence's label: `append` or `note` puts its button first.
- * @returns The buttons, and the preview when one is pressed.
- */
-function NoteActions({
-  path,
-  note,
-  text,
-  meta,
-}: {
-  path: string
-  note: SkylabNote
-  text: string
-  meta?: string
-}) {
-  const [previewing, setPreviewing] = useState<'append' | 'replace' | null>(null)
-  const target = noteTarget(meta)
-  const now = note.text()
-  const empty = now.trim() === ''
-  const replaceable = !empty && now.trim() !== text.trim()
-
-  const confirm = () => {
-    if (!previewing) return
-    rememberApplied(path, text, editNote(note, previewing, text))
-    setPreviewing(null)
+        {replaceable && replaceId && (
+          <button
+            type="button"
+            onClick={() => offer(propose(path, code, { kind: 'cell', cellId: replaceId }))}
+            title={`Show the change in cell ${number}, to accept or reject there`}
+          >
+            Replace cell {number}
+          </button>
+        )}
+      </div>
+    )
   }
-
-  const add = (
-    <button
-      key="append"
-      type="button"
-      onClick={() => setPreviewing('append')}
-      title="See it at the end of the note, then add it"
-    >
-      Add to note…
-    </button>
-  )
-  const replace = replaceable && (
-    <button
-      key="replace"
-      type="button"
-      onClick={() => setPreviewing('replace')}
-      title="See what changes in the note, then replace it with this"
-    >
-      Replace note…
-    </button>
-  )
-
-  return (
-    <div className="nb-code-actions">
-      {target === 'replace' ? [replace, add] : [add, replace]}
-      {previewing && (
-        <ChangePreview
-          name={previewing === 'replace' ? 'Replace note' : 'Add to note'}
-          title={
-            previewing === 'replace'
-              ? 'Replace the note with this?'
-              : 'Add this to the end of the note?'
-          }
-          // An addition shows just what's added; a replacement, the change.
-          before={previewing === 'replace' ? now : ''}
-          after={previewing === 'replace' ? `${text}\n` : text}
-          confirm={previewing === 'replace' ? 'Replace' : 'Add'}
-          onConfirm={confirm}
-          onCancel={() => setPreviewing(null)}
-        />
-      )}
-    </div>
-  )
+  if (file.note) {
+    const target = noteTarget(meta)
+    const now = file.note.text().trim()
+    const replaceable = now !== '' && now !== code.trim()
+    const add = (
+      <button
+        key="append"
+        type="button"
+        onClick={() => offer(propose(path, code, { kind: 'note', mode: 'append' }))}
+        title="Show it at the end of the note, to accept or reject there"
+      >
+        Add to note
+      </button>
+    )
+    const replace = replaceable && (
+      <button
+        key="replace"
+        type="button"
+        onClick={() => offer(propose(path, code, { kind: 'note', mode: 'replace' }))}
+        title="Show the note rewritten as this, to accept or reject there"
+      >
+        Replace note
+      </button>
+    )
+    // A note shows one proposal at a time: a new one waits behind the rest.
+    const waiting = pendingIn(path).length > 0
+    return (
+      <div className="nb-code-actions">
+        {rejected}
+        {waiting && <span className="nb-code-done">Another change is waiting in the note.</span>}
+        {target === 'replace' ? [replace, add] : [add, replace]}
+      </div>
+    )
+  }
+  return null
 }

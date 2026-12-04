@@ -30,6 +30,8 @@ import { NOTE_HIGHLIGHT } from '../NoteEditor'
 import ClearGlyph from '../../ui/ClearGlyph'
 import BroomGlyph from './BroomGlyph'
 import type { KernelCompletion, LintDiagnostic } from '../../api'
+import ProposalView from '../ProposalView'
+import type { Proposal } from '../proposals'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
 import { docsElement, toCompletions, toDiagnostics, wantsCompletion } from './intelligence'
@@ -79,6 +81,9 @@ export interface CellProps {
   onFix?: (error: { ename: string; evalue: string }) => void
   /** ruff's problems in this cell (v9.20.0). */
   diagnostics: LintDiagnostic[]
+  /** A change Nova proposes to it (v9.21.0), shown in place of its editor
+   *  until accepted or rejected. */
+  proposal?: Proposal
   /** Ask the kernel what could be typed at the cursor; null without a kernel. */
   complete: (code: string, cursor: number) => Promise<KernelCompletion | null>
   /** Ask the kernel for the docs at the cursor; null when there are none. */
@@ -254,7 +259,14 @@ export default function Cell(props: CellProps) {
         )}
       </div>
       <div className="nb-body">
-        {rendered ? (
+        {props.proposal ? (
+          <ProposalView
+            proposal={props.proposal}
+            before={cell.source}
+            after={props.proposal.code}
+            title={`Nova suggests a change to cell ${props.index}`}
+          />
+        ) : rendered ? (
           <div
             className="nb-rendered md"
             onDoubleClick={() => props.onEdit(true)}

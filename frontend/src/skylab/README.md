@@ -24,7 +24,11 @@ skylab/
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header
   paths.ts       — pure rules over workspace-relative paths
   onScreen.ts    — the file on screen, for Nova (v9.21.0)
-  useSkylabView.ts — what Skylab lends Nova, and askSkylab (v9.21.0)
+  proposals.ts   — Nova's changes waiting to be accepted or rejected
+                   (v9.21.0)
+  ProposalView.tsx — one proposal inline: red and green, Accept, Reject
+  useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
+                   (v9.21.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
   skylab.css     — the view, and the rail beaker's glow
 ```
@@ -64,16 +68,22 @@ Settled with Patrick on 2026-12-03, all three of his picks:
 - **The exploration's chats.** Nova talks in the same chats as everywhere
   else, its questions tagged **`<file> › Skylab`**; a click on the tag
   reopens Skylab at the file.
-- **A preview before Replace.** The change shows line by line before
-  anything is replaced.
+- **The change shown first.** Nothing Nova writes lands unseen.
 - **Notes too.** Nova works beside a note as well as a notebook.
 
-And two more from his first browser test of it:
-- **A mode for Nova's edits** (Settings › General › *Nova's edits in
-  Skylab*, `skylab.nova_edits`): **Ask first** (the default) shows every
-  change, Insert included, and makes it on a click; **Automatic** makes a
-  finished answer's changes itself, with an Undo under each block. Neither
-  ever runs a cell. Stage 5 grows this into the three run modes.
+And more from his browser tests of it:
+- **Proposals, as Windsurf does them.** Every change Nova writes waits in
+  the file, inline, red and green, with **Accept** and **Reject** there and
+  under its block in the answer. This replaced a first take with a preview
+  dialog and an Ask first / Automatic setting: Patrick dropped the setting,
+  since a change should always be accepted. Running code is stage 5's, where
+  the run modes come in.
+- **A notebook that explains itself.** Nova's code came bare, so the
+  framing asks for a Markdown cell before each code cell (what it does, the
+  paper's section and equation, how the names map to its symbols), and a
+  `markdown new` block is proposed as a Markdown cell.
+- **Notes get the same.** A Markdown block beside a note proposes **Add to
+  note** or **Replace note** (`markdown append`, `markdown note`).
 - **The paper first.** Nova was reading the paper (its answers cited the
   sections) but showed only its web and library searches, and ran them every
   time. The answer now opens with a **📖 Read *paper*** step, the framing
@@ -87,33 +97,34 @@ How it fits together:
   Nova stays where it is and docks beside it like any view (right, bottom or
   floating). While it's closed, its astronaut floats over the note area.
 - **The file on screen** is registered by its editor (`onScreen`): its
-  path, its text as it stands (unsaved edits included), and for a notebook
-  the cell in focus and the edits an answer can make. `useSkylabView` reads
-  it, and `askSkylab` sends the file, its text and the focused cell to the
-  backend's `skylab` view, which adds the paper the file's folder belongs to.
-- **Code in an answer** about the notebook on screen (`notebook/CodeActions`)
-  offers **Insert as new cell** and **Replace cell n**. Nova labels each
-  fence with where it goes (` ```python cell=3 `, ` ```python new `;
-  `notebook/novaEdits` reads it); a fence that names no cell aims at the
-  cell the question was asked from (the tag's `cellId`), and new cells go
-  after it. Both show the change line by line first (`notebook/diff`) and
-  change nothing until confirmed; a change made offers its **Undo**
-  (in memory, this session). Nothing ever runs.
-- **Notes get the same** (his next test: Nova wrote good notes but couldn't
-  put them in the note). A Markdown block in an answer beside a note offers
-  **Add to note** and **Replace note**, the fence's label (`markdown
-  append`, `markdown note`) putting its own first; an addition previews just
-  what's added. The note editor writes them through CodeMirror, so they save
-  like typing and Cmd-Z takes them back too; the Undo under the block only
-  acts while the note is as the change left it.
-- **Automatic** (`applyIfAutomatic`): when an answer ends whole (never a
-  failed or stopped one: `streamAnswer`'s `onCompleted`) and the setting
-  says so, its labelled blocks are made into the notebook at once, cells
-  found by number before any insert shifts them; a note takes its
-  whole-note replacement first, then each addition in order. Only while that notebook
-  is still on screen; otherwise the buttons stay.
+  path, its text as it stands (unsaved edits included), the cell in focus,
+  and the edits an accepted proposal makes (a notebook's cells, a note's
+  text). `useSkylabView` reads it, and `askSkylab` sends the file, its text
+  and the focused cell to the backend's `skylab` view, which adds the paper
+  the file's folder belongs to.
+- **Nova labels each block** with where it goes (` ```python cell=3 `,
+  ` ```python new `, ` ```markdown new `; beside a note ` ```markdown
+  append ` or ` ```markdown note `), read by `notebook/novaEdits`.
+- **A finished answer's labelled blocks are proposed** (`proposeAnswer`,
+  on `streamAnswer`'s `onCompleted`, so never a failed or stopped answer's):
+  a `cell=n` is found by number then, new cells wait after the cell the
+  question was asked from, in order. Only while that file is on screen;
+  otherwise, and for an unlabelled block, its buttons in the answer
+  (**Insert as new cell**, **Replace cell n**, **Add to note**, **Replace
+  note**) propose it.
+- **`proposals`** holds them all, in memory, this session: pending,
+  accepted (with its **Undo**), or rejected. The notebook shows a changed
+  cell's diff in place of its editor and a new cell as a green cell after
+  the one it would follow (`ProposalView`, long unchanged runs folded); a
+  note shows one proposal at a time in place of its text. With more than
+  one waiting, a bar offers **Accept all** and **Reject all**. A run of new
+  cells keeps its order however they're accepted (`anchorOf`). Accepting
+  needs the file on screen; from elsewhere the answer offers to open it.
+- **Accepted changes are ordinary edits**: a notebook's commit at once and
+  save; a note's go through CodeMirror, so ⌘Z takes them back too, and the
+  Undo under the block only acts while the note is as the change left it.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
-  the dock and asks why it failed, so its answer's Replace aims at that cell.
+  the dock and asks why it failed, so its answer's change aims at that cell.
 
 ## The tree
 

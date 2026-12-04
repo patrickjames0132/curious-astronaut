@@ -441,8 +441,7 @@
   gap: 6px;
   margin: -2px 0 10px;
 }
-.nb-code-actions > button,
-.nb-diff-actions > button {
+.nb-code-actions > button {
   padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -453,52 +452,24 @@
   cursor: pointer;
 }
 .nb-code-actions > button:hover,
-.nb-code-actions > button:focus-visible,
-.nb-diff-actions > button:hover {
+.nb-code-actions > button:focus-visible {
   border-color: var(--skylab-ink);
   color: var(--skylab-ink);
+}
+.nb-code-actions > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nb-code-actions > .nb-accept {
+  border-color: color-mix(in srgb, #6cbf7a 70%, var(--border));
+  color: #6cbf7a;
 }
 .nb-code-done {
   color: var(--muted);
   font-size: 12px;
 }
-.nb-diff {
-  flex-basis: 100%;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--skylab-ink) 45%, var(--border));
-  border-radius: 8px;
-  background: var(--panel);
-}
-.nb-diff-title {
-  margin: 0 0 6px;
-  font-size: 12.5px;
-  color: var(--text-strong);
-}
-.nb-diff-lines {
-  max-height: 260px;
-  overflow: auto;
-  margin: 0 0 8px;
-  font: 12px/1.45 var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-}
-.nb-diff-removed {
-  display: block;
-  background: color-mix(in srgb, #d9705c 16%, transparent);
-  color: #d9705c;
-}
-.nb-diff-added {
-  display: block;
-  background: color-mix(in srgb, #6cbf7a 16%, transparent);
-  color: #6cbf7a;
-}
-.nb-diff-same {
-  display: block;
-  color: var(--muted);
-}
-.nb-diff-actions {
-  display: flex;
-  gap: 6px;
-}
-.nb-diff-actions .nb-diff-confirm {
-  border-color: var(--skylab-ink);
-  color: var(--skylab-ink);
+
+/* A new cell Nova proposes (v9.21.0): green until accepted. */
+.nb-cell-proposed {
+  margin: 6px 0 6px 44px;
 }

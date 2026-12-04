@@ -128,6 +128,14 @@ const SECTIONS = [
       { id: 'retrieval', label: 'Retrieval' },
     ],
   },
+  {
+    // Its own section since v9.21.0 (Patrick: not in General).
+    id: 'skylab',
+    icon: '🧪',
+    label: 'Skylab',
+    blurb:
+      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
+  },
 ] as const
 
 /** A section id from {@link SECTIONS}. */
@@ -1040,7 +1048,7 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     key: 'skylab-dir',
-    section: 'general',
+    section: 'skylab',
     label: 'Skylab folder',
     hint: 'Where Skylab keeps your notes, as plain files you can open in Finder or any editor. Empty = ~/Documents/Skylab. Changing it starts Skylab in the new folder; move your notes over yourself.',
     control: (draft, edit) => (
@@ -1059,7 +1067,7 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     key: 'skylab-open-with',
-    section: 'general',
+    section: 'skylab',
     label: 'Open notebooks with',
     hint: 'Apps for a notebook’s “Open in…”, besides the ones Skylab finds by itself (VS Code, Cursor, PyCharm). One per line as Name: command; {file} becomes the notebook’s path, or it goes on the end. Run without a shell.',
     control: (draft, edit) => (
@@ -1071,29 +1079,6 @@ const ROW_DEFS: RowDef[] = [
           })
         }
       />
-    ),
-  },
-  {
-    key: 'skylab-nova-edits',
-    section: 'general',
-    label: 'Nova’s edits in Skylab',
-    hint: 'How what Nova writes in an answer reaches the notebook or note you asked from. Ask first shows each change, line by line, and makes it when you press Insert, Replace or Add. Automatic makes it as the answer ends, with an Undo under each change. Either way, nothing runs until you run it.',
-    control: (draft, edit) => (
-      <select
-        value={draft.skylab?.nova_edits ?? 'ask'}
-        onChange={(event) =>
-          edit((next) => {
-            next.skylab = {
-              open_with: [],
-              ...next.skylab,
-              nova_edits: event.target.value as 'ask' | 'auto',
-            }
-          })
-        }
-      >
-        <option value="ask">Ask first</option>
-        <option value="auto">Automatic</option>
-      </select>
     ),
   },
   {

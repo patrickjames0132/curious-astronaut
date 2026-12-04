@@ -1249,7 +1249,9 @@ def test_skylab_frames_the_notebook_and_asks_for_whole_cells(monkeypatch):
     assert "```python cell=3 replaces cell 3" in prompt and "```python new" in prompt
     assert "```markdown append" in prompt and "```markdown note" in prompt
     # Code isn't held to the voice's brevity, and never left half-written.
-    assert "Code is exempt from keeping answers short" in prompt and "placeholder" in prompt
+    assert "exempt from keeping answers short" in prompt and "placeholder" in prompt
+    # The notebook explains itself, in Markdown cells beside the code.
+    assert "```markdown new cell before each code cell" in prompt
     assert "--- Cell 3 (code) ---" in prompt
     assert "reading a research paper in the Reader" not in prompt
     assert "find_papers" not in seen["tools"]

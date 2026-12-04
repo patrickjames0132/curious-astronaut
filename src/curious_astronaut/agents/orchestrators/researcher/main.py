@@ -465,12 +465,13 @@ def _prompt(
         # reader's own note or notebook, and the paper its folder belongs to
         # when it belongs to one. The paper is the source: the first browser
         # test showed Nova searching the web for the paper it already held.
-        # A code change is a whole cell in one block whose fence names where
-        # it goes (`python cell=3`, `python new`): what the notebook's
-        # Replace and Insert buttons, and its automatic edits, apply. Code is
-        # exempt from the teaching voice's "keep it tight": under it, asked to
-        # implement SAC, the model wrote one cell and stopped mid-way on a
-        # `tau_placeholder = None` (v9.21.0's browser test).
+        # A change is a whole cell in one block whose fence names where it
+        # goes (`python cell=3`, `python new`, `markdown new`): proposed in
+        # the notebook as a diff to accept or reject (the frontend's
+        # `skylab/proposals`). The notebook explains itself in Markdown cells
+        # (Patrick: the code came bare). Code is exempt from the teaching
+        # voice's "keep it tight": under it, asked to implement SAC, the model
+        # wrote one cell and stopped mid-way on a `tau_placeholder = None`.
         context = (
             "The student is working in Skylab, where they keep notes and "
             "Python notebooks beside the papers they study, and is asking you, "
@@ -490,22 +491,36 @@ def _prompt(
             "needed. There is no citation graph and no find_papers, so there "
             "are no numbered papers and no [n] citations; ignore any "
             "instruction above to search the literature.\n\n"
-            "When you write or change code, give each cell whole and ready to "
-            "run in its own fenced block, and label the fence with where it "
-            "goes: ```python cell=3 replaces cell 3, and ```python new is a new "
-            "cell (new cells go after the cell in focus, in the order you "
-            "give them, or at the end). Say the same in a word before each "
-            "block. Only change what needs changing, and keep the student's "
-            "names and style. Code is exempt from keeping answers short: when "
-            "asked to implement something, write all of it, split into several "
-            "cells of a few dozen lines each, every one complete. Never stop "
-            "partway, leave a placeholder or write '...' for code to fill in; "
-            "if the whole is too long for one answer, finish the cells for its "
-            "first part and say what the next ones will do. Keep the prose "
-            "around the code brief. You cannot run code here: say what you expect a "
-            "cell to print, and what to check if it doesn't.\n\n"
-            "Beside a note, when you write text for it, give that text in a "
-            "fenced block labelled with where it goes: ```markdown append adds "
+            "Every change you write is a proposal: it waits in the notebook, "
+            "shown as a diff, until the student accepts or rejects it. When you "
+            "write or change a cell, give it whole and ready to run in its own "
+            "fenced block, and label the fence with where it goes: ```python "
+            "cell=3 replaces cell 3, and ```python new is a new code cell; "
+            "```markdown new and ```markdown cell=2 do the same for Markdown "
+            "cells. New cells go after the cell in focus, in the order you give "
+            "them, or at the end. Say the same in a word before each block. "
+            "Only change what needs changing, and keep the student's names and "
+            "style.\n\n"
+            "The notebook should explain itself, not just run: when you add "
+            "code, put a ```markdown new cell before each code cell saying in "
+            "plain words what it does and why, which part of the paper it "
+            "implements (its section, and the equation in LaTeX, $...$ or "
+            "$$...$$, in the paper's notation), and how the code's names map "
+            "to the paper's symbols; after a cell whose result matters, a short "
+            "Markdown cell on what to look for in its output. Comment the code "
+            "where a line isn't obvious. Code and its explanations are exempt "
+            "from keeping answers short: when asked to implement something, "
+            "write all of it, split into several cells of a few dozen lines "
+            "each, every one complete. Never stop partway, leave a placeholder "
+            "or write '...' for code to fill in; if the whole is too long for "
+            "one answer, finish the cells for its first part and say what the "
+            "next ones will do. Keep your chat prose around the blocks brief, "
+            "since the explanations live in the notebook. You cannot run code "
+            "here: say what you expect a cell to print, and what to check if it "
+            "doesn't.\n\n"
+            "Beside a note, when you write text for it, give that text, as a "
+            "proposal too, in a fenced block labelled with where it goes: "
+            "```markdown append adds "
             "it to the end of the note, and ```markdown note replaces the whole "
             "note (give the whole note then, keeping what still stands). Use "
             "four backticks for that fence when the text holds a code block "

@@ -6,13 +6,15 @@
  *   a vanished kernel replaced once, and autosaving the .ipynb. Real CodeMirror; the API stubbed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
+import { fileOnScreen } from '../../../src/skylab/onScreen'
+import { clearProposals, propose } from '../../../src/skylab/proposals'
 import type { ReactElement } from 'react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import workspace from '../../../src/store/workspace'
 import transcript from '../../../src/store/transcript'
 import explorations from '../../../src/store/explorations'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { startCompletion } from '@codemirror/autocomplete'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -423,4 +425,42 @@ it('Fix with Nova opens the dock and asks why the failing cell failed, from that
   )
   expect(body.file).toBe('n.ipynb')
   expect(body.focus).toBe(1)
+})
+
+it('shows Nova’s proposals inline, and changes the notebook only on Accept', async () => {
+  await open('x = 1', 'y = 2')
+  const cells = fileOnScreen()!.cells!
+  act(() => {
+    propose('n.ipynb', 'y = 20', { kind: 'cell', cellId: cells.idAt(2)! })
+    propose('n.ipynb', '## Why x', {
+      kind: 'new-cell',
+      afterId: cells.idAt(1)!,
+      cellType: 'markdown',
+    })
+  })
+  // The changed cell shows its diff in place of its editor, red out and green in.
+  const change = screen.getByRole('group', { name: 'Nova suggests a change to cell 2' })
+  expect(change.querySelector('.proposal-removed')!.textContent).toContain('y = 2')
+  expect(change.querySelector('.proposal-added')!.textContent).toContain('y = 20')
+  // The new cell waits after the cell it would follow, before the next one.
+  const added = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
+  const order = [...document.querySelectorAll('.nb-cell, .proposal')].map((element) =>
+    element.getAttribute('aria-label'),
+  )
+  expect(order.indexOf(added.getAttribute('aria-label'))).toBe(1)
+  expect(screen.getByText('2 changes from Nova, waiting for you')).toBeTruthy()
+  expect(cells.source(cells.idAt(2)!)).toBe('y = 2')
+
+  fireEvent.click(within(change).getByRole('button', { name: 'Accept' }))
+  expect(cells.source(cells.idAt(2)!)).toBe('y = 20')
+  // Accepting redraws the cells, so the new cell's proposal is found afresh.
+  const waiting = screen.getByRole('group', { name: 'Nova suggests a new Markdown cell' })
+  fireEvent.click(within(waiting).getByRole('button', { name: 'Reject' }))
+  expect(
+    screen
+      .queryAllByRole('group', { name: /Nova suggests/ })
+      .map((group) => group.getAttribute('aria-label')),
+  ).toEqual([])
+  expect(document.querySelectorAll('.nb-cell')).toHaveLength(2)
+  clearProposals()
 })

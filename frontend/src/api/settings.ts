@@ -16,9 +16,6 @@
  * typed; everything else rides along untouched (the whole object round-trips
  * back to the server on save, so unknown sections must be preserved).
  */
-/** How Nova's edits reach a notebook or note: 'ask' previews them, 'auto' makes them. */
-export type NovaEdits = 'ask' | 'auto'
-
 export interface AppConfig {
   storage: {
     data_dir: string
@@ -46,12 +43,7 @@ export interface AppConfig {
   graph: { cache_ttl: number; [key: string]: unknown }
   ui: { default_theme: 'dark' | 'light'; [key: string]: unknown }
   /** Skylab (v9.20.0): the reader's own apps for a notebook's "Open in…". */
-  skylab?: {
-    open_with: { name: string; command: string }[]
-    /** How Nova's edits reach the file in Skylab: shown first, or made (v9.21.0). */
-    nova_edits?: NovaEdits
-    [key: string]: unknown
-  }
+  skylab?: { open_with: { name: string; command: string }[]; [key: string]: unknown }
   sources: {
     semantic_enabled: boolean
     embedding: { model: string; dim: number; query_prefix: string; device: string }

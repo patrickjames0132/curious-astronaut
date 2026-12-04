@@ -34,6 +34,9 @@ import { SkylabRequestError, readSkylabNote } from '../api'
 import { prepareMath } from '../notation/prepareMath'
 import { STATUS_TEXT, useAutosave } from './useAutosave'
 import { showFile } from './onScreen'
+import ProposalView from './ProposalView'
+import { pendingIn, settleAll, useProposals } from './proposals'
+import { appended } from './notebook/novaEdits'
 
 export { SAVE_DELAY_MS } from './useAutosave'
 
@@ -183,6 +186,11 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     replacing.current = false
   }
 
+  // Nova's proposals for this note, shown one at a time (v9.21.0).
+  useProposals()
+  const waiting = pendingIn(path)
+  const proposal = waiting[0]
+
   return (
     <div className={`skylab-note${preview ? ' with-preview' : ''}`}>
       <div className="skylab-note-bar">
@@ -209,7 +217,42 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
         </div>
       )}
       <div className="skylab-note-panes">
-        <div className="skylab-note-edit" ref={host} />
+        {/* Nova's proposal, in place of the text until accepted or rejected
+            (v9.21.0); the editor stays built beneath it, just hidden. */}
+        {proposal && (
+          <div className="skylab-note-edit skylab-note-proposal">
+            {waiting.length > 1 && (
+              <div className="proposal-bar" role="group" aria-label="Nova’s changes">
+                <span>{waiting.length} changes from Nova; this is the first.</span>
+                <button
+                  type="button"
+                  className="proposal-accept"
+                  onClick={() => settleAll(path, true)}
+                >
+                  Accept all
+                </button>
+                <button type="button" onClick={() => settleAll(path, false)}>
+                  Reject all
+                </button>
+              </div>
+            )}
+            <ProposalView
+              proposal={proposal}
+              before={text}
+              after={
+                proposal.change.kind === 'note' && proposal.change.mode === 'append'
+                  ? appended(text, proposal.code)
+                  : `${proposal.code}\n`
+              }
+              title={
+                proposal.change.kind === 'note' && proposal.change.mode === 'append'
+                  ? 'Nova suggests adding to this note'
+                  : 'Nova suggests rewriting this note'
+              }
+            />
+          </div>
+        )}
+        <div className="skylab-note-edit" ref={host} hidden={!!proposal} />
         {preview && (
           <div className="skylab-note-preview md" aria-label="Preview">
             {text.trim() ? (

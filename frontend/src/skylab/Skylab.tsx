@@ -322,9 +322,10 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           </span>
         )}
         <span className="skylab-head-actions">
-          {/* A notebook renders its own Markdown cells; Preview is the notes'. */}
+          {/* Preview is the notes': a notebook renders its own Markdown cells,
+              and a folder's page has nothing to preview. */}
           <button
-            hidden={openIsNotebook}
+            hidden={!openNote || openIsNotebook}
             type="button"
             className={`skylab-tool${preview ? ' on' : ''}`}
             onClick={() => setPreview((prev) => !prev)}
