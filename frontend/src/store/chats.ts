@@ -138,8 +138,32 @@ export function mentionsChat(message: string, chat: ChatEntry): boolean {
   return message.includes(`@thread[${chat.label}]`)
 }
 
-/** A tag naming one paper's view, the only kind a transcript shows. */
-export type PaperTag = TurnTag & { tool: TurnTool }
+/** A tag naming one place a transcript shows: a paper's view, or (v9.21.0)
+ *  a file in Skylab. */
+export type PaperTag = TurnTag & { tool: TurnTool | 'skylab' }
+
+/**
+ * A place's tool as the label names it: the paper's tool, or Skylab.
+ *
+ * @param tool The place's tool.
+ * @returns Its name.
+ */
+export function placeToolName(tool: TurnTool | 'skylab'): string {
+  return tool === 'skylab' ? 'Skylab' : TURN_TOOL_NAMES[tool]
+}
+
+/**
+ * The tag for a question asked in Skylab, beside a note or notebook
+ * (v9.21.0). It names a file, not a paper: its thread id is empty, and a
+ * click opens Skylab at the file (`assistant/useTurnTags`).
+ *
+ * @param path The file's workspace-relative path.
+ * @returns The tag, titled with the file's name.
+ */
+export function skylabTag(path: string): TurnTag {
+  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.(md|ipynb)$/i, '')
+  return { threadId: '', title: name, tool: 'skylab', path }
+}
 
 /**
  * Where a question reads as asked: its tag, except that a bridge question
@@ -174,7 +198,7 @@ export function tagLabel(
   const place = shownPlace(tag)
   if (!place) return 'General'
   const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
-  return `${title}${LABEL_SEPARATOR}${TURN_TOOL_NAMES[place.tool]}`
+  return `${title}${LABEL_SEPARATOR}${placeToolName(place.tool)}`
 }
 
 /**
@@ -194,6 +218,7 @@ export function placePhrase(
   const place = shownPlace(tag)
   if (!place) return null
   const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
+  if (place.tool === 'skylab') return `${title} in Skylab`
   return place.tool === 'reader'
     ? `${title} in the Reader`
     : `the ${TURN_TOOL_NAMES[place.tool]} of ${title}`
@@ -206,6 +231,8 @@ export function placePhrase(
  * @returns Its papers, as stamped.
  */
 export function tagPapers(tag: TurnTag): TagPaper[] {
+  // A Skylab question is about a file, not a paper (v9.21.0).
+  if (tag.tool === 'skylab') return []
   return tag.tool === 'across' && tag.papers?.length
     ? tag.papers
     : [{ threadId: tag.threadId, title: tag.title }]

@@ -84,7 +84,7 @@ import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTag
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
 import { highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
-import { TURN_TOOL_NAMES, placePhrase, shownPlace, tagLabel } from '../store/chats'
+import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
@@ -163,10 +163,13 @@ export const NARROW_QUERY = '(max-width: 900px)'
  */
 function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean {
   if (!left || !right) return !left && !right
+  // A Skylab question's place is its file (v9.21.0); a paper's, its papers.
   const papers = (tag: TurnTag) =>
-    tagPapers(tag)
-      .map((paper) => paper.threadId)
-      .join()
+    tag.tool === 'skylab'
+      ? (tag.path ?? '')
+      : tagPapers(tag)
+          .map((paper) => paper.threadId)
+          .join()
   return left.tool === right.tool && papers(left) === papers(right)
 }
 
@@ -366,13 +369,13 @@ export default function Teacher({
   // Without a view of its own (the graph, the cards, Criticisms), a paper
   // whose graph is loaded asks over that graph, as `useConversation` stamps it.
   const screenTag: TurnTag | undefined = view
-    ? paperTag(view.thread, view.tool)
+    ? view.tag
     : hasGraph && subject?.identity
       ? paperTag(subject, 'graph')
       : undefined
   const owns = (index: number) => sameTag(chat[index - 1]?.tag, screenTag)
   // A view's own provider, for the papers its searches find.
-  const viewProvider = view?.thread.data.provider ?? 's2'
+  const viewProvider = view?.provider ?? 's2'
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const dispatch = useAppDispatch()
@@ -687,7 +690,8 @@ export default function Teacher({
       if (!view.available) return
       const question = attachedMessage(attached, quote ? quotedMessage(typed, quote) : typed)
       // A passage attached is about the paper it came from: never placed.
-      const placeable = !quote && !attached.some((choice) => choice.kind === 'paper')
+      const placeable =
+        view?.placeable !== false && !quote && !attached.some((choice) => choice.kind === 'paper')
       const passage = quote
       setAttached([])
       setInput('')
@@ -697,7 +701,7 @@ export default function Teacher({
       const askHere = () =>
         dispatch(
           view.ask({
-            threadId: view.thread.id,
+            threadId: view.thread?.id ?? '',
             question,
             provider: viewProvider,
             sourceIds: scopeArg,
@@ -869,7 +873,7 @@ export default function Teacher({
     if (view)
       void dispatch(
         view.ask({
-          threadId: view.thread.id,
+          threadId: view.thread?.id ?? '',
           question,
           provider: viewProvider,
           sourceIds: scopeArg,
@@ -943,7 +947,7 @@ export default function Teacher({
       // what its answer lights is read off its words, as for any question.
       void dispatch(
         view.ask({
-          threadId: view.thread.id,
+          threadId: view.thread?.id ?? '',
           question: text,
           provider: viewProvider,
           sourceIds: scopeArg,
@@ -968,8 +972,14 @@ export default function Teacher({
   // not yet the one on screen. A placed question counts as typed: only the
   // bar's typed messages are placed, and until 2026-10-30 placing dropped
   // the stamp, so a saved one has `placedFrom` alone to show for it.
+  // A Skylab question (v9.21.0) is editable only beside its own file: asked
+  // again from anywhere else (`askAt`), it would have no note or notebook.
   const editable = (message: ChatMsg, index: number) =>
-    message.role === 'user' && (message.typed || !!message.placedFrom) && !searching && !placing
+    message.role === 'user' &&
+    (message.typed || !!message.placedFrom) &&
+    !searching &&
+    !placing &&
+    !(message.tag?.tool === 'skylab' && !owns(index + 1))
       ? (body: string) => editQuestion(index, body)
       : undefined
 
@@ -1011,7 +1021,7 @@ export default function Teacher({
     dispatch(failedTurnDropped(index, activeKey))
     void dispatch(
       view.ask({
-        threadId: view.thread.id,
+        threadId: view.thread?.id ?? '',
         question: question.text,
         provider: viewProvider,
         history,
@@ -1584,7 +1594,7 @@ export default function Teacher({
         key,
         label,
         paper: place ? label.slice(0, label.lastIndexOf(' › ')) : null,
-        tool: place ? TURN_TOOL_NAMES[place.tool] : null,
+        tool: place ? placeToolName(place.tool) : null,
       })
     }
     return [...seen.values()]

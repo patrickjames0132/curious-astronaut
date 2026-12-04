@@ -60,6 +60,16 @@ export type AssistantView =
       known?: string[]
       learning?: string[]
     }
+  | {
+      /** A note or notebook in Skylab (v9.21.0): the file as it stands on
+       *  screen, unsaved edits included; the server adds the paper its folder
+       *  belongs to. */
+      kind: 'skylab'
+      file: string
+      content: string
+      /** The 0-based index of the notebook cell in focus. */
+      focus?: number
+    }
 
 /** What a question can set running: an answer, a lecture over the graph, or
  *  a guided read of the paper in the Reader. */
@@ -935,6 +945,41 @@ export async function streamAskReader(
       { ...rest, view: { kind: 'reader', paper, section, title, places, figures } },
       handlers.signal,
     ),
+    handlers,
+  )
+}
+
+/**
+ * Stream an answer from Skylab's assistant (v9.21.0): the researcher,
+ * graph-free, beside a note or notebook as it stands on screen, and the paper
+ * whose folder it sits in. The same events as {@link streamAskSources}.
+ *
+ * @param body The question, the file and its current text, the cell in
+ *             focus, the history, the sibling index, and the provider and
+ *             library scope.
+ * @param handlers Event handlers; see {@link AskSourcesHandlers}.
+ */
+export async function streamAskSkylab(
+  body: {
+    question: string
+    /** The file's workspace-relative path. */
+    file: string
+    /** Its text as the editor holds it (a notebook's `.ipynb` JSON). */
+    content: string
+    /** The 0-based index of the notebook cell in focus. */
+    focus?: number
+    provider: Provider
+    source_ids?: string[]
+    history?: HistoryTurn[]
+    thread_context?: ThreadContext[]
+    quick?: boolean
+    model?: string
+  },
+  handlers: AskSourcesHandlers,
+): Promise<void> {
+  const { file, content, focus, ...rest } = body
+  await relayAssistant(
+    await postAssistant({ ...rest, view: { kind: 'skylab', file, content, focus } }, handlers.signal),
     handlers,
   )
 }
