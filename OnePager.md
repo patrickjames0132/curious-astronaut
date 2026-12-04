@@ -2157,35 +2157,65 @@ than deleted so the plan doesn't get re-proposed.
          Markdown explanation cells beside the code; places in the paper as
          links into its Reader, with Back to Skylab; and chats that follow a
          moved file or point to another exploration's.
-      5. **Nova implements a paper** (the old stage 6, grown). *Stage 4
-         already delivered part of it: Nova writes code with Markdown cells
-         citing the paper, as proposals the reader accepts, and those
-         citations link to the Reader. What's left is Nova running cells
-         itself, in the three modes below.* Nova reads the
-         paper (the Reader's text, equations and sections) and writes a
-         notebook into the paper's folder: code, with Markdown cells
-         explaining each step and **citing where it comes from** ("Eq. 3,
-         §2.1"), linking back to the passage in the Reader, so the code stays
-         grounded in the paper. Cells appear in the open notebook as Nova
-         writes them. Nova runs on the backend, so it can use the notebook's
-         own kernel: write a cell, run it, read the output or traceback, fix
-         it, run again. Also in scope: lecture notes and Reader highlights
-         exported as Markdown.
+      5. **Nova implements a paper: Nova runs what it writes.** *Planned
+         2026-12-04, after stage 4 shipped (v9.23.0); pick up here.*
+         **What stage 4 already gives it:** Nova reads the notebook and its
+         paper, writes code with Markdown cells citing the paper (as links
+         into the Reader), places each cell (`python cell=N`, `new
+         after=N`), and every change is a **proposal** the reader accepts
+         inline. **What's left is running:** Nova executes cells in the
+         notebook's own kernel, reads the output or traceback, fixes and
+         runs again, so "implement this paper" ends with a notebook that
+         runs, not one the reader debugs. Also in scope: lecture notes and
+         Reader highlights exported as Markdown.
          - **Three run modes, the reader's choice** (Patrick: "just like you
-           with auto-mode, permission, etc."), set in Settings and switchable
-           per notebook:
-           - **Ask before running**: Nova writes cells; the reader runs them.
-             The safest mode, but Nova can't fix its own errors unattended.
-           - **Run with limits**: Nova runs and fixes on its own, but only in
-             that notebook's kernel, asking first before any `%pip install`,
-             any write outside the paper's folder, or any network download,
-             and stopping after a fixed number of attempts per cell.
-           - **Autonomous**: Nova runs whatever it writes. The help text should
-             say plainly that this runs model-written code with the reader's
-             permissions, and point to the Docker stage as its sandbox.
-         - Open: which mode is the default (Run with limits is the likely
-           pick); the attempt and token budgets (like the researcher's
-           `BUDGETS`); how a mode change shows in the notebook's header.
+           with auto-mode, permission, etc."), a default in Settings › Skylab
+           and a quick switch in Nova's panel (like Claude Code's mode
+           toggle), shown in the notebook's header:
+           - **Ask before running**: Nova proposes; the reader runs. Today's
+             behaviour.
+           - **Run with limits**: Nova runs and fixes on its own, only in
+             that notebook's kernel, asking first before any `%pip install`
+             or `!` shell line, network download, or write outside the paper's
+             folder, and stopping after a fixed number of attempts per cell.
+           - **Autonomous**: Nova runs whatever it writes. The help text says
+             plainly that this runs model-written code with the reader's
+             permissions, and points to stage 7's Docker sandbox.
+         - **Decide first** (open questions for Patrick):
+           1. **Proposals vs running.** Stage 4 settled that a change is
+              always accepted, never auto-applied; an unattended
+              fix-and-retry loop can't wait for an Accept on every attempt.
+              Options: (a) in the two running modes, Nova's edits apply as it
+              goes, each with Undo, and the session's changes are reviewed
+              together at the end (one "Accept all / Revert all"); (b) Nova
+              runs a proposal *before* it's accepted, showing its output
+              under the diff, so Accept means "keep what you just saw work";
+              (c) running modes only run, and edits stay proposals. (b) keeps
+              stage 4's promise best; (a) is what an agent loop needs.
+           2. **The default mode** (Run with limits is the likely pick).
+           3. **Budgets**: attempts per cell, steps per request, wall clock,
+              tokens (like the researcher's `BUDGETS`), and what Nova says
+              when one runs out.
+           4. **What "limits" can promise without Docker.** Before stage 7,
+              catching `%pip`, `!`, `subprocess`, sockets or writes is a
+              static check of the code, a heuristic. Say so in the help
+              rather than overclaim.
+         - **How it fits what's built:**
+           - Backend: the researcher gains notebook tools for Skylab's view
+             (`run_cell`, `read_outputs`, `propose_cell`), running through
+             `services/skylab/kernels.py`'s kernel for that notebook (the one
+             the editor opened), so outputs land in the notebook the reader
+             sees. The answer streams proposals and runs as events, as it
+             streams traces now.
+           - Frontend: proposals (`skylab/proposals.ts`) gain a "ran" state
+             with its outputs; the notebook shows a cell Nova is running
+             (the run gutter's `*`); **Stop** interrupts the kernel and ends
+             the loop.
+           - Tests: a fake kernel for the loop; real-kernel tests outside
+             the sandbox (they need local ports).
+         - **First step next session:** settle decision 1 with Patrick, then
+           spike `run_cell` from the backend against the open notebook's
+           kernel (outputs reaching the editor live) before any UI.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.
