@@ -37,13 +37,83 @@
   font-weight: 700;
   letter-spacing: 0.01em;
 }
-.skylab-root {
+/* Where you are (v9.21.0, `SkylabCrumbs`): the folders give way first when
+   it's long, then the Skylab folder, the file last; the header's status
+   lines keep their words (up to a cap) beside it. */
+.skylab-crumbs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.skylab-crumb {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
+  padding: 2px 3px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button.skylab-crumb {
+  cursor: pointer;
+}
+button.skylab-crumb:hover,
+button.skylab-crumb:focus-visible {
+  color: var(--skylab-ink);
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
+}
+.skylab-crumb-root {
+  flex: 0 3 auto;
+}
+.skylab-crumb-step {
+  display: flex;
+  align-items: center;
+  min-width: 2.5em;
+  flex: 0 10 auto;
+}
+.skylab-crumb-step.last {
+  min-width: 4em;
+  flex: 0 1 auto;
+}
+.skylab-crumb-step > .skylab-crumb {
+  flex: 0 1 auto;
+}
+.skylab-crumb-sep {
+  flex-shrink: 0;
+  padding: 0 2px;
+  opacity: 0.6;
+}
+.skylab-crumb-file {
+  color: var(--text-strong);
+}
+.skylab-crumb-copy {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
   color: var(--muted);
+  cursor: pointer;
+}
+.skylab-crumb-copy svg {
+  width: 14px;
+  height: 14px;
+}
+.skylab-crumb-copy:hover,
+.skylab-crumb-copy:focus-visible {
+  color: var(--skylab-ink);
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
 }
 .skylab-failure {
   min-width: 0;
@@ -58,6 +128,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  /* Its words first: the breadcrumb beside it gives way, to a cap. */
+  flex: 0 0 auto;
+  max-width: 45%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -315,13 +388,6 @@
   padding: 8px 22px;
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;
-}
-.skylab-note-path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
 }
 .skylab-note-status {
   margin-left: auto;

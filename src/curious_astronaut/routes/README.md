@@ -523,7 +523,7 @@ short-circuit is service-level behavior, tested in
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/skylab/tree` | the whole workspace, folders first, hidden files left out: `{root, entries, truncated}` |
+| `GET /api/skylab/tree` | the whole workspace, folders first, hidden files left out: `{root, root_path, entries, truncated}` (`root` as shown, `~/…`; `root_path` whole, for copying, v9.21.0) |
 | `GET /api/skylab/note?path=` | one Markdown note's text and modification time |
 | `PUT /api/skylab/note` | save a note, `{path, content, version?}`; **409 `{conflict: true, version}`** when it changed on disk since that version. `version` is the file's nanosecond modification time **as a string**: as a JSON number the browser rounded it (19 digits, past 2^53) and every save was a false conflict |
 | `POST /api/skylab/notes` | start an empty note in a folder (`Untitled`, numbered if taken) |

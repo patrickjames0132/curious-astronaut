@@ -100,7 +100,12 @@ overlays).
 - **Skylab has its own section** (v9.21.0, Patrick: not in General): the
   folder it keeps notes in (`storage.skylab_dir`) and the reader's own apps
   for a notebook's "Open in…" (`skylab.open_with`). A plain section, no
-  sub-pages, until it holds more.
+  sub-pages, until it holds more. **Those apps are a list editor**
+  (`OpenWithList`), the way Windows edits the PATH (Patrick): a row per
+  app, New / Edit / Delete / Move up / Move down beside it, a row edited in
+  place (Enter keeps it, Escape leaves it, one left empty goes). It replaced
+  a box of `Name: command` lines, where a mistyped line silently wasn't an
+  app. No Browse: a page can't learn an app's path on disk.
 - **Library is a section of four sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*

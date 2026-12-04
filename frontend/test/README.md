@@ -52,6 +52,8 @@ test/
     prepareMath.test.ts       — money is not math: what remark-math is
                                 allowed to see
   settings/
+    OpenWithList.test.tsx     — the apps list: New, edit in place, Enter
+                                and Escape, empty rows going, move, delete
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
   store/
@@ -151,6 +153,8 @@ test/
     openPaperRef.test.ts      — a place opened in the file's paper's Reader:
                                 a new thread, or the one there, or the one in
                                 the folder's exploration; "Opening…" meanwhile
+    SkylabCrumbs.test.tsx     — the header's breadcrumb: folders opening,
+                                the path on disk copied
     SkylabMarkdown.test.tsx   — a file's own Markdown: Reader links, the web
                                 in a new tab
     SkylabReturnPill.test.tsx — Back to Skylab, only over the Reader a link

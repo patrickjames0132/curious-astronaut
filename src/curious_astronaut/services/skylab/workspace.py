@@ -237,7 +237,12 @@ def tree() -> dict[str, Any]:
         return entries
 
     entries = walk(base)
-    return {"root": display_root(), "entries": entries, "truncated": budget[0] <= 0}
+    return {
+        "root": display_root(),
+        "root_path": str(root()),
+        "entries": entries,
+        "truncated": budget[0] <= 0,
+    }
 
 
 def _note_path(relative: str) -> Path:

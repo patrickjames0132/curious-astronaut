@@ -197,9 +197,6 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     <PaperRefContext.Provider value={openPlace}>
       <div className={`skylab-note${preview ? ' with-preview' : ''}`}>
         <div className="skylab-note-bar">
-          <span className="skylab-note-path" title={path}>
-            {path.replace(/\.md$/i, '')}
-          </span>
           <span
             className={`skylab-note-status is-${state}`}
             role="status"

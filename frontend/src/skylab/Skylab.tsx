@@ -31,6 +31,7 @@ import {
 } from '../api'
 import { useOpening, useSkylabStatus } from './readerTrip'
 import { EarlierChatsBanner } from './NovaAsides'
+import SkylabCrumbs from './SkylabCrumbs'
 import { moveProposals } from './proposals'
 import { useAppDispatch } from '../store'
 import { skylabPathMoved } from '../store/explorations'
@@ -333,13 +334,20 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           <SkylabIcon size={22} />
           <h1>Skylab</h1>
         </span>
-        <span
-          className="skylab-root"
-          data-tour="skylab-root"
-          title="Your notes are plain Markdown files in this folder: open them in Finder or any editor. Settings → Skylab changes where it is."
-        >
-          {tree?.root ?? ''}
-        </span>
+        {/* Where you are, as one breadcrumb (v9.21.0, Patrick): the Skylab
+            folder, the folders, the open file; it replaced each editor's own
+            path bar. */}
+        <SkylabCrumbs
+          rootLabel={tree?.root ?? ''}
+          rootPath={tree?.root_path ?? ''}
+          at={openNote ?? folder ?? ''}
+          isFile={!!openNote}
+          onFolder={(place) => {
+            setOpenNote(null)
+            setSelected(place || null)
+            if (place) setExpanded((prev) => new Set([...prev, ...lineage(place), place]))
+          }}
+        />
         {failure && (
           <span className="skylab-failure" role="alert">
             {failure}

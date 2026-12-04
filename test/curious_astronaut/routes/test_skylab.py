@@ -30,6 +30,10 @@ def test_note_round_trip_and_tree(client):
     assert read == saved
 
     tree = client.get("/api/skylab/tree").json
+    # The folder on disk too, whole, for the breadcrumb's copy (v9.21.0).
+    from curious_astronaut.services.skylab import workspace
+
+    assert tree["root_path"] == str(workspace.root())
     assert [entry["path"] for entry in tree["entries"]] == ["Untitled.md"]
     assert tree["truncated"] is False
 

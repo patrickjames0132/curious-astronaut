@@ -26,6 +26,8 @@ export interface SkylabEntry {
 export interface SkylabTree {
   /** The folder on disk, for display (`~/Documents/Skylab`). */
   root: string
+  /** The folder's full path on disk, for copying (v9.21.0). */
+  root_path?: string
   entries: SkylabEntry[]
   /** The listing stopped at the server's cap. */
   truncated: boolean

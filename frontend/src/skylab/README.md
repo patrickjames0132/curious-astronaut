@@ -32,6 +32,7 @@ skylab/
                    usePaperPlaces
   readerTrip.ts  — opening a paper from a link, and the way back to Skylab
   SkylabReturnPill.tsx — Back to Skylab, over the Reader a link opened
+  SkylabCrumbs.tsx — where you are, in the header: a breadcrumb with copy
   SkylabMarkdown.tsx — a notebook's Markdown cells and a note's preview:
                    math, Reader links, web links in a new tab
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
@@ -69,6 +70,15 @@ dock in Skylab yet.
 (Patrick: "a nice neon purple that glows") went to every card on the card
 home at review, each in its own accent (`tools/README.md`).
 
+
+**The header says where you are** (v9.21.0, `SkylabCrumbs`): the Skylab
+folder, the folders, and the open file (or the folder whose page is
+showing) as one breadcrumb, which replaced the root alone up here and each
+editor's own path bar below (Patrick). Long paths shorten in the middle,
+the folders first; the whole path on disk is its tooltip, and ⧉ copies it
+(the tree sends `root_path` for that). A folder in it opens its page, as
+the tree does. The header's status lines ("Opening …", "Now in …") keep
+their words beside it, up to a cap, and the breadcrumb gives way.
 ## Nova beside Skylab (v9.21.0, stage 4)
 
 Settled with Patrick on 2026-12-03, all three of his picks:

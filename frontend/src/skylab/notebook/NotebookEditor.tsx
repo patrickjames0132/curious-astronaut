@@ -676,10 +676,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   return (
     <PaperRefContext.Provider value={openPlace}>
       <div className="nb">
+        {/* The path is the header's breadcrumb now (`SkylabCrumbs`). */}
         <div className="skylab-note-bar nb-bar">
-          <span className="skylab-note-path" title={path}>
-            {path.replace(/\.ipynb$/i, '')}
-          </span>
           <span
             className={`nb-kernel is-${kernelState}`}
             role="status"

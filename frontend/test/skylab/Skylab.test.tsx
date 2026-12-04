@@ -13,7 +13,7 @@ import { clearProposals, pendingIn, propose } from '../../src/skylab/proposals'
 import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 import { setOpening } from '../../src/skylab/readerTrip'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { SkylabTree } from '../../src/api'
@@ -60,6 +60,16 @@ function inStore(ui: ReactElement) {
 let testStore: ReturnType<typeof makeTestStore>
 /** The store shape, for its type. */
 const makeTestStore = () => configureStore({ reducer: { workspace, transcript, explorations } })
+
+/**
+ * Queries inside the file tree, apart from the header's breadcrumb, whose
+ * folders share their names (v9.21.0).
+ *
+ * @returns The tree's queries.
+ */
+function inTree() {
+  return within(document.querySelector('.skylab-side') as HTMLElement)
+}
 
 beforeEach(() => {
   vi.spyOn(api, 'fetchSkylabTree').mockResolvedValue(TREE)
@@ -124,7 +134,7 @@ it('says in its header when a place link is opening its paper', async () => {
 it('closes the open note when a folder is clicked', async () => {
   render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Deep RL$/ }))
+  fireEvent.click(inTree().getByRole('button', { name: /^Deep RL$/ }))
   expect(screen.queryByTestId('editor')).toBeNull()
   expect(screen.getByText('Nothing open in Deep RL yet.')).toBeTruthy()
 })
@@ -166,7 +176,7 @@ it('deletes from the row’s menu at once, to the Trash, as the rail does', asyn
  * @returns The row.
  */
 function rowOf(name: RegExp) {
-  return screen.getByRole('button', { name }).closest('.skylab-row') as HTMLElement
+  return inTree().getByRole('button', { name }).closest('.skylab-row') as HTMLElement
 }
 
 it('drags a note into another folder, the open note following it', async () => {
@@ -250,7 +260,8 @@ it('drops on empty space to move something to the top', async () => {
 
 it('springs a closed folder open when a drag holds over it', async () => {
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
-  const folder = await screen.findByRole('button', { name: /^Deep RL$/ })
+  await screen.findByText('~/Documents/Skylab')
+  const folder = inTree().getByRole('button', { name: /^Deep RL$/ })
   expect(folder.getAttribute('aria-expanded')).toBe('false')
   vi.useFakeTimers()
   try {
@@ -259,9 +270,11 @@ it('springs a closed folder open when a drag holds over it', async () => {
     act(() => {
       vi.advanceTimersByTime(SPRING_OPEN_MS + 10)
     })
-    expect(screen.getByRole('button', { name: /^Deep RL$/ }).getAttribute('aria-expanded')).toBe(
-      'true',
-    )
+    expect(
+      inTree()
+        .getByRole('button', { name: /^Deep RL$/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true')
   } finally {
     vi.useRealTimers()
   }
