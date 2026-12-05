@@ -1015,6 +1015,21 @@
 
 ### AI teacher & lectures
 
+- [x] **← / → step through a lecture's beats** *(v9.28.0; Patrick,
+      2026-12-04)* — the lit beat's **‹ Back / Next ›** (v8.50.0 in the
+      Reader's guided read, v9.12.0 in the Citation Graph's chat) now have
+      keys. The first draft listened on `window`, guarded by visibility.
+      Patrick asked mid-build for the keys to work only while the lecture is
+      clicked and focused, so that no future arrow-key feature has to compete
+      with a lecture lit earlier. So `BeatList`'s `<ol>` is focusable
+      (`tabIndex={-1}`) whenever it has an `onStep`, and the keys are its own
+      `onKeyDown`. A click on a beat focuses the list; a click anywhere else
+      takes focus, and the arrows with it. Back and Next sit inside the list,
+      so pressing either keeps the keys live. A modified press (⌘← is
+      history-back, ⌥← moves a caret) stays the browser's, the ends don't wrap,
+      and the focused list draws no ring because the lit beat already marks
+      the place. Tooltips on Back and Next name their keys, and the tour's
+      "As the lecture plays" step mentions them.
 - [x] **Nova knows today's date, and reports this year's news** *(v9.16.0;
       Patrick, 2026-12-01)* — asked *"What Millennium Prize Problems have been
       solved? What has AI recently done with Navier–Stokes and the Riemann

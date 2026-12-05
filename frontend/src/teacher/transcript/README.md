@@ -140,6 +140,17 @@ lights that passage in the Reader. Given `onStep`, the lit beat shows
 **‹ Back · n of N · Next ›** and is kept in view in the chat as you step;
 without it, beats are only clicked.
 
+**← and → press Back and Next (v9.28.0), only while the lecture has
+focus.** With an `onStep`, the `<ol>` is focusable (`tabIndex={-1}`), so a
+click on a beat focuses the list (the browser focuses the nearest focusable
+ancestor of what you clicked). The keys are an `onKeyDown` on the list, not a
+`window` listener. That is deliberate: a click anywhere else takes focus, and
+the arrows with it, so a lecture lit earlier never competes with the arrows of
+whatever you are working in now. Back and Next sit inside the list, so
+pressing either keeps the keys live. A modified press (⌥← and ⌘← move a caret,
+and ⌘← is history-back) and a press at either end are both left alone: the
+steps don't wrap.
+
 **The Citation Graph's chat lectures step too (v9.12.0).** `Teacher.tsx`
 hands their turns an `onStep` backed by `useConversation`'s
 `onChatBeatStep`. A step differs from a click in two ways: it always lands

@@ -19,7 +19,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { AnswerFigure, Beat, SourceRef } from '../../api'
 import MathText from '../../notation/MathText'
 import FigCard from '../../figures/FigCard'
@@ -58,9 +58,10 @@ export default function BeatList({
    *  cite the same retrieved library). */
   sourceRefs?: Record<string, SourceRef>
   onBeatClick: (index: number, beat: Beat) => void
-  /** Step from the lit beat: Back / Next show on it. The Reader's guided read
-   *  has had it since v8.50.0, the Citation Graph's chat lectures since
-   *  v9.12.0; without it, beats are only clicked. */
+  /** Step from the lit beat: Back / Next show on it, and ← / → press them.
+   *  The Reader's guided read has had it since v8.50.0, the Citation Graph's
+   *  chat lectures since v9.12.0, the arrows since v9.28.0; without it,
+   *  beats are only clicked. */
   onStep?: (index: number, step: -1 | 1) => void
   /** Spotlight one paper from a clicked inline `[n]` marker in a beat. */
   onRefClick?: (nodeId: string) => void
@@ -75,9 +76,26 @@ export default function BeatList({
     if (item instanceof HTMLElement && typeof item.scrollIntoView === 'function')
       item.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [activeBeat, onStep])
+
+  // ← and → are Back and Next (v9.28.0), but only while this lecture has
+  // the keyboard: the list is focusable, so clicking one of its beats
+  // focuses it, and clicking anywhere else takes the arrows back. Nothing
+  // else in the app loses its arrows to a lecture that was clicked earlier.
+  // A press with a modifier is left to the browser, as is a press at either
+  // end: there it doesn't wrap.
+  const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
+    if (!onStep || activeBeat === null) return
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const next = activeBeat + step
+    if (next < 0 || next >= beats.length) return
+    event.preventDefault()
+    onStep(activeBeat, step as -1 | 1)
+  }
+
   if (beats.length === 0) return null
   return (
-    <ol className="beats" ref={list}>
+    <ol className="beats" ref={list} tabIndex={onStep ? -1 : undefined} onKeyDown={onKeyDown}>
       {beats.map((beat, index) => {
         // A beat with no papers — the synthesis that closes most lectures —
         // has nothing to light, so it is not a control: no pointer, no hover,
@@ -116,6 +134,7 @@ export default function BeatList({
                   type="button"
                   className="link-btn"
                   disabled={index === 0}
+                  title="Previous beat (←)"
                   onClick={() => onStep(index, -1)}
                 >
                   ‹ Back
@@ -127,6 +146,7 @@ export default function BeatList({
                   type="button"
                   className="link-btn"
                   disabled={index === beats.length - 1}
+                  title="Next beat (→)"
                   onClick={() => onStep(index, 1)}
                 >
                   Next ›
