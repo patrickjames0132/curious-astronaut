@@ -2557,6 +2557,30 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
+### Free papers with no PDF link in either provider (v9.26.0)
+
+- **Symptom.** The Reader showed no PDF for papers anyone can download:
+  EDBT 2026's "Benchmarking Multi-Tenant Architectures in PostgreSQL"
+  (`openproceedings.org/…/paper-172.pdf`) and CIDR 2005's "Automatic
+  Performance Diagnosis and Tuning in Oracle" (`cidrdb.org/…/P07.pdf`).
+- **Root cause.** Their data, not our download: both URLs fetch as real PDFs
+  with our User-Agent. Semantic Scholar's `openAccessPdf.url` is empty for
+  both, `isOpenAccess: false`. OpenAlex calls the EDBT paper open access
+  ("green") with `pdf_url: null` on every location; its only link is the DOI
+  landing page, which redirects straight to the PDF. The CIDR paper has no
+  DOI, OpenAlex says "closed", and its one link (a wisc.edu copy) answers 403.
+- **Fix.** `services/pdf/resolve.py` tries more than PDF links: the landing
+  pages of OpenAlex's open-access locations (`openalex.nodes.landing_urls`),
+  then `https://doi.org/<doi>` last. `fetch_pdf` rejects a non-PDF at its
+  first bytes, so a paywall's login page costs one small read. The CIDR
+  paper is still unreached: dblp.org lists the working copy, but its
+  anti-bot check turns automated clients away, and we don't get around that.
+- **Lesson / guard.** A provider's "no PDF" is not "no free PDF". The DOI
+  candidate looks redundant next to OpenAlex's locations, and the early
+  `%PDF` abort looks like premature optimisation; both are the workaround.
+  `test_resolve.py` (the DOI tried last, EDBT's shape) and `test_fetch.py`
+  (a page abandoned at its first chunk) keep them.
+
 ### LaTeXML's formula text isn't always LaTeX that KaTeX can typeset (v8.37.0)
 
 - **Symptom.** In the Reader, a few of Soft Actor-Critic's (1801.01290)

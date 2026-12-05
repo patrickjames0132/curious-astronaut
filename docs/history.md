@@ -4589,6 +4589,27 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       its thread list with it, and the rows it passes move down. Reduced
       motion skips the slide (Patrick: "It should slide its way to the top").
 
+- [x] **The Reader's PDF: the DOI and open landing pages tried too**
+      *(v9.26.0; Patrick, 2026-12-04)* — two papers free on the web showed no
+      PDF in the Reader: EDBT 2026's "Benchmarking Multi-Tenant Architectures
+      in PostgreSQL" and CIDR 2005's "Automatic Performance Diagnosis and
+      Tuning in Oracle". The downloader fetched both URLs fine; no source gave
+      them. Semantic Scholar has no `openAccessPdf` for either; OpenAlex calls
+      the EDBT paper open access but lists no `pdf_url`, while its DOI
+      redirects straight to the PDF. So after the providers' PDF links the
+      resolver now tries the landing pages of OpenAlex's open-access locations
+      (`nodes.landing_urls`, through the renamed `pdf_candidates_for_doi`),
+      then `https://doi.org/<doi>`. A paywalled publisher's DOI answers with a
+      login page, and `fetch_pdf` now gives up at its first bytes (no `%PDF`)
+      instead of downloading the page. The miss cache moved to
+      `oa_pdf_miss:v2:` so earlier misses were retried at once. Patrick also
+      asked whether switching provider retries an open Reader: no, the Reader
+      asks the exploration's own provider, and an S2 graph already asks
+      OpenAlex. **Not reached:** the CIDR paper has no DOI and OpenAlex's one
+      link (wisc.edu) is a 403; dblp.org, which lists cidrdb.org's copy, turns
+      automated clients away. A web search or a pasted link would cover it;
+      Patrick chose the DOI fallback alone. See `docs/bugs.md` (Upstream).
+
 - [x] **The Reader's PDF: every open copy tried, and no stale failures**
       *(v9.1.0; Patrick, 2026-10-30)* — "Benchmarking Table Extraction:
       Multimodal LLMs vs Traditional OCR" said *Not on arXiv* though its PDF

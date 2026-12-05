@@ -231,26 +231,31 @@ def get_paper(ref: str) -> dict | None:
     return nodes.node(work) if work else None
 
 
-def pdf_urls_for_doi(doi: str) -> list[str]:
-    """Every PDF location OpenAlex lists for a DOI, open-access ones first.
+def pdf_candidates_for_doi(doi: str) -> list[str]:
+    """Everywhere OpenAlex says a DOI's PDF may be: its PDF links, then the
+    landing pages of its open-access locations.
 
     The Reader's PDF resolver asks this whatever provider built the graph: an
     S2 paper's one ``openAccessPdf`` link is often a publisher page that won't
-    download while OpenAlex knows a repository copy. A DOI lookup is on the
-    free (unmetered) id path.
+    download while OpenAlex knows a repository copy. The landing pages follow
+    (v9.26.0): an open-access location with no ``pdf_url`` often leads to the
+    PDF anyway (``nodes.landing_urls``). The resolver keeps only what
+    downloads as a PDF. A DOI lookup is on the free (unmetered) id path.
 
     Args:
         doi: A bare DOI (``10.…``).
 
     Returns:
-        The work's PDF URLs (see ``nodes.pdf_urls``); empty when OpenAlex
-        doesn't know the DOI.
+        The work's PDF URLs (see ``nodes.pdf_urls``), then its open landing
+        pages, each once; empty when OpenAlex doesn't know the DOI.
 
     Raises:
         client.OpenAlexError: When a non-404 request fails after retries.
     """
     work = _try_entity(f"doi:{doi}", "locations")
-    return nodes.pdf_urls(work) if work else []
+    if not work:
+        return []
+    return list(dict.fromkeys(nodes.pdf_urls(work) + nodes.landing_urls(work)))
 
 
 def references(work_id: str, limit: int | None = None) -> list[dict]:

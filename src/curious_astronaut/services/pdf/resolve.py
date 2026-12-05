@@ -14,7 +14,15 @@ downloads as a real PDF (v9.1.0):
    ``prime``s it, with the paper's DOI, so the routes that fire moments after
    a panel open don't re-ask the provider;
 2. every PDF location **OpenAlex** lists for the paper's DOI, whichever
-   provider built the graph.
+   provider built the graph, then the landing pages of its open-access
+   locations (v9.26.0);
+3. the **DOI** itself, ``https://doi.org/<doi>`` (v9.26.0).
+
+The last two are for papers that are free on the web but that no source
+links as a PDF: EDBT 2026's OpenProceedings papers have no PDF link in
+either provider, while their DOI redirects straight to the PDF. A
+paywalled publisher's DOI answers with a login page, which ``fetch_pdf``
+rejects at its first bytes.
 
 One link was all there used to be, and a publisher link that answers with a
 login page left a paper unreadable while a repository held a free copy.
@@ -77,13 +85,16 @@ def _cache_key(node_id: str) -> str:
 def _miss_key(node_id: str) -> str:
     """The cache key recording that none of a node's candidates downloaded.
 
+    ``v2`` (v9.26.0) retires the misses recorded before the landing pages and
+    the DOI were candidates, so those papers are tried again at once.
+
     Args:
         node_id: The paper's provider node id.
 
     Returns:
         The cache key.
     """
-    return f"oa_pdf_miss:{node_id}"
+    return f"oa_pdf_miss:v2:{node_id}"
 
 
 def _hint_key(node_id: str) -> str:
@@ -157,8 +168,9 @@ def pdf_candidates(node_id: str, provider: Provider) -> tuple[list[str], bool]:
 
     Returns:
         ``(candidates, complete)``: the distinct URLs, the provider's first,
-        then OpenAlex's locations; and whether every source answered (False
-        when any lookup failed, so a miss mustn't be cached).
+        then OpenAlex's locations and open landing pages, then the DOI; and
+        whether every source answered (False when any lookup failed, so a
+        miss mustn't be cached).
     """
     candidates: list[str] = []
     complete = True
@@ -175,10 +187,12 @@ def pdf_candidates(node_id: str, provider: Provider) -> tuple[list[str], bool]:
         doi = node_id[4:]
     if doi:
         try:
-            candidates += openalex.pdf_urls_for_doi(doi)
+            candidates += openalex.pdf_candidates_for_doi(doi)
         except openalex.OpenAlexError as exc:
             log.warning("OpenAlex PDF locations failed for %s: %s", doi, exc)
             complete = False
+        # Last: the DOI, which on open proceedings resolves to the PDF itself.
+        candidates.append(f"https://doi.org/{doi}")
     return list(dict.fromkeys(candidates)), complete
 
 
