@@ -257,6 +257,20 @@ def test_pdf_urls_lists_every_location_open_access_first():
     assert nodes.pdf_urls({}) == []
 
 
+def test_landing_urls_keeps_only_open_locations_landing_pages():
+    """Each once, and never a closed location's (a paywall's login page)."""
+    work = {
+        "locations": [
+            {"landing_page_url": "https://doi.org/10.48786/edbt.2026.46", "is_oa": True},
+            {"landing_page_url": "https://ieeexplore/x"},
+            {"landing_page_url": "https://doi.org/10.48786/edbt.2026.46", "is_oa": True},
+            {"pdf_url": "https://repo/x.pdf", "is_oa": True},
+        ]
+    }
+    assert nodes.landing_urls(work) == ["https://doi.org/10.48786/edbt.2026.46"]
+    assert nodes.landing_urls({}) == []
+
+
 def test_node_is_survey_trusts_only_a_review_type():
     """OpenAlex's ``review`` is a yes; any other type is unknown, never a no —
     it calls most surveys ``article``, so the graph's survey pass asks S2."""

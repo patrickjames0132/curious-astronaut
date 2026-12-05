@@ -253,6 +253,30 @@ def pdf_urls(work: dict) -> list[str]:
     return list(dict.fromkeys(flagged + unflagged))
 
 
+def landing_urls(work: dict) -> list[str]:
+    """The landing pages of the work's open-access locations.
+
+    A location without a ``pdf_url`` can still lead to one: on open
+    proceedings the landing page is often a DOI that redirects straight to the
+    PDF (EDBT 2026's OpenProceedings, v9.26.0), and an old record's landing
+    page is sometimes the PDF itself. Only open-access locations: a paywalled
+    publisher's page is a login, and asking it is a wasted request.
+
+    Args:
+        work: A raw OpenAlex work object.
+
+    Returns:
+        The distinct landing-page URLs of the locations flagged open access.
+    """
+    return list(
+        dict.fromkeys(
+            str(location["landing_page_url"])
+            for location in work.get("locations") or []
+            if location.get("is_oa") and location.get("landing_page_url")
+        )
+    )
+
+
 def _oa_pdf(work: dict) -> str | None:
     """The work's best open-access PDF URL: the first of :func:`pdf_urls`.
 

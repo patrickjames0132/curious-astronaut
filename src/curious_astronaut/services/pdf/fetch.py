@@ -111,6 +111,11 @@ def fetch_pdf(url: str) -> Path:
                 chunk = response.read(_CHUNK_BYTES)
                 if not chunk:
                     break
+                if not chunks and not chunk.startswith(b"%PDF"):
+                    # A login or landing page: give up at its first bytes
+                    # rather than download it all (v9.26.0, when DOIs and
+                    # landing pages became candidates).
+                    raise PdfError(f"Payload at {url} is not a PDF")
                 received += len(chunk)
                 if received > max_bytes:
                     raise PdfError(f"PDF at {url} exceeds the {max_bytes}-byte cap")

@@ -62,6 +62,15 @@ def test_fetch_rejects_non_http_and_non_pdf(monkeypatch):
     assert fetch.cached_path("https://host/consent.pdf") is None
 
 
+def test_fetch_gives_up_on_a_page_at_its_first_bytes(monkeypatch):
+    """A DOI or landing page answering with HTML isn't downloaded in full."""
+    page = _FakeResponse(b"<html>" + b"x" * (fetch._CHUNK_BYTES * 10))
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", lambda request, timeout=None: page)
+    with pytest.raises(PdfError, match="not a PDF"):
+        fetch.fetch_pdf("https://doi.org/10.1/paywalled")
+    assert page.tell() <= fetch._CHUNK_BYTES
+
+
 def test_fetch_aborts_oversized_downloads(monkeypatch):
     monkeypatch.setattr(config.pdf, "max_bytes", 100)
     _serve(monkeypatch, b"%PDF" + b"x" * 200)

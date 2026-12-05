@@ -49,7 +49,7 @@ def sources(monkeypatch):
 
     monkeypatch.setattr(resolve.s2, "get_paper", get_paper)
     monkeypatch.setattr(resolve.openalex, "get_paper", get_paper)
-    monkeypatch.setattr(resolve.openalex, "pdf_urls_for_doi", openalex_urls)
+    monkeypatch.setattr(resolve.openalex, "pdf_candidates_for_doi", openalex_urls)
     monkeypatch.setattr(resolve, "fetch_pdf", fetch)
     return state
 
@@ -92,7 +92,12 @@ def test_a_miss_is_cached_for_a_day_once_every_source_answered(sources):
     sources["node"] = {"oa_pdf": None, "doi": "10.1/x"}
     assert resolve.resolve_oa_pdf("W1", "openalex") is None
     assert resolve.resolve_oa_pdf("W1", "openalex") is None
-    assert [kind for kind, _ in sources["calls"]] == ["provider", "openalex"]
+    # The DOI was the last thing tried; the second ask tried nothing.
+    assert sources["calls"] == [
+        ("provider", "W1"),
+        ("openalex", "10.1/x"),
+        ("fetch", "https://doi.org/10.1/x"),
+    ]
 
 
 def test_a_failed_lookup_is_not_cached_as_a_miss(sources, monkeypatch):
@@ -100,13 +105,20 @@ def test_a_failed_lookup_is_not_cached_as_a_miss(sources, monkeypatch):
         sources["calls"].append(("openalex", doi))
         raise resolve.openalex.OpenAlexError("down")
 
-    monkeypatch.setattr(resolve.openalex, "pdf_urls_for_doi", down)
+    monkeypatch.setattr(resolve.openalex, "pdf_candidates_for_doi", down)
     sources["node"] = {"oa_pdf": None, "doi": "10.1/x"}
     assert resolve.resolve_oa_pdf("abc", "s2") is None
     assert resolve.resolve_oa_pdf("abc", "s2") is None
-    # Asked again: a transient outage isn't pinned. The provider's answer was
-    # still remembered, so it isn't re-asked.
-    assert [kind for kind, _ in sources["calls"]] == ["provider", "openalex", "openalex"]
+    # The DOI is still tried while OpenAlex is down. Asked again: a transient
+    # outage isn't pinned. The provider's answer was still remembered, so it
+    # isn't re-asked.
+    assert [kind for kind, _ in sources["calls"]] == [
+        "provider",
+        "openalex",
+        "fetch",
+        "openalex",
+        "fetch",
+    ]
 
 
 def test_a_provider_failure_still_tries_a_doi_id_and_caches_nothing(sources, monkeypatch):
@@ -147,3 +159,31 @@ def test_paper_pdf_url_is_arxivs_for_an_arxiv_id_else_the_providers(monkeypatch)
     assert asked == []  # arXiv's PDF is always open; no provider lookup
     assert resolve.paper_pdf_url("abc123", "openalex") == "https://journal.example/paper.pdf"
     assert asked == [("abc123", "openalex")]
+
+
+def test_tries_the_doi_last_when_no_source_links_a_pdf_that_downloads(sources):
+    """EDBT 2026: no PDF link anywhere, but the DOI redirects to the PDF."""
+    sources["node"] = {"oa_pdf": "https://publisher/login", "doi": "10.48786/edbt.2026.46"}
+    sources["openalex"] = {"10.48786/edbt.2026.46": ["https://repo/x.pdf"]}
+    sources["good"] = {"https://doi.org/10.48786/edbt.2026.46"}
+    assert resolve.resolve_oa_pdf("abc", "s2") == "https://doi.org/10.48786/edbt.2026.46"
+    assert [url for kind, url in sources["calls"] if kind == "fetch"] == [
+        "https://publisher/login",
+        "https://repo/x.pdf",
+        "https://doi.org/10.48786/edbt.2026.46",
+    ]
+
+
+def test_the_doi_is_tried_once_when_openalex_lists_it_as_a_landing_page(sources):
+    sources["node"] = {"oa_pdf": None, "doi": "10.1/x"}
+    sources["openalex"] = {"10.1/x": ["https://doi.org/10.1/x"]}
+    assert resolve.resolve_oa_pdf("abc", "s2") is None
+    fetched = [url for kind, url in sources["calls"] if kind == "fetch"]
+    assert fetched == ["https://doi.org/10.1/x"]
+
+
+def test_a_paper_with_no_doi_and_no_link_tries_nothing(sources):
+    """CIDR 2005: no DOI, no provider link — nothing to try, and no DOI guessed."""
+    sources["node"] = {"oa_pdf": None, "doi": None}
+    assert resolve.resolve_oa_pdf("abc", "s2") is None
+    assert [kind for kind, _ in sources["calls"]] == ["provider"]
