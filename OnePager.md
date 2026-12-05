@@ -2260,50 +2260,69 @@ than deleted so the plan doesn't get re-proposed.
       - PDF export (nbconvert's LaTeX route needs pandoc and a TeX
         distribution, which is gigabytes) is out of v1. Tectonic, a single
         small TeX engine, is the likely route later.
-- [ ] **A Reader for library sources** *(speculative, filed 2026-12-04; not
-      yet shaped: where it lives and how it looks are both open)*. Today a
-      library source can only be read outside the app: a `[Sn, p.N]` citation
-      opens its stored PDF in a new browser tab (v8.51.0), and the Library
-      modal lists sources with no way to open one. The paper Reader
-      (v8.37–8.50) is everything we'd want for a book, but it is built
-      around papers. v8.51.0 deliberately chose the new tab over the Reader
-      for exactly that reason: *"teaching it to open a library book is its
-      own piece of work."* This is that piece of work.
-      **What already exists to build on:**
-      - `PdfView` (v8.40.0) renders any PDF: pages sized up front, drawn
-        near the view, an outline as contents (`reader/pdf.ts`). The
-        stored file is already served at `/api/sources/<id>/pdf`.
-      - The paper-agnostic tools: the highlight menu and asking about it,
-        ⌥-drag boxes (`useBoxDraw`), and answers lighting their passages
-        (`usePdfPassages`). These need text and pages, not an arXiv id.
-      - The source's chunks, with page numbers, already in the DB. They
-        could anchor a `[Sn, p.N]` citation to a lit passage instead of a
-        bare page jump.
-      **What doesn't carry over:** citation cards (`[23]` → a cited paper),
-      Knowledge Graph and criticism notes, and Give Lecture On Paper. All of
-      them key on a paper, and each would need its own answer for a book, or
-      would simply be absent.
-      **Open questions to settle before building:**
-      - *Where it lives.* (a) An "open" action on each row of the Library
-        modal, launching a standalone reader view. (b) A `[Sn, p.N]`
-        citation opening it in-app instead of the new tab. (c) A library
-        source as its own kind of thread, with a card home like a paper's.
-        (d) Something Skylab-adjacent: reading beside notes. (a) and (b)
-        are cheap entry points onto the same surface, and (c) is the big one.
-      - *URL sources.* They never had a file. Only their extracted chunks
-        are stored (`sources` table, `kind = 'url'`). Either show a
-        text-only reading view built from the chunks, keep the original
-        HTML at ingest from now on, or leave URL sources out of v1.
-      - *Which assistant answers.* The Reader Assistant's asking
-        (`askReader.ts`) assumes a paper in scope. With a book, the scope
-        should probably be that one source (compare the thread-scoped sources
-        ticket under Teacher & agent reach).
-      - *Big books.* The paper Reader assumes tens of pages. A 600-page
-        textbook stresses page sizing up front, the outline, and passage
-        search. Measure it on a real library book, don't assume.
-      Probably reshapes the "rename a source (alias)" ticket under UI &
-      rendering polish, since the reader's title bar becomes one more place
-      a hashed filename shows.
+- [ ] **Read any PDF or web page, not only arXiv: attach a PDF to a paper,
+      and open library sources** *(planned 2026-12-04; ships as three
+      tickets, each its own minor version, in this order)*. Two of Patrick's
+      ideas that turned out to be one feature: (1) **a paywalled paper has
+      nothing to read**: the Reader shows "Not on arXiv… nothing to read
+      here yet" even when Patrick has the PDF on disk; (2) **a library
+      source can't be read in the app**: a `[Sn, p.N]` citation opens its
+      PDF in a new browser tab (v8.51.0), and the Library modal lists
+      sources with no way to open one. v8.51.0 chose the new tab on
+      purpose: *"teaching it to open a library book is its own piece of
+      work."* This is that piece of work. In practice the library holds
+      **blog posts and single papers**, often added because the Reader
+      couldn't get past a paywall, so those are what to design for.
+
+      **The idea: a library source can be attached to a paper.** Uploading
+      a PDF for a paper goes through the library's own ingest (stored,
+      chunked, embedded) and links the new source to that paper's id. One
+      upload gives the paper's Reader its PDF *and* gives Nova the text,
+      citable as `[Sn, p.N]`, with no second upload.
+
+      **Stage 1: attach a PDF to a paper.** Highest value and smallest job,
+      because the Reader is already built and only lacks a document.
+      - The button lives in the Reader's "nothing to read" state ("Have the
+        PDF? Upload it"), and in the Reader's header too, so a bad arXiv
+        render can be *replaced* with a better PDF.
+      - The Reader then opens the attached PDF in its PDF view (v8.40.0)
+        with all of its tools: highlight and ask, ⌥-drag boxes, lit
+        passages, and the notes that already work in the PDF view.
+      - Backend: a nullable paper link on the `sources` row (the paper id
+        *and* its provider, since an S2 id and an OpenAlex id differ), and
+        the Reader's PDF resolution checks for an attached source before
+        arXiv / S2 / OpenAlex. An attached PDF wins over a downloaded one,
+        because the user chose it.
+      - **Proposed (confirm with Patrick in the browser):** the attached
+        PDF is an ordinary library source, listed in the Library modal with
+        a "for: *Paper title*" tag, so Nova can search it and it's removed
+        in one place. Removing it detaches it, and the Reader falls back to
+        whatever it could find before.
+
+      **Stage 2: "Open" on each source in the Library modal.**
+      - A source attached to a paper opens **that paper's full Reader**.
+      - A standalone PDF opens a **lighter reader**: `PdfView` plus the
+        paper-agnostic tools (highlight and ask, boxes, lit passages), with
+        the asking scoped to that one source. Left out, because they key on
+        a paper: citation cards, Knowledge Graph and criticism notes, and
+        Give Lecture On Paper.
+      - Decide whether a `[Sn, p.N]` citation now opens this reader at the
+        page (and lights the cited chunk) instead of the new tab.
+      - Still open: where the lighter reader lives (a modal, a full-window
+        view, or a card), so pick the plainest shape that works.
+
+      **Stage 3: URL sources (blog posts).** Only their extracted text is
+      stored today (`kind = 'url'`, no file). Keep the page's HTML at
+      ingest from now on, and give it a simple reading view with the same
+      highlight and ask. Sources added before that fall back to plain text
+      rebuilt from their stored chunks.
+
+      **Deliberately later:** big books. A 600-page textbook stresses the
+      PDF view's up-front page sizing, the outline and passage search;
+      measure it on a real book before designing for it. Also see the
+      "rename a source (alias)" ticket under UI & rendering polish: once a
+      source has a reader, its title bar is one more place a hashed
+      filename shows.
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,
