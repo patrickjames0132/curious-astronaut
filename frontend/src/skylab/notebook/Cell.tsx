@@ -8,16 +8,22 @@
  * cell shows rendered (the chat's Markdown + KaTeX) until it is double-clicked
  * or selected and Enter is pressed; running it renders it again.
  *
+ * **Undo is the notebook's, not the cell's.** A cell keeps no history of its
+ * own: Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (Ctrl+Y) in it call the notebook's
+ * ({@link ./history}), which takes back whatever was done last, here or in
+ * another cell, and the text it puts back flows into the editor as a change
+ * from outside (`EXTERNAL`), never echoed back out as typing.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useEffect, useRef } from 'react'
-import { EditorState, Prec } from '@codemirror/state'
+import { Annotation, EditorState, Prec } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, placeholder } from '@codemirror/view'
 import { setDiagnostics } from '@codemirror/lint'
 import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, indentWithTab } from '@codemirror/commands'
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
@@ -30,6 +36,7 @@ import ProposalView from '../ProposalView'
 import type { Proposal } from '../proposals'
 import Outputs from './Outputs'
 import type { CellType, NotebookCell } from './model'
+import { textChange } from './history'
 import { docsElement, toCompletions, toDiagnostics, wantsCompletion } from './intelligence'
 
 /** A cell's editor frame, in the app's colours. */
@@ -44,6 +51,9 @@ const CELL_THEME = EditorView.theme({
   },
   '.cm-placeholder': { color: 'var(--muted)' },
 })
+
+/** Marks text put into a cell from outside it (an undo), so it isn't sent back as an edit. */
+const EXTERNAL = Annotation.define<boolean>()
 
 /** What the type picker shows for each cell type. */
 const TYPE_LABEL: Record<CellType, string> = { code: 'Code', markdown: 'Markdown', raw: 'Raw' }
@@ -68,6 +78,9 @@ export interface CellProps {
   onChange: (source: string) => void
   /** Run it; `advance` moves the selection on (Shift+Enter). */
   onRun: (advance: boolean) => void
+  /** The notebook's Undo and Redo, for Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z in the cell. */
+  onUndo: () => void
+  onRedo: () => void
   onMove: (step: -1 | 1) => void
   onDelete: () => void
   onType: (type: CellType) => void
@@ -94,6 +107,8 @@ export interface CellProps {
  * @param props.focus Take the focus once built.
  * @param props.onChange Called with its new source on every edit.
  * @param props.onRun Called on Shift+Enter (advance) or Cmd/Ctrl+Enter.
+ * @param props.onUndo The notebook's Undo.
+ * @param props.onRedo The notebook's Redo.
  * @param props.onFocus Called when it gains the focus.
  * @param props.diagnostics ruff's problems in it, shown as underlines.
  * @param props.complete Asks the kernel for completions.
@@ -105,6 +120,8 @@ function CellEditor({
   focus,
   onChange,
   onRun,
+  onUndo,
+  onRedo,
   onFocus,
   diagnostics,
   complete,
@@ -114,6 +131,8 @@ function CellEditor({
   focus: boolean
   onChange: (source: string) => void
   onRun: (advance: boolean) => void
+  onUndo: () => void
+  onRedo: () => void
   onFocus: () => void
   diagnostics: LintDiagnostic[]
   complete: (code: string, cursor: number) => Promise<KernelCompletion | null>
@@ -122,8 +141,8 @@ function CellEditor({
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   // The latest handlers, for an editor built once.
-  const handlers = useRef({ onChange, onRun, onFocus, complete, inspect })
-  handlers.current = { onChange, onRun, onFocus, complete, inspect }
+  const handlers = useRef({ onChange, onRun, onUndo, onRedo, onFocus, complete, inspect })
+  handlers.current = { onChange, onRun, onUndo, onRedo, onFocus, complete, inspect }
 
   useEffect(() => {
     if (!host.current) return
@@ -132,7 +151,6 @@ function CellEditor({
       state: EditorState.create({
         doc: cell.source,
         extensions: [
-          history(),
           // Ahead of the default keymap, whose Enter would insert a newline.
           Prec.highest(
             keymap.of([
@@ -150,9 +168,31 @@ function CellEditor({
                   return true
                 },
               },
+              // The notebook's history, not the cell's (it keeps none).
+              {
+                key: 'Mod-z',
+                run: () => {
+                  handlers.current.onUndo()
+                  return true
+                },
+              },
+              {
+                key: 'Mod-Shift-z',
+                run: () => {
+                  handlers.current.onRedo()
+                  return true
+                },
+              },
+              {
+                key: 'Mod-y',
+                run: () => {
+                  handlers.current.onRedo()
+                  return true
+                },
+              },
             ]),
           ),
-          keymap.of([...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+          keymap.of([...defaultKeymap, ...completionKeymap, indentWithTab]),
           cell.type === 'code' ? python() : markdown(),
           // Code cells ask the live kernel (v9.20.0): what could be typed
           // here, and the docs for the name under the pointer.
@@ -182,7 +222,10 @@ function CellEditor({
           CELL_THEME,
           placeholder(cell.type === 'code' ? 'Python' : 'Markdown, with $x^2$ for math'),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
+            const typed = update.transactions.some(
+              (transaction) => transaction.docChanged && !transaction.annotation(EXTERNAL),
+            )
+            if (typed) handlers.current.onChange(update.state.doc.toString())
             if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
           }),
         ],
@@ -194,9 +237,26 @@ function CellEditor({
       built.destroy()
       view.current = null
     }
-    // Built once per cell and type: the cell's own edits flow out, never back in.
+    // Built once per cell and type: its own edits flow out, and only a change
+    // from outside (an undo, Nova's) flows back in, below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cell.id, cell.type])
+
+  // Text put back from outside (Undo, Redo, an accepted change of Nova's):
+  // just what differs, with the cursor at its end.
+  useEffect(() => {
+    const editor = view.current
+    if (!editor) return
+    const now = editor.state.doc.toString()
+    if (now === cell.source) return
+    const change = textChange(now, cell.source)
+    editor.dispatch({
+      changes: change,
+      selection: { anchor: change.from + change.insert.length },
+      scrollIntoView: true,
+      annotations: EXTERNAL.of(true),
+    })
+  }, [cell.source])
 
   // ruff's problems, as underlines (hover one for its message).
   useEffect(() => {
@@ -280,6 +340,8 @@ export default function Cell(props: CellProps) {
             focus={selected}
             onChange={props.onChange}
             onRun={props.onRun}
+            onUndo={props.onUndo}
+            onRedo={props.onRedo}
             onFocus={props.onSelect}
             diagnostics={props.diagnostics}
             complete={props.complete}

@@ -12,7 +12,10 @@
  * `allow-scripts`): it can't run code, submit forms or navigate anything.
  * Under an error, **Fix with Nova** (v9.21.0) asks Nova why the cell failed.
  * Same-origin, with scripts off, is only what lets the cell measure the frame
- * to fit its height. Images go through `<img>` (an SVG there can't run a
+ * to fit its height. A video (IPython's `Video(..., embed=True)`, HTML that
+ * is just a `<video>`) plays in a `<video>` of the app's own instead, its
+ * embedded sources lifted out ({@link embeddedVideo}): in the frame it was
+ * measured before it loaded and showed as a sliver. Images go through `<img>` (an SVG there can't run a
  * script either), Markdown through the chat's renderer, and everything else
  * as text.
  *
@@ -104,6 +107,41 @@ function SandboxedHtml({ html }: { html: string }) {
   )
 }
 
+/** One source of an embedded video. */
+export interface VideoSource {
+  src: string
+  type?: string
+}
+
+/** A video carried in the notebook itself: base64, as `Video(..., embed=True)` writes it. */
+const EMBEDDED_VIDEO = /^data:video\/[\w.+-]+;base64,[A-Za-z0-9+/=\s]+$/
+
+/**
+ * An HTML output that is just a video with its data in the notebook, as
+ * IPython's `Video(..., embed=True)` writes it, read for its sources. Parsed,
+ * never rendered: `DOMParser` runs no script and loads nothing.
+ *
+ * @param html The output's HTML.
+ * @returns The video's embedded sources, or null when the HTML is anything
+ *   else (more than a video, or a video pointing at a file or the web).
+ */
+export function embeddedVideo(html: string): VideoSource[] | null {
+  if (!html.includes('<video') || typeof DOMParser === 'undefined') return null
+  const body = new DOMParser().parseFromString(html, 'text/html').body
+  const [video, ...rest] = Array.from(body.children)
+  if (!video || rest.length > 0 || video.tagName !== 'VIDEO') return null
+  const sources: VideoSource[] = []
+  const own = video.getAttribute('src')
+  if (own) sources.push({ src: own })
+  for (const source of Array.from(video.querySelectorAll('source'))) {
+    const src = source.getAttribute('src')
+    if (src) sources.push({ src, type: source.getAttribute('type') ?? undefined })
+  }
+  if (sources.length === 0 || !sources.every((source) => EMBEDDED_VIDEO.test(source.src)))
+    return null
+  return sources
+}
+
 /**
  * A display's best MIME type, rendered.
  *
@@ -116,8 +154,19 @@ function MimeBundle({ data }: { data: Record<string, unknown> }) {
   if (!mime) return null
   const value = data[mime]
   switch (mime) {
-    case 'text/html':
-      return <SandboxedHtml html={textOf(value)} />
+    case 'text/html': {
+      const html = textOf(value)
+      const video = embeddedVideo(html)
+      if (video)
+        return (
+          <video className="nb-video" controls preload="metadata">
+            {video.map((source, index) => (
+              <source key={index} src={source.src.replace(/\s+/g, '')} type={source.type} />
+            ))}
+          </video>
+        )
+      return <SandboxedHtml html={html} />
+    }
     case 'image/png':
     case 'image/jpeg':
     case 'image/gif':

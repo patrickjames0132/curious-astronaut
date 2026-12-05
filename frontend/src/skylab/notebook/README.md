@@ -13,7 +13,9 @@ notebook/
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
   BroomGlyph.tsx     — the broom: clear a cell's output
   icons.tsx          — the header's other line icons: </>, M↓, open
-  Outputs.tsx        — a code cell's outputs, HTML sandboxed
+  Outputs.tsx        — a code cell's outputs, HTML sandboxed, an embedded
+                       video in a player of the app's own
+  history.ts         — Undo and Redo, the whole notebook's (pure; v9.25.0)
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
   CodeActions.tsx    — under a block of Nova's answer: its proposal's
@@ -83,8 +85,12 @@ can still be written and saved.
 
 ## The header, wide and narrow (v9.20.1)
 
-Every header action has an icon: ▶ ■ ↻ for Run all, Interrupt and Restart;
-the broom; **`</>`** for a code cell and **M↓** (the Markdown mark,
+Every header action has an icon: ▶ ■ for Run all and Interrupt; for Restart,
+an open circular arrow with an outlined stop square in its gap, as PyCharm
+draws it (v9.25.0:
+the ↻ glyph passed for Redo beside it, Patrick);
+the broom; a circular arrow each way for Undo and Redo (v9.25.0: the ↶ ↷
+text glyphs read as hooks, Patrick); **`</>`** for a code cell and **M↓** (the Markdown mark,
 Patrick's reference) for a Markdown cell, with no "+" (Patrick: redundant
 beside an icon whose tooltip says "Add"); and an arrow out of a box for
 "Open in…". **Below 860px of notebook width the labels drop away** and the
@@ -94,6 +100,40 @@ window's: a docked panel can narrow it too. Each button carries an
 `aria-label`, because a hidden label also leaves the button's accessible
 name. Code and Markdown stay two buttons, one click each, rather than one +
 opening a menu.
+
+## Undo and Redo, the whole notebook's (v9.25.0)
+
+Patrick asked for Undo/Redo buttons and shortcuts. Each cell already had
+CodeMirror's own Cmd-Z, but only for its own text: a deleted cell, a move or
+a Clear outputs couldn't come back. Now there is **one history for the
+notebook** (`history.ts`), and every way in uses it: the header's Undo and Redo,
+Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (or Ctrl+Y) in a cell's editor, and the same
+keys outside the editors (on the notebook, or with the focus lost to a
+deleted cell's button), but only while the notebook is on screen. Each takes
+back **whatever was done last, wherever**: typing in any cell, adding,
+deleting or moving a cell, changing its type, Clear outputs (one or all),
+and an accepted change of Nova's (which keeps its own Undo too).
+
+- **A step is the cells before and after.** Cells are immutable, so that's two
+  arrays of references. Every recorded change goes through `updateCells` with
+  `remember`; it commits to `latest` at once rather than through a state
+  updater, so Undo right after a change, or the next streamed output, sees it.
+- **Typing joins one step** while it keeps coming in one cell
+  (`TYPING_GROUP_MS`), so Undo takes back a burst, not a letter. A cell keeps
+  **no history of its own** any more (`history()` is gone from its
+  CodeMirror), or two histories would fight over Cmd-Z. Text put back by an
+  undo flows into the cell's editor as the smallest change (`textChange`),
+  marked `EXTERNAL` so it isn't echoed back out as typing, with the cursor at
+  its end. That also replaced the per-cell rebuild an accepted change used to
+  need.
+- **Running isn't a step, and Undo leaves outputs alone**: a cell's outputs go
+  back with a step only while they're still the ones that step left
+  (`restoreCells`, by reference). So undoing typing after a run keeps the
+  new outputs, while undoing Clear outputs, or Code → Markdown → Code, brings
+  the old ones back.
+- **The history starts afresh** when the notebook is (re)loaded from disk,
+  and holds `HISTORY_LIMIT` steps. It's in memory, so it doesn't survive
+  closing the notebook.
 
 ## IDE intelligence (v9.20.0, stage 3)
 
@@ -136,6 +176,20 @@ From a display's MIME bundle, the richest kind Skylab can show safely wins
 plain text. GIF and WebP since v9.21.0: an animation (a trained agent's
 rollout, as IPython's `Image` writes it) showed as its text fallback,
 `<IPython.core.display.Image object>` (Patrick's CartPole).
+
+**An animation should be a GIF, not a JavaScript player.** Matplotlib's
+`to_jshtml()` (and Plotly, Bokeh) draw with a script, and scripts don't run
+here (below), so they show blank: Patrick's DQN lander, v9.25.0. Asked
+whether to let scripts run in an isolated frame, Patrick chose to keep them
+off; the notebook makes a GIF instead (`PIL`, which comes with Matplotlib).
+**A video** (`IPython.display.Video(..., embed=True)`, HTML that is only a
+`<video>`) plays in a `<video>` of the app's own since v9.25.0: in the
+sandboxed frame it was measured before it loaded, a sliver.
+`embeddedVideo` parses the HTML with `DOMParser`, which runs nothing and
+loads nothing, and lifts out the sources only when they're all base64
+`data:video/…` carried in the notebook. A video pointing at a file beside the
+notebook, or at the web, stays in the frame: there's no route that serves a
+Skylab file's bytes yet.
 **HTML never runs in the app.** An `.ipynb` someone sends you can carry a
 script in its saved outputs, so HTML (a pandas table, say) goes into an
 `<iframe sandbox="allow-same-origin">` with no `allow-scripts`: it can't run
@@ -177,13 +231,21 @@ are saved too, so a notebook reopens as it was left.
   preserved), ids, line lists, joined streams, and ANSI.
 - `Outputs.test.tsx` covers text, the MIME choice, images, SVG through
   `<img>`, coloured errors, and HTML in a frame where scripts can't run, with
-  nothing of it in the app's document.
+  nothing of it in the app's document; and an embedded video in a player of
+  its own, lifted out only when it's a lone video carried in the notebook.
+- `history.test.ts` covers typing joined into a step, a new change forgetting
+  the redo, a deleted cell brought back with its outputs, a run's outputs kept
+  through an undo and a cleared one's restored, the cell selected, the keys,
+  and the smallest text change.
 - `NotebookEditor.test.tsx` runs real CodeMirror against a stubbed API: the
   kernel started and stopped with the notebook, streamed outputs and counts,
   Run all stopping at an error, Interrupt, a vanished kernel replaced once,
   setting up Python first, a missing `lab` extra, the autosave naming
   the version it read, squiggles landing in the right cell, completion asking
-  the kernel with the cell's code and cursor, and "Open in…".
+  the kernel with the cell's code and cursor, "Open in…", and Undo/Redo:
+  typing back into the editor from the buttons, a deleted cell back with Cmd+Z on
+  the page, a move undone from inside a cell, a run's outputs kept, Clear
+  outputs taken back, and Nova's accepted change undone.
 
 The kernel side is tested against a real ipykernel in
 `test/curious_astronaut/services/skylab/test_kernels.py`.

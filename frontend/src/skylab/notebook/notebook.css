@@ -254,6 +254,13 @@
   border-radius: 4px;
   background: #fff;
 }
+.nb-video {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 4px;
+  background: #000;
+}
 .nb-html {
   display: block;
   width: 100%;
