@@ -2280,24 +2280,14 @@ than deleted so the plan doesn't get re-proposed.
       upload gives the paper's Reader its PDF *and* gives Nova the text,
       citable as `[Sn, p.N]`, with no second upload.
 
-      **Stage 1: attach a PDF to a paper.** Highest value and smallest job,
-      because the Reader is already built and only lacks a document.
-      - The button lives in the Reader's "nothing to read" state ("Have the
-        PDF? Upload it"), and in the Reader's header too, so a bad arXiv
-        render can be *replaced* with a better PDF.
-      - The Reader then opens the attached PDF in its PDF view (v8.40.0)
-        with all of its tools: highlight and ask, ⌥-drag boxes, lit
-        passages, and the notes that already work in the PDF view.
-      - Backend: a nullable paper link on the `sources` row (the paper id
-        *and* its provider, since an S2 id and an OpenAlex id differ), and
-        the Reader's PDF resolution checks for an attached source before
-        arXiv / S2 / OpenAlex. An attached PDF wins over a downloaded one,
-        because the user chose it.
-      - **Proposed (confirm with Patrick in the browser):** the attached
-        PDF is an ordinary library source, listed in the Library modal with
-        a "for: *Paper title*" tag, so Nova can search it and it's removed
-        in one place. Removing it detaches it, and the Reader falls back to
-        whatever it could find before.
+      **Stage 1 ✓, shipped in v9.27.0**: attach a PDF to a paper. Upload
+      PDF in the Reader's empty states and 📎 in the PDF view; the PDF is a
+      library source linked to the paper and read first; the wrong file is
+      caught by its title before upload. Two things settled there that
+      stages 2 and 3 inherit: an attachment is matched by the Reader's ref
+      alone (no provider, so an S2 thread's attachment doesn't reach the
+      same paper opened from OpenAlex), and attaching needs the `sources`
+      extra. The full story is in [docs/history.md](docs/history.md).
 
       **Stage 2: "Open" on each source in the Library modal.**
       - A source attached to a paper opens **that paper's full Reader**.

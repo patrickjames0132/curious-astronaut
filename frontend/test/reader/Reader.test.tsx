@@ -869,7 +869,9 @@ it('links to arXiv’s PDF when neither the HTML nor the PDF opens here', async 
 it('names a paper that is not on arXiv', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
   mount(<Reader thread={{ ...THREAD, paper: { ...THREAD.paper!, arxiv_id: null } }} />)
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Paper Unavailable' })).toBeTruthy())
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Paper Unavailable' })).toBeTruthy(),
+  )
   expect(screen.getByText(/If you have the PDF, upload it here/)).toBeTruthy()
 })
 

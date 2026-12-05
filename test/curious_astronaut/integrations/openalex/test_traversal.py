@@ -527,23 +527,39 @@ def test_get_paper_none_when_unresolvable(monkeypatch):
     assert traversal.get_paper("W404") is None
 
 
-def test_pdf_urls_for_doi_reads_the_works_locations_by_doi(monkeypatch):
+def test_pdf_candidates_for_doi_reads_the_works_locations_by_doi(monkeypatch):
     """A free DOI lookup selecting only locations; an unknown DOI is no URLs."""
     asked = []
 
     def fake_request(url):
         asked.append(url)
-        return {"locations": [{"pdf_url": "https://aclanthology.org/x.pdf", "is_oa": True}]}
+        return {
+            "locations": [
+                {
+                    "pdf_url": "https://aclanthology.org/x.pdf",
+                    "landing_page_url": "https://aclanthology.org/x",
+                    "is_oa": True,
+                },
+                {"landing_page_url": "https://doi.org/10.18653/v1/x", "is_oa": True},
+                {"landing_page_url": "https://paywalled/x"},
+            ]
+        }
 
     monkeypatch.setattr(client, "request", fake_request)
-    assert traversal.pdf_urls_for_doi("10.18653/v1/x") == ["https://aclanthology.org/x.pdf"]
+    # The PDF links first, then the open locations' landing pages; a closed
+    # location's landing page (a login) isn't worth a request.
+    assert traversal.pdf_candidates_for_doi("10.18653/v1/x") == [
+        "https://aclanthology.org/x.pdf",
+        "https://aclanthology.org/x",
+        "https://doi.org/10.18653/v1/x",
+    ]
     assert "/works/doi:10.18653/v1/x?" in asked[0] and "select=locations" in asked[0]
 
     def not_found(url):
         raise client.OpenAlexError("nope", status=404)
 
     monkeypatch.setattr(client, "request", not_found)
-    assert traversal.pdf_urls_for_doi("10.1/none") == []
+    assert traversal.pdf_candidates_for_doi("10.1/none") == []
 
 
 def test_reference_keys_resolves_dois_arxiv_and_bare_ids(monkeypatch):

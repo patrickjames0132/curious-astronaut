@@ -2909,6 +2909,47 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **Attach your own PDF to a paper, for its Reader** *(v9.27.0;
+      Patrick, 2026-12-04)* — stage 1 of the OnePager's "Read any PDF or web
+      page, not only arXiv" plan. A paywalled paper had nothing to read: the
+      Reader said "Not on arXiv… nothing to read here yet" while the PDF sat
+      on Patrick's disk. Now **Upload PDF** sits in every "nothing to read"
+      state (beside Open Abstract ↗ on one row), and **📎** in the PDF view's
+      controls replaces the PDF shown, a better scan or the publisher's copy.
+      The empty state is now titled **Paper Unavailable**, and its message
+      points at the abstract page for the PDF when that link is there.
+
+      **It's a library source, attached.** The upload goes through the
+      library's own ingest with `paper_ref` / `paper_title`, stored on the
+      `sources` row (added to an older library by `ALTER TABLE`). One upload
+      gives the Reader its PDF *and* Nova the text, citable as `[Sn, p.N]`;
+      the Library lists it "for “*title*”", and removing it detaches it. A
+      paper holds one: attaching another unlinks the older, which stays in
+      the library.
+
+      **One change on the server, every route follows.** `paper_pdf_url`
+      asks for an attachment first and hands it out as `source:<id>`, which
+      `fetch_pdf` serves from the library's copy. The file, its contents,
+      passages, labels, the notes' placement and Nova's reading all resolve
+      through it, and every cache keyed by a PDF's URL keys an attachment by
+      its source id. The Reader asks `/api/sources/attached` before opening
+      the PDF view (so it never opens the paper's own PDF and then reopens
+      yours) and puts the id in the PDF's URL, so a replaced PDF isn't
+      served from the browser's day-long cache.
+
+      **The wrong file is caught by title, not size** (Patrick asked whether
+      a memory limit should stop a book going in as a paper). Measured on
+      the PDF cache: papers run a median of 20 pages and 86 at p90, but one
+      real arXiv proof runs 698, and a figure-heavy six-page paper can
+      outweigh a textbook, so no size or page limit separates them. Instead
+      the browser reads the chosen file's first three pages with pdf.js and
+      looks for the paper's title, squashed to letters and digits so line
+      breaks, hyphenation and ligatures don't hide it. Not found: *"This
+      doesn't look like the paper: its title isn't near the start. It begins
+      '…' (412 pages)"*, with **Attach anyway** or **Cancel**. A warning,
+      never a block. The quoted opening drops the glyphs a text layer
+      spells as junk (a logo came through as "⎵ ⎵").
+
 - [x] **A web-page source's citation opens the page** *(v9.8.2; Patrick,
       2026-11-01)* — a citation of a source added by URL ("(Diffusion Models,
       Explained Simply | Towards Data Science)") was grey text you couldn't
@@ -4588,6 +4629,27 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       place instead of jumping (`shell/useSlide.ts`, FLIP over `offsetTop`),
       its thread list with it, and the rows it passes move down. Reduced
       motion skips the slide (Patrick: "It should slide its way to the top").
+
+- [x] **The Reader's PDF: the DOI and open landing pages tried too**
+      *(v9.26.0; Patrick, 2026-12-04)* — two papers free on the web showed no
+      PDF in the Reader: EDBT 2026's "Benchmarking Multi-Tenant Architectures
+      in PostgreSQL" and CIDR 2005's "Automatic Performance Diagnosis and
+      Tuning in Oracle". The downloader fetched both URLs fine; no source gave
+      them. Semantic Scholar has no `openAccessPdf` for either; OpenAlex calls
+      the EDBT paper open access but lists no `pdf_url`, while its DOI
+      redirects straight to the PDF. So after the providers' PDF links the
+      resolver now tries the landing pages of OpenAlex's open-access locations
+      (`nodes.landing_urls`, through the renamed `pdf_candidates_for_doi`),
+      then `https://doi.org/<doi>`. A paywalled publisher's DOI answers with a
+      login page, and `fetch_pdf` now gives up at its first bytes (no `%PDF`)
+      instead of downloading the page. The miss cache moved to
+      `oa_pdf_miss:v2:` so earlier misses were retried at once. Patrick also
+      asked whether switching provider retries an open Reader: no, the Reader
+      asks the exploration's own provider, and an S2 graph already asks
+      OpenAlex. **Not reached:** the CIDR paper has no DOI and OpenAlex's one
+      link (wisc.edu) is a 403; dblp.org, which lists cidrdb.org's copy, turns
+      automated clients away. A web search or a pasted link would cover it;
+      Patrick chose the DOI fallback alone. See `docs/bugs.md` (Upstream).
 
 - [x] **The Reader's PDF: every open copy tried, and no stale failures**
       *(v9.1.0; Patrick, 2026-10-30)* — "Benchmarking Table Extraction:

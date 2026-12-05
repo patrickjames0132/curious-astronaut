@@ -159,8 +159,21 @@ never join the union.
   with a login page left the paper unreadable while a repository held a free
   copy. `resolve_oa_pdf` now lists candidates (`pdf_candidates`): the
   provider's link, then every PDF location OpenAlex lists for the DOI
-  (`openalex.pdf_urls_for_doi`). It tries each through `fetch_pdf`, whose `%PDF`
-  check rejects the login pages, and the first that downloads is the answer.
+  (`openalex.pdf_candidates_for_doi`). It tries each through `fetch_pdf`, whose
+  `%PDF` check rejects the login pages, and the first that downloads is the
+  answer.
+* **Then the landing pages and the DOI (v9.26.0).** Patrick found papers free
+  on the web that the Reader couldn't show: EDBT 2026's OpenProceedings papers
+  have no PDF link in Semantic Scholar or OpenAlex, though OpenAlex calls them
+  open access and their DOI redirects straight to the PDF. So after the PDF
+  links come the landing pages of OpenAlex's open-access locations, then
+  `https://doi.org/<doi>`. A paywalled publisher answers with a login page,
+  and `fetch_pdf` gives up at its **first bytes** (no `%PDF`) rather than
+  download the page. The miss cache moved to `oa_pdf_miss:v2:` so papers
+  missed before were tried again at once. **Still out of reach:** a paper with
+  no DOI and no working link anywhere (CIDR 2005's papers: OpenAlex's one
+  link is a dead wisc.edu copy, and dblp.org, which lists cidrdb.org's, turns
+  automated clients away).
   Trying a candidate *is* the download, so the caller's own `fetch_pdf` is a
   cache hit. The DOI comes from the node (`doi`, both providers), or from a
   `DOI:` node id. Every candidate comes from a provider's API, never from the

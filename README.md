@@ -16,7 +16,8 @@ Then dig in:
 - **Knowledge Graph**: a short course on the concepts a paper rests on, with a
   lesson for each one.
 - **Reader**: the paper itself, with hoverable citations and an assistant that
-  explains any passage, equation or figure you highlight.
+  explains any passage, equation or figure you highlight. A paywalled paper
+  reads from your own copy of its PDF, once you upload it.
 - **Criticisms**: the weaknesses later papers found, quoted from the papers that
   raised them.
 - **Skylab**: your notes and Python notebooks, as plain files in a folder on
