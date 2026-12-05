@@ -111,3 +111,55 @@ def test_ingest_pdf_keeps_the_file_and_delete_removes_it(tmp_path, stub_embeddin
 
     assert sources.delete_source(record["id"]) is True
     assert not stored.exists()
+
+
+# --- a PDF attached to a paper, for its Reader (v9.27.0) --------------------------
+
+def test_a_pdf_attached_to_a_paper_is_found_by_its_ref(tmp_path, stub_embeddings):
+    pdf = tmp_path / "paywalled.pdf"
+    make_pdf(pdf, ["A paper behind a paywall, about optimizers."])
+    record = sources.ingest_pdf(pdf, title="Paywalled", paper=("W42", "The Paywalled Paper"))
+    assert record["paper"] == {"ref": "W42", "title": "The Paywalled Paper"}
+    assert sources.attached_source("W42")["id"] == record["id"]
+    assert sources.attached_source("W43") is None
+    # An ordinary library source, searchable like any other.
+    assert sources.search("optimizers", top_k=1)[0]["source_title"] == "Paywalled"
+
+
+def test_attaching_again_replaces_the_old_pdf_but_keeps_it_in_the_library(
+    tmp_path, stub_embeddings
+):
+    first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
+    make_pdf(first, ["The first copy."])
+    make_pdf(second, ["The better copy."])
+    old = sources.ingest_pdf(first, paper=("1706.03762", "Attention"))
+    new = sources.ingest_pdf(second, paper=("1706.03762", "Attention"))
+    assert sources.attached_source("1706.03762")["id"] == new["id"]
+    kept = {record["id"]: record for record in sources.list_sources()}
+    assert kept[old["id"]]["paper"] is None  # detached, not deleted
+
+    sources.delete_source(new["id"])
+    assert sources.attached_source("1706.03762") is None  # no fallback to the old one
+
+
+def test_a_library_from_before_attachments_gains_the_columns(stub_embeddings):
+    """A ``sources`` table created before v9.27.0 has no paper columns;
+    connecting adds them, and its rows read as unattached."""
+    import sqlite3
+
+    from curious_astronaut.config import config
+    from curious_astronaut.services.sources import store
+
+    config.storage.ensure_dirs()
+    conn = sqlite3.connect(config.storage.sources_db)
+    conn.execute(
+        "CREATE TABLE sources (id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, "
+        "origin TEXT, pages INTEGER, n_chunks INTEGER NOT NULL DEFAULT 0, "
+        "created_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    conn.execute("INSERT INTO sources (id, title, kind) VALUES ('old1', 'Old Book', 'pdf')")
+    conn.commit()
+    conn.close()
+
+    assert store.get_source("old1")["paper"] is None
+    assert store.attached_source("anything") is None

@@ -387,6 +387,86 @@
 .reader-lit-note button:focus-visible {
   background: color-mix(in srgb, var(--passage-lit) 36%, transparent);
 }
+/* Attaching your own PDF (v9.27.0): its progress, a mismatch's question
+   or an error, as the lit note's pill above the controls; in the empty
+   states it sits in the column with the other buttons. */
+.reader-attach-note {
+  width: max-content;
+  max-width: min(640px, calc(100vw - 64px));
+  border-radius: 16px;
+  white-space: normal;
+}
+/* Its buttons, a pair that never wraps: the way on in the Reader's ink,
+   the way back in the panel's. */
+.reader-attach-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.reader-attach-note .reader-attach-actions button {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  white-space: nowrap;
+}
+.reader-attach-note .reader-attach-actions button:hover,
+.reader-attach-note .reader-attach-actions button:focus-visible {
+  border-color: var(--reader-ink);
+  background: var(--panel);
+  color: var(--text-strong);
+}
+.reader-attach-note .reader-attach-actions .reader-attach-go {
+  border-color: var(--reader-ink);
+  background: color-mix(in srgb, var(--reader-ink) 20%, var(--panel));
+  color: var(--text-strong);
+}
+.reader-attach-note .reader-attach-actions .reader-attach-go:hover,
+.reader-attach-note .reader-attach-actions .reader-attach-go:focus-visible {
+  background: color-mix(in srgb, var(--reader-ink) 34%, var(--panel));
+}
+/* In an empty state: a card the column's width, its words above, its
+   buttons at its foot. */
+.reader-unavailable .reader-attach-note {
+  position: static;
+  translate: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: none;
+  line-height: 1.5;
+  text-align: left;
+}
+.reader-unavailable .reader-attach-actions {
+  justify-content: flex-end;
+}
+/* 📎, a button of the zoom's size beside the ⓘ. */
+.reader-attach {
+  width: 28px;
+  height: 28px;
+  margin: 0 0 0 2px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.reader-attach:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.reader-attach:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
 /* The controls' ⓘ (v8.46.0, `ui/InfoTip`): the capsule's last item, a
    button of the zoom's size, its card opening up from the bar. */
 .reader-controls-help .info-tip-button {
@@ -1107,9 +1187,31 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* An empty state's ways on, side by side on one line (wrapping only when
+   the column can't hold them). */
+.reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.reader-actions .reader-retry {
+  margin-top: 0;
+}
+/* Upload PDF: its icon before the words. */
+.reader-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+/* A link styled as one of these pills (Open Abstract, Open the PDF on
+   arXiv) keeps no underline on hover, as the buttons beside it have none:
+   the app's `a:hover` outranks `.reader-retry` alone. */
 .reader-retry:hover {
   border-color: var(--reader-ink);
   color: var(--text-strong);
+  text-decoration: none;
 }
 
 /* Narrow windows: the text's padding tightens. The contents stay (Patrick,

@@ -123,10 +123,15 @@ export async function fetchDocument(ref: string, signal?: AbortSignal): Promise<
  *
  * @param ref The paper's arXiv id, or its provider id.
  * @param provider Who to ask for a non-arXiv paper's open-access PDF.
+ * @param attached The id of the PDF the user attached to the paper
+ *                 (v9.27.0), if any. The server serves the attachment
+ *                 regardless; the id is in the URL so a replaced PDF isn't
+ *                 read from the browser's cache of the old one.
  * @returns The URL.
  */
-export function pdfUrl(ref: string, provider: string): string {
-  return `/api/paper/${encodeURIComponent(ref)}/pdf?provider=${encodeURIComponent(provider)}`
+export function pdfUrl(ref: string, provider: string, attached?: string): string {
+  const url = `/api/paper/${encodeURIComponent(ref)}/pdf?provider=${encodeURIComponent(provider)}`
+  return attached ? `${url}&attached=${encodeURIComponent(attached)}` : url
 }
 
 /**

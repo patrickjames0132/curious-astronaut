@@ -22,6 +22,7 @@ const A_SOURCE: Source = {
   origin: 'deep-learning.pdf',
   pages: 800,
   n_chunks: 1234,
+  paper: null,
   created_at: '2026-07-17T00:00:00Z',
 }
 

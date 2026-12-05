@@ -48,8 +48,8 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
 def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeypatch):
     seen = {}
 
-    def fake_ingest_pdf(path, title=None, on_progress=None):
-        seen["path"], seen["title"] = str(path), title
+    def fake_ingest_pdf(path, title=None, on_progress=None, paper=None):
+        seen["path"], seen["title"], seen["paper"] = str(path), title, paper
         seen["existed_during_ingest"] = os.path.exists(path)
         if on_progress:
             on_progress(0, 2)
@@ -68,6 +68,7 @@ def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeyp
         ("done", RECORD),
     ]
     assert seen["title"] == "goodfellow"  # falls back to the filename stem
+    assert seen["paper"] is None  # a plain library upload
     assert seen["path"].endswith(".pdf")
     assert seen["existed_during_ingest"] is True
     assert not os.path.exists(seen["path"])  # temp file removed afterwards
@@ -155,3 +156,46 @@ def test_source_pdf_route_serves_only_a_stored_source(client, monkeypatch, tmp_p
     assert client.get("/api/sources/..config/pdf").status_code == 404
     stored.unlink()
     assert client.get("/api/sources/book/pdf").status_code == 404  # no stored file
+
+
+def test_an_upload_attaches_to_a_paper_by_its_normalized_ref(client, monkeypatch):
+    """The Reader's upload names its paper; the ref is normalized the way the
+    Reader's PDF routes normalize theirs, so the lookup later matches."""
+    seen = {}
+
+    def fake_ingest_pdf(path, title=None, on_progress=None, paper=None):
+        seen["paper"] = paper
+        return RECORD
+
+    monkeypatch.setattr(sources_routes.sources_service, "ingest_pdf", fake_ingest_pdf)
+    client.post(
+        "/api/sources",
+        data={
+            "file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf"),
+            "paper_ref": "https://arxiv.org/abs/1706.03762v5",
+            "paper_title": "Attention Is All You Need",
+        },
+        content_type="multipart/form-data",
+    )
+    assert seen["paper"] == ("1706.03762", "Attention Is All You Need")
+
+    client.post(
+        "/api/sources",
+        data={"file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf"), "paper_ref": " W123 "},
+        content_type="multipart/form-data",
+    )
+    assert seen["paper"] == ("W123", "W123")  # no title: the ref stands in
+
+
+def test_attached_route_answers_the_papers_pdf_or_null(client, monkeypatch):
+    asked = []
+
+    def fake_attached(ref):
+        asked.append(ref)
+        return RECORD if ref == "1706.03762" else None
+
+    monkeypatch.setattr(sources_routes.sources_service, "attached_source", fake_attached)
+    assert client.get("/api/sources/attached?paper=1706.03762v2").json == {"source": RECORD}
+    assert client.get("/api/sources/attached?paper=abc").json == {"source": None}
+    assert client.get("/api/sources/attached").json == {"source": None}
+    assert asked == ["1706.03762", "abc"]  # an empty ref isn't looked up

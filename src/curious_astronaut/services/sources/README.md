@@ -70,6 +70,26 @@ the researcher's, one core in
 from before v5.28.0 have no stored file and report "no figures", never an
 error.
 
+## A PDF attached to a paper (v9.27.0)
+
+A source can be **attached to a paper**, for that paper's Reader: the upload
+route's `paper_ref` / `paper_title` fields reach `ingest_pdf(..., paper=(ref,
+title))`, which stores them on the `sources` row (`paper_ref`,
+`paper_title`; added to an older library by `_add_columns`, since
+`CREATE TABLE IF NOT EXISTS` leaves an existing table alone). The record
+carries them as `paper: {ref, title}`, else `paper: None`.
+
+- **One per paper.** Attaching another clears the link on the older one in
+  the same transaction, so `attached_source(ref)` is the newest and only
+  match. The older one stays in the library, unlinked: it's the user's
+  upload, and they remove it.
+- **An ordinary source otherwise**: chunked, embedded, searched, and
+  removed like any other. Removing it detaches it, and the Reader falls back
+  to the paper's own PDF.
+- `services/pdf`'s `paper_pdf_url` asks `attached_source` first and hands
+  the file out as `source:<id>`, so every PDF cache keyed by URL keys an
+  attachment by its source id.
+
 ## The two search modalities, and why we use both
 
 The library holds each chunk two ways, indexed for two very different kinds of

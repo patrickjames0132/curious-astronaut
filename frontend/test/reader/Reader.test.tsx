@@ -36,6 +36,14 @@ const pdfStub = vi.hoisted(() => ({
   urls: [] as string[],
 }))
 
+// The attach flow's title check reads the chosen PDF with pdf.js; stubbed.
+const attachStub = vi.hoisted(() => ({
+  check: null as { pages: number; matches: boolean | null; opening: string } | null,
+}))
+vi.mock('../../src/reader/attachCheck', () => ({
+  checkPdf: async () => attachStub.check,
+}))
+
 // pdf.js needs a real browser; the view is stubbed with two marked pages.
 vi.mock('../../src/reader/PdfView', () => ({
   default: function PdfViewStub({
@@ -94,6 +102,9 @@ beforeEach(() => {
   pdfStub.fail = true
   pdfStub.outline = []
   pdfStub.urls = []
+  attachStub.check = null
+  // No PDF of the reader's own attached to the paper unless a test says so.
+  vi.spyOn(api, 'fetchAttached').mockResolvedValue(null)
   // Each test starts with the contents open at their default width: the
   // fold tests remember their choices, and jsdom's storage outlives a test.
   localStorage.removeItem('ca.readerContentsOpen')
@@ -858,15 +869,91 @@ it('links to arXiv’s PDF when neither the HTML nor the PDF opens here', async 
 it('names a paper that is not on arXiv', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
   mount(<Reader thread={{ ...THREAD, paper: { ...THREAD.paper!, arxiv_id: null } }} />)
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Not on arXiv' })).toBeTruthy())
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Paper Unavailable' })).toBeTruthy(),
+  )
+  expect(screen.getByText(/If you have the PDF, upload it here/)).toBeTruthy()
 })
 
 it('links the abstract of a paper with nothing to read (v9.24.0)', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
   const paper = { ...THREAD.paper!, arxiv_id: null, url: 'https://doi.org/10.1038/nature14236' }
   mount(<Reader thread={{ ...THREAD, paper }} />)
-  const link = await screen.findByRole('link', { name: 'Open the abstract ↗' })
+  const link = await screen.findByRole('link', { name: 'Open Abstract ↗' })
   expect(link.getAttribute('href')).toBe('https://doi.org/10.1038/nature14236')
+  // The message points there for the PDF, only when the link is there.
+  expect(screen.getByText(/Its abstract page may let you download it/)).toBeTruthy()
+})
+
+it('reads the PDF attached to the paper, keyed by its id (v9.27.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  vi.spyOn(api, 'fetchAttached').mockResolvedValue({
+    id: 'src7',
+    title: 'attention',
+    kind: 'pdf',
+    origin: 'attention.pdf',
+    pages: 15,
+    n_chunks: 40,
+    created_at: '2026-12-04',
+    paper: { ref: '1706.03762', title: 'Attention Is All You Need' },
+  })
+  pdfStub.fail = false
+  mount(<Reader thread={THREAD} />)
+  await screen.findByTestId('pdf-view')
+  // Once, and already the attachment: the view waited for the answer.
+  expect(pdfStub.urls).toEqual(['/api/paper/1706.03762/pdf?provider=s2&attached=src7'])
+  const clip = screen.getByRole('button', { name: 'Upload PDF' })
+  expect(clip.getAttribute('title')).toMatch(/Reading your PDF, “attention.pdf”/)
+})
+
+it('attaches your PDF to a paper with nothing to read, asking first when it looks wrong', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
+  const upload = vi.spyOn(api, 'uploadSource').mockResolvedValue({
+    id: 'src9',
+    title: 'book',
+    kind: 'pdf',
+    origin: 'book.pdf',
+    pages: 412,
+    n_chunks: 900,
+    created_at: '2026-12-04',
+    paper: { ref: 'ATT', title: 'Attention Is All You Need' },
+  })
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
+  attachStub.check = { pages: 412, matches: false, opening: 'Deep Learning Ian Goodfellow' }
+  const paper = { ...THREAD.paper!, arxiv_id: null }
+  mount(<Reader thread={{ ...THREAD, paper }} />)
+  await screen.findByRole('heading', { name: 'Paper Unavailable' })
+  fireEvent.click(screen.getByRole('button', { name: 'Upload PDF' }))
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const file = new File(['%PDF-1.4'], 'book.pdf', { type: 'application/pdf' })
+  fireEvent.change(input, { target: { files: [file] } })
+
+  // The title isn't in it: asked first, nothing uploaded yet.
+  await screen.findByText(/This doesn’t look like the paper/)
+  expect(screen.getByText(/It begins “Deep Learning Ian Goodfellow” \(412 pages\)/)).toBeTruthy()
+  expect(upload).not.toHaveBeenCalled()
+
+  pdfStub.fail = false
+  fireEvent.click(screen.getByRole('button', { name: 'Attach anyway' }))
+  await screen.findByTestId('pdf-view')
+  expect(upload).toHaveBeenCalledWith(file, undefined, expect.any(Function), {
+    ref: 'ATT',
+    title: 'Attention Is All You Need',
+  })
+  expect(pdfStub.urls.at(-1)).toBe('/api/paper/ATT/pdf?provider=s2&attached=src9')
+})
+
+it('says what went wrong when an attachment fails', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
+  vi.spyOn(api, 'uploadSource').mockRejectedValue(new Error('No extractable text — is it scanned?'))
+  attachStub.check = { pages: 9, matches: true, opening: 'Attention Is All You Need' }
+  mount(<Reader thread={{ ...THREAD, paper: { ...THREAD.paper!, arxiv_id: null } }} />)
+  await screen.findByRole('heading', { name: 'Paper Unavailable' })
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  fireEvent.change(input, { target: { files: [new File(['x'], 'scan.pdf')] } })
+  await screen.findByText('No extractable text — is it scanned?')
+  fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+  expect(screen.queryByText('No extractable text — is it scanned?')).toBeNull()
 })
 
 it('enlarges a figure panel with its caption', async () => {
@@ -1147,7 +1234,7 @@ it('opens the next paper’s PDF after one that wouldn’t open', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
   // The same Reader, handed another paper, as App does (it isn't keyed by paper).
   const { store, rerender } = mount(<Reader thread={THREAD} />)
-  await screen.findByRole('heading', { name: 'Not on arXiv' })
+  await screen.findByRole('heading', { name: 'Paper Unavailable' })
   pdfStub.fail = false
   const next: ThreadRecord = {
     ...THREAD,

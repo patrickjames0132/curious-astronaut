@@ -7,6 +7,10 @@ paste a URL, list, remove.
 
 ## Design decisions worth knowing
 
+- **A PDF attached to a paper** (v9.27.0, from the Reader's "Upload your
+  PDF") is listed like any other, with "for “*title*”" after its counts.
+  Remove detaches it too: the Reader goes back to the paper's own PDF.
+
 - **Real progress bars** (browser-milestone addition): the ingest endpoint
   streams `{done, total}` chunks-embedded frames, and each upload row (and
   the URL busy row) renders a determinate bar + percent. Before the first
