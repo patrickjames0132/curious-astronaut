@@ -507,8 +507,28 @@ describe('Enter in the composer, with the @ dropdown open', () => {
     expect(send).toHaveBeenCalled()
   })
 
-  it('on the General chat, Shift+Enter on a paper row opens it', () => {
-    // Opening has its own gesture (Open, or Shift+Enter): a pick attaches.
+  it('in the quick search, Enter on a paper row opens it', () => {
+    // v9.29.0 (Patrick): the General chat's whole-message `@words` is a
+    // quick search, and a paper there opens. Chat about attaches instead.
+    const field = press(
+      '@atari',
+      'Enter',
+      {
+        open: true,
+        active: { query: 'atari', start: 0, end: 6, whole: true },
+        choice: { kind: 'paper', paper: atari },
+        search: 'atari',
+        searchChosen: false,
+      },
+      true,
+    )
+    expect(onPaperSeed).toHaveBeenCalledWith(atari.arxiv_id || atari.id)
+    expect(send).not.toHaveBeenCalled()
+    expect(field.value).toBe('')
+    expect(chips()).toEqual([])
+  })
+
+  it('in the quick search, Shift+Enter on a paper row chats about it (attaches)', () => {
     const field = press(
       '@atari',
       'Shift',
@@ -516,13 +536,35 @@ describe('Enter in the composer, with the @ dropdown open', () => {
         open: true,
         active: { query: 'atari', start: 0, end: 6, whole: true },
         choice: { kind: 'paper', paper: atari },
+        search: 'atari',
+        searchChosen: false,
       },
       true,
     )
     fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })
-    expect(onPaperSeed).toHaveBeenCalledWith(atari.arxiv_id || atari.id)
+    expect(onPaperSeed).not.toHaveBeenCalled()
     expect(send).not.toHaveBeenCalled()
     expect(field.value).toBe('')
+    expect(chips()).toEqual([atari.title])
+  })
+
+  it('on the General chat inside a sentence, Enter on a paper attaches it', () => {
+    // No search row inside a sentence, so no quick search: the paper is part
+    // of the question being written, and opening would throw it away.
+    const field = press(
+      'what does @atari',
+      'Enter',
+      {
+        open: true,
+        active: { query: 'atari', start: 10, end: 16, whole: false },
+        choice: { kind: 'paper', paper: atari },
+        search: null,
+      },
+      true,
+    )
+    expect(onPaperSeed).not.toHaveBeenCalled()
+    expect(field.value).toBe('what does ')
+    expect(chips()).toEqual([atari.title])
   })
 
   it('docked, Shift+Enter on a paper row opens nothing', () => {
@@ -537,14 +579,17 @@ describe('Enter in the composer, with the @ dropdown open', () => {
 
   it('a chip alone sends nothing: Send waits for the question', () => {
     // Patrick (v8.29.0): a chip is context for a question, not a search or
-    // an open — searching has its own row in the `@` list.
+    // an open — searching has its own row in the `@` list. Tab attaches in
+    // the quick search, where Enter would open the paper (v9.29.0).
     const field = press(
       '@atari',
-      'Enter',
+      'Tab',
       {
         open: true,
         active: { query: 'atari', start: 0, end: 6, whole: true },
         choice: { kind: 'paper', paper: atari },
+        search: 'atari',
+        searchChosen: false,
       },
       true,
     )
@@ -559,11 +604,13 @@ describe('Enter in the composer, with the @ dropdown open', () => {
   it('on the General chat, a paper chip with words is a question about it', () => {
     const field = press(
       '@atari',
-      'Enter',
+      'Tab',
       {
         open: true,
         active: { query: 'atari', start: 0, end: 6, whole: true },
         choice: { kind: 'paper', paper: atari },
+        search: 'atari',
+        searchChosen: false,
       },
       true,
     )

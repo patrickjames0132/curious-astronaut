@@ -118,25 +118,39 @@ question or losing the paper.
   a guess, and the reader who typed `@sparse autoencoders` wanted the full
   search, not a landing on whichever paper the cache ranked first. The
   search row is what that reader wanted all along, made visible.
-- **Enter (or Tab) on a paper or chat attaches it** (v8.29.0; see "Picks are
-  chips" below). Until then Enter on a chosen paper that was the **whole
-  message** picked *and sent* it in one press, opening the paper. The
-  dropdown's footer says what Enter does **right now** (`hintFor`): "Enter
-  searches · ↓ to attach a paper or chat instead" on the search row, "Enter
-  sends your message" with nothing chosen, "Enter attaches this paper ·
-  Shift+Enter opens it" (or "…to your question" where papers can't be
-  opened), "Enter attaches this discussion".
-- **Opening a paper is its own control** (v8.29.0, Patrick). With every pick
-  a chip, the one-press open from the list had gone, and the first fix on
-  the table — a chip sent alone opens it — would have made a chip mean
-  *open* or *context* depending on whether anything was typed after it. So
-  where the composer passes `onOpen` (the General chat), each paper row ends
-  in an **Open** button, a sibling of the row in `.mention-paper` rather
-  than nested in it (a button can't hold a button), quiet until the pointer
-  is on it (v8.32.1: lit with its whole row, a hovered row read as an
-  invitation to press Open rather than to pick the paper). On the keyboard it is **Shift+Enter** on the paper's
-  row. The docked bars pass no `onOpen`: there `@` points at papers on the
-  graph rather than opening them. The
+- **Enter (or Tab) on a chat attaches it; so does Enter on a paper, except
+  in the quick search** (v8.29.0; see "Picks are chips" below). Until v8.29.0
+  Enter on a chosen paper that was the **whole message** picked *and sent*
+  it in one press, opening the paper. The dropdown's footer says what Enter
+  does **right now** (`hintFor`): "Enter searches · ↓ to attach a paper or
+  chat instead" on the search row, "Enter sends your message" with nothing
+  chosen, "Enter opens this paper · Shift+Enter to chat about it" in the
+  quick search, "Enter attaches this paper to your question" elsewhere, and
+  "Enter attaches this discussion".
+- **In the quick search a paper opens, and Chat about attaches it**
+  (v9.29.0, Patrick). The quick search is the General chat with the `@words`
+  as the whole message, the case that has a search row. There the composer
+  passes `onOpen`, and a click on a paper row, or Enter on it, opens the
+  paper's thread. Each such row ends in a **Chat about** button that attaches
+  the paper as a chip instead, as context for the question typed next;
+  Shift+Enter (or Tab) does the same from the keyboard. The button is a
+  sibling of the row in `.mention-paper`, not nested in it (a button can't
+  hold a button), and stays quiet until the pointer is on it (v8.32.1: lit
+  with its whole row, a hovered row read as an invitation to press the button
+  rather than the row).
+
+  The history explains the shape. v8.29.0 made every pick a chip and gave
+  opening its own **Open** button (Shift+Enter), because a chip that opened
+  when sent alone would have meant *open* or *context* depending on whether
+  anything was typed after it. In practice, a reader who types `@dqn` alone
+  usually wants the paper, so v9.29.0 swapped the two: the row opens, and
+  the button attaches. A chip still always means context.
+
+  **Inside a sentence there is no `onOpen`.** In `compare @dqn with…` the
+  paper is part of a question being written: a pick attaches, the row has no
+  button, and opening would throw the sentence away. The docked bars pass no
+  `onOpen` either: there `@` points at papers on the graph rather than
+  opening them. The
   footer is pinned: the panel is capped at 320px but only the row list
   (`.mention-list`) scrolls, so a full page of results can't push the one
   line that explains Enter below the fold — which it did, and exactly when
@@ -326,13 +340,16 @@ the keyboard stays on the same paper when the list reorders, and falls back to
 the default (the search row) when its paper is gone.
 `MentionSuggestions.test.tsx` covers the row layout, the thread section and
 its cross-section row numbering, the search row (first, counted, there with
-nothing loaded, clicked to search), the Open (papers only, beside the row
-not in it, absent without `onOpen`), hover selecting nothing, the `-1`
+nothing loaded, clicked to search), the quick search's row-opens and
+Chat about (papers only, beside the row not in it, attaching; absent without
+`onOpen`, where a click attaches), hover selecting nothing, the `-1`
 no-selection state, `hintFor`'s states, the sparse record with no byline, pointer-down picking, and the
 phase line (including that it shows *alongside* results, since the
 provisional list lands first). The composer's side — Enter on the search row
 searches, Enter with nothing chosen is a send, a pick attaches a chip,
-Shift+Enter on a paper opens it on the General chat and not docked, a chip
+in the quick search Enter on a paper opens it and Shift+Enter attaches it,
+inside a sentence Enter on a paper attaches it, docked Enter attaches
+and nothing opens, a chip
 alone sends nothing, a sent
 `@thread[…]` reaches the assistant and never the scout — is pinned in
 `test/teacher/Teacher.test.tsx` against a scripted hook.
