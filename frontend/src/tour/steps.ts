@@ -1050,7 +1050,8 @@ export const GRAPH_TOUR: TourStep[] = [
       'Say “history” and Nova walks the papers oldest to newest; otherwise it groups ' +
       'them by theme. Each paper lights up on the map as its part of the story arrives, ' +
       'and the lecture reads as a reply in the chat. When it finishes, every paper it ' +
-      'covered stays lit.',
+      'covered stays lit. Click a part to light just its papers, then ← and → step ' +
+      'through the rest.',
   },
   {
     target: '[data-tour="legend"]',
