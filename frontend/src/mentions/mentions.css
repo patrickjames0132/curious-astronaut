@@ -69,9 +69,9 @@
 .mention-row.on {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-/* A paper row and its Open side by side (v8.29.0). The row keeps the
-   width; Open is quiet until the row is hovered or selected, so eight of them
-   don't read as a column of buttons. */
+/* A paper row and its Chat about side by side (v8.29.0; Open until v9.29.0).
+   The row keeps the width; the button is quiet until hovered, so eight of
+   them don't read as a column of buttons. */
 .mention-paper {
   display: flex;
   align-items: center;
@@ -88,13 +88,14 @@
   border-radius: 999px;
   background: transparent;
   font-size: 11px;
+  white-space: nowrap;
   color: var(--muted);
   cursor: pointer;
   opacity: 0.55;
 }
 /* Lit only under the pointer itself (v8.32.1, Patrick): lit with its whole
-   row, a hovered row read as an invitation to press Open rather than to pick
-   the paper. */
+   row, a hovered row read as an invitation to press the button rather than
+   the row. Chat about since v9.29.0, Open before. */
 .mention-open:hover {
   opacity: 1;
   color: var(--accent);

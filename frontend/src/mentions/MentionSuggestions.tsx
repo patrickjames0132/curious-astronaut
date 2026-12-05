@@ -21,10 +21,14 @@
  * resting mouse can't take the reader's Enter. The footer still says what
  * Enter does right now, which is now a fact about the keys pressed alone.
  *
- * **Opening is its own control** (v8.29.0, Patrick): where the composer
- * passes `onOpen` (the General chat), each paper row ends in an `Open`
- * button that opens the paper's thread in one click — Shift+Enter on the
- * keyboard. A pick attaches; opening never hides inside the chip.
+ * **In the quick search a paper opens; Chat about attaches it** (v9.29.0,
+ * Patrick). Where the composer passes `onOpen` (the General chat, when the
+ * `@words` are the whole message), a paper row opens the paper's thread:
+ * click it, or arrow onto it and press Enter. Each such row ends in a
+ * **Chat about** button that attaches the paper as a chip instead, as context
+ * for the question typed next (Shift+Enter on the keyboard). Without
+ * `onOpen` (inside a sentence, or on a docked bar), a pick attaches and
+ * there is no button. Chats always attach.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -52,12 +56,15 @@ export interface MentionSuggestionsProps {
   /** What the lookup is doing right now, in the server's own words, or null.
    *  One line that replaces itself, not a phase history. */
   step?: string | null
-  /** Accept a row (click). */
+  /** Attach a row (a chat's click; a paper's click without `onOpen`, or
+   *  its Chat about with it). */
   onPick: (choice: MentionChoice) => void
   /** Run the search row's search (click). */
   onSearch?: (query: string) => void
-  /** Open a paper's thread (its Open button). Absent, paper rows have no
-   *  button: the docked bars point at papers rather than opening them. */
+  /** Open a paper's thread (a click on its row). Given, each paper row also
+   *  gets a Chat about that attaches it. Absent, a click attaches and there
+   *  is no button: the docked bars point at papers rather than opening them,
+   *  and inside a sentence a paper is part of the question. */
   onOpen?: (paper: MentionPaper) => void
   /** The panel is playing its exit (ui/usePresence) — rows stop taking clicks. */
   closing?: boolean
@@ -81,7 +88,7 @@ function byline(paper: MentionPaper): string {
  *
  * @param choice The paper or chat the keyboard is on, or null.
  * @param search The search row's query when the search row is selected, or null.
- * @param canOpen Whether a paper can be opened from here (Shift+Enter).
+ * @param canOpen Whether Enter opens a paper here (Shift+Enter then attaches it).
  * @returns The hint text.
  */
 export function hintFor(
@@ -93,7 +100,7 @@ export function hintFor(
   if (!choice) return 'Enter sends your message · ↑↓ to choose a row'
   if (choice.kind === 'thread') return 'Enter attaches this discussion'
   return canOpen
-    ? 'Enter attaches this paper · Shift+Enter opens it'
+    ? 'Enter opens this paper · Shift+Enter to chat about it'
     : 'Enter attaches this paper to your question'
 }
 
@@ -209,7 +216,7 @@ export default function MentionSuggestions({
           // Rows are numbered across both sections, threads first, so the
           // keyboard walks one list.
           const row = offset + threads.length + index
-          // The row and its Open are siblings in a wrapper, not nested:
+          // The row and its Chat about are siblings in a wrapper, not nested:
           // a button inside a button is invalid, and the two do different
           // things.
           return (
@@ -223,7 +230,8 @@ export default function MentionSuggestions({
                 // close the panel before a click could land on it.
                 onMouseDown={(event) => {
                   event.preventDefault()
-                  onPick({ kind: 'paper', paper })
+                  if (onOpen) onOpen(paper)
+                  else onPick({ kind: 'paper', paper })
                 }}
               >
                 <span className="mention-icon" aria-hidden="true">
@@ -238,14 +246,14 @@ export default function MentionSuggestions({
                 <button
                   type="button"
                   className="mention-open"
-                  title="Open this paper in a thread of its own (Shift+Enter)"
-                  aria-label={`Open ${paper.title}`}
+                  title="Attach this paper as context for your question (Shift+Enter)"
+                  aria-label={`Chat about ${paper.title}`}
                   onMouseDown={(event) => {
                     event.preventDefault()
-                    onOpen(paper)
+                    onPick({ kind: 'paper', paper })
                   }}
                 >
-                  Open
+                  Chat about
                 </button>
               )}
             </div>

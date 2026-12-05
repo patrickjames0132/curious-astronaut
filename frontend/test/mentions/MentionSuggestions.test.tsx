@@ -162,7 +162,7 @@ describe('MentionSuggestions', () => {
     )
     expect(hintFor({ kind: 'thread', thread }, null)).toBe('Enter attaches this discussion')
     expect(hintFor({ kind: 'paper', paper: PAPERS[0] }, null, true)).toBe(
-      'Enter attaches this paper · Shift+Enter opens it',
+      'Enter opens this paper · Shift+Enter to chat about it',
     )
     expect(hintFor({ kind: 'thread', thread }, null, true)).toBe('Enter attaches this discussion')
   })
@@ -213,7 +213,8 @@ describe('MentionSuggestions', () => {
     expect(onPick).toHaveBeenCalledWith({ kind: 'paper', paper: PAPERS[1] })
   })
 
-  it('gives each paper row an Open where the bar can open papers', () => {
+  it('in the quick search, a paper row opens and its Chat about attaches', () => {
+    // v9.29.0 (Patrick): swapped from v8.29.0's row-attaches, Open-opens.
     const onPick = vi.fn()
     const onOpen = vi.fn()
     render(
@@ -226,18 +227,26 @@ describe('MentionSuggestions', () => {
         onOpen={onOpen}
       />,
     )
-    const opens = screen.getAllByRole('button', { name: /^Open / })
-    // Papers only: a chat has nothing to open.
-    expect(opens).toHaveLength(2)
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Open Dueling DQN' }))
+    const chatAbouts = screen.getAllByRole('button', { name: /^Chat about / })
+    // Papers only: a chat row already attaches.
+    expect(chatAbouts).toHaveLength(2)
+    expect(chatAbouts[0].textContent).toBe('Chat about')
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Chat about Dueling DQN' }))
+    expect(onPick).toHaveBeenCalledWith({ kind: 'paper', paper: PAPERS[1] })
+    expect(onOpen).not.toHaveBeenCalled()
+    // The row itself opens.
+    fireEvent.mouseDown(screen.getByText('Dueling DQN'))
     expect(onOpen).toHaveBeenCalledWith(PAPERS[1])
-    expect(onPick).not.toHaveBeenCalled()
-    // The Open buttons sit beside the rows, not inside them: the keyboard
-    // still walks options alone.
+    expect(onPick).toHaveBeenCalledTimes(1)
+    // A chat row still attaches.
+    fireEvent.mouseDown(screen.getByText('PPO'))
+    expect(onPick).toHaveBeenLastCalledWith({ kind: 'thread', thread: { id: 't1', title: 'PPO' } })
+    // The buttons sit beside the rows, not inside them: the keyboard still
+    // walks options alone.
     expect(screen.getAllByRole('option')).toHaveLength(3)
   })
 
-  it('has no Open on a bar that only points at papers', () => {
+  it('has no Chat about on a bar that only points at papers', () => {
     render(
       <MentionSuggestions
         threads={[]}
@@ -247,7 +256,7 @@ describe('MentionSuggestions', () => {
         onPick={() => {}}
       />,
     )
-    expect(screen.queryByRole('button', { name: /^Open / })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Chat about / })).toBeNull()
     expect(screen.getByText('Enter attaches this paper to your question')).toBeTruthy()
   })
 

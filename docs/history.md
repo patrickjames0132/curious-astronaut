@@ -553,6 +553,24 @@
 
 ### Search & seeding
 
+- [x] **The quick search opens a paper; Chat about attaches it** *(v9.29.0;
+      Patrick, 2026-12-04)* — in the General chat's `@` quick search (the
+      `@words` as the whole message, the case with a "Search for…" row), a
+      click on a paper row, or Enter on it, now opens the paper's thread. The
+      row's button, **Open** since v8.29.0, became **Chat about**, which
+      attaches the paper as a chip, as context for the question typed next;
+      Shift+Enter (or Tab) does the same from the keyboard. This swaps
+      v8.29.0's arrangement, where every pick attached and opening had a button
+      of its own. A chip still always means context, and a chip sent alone
+      still sends nothing. The swap is limited to the quick search. Inside a
+      sentence (`compare @dqn with…`), a paper is part of the question being
+      written: a pick attaches, the row gets no button, and opening would have
+      thrown the sentence away. The docked bars and chat rows still only
+      attach. `MentionSuggestions` opens on a row click whenever it is handed
+      `onOpen`, which `Teacher.tsx` passes only in the quick search, and the
+      composer's Enter checks the same condition. The footer hint, the
+      composer's tooltip and the tour's "Type @" step teach the new keys.
+
 - [x] **One `@` list for papers and threads, Enter that does what the lit row
       says, and the scout given the dropdown's nickname resolve** *(v7.26.0)* —
       Patrick's first round on the `@` mention after v7.25.0 (2026-09-17),

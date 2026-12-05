@@ -270,9 +270,11 @@ export const HOME_TOUR: TourStep[] = [
       'Start any word with @ and suggestions appear as you type: this exploration’s ' +
       'other chats first, then papers. In a chat the top row is “Search for …”: press ' +
       'Enter and Curious Astronaut searches properly for what you typed and lists what it ' +
-      'found. Arrow down onto a paper or chat and Enter attaches it as a chip over the bar, ' +
-      'for the question you type next; Backspace in an empty bar lets the last chip go. To ' +
-      'open a paper in its own thread instead, click its Open button, or press Shift+Enter on it. Searching lives here, in your chats: beside a ' +
+      'found. Arrow down onto a paper and Enter opens it in a thread of its own, as does a ' +
+      'click. To ask about it here instead, click its Chat about, or press Shift+Enter: it ' +
+      'attaches as a chip over the bar, for the question you type next, as a chat does on ' +
+      'Enter. Inside a sentence, a paper attaches too. Backspace in an empty bar lets the ' +
+      'last chip go. Searching lives here, in your chats: beside a ' +
       'graph, @ names papers already on that graph, and other chats.',
   },
   {
