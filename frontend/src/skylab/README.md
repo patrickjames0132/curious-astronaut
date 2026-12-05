@@ -15,8 +15,8 @@ skylab/
                    actions
   FileTree.tsx   — the rows: fold, open, + note, ⋮ (new folder, rename,
                    delete, to the system Trash)
-  NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, and the
-                   "changed on disk" banner
+  NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
+                   Redo, and the "changed on disk" banner
   useAutosave.ts — saving a file a moment after each change, never over an
                    edit made elsewhere; shared by notes and notebooks
                    (v9.19.0, lifted out of NoteEditor)
@@ -366,6 +366,13 @@ the server (a name taken, a note gone) shows in the header.
   cells need it anyway. The editor has history, the default keymap with Tab
   indenting, Markdown highlighting in the app's own colours (`NOTE_HIGHLIGHT`,
   via CSS variables, so it follows the theme), and line wrapping.
+- **Undo and Redo** are CodeMirror's history: Cmd/Ctrl+Z and
+  Cmd/Ctrl+Shift+Z, and since v9.25.0 **Undo and Redo buttons** (the
+  notebook's circular arrows) at the left of the note's bar,
+  each on only while there's a step to take (`undoDepth`/`redoDepth`). A
+  click puts the focus back in the text. Nova's accepted change is written
+  through the editor, so it's one step of the same history. A notebook's
+  history is its own, notebook-wide: see `notebook/README.md`.
 - **The preview is the chat's own Markdown**: `react-markdown` with GFM,
   `remark-math` + `rehype-katex`, through `notation/prepareMath`, in the
   shared `.md` styles. So `$x^2$` reads the same here as in Nova's answers.
@@ -402,5 +409,5 @@ other files, a new note in the selected folder, Delete, a rename
 carrying the open note, a refusal in the header, and closing.
 `NoteEditor.test.tsx` runs real CodeMirror in jsdom: loading and the KaTeX
 preview, the delayed save naming the read time, the conflict banner's two
-answers, the save on the way out, and a note that's gone.
+answers, the save on the way out, a note that's gone, and Undo and Redo.
 `test/tools/ToolCards.test.tsx` covers the card's doorway.

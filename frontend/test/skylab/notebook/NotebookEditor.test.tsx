@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The notebook — its kernel's life (setting up Python first, a missing lab extra, shut
  *   down on close), running cells with streamed outputs, Run all stopping at an error, Interrupt,
- *   a vanished kernel replaced once, and autosaving the .ipynb. Real CodeMirror; the API stubbed.
+ *   a vanished kernel replaced once, autosaving the .ipynb, and the notebook-wide Undo and Redo. Real CodeMirror; the API stubbed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { fileOnScreen } from '../../../src/skylab/onScreen'
@@ -391,6 +391,8 @@ it('names every header action for tooltips and screen readers, labels or not', a
     'Interrupt',
     'Restart',
     'Clear outputs',
+    'Undo',
+    'Redo',
     'Add a code cell',
     'Add a Markdown cell',
   ]) {
@@ -503,5 +505,116 @@ it('keeps the other cells in place when a change is accepted, so the page stays 
   await waitFor(() => expect(editors()[1].textContent).toContain('y = 20'))
   expect(first.isConnected).toBe(true)
   expect(second.isConnected).toBe(false)
+  clearProposals()
+})
+
+/**
+ * The cells' editors' text, in order.
+ *
+ * @returns Each editor's text.
+ */
+function editorTexts() {
+  return [...document.querySelectorAll('.cm-editor')].map((dom) =>
+    EditorView.findFromDOM(dom as HTMLElement)!.state.doc.toString(),
+  )
+}
+
+it('undoes and redoes typing from the toolbar, back into the cell’s editor', async () => {
+  await open('x = 1')
+  const undoButton = screen.getByRole('button', { name: 'Undo' })
+  const redoButton = screen.getByRole('button', { name: 'Redo' })
+  expect(undoButton.hasAttribute('disabled')).toBe(true)
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '0' } })
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '0' } })
+  })
+  expect(editorTexts()).toEqual(['x = 100'])
+  // One burst of typing is one step.
+  fireEvent.click(undoButton)
+  expect(editorTexts()).toEqual(['x = 1'])
+  expect(undoButton.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(redoButton)
+  expect(editorTexts()).toEqual(['x = 100'])
+  expect(redoButton.hasAttribute('disabled')).toBe(true)
+})
+
+it('brings back a deleted cell with Cmd/Ctrl+Z outside the editors, and takes it again with Redo', async () => {
+  await open('a', 'b')
+  fireEvent.click(screen.getAllByRole('button', { name: 'Delete cell' })[1])
+  expect(editorTexts()).toEqual(['a'])
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+  await waitFor(() => expect(editorTexts()).toEqual(['a', 'b']))
+  fireEvent.keyDown(document.body, { key: 'z', metaKey: true, shiftKey: true })
+  await waitFor(() => expect(editorTexts()).toEqual(['a']))
+})
+
+it('undoes in a cell with the notebook’s history: a move made elsewhere goes back too', async () => {
+  await open('a', 'b')
+  fireEvent.click(screen.getAllByRole('button', { name: 'Move down' })[0])
+  expect(editorTexts()).toEqual(['b', 'a'])
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', metaKey: true, ctrlKey: true, bubbles: true }),
+    )
+  })
+  await waitFor(() => expect(editorTexts()).toEqual(['a', 'b']))
+})
+
+it('keeps a run’s outputs when the typing before it is undone', async () => {
+  runsAs({
+    'x = 10': [
+      { type: 'count', execution_count: 1 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'ran\n' } },
+      { type: 'done' },
+    ],
+  })
+  await open('x = 1')
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement)!
+  act(() => {
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '0' } })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(screen.getByText('ran')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(editorTexts()).toEqual(['x = 1'])
+  expect(screen.getByText('ran')).toBeTruthy()
+})
+
+it('takes back Clear outputs', async () => {
+  runsAs({
+    a: [
+      { type: 'count', execution_count: 1 },
+      { type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'kept\n' } },
+      { type: 'done' },
+    ],
+  })
+  await open('a')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(screen.getByText('kept')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: /Clear outputs/ }))
+  expect(screen.queryByText('kept')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(screen.getByText('kept')).toBeTruthy()
+  expect(screen.getByText('[1]')).toBeTruthy()
+})
+
+it('undoes an accepted change of Nova’s like any other', async () => {
+  await open('x = 1')
+  const cells = fileOnScreen()!.cells!
+  act(() => {
+    propose('n.ipynb', 'x = 2', { kind: 'cell', cellId: cells.idAt(1)! })
+  })
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Nova suggests a change to cell 1' })).getByRole(
+      'button',
+      { name: 'Accept' },
+    ),
+  )
+  await waitFor(() => expect(editorTexts()).toEqual(['x = 2']))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(editorTexts()).toEqual(['x = 1'])
   clearProposals()
 })

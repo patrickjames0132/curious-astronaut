@@ -20,6 +20,11 @@
  * Jupyter. A kernel found gone (the app restarted) is replaced once, and the
  * notebook says its variables went with it.
  *
+ * **Undo and Redo** (↶ ↷, Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z or Ctrl+Y) are the
+ * whole notebook's, {@link ./history}: every change but a run's outputs goes
+ * through `updateCells` with `remember`, and the history starts afresh when
+ * the notebook is (re)loaded from disk.
+ *
  * **Saving** is the note editor's: {@link useAutosave}, never over an edit
  * made elsewhere; outputs are saved too, so a notebook reopens as it was left.
  *
@@ -69,8 +74,9 @@ import { askSkylab } from '../useSkylabView'
 import { keepChatInView } from '../../assistant/keepChatInView'
 import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
-import { CodeGlyph, MarkdownGlyph, OpenGlyph } from './icons'
+import { CodeGlyph, MarkdownGlyph, OpenGlyph, RedoGlyph, RestartGlyph, UndoGlyph } from './icons'
 import Cell from './Cell'
+import { EMPTY_HISTORY, historyKey, record, redo, undo, type NotebookHistory } from './history'
 import {
   appendOutput,
   newCell,
@@ -136,11 +142,10 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [notebook, setNotebook] = useState<Notebook | null>(null)
   // Bumped when the notebook is replaced wholesale, so every cell's editor is rebuilt.
   const [epoch, setEpoch] = useState(0)
-  // Bumped per cell when Nova's accepted change replaces its source, so that
-  // one editor is rebuilt. Bumping `epoch` for it rebuilt every cell, which
-  // emptied the page for a moment and threw the scroll back to the top
-  // (Patrick, accepting an inserted cell).
-  const [rebuilt, setRebuilt] = useState<Record<string, number>>({})
+  // A cell whose text changes from outside (Nova's accepted change, Undo)
+  // takes the change into its editor in place (`Cell`); bumping `epoch` for
+  // it rebuilt every cell, which emptied the page for a moment and threw the
+  // scroll back to the top (Patrick, accepting an inserted cell).
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<Set<string>>(() => new Set())
   const [kernelState, setKernelState] = useState<KernelState>('checking')
@@ -168,6 +173,14 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const skipSave = useRef(true)
   const missingRef = useRef(onMissing)
   missingRef.current = onMissing
+  const root = useRef<HTMLDivElement>(null)
+  // Undo and Redo, the whole notebook's; the toolbar's buttons follow `canTravel`.
+  const history = useRef<NotebookHistory>(EMPTY_HISTORY)
+  const [canTravel, setCanTravel] = useState({ undo: false, redo: false })
+  const setHistory = useCallback((next: NotebookHistory) => {
+    history.current = next
+    setCanTravel({ undo: next.past.length > 0, redo: next.future.length > 0 })
+  }, [])
 
   useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
 
@@ -182,25 +195,105 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   }, [notebook, changed])
 
   /**
-   * Change the notebook's cells.
+   * Change the notebook's cells. It commits at once, not through a state
+   * updater, so the next change (the next streamed output, Undo straight
+   * after) already sees it.
    *
    * @param change Turns the cells into the new cells.
+   * @param remember Make it a step Undo can take back: `{}`, or the cell typed
+   *   in, so the keystrokes that follow join it. A run's outputs aren't.
+   * @param remember.typedIn The cell typed in.
    */
-  const updateCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[]) => {
-    setNotebook((prev) => (prev ? { ...prev, cells: change(prev.cells) } : prev))
-  }, [])
+  const updateCells = useCallback(
+    (change: (cells: NotebookCell[]) => NotebookCell[], remember?: { typedIn?: string }) => {
+      const now = latest.current
+      if (!now) return
+      const cells = change(now.cells)
+      if (cells === now.cells) return
+      const next = { ...now, cells }
+      latest.current = next
+      setNotebook(next)
+      if (remember)
+        setHistory(
+          record(history.current, {
+            before: now.cells,
+            after: cells,
+            typedIn: remember.typedIn,
+            at: Date.now(),
+          }),
+        )
+    },
+    [setHistory],
+  )
 
   /**
    * Change one cell.
    *
    * @param cellId The cell.
    * @param change Turns it into the new cell.
+   * @param remember Make it a step Undo can take back (see {@link updateCells}).
+   * @param remember.typedIn The cell typed in.
    */
   const updateCell = useCallback(
-    (cellId: string, change: (cell: NotebookCell) => NotebookCell) =>
-      updateCells((cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell))),
+    (
+      cellId: string,
+      change: (cell: NotebookCell) => NotebookCell,
+      remember?: { typedIn?: string },
+    ) =>
+      updateCells(
+        (cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell)),
+        remember,
+      ),
     [updateCells],
   )
+
+  /**
+   * Undo the notebook's last change, or redo the last one undone.
+   *
+   * @param direction Which.
+   */
+  const travel = useCallback(
+    (direction: 'undo' | 'redo') => {
+      const now = latest.current
+      if (!now) return
+      const went = (direction === 'undo' ? undo : redo)(history.current, now.cells)
+      if (!went) return
+      const next = { ...now, cells: went.cells }
+      latest.current = next
+      setNotebook(next)
+      setHistory(went.history)
+      if (went.select) {
+        setSelected(went.select)
+        selectedRef.current = went.select
+      }
+    },
+    [setHistory],
+  )
+
+  // Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (Ctrl+Y) outside a cell's editor: on the
+  // notebook, or on nothing (the focus lost with a deleted cell). A cell's
+  // editor handles its own (`Cell`), and any other field keeps its own.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
+      const which = historyKey(event)
+      // Only while the notebook is on screen (Skylab can stay mounted behind the graph).
+      const notebookRoot = root.current
+      if (!which || !notebookRoot) return
+      if (typeof notebookRoot.checkVisibility === 'function' && !notebookRoot.checkVisibility())
+        return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target && target !== document.body) {
+        if (!root.current?.contains(target)) return
+        if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+          return
+      }
+      event.preventDefault()
+      travel(which)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [travel])
 
   // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
   // focus, and the edits its accepted proposals (and their Undo) make. They
@@ -210,19 +303,9 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   useEffect(() => {
     if (!loaded_) return
     const cellsNow = () => latest.current?.cells ?? []
-    const commit = (
-      change: (cells: NotebookCell[]) => NotebookCell[],
-      select: string | null,
-      rebuild?: string,
-    ) => {
-      const now = latest.current
-      if (!now) return
-      const next = { ...now, cells: change(now.cells) }
-      latest.current = next
-      setNotebook(next)
-      // Only a replaced cell's editor needs rebuilding (it holds its own
-      // text); a new or removed cell is just one more or less in the list.
-      if (rebuild) setRebuilt((prev) => ({ ...prev, [rebuild]: (prev[rebuild] ?? 0) + 1 }))
+    // Each is a step Undo can take back, as well as the proposal's own Undo.
+    const commit = (change: (cells: NotebookCell[]) => NotebookCell[], select: string | null) => {
+      updateCells(change, {})
       if (select) setSelected(select)
     }
     return showFile({
@@ -240,7 +323,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           commit(
             (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
             cellId,
-            cellId,
           ),
         insertAfter: (cellId, source, type = 'code') => {
           const made = { ...newCell(type), source }
@@ -253,7 +335,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
         remove: (cellId) => commit((all) => all.filter((cell) => cell.id !== cellId), null),
       },
     })
-  }, [loaded_, path])
+  }, [loaded_, path, updateCells])
 
   // Load the notebook.
   useEffect(() => {
@@ -266,6 +348,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           loaded(note.content, note.version)
           skipSave.current = true
           setNotebook(parsed)
+          setHistory(EMPTY_HISTORY)
           setSelected(parsed.cells[0]?.id ?? null)
         } catch (error) {
           failed(error instanceof Error ? error.message : String(error))
@@ -279,7 +362,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     return () => {
       cancelled = true
     }
-  }, [path, loaded, failed])
+  }, [path, loaded, failed, setHistory])
 
   /**
    * Make sure the notebook has a running kernel, building the notebooks'
@@ -453,7 +536,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     if (next) setSelected(next.id)
     else {
       const made = newCell('code')
-      updateCells((prev) => [...prev, made])
+      updateCells((prev) => [...prev, made], {})
       setSelected(made.id)
     }
   }
@@ -469,7 +552,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     updateCells((cells) => {
       const at = atEnd ? -1 : cells.findIndex((cell) => cell.id === selected)
       return at < 0 ? [...cells, made] : [...cells.slice(0, at + 1), made, ...cells.slice(at + 1)]
-    })
+    }, {})
     setSelected(made.id)
     if (type === 'markdown') setEditing((prev) => new Set(prev).add(made.id))
   }
@@ -507,6 +590,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     try {
       skipSave.current = true
       setNotebook(parseNotebook(content))
+      setHistory(EMPTY_HISTORY)
       setEpoch((prev) => prev + 1)
     } catch (error) {
       failed(error instanceof Error ? error.message : String(error))
@@ -675,7 +759,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
 
   return (
     <PaperRefContext.Provider value={openPlace}>
-      <div className="nb">
+      <div className="nb" ref={root}>
         {/* The path is the header's breadcrumb now (`SkylabCrumbs`). */}
         <div className="skylab-note-bar nb-bar">
           <span
@@ -773,18 +857,18 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               title="Restart the kernel: every variable goes, the cells and outputs stay"
               aria-label="Restart"
             >
-              <span className="nb-symbol" aria-hidden="true">
-                ↻
-              </span>
+              <RestartGlyph />
               <span className="nb-label">Restart</span>
             </button>
             <button
               type="button"
               onClick={() =>
-                updateCells((all) =>
-                  all.map((cell) =>
-                    cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
-                  ),
+                updateCells(
+                  (all) =>
+                    all.map((cell) =>
+                      cell.type === 'code' ? { ...cell, outputs: [], executionCount: null } : cell,
+                    ),
+                  {},
                 )
               }
               disabled={
@@ -795,6 +879,26 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             >
               <BroomGlyph />
               <span className="nb-label">Clear outputs</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => travel('undo')}
+              disabled={!canTravel.undo}
+              title="Undo the last change to the notebook, in any cell (Cmd/Ctrl+Z)"
+              aria-label="Undo"
+            >
+              <UndoGlyph />
+              <span className="nb-label">Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => travel('redo')}
+              disabled={!canTravel.redo}
+              title="Redo the last change undone (Cmd/Ctrl+Shift+Z)"
+              aria-label="Redo"
+            >
+              <RedoGlyph />
+              <span className="nb-label">Redo</span>
             </button>
             <button
               type="button"
@@ -902,7 +1006,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           {cells.map((cell, index) => (
             <Fragment key={cell.id}>
               <Cell
-                key={rebuilt[cell.id] ?? 0}
                 cell={cell}
                 index={index + 1}
                 proposal={pending.find(
@@ -922,8 +1025,12 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
                     return next
                   })
                 }
-                onChange={(source) => updateCell(cell.id, (prev) => ({ ...prev, source }))}
+                onChange={(source) =>
+                  updateCell(cell.id, (prev) => ({ ...prev, source }), { typedIn: cell.id })
+                }
                 onRun={(advance) => runCell(cell.id, advance)}
+                onUndo={() => travel('undo')}
+                onRedo={() => travel('redo')}
                 onMove={(step) =>
                   updateCells((all) => {
                     const at = all.findIndex((each) => each.id === cell.id)
@@ -932,11 +1039,11 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
                     const next = [...all]
                     ;[next[at], next[to]] = [next[to], next[at]]
                     return next
-                  })
+                  }, {})
                 }
                 onDelete={() => {
                   const neighbour = cells[index + 1] ?? cells[index - 1]
-                  updateCells((all) => all.filter((each) => each.id !== cell.id))
+                  updateCells((all) => all.filter((each) => each.id !== cell.id), {})
                   setSelected(neighbour?.id ?? null)
                 }}
                 onFix={(error) => fixWithNova(cell.id, index + 1, error)}
@@ -944,14 +1051,22 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
                 complete={complete}
                 inspect={inspect}
                 onClear={() =>
-                  updateCell(cell.id, (prev) => ({ ...prev, outputs: [], executionCount: null }))
+                  updateCell(
+                    cell.id,
+                    (prev) => ({ ...prev, outputs: [], executionCount: null }),
+                    {},
+                  )
                 }
                 onType={(type) =>
-                  updateCell(cell.id, (prev) => ({
-                    ...prev,
-                    type,
-                    ...(type !== 'code' && { outputs: [], executionCount: null }),
-                  }))
+                  updateCell(
+                    cell.id,
+                    (prev) => ({
+                      ...prev,
+                      type,
+                      ...(type !== 'code' && { outputs: [], executionCount: null }),
+                    }),
+                    {},
+                  )
                 }
               />
               {proposedAfter(cell.id)}

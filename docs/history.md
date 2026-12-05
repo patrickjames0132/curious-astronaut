@@ -4271,6 +4271,32 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab: Undo and Redo, the whole notebook's** *(v9.25.0; Patrick,
+      2026-12-04)* — Patrick asked for Undo/Redo buttons and shortcuts in
+      Skylab's editor. Each cell had CodeMirror's own Cmd-Z, but only for its
+      text: a deleted cell, a move or a Clear outputs couldn't come back.
+      Asked whether Undo should be the notebook's or just the focused text's,
+      he picked **the whole notebook's**: one history (`notebook/history.ts`)
+      behind the header's Undo and Redo, Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (or
+      Ctrl+Y) in a cell, and the same keys on the page while the notebook is
+      on screen. It takes back typing (a burst joins one step), adding,
+      deleting, moving, a type change, Clear outputs, and Nova's accepted
+      change. Cells keep no history of their own any more, or two would fight
+      over Cmd-Z; text put back flows into a cell's editor as the smallest
+      change. **Running isn't a step**: a cell's outputs go back with a step
+      only while they're still the ones it left, so undoing typing after a
+      run keeps the new output. Notes got the buttons too, over CodeMirror's
+      own history. **Icons:** the ↶ ↷ text glyphs read as hooks (Patrick), so
+      they're circular line arrows, and Restart's ↻, now too close to Redo,
+      became PyCharm's restart, an open arc with an outlined stop square in its
+      gap (from Patrick's reference). **Alongside, a blank video:** the DQN
+      notebook's lander animation was Matplotlib's `to_jshtml()`, a JavaScript
+      player, and Skylab's HTML outputs run with scripts off. Offered an
+      isolated script frame, Patrick kept scripts off: the notebook now makes
+      a GIF with Pillow, which Skylab already plays, and an embedded
+      `IPython.display.Video` plays in a `<video>` of the app's own (in the
+      sandboxed frame it was measured before it loaded, a sliver).
+
 - [x] **Skylab, stage 4: Nova in Skylab** *(v9.23.0; Patrick, 2026-12-03 to
       12-04)* — Nova docks beside the open note or notebook and reads it,
       with the paper its folder belongs to. Planned as a dock plus "Fix with

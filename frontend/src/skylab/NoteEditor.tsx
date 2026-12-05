@@ -11,6 +11,10 @@
  * between (another editor, a sync client), the server refuses and a banner
  * asks: keep this version, or load the one on disk.
  *
+ * **Undo and Redo** are CodeMirror's own history (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z),
+ * with Undo and Redo buttons in the bar for the same; an accepted change of Nova's is one step
+ * of it.
+ *
  * Mounted per note (`key` on the path), so switching notes is a fresh editor;
  * leaving a note with a save still waiting sends it on the way out.
  *
@@ -24,7 +28,16 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import 'katex/dist/katex.min.css'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from '@codemirror/commands'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { tags } from '@lezer/highlight'
@@ -35,6 +48,7 @@ import { showFile } from './onScreen'
 import ProposalView from './ProposalView'
 import { pendingIn, settleAll, useProposals } from './proposals'
 import { appended } from './notebook/novaEdits'
+import { RedoGlyph, UndoGlyph } from './notebook/icons'
 
 export { SAVE_DELAY_MS } from './useAutosave'
 
@@ -96,6 +110,8 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const [text, setText] = useState('')
+  // Whether the editor's history has a step back, or forward, for Undo and Redo.
+  const [canTravel, setCanTravel] = useState({ undo: false, redo: false })
   const autosave = useAutosave(path)
   const { state, message, loaded, failed, changed, flush, discard, keepMine, reload } = autosave
   // Set while the text on disk replaces the editor's, which isn't an edit.
@@ -150,6 +166,10 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
               placeholder('Write in Markdown. $x^2$ for math, $$…$$ for a display equation.'),
               EditorView.updateListener.of((update) => {
                 if (!update.docChanged) return
+                setCanTravel({
+                  undo: undoDepth(update.state) > 0,
+                  redo: redoDepth(update.state) > 0,
+                })
                 const next = update.state.doc.toString()
                 setText(next)
                 if (!replacing.current) changedRef.current(next)
@@ -174,6 +194,19 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     }
   }, [path, loaded, failed])
 
+  /**
+   * Undo the note's last change, or redo the last one undone, and put the
+   * focus back in its text.
+   *
+   * @param direction Which.
+   */
+  const travel = (direction: 'undo' | 'redo') => {
+    const editor = view.current
+    if (!editor) return
+    ;(direction === 'undo' ? undo : redo)(editor)
+    editor.focus()
+  }
+
   /** Throw this version away and load the one on disk. */
   const loadTheirs = async () => {
     const content = await reload()
@@ -197,6 +230,28 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
     <PaperRefContext.Provider value={openPlace}>
       <div className={`skylab-note${preview ? ' with-preview' : ''}`}>
         <div className="skylab-note-bar">
+          <span className="nb-actions">
+            <button
+              type="button"
+              onClick={() => travel('undo')}
+              disabled={!canTravel.undo}
+              title="Undo the last change (Cmd/Ctrl+Z)"
+              aria-label="Undo"
+            >
+              <UndoGlyph />
+              <span className="nb-label">Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => travel('redo')}
+              disabled={!canTravel.redo}
+              title="Redo the last change undone (Cmd/Ctrl+Shift+Z)"
+              aria-label="Redo"
+            >
+              <RedoGlyph />
+              <span className="nb-label">Redo</span>
+            </button>
+          </span>
           <span
             className={`skylab-note-status is-${state}`}
             role="status"

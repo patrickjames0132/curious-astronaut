@@ -2,12 +2,12 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: A cell's outputs — text, the best of a MIME bundle, images, coloured errors, and HTML
- *   in a frame where scripts can't run.
+ *   in a frame where scripts can't run, and an embedded video in a player of the app's own.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import Outputs from '../../../src/skylab/notebook/Outputs'
+import Outputs, { embeddedVideo } from '../../../src/skylab/notebook/Outputs'
 
 afterEach(cleanup)
 
@@ -118,4 +118,40 @@ it('plays an animation (a GIF, as IPython writes a rollout), not its text fallba
   const image = container.querySelector('img')!
   expect(image.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlhAQABAAAAACw=')
   expect(container.textContent).not.toContain('<IPython.core.display.Image object>')
+})
+
+/** IPython's `Video(..., embed=True)`, as it writes it. */
+const VIDEO_HTML =
+  '<video controls  >\n <source src="data:video/mp4;base64,AAAA\nAAAA" type="video/mp4">\n' +
+  ' Your browser does not support the video tag.\n </video>'
+
+it('plays an embedded video in a player of its own, not a frame that measured it too early', () => {
+  const { container } = render(
+    <Outputs
+      outputs={[
+        {
+          output_type: 'display_data',
+          data: { 'text/html': VIDEO_HTML, 'text/plain': '<IPython.core.display.Video object>' },
+        },
+      ]}
+    />,
+  )
+  expect(container.querySelector('iframe')).toBeNull()
+  const video = container.querySelector('video')!
+  expect(video.hasAttribute('controls')).toBe(true)
+  const source = video.querySelector('source')!
+  expect(source.getAttribute('src')).toBe('data:video/mp4;base64,AAAAAAAA')
+  expect(source.getAttribute('type')).toBe('video/mp4')
+})
+
+it('lifts out only a lone video carried in the notebook itself', () => {
+  expect(embeddedVideo(VIDEO_HTML)).toEqual([
+    { src: 'data:video/mp4;base64,AAAA\nAAAA', type: 'video/mp4' },
+  ])
+  // A file beside the notebook, or the web: not carried in it, so not lifted out.
+  expect(embeddedVideo('<video src="clip.mp4" controls></video>')).toBeNull()
+  expect(embeddedVideo('<video src="https://example.com/a.mp4"></video>')).toBeNull()
+  // More than a video (a script beside it) stays in the sandboxed frame.
+  expect(embeddedVideo(`${VIDEO_HTML}<script>alert(1)</script>`)).toBeNull()
+  expect(embeddedVideo('<table><tr><td>1</td></tr></table>')).toBeNull()
 })

@@ -527,7 +527,9 @@ export const SKYLAB_TOUR: TourStep[] = [
       'goes top to bottom and stops at an error. The first notebook sets up a Python of its own ' +
       'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else. ' +
       'Broken code is underlined as you type, suggestions come from your live variables, and ' +
-      'hovering a name shows its docs. Open in… hands the notebook to VS Code or PyCharm for ' +
+      'hovering a name shows its docs. Undo and Redo (the circular arrows, or Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z) ' +
+      'take back the last change anywhere in the notebook, a deleted cell included. ' +
+      'Open in… hands the notebook to VS Code or PyCharm for ' +
       'heavy debugging.',
   },
   {
