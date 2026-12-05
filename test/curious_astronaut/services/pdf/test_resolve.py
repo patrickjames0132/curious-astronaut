@@ -147,3 +147,38 @@ def test_paper_pdf_url_is_arxivs_for_an_arxiv_id_else_the_providers(monkeypatch)
     assert asked == []  # arXiv's PDF is always open; no provider lookup
     assert resolve.paper_pdf_url("abc123", "openalex") == "https://journal.example/paper.pdf"
     assert asked == [("abc123", "openalex")]
+
+
+def test_an_attached_pdf_wins_and_is_read_from_the_library(monkeypatch, tmp_path):
+    """A PDF the user attached (v9.27.0) comes before arXiv's or the
+    provider's, addressed ``source:<id>``, and ``fetch_pdf`` serves the
+    library's copy without a download."""
+    from curious_astronaut.services.pdf import fetch
+    from curious_astronaut.services.sources import store
+
+    stored = tmp_path / "abc123.pdf"
+    stored.write_bytes(b"%PDF-1.4 attached")
+    monkeypatch.setattr(
+        store, "attached_source", lambda ref: {"id": "abc123"} if ref == "1412.6980" else None
+    )
+    monkeypatch.setattr(store, "pdf_path", lambda source_id: tmp_path / f"{source_id}.pdf")
+    assert resolve.paper_pdf_url("1412.6980", "s2") == "source:abc123"
+    assert fetch.fetch_pdf("source:abc123") == stored
+    assert resolve.paper_pdf_url("1706.03762", "s2") == "https://arxiv.org/pdf/1706.03762"
+
+    with pytest.raises(PdfError):
+        fetch.fetch_pdf("source:gone")  # removed since: an error, not a crash
+    with pytest.raises(PdfError):
+        fetch.fetch_pdf("source:../../etc/passwd")  # only a source id names a file
+
+
+def test_an_unreadable_library_falls_back_to_the_papers_own_pdf(monkeypatch):
+    import sqlite3
+
+    from curious_astronaut.services.sources import store
+
+    def broken(ref):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "attached_source", broken)
+    assert resolve.paper_pdf_url("1412.6980", "s2") == "https://arxiv.org/pdf/1412.6980"

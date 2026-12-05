@@ -36,6 +36,8 @@ reader/
                     and the lecture (guideReader, askOrGuideReader, beatLight)
   useReaderView.ts — what the Reader lends the one assistant: its words, its
                     asking, and the passages its answers light (v9.0.0)
+  useAttachPdf.tsx — your own PDF attached to the paper (v9.27.0): choose, check, upload
+  attachCheck.ts  — is this PDF the paper? Its first pages searched for the title
   PdfView.tsx     — the PDF view: pages sized up front, drawn near the view,
                     notes in the margin beside them
   pdf.ts          — pdf.js, loaded on first use, and a PDF's outline as pages
@@ -54,6 +56,38 @@ below); (6) an answer lighting up the passage it's about (v8.45.0, below);
 (7) a box drawn over the PDF to ask about (v8.46.0, below); (8) the same
 box in the text view, taking whole elements (v8.48.0, below).
 Read the OnePager entry before extending it.
+
+## Your own PDF of the paper (v9.27.0)
+
+A paywalled paper had nothing to read: the Reader said so even when the
+PDF was on Patrick's disk. Now **Upload PDF** sits in every "nothing to
+read" state, and **📎** in the PDF view's controls replaces the PDF shown
+(a better scan, the publisher's version). The OnePager's "Read any PDF or
+web page" item is the plan this is stage 1 of.
+
+- **It's a library source, attached.** The upload goes through the
+  library's own ingest (`uploadSource` with a `paper`), so Nova can search it
+  and cite it as `[Sn, p.N]`, and it's listed in the Library modal with
+  "for “*title*”". Removing it there detaches it. The server resolves the
+  paper's PDF to the attachment first (`services/pdf`'s `paper_pdf_url`), so
+  every PDF route (the file, its contents, passages, labels, Nova's reading)
+  follows without a change of its own.
+- **The view waits for the answer.** `fetchAttached` is asked on opening,
+  and the PDF view opens only once it answers (`attached` is `undefined`
+  until then), so it never opens the paper's own PDF and then reopens yours.
+  The attachment's id goes in the PDF's URL (`&attached=`) and the view's
+  key, so a replaced PDF isn't served from the browser's day-long cache.
+- **The wrong file is caught before the upload, by title.** `attachCheck`
+  reads the chosen file's first three pages with pdf.js and looks for the
+  paper's title (squashed to letters and digits, so line breaks, hyphenation
+  and ligatures don't hide it). Not found: the attach note asks first,
+  quoting how the file begins and its page count, with **Attach anyway**.
+  A warning, never a block. **Not a size or page limit, on purpose:** one of
+  the arXiv PDFs in the cache, a real paper, runs 698 pages, and a six-page
+  paper full of figures can outweigh a textbook. A title too short to judge,
+  or a PDF with no text, isn't judged.
+- The progress, the question and any error show as the lit note's pill above
+  the controls (`reader-attach-note`), or in the column of the empty state.
 
 ## The lecture: Give Lecture On Paper (v8.50.0)
 

@@ -29,13 +29,14 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+import sqlite3
 
 from ...integrations import arxiv, openalex
 from ...integrations import semantic_scholar as s2
 from ...storage import cache
 from ..graph import Provider
 from .errors import PdfError
-from .fetch import fetch_pdf
+from .fetch import ATTACHED_SCHEME, fetch_pdf
 
 log = logging.getLogger(__name__)
 
@@ -217,6 +218,30 @@ def resolve_oa_pdf(node_id: str, provider: Provider) -> str | None:
     return None
 
 
+def attached_pdf_url(ref: str) -> str | None:
+    """The PDF the user attached to a paper (v9.27.0), as a ``source:`` address.
+
+    It comes first in ``paper_pdf_url``: the user chose it, often because
+    the paper is paywalled, sometimes to replace a poor arXiv render.
+
+    Args:
+        ref: The paper's arXiv id, or its provider node id.
+
+    Returns:
+        ``source:<id>``, or None when nothing is attached or the library
+        can't be read (the paper's own PDF is still tried).
+    """
+    # Imported here, not at the top: the sources package imports this one.
+    from ..sources import store as sources_store
+
+    try:
+        record = sources_store.attached_source(ref)
+    except sqlite3.Error:
+        log.warning("couldn't look up an attached PDF for %s", ref, exc_info=True)
+        return None
+    return f"{ATTACHED_SCHEME}{record['id']}" if record else None
+
+
 def paper_pdf_url(ref: str, provider: Provider) -> str | None:
     """A paper's PDF URL, for the Reader's PDF view (v8.40.0).
 
@@ -226,9 +251,13 @@ def paper_pdf_url(ref: str, provider: Provider) -> str | None:
         provider: Who to ask first for a non-arXiv paper's open-access PDF.
 
     Returns:
-        arXiv's PDF for an arXiv id (always open), else the first open-access
-        copy that downloads, else None.
+        The PDF the user attached to the paper (v9.27.0), as a ``source:``
+        address; else arXiv's PDF for an arXiv id (always open); else the
+        first open-access copy that downloads; else None.
     """
+    attached = attached_pdf_url(ref)
+    if attached:
+        return attached
     if arxiv.looks_arxiv(ref):
         return arxiv_pdf_url(ref)
     return resolve_oa_pdf(ref, provider)

@@ -22,6 +22,8 @@ ui/
                          Citation Graph, Knowledge Graph and Reader composers
   MarkIcon.tsx         — a button's leading mark (+, −, ✓, ✕) drawn as one
                          family on a 12-unit grid, for `.btn-marked` buttons
+  UploadGlyph.tsx      — an arrow rising out of a tray, the Reader's
+                         Upload PDF (v9.27.0)
   SlidersGlyph.tsx     — the folded-controls icon, shared by the citation
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button

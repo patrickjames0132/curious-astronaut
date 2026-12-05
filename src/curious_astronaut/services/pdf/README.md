@@ -194,7 +194,11 @@ correct captions, the two misses both text-only floats.
 The Reader shows a paper as its PDF when it has no HTML render, or when the
 reader chooses to. Two additions serve it, both on the same cache:
 
-- **`paper_pdf_url(ref, provider)`** (`resolve.py`): arXiv's PDF for an arXiv
+- **`paper_pdf_url(ref, provider)`** (`resolve.py`): the PDF the user
+  **attached** to the paper, first (v9.27.0, `attached_pdf_url`: a library
+  source, addressed `source:<id>`, which `fetch_pdf` serves from the
+  library's copy without a download; an unreadable library falls through);
+  else arXiv's PDF for an arXiv
   id (always open, no provider lookup), else `resolve_oa_pdf`'s first copy
   that downloads. The route
   `/api/paper/<ref>/pdf` (`routes/graph.py`) resolves with it and serves the

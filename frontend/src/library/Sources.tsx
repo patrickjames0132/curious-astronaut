@@ -317,6 +317,12 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
                   <div className="source-sub">
                     {source.pages ? `${source.pages} pages · ` : ''}
                     {source.n_chunks} passages
+                    {/* A PDF attached to a paper for its Reader (v9.27.0). */}
+                    {source.paper && (
+                      <span title="Attached to this paper: its Reader shows this PDF. Removing it here detaches it.">
+                        {' · for '}“{source.paper.title}”
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button

@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  fetchAttached,
   fetchCited,
   fetchDocument,
   fetchPdfContents,
@@ -37,12 +38,14 @@ import {
   type ReaderDocument,
   type ReaderSection,
   type ReaderUnavailable,
+  type Source,
 } from '../api'
 import type { PassageQuote } from '../assistant/askAssistant'
 import Lightbox from '../figures/Lightbox'
 import { courseOrder, nameKey } from '../knowledge/model'
 import SelectionMenu from '../selection/SelectionMenu'
 import InfoTip from '../ui/InfoTip'
+import UploadGlyph from '../ui/UploadGlyph'
 import { pillAnchor, useTextSelection } from '../selection/useTextSelection'
 import { useAppDispatch, useAppSelector } from '../store'
 import { passagesCleared } from '../store/highlight'
@@ -99,6 +102,8 @@ import {
 import { readerSelectionText, selectionSource } from './selectionText'
 import './reader.css'
 import { trackBusy } from '../tools/busy'
+import { loadLibrary } from '../store/library'
+import { useAttachPdf } from './useAttachPdf'
 
 /** The keys that scroll a page, when not typing (v9.21.0). */
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
@@ -223,14 +228,19 @@ const NO_TEXT: Record<ReaderUnavailable, string> = {
   error: 'No text right now: arXiv’s HTML didn’t answer',
 }
 
+/** Not on arXiv, said when the paper's abstract page is linked: the
+ *  publisher's page there is often where the PDF can be had. */
+const NOT_ARXIV_WITH_ABSTRACT =
+  'This paper isn’t on arXiv, Semantic Scholar, or OpenAlex. Its abstract page may let you ' +
+  'download it; then, you can upload it here to read it.'
+
 /** What to say when a paper has nothing to read, by reason. */
 const UNAVAILABLE: Record<ReaderUnavailable, { title: string; body: string }> = {
   not_arxiv: {
-    title: 'Not on arXiv',
+    title: 'Paper Unavailable',
     body:
-      'This paper isn’t on arXiv, and no free copy of its PDF could be downloaded: ' +
-      'Semantic Scholar and OpenAlex were both asked. If it’s paywalled, ' +
-      'there’s nothing to read here yet.',
+      'This paper isn’t on arXiv, Semantic Scholar, or OpenAlex. If you have the PDF, upload ' +
+      'it here to read it.',
   },
   no_render: {
     title: 'No HTML render for this paper',
@@ -403,6 +413,20 @@ export default function Reader({
     }
   }, [ref, attempt])
 
+  // The PDF the reader attached to this paper (v9.27.0): undefined while
+  // asking, so the PDF view waits for the answer rather than opening the
+  // paper's own PDF and then reopening theirs. Its id goes in the PDF's URL.
+  const [attached, setAttached] = useState<Source | null | undefined>(undefined)
+  useEffect(() => {
+    setAttached(ref ? undefined : null)
+    if (!ref) return
+    const controller = new AbortController()
+    void fetchAttached(ref, controller.signal).then((source) => {
+      if (!controller.signal.aborted) setAttached(source)
+    })
+    return () => controller.abort()
+  }, [ref])
+
   // Text or PDF: the thread's choice when there's a text to choose; the PDF
   // when the paper has no HTML render. A remembered PDF choice opens at once,
   // without waiting for the text to answer.
@@ -433,13 +457,13 @@ export default function Reader({
   // outline stands in when the server can't read PDFs (no `pdf` extra).
   const [pdfContents, setPdfContents] = useState<PdfOutlineEntry[]>([])
   useEffect(() => {
-    if (view !== 'pdf' || !ref) return
+    if (view !== 'pdf' || !ref || attached === undefined) return
     const controller = new AbortController()
     fetchPdfContents(ref, provider, controller.signal)
       .then(setPdfContents)
       .catch(() => {}) // a nicety: no contents, the PDF still reads
     return () => controller.abort()
-  }, [view, ref, provider])
+  }, [view, ref, provider, attached])
 
   const sections = useMemo(() => (doc?.available ? doc.sections : []), [doc])
   const outline = useMemo(
@@ -1247,15 +1271,46 @@ export default function Reader({
   const title = doc?.available && doc.title.length > 0 ? doc.title : null
   const fallbackTitle = paper?.title ?? thread.data.graph_ref?.seed.title ?? thread.title
   const arxivId = paper?.arxiv_id ?? thread.data.graph_ref?.seed.arxiv_id
+  // Your own PDF of the paper (v9.27.0): offered where the Reader has
+  // nothing to show, and from the controls to replace the PDF it shows.
+  const attach = useAttachPdf(ref ? { ref, title: fallbackTitle } : null, (source) => {
+    setAttached(source)
+    setPdfInfo(null)
+    setPdfFailure(null)
+    void dispatch(loadLibrary())
+    if (view !== 'pdf') chooseView('pdf')
+  })
+  const attachLine = attach.status && (
+    <p className="reader-lit-note reader-attach-note" role="status">
+      {attach.status}
+    </p>
+  )
+  const attachButton = (
+    <button
+      type="button"
+      className="reader-retry reader-upload"
+      onClick={attach.pick}
+      disabled={attach.busy}
+    >
+      <UploadGlyph />
+      Upload PDF
+    </button>
+  )
 
   // The zoom shows in the PDF view only (it folds away in the text).
   const zoomShown = view === 'pdf' && !pdfFailure
   let body: ReactNode
-  if (view === 'pdf' && ref && !pdfFailure) {
+  if (view === 'pdf' && ref && !pdfFailure && attached === undefined) {
+    body = (
+      <div className="reader-status">
+        <span className="spin" /> Reading the paper…
+      </div>
+    )
+  } else if (view === 'pdf' && ref && !pdfFailure) {
     body = (
       <PdfView
-        key={ref}
-        url={pdfUrl(ref, provider)}
+        key={`${ref}:${attached?.id ?? ''}`}
+        url={pdfUrl(ref, provider, attached?.id)}
         root={pageRef}
         textRef={pdfRef}
         onLoaded={setPdfInfo}
@@ -1275,10 +1330,17 @@ export default function Reader({
     body = (
       <div className="reader-status reader-unavailable">
         <h2>Couldn’t open the PDF</h2>
-        <p>This paper’s PDF couldn’t be downloaded or opened here. Its text is still readable.</p>
-        <button type="button" className="reader-retry" onClick={() => chooseView('text')}>
-          Show the text
-        </button>
+        <p>
+          This paper’s PDF couldn’t be downloaded or opened here. Its text is still readable, or
+          upload your own copy of the PDF.
+        </p>
+        <div className="reader-actions">
+          <button type="button" className="reader-retry" onClick={() => chooseView('text')}>
+            Show the text
+          </button>
+          {ref && attachButton}
+        </div>
+        {attachLine}
       </div>
     )
   } else if (!doc) {
@@ -1292,36 +1354,40 @@ export default function Reader({
     body = (
       <div className="reader-status reader-unavailable">
         <h2>{message.title}</h2>
-        <p>{message.body}</p>
-        {doc.reason === 'error' && (
-          <button
-            type="button"
-            className="reader-retry"
-            onClick={() => {
-              setPdfFailure(null)
-              setAttempt((count) => count + 1)
-            }}
-          >
-            Try again
-          </button>
-        )}
-        {doc.reason === 'no_render' && arxivId && (
-          <a
-            className="reader-retry"
-            href={`https://arxiv.org/pdf/${arxivId}`}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            Open the PDF on arXiv
-          </a>
-        )}
-        {/* Nothing to read here, but the paper's own page has its abstract
+        <p>{doc.reason === 'not_arxiv' && paper?.url ? NOT_ARXIV_WITH_ABSTRACT : message.body}</p>
+        <div className="reader-actions">
+          {doc.reason === 'error' && (
+            <button
+              type="button"
+              className="reader-retry"
+              onClick={() => {
+                setPdfFailure(null)
+                setAttempt((count) => count + 1)
+              }}
+            >
+              Try again
+            </button>
+          )}
+          {doc.reason === 'no_render' && arxivId && (
+            <a
+              className="reader-retry"
+              href={`https://arxiv.org/pdf/${arxivId}`}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Open the PDF on arXiv
+            </a>
+          )}
+          {/* Nothing to read here, but the paper's own page has its abstract
             (v9.24.0, Patrick): a DOI, a Semantic Scholar or OpenAlex page. */}
-        {doc.reason === 'not_arxiv' && paper?.url && (
-          <a className="reader-retry" href={paper.url} target="_blank" rel="noreferrer noopener">
-            Open the abstract ↗
-          </a>
-        )}
+          {doc.reason === 'not_arxiv' && paper?.url && (
+            <a className="reader-retry" href={paper.url} target="_blank" rel="noreferrer noopener">
+              Open Abstract ↗
+            </a>
+          )}
+          {ref && attachButton}
+        </div>
+        {attachLine}
       </div>
     )
   } else {
@@ -1439,6 +1505,7 @@ export default function Reader({
       className="reader"
       style={{ '--contents-width': `${rail.panel.width}px` } as CSSProperties}
     >
+      {attach.input}
       {contents.length > 0 && (
         <ContentsRail
           rail={rail}
@@ -1557,7 +1624,8 @@ export default function Reader({
             {/* Part of what an answer lit has no place in this view
                 (v8.48.0): said, with the other view a click away (Patrick).
                 The view switch goes to it there. */}
-            {otherView && (
+            {attachLine}
+            {otherView && !attachLine && (
               <p className="reader-lit-note" role="status">
                 Part of this passage isn’t in the {view === 'pdf' ? 'PDF' : 'text'}
                 <button type="button" onClick={() => chooseView(otherView)}>
@@ -1637,6 +1705,24 @@ export default function Reader({
               {/* The controls, said (v8.46.0): ⌥-drag has no button of its
                   own (Patrick), so it's explained here, like the 3D
                   course's navigation. */}
+              {/* Your own PDF (v9.27.0): the paper's copy replaced with one you
+                  have, a better scan or the publisher's version. */}
+              {ref && view === 'pdf' && (
+                <button
+                  type="button"
+                  className="reader-attach"
+                  onClick={attach.pick}
+                  disabled={attach.busy}
+                  title={
+                    attached
+                      ? `Reading your PDF, “${attached.origin ?? attached.title}”. Upload another to replace it`
+                      : 'Upload your own copy of this paper’s PDF to read instead'
+                  }
+                  aria-label="Upload PDF"
+                >
+                  📎
+                </button>
+              )}
               <InfoTip label="How to use the reader" className="reader-controls-help">
                 <p>
                   Select text, a word, a sentence or an equation, for Explain, Simplify or Chat.
@@ -1648,6 +1734,7 @@ export default function Reader({
                       ask about it the same way: Nova sees a picture of it.
                     </p>
                     <p>− and + zoom; the percentage fits the page to the width.</p>
+                    <p>📎 reads your own copy of the PDF instead, kept in your library.</p>
                   </>
                 ) : (
                   <p>

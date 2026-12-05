@@ -73,7 +73,9 @@ CREATE TABLE IF NOT EXISTS sources (
     origin     TEXT,                         -- filename or URL
     pages      INTEGER,                      -- page count (PDFs), else NULL
     n_chunks   INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    paper_ref   TEXT,                        -- the paper it's attached to, else NULL
+    paper_title TEXT                         -- that paper's title, for the list
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id        INTEGER PRIMARY KEY,
@@ -83,6 +85,27 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_id);
 """
+
+# Columns added after the table first shipped, as ``(name, type)``: a library
+# built before them gets them by ``ALTER TABLE`` (``_add_columns``), since
+# ``CREATE TABLE IF NOT EXISTS`` leaves an existing table alone.
+_ADDED_COLUMNS = (
+    ("paper_ref", "TEXT"),  # v9.27.0: a PDF attached to a paper for its Reader
+    ("paper_title", "TEXT"),
+)
+
+
+def _add_columns(conn: sqlite3.Connection) -> None:
+    """Give a library built before them the ``sources`` columns added since.
+
+    Args:
+        conn: The open SQLite connection.
+    """
+    have = {row[1] for row in conn.execute("PRAGMA table_info(sources)").fetchall()}
+    for name, kind in _ADDED_COLUMNS:
+        if name not in have:
+            conn.execute(f"ALTER TABLE sources ADD COLUMN {name} {kind}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_sources_paper ON sources (paper_ref)")
 
 # The FTS5 lexical index mirrors chunks.text via an external-content table kept
 # in sync by triggers, so ingestion/deletion need no extra wiring. FTS5 is a
@@ -184,6 +207,7 @@ def connect() -> Iterator[sqlite3.Connection]:
     try:
         HAS_VEC = _try_load_vec(conn)
         conn.executescript(_SCHEMA)
+        _add_columns(conn)
         if HAS_VEC:
             conn.execute(
                 f"CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec USING vec0("
@@ -216,12 +240,16 @@ def _source_row(row: sqlite3.Row) -> dict:
         row: A row from the ``sources`` table.
 
     Returns:
-        A dict with keys ``id, title, kind, origin, pages, n_chunks, created_at``.
+        A dict with keys ``id, title, kind, origin, pages, n_chunks, created_at``,
+        and ``paper: {ref, title}`` for a PDF attached to a paper, else None.
     """
     return {
         "id": row["id"], "title": row["title"], "kind": row["kind"],
         "origin": row["origin"], "pages": row["pages"],
         "n_chunks": row["n_chunks"], "created_at": row["created_at"],
+        "paper": (
+            {"ref": row["paper_ref"], "title": row["paper_title"]} if row["paper_ref"] else None
+        ),
     }
 
 
@@ -256,6 +284,34 @@ def list_sources() -> list[dict]:
             "SELECT * FROM sources ORDER BY created_at DESC, rowid DESC"
         ).fetchall()
     return [_source_row(row) for row in rows]
+
+
+def attached_source(paper_ref: str) -> dict | None:
+    """The PDF the user attached to a paper for its Reader (v9.27.0), if any.
+
+    A paper holds one attachment: attaching another detaches the older one
+    (``ingest.add_source``), so this is the newest, and only, match.
+
+    Args:
+        paper_ref: The paper's arXiv id, or its provider node id, as the
+            Reader sends it.
+
+    Returns:
+        The source record, or None when the paper has no attachment or its
+        file is gone.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM sources WHERE paper_ref = ? AND kind = 'pdf' "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (paper_ref,),
+        ).fetchone()
+    if row is None or not pdf_path(row["id"]).exists():
+        return None
+    return _source_row(row)
 
 
 def delete_source(source_id: str) -> bool:

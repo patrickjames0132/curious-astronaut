@@ -26,6 +26,14 @@ export interface Source {
   /** How many chunks it was split into for the vector index. */
   n_chunks: number
   created_at: string
+  /** The paper this PDF was attached to for its Reader (v9.27.0), else null. */
+  paper: AttachedPaper | null
+}
+
+/** A paper a library PDF is attached to: its ref (arXiv id or provider id) and title. */
+export interface AttachedPaper {
+  ref: string
+  title: string
 }
 
 /** The `/api/sources` list response. */
@@ -93,6 +101,8 @@ async function ingestResult(
  * @param file       The PDF file.
  * @param title      Optional display title (defaults to the filename server-side).
  * @param onProgress Called per embedding batch with `{done, total}` chunks.
+ * @param paper      The paper to attach it to, for its Reader (v9.27.0): it
+ *                   replaces any PDF attached to that paper before.
  * @returns The stored source record.
  * @throws With the server's error message when ingestion fails.
  */
@@ -100,10 +110,15 @@ export async function uploadSource(
   file: File,
   title?: string,
   onProgress?: (progress: IngestProgress) => void,
+  paper?: AttachedPaper,
 ): Promise<Source> {
   const form = new FormData()
   form.append('file', file)
   if (title) form.append('title', title)
+  if (paper) {
+    form.append('paper_ref', paper.ref)
+    form.append('paper_title', paper.title)
+  }
   return ingestResult(await fetch('/api/sources', { method: 'POST', body: form }), onProgress)
 }
 
@@ -129,6 +144,23 @@ export async function ingestUrl(
     }),
     onProgress,
   )
+}
+
+/**
+ * The PDF attached to a paper for its Reader (v9.27.0), if any.
+ *
+ * @param ref    The paper's arXiv id, or its provider id.
+ * @param signal Aborts the request when the paper changes.
+ * @returns The source, or null when none is attached or the request fails.
+ */
+export async function fetchAttached(ref: string, signal?: AbortSignal): Promise<Source | null> {
+  try {
+    const res = await fetch(`/api/sources/attached?paper=${encodeURIComponent(ref)}`, { signal })
+    if (!res.ok) return null
+    return ((await res.json()) as { source: Source | null }).source
+  } catch {
+    return null
+  }
 }
 
 /**

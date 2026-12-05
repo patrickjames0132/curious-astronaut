@@ -5,6 +5,8 @@ Bring-your-own sources routes: the user's local semantic library.
 
 GET  /api/sources       -> list the user's local semantic library
 POST /api/sources       -> ingest a PDF upload or a {url}, streaming progress
+                           (a PDF can be attached to a paper for its Reader)
+GET  /api/sources/attached?paper=<ref> -> the PDF attached to a paper, if any
 DEL  /api/sources/<id>  -> remove a source from the library
 GET  /api/sources/<id>/figure/<n> -> one mined source figure, rendered to PNG
 
@@ -32,6 +34,7 @@ from typing import Callable, Iterator
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
 
+from ..integrations import arxiv
 from ..services import sources as sources_service
 from ..services.sources import store as sources_store
 from .sse import sse, sse_response
@@ -104,7 +107,10 @@ def api_sources_add() -> ResponseReturnValue:
 
     Body:
         Either a multipart PDF upload (field ``file``, optional ``title``
-        form field) or a JSON body ``{"url": ..., "title"?: ...}``.
+        form field) or a JSON body ``{"url": ..., "title"?: ...}``. An
+        upload can be attached to a paper for its Reader (v9.27.0) with the
+        form fields ``paper_ref`` (its arXiv id or provider node id) and
+        ``paper_title``; it replaces any PDF attached to that paper before.
 
     Returns:
         An SSE stream: ``progress`` frames (``{done, total}`` chunks
@@ -119,6 +125,7 @@ def api_sources_add() -> ResponseReturnValue:
     if upload and upload.filename:
         title = (request.form.get("title") or "").strip() or Path(upload.filename).stem
         suffix = Path(upload.filename).suffix or ".pdf"
+        paper = _paper_link(request.form.get("paper_ref"), request.form.get("paper_title"))
         # NB: on Windows an open NamedTemporaryFile holds an exclusive lock,
         # so we must close our handle before save()/ingest can reopen it.
         fd, tmp_path = tempfile.mkstemp(suffix=suffix)
@@ -127,7 +134,9 @@ def api_sources_add() -> ResponseReturnValue:
 
         def ingest_upload(on_progress: sources_service.ProgressFn) -> dict:
             try:
-                return sources_service.ingest_pdf(tmp_path, title=title, on_progress=on_progress)
+                return sources_service.ingest_pdf(
+                    tmp_path, title=title, on_progress=on_progress, paper=paper
+                )
             finally:
                 try:
                     os.remove(tmp_path)
@@ -148,6 +157,42 @@ def api_sources_add() -> ResponseReturnValue:
             )
         )
     )
+
+
+def _paper_link(raw_ref: str | None, raw_title: str | None) -> sources_service.PaperLink | None:
+    """The paper an upload is attached to, from its form fields.
+
+    Args:
+        raw_ref: The ``paper_ref`` field: an arXiv id (normalized as the
+            Reader's PDF routes normalize it, so the lookup matches) or a
+            provider node id.
+        raw_title: The ``paper_title`` field.
+
+    Returns:
+        ``(ref, title)``, or None when no paper was named.
+    """
+    ref = arxiv.extract_id(raw_ref or "") or (raw_ref or "").strip()
+    if not ref:
+        return None
+    return ref[:200], (raw_title or "").strip()[:500] or ref
+
+
+@bp.get("/api/sources/attached")
+def api_source_attached() -> Response:
+    """The PDF the user attached to a paper for its Reader (v9.27.0).
+
+    Query args:
+        paper: The paper's arXiv id or provider node id.
+
+    Returns:
+        JSON ``{source}``: the source record, or null when the paper has no
+        attachment. The Reader shows it in its header and keys the PDF's
+        URL on its id, so a replaced PDF isn't served from the browser's
+        cache.
+    """
+    raw = request.args.get("paper") or ""
+    ref = arxiv.extract_id(raw) or raw.strip()
+    return jsonify({"source": sources_service.attached_source(ref) if ref else None})
 
 
 @bp.get("/api/sources/<source_id>/figure/<int:figure_index>")

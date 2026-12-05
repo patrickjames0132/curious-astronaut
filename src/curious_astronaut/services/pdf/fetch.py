@@ -81,12 +81,43 @@ def cached_path(url: str) -> Path | None:
     return path
 
 
+ATTACHED_SCHEME = "source:"
+"""How a PDF the user attached to a paper is addressed (v9.27.0):
+``source:<source id>``, its library source's stored file. ``paper_pdf_url``
+hands it out like any URL, so every cache keyed by a PDF's URL keys an
+attachment by its source id, and a new attachment is a new key."""
+
+
+def _attached_path(url: str) -> Path:
+    """The stored file behind a ``source:`` address.
+
+    Args:
+        url: ``source:<source id>``.
+
+    Returns:
+        The library's copy of the PDF.
+
+    Raises:
+        PdfError: When the source has no stored file (it was removed).
+    """
+    # Imported here, not at the top: the sources package imports this one.
+    from ..sources import store as sources_store
+
+    source_id = url[len(ATTACHED_SCHEME) :]
+    path = sources_store.pdf_path(source_id) if source_id.isalnum() else None
+    if path is None or not path.exists():
+        raise PdfError(f"No stored PDF for {url!r}")
+    return path
+
+
 def fetch_pdf(url: str) -> Path:
     """Return the cached PDF for a URL, downloading it on first use.
 
     Args:
         url: The PDF's absolute URL (an ``http(s)`` URL a provider reported
-            as this paper's open-access PDF — never a client-supplied value).
+            as this paper's open-access PDF — never a client-supplied value),
+            or a ``source:`` address for a PDF the user attached, which is
+            already on disk.
 
     Returns:
         The path of the cached file.
@@ -95,6 +126,8 @@ def fetch_pdf(url: str) -> Path:
         PdfError: When the URL isn't http(s), the download fails, the file
             exceeds ``config.pdf.max_bytes``, or the payload isn't a PDF.
     """
+    if url.startswith(ATTACHED_SCHEME):
+        return _attached_path(url)
     if not url.startswith(("https://", "http://")):
         raise PdfError(f"Not an http(s) URL: {url!r}")
     existing = cached_path(url)
