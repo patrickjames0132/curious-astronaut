@@ -374,8 +374,7 @@ failure is a canned 500 with details in the log.
 | Endpoint | Job |
 | --- | --- |
 | `GET /api/sources` | list the library + the `available` flag |
-| `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress; an upload's `paper_ref` / `paper_title` (and, since v9.28.0, `paper_provider`) form fields attach it to that paper for its Reader (v9.27.0), replacing any earlier attachment |
-| `GET /api/sources/attached?paper=<ref>` | the PDF attached to a paper, `{source}` or `{source: null}` (v9.27.0); the ref normalized as the Reader's PDF routes normalize theirs |
+| `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress |
 | `DELETE /api/sources/<id>` | remove a source — `{deleted: bool}`, idempotent |
 | `GET /api/sources/<id>/figure/<n>` | one figure mined from the source's stored PDF, as PNG |
 | `GET /api/sources/<id>/pdf` | the source's stored PDF itself, so a lesson image's credit, or a chat's `[Sn, p.N]` citation, opens the book at its page (`#page=N`, v8.24.0); 404 for an unknown source or one with no stored file |
@@ -403,6 +402,28 @@ Thin wrappers over `services/sources`. Points worth knowing:
 - **Temp-file hygiene on upload:** `mkstemp` + close the fd *before*
   `upload.save()` (on Windows an open handle holds an exclusive lock),
   removal in a `finally`.
+
+## `attachments.py` — your own PDF of a paper (v9.30.0)
+
+| Endpoint | Job |
+| --- | --- |
+| `GET /api/attachments?paper=<ref>` | the paper's attachment, `{attachment}` or `{attachment: null}` |
+| `POST /api/attachments` | attach an uploaded PDF (multipart `file`, `paper_ref`, `paper_title`), replacing any before; 400 for a file that isn't a PDF |
+| `DELETE /api/attachments?paper=<ref>` | remove it, `{removed: bool}`; the Reader goes back to the paper's own PDF |
+| `POST /api/attachments/library?paper=<ref>` | add it to the library, streaming SSE progress as `POST /api/sources` does; `done` carries the attachment |
+
+Thin wrappers over `services/pdf/attached.py`. Every `ref` is normalized as
+the Reader's PDF routes normalize theirs (`arxiv.extract_id`), so lookups
+match. Points worth knowing:
+
+- **Attaching embeds nothing**, so it needs only the `pdf` extra, not
+  `sources`. The library copy is the user's later choice: a plain source,
+  titled with the paper's title and named after the upload, and not linked
+  to the paper (the attachment stays the Reader's PDF).
+- **A v9.27.0 attachment** (a library source linked to the paper) shows
+  here with `legacy: true` and `in_library: true`. Removing it only
+  unlinks it (`detach_paper`), and a new attachment unlinks it too, so
+  removing that one later doesn't bring the old copy back.
 
 ## `agents.py` — the assistant's endpoints
 

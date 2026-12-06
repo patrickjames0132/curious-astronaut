@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ...config import config
+from ...storage import pdfs
 from . import embeddings
 
 log = logging.getLogger(__name__)
@@ -40,14 +41,13 @@ def pdf_dir() -> Path:
 
     The ingested *text* lives in the database; the original file is kept
     beside it (since v5.28.0) so figures can be mined from it later —
-    ``data_dir/source_pdfs``, gitignored with the rest of ``data/``.
+    ``data_dir/pdf/library`` (``storage/pdfs.py``), gitignored with the
+    rest of ``data/``.
 
     Returns:
         The directory path.
     """
-    directory = config.storage.data_dir / "source_pdfs"
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory
+    return pdfs.pdf_dir("library")
 
 
 def pdf_path(source_id: str) -> Path:
@@ -75,8 +75,7 @@ CREATE TABLE IF NOT EXISTS sources (
     n_chunks   INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     paper_ref   TEXT,                        -- the paper it's attached to, else NULL
-    paper_title TEXT,                        -- that paper's title, for the list
-    paper_provider TEXT                      -- whose id paper_ref is (s2, openalex)
+    paper_title TEXT                         -- that paper's title, for the list
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id        INTEGER PRIMARY KEY,
@@ -93,7 +92,6 @@ CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_id);
 _ADDED_COLUMNS = (
     ("paper_ref", "TEXT"),  # v9.27.0: a PDF attached to a paper for its Reader
     ("paper_title", "TEXT"),
-    ("paper_provider", "TEXT"),  # v9.28.0: to open the paper from the library
 )
 
 
@@ -243,21 +241,14 @@ def _source_row(row: sqlite3.Row) -> dict:
 
     Returns:
         A dict with keys ``id, title, kind, origin, pages, n_chunks, created_at``,
-        and ``paper: {ref, title, provider}`` for a PDF attached to a paper,
-        else None (``provider`` None for one attached before v9.28.0).
+        and ``paper: {ref, title}`` for a PDF attached to a paper, else None.
     """
     return {
         "id": row["id"], "title": row["title"], "kind": row["kind"],
         "origin": row["origin"], "pages": row["pages"],
         "n_chunks": row["n_chunks"], "created_at": row["created_at"],
         "paper": (
-            {
-                "ref": row["paper_ref"],
-                "title": row["paper_title"],
-                "provider": row["paper_provider"],
-            }
-            if row["paper_ref"]
-            else None
+            {"ref": row["paper_ref"], "title": row["paper_title"]} if row["paper_ref"] else None
         ),
     }
 
@@ -321,6 +312,26 @@ def attached_source(paper_ref: str) -> dict | None:
     if row is None or not pdf_path(row["id"]).exists():
         return None
     return _source_row(row)
+
+
+def detach_paper(paper_ref: str) -> None:
+    """Unlink a paper's v9.27.0 attachment from it, keeping the source.
+
+    Called when a newer attachment (v9.30.0, kept outside the library)
+    takes the paper's Reader, so removing that one later doesn't bring the
+    old library copy back as the paper's PDF.
+
+    Args:
+        paper_ref: The paper's arXiv id, or its provider node id.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        conn.execute(
+            "UPDATE sources SET paper_ref = NULL, paper_title = NULL WHERE paper_ref = ?",
+            (paper_ref,),
+        )
 
 
 def delete_source(source_id: str) -> bool:

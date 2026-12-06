@@ -10,7 +10,8 @@ once and mines it with pymupdf.
 ```
 resolve.py — where the paper's OA PDF lives (arXiv, else the first of the provider's
              and OpenAlex's copies that downloads), cached
-fetch.py   — the download + on-disk cache (data_dir/pdf_cache, LRU-pruned)
+fetch.py   — the download + on-disk cache (data_dir/pdf/downloads, LRU-pruned)
+attached.py — PDFs the user attached to a paper, kept for good (data_dir/pdf/attached)
 text.py    — readable body text from the file (the ar5iv fulltext's PDF twin)
 floats.py  — caption-anchored float mining: figures, tables, algorithms
 mine.py    — the cached high-level API the app calls; token → URL registry
@@ -179,8 +180,9 @@ never join the union.
   `DOI:` node id. Every candidate comes from a provider's API, never from the
   browser.
 * **Everything is cached, misses included.** The file on disk
-  (`pdf_cache/` — `oa_pdfs/` until v7.22.1, renamed because "oa" read as
-  OpenAlex when it meant open-access; LRU beyond `config.pdf.cache_files`),
+  (`pdf/downloads/`: `oa_pdfs/` until v7.22.1, renamed because "oa" read as
+  OpenAlex when it meant open-access, then `pdf_cache/` until v9.30.0; LRU
+  beyond `config.pdf.cache_files`),
   the mined text/floats
   and the resolver's answers in the SQLite cache for a month (published PDFs
   are immutable) — including "nothing mined", so a barren paper isn't
@@ -208,13 +210,11 @@ The Reader shows a paper as its PDF when it has no HTML render, or when the
 reader chooses to. Two additions serve it, both on the same cache:
 
 - **`paper_pdf_url(ref, provider)`** (`resolve.py`): a **library source**
-  itself when the ref is one (`source:<id>`, v9.28.0: the library's viewer
-  reads a book through the Reader's routes, so every one of them, and Nova's
-  reading, serve it unchanged; an unknown one is None); else the PDF the user
-  **attached** to the paper, first (v9.27.0, `attached_pdf_url`: a library
-  source, addressed `source:<id>`, which `fetch_pdf` serves from the
-  library's copy without a download; an unreadable library falls through);
-  else arXiv's PDF for an arXiv
+  itself when the ref is one (`source:<id>`, the library's viewer: it reads
+  a book through the Reader's routes, so every one of them, and Nova's
+  reading, serve it unchanged; an unknown one is None); else the PDF the
+  user **attached** to the paper (`attached_pdf_url`; see below); else
+  arXiv's PDF for an arXiv
   id (always open, no provider lookup), else `resolve_oa_pdf`'s first copy
   that downloads. The route
   `/api/paper/<ref>/pdf` (`routes/graph.py`) resolves with it and serves the
@@ -302,3 +302,27 @@ Nothing is stored, as with figures (`docs/pdf-mining.md`): the words are
 memoized in process for the last four files (by path and mtime), since one
 answer asks for them more than once. Tested over a real synthetic PDF
 (`test/curious_astronaut/services/pdf/test_passages.py`).
+
+## Your own PDF of a paper (`attached.py`, v9.30.0)
+
+A paywalled paper's PDF, uploaded in the Reader (`routes/attachments.py`).
+`paper_pdf_url` hands it out first, as `attached:<id>`, which `fetch_pdf`
+serves from disk without a download. Every PDF route (the file, its
+contents, passages, labels, Nova's reading) follows without a change of its
+own, and every cache keyed by a PDF's URL keys it by its id.
+
+- **Not in the library.** v9.27.0 sent the upload through the library's
+  ingest, so it was also chunked, embedded and listed. The PDFs downloaded
+  from arXiv and the providers aren't embedded, and an attachment needs no
+  more than they do (Patrick, 2026-12-05). The user can add it to the
+  library afterwards; the attachment notes the source it became.
+- **Not in `pdf/downloads`.** That cache is pruned least-recently-used, which is
+  fine for a download that can be fetched again but would lose an upload.
+  `data_dir/pdf/attached` holds `<id>.pdf` and, per paper, a JSON note
+  named by a hash of its ref (a DOI's slashes can't be a filename).
+- **One per paper, a new id each time.** A new upload replaces the file
+  and the note, and its new id keys every cache afresh.
+- **v9.27.0's attachments still read.** They are library sources linked to
+  the paper, addressed `source:<id>`; `attached_pdf_url` falls back to
+  them, and an unreadable library falls through to the paper's own PDF.
+  A new attachment unlinks the old one, which stays in the library.

@@ -113,35 +113,46 @@ def test_ingest_pdf_keeps_the_file_and_delete_removes_it(tmp_path, stub_embeddin
     assert not stored.exists()
 
 
-# --- a PDF attached to a paper, for its Reader (v9.27.0) --------------------------
+# --- a PDF attached to a paper under v9.27.0, a library source -----------------
+# Since v9.30.0 an attachment is kept outside the library (services/pdf/attached),
+# but the library sources attached before still read as their papers' PDFs.
 
-def test_a_pdf_attached_to_a_paper_is_found_by_its_ref(tmp_path, stub_embeddings):
+
+def _link(source_id, paper_ref, paper_title):
+    """Link a source to a paper, as v9.27.0's upload did."""
+    from curious_astronaut.services.sources import store
+
+    with store.connect() as conn:
+        conn.execute(
+            "UPDATE sources SET paper_ref = ?, paper_title = ? WHERE id = ?",
+            (paper_ref, paper_title, source_id),
+        )
+
+
+def test_a_library_source_attached_to_a_paper_is_found_by_its_ref(tmp_path, stub_embeddings):
     pdf = tmp_path / "paywalled.pdf"
     make_pdf(pdf, ["A paper behind a paywall, about optimizers."])
-    record = sources.ingest_pdf(
-        pdf, title="Paywalled", paper=("W42", "The Paywalled Paper", "openalex")
-    )
-    assert record["paper"] == {"ref": "W42", "title": "The Paywalled Paper", "provider": "openalex"}
+    record = sources.ingest_pdf(pdf, title="Paywalled")
+    assert record["paper"] is None  # an upload is linked to no paper now
+    _link(record["id"], "W42", "The Paywalled Paper")
+    assert sources.get_source(record["id"])["paper"] == {
+        "ref": "W42",
+        "title": "The Paywalled Paper",
+    }
     assert sources.attached_source("W42")["id"] == record["id"]
     assert sources.attached_source("W43") is None
-    # An ordinary library source, searchable like any other.
-    assert sources.search("optimizers", top_k=1)[0]["source_title"] == "Paywalled"
 
 
-def test_attaching_again_replaces_the_old_pdf_but_keeps_it_in_the_library(
-    tmp_path, stub_embeddings
-):
-    first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
-    make_pdf(first, ["The first copy."])
-    make_pdf(second, ["The better copy."])
-    old = sources.ingest_pdf(first, paper=("1706.03762", "Attention", "s2"))
-    new = sources.ingest_pdf(second, paper=("1706.03762", "Attention", None))
-    assert sources.attached_source("1706.03762")["id"] == new["id"]
-    kept = {record["id"]: record for record in sources.list_sources()}
-    assert kept[old["id"]]["paper"] is None  # detached, not deleted
+def test_detaching_a_paper_keeps_its_source_in_the_library(tmp_path, stub_embeddings):
+    from curious_astronaut.services.sources import store
 
-    sources.delete_source(new["id"])
-    assert sources.attached_source("1706.03762") is None  # no fallback to the old one
+    pdf = tmp_path / "attention.pdf"
+    make_pdf(pdf, ["The attention copy."])
+    record = sources.ingest_pdf(pdf, title="Attention")
+    _link(record["id"], "1706.03762", "Attention")
+    store.detach_paper("1706.03762")
+    assert sources.attached_source("1706.03762") is None
+    assert sources.get_source(record["id"])["paper"] is None  # unlinked, not deleted
 
 
 def test_a_library_from_before_attachments_gains_the_columns(stub_embeddings):

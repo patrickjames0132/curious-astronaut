@@ -20,12 +20,11 @@ library/
 ## The viewer (v9.28.0)
 
 Stage 2 of the OnePager's "Read any PDF or web page" plan. **Open** on a
-library row goes where the source is best read:
+library row:
 
-- **A PDF attached to a paper** opens that paper's thread on its Reader
-  (`openPaper` with the provider saved at attach since v9.28.0; one attached
-  before has none and takes the shell's, which an arXiv id doesn't mind).
-- **Any other PDF** opens the viewer.
+- **A PDF** opens the viewer, one attached to a paper under v9.27.0 too
+  (Patrick, 2026-12-05: the library reads its own sources, rather than
+  jumping into some exploration's Reader).
 - **A web page** opens in a new tab, until stage 3 gives it a reading view.
 
 **Not a thread** (Patrick, 2026-12-04): the library is global, not one
@@ -52,9 +51,11 @@ and tag, the modal's Open).
 
 ## Design decisions worth knowing
 
-- **A PDF attached to a paper** (v9.27.0, from the Reader's "Upload your
-  PDF") is listed like any other, with "for “*title*”" after its counts.
+- **A PDF attached to a paper under v9.27.0** (from the Reader's Upload
+  PDF) is listed like any other, with "for “*title*”" after its counts.
   Remove detaches it too: the Reader goes back to the paper's own PDF.
+  Since v9.30.0 an attachment isn't put in the library: it arrives here
+  only from the Reader's **Add to library**, as a plain source.
 
 - **Real progress bars** (browser-milestone addition): the ingest endpoint
   streams `{done, total}` chunks-embedded frames, and each upload row (and

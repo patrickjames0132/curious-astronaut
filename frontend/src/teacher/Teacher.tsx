@@ -1091,10 +1091,11 @@ export default function Teacher({
   }
 
   /**
-   * Open a paper from the `@` list in a thread of its own: its Open button, or
-   * Shift+Enter on its row (v8.29.0). The General chat's alone — docked, `@`
-   * points at papers on the graph rather than opening them. The `@query`
-   * leaves the bar; chips stay.
+   * Open a paper from the `@` list in a thread of its own: a click on its
+   * row, or Enter on it (v9.29.0; its Chat about attaches instead). Only in
+   * the General chat's quick search, a whole-message `@words`: docked, `@`
+   * points at papers on the graph, and inside a sentence a paper is part of
+   * the question. The `@query` leaves the bar; chips stay.
    *
    * @param paper The paper to open.
    */
@@ -1150,15 +1151,24 @@ export default function Teacher({
         mentions.move(event.key === 'ArrowDown' ? 1 : -1)
         return
       }
-      if (landing && event.key === 'Enter' && event.shiftKey && mentions.choice?.kind === 'paper') {
+      // The quick search (v9.29.0) is the General chat with `@words` as the
+      // whole message, the case that has a search row. There Enter on a paper
+      // opens it, and Shift+Enter chats about it (attaches it).
+      if (
+        landing &&
+        !!mentions.search &&
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        mentions.choice?.kind === 'paper'
+      ) {
         event.preventDefault()
         openMention(mentions.choice.paper)
         return
       }
       if ((event.key === 'Enter' || event.key === 'Tab') && mentions.choice) {
         event.preventDefault()
-        // Every pick attaches (v8.29.0); the paper opens from the search
-        // list, not from the bar.
+        // Everything else picked attaches: a chat, Shift+Enter or Tab on a
+        // quick-search paper, and any paper inside a sentence or docked.
         pickMention(mentions.choice)
         return
       }
@@ -2022,7 +2032,7 @@ export default function Teacher({
             view
               ? view.copy.tip
               : landing
-                ? 'Type @ and press Enter to search for papers, or arrow down to attach a paper or another chat from this exploration to your question. A paper’s Open button (or Shift+Enter) opens it in a thread of its own.'
+                ? 'Type @ and press Enter to search for papers, or arrow down to a paper and press Enter to open it in a thread of its own. A paper’s Chat about (or Shift+Enter) attaches it to your question instead, as Enter does for another chat from this exploration.'
                 : 'Type @ to name a paper on this graph (the answer starts from it) or to bring another chat from this exploration into your question. To find or open papers not on the graph, use a chat (Chats in the rail). The chat’s name under the title switches which chat you talk in.'
           }
         />
@@ -2076,7 +2086,7 @@ export default function Teacher({
               step={shownMentions.step}
               onPick={pickMention}
               onSearch={searchMention}
-              onOpen={landing ? openMention : undefined}
+              onOpen={landing && shownMentions.search ? openMention : undefined}
               closing={mentionsPanel.closing}
               onAnimationEnd={mentionsPanel.onAnimationEnd}
             />

@@ -97,7 +97,7 @@ A suggested order, not a commitment:
 
 1. **Quiz before check-off + the "what I know" record.** They finish the
    Knowledge Graph story rather than starting a new one.
-2. **Reader card.** Filed to the OnePager 2026-10-23; shipping in stages since v8.37.0.
+2. **Reader card.** Filed to the OnePager 2026-10-23; shipped in nine stages, v8.37.0–v8.50.0 (see `docs/history.md`).
 3. **Shareable snapshot.** The biggest reach win.
 4. **Lectures in the reader's language.** Cheap and wide.
 5. **Criticism card** (ex "Reviews"). Filed to the OnePager 2026-10-24; named **Peer Reviews** 2026-10-25.

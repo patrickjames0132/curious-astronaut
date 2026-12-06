@@ -270,9 +270,11 @@ export const HOME_TOUR: TourStep[] = [
       'Start any word with @ and suggestions appear as you type: this exploration’s ' +
       'other chats first, then papers. In a chat the top row is “Search for …”: press ' +
       'Enter and Curious Astronaut searches properly for what you typed and lists what it ' +
-      'found. Arrow down onto a paper or chat and Enter attaches it as a chip over the bar, ' +
-      'for the question you type next; Backspace in an empty bar lets the last chip go. To ' +
-      'open a paper in its own thread instead, click its Open button, or press Shift+Enter on it. Searching lives here, in your chats: beside a ' +
+      'found. Arrow down onto a paper and Enter opens it in a thread of its own, as does a ' +
+      'click. To ask about it here instead, click its Chat about, or press Shift+Enter: it ' +
+      'attaches as a chip over the bar, for the question you type next, as a chat does on ' +
+      'Enter. Inside a sentence, a paper attaches too. Backspace in an empty bar lets the ' +
+      'last chip go. Searching lives here, in your chats: beside a ' +
       'graph, @ names papers already on that graph, and other chats.',
   },
   {
@@ -792,7 +794,8 @@ export const READER_TOUR: TourStep[] = [
       'the original layout. The choice is remembered for this paper, and a paper with no ' +
       'text opens as its PDF. In the PDF, − and + beside it zoom, and the percentage goes ' +
       'back to fitting the width, and 📎 reads your own copy of the PDF instead (for a ' +
-      'paywalled paper, or a better scan). The ⓘ at its end sums up the controls.',
+      'paywalled paper, or a better scan; it stays out of your library unless you add it). ' +
+      'The ⓘ at its end sums up the controls.',
   },
   {
     target: '[data-tour="tool-back"]',
@@ -1051,7 +1054,8 @@ export const GRAPH_TOUR: TourStep[] = [
       'Say “history” and Nova walks the papers oldest to newest; otherwise it groups ' +
       'them by theme. Each paper lights up on the map as its part of the story arrives, ' +
       'and the lecture reads as a reply in the chat. When it finishes, every paper it ' +
-      'covered stays lit.',
+      'covered stays lit. Click a part to light just its papers, then ← and → step ' +
+      'through the rest.',
   },
   {
     target: '[data-tour="legend"]',

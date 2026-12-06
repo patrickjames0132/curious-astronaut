@@ -17,7 +17,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { deleteSource, ingestUrl, uploadSource, type Source } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
-import { openPaper, openTool } from '../store/workspace'
 import { requestSourceOpen } from './viewerRequest'
 import { usePresence } from '../ui/usePresence'
 import './sources.css'
@@ -81,27 +80,18 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
   }, [dispatch])
 
   /**
-   * Open a source (v9.28.0): a PDF attached to a paper in that paper's
-   * Reader, any other PDF in the library's viewer, a web page in a new tab.
+   * Open a source (v9.31.0): a PDF in the library's viewer, a web page in a
+   * new tab.
    *
    * @param source The source.
    */
-  const openSource = async (source: Source) => {
+  const openSource = (source: Source) => {
     if (source.kind === 'url') {
       if (source.origin) window.open(source.origin, '_blank', 'noreferrer')
       return
     }
     onClose()
-    if (!source.paper) {
-      requestSourceOpen(source.id)
-      return
-    }
-    // The provider whose id it is; one attached before v9.28.0 has none,
-    // and the shell's is asked (an arXiv id is every provider's).
-    await dispatch(
-      openPaper({ seed: source.paper.ref, provider: source.paper.provider ?? undefined }),
-    )
-    await dispatch(openTool('reader'))
+    requestSourceOpen(source.id)
   }
 
   useEffect(() => {
@@ -356,13 +346,11 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
                   <button
                     type="button"
                     className="link-btn"
-                    onClick={() => void openSource(source).catch(() => {})}
+                    onClick={() => openSource(source)}
                     title={
                       source.kind === 'url'
                         ? 'Open the page in a new tab'
-                        : source.paper
-                          ? `Open “${source.paper.title}” in the Reader, reading this PDF`
-                          : 'Read it here, with Nova beside it'
+                        : 'Read it here, with Nova beside it'
                     }
                     aria-label={`Open ${source.title}`}
                   >

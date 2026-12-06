@@ -31,7 +31,7 @@ still exists.
 
 That asymmetry drives everything:
 
-- **The PDF (the source)** lives as a real file in `data/pdf_cache/`, named by a
+- **The PDF (the source)** lives as a real file in `data/pdf/downloads/`, named by a
   hash of its URL — the one store with a hard LRU cap
   (`config.pdf.cache_files`, pruned by mtime after every download, plus the
   `max_bytes` per-file cap). It is the only artifact we cannot cheaply

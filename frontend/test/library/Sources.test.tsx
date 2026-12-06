@@ -26,7 +26,7 @@ const ATTACHED: Source = {
   id: 'att1',
   title: 'paywalled',
   kind: 'pdf',
-  paper: { ref: 'W42', title: 'The Paywalled Paper', provider: 'openalex' },
+  paper: { ref: 'W42', title: 'The Paywalled Paper' },
 }
 const PAGE: Source = {
   ...BASE,
@@ -78,12 +78,14 @@ it('opens a standalone PDF in the library’s viewer, closing the modal', async 
   expect((opened.mock.calls[0][0] as CustomEvent<string>).detail).toBe('book1')
 })
 
-it('opens a PDF attached to a paper in that paper’s Reader, by its provider', async () => {
-  const detail = vi.spyOn(api, 'fetchPaperDetail').mockRejectedValue(new Error('offline'))
+it('opens a PDF attached to a paper in the viewer too', async () => {
   await mount()
   expect(screen.getByText(/for “The Paywalled Paper”/)).toBeTruthy()
+  const opened = vi.fn()
+  window.addEventListener(SOURCE_OPEN_EVENT, opened)
   fireEvent.click(screen.getByRole('button', { name: 'Open paywalled' }))
-  await waitFor(() => expect(detail).toHaveBeenCalledWith('W42', 'openalex'))
+  window.removeEventListener(SOURCE_OPEN_EVENT, opened)
+  expect((opened.mock.calls[0][0] as CustomEvent<string>).detail).toBe('att1')
 })
 
 it('opens a web page in a new tab', async () => {

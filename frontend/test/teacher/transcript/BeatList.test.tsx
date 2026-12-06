@@ -4,7 +4,8 @@
  *
  * Description:
  * The lecture's beats: a guided read's beat (v8.50.0) lights a passage, so
- * it is a control without papers, and the lit one steps Back / Next.
+ * it is a control without papers, and the lit one steps Back / Next, by
+ * button or, while the lecture has focus, by ← / →.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -64,4 +65,77 @@ it('lets a guided read’s beats be clicked, and steps from the lit one', () => 
 it('shows no steps without a way to step (a graph lecture)', () => {
   render(<BeatList beats={BEATS} activeBeat={0} onBeatClick={() => {}} onEnlarge={() => {}} />)
   expect(screen.queryByRole('button', { name: 'Next ›' })).toBeNull()
+})
+
+it('steps with ← / → only while the lecture has focus (v9.28.0)', () => {
+  Element.prototype.scrollIntoView = vi.fn()
+  const stepped = vi.fn()
+  const { container } = render(
+    <>
+      <input aria-label="elsewhere" />
+      <BeatList
+        beats={BEATS}
+        activeBeat={1}
+        onBeatClick={() => {}}
+        onStep={stepped}
+        onEnlarge={() => {}}
+      />
+    </>,
+  )
+  const list = container.querySelector('ol.beats') as HTMLOListElement
+  // Not focused: the arrows belong to whatever is.
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  fireEvent.keyDown(screen.getByLabelText('elsewhere'), { key: 'ArrowRight' })
+  expect(stepped).not.toHaveBeenCalled()
+  // A click on a beat focuses the list; then the arrows step it.
+  expect(list.tabIndex).toBe(-1)
+  list.focus()
+  fireEvent.keyDown(list, { key: 'ArrowRight' })
+  expect(stepped).toHaveBeenLastCalledWith(1, 1)
+  fireEvent.keyDown(list, { key: 'ArrowLeft' })
+  expect(stepped).toHaveBeenLastCalledWith(1, -1)
+  // From the Back / Next buttons too: they sit inside the list.
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Next ›' }), { key: 'ArrowRight' })
+  expect(stepped).toHaveBeenCalledTimes(3)
+  // A modified press is the browser's (⌘← is history-back).
+  fireEvent.keyDown(list, { key: 'ArrowLeft', metaKey: true })
+  fireEvent.keyDown(list, { key: 'ArrowLeft', altKey: true })
+  expect(stepped).toHaveBeenCalledTimes(3)
+})
+
+it('does not step past either end with the arrows', () => {
+  const stepped = vi.fn()
+  const { container, rerender } = render(
+    <BeatList
+      beats={BEATS}
+      activeBeat={0}
+      onBeatClick={() => {}}
+      onStep={stepped}
+      onEnlarge={() => {}}
+    />,
+  )
+  const list = container.querySelector('ol.beats') as HTMLOListElement
+  fireEvent.keyDown(list, { key: 'ArrowLeft' })
+  rerender(
+    <BeatList
+      beats={BEATS}
+      activeBeat={2}
+      onBeatClick={() => {}}
+      onStep={stepped}
+      onEnlarge={() => {}}
+    />,
+  )
+  fireEvent.keyDown(list, { key: 'ArrowRight' })
+  expect(stepped).not.toHaveBeenCalled()
+})
+
+it('is not focusable, and ignores arrows, without a way to step', () => {
+  const clicked = vi.fn()
+  const { container } = render(
+    <BeatList beats={BEATS} activeBeat={0} onBeatClick={clicked} onEnlarge={() => {}} />,
+  )
+  const list = container.querySelector('ol.beats') as HTMLOListElement
+  expect(list.hasAttribute('tabindex')).toBe(false)
+  fireEvent.keyDown(list, { key: 'ArrowRight' })
+  expect(clicked).not.toHaveBeenCalled()
 })

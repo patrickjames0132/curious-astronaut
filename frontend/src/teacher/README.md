@@ -110,9 +110,11 @@ paper scout so a bare thread mention can never launch a literature search.
 On the General chat a whole-message `@phrase` opens the list on its **search
 row**, selected by default: Enter runs the full search, however far the
 lookup has got (v8.29.0). A paper or thread is taken only once arrowed onto
-(hovering selects nothing), and attaches as a chip that waits for the
-question. Opening a paper has its own control: each paper row's Open button, or
-Shift+Enter on it, seeds its thread (`openMention`; General chat only). The
+(hovering selects nothing). There, in the quick search, a paper opens:
+clicking its row, or Enter on it, seeds its thread (`openMention`, v9.29.0).
+Its **Chat about** button, or Shift+Enter, attaches it as a chip that waits
+for the question. A thread always attaches, and inside a sentence, or docked,
+so does a paper. The
 composer feeds its resolved-mention keys back into the dropdown so a picked
 title ends its mention rather than the question after it becoming the query.
 See `../mentions/README.md`.

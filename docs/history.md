@@ -243,6 +243,21 @@
 
 ### Graph explorer & timeline
 
+- [x] **Graph build should survive S2 being down without trapping the user**
+      *(2026-08-14, unversioned; confirmed 2026-12-05)* —
+      if Semantic Scholar is unavailable mid-build, the error message should be
+      **dismissible** and the graph currently on screen restored (it must not stay
+      greyed out). Frontend error handling around `fetchGraph`/`GraphExplorer`.
+      *(From the `todos.md` inbox, 2026-07-08.)*
+
+      **Closed 2026-12-05 in a Backlog audit; Patrick confirmed it works.**
+      It shipped without the ticket being closed: the landing-page rework
+      (commit c36f287, "The landing page is a chat bar", 2026-08-14) gave
+      the graph's error overlay a Dismiss ✕ (`App.tsx`, `errorSet(null)`),
+      and a failed build (`loadGraph.rejected`, `store/workspace.ts`) leaves
+      `state.graph` alone, so the graph already on screen stays and is
+      never greyed out.
+
 - [x] **Default to Force, not Timeline** *(v9.11.2)* — reverses v2.4.1's
       "Default to Timeline". The Citation Graph now opens in Force on a fresh
       page load, after going Home, in a new chat or thread, and for a saved
@@ -552,6 +567,24 @@
       focused paper; the controls' Clear no longer closes the panel.
 
 ### Search & seeding
+
+- [x] **The quick search opens a paper; Chat about attaches it** *(v9.29.0;
+      Patrick, 2026-12-04)* — in the General chat's `@` quick search (the
+      `@words` as the whole message, the case with a "Search for…" row), a
+      click on a paper row, or Enter on it, now opens the paper's thread. The
+      row's button, **Open** since v8.29.0, became **Chat about**, which
+      attaches the paper as a chip, as context for the question typed next;
+      Shift+Enter (or Tab) does the same from the keyboard. This swaps
+      v8.29.0's arrangement, where every pick attached and opening had a button
+      of its own. A chip still always means context, and a chip sent alone
+      still sends nothing. The swap is limited to the quick search. Inside a
+      sentence (`compare @dqn with…`), a paper is part of the question being
+      written: a pick attaches, the row gets no button, and opening would have
+      thrown the sentence away. The docked bars and chat rows still only
+      attach. `MentionSuggestions` opens on a row click whenever it is handed
+      `onOpen`, which `Teacher.tsx` passes only in the quick search, and the
+      composer's Enter checks the same condition. The footer hint, the
+      composer's tooltip and the tour's "Type @" step teach the new keys.
 
 - [x] **One `@` list for papers and threads, Enter that does what the lit row
       says, and the scout given the dropdown's nickname resolve** *(v7.26.0)* —
@@ -1015,6 +1048,21 @@
 
 ### AI teacher & lectures
 
+- [x] **← / → step through a lecture's beats** *(v9.28.0; Patrick,
+      2026-12-04)* — the lit beat's **‹ Back / Next ›** (v8.50.0 in the
+      Reader's guided read, v9.12.0 in the Citation Graph's chat) now have
+      keys. The first draft listened on `window`, guarded by visibility.
+      Patrick asked mid-build for the keys to work only while the lecture is
+      clicked and focused, so that no future arrow-key feature has to compete
+      with a lecture lit earlier. So `BeatList`'s `<ol>` is focusable
+      (`tabIndex={-1}`) whenever it has an `onStep`, and the keys are its own
+      `onKeyDown`. A click on a beat focuses the list; a click anywhere else
+      takes focus, and the arrows with it. Back and Next sit inside the list,
+      so pressing either keeps the keys live. A modified press (⌘← is
+      history-back, ⌥← moves a caret) stays the browser's, the ends don't wrap,
+      and the focused list draws no ring because the lit beat already marks
+      the place. Tooltips on Back and Next name their keys, and the tour's
+      "As the lecture plays" step mentions them.
 - [x] **Nova knows today's date, and reports this year's news** *(v9.16.0;
       Patrick, 2026-12-01)* — asked *"What Millennium Prize Problems have been
       solved? What has AI recently done with Navier–Stokes and the Riemann
@@ -2908,6 +2956,48 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       inbox, 2026-07-11; browser-tested.)*
 
 ### Bring-your-own sources
+
+- [x] **An attached PDF isn't a library source; the PDF folders sorted**
+      *(v9.30.0; Patrick, 2026-12-05)*: stage 1b of the OnePager's "Read
+      any PDF or web page, not only arXiv" plan, added when the plan was
+      redrawn mid-stage-2. Patrick: *"uploading a pdf to fill in a missing
+      paper shouldn't necessarily be automatically embedded into the
+      sources. We cache pdfs from s2/open alex - no?"* Right: the PDFs the
+      Reader downloads aren't embedded, Nova reads them through the PDF
+      routes, and an attachment needs no more than they do.
+
+      **Kept for good, outside the download cache.** `services/pdf/attached.py`
+      keeps the upload as `<id>.pdf` with a JSON note per paper, named by a
+      hash of its ref (a DOI's slashes can't be a filename). Not in the
+      download cache, which is pruned least-recently-used: fine for a file
+      that can be fetched again, not for an upload. `paper_pdf_url` hands it
+      out first as `attached:<id>`, which `fetch_pdf` serves from disk, so
+      every PDF route follows as before. A new upload gets a new id, so
+      every cache keyed by a PDF's URL keys it afresh. Attaching now needs
+      only the `pdf` extra, not torch.
+
+      **Add to library is a choice, from 📎.** On a paper with your PDF, 📎
+      opens a line, "Reading your PDF, “*file*”", with **Add to library**
+      (embedded with live progress; a plain source titled with the paper's
+      title, named after the upload, not linked to the paper), **Replace**,
+      **Remove** (back to the paper's own PDF; a library copy stays) and
+      Close. New routes: `/api/attachments` (GET, POST, DELETE) and
+      `/api/attachments/library` (SSE). Gone: `/api/sources/attached` and
+      the library upload's `paper_ref` fields.
+
+      **v9.27.0's attachments still read.** They are library sources linked
+      to the paper: `paper_pdf_url` falls back to them, they show as in the
+      library already, Remove only unlinks them (`detach_paper`), and a new
+      attachment unlinks the old one so removing it later doesn't bring the
+      old copy back.
+
+      **The PDF folders, named for what they hold** (Patrick asked what told
+      `attached_pdfs`, `pdf_cache` and `source_pdfs` apart). Now
+      `data/pdf/downloads` (from arXiv and the providers, pruned),
+      `data/pdf/library` (library sources' originals, kept until removed)
+      and `data/pdf/attached` (your copies of papers, kept until removed),
+      all from one helper, `storage/pdfs.py`, which moves each old folder
+      into place on first use. The storage README holds the table.
 
 - [x] **Attach your own PDF to a paper, for its Reader** *(v9.27.0;
       Patrick, 2026-12-04)* — stage 1 of the OnePager's "Read any PDF or web
@@ -4935,6 +5025,136 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
         has and what still sits between them and the paper. The layout above
         is how that assessment gets drawn, not the goal in itself.
 
+- [x] **Reader card — how do I read it?** *(v8.37.0–v8.50.0; closed
+      2026-12-05)* — a third card on the thread's
+      card home, beside Citation Graph and Knowledge Graph, for reading the
+      paper itself. Workshopped 2026-10-21 (filed from `docs/brainstorm.md`
+      2026-10-23, decisions settled with Patrick the same day). It replaces
+      two older items: the 2026-10-16 "paper-reader card" (a SpatialRead-style
+      PDF viewer with "editing tools") and the vague "Show the paper inline on
+      the card home" (2026-10-09).
+
+      **The prior art is SpatialRead, and it changes what v1 leads with.**
+      [SpatialRead](https://www.producthunt.com/products/spatialread) is a
+      desktop paper reader: a PDF viewer where you highlight text and run
+      Explain, Simplify or Expand on it, with your own API key or local
+      Ollama, and screenshot analysis of figures. Its graph is built from
+      *your own reading*. It's closed source and reportedly paid ($49–$99
+      depending on the listing), and reportedly ships a "critical peer
+      reviewer" agent, i.e. *generated* critique. So highlight-and-explain
+      alone would be a free SpatialRead with less polish: still worth
+      something by the reach rule, but v1 should **lead with what only
+      Curious Astronaut can do**, connecting the text to structure the app
+      already has:
+      - `[23]` resolves to the **actual cited paper**, a real node in the
+        Citation Graph, via S2.
+      - Terms and per-section notes come from the paper's **Knowledge
+        Graph** prerequisites, including what the reader has ticked off.
+      - A guided read reuses the **lecturer**, the current paragraph
+        highlighted the way Citation Graph nodes light up today.
+
+      **The main technical fact: the full text we have today is flat.**
+      `integrations/arxiv/fulltext.py` reduces ar5iv's HTML to plain text
+      blocks: math survives as LaTeX, but `<cite>` and `<figure>` are dropped
+      and section structure isn't kept. That's right for its job (model
+      context), but a Reader needs sections, figures in place, and citation
+      markers still tied to their bibliography entries. So the Reader's core
+      is a **new structured parse beside the flat one**, not a reuse of it.
+      `services/pdf/text.py` is flatter still.
+
+      ```
+      ┌ Reader: Attention Is All You Need ─────────────────────────┐
+      │ Contents     │ 3.2 Scaled Dot-Product Attention            │ Teacher        │
+      │ 1 Intro      │ We call our particular attention "Scaled    │ ▸ Before this  │
+      │ 2 Background │ Dot-Product Attention" [Figure 2]…          │   section: you │
+      │ 3 Model    ◂ │                                             │   need softmax │
+      │   3.1        │   Attention(Q,K,V) = softmax(QKᵀ/√dₖ)V  [?] │   ✓ known      │
+      │   3.2 ◂      │                                             │                │
+      │ 4 Why self-  │ …additive attention [2] ← hover: Bahdanau   │ Ask about the  │
+      │   attention  │   2014 · open in Citation Graph             │ selection…     │
+      └──────────────┴─────────────────────────────────────────────┴────────────────┘
+      ```
+
+      **Settled decisions (Patrick, 2026-10-23):**
+      1. **Text source: ar5iv first, PDF viewer as v2 fallback.** Structured
+         ar5iv HTML gives real math, figures and citation links, but only
+         for arXiv papers. A pdf.js viewer covers every open-access paper but
+         can't practically link citations or terms. The fallback viewer is
+         also what blocks "Click a library citation to open the source at
+         that page", so building it unblocks that item too. (That item
+         shipped in v8.51.0 without it, as a link opening the PDF in a new
+         tab, the way a lesson image's credit does.) Constraints from
+         [docs/pdf-mining.md](docs/pdf-mining.md): whole PDFs already sit on
+         disk under `services/pdf`, PyMuPDF is the optional `pdf` extra (the
+         card must degrade without it), and only open-access papers have a
+         PDF at all.
+      2. **Citation resolution:** ar5iv ties each marker to a bibliography
+         entry; match that entry to S2's reference list by arXiv id or DOI
+         first, title as fallback. Markers stay unlinked in the PDF fallback;
+         proper PDF reference parsing needs something like GROBID (a heavy
+         Java service), wrong for an easy install.
+      3. **Reading at your own pace before a guided read.** A margin teacher
+         that responds when you act ships first; the guided read (reusing
+         the lecturer's beat format) comes later.
+
+      **Reordered after the first browser round (Patrick, 2026-10-23).**
+      Reading the text showed the AI tools and the PDF fallback matter more
+      than first planned, so they move ahead of the citation hover card:
+      1. ✓ **Shipped in v8.37.0**: structured ar5iv parse, the Reader card,
+         reading view and table of contents, figures in the lightbox. The
+         full story is in [docs/history.md](docs/history.md).
+      2. ✓ **Shipped in v8.38.0**: the highlight menu in the Reader
+         (Explain · Simplify · Chat) and the Reader Assistant beside it. No
+         Expand (Patrick, 2026-10-24): in the Knowledge Graph it adds a
+         concept, and the Reader has nothing to add one to until a
+         SpatialRead-style canvas of ideas spun off the paper exists. The
+         full story is in [docs/history.md](docs/history.md).
+      3. ✓ **Shipped in v8.40.0**: the PDF view, with a Text / PDF switch,
+         a table of contents (the PDF's bookmarks, else headings found in
+         its text), and the highlight menu and Reader Assistant working on
+         it. The full story is in [docs/history.md](docs/history.md). It
+         also unblocked "Click a library citation to open the source at that
+         page", which shipped in v8.51.0 as a new-tab link to the stored PDF
+         rather than a page in this view.
+      4. ✓ **Shipped in v8.43.0**: the citation cards. Hover a citation to
+         preview the paper it cites, click to pin; Open, Read, Show in
+         Citation Graph and Reference ↓. The full story is in
+         [docs/history.md](docs/history.md).
+      5. ✓ **Shipped in v8.44.0**: the Knowledge Graph notes, in the text
+         and the PDF, with a concept card, a way back from the lesson to
+         the paper, and the PDF's zoom. The full story is in
+         [docs/history.md](docs/history.md).
+      6. ✓ **Shipped in v8.45.0**: an answer lights up its passage, in the
+         text and the PDF; in the PDF by where the highlight was, read and
+         pictured by the server. The full story is in
+         [docs/history.md](docs/history.md).
+      7. ✓ **Shipped in v8.46.0**: ⌥-drag a box over the PDF to ask about
+         an equation, a figure or a table, pictured for the model. The full
+         story is in [docs/history.md](docs/history.md).
+      8. ✓ **Shipped in v8.48.0**: the same ⌥-drag box in the text view,
+         taking whole elements (an equation's LaTeX, a figure's image),
+         and passages that cross views by the labels both share, with a
+         note when part of one can't. The full story is in
+         [docs/history.md](docs/history.md).
+      9. ✓ **Shipped in v8.50.0**: the guided read, as **Give Lecture On
+         Paper**: a lecture on the whole paper, each beat lighting its
+         passage, also reachable by asking in the chat. The full story is
+         in [docs/history.md](docs/history.md).
+
+      Every planned stage has shipped. ~~A margin teacher you can ask about the
+      selection~~ is crossed off (Patrick, 2026-10-25): both halves of its
+      sketch shipped under other names, "before this section you need…" as
+      the Knowledge Graph notes (v8.44.0) and "ask about the selection" as
+      the highlight menu and the Reader Assistant (v8.38.0), with boxes and
+      lit passages since (v8.45.0–v8.49.0). Still unbuilt, and not planned: a
+      teacher that speaks unprompted, glossing the hard passages in the
+      margin as you read.
+
+      **Closed 2026-12-05 in a Backlog audit:** all nine stages shipped,
+      each with its own entry below. Its two leftovers, links that run from
+      the graphs back into the text and the shareable-snapshot licensing
+      question, were re-filed in the OnePager as tickets of their own.
+
 - [x] **The Reader card, stage 9: a lecture on the paper** *(v8.50.0)* —
       the guided read the Reader's plan always ended with, as **Give
       Lecture On Paper**: a red outlined button under the authors in the
@@ -6125,6 +6345,45 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **Animate the rest of the UI — panels and the graph's find bar**
+      *(v8.8.0–v8.11.0; closed 2026-12-05)* —
+      the sibling of "Animate the arrival of the graph" (below) and of the
+      chat motion that shipped in v6.15.0. Patrick's examples: the
+      **teacher's side panels** opening and closing, and the **graph's local
+      search bar** (`graph/controls/FindBar.tsx`) appearing; the wider ask is
+      *"animate everything"* — anything that today cuts between two states.
+      Do it as **one motion language**, not per component: a shared duration
+      and easing as CSS tokens, used everywhere, so the app moves with one
+      voice. Every addition needs a `prefers-reduced-motion` path — several
+      stylesheets (`shell.css`, `teacher.css`, `detail.css`,
+      `settings.css`) already have one to extend. Start with an inventory of
+      the cuts; some transitions can't be done in CSS (mount/unmount, `flex`
+      shorthand changes) and need either a stay-mounted-and-hide approach
+      or FLIP, so the inventory decides the cost. *(From the `todos.md`
+      inbox, 2026-10-02.)*
+
+      **In progress — the order Patrick picked (2026-10-06) from the
+      inventory:** (1) shared motion tokens + popovers/menus ✓ and (2) the
+      find bar ✓, both **shipped in v8.8.0**, with exits as well as
+      entrances via `ui/usePresence` (see [docs/history.md](docs/history.md));
+      (3) the assistant and detail panels ✓, **shipped in v8.9.0** — they
+      slide by negative margin (`panel-in`/`panel-out`) so the canvas
+      glides with them; (4) modals and folding sections ✓, **shipped in
+      v8.10.0** — modals via `usePresence`, folds via `ui/Fold` (grid-row
+      height), and the graph controls now fold away into a sliders button.
+      (5) the thread/exploration switch ✓, **shipped in v8.11.0** — the
+      canvas fades in on every explorer remount (fade-in only: a crossfade
+      would mean two live explorers at once). Still to do: (6) the graph's arrival,
+      which is its own ticket below. Use the `:root` motion tokens in
+      `index.css` (`--ease-rise`/`--ease-fade`, `--motion-pop`/`-morph`/
+      `-exit`/`-panel`/`-modal`/`-fold`/`-switch`), `usePresence` for anything that
+      leaves, and `Fold` for anything that opens in place.
+
+      **Closed 2026-12-05 in a Backlog audit:** steps (1)–(5) shipped in
+      v8.8.0–v8.11.0, each with its own entry below. Step (6), the graph's
+      arrival, stays open as its own ticket, "Animate the arrival of the
+      graph".
 
 - [x] **The dock names its exploration: `Exploration ▾ › Chat ▾`**
       *(v9.24.0; Patrick, 2026-12-04)* — the line under Nova's docked title

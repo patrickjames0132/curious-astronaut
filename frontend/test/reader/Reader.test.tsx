@@ -104,7 +104,7 @@ beforeEach(() => {
   pdfStub.urls = []
   attachStub.check = null
   // No PDF of the reader's own attached to the paper unless a test says so.
-  vi.spyOn(api, 'fetchAttached').mockResolvedValue(null)
+  vi.spyOn(api, 'fetchAttachment').mockResolvedValue(null)
   // Each test starts with the contents open at their default width: the
   // fold tests remember their choices, and jsdom's storage outlives a test.
   localStorage.removeItem('ca.readerContentsOpen')
@@ -885,40 +885,62 @@ it('links the abstract of a paper with nothing to read (v9.24.0)', async () => {
   expect(screen.getByText(/Its abstract page may let you download it/)).toBeTruthy()
 })
 
+/** A paper's attachment (v9.30.0), not in the library. */
+const ATTACHMENT: api.Attachment = {
+  id: 'att7',
+  filename: 'attention.pdf',
+  pages: 15,
+  paper: { ref: '1706.03762', title: 'Attention Is All You Need' },
+  in_library: false,
+  legacy: false,
+}
+
 it('reads the PDF attached to the paper, keyed by its id (v9.27.0)', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
-  vi.spyOn(api, 'fetchAttached').mockResolvedValue({
-    id: 'src7',
-    title: 'attention',
-    kind: 'pdf',
-    origin: 'attention.pdf',
-    pages: 15,
-    n_chunks: 40,
-    created_at: '2026-12-04',
-    paper: { ref: '1706.03762', title: 'Attention Is All You Need' },
-  })
+  vi.spyOn(api, 'fetchAttachment').mockResolvedValue(ATTACHMENT)
   pdfStub.fail = false
   mount(<Reader thread={THREAD} />)
   await screen.findByTestId('pdf-view')
   // Once, and already the attachment: the view waited for the answer.
-  expect(pdfStub.urls).toEqual(['/api/paper/1706.03762/pdf?provider=s2&attached=src7'])
+  expect(pdfStub.urls).toEqual(['/api/paper/1706.03762/pdf?provider=s2&attached=att7'])
   const clip = screen.getByRole('button', { name: 'Upload PDF' })
   expect(clip.getAttribute('title')).toMatch(/Reading your PDF, “attention.pdf”/)
 })
 
+it('adds an attached PDF to the library only when asked, and removes it (v9.30.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  vi.spyOn(api, 'fetchAttachment').mockResolvedValue(ATTACHMENT)
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
+  const add = vi
+    .spyOn(api, 'addAttachmentToLibrary')
+    .mockResolvedValue({ ...ATTACHMENT, in_library: true })
+  const remove = vi.spyOn(api, 'removeAttachment').mockResolvedValue(true)
+  pdfStub.fail = false
+  mount(<Reader thread={THREAD} />)
+  await screen.findByTestId('pdf-view')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Upload PDF' }))
+  expect(screen.getByText(/Reading your PDF, “attention.pdf”\./)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Add to library' }))
+  await screen.findByText(/also in your library/)
+  expect(add).toHaveBeenCalledWith('1706.03762', expect.any(Function))
+  expect(screen.queryByRole('button', { name: 'Add to library' })).toBeNull()
+  // The same PDF: not reopened.
+  expect(pdfStub.urls).toEqual(['/api/paper/1706.03762/pdf?provider=s2&attached=att7'])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(pdfStub.urls.at(-1)).toBe('/api/paper/1706.03762/pdf?provider=s2'))
+  expect(remove).toHaveBeenCalledWith('1706.03762')
+})
+
 it('attaches your PDF to a paper with nothing to read, asking first when it looks wrong', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
-  const upload = vi.spyOn(api, 'uploadSource').mockResolvedValue({
-    id: 'src9',
-    title: 'book',
-    kind: 'pdf',
-    origin: 'book.pdf',
-    pages: 412,
-    n_chunks: 900,
-    created_at: '2026-12-04',
-    paper: { ref: 'ATT', title: 'Attention Is All You Need', provider: 's2' },
+  const upload = vi.spyOn(api, 'attachPdf').mockResolvedValue({
+    ...ATTACHMENT,
+    id: 'att9',
+    filename: 'book.pdf',
+    paper: { ref: 'ATT', title: 'Attention Is All You Need' },
   })
-  vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
   attachStub.check = { pages: 412, matches: false, opening: 'Deep Learning Ian Goodfellow' }
   const paper = { ...THREAD.paper!, arxiv_id: null }
   mount(<Reader thread={{ ...THREAD, paper }} />)
@@ -936,25 +958,21 @@ it('attaches your PDF to a paper with nothing to read, asking first when it look
   pdfStub.fail = false
   fireEvent.click(screen.getByRole('button', { name: 'Attach anyway' }))
   await screen.findByTestId('pdf-view')
-  expect(upload).toHaveBeenCalledWith(file, undefined, expect.any(Function), {
-    ref: 'ATT',
-    title: 'Attention Is All You Need',
-    provider: 's2',
-  })
-  expect(pdfStub.urls.at(-1)).toBe('/api/paper/ATT/pdf?provider=s2&attached=src9')
+  expect(upload).toHaveBeenCalledWith(file, { ref: 'ATT', title: 'Attention Is All You Need' })
+  expect(pdfStub.urls.at(-1)).toBe('/api/paper/ATT/pdf?provider=s2&attached=att9')
 })
 
 it('says what went wrong when an attachment fails', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'not_arxiv' })
-  vi.spyOn(api, 'uploadSource').mockRejectedValue(new Error('No extractable text — is it scanned?'))
+  vi.spyOn(api, 'attachPdf').mockRejectedValue(new Error('That file isn’t a PDF.'))
   attachStub.check = { pages: 9, matches: true, opening: 'Attention Is All You Need' }
   mount(<Reader thread={{ ...THREAD, paper: { ...THREAD.paper!, arxiv_id: null } }} />)
   await screen.findByRole('heading', { name: 'Paper Unavailable' })
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
   fireEvent.change(input, { target: { files: [new File(['x'], 'scan.pdf')] } })
-  await screen.findByText('No extractable text — is it scanned?')
+  await screen.findByText('That file isn’t a PDF.')
   fireEvent.click(screen.getByRole('button', { name: 'OK' }))
-  expect(screen.queryByText('No extractable text — is it scanned?')).toBeNull()
+  expect(screen.queryByText('That file isn’t a PDF.')).toBeNull()
 })
 
 it('enlarges a figure panel with its caption', async () => {
