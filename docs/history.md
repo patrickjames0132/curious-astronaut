@@ -6346,6 +6346,14 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's explorer edge glows as wide as the rail's**
+      *(v9.30.3, Patrick, 2026-12-05)* — hovering or dragging the file
+      explorer's right edge lit a purple bar 4px wide, against the left
+      rail's 3px blue. The rail's handle straddles its border, so its 3px
+      band covers the 1px line; Skylab's panel clips its handle inside the
+      border, so the 3px band sat *beside* the lit border, 3 + 1. The band is
+      now 2px, making 3px with the border, still flush with no dark gap.
+
 - [x] **Browse for the Skylab folder**
       *(v9.30.2, Patrick, 2026-12-05)* — the Skylab folder setting gains
       the **📁 Change** button the config file's Location row already had,
