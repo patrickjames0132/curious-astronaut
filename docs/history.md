@@ -6346,6 +6346,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Browse for the Skylab folder**
+      *(v9.30.2, Patrick, 2026-12-05)* — the Skylab folder setting gains
+      the **📁 Change** button the config file's Location row already had,
+      so a folder can be picked rather than typed. It reuses the native
+      chooser behind `POST /api/settings/pick`, which takes an optional
+      `{"kind": "folder"}` body to open a folder dialog instead of the JSON
+      file one (`osascript choose folder` on macOS, `FolderBrowserDialog` on
+      Windows, `zenity --directory` elsewhere; macOS's trailing slash is
+      trimmed). A cancelled pick changes nothing. **Verified by**
+      `routes/test_settings.py` and `frontend/test/settings/SkylabDirInput.test.tsx`,
+      and in the browser on macOS; the Windows and Linux dialogs are untried.
+
 - [x] **Quick search's full-row highlight; glowing paper links**
       *(v9.30.1, Patrick, 2026-12-05)* — two small touches. In the quick
       search, a paper row's hover and selection shade stopped short of its

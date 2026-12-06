@@ -58,7 +58,7 @@ test/
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
     SkylabDirInput.test.tsx   — the Skylab folder: the default written out,
-                                and saved as no setting
+                                saved as no setting, and the 📁 folder pick
   store/
     library.test.ts           — one shared copy of the uploaded sources
     transcript.test.ts        — the exploration lecture's show/hide/drop, and a
