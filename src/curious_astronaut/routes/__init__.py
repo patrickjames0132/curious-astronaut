@@ -16,6 +16,7 @@ from __future__ import annotations
 from flask import Flask
 
 from .agents import bp as agents_bp
+from .attachments import bp as attachments_bp
 from .graph import bp as graph_bp
 from .knowledge import bp as knowledge_bp
 from .reviews import bp as reviews_bp
@@ -36,6 +37,7 @@ ALL_BLUEPRINTS = [
     reviews_bp,
     sessions_bp,
     sources_bp,
+    attachments_bp,
     settings_bp,
     skylab_bp,
     skylab_kernels_bp,

@@ -793,7 +793,8 @@ export const READER_TOUR: TourStep[] = [
       'the original layout. The choice is remembered for this paper, and a paper with no ' +
       'text opens as its PDF. In the PDF, − and + beside it zoom, and the percentage goes ' +
       'back to fitting the width, and 📎 reads your own copy of the PDF instead (for a ' +
-      'paywalled paper, or a better scan). The ⓘ at its end sums up the controls.',
+      'paywalled paper, or a better scan; it stays out of your library unless you add it). ' +
+      'The ⓘ at its end sums up the controls.',
   },
   {
     target: '[data-tour="tool-back"]',

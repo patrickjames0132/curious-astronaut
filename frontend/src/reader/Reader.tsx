@@ -24,13 +24,14 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  fetchAttached,
+  fetchAttachment,
   fetchCited,
   fetchDocument,
   fetchPdfContents,
   fetchPdfPassage,
   pdfUrl,
   type AnswerFigure,
+  type Attachment,
   type CriticisedPaper,
   type PdfPlace,
   type PaperDetails,
@@ -38,7 +39,6 @@ import {
   type ReaderDocument,
   type ReaderSection,
   type ReaderUnavailable,
-  type Source,
 } from '../api'
 import type { PassageQuote } from '../assistant/askAssistant'
 import Lightbox from '../figures/Lightbox'
@@ -102,7 +102,7 @@ import {
 import { readerSelectionText, selectionSource } from './selectionText'
 import './reader.css'
 import { trackBusy } from '../tools/busy'
-import { loadLibrary } from '../store/library'
+import { loadLibrary, selectLibrary } from '../store/library'
 import { useAttachPdf } from './useAttachPdf'
 
 /** The keys that scroll a page, when not typing (v9.21.0). */
@@ -416,13 +416,13 @@ export default function Reader({
   // The PDF the reader attached to this paper (v9.27.0): undefined while
   // asking, so the PDF view waits for the answer rather than opening the
   // paper's own PDF and then reopening theirs. Its id goes in the PDF's URL.
-  const [attached, setAttached] = useState<Source | null | undefined>(undefined)
+  const [attached, setAttached] = useState<Attachment | null | undefined>(undefined)
   useEffect(() => {
     setAttached(ref ? undefined : null)
     if (!ref) return
     const controller = new AbortController()
-    void fetchAttached(ref, controller.signal).then((source) => {
-      if (!controller.signal.aborted) setAttached(source)
+    void fetchAttachment(ref, controller.signal).then((attachment) => {
+      if (!controller.signal.aborted) setAttached(attachment)
     })
     return () => controller.abort()
   }, [ref])
@@ -1273,13 +1273,29 @@ export default function Reader({
   const arxivId = paper?.arxiv_id ?? thread.data.graph_ref?.seed.arxiv_id
   // Your own PDF of the paper (v9.27.0): offered where the Reader has
   // nothing to show, and from the controls to replace the PDF it shows.
-  const attach = useAttachPdf(ref ? { ref, title: fallbackTitle } : null, (source) => {
-    setAttached(source)
-    setPdfInfo(null)
-    setPdfFailure(null)
-    void dispatch(loadLibrary())
-    if (view !== 'pdf') chooseView('pdf')
-  })
+  // Since v9.30.0 it isn't put in the library unless the reader adds it.
+  const libraryAvailable = useAppSelector(selectLibrary).available
+  const attach = useAttachPdf(
+    ref ? { ref, title: fallbackTitle } : null,
+    attached,
+    libraryAvailable,
+    {
+      onAttached: (attachment) => {
+        const replaced = attachment.id !== attached?.id
+        setAttached(attachment)
+        if (attachment.in_library) void dispatch(loadLibrary())
+        if (!replaced) return // the same PDF, now in the library too
+        setPdfInfo(null)
+        setPdfFailure(null)
+        if (view !== 'pdf') chooseView('pdf')
+      },
+      onRemoved: () => {
+        setAttached(null)
+        setPdfInfo(null)
+        setPdfFailure(null)
+      },
+    },
+  )
   const attachLine = attach.status && (
     <p className="reader-lit-note reader-attach-note" role="status">
       {attach.status}
@@ -1711,11 +1727,11 @@ export default function Reader({
                 <button
                   type="button"
                   className="reader-attach"
-                  onClick={attach.pick}
+                  onClick={attached ? attach.manage : attach.pick}
                   disabled={attach.busy}
                   title={
                     attached
-                      ? `Reading your PDF, “${attached.origin ?? attached.title}”. Upload another to replace it`
+                      ? `Reading your PDF, “${attached.filename}”. Replace it, add it to your library, or remove it`
                       : 'Upload your own copy of this paper’s PDF to read instead'
                   }
                   aria-label="Upload PDF"
@@ -1734,7 +1750,10 @@ export default function Reader({
                       ask about it the same way: Nova sees a picture of it.
                     </p>
                     <p>− and + zoom; the percentage fits the page to the width.</p>
-                    <p>📎 reads your own copy of the PDF instead, kept in your library.</p>
+                    <p>
+                      📎 reads your own copy of the PDF instead. Click it again to add that copy to
+                      your library, replace it or remove it.
+                    </p>
                   </>
                 ) : (
                   <p>

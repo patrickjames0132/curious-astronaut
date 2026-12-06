@@ -36,7 +36,8 @@ reader/
                     and the lecture (guideReader, askOrGuideReader, beatLight)
   useReaderView.ts — what the Reader lends the one assistant: its words, its
                     asking, and the passages its answers light (v9.0.0)
-  useAttachPdf.tsx — your own PDF attached to the paper (v9.27.0): choose, check, upload
+  useAttachPdf.tsx — your own PDF attached to the paper (v9.27.0): choose, check, upload;
+                    replace, add to the library, remove (v9.30.0)
   attachCheck.ts  — is this PDF the paper? Its first pages searched for the title
   PdfView.tsx     — the PDF view: pages sized up front, drawn near the view,
                     notes in the margin beside them
@@ -65,14 +66,21 @@ read" state, and **📎** in the PDF view's controls replaces the PDF shown
 (a better scan, the publisher's version). The OnePager's "Read any PDF or
 web page" item is the plan this is stage 1 of.
 
-- **It's a library source, attached.** The upload goes through the
-  library's own ingest (`uploadSource` with a `paper`), so Nova can search it
-  and cite it as `[Sn, p.N]`, and it's listed in the Library modal with
-  "for “*title*”". Removing it there detaches it. The server resolves the
-  paper's PDF to the attachment first (`services/pdf`'s `paper_pdf_url`), so
-  every PDF route (the file, its contents, passages, labels, Nova's reading)
-  follows without a change of its own.
-- **The view waits for the answer.** `fetchAttached` is asked on opening,
+- **It's the paper's PDF, not a library source** (v9.30.0). The upload is
+  kept as the paper's attachment (`attachPdf`, `/api/attachments`). v9.27.0
+  put it through the library's ingest, embedding it; the PDFs the Reader
+  downloads aren't embedded, so neither is this, unless the reader asks
+  (Patrick). The server resolves the paper's PDF to the attachment first
+  (`services/pdf`'s `paper_pdf_url`), so every PDF route (the file, its
+  contents, passages, labels, Nova's reading) follows without a change of
+  its own.
+- **📎 on an attached paper opens its line**: "Reading your PDF, “*file*”"
+  with **Add to library** (so Nova can search and cite it in any chat;
+  offered when the library can embed), **Replace**, **Remove** (back to the
+  paper's own PDF; a library copy stays) and Close. Adding it doesn't
+  reopen the PDF: it's the same file. A v9.27.0 attachment shows as in the
+  library already.
+- **The view waits for the answer.** `fetchAttachment` is asked on opening,
   and the PDF view opens only once it answers (`attached` is `undefined`
   until then), so it never opens the paper's own PDF and then reopens yours.
   The attachment's id goes in the PDF's URL (`&attached=`) and the view's
@@ -86,7 +94,7 @@ web page" item is the plan this is stage 1 of.
   the arXiv PDFs in the cache, a real paper, runs 698 pages, and a six-page
   paper full of figures can outweigh a textbook. A title too short to judge,
   or a PDF with no text, isn't judged.
-- The progress, the question and any error show as the lit note's pill above
+- The progress, the question, the attachment's line and any error show as the lit note's pill above
   the controls (`reader-attach-note`), or in the column of the empty state.
 
 ## The lecture: Give Lecture On Paper (v8.50.0)

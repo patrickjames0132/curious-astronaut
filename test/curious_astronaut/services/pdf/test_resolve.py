@@ -161,10 +161,10 @@ def test_paper_pdf_url_is_arxivs_for_an_arxiv_id_else_the_providers(monkeypatch)
     assert asked == [("abc123", "openalex")]
 
 
-def test_an_attached_pdf_wins_and_is_read_from_the_library(monkeypatch, tmp_path):
-    """A PDF the user attached (v9.27.0) comes before arXiv's or the
-    provider's, addressed ``source:<id>``, and ``fetch_pdf`` serves the
-    library's copy without a download."""
+def test_a_library_attachment_wins_and_is_read_from_the_library(monkeypatch, tmp_path):
+    """A PDF attached under v9.27.0, a library source, still comes before
+    arXiv's or the provider's, addressed ``source:<id>``, and ``fetch_pdf``
+    serves the library's copy without a download."""
     from curious_astronaut.services.pdf import fetch
     from curious_astronaut.services.sources import store
 

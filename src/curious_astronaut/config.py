@@ -839,7 +839,7 @@ class PdfConfig(ConfigModel):
         "provider timeouts."
     )
     cache_files: PositiveInt = Field(
-        description="Maximum PDFs kept in the on-disk cache (data_dir/pdf_cache); "
+        description="Maximum PDFs kept in the on-disk cache (data_dir/pdf/downloads); "
         "the least-recently-used files beyond it are pruned after each download. "
         "At ~2 MB per typical paper, 200 files ≈ 400 MB."
     )

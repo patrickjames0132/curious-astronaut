@@ -12,6 +12,7 @@
  *   reviews  — what the field objected to in a paper (Criticisms card)
  *   agents   — streaming lecture, Q&A, and offline library chat (SSE)
  *   sources  — the user's local semantic library (bring-your-own sources)
+ *   attachments — a PDF attached to a paper for its Reader (v9.30.0)
  *   mentions — the composer's `@` paper lookup
  *   sessions — saved workspaces (graph + transcript)
  *   settings — the settings modal's config-file read/write
@@ -30,6 +31,7 @@ export * from './reader'
 export * from './reviews'
 export * from './agents'
 export * from './sources'
+export * from './attachments'
 export * from './sessions'
 export * from './settings'
 export * from './skylab'

@@ -2044,7 +2044,7 @@ than deleted so the plan doesn't get re-proposed.
       chunked, embedded) and links the new source to that paper's id. One
       upload gives the paper's Reader its PDF *and* gives Nova the text,
       citable as `[Sn, p.N]`, with no second upload.
-      *(Stage 1b, below, undoes the embedding: an attachment is just a PDF.)*
+      *(Stage 1b, v9.30.0, undid the embedding: an attachment is just a PDF.)*
 
       **Stage 1 ✓, shipped in v9.27.0**: attach a PDF to a paper. Upload
       PDF in the Reader's empty states and 📎 in the PDF view; the PDF is a
@@ -2055,21 +2055,12 @@ than deleted so the plan doesn't get re-proposed.
       same paper opened from OpenAlex), and attaching needs the `sources`
       extra. The full story is in [docs/history.md](docs/history.md).
 
-      **Stage 1b: an attached PDF isn't a library source** (Patrick,
-      2026-12-05). Stage 1 sent the upload through the library's ingest,
-      so attaching a PDF also chunked and embedded it and listed it in the
-      Library. But the PDFs downloaded from arXiv, S2 and OpenAlex aren't
-      embedded: the Reader and Nova read them through the PDF routes. An
-      attachment needs no more than that. Embed only when the user asks.
-      - Keep the upload in its own permanent store, keyed by the paper's
-        ref, not in `pdf_cache`: that cache is LRU-pruned, which is fine
-        for a download that can be fetched again but would lose an upload.
-      - **Add to library** becomes an explicit action on an attached PDF,
-        and the Reader gains a way to remove an attachment.
-      - A side benefit: attaching no longer needs the `sources` extra
-        (torch), only `pdf`.
-      - Attachments made under v9.27.0 are library sources already; leave
-        them as they are, and keep resolving them as a fallback.
+      **Stage 1b ✓, shipped in v9.30.0**: an attached PDF isn't a library
+      source. It's kept for good in `data/pdf/attached`, keyed by the
+      paper's ref, and embedded only when the user picks **Add to library**
+      from 📎's line (beside Replace and Remove). The three PDF folders now
+      sit under `data/pdf/` (`downloads`, `library`, `attached`). The full
+      story is in [docs/history.md](docs/history.md).
 
       **Stage 2: the library's viewer, and a space per source.** Settled
       with Patrick, 2026-12-04/05:

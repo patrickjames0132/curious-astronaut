@@ -9,6 +9,9 @@ SQLite persistence.
   ``sessions.db`` since saved workspaces have their own lifecycle and are
   never TTL-evicted.
 
+* ``pdfs``     — where PDF files live on disk, ``data_dir/pdf``: downloads,
+  the library's, and attached ones (v9.30.0).
+
 (The bring-your-own-sources subsystem also persists to SQLite, in its own
 ``sources.db`` — its vector index and ingestion pipeline make it a
 subsystem, not just a table.)

@@ -4,7 +4,7 @@ Description:
 Download an open-access PDF into the on-disk cache, once.
 
 PDFs are orders of magnitude bigger than the JSON this app otherwise moves,
-so they get their own cache: real files under ``data_dir/pdf_cache`` (not rows
+so they get their own cache: real files under ``data_dir/pdf/downloads`` (not rows
 in the SQLite cache), named by a hash of their URL, pruned LRU beyond
 ``config.pdf.cache_files``. Everything downstream — text extraction, float
 mining, on-demand figure rendering — works from the cached file, so a paper's
@@ -28,6 +28,8 @@ import urllib.request
 from pathlib import Path
 
 from ...config import config
+from ...storage import pdfs
+from . import attached
 from .errors import PdfError
 
 log = logging.getLogger(__name__)
@@ -38,15 +40,13 @@ _CHUNK_BYTES = 65536
 
 
 def cache_dir() -> Path:
-    """The directory holding cached OA PDFs (created on demand).
+    """The directory holding downloaded PDFs (created on demand).
 
     Returns:
-        ``config.storage.data_dir / "pdf_cache"`` — inside the gitignored data
-        directory, so cached PDFs are never committed.
+        ``data_dir/pdf/downloads`` (``storage/pdfs.py``, which says how it
+        differs from the library's and the attached PDFs' folders).
     """
-    directory = config.storage.data_dir / "pdf_cache"
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory
+    return pdfs.pdf_dir("downloads")
 
 
 def url_token(url: str) -> str:
@@ -82,10 +82,11 @@ def cached_path(url: str) -> Path | None:
 
 
 ATTACHED_SCHEME = "source:"
-"""How a PDF the user attached to a paper is addressed (v9.27.0):
-``source:<source id>``, its library source's stored file. ``paper_pdf_url``
-hands it out like any URL, so every cache keyed by a PDF's URL keys an
-attachment by its source id, and a new attachment is a new key."""
+"""How a library source's stored PDF is addressed: ``source:<source id>``.
+v9.27.0's attachments were library sources, and still read this way;
+v9.30.0's are ``attached:<id>`` (``attached.py``). ``paper_pdf_url`` hands
+either out like any URL, so every cache keyed by a PDF's URL keys them by
+their id, and a new attachment is a new key."""
 
 
 def _attached_path(url: str) -> Path:
@@ -116,8 +117,9 @@ def fetch_pdf(url: str) -> Path:
     Args:
         url: The PDF's absolute URL (an ``http(s)`` URL a provider reported
             as this paper's open-access PDF — never a client-supplied value),
-            or a ``source:`` address for a PDF the user attached, which is
-            already on disk.
+            or an address for a PDF already on disk: ``attached:`` for one
+            the user attached to a paper (v9.30.0), ``source:`` for a
+            library source's (v9.27.0's attachments were these).
 
     Returns:
         The path of the cached file.
@@ -128,6 +130,11 @@ def fetch_pdf(url: str) -> Path:
     """
     if url.startswith(ATTACHED_SCHEME):
         return _attached_path(url)
+    if url.startswith(attached.SCHEME):
+        stored = attached.pdf_path(url[len(attached.SCHEME) :])
+        if stored is None:
+            raise PdfError(f"No attached PDF for {url!r}")
+        return stored
     if not url.startswith(("https://", "http://")):
         raise PdfError(f"Not an http(s) URL: {url!r}")
     existing = cached_path(url)

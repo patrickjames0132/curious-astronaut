@@ -37,12 +37,11 @@ from __future__ import annotations
 
 from .errors import SourceError
 from .figures import get_source_figures, render_source_figure
-from .ingest import PaperLink, ProgressFn, add_source, ingest_pdf, ingest_url
+from .ingest import ProgressFn, add_source, ingest_pdf, ingest_url
 from .retrieval import search
 from .store import attached_source, available, delete_source, get_source, list_sources
 
 __all__ = [
-    "PaperLink",
     "ProgressFn",
     "SourceError",
     "add_source",
