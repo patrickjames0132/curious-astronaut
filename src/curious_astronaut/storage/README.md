@@ -40,6 +40,24 @@ list backed by it would work all afternoon and then quietly empty overnight.
   `seed_id`, `seed_title`, `n_nodes`) are lifted into real columns so the
   rail's list view can render without deserializing every blob.
 
+- **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
+  folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,
+  but kept here because this package is where the data directory's layout
+  is decided. The three kinds differ in where a file came from and how long
+  it's kept:
+
+  | Folder | Holds | Kept |
+  | --- | --- | --- |
+  | `pdf/downloads/` | PDFs downloaded from arXiv, Semantic Scholar and OpenAlex for the Reader and Nova (`services/pdf/fetch.py`) | a cache: pruned least-recently-used beyond `config.pdf.cache_files`, since any can be fetched again |
+  | `pdf/library/` | library sources' original files, beside their embedded text, for figures and the viewer (`services/sources/store.py`) | until the source is removed |
+  | `pdf/attached/` | the user's own copy of a paper, attached in its Reader and read instead of the paper's PDF; not embedded (`services/pdf/attached.py`) | until removed or replaced |
+
+  They were `pdf_cache/`, `source_pdfs/` and `attached_pdfs/` directly in
+  `data_dir` until v9.30.0 (Patrick: the names didn't say how they
+  differ). `pdf_dir` moves each old folder into place the first time it's
+  asked for, so nothing is re-downloaded or lost. An older release run on
+  the same data dir afterwards wouldn't find them.
+
 ## Design decisions worth knowing
 
 - **An exploration stores the conversation, not the graph** (Patrick,

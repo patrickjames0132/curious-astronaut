@@ -58,7 +58,9 @@ get_source_figures/render_source_figure/available/SourceError`), so callers use
 
 ## Stored PDFs & figures (v5.28.0)
 
-`ingest_pdf` keeps the original file at `data_dir/source_pdfs/<id>.pdf`
+`ingest_pdf` keeps the original file at `data_dir/pdf/library/<id>.pdf`
+(`source_pdfs/` until v9.30.0; `storage/pdfs.py` says how it differs from
+the other PDF folders)
 (best-effort copy after a successful ingest; `delete_source` removes it), so
 the caption-anchored extractor built for open-access papers
 (`services/pdf/floats.py`) can mine the user's own uploads too: `figures.py`
@@ -70,25 +72,25 @@ the researcher's, one core in
 from before v5.28.0 have no stored file and report "no figures", never an
 error.
 
-## A PDF attached to a paper (v9.27.0)
+## A PDF attached to a paper (v9.27.0, legacy since v9.30.0)
 
-A source can be **attached to a paper**, for that paper's Reader: the upload
-route's `paper_ref` / `paper_title` fields reach `ingest_pdf(..., paper=(ref,
-title))`, which stores them on the `sources` row (`paper_ref`,
-`paper_title`; added to an older library by `_add_columns`, since
-`CREATE TABLE IF NOT EXISTS` leaves an existing table alone). The record
-carries them as `paper: {ref, title}`, else `paper: None`.
+Under v9.27.0, a PDF uploaded in a paper's Reader came into the library
+**attached to the paper**: the `sources` row's `paper_ref` / `paper_title`
+(added to an older library by `_add_columns`, since `CREATE TABLE IF NOT
+EXISTS` leaves an existing table alone). The record carries them as
+`paper: {ref, title}`, else `paper: None`.
 
-- **One per paper.** Attaching another clears the link on the older one in
-  the same transaction, so `attached_source(ref)` is the newest and only
-  match. The older one stays in the library, unlinked: it's the user's
-  upload, and they remove it.
-- **An ordinary source otherwise**: chunked, embedded, searched, and
-  removed like any other. Removing it detaches it, and the Reader falls back
+Since v9.30.0 an attachment isn't a library source at all
+(`services/pdf/attached.py`): nothing is embedded unless the user adds it
+to the library, and an upload here is never linked to a paper. The columns
+stay for the sources attached before:
+
+- `services/pdf`'s `paper_pdf_url` still falls back to `attached_source(ref)`
+  (the newest match), handing the file out as `source:<id>`.
+- `detach_paper(ref)` unlinks one, keeping the source: when a new
+  attachment takes the paper, or the Reader's Remove is used on it.
+- Removing the source in the Library removes it, and the Reader falls back
   to the paper's own PDF.
-- `services/pdf`'s `paper_pdf_url` asks `attached_source` first and hands
-  the file out as `source:<id>`, so every PDF cache keyed by URL keys an
-  attachment by its source id.
 
 ## The two search modalities, and why we use both
 

@@ -34,6 +34,7 @@ api/
                  from the kernel, and a file's real path for an IDE
                                                     (routes/skylab_kernels.py)
   sources.ts   — the local semantic library                (routes/sources.py)
+  attachments.ts — a PDF attached to a paper (v9.30.0)     (routes/attachments.py)
   index.ts     — the barrel
 ```
 

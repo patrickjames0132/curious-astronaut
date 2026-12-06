@@ -2957,6 +2957,48 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **An attached PDF isn't a library source; the PDF folders sorted**
+      *(v9.30.0; Patrick, 2026-12-05)*: stage 1b of the OnePager's "Read
+      any PDF or web page, not only arXiv" plan, added when the plan was
+      redrawn mid-stage-2. Patrick: *"uploading a pdf to fill in a missing
+      paper shouldn't necessarily be automatically embedded into the
+      sources. We cache pdfs from s2/open alex - no?"* Right: the PDFs the
+      Reader downloads aren't embedded, Nova reads them through the PDF
+      routes, and an attachment needs no more than they do.
+
+      **Kept for good, outside the download cache.** `services/pdf/attached.py`
+      keeps the upload as `<id>.pdf` with a JSON note per paper, named by a
+      hash of its ref (a DOI's slashes can't be a filename). Not in the
+      download cache, which is pruned least-recently-used: fine for a file
+      that can be fetched again, not for an upload. `paper_pdf_url` hands it
+      out first as `attached:<id>`, which `fetch_pdf` serves from disk, so
+      every PDF route follows as before. A new upload gets a new id, so
+      every cache keyed by a PDF's URL keys it afresh. Attaching now needs
+      only the `pdf` extra, not torch.
+
+      **Add to library is a choice, from 📎.** On a paper with your PDF, 📎
+      opens a line, "Reading your PDF, “*file*”", with **Add to library**
+      (embedded with live progress; a plain source titled with the paper's
+      title, named after the upload, not linked to the paper), **Replace**,
+      **Remove** (back to the paper's own PDF; a library copy stays) and
+      Close. New routes: `/api/attachments` (GET, POST, DELETE) and
+      `/api/attachments/library` (SSE). Gone: `/api/sources/attached` and
+      the library upload's `paper_ref` fields.
+
+      **v9.27.0's attachments still read.** They are library sources linked
+      to the paper: `paper_pdf_url` falls back to them, they show as in the
+      library already, Remove only unlinks them (`detach_paper`), and a new
+      attachment unlinks the old one so removing it later doesn't bring the
+      old copy back.
+
+      **The PDF folders, named for what they hold** (Patrick asked what told
+      `attached_pdfs`, `pdf_cache` and `source_pdfs` apart). Now
+      `data/pdf/downloads` (from arXiv and the providers, pruned),
+      `data/pdf/library` (library sources' originals, kept until removed)
+      and `data/pdf/attached` (your copies of papers, kept until removed),
+      all from one helper, `storage/pdfs.py`, which moves each old folder
+      into place on first use. The storage README holds the table.
+
 - [x] **Attach your own PDF to a paper, for its Reader** *(v9.27.0;
       Patrick, 2026-12-04)* — stage 1 of the OnePager's "Read any PDF or web
       page, not only arXiv" plan. A paywalled paper had nothing to read: the
