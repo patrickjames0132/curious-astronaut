@@ -771,6 +771,10 @@ than deleted so the plan doesn't get re-proposed.
         possible.
       - Whatever lands, every 🗑 Delete in the app gets it in the same
         change, and the help surfaces that mention deleting follow.
+      - **The Library modal's Remove too** (Patrick, 2026-12-05). Since a
+        library source owns its own space of chats (the "Read any PDF"
+        ticket's stage 2), removing a source deletes those chats with it,
+        so its warning should say so.
       - **An overwrite prompt in the same design** (Patrick, at v9.18.0's
         review). Dragging a file or folder in Skylab onto a folder that already
         holds something by that name is refused today, with a line in the
@@ -2022,8 +2026,8 @@ than deleted so the plan doesn't get re-proposed.
         distribution, which is gigabytes) is out of v1. Tectonic, a single
         small TeX engine, is the likely route later.
 - [ ] **Read any PDF or web page, not only arXiv: attach a PDF to a paper,
-      and open library sources** *(planned 2026-12-04; ships as three
-      tickets, each its own minor version, in this order)*. Two of Patrick's
+      and open library sources** *(planned 2026-12-04, replanned 2026-12-05;
+      ships as tickets, each its own minor version, in this order)*. Two of Patrick's
       ideas that turned out to be one feature: (1) **a paywalled paper has
       nothing to read**: the Reader shows "Not on arXiv… nothing to read
       here yet" even when Patrick has the PDF on disk; (2) **a library
@@ -2040,6 +2044,7 @@ than deleted so the plan doesn't get re-proposed.
       chunked, embedded) and links the new source to that paper's id. One
       upload gives the paper's Reader its PDF *and* gives Nova the text,
       citable as `[Sn, p.N]`, with no second upload.
+      *(Stage 1b, below, undoes the embedding: an attachment is just a PDF.)*
 
       **Stage 1 ✓, shipped in v9.27.0**: attach a PDF to a paper. Upload
       PDF in the Reader's empty states and 📎 in the PDF view; the PDF is a
@@ -2050,17 +2055,48 @@ than deleted so the plan doesn't get re-proposed.
       same paper opened from OpenAlex), and attaching needs the `sources`
       extra. The full story is in [docs/history.md](docs/history.md).
 
-      **Stage 2: "Open" on each source in the Library modal.**
-      - A source attached to a paper opens **that paper's full Reader**.
-      - A standalone PDF opens a **lighter reader**: `PdfView` plus the
-        paper-agnostic tools (highlight and ask, boxes, lit passages), with
-        the asking scoped to that one source. Left out, because they key on
-        a paper: citation cards, Knowledge Graph and criticism notes, and
-        Give Lecture On Paper.
-      - Decide whether a `[Sn, p.N]` citation now opens this reader at the
+      **Stage 1b: an attached PDF isn't a library source** (Patrick,
+      2026-12-05). Stage 1 sent the upload through the library's ingest,
+      so attaching a PDF also chunked and embedded it and listed it in the
+      Library. But the PDFs downloaded from arXiv, S2 and OpenAlex aren't
+      embedded: the Reader and Nova read them through the PDF routes. An
+      attachment needs no more than that. Embed only when the user asks.
+      - Keep the upload in its own permanent store, keyed by the paper's
+        ref, not in `pdf_cache`: that cache is LRU-pruned, which is fine
+        for a download that can be fetched again but would lose an upload.
+      - **Add to library** becomes an explicit action on an attached PDF,
+        and the Reader gains a way to remove an attachment.
+      - A side benefit: attaching no longer needs the `sources` extra
+        (torch), only `pdf`.
+      - Attachments made under v9.27.0 are library sources already; leave
+        them as they are, and keep resolving them as a fallback.
+
+      **Stage 2: the library's viewer, and a space per source.** Settled
+      with Patrick, 2026-12-04/05:
+      - **Open on any PDF source opens a full-window viewer**, in the
+        shell's body as Skylab stands, with Nova docked beside it. This
+        includes a source linked to a paper, which no longer jumps to the
+        paper's Reader in some exploration. Its tools: `PdfView`, zoom,
+        the contents, and a highlight's Explain, Simplify and Chat. Left
+        out, because they key on a paper: citation cards, Knowledge Graph
+        and criticism notes, and Give Lecture On Paper.
+      - **Each source has its own space**: an exploration the rail
+        doesn't show, marked with its source and made on its first
+        question. It can hold several chats, like any exploration. The
+        library is global, so a book's chats shouldn't land in whichever
+        exploration happens to be open. Removing the source deletes its
+        space (see the Delete confirmation ticket).
+      - Decide whether a `[Sn, p.N]` citation now opens the viewer at the
         page (and lights the cited chunk) instead of the new tab.
-      - Still open: where the lighter reader lives (a modal, a full-window
-        view, or a card), so pick the plainest shape that works.
+
+      **Stage 2b: mention a chat in another space, both ways.** `@thread[…]`
+      only reaches the open exploration's own chats today
+      (`teacher/history.ts`'s `otherChats`). A library space's chats
+      should reach other library spaces and explorations, and an
+      exploration's chats should reach library spaces. That takes a
+      mention that names the chat's space as well as the chat, a picker
+      listing chats from every space, and loading a mentioned chat's
+      history when its space isn't the open one.
 
       **Stage 3: URL sources (blog posts).** Only their extracted text is
       stored today (`kind = 'url'`, no file). Keep the page's HTML at
