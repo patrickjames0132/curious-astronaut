@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ...config import config
+from ...storage import pdfs
 from . import embeddings
 
 log = logging.getLogger(__name__)
@@ -40,14 +41,13 @@ def pdf_dir() -> Path:
 
     The ingested *text* lives in the database; the original file is kept
     beside it (since v5.28.0) so figures can be mined from it later —
-    ``data_dir/source_pdfs``, gitignored with the rest of ``data/``.
+    ``data_dir/pdf/library`` (``storage/pdfs.py``), gitignored with the
+    rest of ``data/``.
 
     Returns:
         The directory path.
     """
-    directory = config.storage.data_dir / "source_pdfs"
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory
+    return pdfs.pdf_dir("library")
 
 
 def pdf_path(source_id: str) -> Path:
@@ -312,6 +312,26 @@ def attached_source(paper_ref: str) -> dict | None:
     if row is None or not pdf_path(row["id"]).exists():
         return None
     return _source_row(row)
+
+
+def detach_paper(paper_ref: str) -> None:
+    """Unlink a paper's v9.27.0 attachment from it, keeping the source.
+
+    Called when a newer attachment (v9.30.0, kept outside the library)
+    takes the paper's Reader, so removing that one later doesn't bring the
+    old library copy back as the paper's PDF.
+
+    Args:
+        paper_ref: The paper's arXiv id, or its provider node id.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        conn.execute(
+            "UPDATE sources SET paper_ref = NULL, paper_title = NULL WHERE paper_ref = ?",
+            (paper_ref,),
+        )
 
 
 def delete_source(source_id: str) -> bool:

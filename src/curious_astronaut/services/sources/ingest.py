@@ -31,10 +31,6 @@ Called once with ``(0, total)`` when chunking finishes, then after every
 embedding batch — embedding is where the time goes, so it's what a progress
 bar should measure."""
 
-PaperLink = tuple[str, str]
-"""A paper a source is attached to (v9.27.0): ``(ref, title)``, where ``ref``
-is the paper's arXiv id or provider node id, as the Reader sends it."""
-
 # Chunks embedded per progress step. The encoder batches internally anyway;
 # this only sets how often the callback (and any progress UI) ticks.
 _EMBED_BATCH = 64
@@ -47,7 +43,6 @@ def add_source(
     page_texts: Sequence[tuple[int | None, str]],
     pages: int | None = None,
     on_progress: ProgressFn | None = None,
-    paper: PaperLink | None = None,
 ) -> dict:
     """Chunk, embed, and store a source's page texts.
 
@@ -60,9 +55,6 @@ def add_source(
         pages: Total page count (PDFs), or None.
         on_progress: Optional ``(done, total)`` callback, ticked per
             embedding batch (see ``ProgressFn``).
-        paper: The paper this source is attached to, for its Reader
-            (v9.27.0): ``(ref, title)``. A paper holds one attachment, so
-            any older one is detached (kept in the library, unlinked).
 
     Returns:
         The stored source record (see ``store.get_source``).
@@ -103,16 +95,10 @@ def add_source(
     with store.connect() as conn:
         if not store.HAS_VEC:
             raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
-        paper_ref, paper_title = paper or (None, None)
-        if paper_ref:
-            conn.execute(
-                "UPDATE sources SET paper_ref = NULL, paper_title = NULL WHERE paper_ref = ?",
-                (paper_ref,),
-            )
         conn.execute(
-            "INSERT INTO sources (id, title, kind, origin, pages, n_chunks, paper_ref, paper_title) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (source_id, title, kind, origin, pages, len(chunk_rows), paper_ref, paper_title),
+            "INSERT INTO sources (id, title, kind, origin, pages, n_chunks) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (source_id, title, kind, origin, pages, len(chunk_rows)),
         )
         for (page, text), vector in zip(chunk_rows, vectors):
             cursor = conn.execute(
@@ -133,7 +119,6 @@ def ingest_pdf(
     path: str | Path,
     title: str | None = None,
     on_progress: ProgressFn | None = None,
-    paper: PaperLink | None = None,
 ) -> dict:
     """Ingest a PDF file into the source library.
 
@@ -142,7 +127,6 @@ def ingest_pdf(
         title: Display title; defaults to the filename stem.
         on_progress: Optional callback fired per embedded batch (see
             ``add_source``) — drives the UI's live ingestion progress.
-        paper: The paper to attach it to, ``(ref, title)`` (see ``add_source``).
 
     Returns:
         The stored source record.
@@ -160,7 +144,6 @@ def ingest_pdf(
         pages,
         pages=total,
         on_progress=on_progress,
-        paper=paper,
     )
     # Keep the original file beside the indexed text (best-effort — the
     # ingest itself already succeeded): it's what figures are mined from

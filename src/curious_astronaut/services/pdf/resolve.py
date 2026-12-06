@@ -43,6 +43,7 @@ from ...integrations import arxiv, openalex
 from ...integrations import semantic_scholar as s2
 from ...storage import cache
 from ..graph import Provider
+from . import attached
 from .errors import PdfError
 from .fetch import ATTACHED_SCHEME, fetch_pdf
 
@@ -233,7 +234,7 @@ def resolve_oa_pdf(node_id: str, provider: Provider) -> str | None:
 
 
 def attached_pdf_url(ref: str) -> str | None:
-    """The PDF the user attached to a paper (v9.27.0), as a ``source:`` address.
+    """The PDF the user attached to a paper, as an address on disk.
 
     It comes first in ``paper_pdf_url``: the user chose it, often because
     the paper is paywalled, sometimes to replace a poor arXiv render.
@@ -242,9 +243,14 @@ def attached_pdf_url(ref: str) -> str | None:
         ref: The paper's arXiv id, or its provider node id.
 
     Returns:
-        ``source:<id>``, or None when nothing is attached or the library
-        can't be read (the paper's own PDF is still tried).
+        ``attached:<id>`` for an attachment (v9.30.0); else ``source:<id>``
+        for a library source attached under v9.27.0, which went through the
+        library; else None, also when the library can't be read (the
+        paper's own PDF is still tried).
     """
+    record = attached.get(ref)
+    if record:
+        return f"{attached.SCHEME}{record['id']}"
     # Imported here, not at the top: the sources package imports this one.
     from ..sources import store as sources_store
 

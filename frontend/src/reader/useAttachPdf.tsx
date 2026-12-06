@@ -3,13 +3,17 @@
  *
  * Description:
  * Attaching your own PDF to a paper (v9.27.0): for a paywalled paper the
- * Reader can't download, or to replace a poor copy. The PDF goes into the
- * library like any upload (chunked, embedded, searchable by Nova) and is
- * linked to the paper, and from then on the Reader's PDF view reads it.
+ * Reader can't download, or to replace a poor copy. From then on the
+ * Reader's PDF view reads it.
+ *
+ * Since v9.30.0 the PDF is kept as the paper's attachment, not put in the
+ * library: the PDFs the Reader downloads aren't embedded either (Patrick).
+ * Adding it to the library, so Nova can search and cite it, is a choice
+ * made afterwards, from the same line that replaces or removes it.
  *
  * The flow: choose a file → its first pages are read here for the paper's
  * title (`attachCheck.ts`) → a mismatch asks first ("Attach anyway") →
- * upload with live embedding progress → the Reader is handed the source.
+ * upload → the Reader is handed the attachment.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -17,27 +21,47 @@
 
 import { useRef, useState, type ReactNode } from 'react'
 
-import { uploadSource, type AttachedPaper, type IngestProgress, type Source } from '../api'
+import {
+  addAttachmentToLibrary,
+  attachPdf,
+  removeAttachment,
+  type AttachedPaper,
+  type Attachment,
+  type IngestProgress,
+} from '../api'
 import { checkPdf, type PdfCheck } from './attachCheck'
 
-/** Where an attachment is: nothing, reading the file, asking, uploading, or failed. */
+/** Where an attachment is: nothing, reading the file, asking, uploading,
+ *  the attachment's own line, adding it to the library, or failed. */
 type Stage =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'confirm'; file: File; check: PdfCheck }
-  | { kind: 'uploading'; progress: IngestProgress | null }
+  | { kind: 'uploading' }
+  | { kind: 'manage' }
+  | { kind: 'adding'; progress: IngestProgress | null }
   | { kind: 'error'; message: string }
 
-/** What the Reader places: the hidden file input, the way to open it, and the status line. */
+/** What the Reader places: the hidden file input, the ways to open it, and the status line. */
 export interface AttachPdf {
   /** Open the file chooser. */
   pick: () => void
+  /** Show the attachment's line: Replace, Add to library, Remove. */
+  manage: () => void
   /** The hidden file input; render it once, anywhere. */
   input: ReactNode
   /** What the attachment is doing, as a line with its buttons; null when idle. */
   status: ReactNode
-  /** Reading or uploading: the button waits. */
+  /** Reading, uploading or adding: the button waits. */
   busy: boolean
+}
+
+/** What the attach flow reports back to the Reader. */
+export interface AttachEvents {
+  /** A PDF was attached (or one changed: added to the library). */
+  onAttached: (attachment: Attachment) => void
+  /** The attachment was removed: the paper's own PDF reads again. */
+  onRemoved: () => void
 }
 
 /**
@@ -45,33 +69,40 @@ export interface AttachPdf {
  *
  * @param paper The paper to attach to (its ref and title), or null when the
  *        Reader has no paper ref.
- * @param onAttached Called with the stored source once it's attached.
+ * @param attachment The paper's attachment, if any.
+ * @param libraryAvailable The library can embed (the `sources` extra), so
+ *        Add to library is offered.
+ * @param events What to tell the Reader.
  * @returns The pieces the Reader places.
  */
 export function useAttachPdf(
   paper: AttachedPaper | null,
-  onAttached: (source: Source) => void,
+  attachment: Attachment | null | undefined,
+  libraryAvailable: boolean,
+  events: AttachEvents,
 ): AttachPdf {
   const inputRef = useRef<HTMLInputElement>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
 
+  // Another paper starts afresh.
+  const [shownRef, setShownRef] = useState(paper?.ref)
+  if (shownRef !== paper?.ref) {
+    setShownRef(paper?.ref)
+    setStage({ kind: 'idle' })
+  }
+
+  const failed = (error: unknown, fallback: string) =>
+    setStage({ kind: 'error', message: error instanceof Error ? error.message : fallback })
+
   const upload = async (file: File) => {
     if (!paper) return
-    setStage({ kind: 'uploading', progress: null })
+    setStage({ kind: 'uploading' })
     try {
-      const source = await uploadSource(
-        file,
-        undefined,
-        (progress) => setStage({ kind: 'uploading', progress }),
-        paper,
-      )
+      const attached = await attachPdf(file, paper)
       setStage({ kind: 'idle' })
-      onAttached(source)
+      events.onAttached(attached)
     } catch (error) {
-      setStage({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Couldn’t attach that PDF.',
-      })
+      failed(error, 'Couldn’t attach that PDF.')
     }
   }
 
@@ -81,6 +112,30 @@ export function useAttachPdf(
     const check = await checkPdf(file, paper.title)
     if (check && check.matches === false) setStage({ kind: 'confirm', file, check })
     else void upload(file)
+  }
+
+  const addToLibrary = async () => {
+    if (!paper) return
+    setStage({ kind: 'adding', progress: null })
+    try {
+      const added = await addAttachmentToLibrary(paper.ref, (progress) =>
+        setStage({ kind: 'adding', progress }),
+      )
+      setStage({ kind: 'manage' })
+      events.onAttached(added)
+    } catch (error) {
+      failed(error, 'Couldn’t add it to your library.')
+    }
+  }
+
+  const remove = async () => {
+    if (!paper) return
+    if (await removeAttachment(paper.ref)) {
+      setStage({ kind: 'idle' })
+      events.onRemoved()
+    } else {
+      setStage({ kind: 'error', message: 'Couldn’t remove your PDF.' })
+    }
   }
 
   const input = (
@@ -96,11 +151,14 @@ export function useAttachPdf(
       }}
     />
   )
+  const pick = () => inputRef.current?.click()
 
   let status: ReactNode = null
   if (stage.kind === 'checking') {
     status = <span>Reading the PDF…</span>
   } else if (stage.kind === 'uploading') {
+    status = <span>Attaching it…</span>
+  } else if (stage.kind === 'adding') {
     const { progress } = stage
     status = (
       <span>
@@ -108,6 +166,44 @@ export function useAttachPdf(
           ? `Adding it to your library… ${Math.round((100 * progress.done) / progress.total)}%`
           : 'Adding it to your library…'}
       </span>
+    )
+  } else if (stage.kind === 'manage' && attachment) {
+    status = (
+      <>
+        <span>
+          Reading your PDF, “{attachment.filename}”
+          {attachment.in_library ? ', also in your library' : ''}.
+        </span>
+        <span className="reader-attach-actions">
+          {!attachment.in_library && libraryAvailable && (
+            <button
+              type="button"
+              className="reader-attach-go"
+              onClick={() => void addToLibrary()}
+              title="Add it to your library, so Nova can search it and cite it in any chat"
+            >
+              Add to library
+            </button>
+          )}
+          <button type="button" onClick={pick} title="Upload another PDF to read instead">
+            Replace
+          </button>
+          <button
+            type="button"
+            onClick={() => void remove()}
+            title={
+              attachment.in_library
+                ? 'Go back to the paper’s own PDF. Your library keeps its copy'
+                : 'Go back to the paper’s own PDF'
+            }
+          >
+            Remove
+          </button>
+          <button type="button" onClick={() => setStage({ kind: 'idle' })}>
+            Close
+          </button>
+        </span>
+      </>
     )
   } else if (stage.kind === 'confirm') {
     const { file, check } = stage
@@ -141,9 +237,10 @@ export function useAttachPdf(
   }
 
   return {
-    pick: () => inputRef.current?.click(),
+    pick,
+    manage: () => setStage(stage.kind === 'manage' ? { kind: 'idle' } : { kind: 'manage' }),
     input,
     status,
-    busy: stage.kind === 'checking' || stage.kind === 'uploading',
+    busy: stage.kind === 'checking' || stage.kind === 'uploading' || stage.kind === 'adding',
   }
 }
