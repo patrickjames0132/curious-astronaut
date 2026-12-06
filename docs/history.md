@@ -6346,6 +6346,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Quick search's full-row highlight; glowing paper links**
+      *(v9.30.1, Patrick, 2026-12-05)* — two small touches. In the quick
+      search, a paper row's hover and selection shade stopped short of its
+      **Chat about** button, so the band looked clipped; the shade now
+      lives on the `.mention-paper` wrapper (lit through `:has()` on the
+      inner row's state), so it runs the full width, button included, while
+      the button itself still lights only under the pointer. And the shared
+      **Abstract ↗ / PDF ↗** chips (`ui/PaperLinks.tsx`, in the Citation
+      Graph's detail panel and a paper's card home) gain a glowing blue
+      outline on hover and keyboard focus, the tool cards' neon glow in
+      miniature.
+
 - [x] **Animate the rest of the UI — panels and the graph's find bar**
       *(v8.8.0–v8.11.0; closed 2026-12-05)* —
       the sibling of "Animate the arrival of the graph" (below) and of the
