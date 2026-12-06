@@ -137,7 +137,9 @@ question or losing the paper.
   sibling of the row in `.mention-paper`, not nested in it (a button can't
   hold a button), and stays quiet until the pointer is on it (v8.32.1: lit
   with its whole row, a hovered row read as an invitation to press the button
-  rather than the row).
+  rather than the row). The row's shade, though, is drawn on the wrapper, so
+  the hover and selection band runs under the button to the row's end rather
+  than stopping short of it (via `:has()` on the inner row's state).
 
   The history explains the shape. v8.29.0 made every pick a chip and gave
   opening its own **Open** button (Shift+Enter), because a chip that opened

@@ -76,10 +76,26 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  padding-right: 6px;
+  border-radius: 7px;
 }
 .mention-paper > .mention-row {
   flex: 1;
   min-width: 0;
+}
+/* The highlight belongs to the whole row, Chat about included, so it reads
+   as one band rather than a box that stops short of the button (Patrick,
+   2026-12-05). The wrapper takes the shade; the inner row stays clear so the
+   two don't stack. Hover still means the row itself, not the button. */
+.mention-paper > .mention-row:hover,
+.mention-paper > .mention-row.on {
+  background: transparent;
+}
+.mention-paper:has(> .mention-row:hover) {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.mention-paper:has(> .mention-row.on) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .mention-open {
   flex: none;
