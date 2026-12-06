@@ -12,6 +12,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { Provider } from './graph'
 import { readSSE } from './sse'
 
 /** One ingested source in the library. */
@@ -30,10 +31,13 @@ export interface Source {
   paper: AttachedPaper | null
 }
 
-/** A paper a library PDF is attached to: its ref (arXiv id or provider id) and title. */
+/** A paper a library PDF is attached to: its ref (arXiv id or provider id),
+ *  title, and (v9.28.0) whose id the ref is, so the library can open it. */
 export interface AttachedPaper {
   ref: string
   title: string
+  /** Null for one attached before v9.28.0. */
+  provider?: Provider | null
 }
 
 /** The `/api/sources` list response. */
@@ -118,6 +122,7 @@ export async function uploadSource(
   if (paper) {
     form.append('paper_ref', paper.ref)
     form.append('paper_title', paper.title)
+    if (paper.provider) form.append('paper_provider', paper.provider)
   }
   return ingestResult(await fetch('/api/sources', { method: 'POST', body: form }), onProgress)
 }

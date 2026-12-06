@@ -30,7 +30,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSettings, locateSkylabFolder } from './api'
+import { getSettings, locateSkylabFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
@@ -63,6 +63,9 @@ import Teacher, { type AssistantDock } from './teacher/Teacher'
 import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
+import SourceViewer from './library/SourceViewer'
+import { SOURCE_OPEN_EVENT } from './library/viewerRequest'
+import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
 import {
@@ -428,6 +431,30 @@ export default function App() {
     }
   }
 
+  // The library's viewer (v9.28.0): a source's PDF, in front of whatever is
+  // open, as Skylab stands. Opened by the Library modal's Open and a
+  // question's tag; the source is looked up fresh, so one deleted since
+  // opens nothing.
+  const [viewing, setViewing] = useState<Source | null>(null)
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      void dispatch(loadLibrary())
+        .unwrap()
+        .then(({ sources }) => {
+          const source = sources.find((each) => each.id === id && each.kind === 'pdf')
+          if (!source) return
+          setSkylab(null)
+          setViewing(source)
+        })
+        .catch(() => {})
+    }
+    window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
+  }, [dispatch])
+  // Skylab opening closes it.
+  if (skylab && viewing) setViewing(null)
+
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -463,6 +490,8 @@ export default function App() {
     const arrived = following !== null && following.exploration === openSessionId
     if (following) setFollowing(null)
     if (skylab && !arrived && !returning.current) setSkylab(null)
+    // Going to another thread, tool or exploration leaves the viewer too.
+    if (viewing) setViewing(null)
   }
 
   // A place link in a file of another exploration's folder opens that
@@ -696,7 +725,7 @@ export default function App() {
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
-            className={`shell-body${(paperThread || skylab) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
+            className={`shell-body${(paperThread || skylab || viewing) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
           >
             {/* Skylab (v9.21.0) stands in the body, in front of the paper's
                 surface, which stays mounted behind it, hidden; Nova docks
@@ -707,6 +736,20 @@ export default function App() {
                 {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
               </Skylab>
             )}
+            {viewing && (
+              <SourceViewer
+                source={viewing}
+                provider={provider}
+                onClose={() => setViewing(null)}
+                onAssistant={(passage) => {
+                  setAssistantOpen(true)
+                  if (passage)
+                    setQuote({ ...passage, threadId: `source:${viewing.id}`, seq: Date.now() })
+                }}
+              >
+                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+              </SourceViewer>
+            )}
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
               A graph tool still building has nothing to draw yet, so the
@@ -715,7 +758,7 @@ export default function App() {
               <div
                 key={`surface:${activeThread?.id}:${tool}`}
                 className={`tool-surface${scroll ? ` scroll-${scroll}` : ''}`}
-                hidden={!!skylab}
+                hidden={!!skylab || !!viewing}
                 // Played once: a surface that later swaps its own content (a
                 // graph arriving after its build) mustn't scroll in again.
                 onAnimationEnd={(event) => {
@@ -784,7 +827,7 @@ export default function App() {
                 <div className="figure-layer" ref={setFigureLayer} />
               </div>
             ) : (
-              <div className="landing-overlays" hidden={!!skylab}>
+              <div className="landing-overlays" hidden={!!skylab || !!viewing}>
                 {overlays}
               </div>
             )}
@@ -797,15 +840,20 @@ export default function App() {
                 astronaut. */}
             <Teacher
               key={`teacher:${epoch}`}
-              landing={!paperThread && !skylab}
-              collapsed={(paperThread || !!skylab) && !assistantOpen}
-              onClose={paperThread || skylab ? () => setAssistantOpen(false) : undefined}
+              landing={!paperThread && !skylab && !viewing}
+              collapsed={(paperThread || !!skylab || !!viewing) && !assistantOpen}
+              onClose={paperThread || skylab || viewing ? () => setAssistantOpen(false) : undefined}
               skylab={!!skylab}
+              source={viewing}
               dock={dock}
               onDockChange={setDock}
               floating={floating}
               onFloatChange={setFloating}
-              quote={quote?.threadId === activeThread?.id ? quote : null}
+              quote={
+                quote?.threadId === (viewing ? `source:${viewing.id}` : activeThread?.id)
+                  ? quote
+                  : null
+              }
               onQuoteClear={() => setQuote(null)}
               explorations={{
                 sessions,
@@ -820,7 +868,9 @@ export default function App() {
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}
-            {!paperThread && !skylab && <div className="figure-layer" ref={setFigureLayer} />}
+            {!paperThread && !skylab && !viewing && (
+              <div className="figure-layer" ref={setFigureLayer} />
+            )}
           </div>
         </FigureLayerContext.Provider>
       </div>

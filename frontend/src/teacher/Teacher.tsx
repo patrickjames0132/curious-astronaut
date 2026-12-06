@@ -60,6 +60,7 @@ import {
   type ChatMsg,
   type MentionPaper,
   type SearchOptions,
+  type Source,
   type TurnTag,
   routeMessage,
   routePlace,
@@ -91,6 +92,7 @@ import { threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
+import { useSourceView } from '../library/useSourceView'
 import { PaperRefContext } from './transcript/paperRefContext'
 import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
@@ -171,9 +173,11 @@ function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean
   const papers = (tag: TurnTag) =>
     tag.tool === 'skylab'
       ? (tag.path ?? '')
-      : tagPapers(tag)
-          .map((paper) => paper.threadId)
-          .join()
+      : tag.tool === 'library'
+        ? (tag.sourceId ?? '')
+        : tagPapers(tag)
+            .map((paper) => paper.threadId)
+            .join()
   return left.tool === right.tool && papers(left) === papers(right)
 }
 
@@ -242,8 +246,12 @@ export default function Teacher({
   quote = null,
   onQuoteClear,
   skylab = false,
+  source = null,
   explorations,
 }: {
+  /** The library source open in the library's viewer (v9.28.0): its view
+   *  wins over the paper's behind it, as Skylab's does. */
+  source?: Source | null
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */
   collapsed?: boolean
   /**
@@ -291,12 +299,13 @@ export default function Teacher({
   // panel's own (`useConversation`), so their view is null here.
   // Skylab (v9.21.0) is in front of whatever paper is open: its view wins,
   // and the paper's views stand down meanwhile.
-  const tool = landing || skylab ? null : threadTool(subject)
+  const tool = landing || skylab || source ? null : threadTool(subject)
   const course = useCourseView(tool === 'knowledge' ? subject : undefined)
   const reader = useReaderView(tool === 'reader' ? subject : undefined)
   const shellProvider = useAppSelector((state) => state.workspace.provider)
   const skylabView = useSkylabView(skylab, shellProvider)
-  const view = skylabView ?? course ?? reader
+  const sourceView = useSourceView(skylab ? null : source, shellProvider)
+  const view = skylabView ?? sourceView ?? course ?? reader
   const passages = view?.passages
   // The default scope's size — the selection, else what passes the filters
   // (`scope/resolve.ts`'s last two rungs; the message's rung is per turn).
@@ -995,7 +1004,7 @@ export default function Teacher({
     (message.typed || !!message.placedFrom) &&
     !searching &&
     !placing &&
-    !(message.tag?.tool === 'skylab' && !owns(index + 1))
+    !((message.tag?.tool === 'skylab' || message.tag?.tool === 'library') && !owns(index + 1))
       ? (body: string) => editQuestion(index, body)
       : undefined
 

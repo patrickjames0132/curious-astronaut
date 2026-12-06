@@ -222,3 +222,18 @@ def test_a_paper_with_no_doi_and_no_link_tries_nothing(sources):
     sources["node"] = {"oa_pdf": None, "doi": None}
     assert resolve.resolve_oa_pdf("abc", "s2") is None
     assert [kind for kind, _ in sources["calls"]] == ["provider"]
+
+
+def test_a_library_source_is_its_own_pdf(monkeypatch, tmp_path):
+    """The library's viewer (v9.28.0) reads a book through the Reader's
+    routes as ``source:<id>``: resolved to itself while its file is there,
+    never looked up as a paper."""
+    from curious_astronaut.services.sources import store
+
+    (tmp_path / "book1.pdf").write_bytes(b"%PDF-1.4 a book")
+    monkeypatch.setattr(store, "pdf_path", lambda source_id: tmp_path / f"{source_id}.pdf")
+    monkeypatch.setattr(store, "attached_source", lambda ref: pytest.fail("not a paper"))
+    monkeypatch.setattr(resolve, "resolve_oa_pdf", lambda *args: pytest.fail("not a paper"))
+    assert resolve.paper_pdf_url("source:book1", "s2") == "source:book1"
+    assert resolve.paper_pdf_url("source:gone", "s2") is None
+    assert resolve.paper_pdf_url("source:../x", "s2") is None

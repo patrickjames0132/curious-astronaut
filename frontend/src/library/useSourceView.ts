@@ -1,0 +1,106 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * What the library's viewer lends Nova (v9.28.0): the source on screen, read
+ * as the Reader reads a paper's PDF. The server takes `source:<id>` wherever
+ * the Reader sends a paper's ref (`services/pdf`'s `paper_pdf_url`), so a
+ * question gets the page in view, the book's text as far as it fits, a
+ * highlighted passage pictured, and the library's search, through the same
+ * `reader` view. Like Skylab's, it names a source, not a paper: its
+ * questions are tagged with it (`store/chats`' `libraryTag`), a click on the
+ * tag opens the viewer there, and the router never places them elsewhere.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useMemo } from 'react'
+import { streamAskReader, type Provider, type Source } from '../api'
+import type { AssistantView } from '../assistant/views'
+import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
+import type { AppDispatch } from '../store'
+import { libraryTag } from '../store/chats'
+
+/** The source the viewer shows, and the page in view: read when a question
+ *  is asked, so scrolling doesn't re-render the panel. */
+let onScreen: { source: Source; page: number } | null = null
+
+/**
+ * Say which source the viewer shows, and the page in view.
+ *
+ * @param source The source, or null when the viewer closes.
+ * @param page The page at the top of the view.
+ */
+export function setSourceOnScreen(source: Source | null, page = 1): void {
+  onScreen = source ? { source, page } : null
+}
+
+/**
+ * The ref the Reader's routes and Nova read a library source by.
+ *
+ * @param sourceId The source's id.
+ * @returns `source:<id>`.
+ */
+export function sourceRef(sourceId: string): string {
+  return `source:${sourceId}`
+}
+
+/**
+ * Ask Nova about the source on screen, tagged with it.
+ *
+ * @param request The question.
+ * @returns The thunk; it settles when the answer has ended.
+ */
+export function askSource(request: AssistantQuestion) {
+  return async (dispatch: AppDispatch): Promise<void> => {
+    const screen = onScreen
+    if (!screen) return
+    const { source, page } = screen
+    await dispatch(
+      streamAnswer(libraryTag(source), request, (body, handlers) =>
+        streamAskReader(
+          { ...body, paper: sourceRef(source.id), section: `page:${page}`, title: source.title },
+          handlers,
+        ),
+      ),
+    )
+  }
+}
+
+/**
+ * The viewer's view, while it shows a source.
+ *
+ * @param source The source on screen, or null when the viewer is closed.
+ * @param provider The shell's provider, for the searches an answer makes.
+ * @returns The view, or null.
+ */
+export function useSourceView(source: Source | null, provider: Provider): AssistantView | null {
+  return useMemo<AssistantView | null>(
+    () =>
+      source
+        ? {
+            tool: 'library',
+            tag: libraryTag(source),
+            provider,
+            available: true,
+            placeable: false,
+            ask: askSource,
+            copy: {
+              hint:
+                'Ask Nova about this source: what a passage means, where an idea comes from. ' +
+                'Highlight text and choose Explain or Simplify to ask about it here, or Chat ' +
+                'to attach it and ask anything.',
+              context: `Asking about ${source.title}, from the page you’re reading`,
+              tip:
+                'Nova reads the page you’re on and as much of the rest as fits, and searches ' +
+                'your library and the web when a question reaches past it. It talks in the ' +
+                'chat you were last in (switch it under the title).',
+              placeholder: `Ask Nova about ${source.title}…`,
+              className: 'library-assistant',
+            },
+          }
+        : null,
+    [provider, source],
+  )
+}

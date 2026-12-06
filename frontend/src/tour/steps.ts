@@ -335,7 +335,8 @@ export const HOME_TOUR: TourStep[] = [
       'Bring your own material: textbooks, PDFs, web pages. Drop in many PDFs at once, ' +
       'or paste a URL. Everything is processed on this machine, so your books never ' +
       'leave it. Nova can search it, cite passages by page, and pull figures out of your ' +
-      'PDFs into its answers, right alongside the papers on the graph.',
+      'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
+      'read it here, with Nova beside it.',
   },
   {
     target: '[data-tour="settings-btn"]',

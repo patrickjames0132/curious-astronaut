@@ -21,7 +21,7 @@ down.
 | `GET /api/paper/<ref>/figures` | the paper's figures — ar5iv, else floats mined from its OA PDF |
 | `GET /api/paper/<ref>/document` | the paper as a structured document for the Reader card (v8.37.0; arXiv's HTML first, ar5iv as the fallback since v8.39.0) |
 | `GET /api/paper/<ref>/cited` | the Reader document's bibliography matched to the papers it names, for its citation cards (v8.43.0; `services/reader/citations.py`): `{papers: {<entry id>: node}}` by the `provider` query arg's reference list; a nicety, `{papers: {}}` on any failure |
-| `GET /api/paper/<ref>/pdf` | the paper's PDF from the local cache, for the Reader's PDF view (v8.40.0): arXiv's for an arXiv id, else the provider's open-access PDF; 404 with none, 502 when the download fails |
+| `GET /api/paper/<ref>/pdf` | the paper's PDF from the local cache, for the Reader's PDF view (v8.40.0): the PDF the user attached first (v9.27.0), else arXiv's for an arXiv id, else the provider's open-access PDF; 404 with none, 502 when the download fails. Since v9.28.0 the ref may be a library source, `source:<id>`, which this and the other `pdf-*` routes serve for the library's viewer |
 | `GET /api/paper/<ref>/pdf-contents` | the PDF's table of contents (v8.40.0): its outline, else headings found in its text, each entry `{title, level, page, top?}`; a nicety, `{source: "none", entries: []}` on any failure. A distinct suffix, not `…/pdf/contents`, so the `<path:>` rule for `…/pdf` can't swallow it |
 | `POST /api/paper/<ref>/pdf-passage` | what a highlight in the PDF view covers (v8.45.0): `{span: {start, end}}` in (where the drag began and ended, in points; or `{places}`, rectangles to read inside: a box drawn over the PDF, v8.46.0), `{text, places, labels}` out, the PDF's own words from one end to the other in reading order, across columns and pages, their lines' rectangles, and the labels they cover ("Figure 1", "(6)", v8.48.0) (`services/pdf/passages.py`); a nicety, empty on any failure |
 | `POST /api/paper/<ref>/pdf-find` | where an answer's quotes are in the PDF (v8.45.0): `{quotes, labels?}` in, `{found: [[place]], labelled: [[place]]}` out, one list per quote and per label (v8.48.0: a float's region, an equation's line); a nicety, nothing found on any failure |
@@ -374,7 +374,7 @@ failure is a canned 500 with details in the log.
 | Endpoint | Job |
 | --- | --- |
 | `GET /api/sources` | list the library + the `available` flag |
-| `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress; an upload's `paper_ref` / `paper_title` form fields attach it to that paper for its Reader (v9.27.0), replacing any earlier attachment |
+| `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress; an upload's `paper_ref` / `paper_title` (and, since v9.28.0, `paper_provider`) form fields attach it to that paper for its Reader (v9.27.0), replacing any earlier attachment |
 | `GET /api/sources/attached?paper=<ref>` | the PDF attached to a paper, `{source}` or `{source: null}` (v9.27.0); the ref normalized as the Reader's PDF routes normalize theirs |
 | `DELETE /api/sources/<id>` | remove a source — `{deleted: bool}`, idempotent |
 | `GET /api/sources/<id>/figure/<n>` | one figure mined from the source's stored PDF, as PNG |

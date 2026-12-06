@@ -61,7 +61,7 @@ export interface AnswerPassages {
 /** What a view lends the assistant. */
 export interface AssistantView {
   /** The tool it is: a paper's, or (v9.21.0) Skylab's. */
-  tool: Extract<TurnTool, 'knowledge' | 'reader'> | 'skylab'
+  tool: Extract<TurnTool, 'knowledge' | 'reader'> | 'skylab' | 'library'
   /** The tag its questions wear: the paper and tool, or the Skylab file. */
   tag: TurnTag
   /** The provider its searches use: the thread's, or the shell's in Skylab. */

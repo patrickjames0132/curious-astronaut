@@ -109,8 +109,9 @@ def api_sources_add() -> ResponseReturnValue:
         Either a multipart PDF upload (field ``file``, optional ``title``
         form field) or a JSON body ``{"url": ..., "title"?: ...}``. An
         upload can be attached to a paper for its Reader (v9.27.0) with the
-        form fields ``paper_ref`` (its arXiv id or provider node id) and
-        ``paper_title``; it replaces any PDF attached to that paper before.
+        form fields ``paper_ref`` (its arXiv id or provider node id),
+        ``paper_title`` and ``paper_provider`` (v9.28.0); it replaces any PDF
+        attached to that paper before.
 
     Returns:
         An SSE stream: ``progress`` frames (``{done, total}`` chunks
@@ -125,7 +126,11 @@ def api_sources_add() -> ResponseReturnValue:
     if upload and upload.filename:
         title = (request.form.get("title") or "").strip() or Path(upload.filename).stem
         suffix = Path(upload.filename).suffix or ".pdf"
-        paper = _paper_link(request.form.get("paper_ref"), request.form.get("paper_title"))
+        paper = _paper_link(
+            request.form.get("paper_ref"),
+            request.form.get("paper_title"),
+            request.form.get("paper_provider"),
+        )
         # NB: on Windows an open NamedTemporaryFile holds an exclusive lock,
         # so we must close our handle before save()/ingest can reopen it.
         fd, tmp_path = tempfile.mkstemp(suffix=suffix)
@@ -159,7 +164,9 @@ def api_sources_add() -> ResponseReturnValue:
     )
 
 
-def _paper_link(raw_ref: str | None, raw_title: str | None) -> sources_service.PaperLink | None:
+def _paper_link(
+    raw_ref: str | None, raw_title: str | None, raw_provider: str | None = None
+) -> sources_service.PaperLink | None:
     """The paper an upload is attached to, from its form fields.
 
     Args:
@@ -167,14 +174,17 @@ def _paper_link(raw_ref: str | None, raw_title: str | None) -> sources_service.P
             Reader's PDF routes normalize it, so the lookup matches) or a
             provider node id.
         raw_title: The ``paper_title`` field.
+        raw_provider: The ``paper_provider`` field: ``s2`` or ``openalex``,
+            anything else dropped.
 
     Returns:
-        ``(ref, title)``, or None when no paper was named.
+        ``(ref, title, provider)``, or None when no paper was named.
     """
     ref = arxiv.extract_id(raw_ref or "") or (raw_ref or "").strip()
     if not ref:
         return None
-    return ref[:200], (raw_title or "").strip()[:500] or ref
+    provider = raw_provider if raw_provider in ("s2", "openalex") else None
+    return ref[:200], (raw_title or "").strip()[:500] or ref, provider
 
 
 @bp.get("/api/sources/attached")

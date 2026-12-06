@@ -38,6 +38,7 @@ reader/
                     asking, and the passages its answers light (v9.0.0)
   useAttachPdf.tsx — your own PDF attached to the paper (v9.27.0): choose, check, upload
   attachCheck.ts  — is this PDF the paper? Its first pages searched for the title
+  zoom.ts         — the PDF view's zoom steps, shared with the library's viewer
   PdfView.tsx     — the PDF view: pages sized up front, drawn near the view,
                     notes in the margin beside them
   pdf.ts          — pdf.js, loaded on first use, and a PDF's outline as pages

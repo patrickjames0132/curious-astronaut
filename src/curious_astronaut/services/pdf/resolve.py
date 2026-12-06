@@ -232,6 +232,22 @@ def resolve_oa_pdf(node_id: str, provider: Provider) -> str | None:
     return None
 
 
+def _stored(url: str) -> bool:
+    """Whether a ``source:`` address names a library PDF on disk.
+
+    Args:
+        url: ``source:<id>``.
+
+    Returns:
+        True when the source's file is there.
+    """
+    try:
+        fetch_pdf(url)
+    except PdfError:
+        return False
+    return True
+
+
 def attached_pdf_url(ref: str) -> str | None:
     """The PDF the user attached to a paper (v9.27.0), as a ``source:`` address.
 
@@ -265,10 +281,14 @@ def paper_pdf_url(ref: str, provider: Provider) -> str | None:
         provider: Who to ask first for a non-arXiv paper's open-access PDF.
 
     Returns:
-        The PDF the user attached to the paper (v9.27.0), as a ``source:``
-        address; else arXiv's PDF for an arXiv id (always open); else the
-        first open-access copy that downloads; else None.
+        A library source itself when ``ref`` is one (``source:<id>``,
+        v9.28.0: the library's viewer reads a book through the Reader's
+        routes); else the PDF the user attached to the paper (v9.27.0), as a
+        ``source:`` address; else arXiv's PDF for an arXiv id (always open);
+        else the first open-access copy that downloads; else None.
     """
+    if ref.startswith(ATTACHED_SCHEME):
+        return ref if _stored(ref) else None
     attached = attached_pdf_url(ref)
     if attached:
         return attached

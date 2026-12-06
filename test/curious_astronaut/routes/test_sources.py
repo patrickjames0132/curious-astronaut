@@ -174,17 +174,23 @@ def test_an_upload_attaches_to_a_paper_by_its_normalized_ref(client, monkeypatch
             "file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf"),
             "paper_ref": "https://arxiv.org/abs/1706.03762v5",
             "paper_title": "Attention Is All You Need",
+            "paper_provider": "openalex",
         },
         content_type="multipart/form-data",
     )
-    assert seen["paper"] == ("1706.03762", "Attention Is All You Need")
+    assert seen["paper"] == ("1706.03762", "Attention Is All You Need", "openalex")
 
     client.post(
         "/api/sources",
-        data={"file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf"), "paper_ref": " W123 "},
+        data={
+            "file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf"),
+            "paper_ref": " W123 ",
+            "paper_provider": "elsewhere",
+        },
         content_type="multipart/form-data",
     )
-    assert seen["paper"] == ("W123", "W123")  # no title: the ref stands in
+    # No title: the ref stands in; an unknown provider is dropped.
+    assert seen["paper"] == ("W123", "W123", None)
 
 
 def test_attached_route_answers_the_papers_pdf_or_null(client, monkeypatch):

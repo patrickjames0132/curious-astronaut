@@ -33,7 +33,7 @@ export type TurnTool = 'graph' | 'knowledge' | 'reader'
 /** Where a question can be about: a paper's tool, several papers at once
  *  (`across`, v9.0.0 stage 4c: a bridge question, which no one view shows),
  *  or a note or notebook in Skylab (`skylab`, v9.21.0: a file, not a paper). */
-export type TagTool = TurnTool | 'across' | 'skylab'
+export type TagTool = TurnTool | 'across' | 'skylab' | 'library'
 
 /** One paper a tag names, as it was titled when the tag was stamped. */
 export interface TagPaper {
@@ -50,7 +50,8 @@ export interface TagPaper {
  * `threadId` and `title`.
  */
 export interface TurnTag {
-  /** The paper's thread; '' for a Skylab tag, which names a file instead. */
+  /** The paper's thread; '' for a Skylab tag, which names a file instead,
+   *  and for a library tag, which names a source. */
   threadId: string
   title: string
   tool: TagTool
@@ -62,6 +63,9 @@ export interface TurnTag {
   /** The notebook cell in focus when it was asked, by id: what its answer's
    *  "Replace cell" changes (`skylab` only, v9.21.0). */
   cellId?: string
+  /** The library source a question was asked beside, in the library's
+   *  viewer (`library` only, v9.28.0). */
+  sourceId?: string
 }
 
 export interface ChatMsg {

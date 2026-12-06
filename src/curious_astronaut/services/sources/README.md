@@ -75,9 +75,11 @@ error.
 A source can be **attached to a paper**, for that paper's Reader: the upload
 route's `paper_ref` / `paper_title` fields reach `ingest_pdf(..., paper=(ref,
 title))`, which stores them on the `sources` row (`paper_ref`,
-`paper_title`; added to an older library by `_add_columns`, since
-`CREATE TABLE IF NOT EXISTS` leaves an existing table alone). The record
-carries them as `paper: {ref, title}`, else `paper: None`.
+`paper_title`, and since v9.28.0 `paper_provider`, whose id the ref is, so
+the library can open the paper; added to an older library by
+`_add_columns`, since `CREATE TABLE IF NOT EXISTS` leaves an existing table
+alone). The record carries them as `paper: {ref, title, provider}`, else
+`paper: None`.
 
 - **One per paper.** Attaching another clears the link on the older one in
   the same transaction, so `attached_source(ref)` is the newest and only

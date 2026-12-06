@@ -16,6 +16,7 @@
  */
 
 import { requestSkylabOpen } from '../skylab/openRequest'
+import { requestSourceOpen } from '../library/viewerRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
@@ -622,6 +623,11 @@ export const openTag = createAsyncThunk<
   // Skylab there.
   if (tag.tool === 'skylab') {
     if (tag.path) requestSkylabOpen(tag.path)
+    return
+  }
+  // A library question (v9.28.0) names a source: the shell opens its viewer.
+  if (tag.tool === 'library') {
+    if (tag.sourceId) requestSourceOpen(tag.sourceId)
     return
   }
   const { explorations } = getState()

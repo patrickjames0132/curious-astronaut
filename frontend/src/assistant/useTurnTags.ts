@@ -109,7 +109,8 @@ export function useTurnTags(
       const asked = `Asked about ${placePhrase(record, tag)}.`
       // A Skylab question names a file, not a paper (v9.21.0): a click opens
       // Skylab at it.
-      if (tag.tool === 'skylab')
+      // A library question (v9.28.0) names a source: a click opens it again.
+      if (tag.tool === 'skylab' || tag.tool === 'library')
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
       // A paper deleted since keeps its label but goes nowhere.
       if (!record?.threads.some((thread) => thread.id === tag.threadId))

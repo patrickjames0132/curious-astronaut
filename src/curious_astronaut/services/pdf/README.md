@@ -207,7 +207,10 @@ correct captions, the two misses both text-only floats.
 The Reader shows a paper as its PDF when it has no HTML render, or when the
 reader chooses to. Two additions serve it, both on the same cache:
 
-- **`paper_pdf_url(ref, provider)`** (`resolve.py`): the PDF the user
+- **`paper_pdf_url(ref, provider)`** (`resolve.py`): a **library source**
+  itself when the ref is one (`source:<id>`, v9.28.0: the library's viewer
+  reads a book through the Reader's routes, so every one of them, and Nova's
+  reading, serve it unchanged; an unknown one is None); else the PDF the user
   **attached** to the paper, first (v9.27.0, `attached_pdf_url`: a library
   source, addressed `source:<id>`, which `fetch_pdf` serves from the
   library's copy without a download; an unreadable library falls through);

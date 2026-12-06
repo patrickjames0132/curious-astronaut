@@ -14,9 +14,11 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteSource, ingestUrl, uploadSource } from '../api'
+import { deleteSource, ingestUrl, uploadSource, type Source } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
+import { openPaper, openTool } from '../store/workspace'
+import { requestSourceOpen } from './viewerRequest'
 import { usePresence } from '../ui/usePresence'
 import './sources.css'
 
@@ -77,6 +79,30 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
   const refresh = useCallback(async () => {
     await dispatch(loadLibrary())
   }, [dispatch])
+
+  /**
+   * Open a source (v9.28.0): a PDF attached to a paper in that paper's
+   * Reader, any other PDF in the library's viewer, a web page in a new tab.
+   *
+   * @param source The source.
+   */
+  const openSource = async (source: Source) => {
+    if (source.kind === 'url') {
+      if (source.origin) window.open(source.origin, '_blank', 'noreferrer')
+      return
+    }
+    onClose()
+    if (!source.paper) {
+      requestSourceOpen(source.id)
+      return
+    }
+    // The provider whose id it is; one attached before v9.28.0 has none,
+    // and the shell's is asked (an arXiv id is every provider's).
+    await dispatch(
+      openPaper({ seed: source.paper.ref, provider: source.paper.provider ?? undefined }),
+    )
+    await dispatch(openTool('reader'))
+  }
 
   useEffect(() => {
     if (open) refresh()
@@ -201,7 +227,8 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
 
         <p className="sources-blurb">
           Upload a book/PDF or paste a link. It's chunked and embedded <b>locally</b> (nothing
-          leaves your machine), so the teacher can search it during Q&amp;A.
+          leaves your machine), so the teacher can search it during Q&amp;A. Open a PDF to read it
+          here, with Nova beside it.
         </p>
 
         {!available && (
@@ -325,14 +352,31 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => onRemove(source.id)}
-                  aria-label={`Remove ${source.title}`}
-                >
-                  Remove
-                </button>
+                <div className="source-actions">
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => void openSource(source).catch(() => {})}
+                    title={
+                      source.kind === 'url'
+                        ? 'Open the page in a new tab'
+                        : source.paper
+                          ? `Open “${source.paper.title}” in the Reader, reading this PDF`
+                          : 'Read it here, with Nova beside it'
+                    }
+                    aria-label={`Open ${source.title}`}
+                  >
+                    {source.kind === 'url' ? 'Open ↗' : 'Open'}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => onRemove(source.id)}
+                    aria-label={`Remove ${source.title}`}
+                  >
+                    Remove
+                  </button>
+                </div>
               </div>
             ))
           )}

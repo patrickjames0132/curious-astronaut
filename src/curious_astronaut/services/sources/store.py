@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS sources (
     n_chunks   INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     paper_ref   TEXT,                        -- the paper it's attached to, else NULL
-    paper_title TEXT                         -- that paper's title, for the list
+    paper_title TEXT,                        -- that paper's title, for the list
+    paper_provider TEXT                      -- whose id paper_ref is (s2, openalex)
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id        INTEGER PRIMARY KEY,
@@ -92,6 +93,7 @@ CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_id);
 _ADDED_COLUMNS = (
     ("paper_ref", "TEXT"),  # v9.27.0: a PDF attached to a paper for its Reader
     ("paper_title", "TEXT"),
+    ("paper_provider", "TEXT"),  # v9.28.0: to open the paper from the library
 )
 
 
@@ -241,14 +243,21 @@ def _source_row(row: sqlite3.Row) -> dict:
 
     Returns:
         A dict with keys ``id, title, kind, origin, pages, n_chunks, created_at``,
-        and ``paper: {ref, title}`` for a PDF attached to a paper, else None.
+        and ``paper: {ref, title, provider}`` for a PDF attached to a paper,
+        else None (``provider`` None for one attached before v9.28.0).
     """
     return {
         "id": row["id"], "title": row["title"], "kind": row["kind"],
         "origin": row["origin"], "pages": row["pages"],
         "n_chunks": row["n_chunks"], "created_at": row["created_at"],
         "paper": (
-            {"ref": row["paper_ref"], "title": row["paper_title"]} if row["paper_ref"] else None
+            {
+                "ref": row["paper_ref"],
+                "title": row["paper_title"],
+                "provider": row["paper_provider"],
+            }
+            if row["paper_ref"]
+            else None
         ),
     }
 

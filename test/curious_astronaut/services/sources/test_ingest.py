@@ -118,8 +118,10 @@ def test_ingest_pdf_keeps_the_file_and_delete_removes_it(tmp_path, stub_embeddin
 def test_a_pdf_attached_to_a_paper_is_found_by_its_ref(tmp_path, stub_embeddings):
     pdf = tmp_path / "paywalled.pdf"
     make_pdf(pdf, ["A paper behind a paywall, about optimizers."])
-    record = sources.ingest_pdf(pdf, title="Paywalled", paper=("W42", "The Paywalled Paper"))
-    assert record["paper"] == {"ref": "W42", "title": "The Paywalled Paper"}
+    record = sources.ingest_pdf(
+        pdf, title="Paywalled", paper=("W42", "The Paywalled Paper", "openalex")
+    )
+    assert record["paper"] == {"ref": "W42", "title": "The Paywalled Paper", "provider": "openalex"}
     assert sources.attached_source("W42")["id"] == record["id"]
     assert sources.attached_source("W43") is None
     # An ordinary library source, searchable like any other.
@@ -132,8 +134,8 @@ def test_attaching_again_replaces_the_old_pdf_but_keeps_it_in_the_library(
     first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
     make_pdf(first, ["The first copy."])
     make_pdf(second, ["The better copy."])
-    old = sources.ingest_pdf(first, paper=("1706.03762", "Attention"))
-    new = sources.ingest_pdf(second, paper=("1706.03762", "Attention"))
+    old = sources.ingest_pdf(first, paper=("1706.03762", "Attention", "s2"))
+    new = sources.ingest_pdf(second, paper=("1706.03762", "Attention", None))
     assert sources.attached_source("1706.03762")["id"] == new["id"]
     kept = {record["id"]: record for record in sources.list_sources()}
     assert kept[old["id"]]["paper"] is None  # detached, not deleted

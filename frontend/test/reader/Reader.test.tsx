@@ -916,7 +916,7 @@ it('attaches your PDF to a paper with nothing to read, asking first when it look
     pages: 412,
     n_chunks: 900,
     created_at: '2026-12-04',
-    paper: { ref: 'ATT', title: 'Attention Is All You Need' },
+    paper: { ref: 'ATT', title: 'Attention Is All You Need', provider: 's2' },
   })
   vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
   attachStub.check = { pages: 412, matches: false, opening: 'Deep Learning Ian Goodfellow' }
@@ -939,6 +939,7 @@ it('attaches your PDF to a paper with nothing to read, asking first when it look
   expect(upload).toHaveBeenCalledWith(file, undefined, expect.any(Function), {
     ref: 'ATT',
     title: 'Attention Is All You Need',
+    provider: 's2',
   })
   expect(pdfStub.urls.at(-1)).toBe('/api/paper/ATT/pdf?provider=s2&attached=src9')
 })

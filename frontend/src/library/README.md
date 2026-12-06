@@ -3,7 +3,52 @@
 The Library modal (user-facing label "Library" / "Your library" since
 2026-07-14; the component keeps its original `Sources` name): manage the
 local semantic library the teacher searches — upload PDFs (several at once),
-paste a URL, list, remove.
+paste a URL, list, open, remove. And since v9.28.0 the library's viewer, a
+source's PDF read in the app.
+
+```
+library/
+  Sources.tsx       — the modal: upload, paste a URL, the list, Open, Remove
+  SourceViewer.tsx  — the viewer: a library PDF, its contents, zoom, and a
+                      highlight's Explain / Simplify / Chat (v9.28.0)
+  useSourceView.ts  — what the viewer lends Nova: the source on screen, the
+                      page in view, its asking (`askSource`) and its tag
+  viewerRequest.ts  — asking the shell to open the viewer, from anywhere
+  sources.css, viewer.css
+```
+
+## The viewer (v9.28.0)
+
+Stage 2 of the OnePager's "Read any PDF or web page" plan. **Open** on a
+library row goes where the source is best read:
+
+- **A PDF attached to a paper** opens that paper's thread on its Reader
+  (`openPaper` with the provider saved at attach since v9.28.0; one attached
+  before has none and takes the shell's, which an arXiv id doesn't mind).
+- **Any other PDF** opens the viewer.
+- **A web page** opens in a new tab, until stage 3 gives it a reading view.
+
+**Not a thread** (Patrick, 2026-12-04): the library is global, not one
+exploration's, so the viewer stands in the shell's body in front of
+whatever is open, as Skylab does, with Nova docked beside it. Going to
+another thread, tool or exploration, or opening Skylab, closes it.
+
+**The Reader's PDF view without the paper.** The source is read through the
+Reader's own routes as `source:<id>` (`/api/paper/source:<id>/pdf`,
+`pdf-contents`, `pdf-passage`), which `services/pdf`'s `paper_pdf_url`
+resolves to the library's file, so the pages, the contents (the outline,
+else the headings found in the text) and a highlight's words in reading
+order are the Reader's. A highlight's **Explain** and **Simplify** ask
+Nova at once, **Chat** attaches the passage to its bar, all through
+`useSourceView`: the `reader` view, the page in view as its section, so
+Nova reads the page and as much of the source as fits, sees a highlighted
+passage pictured, and searches the library for the rest. Left out because
+they key on a paper: citation cards, Knowledge Graph and criticism notes,
+the lecture, ⌥-drag boxes and answers lighting their passages (both
+possible later, through the same routes).
+
+Verified by `test/library/` (the viewer with pdf.js stubbed, its asking
+and tag, the modal's Open).
 
 ## Design decisions worth knowing
 
