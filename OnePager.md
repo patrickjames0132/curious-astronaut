@@ -349,20 +349,6 @@ than deleted so the plan doesn't get re-proposed.
       don't search"* and nothing expresses that — with a library in scope the
       guard would override an explicit instruction.
       *(Filed 2026-08-06; scope-trimmed 2026-08-08.)*
-- [ ] **Reconcile when the researcher should search vs. expand** — the agent has
-      two "reach beyond the graph" tools with fuzzy boundaries: `expand_node`
-      (a lineage hop — references/citations/similar of a paper *on* the graph) and
-      `search_papers` (free-text, off-graph). **Now three**, since v6.7.0 made
-      `search_sources` (the user's own library) a first-class reach on every
-      turn rather than a pre-answer retrieval — so the decision rule has to
-      cover all three, and the library one is the only one with a hard rule
-      already attached (it must run before a substantive answer).
-      Their prompt guidance overlaps, so
-      the model sometimes searches when a hop would be tighter (or vice versa),
-      wasting budget and pulling noisier nodes. Sharpen the tool descriptions /
-      skill prompt on the decision rule (expand = "trace a known paper's
-      neighbors"; search = "reach recent/topical work no hop can"), and consider a
-      cheap heuristic nudge. *(From the `todos.md` inbox, 2026-07-14.)*
 - [ ] **"Render page region" fallback for uncaptioned inline diagrams** — the
       v5.28.0 figure miner is caption-anchored, so a diagram with no caption
       (Sutton & Barto's inline backup diagrams; pseudo-code "figures" in very
@@ -451,8 +437,7 @@ than deleted so the plan doesn't get re-proposed.
       too until v8.18.0's polish, and the route's docstring says so. Make them
       share one path (Patrick: "it should use the same tools"), and decide
       whether the assistant still needs a smaller cap for its step budget.
-      Pairs with "Reconcile when the researcher should search vs. expand"
-      above. *(From the `todos.md` inbox, 2026-10-20.)*
+      *(From the `todos.md` inbox, 2026-10-20.)*
 
 - [ ] **The researcher always searches the library first, even when the
       library can't help** — Patrick noticed the agent reaches for the web and
@@ -825,39 +810,6 @@ than deleted so the plan doesn't get re-proposed.
       `#12314A`/`#6FB6CE`, gold `#E8B44A`, ground `#0B1524`). *(Filed
       2026-09-23.)*
 
-- [ ] **Animate the rest of the UI — panels and the graph's find bar** —
-      the sibling of "Animate the arrival of the graph" (below) and of the
-      chat motion that shipped in v6.15.0. Patrick's examples: the
-      **teacher's side panels** opening and closing, and the **graph's local
-      search bar** (`graph/controls/FindBar.tsx`) appearing; the wider ask is
-      *"animate everything"* — anything that today cuts between two states.
-      Do it as **one motion language**, not per component: a shared duration
-      and easing as CSS tokens, used everywhere, so the app moves with one
-      voice. Every addition needs a `prefers-reduced-motion` path — several
-      stylesheets (`shell.css`, `teacher.css`, `detail.css`,
-      `settings.css`) already have one to extend. Start with an inventory of
-      the cuts; some transitions can't be done in CSS (mount/unmount, `flex`
-      shorthand changes) and need either a stay-mounted-and-hide approach
-      or FLIP, so the inventory decides the cost. *(From the `todos.md`
-      inbox, 2026-10-02.)*
-
-      **In progress — the order Patrick picked (2026-10-06) from the
-      inventory:** (1) shared motion tokens + popovers/menus ✓ and (2) the
-      find bar ✓, both **shipped in v8.8.0**, with exits as well as
-      entrances via `ui/usePresence` (see [docs/history.md](docs/history.md));
-      (3) the assistant and detail panels ✓, **shipped in v8.9.0** — they
-      slide by negative margin (`panel-in`/`panel-out`) so the canvas
-      glides with them; (4) modals and folding sections ✓, **shipped in
-      v8.10.0** — modals via `usePresence`, folds via `ui/Fold` (grid-row
-      height), and the graph controls now fold away into a sliders button.
-      (5) the thread/exploration switch ✓, **shipped in v8.11.0** — the
-      canvas fades in on every explorer remount (fade-in only: a crossfade
-      would mean two live explorers at once). Still to do: (6) the graph's arrival,
-      which is its own ticket below. Use the `:root` motion tokens in
-      `index.css` (`--ease-rise`/`--ease-fade`, `--motion-pop`/`-morph`/
-      `-exit`/`-panel`/`-modal`/`-fold`/`-switch`), `usePresence` for anything that
-      leaves, and `Fold` for anything that opens in place.
-
 - [ ] **Cache indicators in search results: split "cached graph" from "cached
       search", and stop the badge outliving its cache** — the suspicion was
       right on both counts. The badge exists — it reads **"⚡ opens
@@ -922,13 +874,11 @@ than deleted so the plan doesn't get re-proposed.
       is an explicit `errorCleared` action behind a dismiss control rather
       than new plumbing.
 
-      **Scope note:** the *"Graph build should survive S2 being down"* ticket
-      (Enhancements & tech debt) already asks for a dismissible error, but as
-      one half of a bigger behaviour — the other half being that the graph
-      already on screen must be restored rather than left greyed out. This
-      ticket is the affordance on its own, which every failing surface needs
-      and which that ticket can then assume. Do this one first; it makes the
-      other smaller. *(From the `todos.md` inbox, 2026-08-28.)*
+      **Scope note:** this used to be one half of *"Graph build should
+      survive S2 being down"*, which was closed 2026-12-05 (see
+      [docs/history.md](docs/history.md)): the graph's error overlay has had a
+      Dismiss ✕ since 2026-08-14, and a failed build leaves the graph on
+      screen. *(From the `todos.md` inbox, 2026-08-28.)*
 
 - [ ] **Order streaming search results best-match-first, as they arrive** —
       results already stream: `useDirectSearch.ts` pushes each paper onto
@@ -998,17 +948,6 @@ than deleted so the plan doesn't get re-proposed.
       colours — the fewer arbitrary hues, the shorter this page is.
       *(Patrick's ask, 2026-08-15.)*
 
-- [ ] **The references lecture keeps opening with "The story begins…"** — a
-      verbal tic in HOW WE GOT HERE, and the reader sees it every time. Worth
-      knowing before anyone starts: **it is not a string in the codebase** —
-      grep finds nothing, because the lecturer is *writing* it. So the fix is
-      in `lecturer/config.py`'s mode prompt, and the shape of it is a rule
-      about openings rather than a banned phrase (ban the sentence and the
-      model reaches for the next stock opening). The `teaching-voice` skill is
-      the other candidate home, if the tic turns out to span modes rather than
-      living in this one. Check the other three modes before deciding which.
-      *(From the `todos.md` inbox, 2026-08-15.)*
-
 - [ ] **Balance the chat bar's clear and stop glyphs** — the send icon
       shipped as a heavier upward chevron in v8.48.1. Review the bin
       (`.ask-clear svg`, 19px) and stop square (`.stop-glyph`, 9px) alongside
@@ -1060,29 +999,6 @@ than deleted so the plan doesn't get re-proposed.
       re-animation on a *re-seed* — a graph already on screen being replaced is
       a different, quieter event than the first one arriving, and the
       transcript survives it on purpose. *(Patrick's ask, 2026-08-14.)*
-
-- [ ] **A "quick answer" toggle for a run in progress** — the agentic sweep is
-      thorough by construction: since v7.0.0 an `answered` turn consults every
-      available source, and v7.1.0 has it follow the web's names back into the
-      literature. That's right by default and sometimes not what the reader
-      wants *right now* — they asked something small and are watching a
-      full sweep run. **The ask:** a control in the chat, live during
-      execution, that says "wrap up".
-
-      **The mechanism already exists**, which is what makes this cheap: every
-      tool answers `STEPS_EXHAUSTED` once the step budget is gone and the
-      model lands the answer itself inside the same run — no cancel, no lost
-      work. So "quick answer" is *zeroing `deps.steps_left` mid-run* rather
-      than any new stopping machinery. **Two things to settle.** The
-      coverage guard must not then bounce the answer for skipping a source
-      — as of v7.1.0 it already stops demanding what a spent budget can't
-      reach, so this composes, but it needs a test saying so *deliberately*
-      rather than by luck. And the plumbing: the SSE stream is
-      server→client only, so a mid-run signal needs a side channel (a second
-      endpoint keyed on the run, or a cancellable flag in the deps the route
-      can reach). Cheaper alternative worth pricing first: a "quick" flag sent
-      **with** the question, which needs no side channel at all and may cover
-      most of the want. *(From the `todos.md` inbox, 2026-08-15.)*
 
 - [ ] **A filter chip for teacher-discovered nodes** — discovered papers
       (dashed ring, drawn when the researcher's `expand_node` attaches them)
@@ -1188,15 +1104,6 @@ than deleted so the plan doesn't get re-proposed.
       spinner card with a progress bar over an empty canvas. Shape not yet
       decided. *(From the `todos.md` inbox, 2026-10-09.)*
 
-- [ ] **Split Graph settings into Citation Graph and Knowledge Graph
-      sub-pages** — the Graph section of `SettingsModal.tsx` holds settings for
-      both graphs. Give each graph its own sub-page, in line with the existing
-      settings UX (sub-pages over controls on the landing page). *(From the `todos.md` inbox, 2026-10-20.)*
-      **Parked, 2026-10-21:** the Graph section holds only Citation Graph
-      settings today, and the Knowledge Graph's knobs live under Agents →
-      Tutor. Patrick expects more Knowledge Graph settings to arrive as it
-      grows, so the split waits until there's enough to fill its sub-page.
-
 - [ ] **Expanded papers get their own colour and tag** — the papers a
       **+ References** / **+ Citations** hop pulls onto the graph are coloured
       and badged exactly like the seed's own references (blue) and citations
@@ -1291,18 +1198,6 @@ than deleted so the plan doesn't get re-proposed.
       `pypi` environments, so keep that filename and those environments;
       the environments' deployment rules live outside the repo. Rehearse
       through the TestPyPI `workflow_dispatch` before a real tag.
-
-- [ ] **Make the backend's researcher layout match the three assistants** —
-      the product now has three chats: the General chat, the Citation Graph
-      assistant and the Knowledge Graph Assistant (v8.25.0). The backend
-      grew them as variants of one researcher (`routes/agents.py`:
-      `/api/ask`, `/api/ask_sources`, `/api/ask_course`, sharing the
-      orchestrators under `agents/`), so the code doesn't say which assistant
-      is which. Restructure so each assistant has a named home (its prompt,
-      its tools, its context builder) and the shared researcher is visibly
-      shared, and bring the READMEs along. Pairs with the "should the
-      Citation Graph assistant still search papers" decision under "Teacher &
-      agent reach". *(From the `todos.md` inbox, 2026-10-18.)*
 
 - [ ] **Deleting a running thread or exploration resurrects it; a search in
       General once spawned a whole new exploration** — filed 2026-09-17 from
@@ -1560,11 +1455,6 @@ than deleted so the plan doesn't get re-proposed.
       threshold nobody has fitted). *(From the `todos.md` inbox,
       2026-08-28.)*
 
-- [ ] **Graph build should survive S2 being down without trapping the user** —
-      if Semantic Scholar is unavailable mid-build, the error message should be
-      **dismissible** and the graph currently on screen restored (it must not stay
-      greyed out). Frontend error handling around `fetchGraph`/`GraphExplorer`.
-      *(From the `todos.md` inbox, 2026-07-08.)*
 - [ ] **Replace every string `Literal` type with an `Enum`** — the backend leans
       on string `Literal[...]` unions in ~8 modules (relation types, event kinds,
       lecture modes, config choices — `agents/events.py`, `services/graph/model.py`,
@@ -1602,8 +1492,7 @@ than deleted so the plan doesn't get re-proposed.
       them so the two graphs read as siblings, with shared pieces visibly
       shared, and bring the READMEs (`frontend/src/README.md`'s map
       included), tests (`frontend/test/` mirrors `src/`) and imports along in
-      one sweep. The frontend twin of "Make the backend's researcher layout
-      match the three assistants" above. *(From the `todos.md` inbox, 2026-10-20.)*
+      one sweep. *(From the `todos.md` inbox, 2026-10-20.)*
 - [ ] **Design chunking strategies for local library embeddings** — library
       sources are cut into fixed-size, overlapping character windows
       (`services/sources/extract.py`'s `chunk_text`), with no regard for
@@ -1821,140 +1710,20 @@ than deleted so the plan doesn't get re-proposed.
       the literature. *(As shipped in v8.14.0 the nodes are concepts and the
       paper grounding sits in the lessons' citations, but the combination
       still holds.)*
-- [ ] **Reader card — how do I read it?** — a third card on the thread's
-      card home, beside Citation Graph and Knowledge Graph, for reading the
-      paper itself. Workshopped 2026-10-21 (filed from `docs/brainstorm.md`
-      2026-10-23, decisions settled with Patrick the same day). It replaces
-      two older items: the 2026-10-16 "paper-reader card" (a SpatialRead-style
-      PDF viewer with "editing tools") and the vague "Show the paper inline on
-      the card home" (2026-10-09).
-
-      **The prior art is SpatialRead, and it changes what v1 leads with.**
-      [SpatialRead](https://www.producthunt.com/products/spatialread) is a
-      desktop paper reader: a PDF viewer where you highlight text and run
-      Explain, Simplify or Expand on it, with your own API key or local
-      Ollama, and screenshot analysis of figures. Its graph is built from
-      *your own reading*. It's closed source and reportedly paid ($49–$99
-      depending on the listing), and reportedly ships a "critical peer
-      reviewer" agent, i.e. *generated* critique. So highlight-and-explain
-      alone would be a free SpatialRead with less polish: still worth
-      something by the reach rule, but v1 should **lead with what only
-      Curious Astronaut can do**, connecting the text to structure the app
-      already has:
-      - `[23]` resolves to the **actual cited paper**, a real node in the
-        Citation Graph, via S2.
-      - Terms and per-section notes come from the paper's **Knowledge
-        Graph** prerequisites, including what the reader has ticked off.
-      - A guided read reuses the **lecturer**, the current paragraph
-        highlighted the way Citation Graph nodes light up today.
-
-      **The main technical fact: the full text we have today is flat.**
-      `integrations/arxiv/fulltext.py` reduces ar5iv's HTML to plain text
-      blocks: math survives as LaTeX, but `<cite>` and `<figure>` are dropped
-      and section structure isn't kept. That's right for its job (model
-      context), but a Reader needs sections, figures in place, and citation
-      markers still tied to their bibliography entries. So the Reader's core
-      is a **new structured parse beside the flat one**, not a reuse of it.
-      `services/pdf/text.py` is flatter still.
-
-      ```
-      ┌ Reader: Attention Is All You Need ─────────────────────────┐
-      │ Contents     │ 3.2 Scaled Dot-Product Attention            │ Teacher        │
-      │ 1 Intro      │ We call our particular attention "Scaled    │ ▸ Before this  │
-      │ 2 Background │ Dot-Product Attention" [Figure 2]…          │   section: you │
-      │ 3 Model    ◂ │                                             │   need softmax │
-      │   3.1        │   Attention(Q,K,V) = softmax(QKᵀ/√dₖ)V  [?] │   ✓ known      │
-      │   3.2 ◂      │                                             │                │
-      │ 4 Why self-  │ …additive attention [2] ← hover: Bahdanau   │ Ask about the  │
-      │   attention  │   2014 · open in Citation Graph             │ selection…     │
-      └──────────────┴─────────────────────────────────────────────┴────────────────┘
-      ```
-
-      **Settled decisions (Patrick, 2026-10-23):**
-      1. **Text source: ar5iv first, PDF viewer as v2 fallback.** Structured
-         ar5iv HTML gives real math, figures and citation links, but only
-         for arXiv papers. A pdf.js viewer covers every open-access paper but
-         can't practically link citations or terms. The fallback viewer is
-         also what blocks "Click a library citation to open the source at
-         that page", so building it unblocks that item too. (That item
-         shipped in v8.51.0 without it, as a link opening the PDF in a new
-         tab, the way a lesson image's credit does.) Constraints from
-         [docs/pdf-mining.md](docs/pdf-mining.md): whole PDFs already sit on
-         disk under `services/pdf`, PyMuPDF is the optional `pdf` extra (the
-         card must degrade without it), and only open-access papers have a
-         PDF at all.
-      2. **Citation resolution:** ar5iv ties each marker to a bibliography
-         entry; match that entry to S2's reference list by arXiv id or DOI
-         first, title as fallback. Markers stay unlinked in the PDF fallback;
-         proper PDF reference parsing needs something like GROBID (a heavy
-         Java service), wrong for an easy install.
-      3. **Reading at your own pace before a guided read.** A margin teacher
-         that responds when you act ships first; the guided read (reusing
-         the lecturer's beat format) comes later.
-
-      **Reordered after the first browser round (Patrick, 2026-10-23).**
-      Reading the text showed the AI tools and the PDF fallback matter more
-      than first planned, so they move ahead of the citation hover card:
-      1. ✓ **Shipped in v8.37.0**: structured ar5iv parse, the Reader card,
-         reading view and table of contents, figures in the lightbox. The
-         full story is in [docs/history.md](docs/history.md).
-      2. ✓ **Shipped in v8.38.0**: the highlight menu in the Reader
-         (Explain · Simplify · Chat) and the Reader Assistant beside it. No
-         Expand (Patrick, 2026-10-24): in the Knowledge Graph it adds a
-         concept, and the Reader has nothing to add one to until a
-         SpatialRead-style canvas of ideas spun off the paper exists. The
-         full story is in [docs/history.md](docs/history.md).
-      3. ✓ **Shipped in v8.40.0**: the PDF view, with a Text / PDF switch,
-         a table of contents (the PDF's bookmarks, else headings found in
-         its text), and the highlight menu and Reader Assistant working on
-         it. The full story is in [docs/history.md](docs/history.md). It
-         also unblocked "Click a library citation to open the source at that
-         page", which shipped in v8.51.0 as a new-tab link to the stored PDF
-         rather than a page in this view.
-      4. ✓ **Shipped in v8.43.0**: the citation cards. Hover a citation to
-         preview the paper it cites, click to pin; Open, Read, Show in
-         Citation Graph and Reference ↓. The full story is in
-         [docs/history.md](docs/history.md).
-      5. ✓ **Shipped in v8.44.0**: the Knowledge Graph notes, in the text
-         and the PDF, with a concept card, a way back from the lesson to
-         the paper, and the PDF's zoom. The full story is in
-         [docs/history.md](docs/history.md).
-      6. ✓ **Shipped in v8.45.0**: an answer lights up its passage, in the
-         text and the PDF; in the PDF by where the highlight was, read and
-         pictured by the server. The full story is in
-         [docs/history.md](docs/history.md).
-      7. ✓ **Shipped in v8.46.0**: ⌥-drag a box over the PDF to ask about
-         an equation, a figure or a table, pictured for the model. The full
-         story is in [docs/history.md](docs/history.md).
-      8. ✓ **Shipped in v8.48.0**: the same ⌥-drag box in the text view,
-         taking whole elements (an equation's LaTeX, a figure's image),
-         and passages that cross views by the labels both share, with a
-         note when part of one can't. The full story is in
-         [docs/history.md](docs/history.md).
-      9. ✓ **Shipped in v8.50.0**: the guided read, as **Give Lecture On
-         Paper**: a lecture on the whole paper, each beat lighting its
-         passage, also reachable by asking in the chat. The full story is
-         in [docs/history.md](docs/history.md).
-
-      Every planned stage has shipped. ~~A margin teacher you can ask about the
-      selection~~ is crossed off (Patrick, 2026-10-25): both halves of its
-      sketch shipped under other names, "before this section you need…" as
-      the Knowledge Graph notes (v8.44.0) and "ask about the selection" as
-      the highlight menu and the Reader Assistant (v8.38.0), with boxes and
-      lit passages since (v8.45.0–v8.49.0). Still unbuilt, and not planned: a
-      teacher that speaks unprompted, glossing the hard passages in the
-      margin as you read.
-
-      **Links run both ways.** v1 links the text out to the graphs; the
-      reverse is "show me where the paper uses this": from a Knowledge Graph
-      concept, jump to the passages that rely on it; from a Citation Graph node,
-      jump to the sentences that cite it. The same structured parse serves
-      both directions, so it belongs to this card.
-
-      **Open:**
-      - For the brainstorm's **shareable snapshot** idea: showing arXiv text
-        in a local app is like viewing it in a browser, but putting it in an
-        exported snapshot is redistribution, and arXiv licenses vary by paper.
+- [ ] **The Reader's links run both ways** *(re-filed from the Reader card,
+      2026-12-05)* — the Reader links its text out to the graphs: a citation
+      to its node in the Citation Graph, a term to its Knowledge Graph
+      concept. The reverse is "show me where the paper uses this": from a
+      Knowledge Graph concept, jump to the passages that rely on it; from a
+      Citation Graph node, jump to the sentences that cite it. The structured
+      parse the Reader already has (`integrations/arxiv/document.py`) serves
+      both directions. Nothing of the reverse direction is built yet.
+- [ ] **A shareable Reader snapshot, and arXiv's licences** *(re-filed from
+      the Reader card, 2026-12-05)* — an open question for the brainstorm's
+      **shareable snapshot** idea. Showing arXiv text in a local app is like
+      viewing it in a browser, but putting it in an exported snapshot is
+      redistribution, and arXiv's licences vary by paper. Settle what a
+      snapshot may carry before building one.
 - [ ] **One assistant: polish** — two animations left over from v9.0.0's
       "One assistant" (its full record is in `docs/history.md`):
       - **Animate the view behind a dock flip, per view** (Patrick,
@@ -1994,14 +1763,6 @@ than deleted so the plan doesn't get re-proposed.
       agent crew from lecture beats + already-mined paper figures.
       *(Renumbered from the retired audio phase, 2026-08-16. Patrick,
       2026-10-06: keep it in mind for future development.)*
-- [ ] **Bridge two topics** *(unnumbered; split out of the old Phase 5,
-      2026-10-06)* — cross-link two fields with no citation edge between
-      them; `/api/bridge` or similar. The half of the old concept mindmap
-      worth building — see the feature stack. *(2026-10-26: "One assistant"
-      covers most of this — a chat whose tagged turns span two papers is a
-      bridge, and v9.0.0 answers a question across several papers at once
-      (`docs/history.md`); what's left is any dedicated rendering of the
-      link.)*
 - [ ] **Skylab (the Lab) — one global notebook and notes space, a folder
       per exploration** — named **Skylab** at stage 1 (a beaker in neon
       purple); stage 1 shipped in v9.17.0, stages 2–6 open. Workshopped with
