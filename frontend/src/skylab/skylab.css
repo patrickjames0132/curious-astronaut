@@ -587,10 +587,11 @@ button.skylab-crumb:focus-visible {
 /* Lit flush against the panel's border, which lights with it, so the two
    read as one bar. The panel clips what's outside it, so the handle can't
    straddle the border as the rail's does; lit 2px in, it sat beside the
-   line with a dark gap (Patrick). */
+   line with a dark gap (Patrick). 2px of handle plus the 1px border make
+   3px, the rail's own lit width; a 3px band made it read thicker (v9.30.3). */
 .skylab-side-handle:hover,
 .skylab-side.dragging .skylab-side-handle {
-  background: linear-gradient(to right, transparent 4px, var(--skylab-ink) 4px);
+  background: linear-gradient(to right, transparent 5px, var(--skylab-ink) 5px);
 }
 .skylab-side:has(> .skylab-side-handle:hover),
 .skylab-side.dragging {
