@@ -38,6 +38,7 @@ import {
   getAgentModels,
   type AgentModels,
   getSettings,
+  pickFolder,
   pickSettingsFile,
   putSettings,
   putSettingsLocation,
@@ -185,12 +186,13 @@ export const DEFAULT_SKYLAB_DIR = '~/Documents/Skylab'
  * the default written out rather than an empty box meaning it. Typed text
  * is kept as typed while editing (so it can be cleared to type another);
  * the default itself, or a box left empty, saves as no setting, which is the
- * default.
+ * default. A 📁 Change button beside it opens the OS folder chooser
+ * (v9.30.2), like the config file's Location row.
  *
  * @param props Component props.
  * @param props.value The saved folder, or null for the default.
  * @param props.onChange Receives the folder, or null for the default.
- * @returns The text box.
+ * @returns The text box and its browse button.
  */
 export function SkylabDirInput({
   value,
@@ -210,22 +212,45 @@ export function SkylabDirInput({
     const folder = typed.trim()
     return folder && folder !== DEFAULT_SKYLAB_DIR ? folder : null
   }
+  const take = (typed: string) => {
+    setText(typed)
+    const folder = saved(typed)
+    setSeen(folder)
+    onChange(folder)
+  }
+  const [picking, setPicking] = useState(false)
+  const browse = async () => {
+    setPicking(true)
+    try {
+      const chosen = await pickFolder()
+      if (chosen) take(chosen)
+    } catch {
+      // No chooser reachable: the box still takes a typed path.
+    } finally {
+      setPicking(false)
+    }
+  }
   return (
-    <input
-      type="text"
-      className="settings-wide"
-      value={text}
-      spellCheck={false}
-      onChange={(event) => {
-        setText(event.target.value)
-        const folder = saved(event.target.value)
-        setSeen(folder)
-        onChange(folder)
-      }}
-      onBlur={() => {
-        if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
-      }}
-    />
+    <div className="settings-locationbar">
+      <input
+        type="text"
+        className="settings-wide"
+        value={text}
+        spellCheck={false}
+        onChange={(event) => take(event.target.value)}
+        onBlur={() => {
+          if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
+        }}
+      />
+      <button
+        type="button"
+        className="settings-filepick"
+        disabled={picking}
+        onClick={() => void browse()}
+      >
+        📁 Change
+      </button>
+    </div>
   )
 }
 
@@ -1045,7 +1070,7 @@ const ROW_DEFS: RowDef[] = [
     key: 'skylab-dir',
     section: 'skylab',
     label: 'Skylab folder',
-    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Changing it starts Skylab in the new folder; move your files over yourself.',
+    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or browse with 📁. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
       <SkylabDirInput
         value={draft.storage.skylab_dir}

@@ -169,6 +169,22 @@ export async function pickSettingsFile(): Promise<string | null> {
   return body.path
 }
 
+/**
+ * Open the OS folder chooser on the server's machine, like
+ * {@link pickSettingsFile} but for a folder (the Skylab folder's 📁).
+ *
+ * @returns The chosen folder's absolute path, or null when cancelled.
+ */
+export async function pickFolder(): Promise<string | null> {
+  const res = await fetch('/api/settings/pick', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'folder' }),
+  })
+  const body = (await res.json()) as { path: string | null }
+  return body.path
+}
+
 /** Model ids per configured vendor, plus which vendors exist and which work. */
 export interface AgentModels {
   /** Vendor name -> its model ids. A vendor present with an empty list is

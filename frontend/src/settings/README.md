@@ -113,7 +113,10 @@ overlays).
   command, being Skylab's, isn't edited or moved. **The Skylab folder shows
   the folder it is** (`SkylabDirInput`): the default written out, not an
   empty box meaning it; the default, or the box left empty, saves as no
-  setting.
+  setting. Its **📁 Change** button (v9.30.2) opens the OS folder chooser
+  through the same `POST /api/settings/pick` as the config file's Location
+  row, with `{kind: "folder"}` — a browser's own picker never reveals an
+  absolute path.
 - **Library is a section of four sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*
