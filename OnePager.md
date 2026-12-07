@@ -1978,6 +1978,18 @@ than deleted so the plan doesn't get re-proposed.
              the loop.
            - Tests: a fake kernel for the loop; real-kernel tests outside
              the sandbox (they need local ports).
+         - **Pinned (Patrick, 2026-12-07): a "Running" spinner on Skylab's
+           card**, like the Knowledge Graph's "Writing". It needs runs that
+           **outlive the open notebook**: today the run queue and running
+           cell are `NotebookEditor`'s own state, and leaving Skylab unmounts
+           it, which stops the queue and shuts the kernel down. So by the time
+           the cards are on screen nothing is running. Move the kernel and the
+           queue out of the view (a run keeps going when Skylab closes;
+           reopening the notebook picks up the outputs that streamed
+           meanwhile) and register the run in `tools/busy.ts` under
+           `skylab:<path>:`, which the card reads the way the others do. Do it
+           with this stage, since Nova's runs need the same thing: they
+           can't depend on one open view either.
          - **First step next session:** settle decision 1 with Patrick, then
            spike `run_cell` from the backend against the open notebook's
            kernel (outputs reaching the editor live) before any UI.
