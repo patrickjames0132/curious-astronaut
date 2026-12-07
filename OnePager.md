@@ -2077,7 +2077,10 @@ than deleted so the plan doesn't get re-proposed.
       its last save, and its chip opens the chat where it lives. The full
       story is in [docs/history.md](docs/history.md).
 
-      **Stage 3: URL sources (blog posts).** Only their extracted text is
+      **Stage 3: URL sources (blog posts). 📌 Pinned 2026-12-07**
+      (Patrick: "I think web pages can just stay embedded for now"). They
+      stay searchable and citable as they are; pick this up only if
+      reading one in the app turns out to matter. Only their extracted text is
       stored today (`kind = 'url'`, no file). Keep the page's HTML at
       ingest from now on, and give it a simple reading view with the same
       highlight and ask. Sources added before that fall back to plain text
