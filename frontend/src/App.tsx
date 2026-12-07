@@ -39,6 +39,7 @@ import {
   activateThread,
   errorSet,
   loadGraph,
+  openChat,
   openTool,
   providerSet,
   switchProvider,
@@ -65,6 +66,7 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SourceViewer from './library/SourceViewer'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from './library/viewerRequest'
+import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
 import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
@@ -467,6 +469,33 @@ export default function App() {
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
   }, [dispatch, openSpace])
+
+  // A chat a question carried from another space (v9.32.0): go there, its
+  // exploration's chat full screen, or its source's viewer with the chat in
+  // Nova's panel.
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const { space, chatId } = (event as CustomEvent<ChatOpen>).detail
+      setSkylab(null)
+      if (space.sourceId) {
+        const sourceId = space.sourceId
+        void dispatch(loadLibrary())
+          .unwrap()
+          .then(async ({ sources }) => {
+            const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
+            if (!source) return
+            await openSpace(source)
+            setViewerJump(null)
+            dispatch(dockChatSet(chatId))
+          })
+          .catch(() => {})
+        return
+      }
+      void openExploration(space.id).then(() => dispatch(openChat(chatId)))
+    }
+    window.addEventListener(CHAT_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(CHAT_OPEN_EVENT, onOpen)
+  }, [dispatch, openSpace, openExploration])
 
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {

@@ -197,6 +197,14 @@ borrowed text; it labels the result as quoted background with independent paper
 numbering. Replies show a `Context from` line linking to explicitly attached
 threads. Borrowing a discussion never silently swaps the canvas.
 
+Since v9.32.0 a mention can name a chat in **another space**, another
+exploration or a library source's, as `@thread[Space › Chat]` (the
+OnePager's stage 2b, `mentions/spaceChats.ts`). `history.ts`'s async
+`mentionContext` puts those chats' histories ahead of the sibling index and
+stamps them on the turn with their space, so the chip opens there:
+`useConversation` and `askAssistant` await it once per question, after
+the turn has started.
+
 ## Scopes and citations
 
 Source exclusions remain panel-local; the uploaded-source list is shared Redux

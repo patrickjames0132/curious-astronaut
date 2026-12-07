@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { PROVIDER_LABEL } from '../../api'
-import type { AnswerFigure, Beat, ChatMsg, Provider, TraceEvent } from '../../api'
+import type { AnswerFigure, Beat, BorrowedThread, ChatMsg, Provider, TraceEvent } from '../../api'
 import MathText from '../../notation/MathText'
 import FigCard from '../../figures/FigCard'
 import HopDots from '../HopDots'
@@ -297,8 +297,9 @@ export default function ChatMessage({
   /** Spotlight one paper from a clicked inline `[n]` marker. */
   onRefClick?: (nodeId: string) => void
   /** Paper ids still on the graph; a `[n]` outside it greys out. */
+  /** Follow a chat the question carried: here, or (v9.32.0) in another space. */
+  onThreadOpen?: (thread: BorrowedThread) => void
   /** Build a graph seeded on a cited paper (graph-free answers only). */
-  onThreadOpen?: (id: string) => void
   onPaperSeed?: (nodeId: string, refProvider?: Provider) => void
   /** The selected backend, so a citation from the other one says so. */
   provider?: Provider
@@ -367,8 +368,8 @@ export default function ChatMessage({
     field.focus()
     field.setSelectionRange(field.value.length, field.value.length)
   }, [editing])
-  const borrowedId = (title: string) =>
-    message.borrowedThreads?.find((thread) => thread.title === title)?.id
+  const borrowed = (title: string) =>
+    message.borrowedThreads?.find((thread) => thread.title === title)
   const lectureHeader =
     message.role === 'assistant' && (message.routedTo === 'lecture' || beats.length > 0)
   const quickHeader = message.role === 'assistant' && !!message.quickResponse
@@ -500,12 +501,12 @@ export default function ChatMessage({
       )}
       <AttachedChips
         chips={attached.map((item, index) => {
-          const threadId = item.kind === 'thread' ? borrowedId(item.title) : undefined
+          const thread = item.kind === 'thread' ? borrowed(item.title) : undefined
           return {
             key: `${item.kind}:${index}`,
             kind: item.kind,
             title: item.title,
-            onOpen: threadId && onThreadOpen ? () => onThreadOpen(threadId) : undefined,
+            onOpen: thread && onThreadOpen ? () => onThreadOpen(thread) : undefined,
           }
         })}
       />
@@ -521,7 +522,7 @@ export default function ChatMessage({
                 key={thread.id}
                 onClick={(event) => {
                   event.stopPropagation()
-                  onThreadOpen(thread.id)
+                  onThreadOpen(thread)
                 }}
               >
                 {thread.title}

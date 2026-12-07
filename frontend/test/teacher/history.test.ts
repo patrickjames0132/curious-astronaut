@@ -3,11 +3,13 @@
  * Description: Regression tests for thread ownership and completed history.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../../src/api'
 import { configureStore } from '@reduxjs/toolkit'
 import {
   borrowedChats,
   conversationHistory,
+  mentionContext,
   siblingContext,
   toHistoryTurn,
 } from '../../src/teacher/history'
@@ -17,6 +19,10 @@ import highlight from '../../src/store/highlight'
 import library from '../../src/store/library'
 import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
 import type { RootState } from '../../src/store'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('completed conversational history', () => {
   it('includes lecture prose and removes figure markers', () => {
@@ -91,6 +97,39 @@ describe('the sibling index: the other chats (v9.0.0)', () => {
       ],
     })
   })
+  it('carries a chat from another space, fetched from its save, and links there (v9.32.0)', async () => {
+    const book = { id: 'space1', name: 'Sutton & Barto', sourceId: 'book1' }
+    vi.spyOn(api, 'fetchSpaceChats').mockResolvedValue([
+      { space: book, chatId: 'bellman', title: 'Bellman', summary: 'About Bellman.' },
+    ])
+    const turns = vi.spyOn(api, 'fetchSpaceChat').mockResolvedValue([
+      { role: 'user', text: 'what is v?' },
+      { role: 'assistant', text: 'a value' },
+    ])
+    const current = state()
+    const asking = current.explorations.byId.x.activeThreadId
+    const { context, borrowed } = await mentionContext(
+      current,
+      'compare @thread[Sutton & Barto › Bellman] with @thread[RL basics]',
+      asking,
+    )
+    expect(turns).toHaveBeenCalledWith('space1', 'bellman')
+    expect(context[0]).toEqual({
+      title: 'Sutton & Barto › Bellman',
+      summary: 'About Bellman.',
+      mentioned: true,
+      history: [
+        { role: 'user', content: 'what is v?' },
+        { role: 'assistant', content: 'a value' },
+      ],
+    })
+    expect(context.map((entry) => entry.title)).toEqual(['Sutton & Barto › Bellman', 'RL basics'])
+    expect(borrowed).toEqual([
+      { id: 'rl', title: 'RL basics' },
+      { id: 'bellman', title: 'Sutton & Barto › Bellman', space: book },
+    ])
+  })
+
   it('names the borrowed chats by key and title', () => {
     const current = state()
     const asking = current.explorations.byId.x.activeThreadId

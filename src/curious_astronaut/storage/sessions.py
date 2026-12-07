@@ -427,6 +427,106 @@ def delete_library_spaces(source_id: str) -> int:
         return cur.rowcount
 
 
+def _chat_threads(data: object) -> list[dict]:
+    """The chats in a session blob: its threads with no paper.
+
+    Args:
+        data: A session blob.
+
+    Returns:
+        Each chat thread's dict, in thread order; empty for a blob from
+        before threads.
+    """
+    exploration = data.get("exploration") if isinstance(data, dict) else None
+    threads = exploration.get("threads") if isinstance(exploration, dict) else None
+    return [
+        thread
+        for thread in (threads if isinstance(threads, list) else [])
+        if isinstance(thread, dict) and isinstance(thread.get("id"), str) and not thread.get("identity")
+    ]
+
+
+def _turns_of(thread: dict) -> list[object]:
+    """A chat thread's saved turns.
+
+    Args:
+        thread: The chat thread.
+
+    Returns:
+        Its ``data.chat`` list, or empty.
+    """
+    data = thread.get("data")
+    chat = data.get("chat") if isinstance(data, dict) else None
+    return chat if isinstance(chat, list) else []
+
+
+def all_chats() -> list[dict]:
+    """Every saved chat that has been talked in, in every space: the rail's
+    explorations and the library's sources alike (v9.32.0). This is what a
+    chat's ``@`` offers from another space, both ways (Patrick).
+
+    Returns:
+        ``{space_id, space_name, source_id, chat_id, title, summary}`` per
+        chat, the most recently updated space first, each space's chats in
+        thread order. ``source_id`` is the library source for a space, else
+        None.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, source_id, data FROM saved_sessions ORDER BY updated_at DESC"
+        ).fetchall()
+    found = []
+    for row in rows:
+        try:
+            data = json.loads(row["data"])
+        except (ValueError, TypeError):
+            continue
+        for thread in _chat_threads(data):
+            if not _turns_of(thread):
+                continue
+            summary = thread.get("summary")
+            found.append(
+                {
+                    "space_id": row["id"],
+                    "space_name": row["name"],
+                    "source_id": row["source_id"],
+                    "chat_id": thread["id"],
+                    "title": str(thread.get("title") or "Chat"),
+                    "summary": summary if isinstance(summary, str) else None,
+                }
+            )
+    return found
+
+
+def chat_turns(session_id: str, chat_id: str) -> list[object] | None:
+    """One saved chat's turns, for a mention of it from another space
+    (v9.32.0).
+
+    Args:
+        session_id: The space it's in.
+        chat_id: The chat's thread id.
+
+    Returns:
+        Its turns as saved, or None when there is no such space or chat.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with _connect() as conn:
+        row = conn.execute("SELECT data FROM saved_sessions WHERE id = ?", (session_id,)).fetchone()
+    if not row:
+        return None
+    try:
+        data = json.loads(row["data"])
+    except (ValueError, TypeError):
+        return None
+    thread = next((each for each in _chat_threads(data) if each["id"] == chat_id), None)
+    return _turns_of(thread) if thread is not None else None
+
+
 def delete_session(session_id: str) -> bool:
     """Remove a saved session.
 

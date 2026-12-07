@@ -15,7 +15,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { MentionPaper } from '../api'
+import type { ChatSpace, MentionPaper } from '../api'
 
 /** The shortest query worth a *paper* lookup — matches the backend's own
  *  floor, so the composer never fires a request the server will refuse to
@@ -23,12 +23,34 @@ import type { MentionPaper } from '../api'
  *  list of a handful of titles, and cost nothing to filter. */
 export const MENTION_MIN_CHARS = 3
 
-/** A sibling discussion in the current exploration, as the dropdown offers it. */
+/** A discussion the dropdown offers: a sibling in the current exploration,
+ *  or (v9.32.0) a chat in another space. */
 export interface MentionThread {
   /** The thread's stable id — what the sent turn's `Context from` link navigates to. */
   id: string
-  /** Its title, which is also the text the mention carries. */
+  /** Its title. */
   title: string
+  /** The space it's in, when not the asking chat's own: another
+   *  exploration, or a library source's space. */
+  space?: ChatSpace
+}
+
+/** Between a space's name and its chat's title in a mention. */
+export const SPACE_SEPARATOR = ' › '
+
+/** How many chats from other spaces a dropdown offers at most. */
+export const OTHER_SPACE_LIMIT = 12
+
+/**
+ * The words a thread's mention carries: its title, or for a chat in another
+ * space, the space's name before it (`Deep RL › Policies`), so it says
+ * where it lives and can't be taken for a same-named chat here (v9.32.0).
+ *
+ * @param thread The thread.
+ * @returns Its label.
+ */
+export function threadLabel(thread: MentionThread): string {
+  return thread.space ? `${thread.space.name}${SPACE_SEPARATOR}${thread.title}` : thread.title
 }
 
 /** What a dropdown row stands for: a paper the assistant can read, or another
@@ -38,7 +60,10 @@ export type MentionChoice =
   | { kind: 'thread'; thread: MentionThread }
 
 /**
- * The sibling threads whose title contains the query, case-insensitively.
+ * The threads whose label contains the query, case-insensitively: a chat
+ * from another space matches by its space's name too. This space's come
+ * first, all of them; then at most {@link OTHER_SPACE_LIMIT} from others,
+ * in the order given (the most recent space first).
  *
  * A substring match rather than a fuzzy one: thread titles are short, the
  * reader named or watched them being named, and a list of five needs no
@@ -46,13 +71,18 @@ export type MentionChoice =
  * be attached — the way the reader discovers that threads are mentionable
  * at all.
  *
- * @param threads The other threads in the current exploration.
+ * @param threads The other threads in the current exploration, then other
+ *                spaces' chats.
  * @param query   The text typed after the `@`.
- * @returns The matching threads, in their exploration order.
+ * @returns The matching threads.
  */
 export function threadMatches(threads: MentionThread[], query: string): MentionThread[] {
   const needle = query.trim().toLowerCase()
-  return threads.filter((thread) => thread.title.toLowerCase().includes(needle))
+  const matched = threads.filter((thread) => threadLabel(thread).toLowerCase().includes(needle))
+  return [
+    ...matched.filter((thread) => !thread.space),
+    ...matched.filter((thread) => thread.space).slice(0, OTHER_SPACE_LIMIT),
+  ]
 }
 
 /** How many of the graph's own papers a docked `@` list offers at most. */
@@ -173,7 +203,9 @@ export function activeMention(
  * @returns The mention text, without the trailing space.
  */
 export function mentionText(choice: MentionChoice): string {
-  return choice.kind === 'paper' ? `@${choice.paper.title}` : `@thread[${choice.thread.title}]`
+  return choice.kind === 'paper'
+    ? `@${choice.paper.title}`
+    : `@thread[${threadLabel(choice.thread)}]`
 }
 
 /**

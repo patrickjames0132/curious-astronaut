@@ -330,6 +330,8 @@ same synthesis and never paid for twice; a synthesis needs two or more members
 | `POST /api/sessions` | save an exploration (new, or overwrite by `id`) |
 | `GET /api/sessions/<id>` | the full record, to restore |
 | `GET /api/sessions/library/<source id>` | a library source's space (v9.31.0): `{id}`, null before its first question |
+| `GET /api/sessions/chats` | every chat talked in, in every space (v9.32.0): `{chats: [{space_id, space_name, source_id, chat_id, title, summary}]}`, for `@` across spaces |
+| `GET /api/sessions/<id>/chats/<chat id>` | one saved chat's turns (v9.32.0): `{chat}`, 404 when gone |
 | `PATCH /api/sessions/<id>` | rename — `{renamed: bool}` |
 | `DELETE /api/sessions/<id>` | delete — `{deleted: bool}`, idempotent |
 | `POST /api/sessions/title` | name an exploration after its conversation |

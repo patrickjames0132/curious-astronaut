@@ -1,4 +1,4 @@
-import { borrowedChats, conversationHistory, siblingContext } from './history'
+import { conversationHistory, mentionContext } from './history'
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
@@ -538,7 +538,8 @@ export function useConversation() {
           typed,
         }),
       )
-      dispatch(turnContextSet(borrowedChats(store.getState(), question, key), key))
+      const mentions = await mentionContext(store.getState(), question, key)
+      dispatch(turnContextSet(mentions.borrowed, key))
       // Stamp the turn with the graph it is about, while that is still what is
       // on screen. Skipped graph-free: there is no graph to name, and an
       // answer over the library alone is not made clearer by saying so.
@@ -618,7 +619,7 @@ export function useConversation() {
               provider,
               source_ids: sourceIds,
               history,
-              thread_context: siblingContext(store.getState(), question, key),
+              thread_context: mentions.context,
               ...askFilters(turnFilters),
               ...(quick && { quick: true }),
               model: store.getState().transcript.byKey[key]?.model,
@@ -685,7 +686,7 @@ export function useConversation() {
               provider,
               source_ids: sourceIds,
               history,
-              thread_context: siblingContext(store.getState(), question, key),
+              thread_context: mentions.context,
               ...askFilters(filters),
               ...(quick && { quick: true }),
               model: store.getState().transcript.byKey[key]?.model,

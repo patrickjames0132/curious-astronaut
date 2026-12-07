@@ -22,6 +22,7 @@ import {
   mentionsIn,
   readMessage,
   threadMatches,
+  OTHER_SPACE_LIMIT,
 } from '../../src/mentions/parse'
 import type { MentionThread } from '../../src/mentions/parse'
 import { GRAPH_MENTION_LIMIT, graphPaperMatches } from '../../src/mentions/parse'
@@ -196,6 +197,27 @@ describe('threadMatches', () => {
 
   it('matches nothing when no title contains the query', () => {
     expect(threadMatches([thread('PPO')], 'attention')).toEqual([])
+  })
+
+  it('matches another space’s chat by its space’s name too, after this space’s (v9.32.0)', () => {
+    const book = { id: 'space1', name: 'Sutton & Barto', sourceId: 'book1' }
+    const elsewhere = { id: 'policy', title: 'Policy improvement', space: book }
+    const here = thread('Policy gradients')
+    expect(threadMatches([here, elsewhere], 'policy')).toEqual([here, elsewhere])
+    expect(threadMatches([here, elsewhere], 'sutton')).toEqual([elsewhere])
+    expect(mentionText({ kind: 'thread', thread: elsewhere })).toBe(
+      '@thread[Sutton & Barto › Policy improvement]',
+    )
+  })
+
+  it('offers at most a dozen chats from other spaces', () => {
+    const space = { id: 'space1', name: 'Deep RL' }
+    const others = Array.from({ length: 20 }, (_, index) => ({
+      id: `chat${index}`,
+      title: `Chat ${index}`,
+      space,
+    }))
+    expect(threadMatches([thread('Here'), ...others], '')).toHaveLength(1 + OTHER_SPACE_LIMIT)
   })
 })
 

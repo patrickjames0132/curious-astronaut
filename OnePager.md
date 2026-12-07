@@ -2070,14 +2070,12 @@ than deleted so the plan doesn't get re-proposed.
       opens the viewer at the page. Lighting the cited chunk there is left
       for later. The full story is in [docs/history.md](docs/history.md).
 
-      **Stage 2b: mention a chat in another space, both ways.** `@thread[…]`
-      only reaches the open exploration's own chats today
-      (`teacher/history.ts`'s `otherChats`). A library space's chats
-      should reach other library spaces and explorations, and an
-      exploration's chats should reach library spaces. That takes a
-      mention that names the chat's space as well as the chat, a picker
-      listing chats from every space, and loading a mentioned chat's
-      history when its space isn't the open one.
+      **Stage 2b ✓, shipped in v9.32.0**: `@` reaches every space's
+      chats, both ways. Other spaces' chats follow this one's in the picker,
+      grouped under each exploration's or source's name and labelled
+      `Space › Chat`; Nova reads a mentioned chat's turns from memory or
+      its last save, and its chip opens the chat where it lives. The full
+      story is in [docs/history.md](docs/history.md).
 
       **Stage 3: URL sources (blog posts).** Only their extracted text is
       stored today (`kind = 'url'`, no file). Keep the page's HTML at

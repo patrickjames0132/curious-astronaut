@@ -140,3 +140,20 @@ def test_title_route_returns_the_generated_name(client, monkeypatch):
     )
     response = client.post("/api/sessions/title", json={"turns": ["how do they differ?"]})
     assert response.json == {"title": "Attention vs. convolution"}
+
+
+def test_chats_are_listed_across_spaces_and_one_is_fetched(client):
+    asked = [{"role": "user", "text": "Why?"}]
+    blob = {
+        "name": "Deep RL",
+        "exploration": {
+            "threads": [{"id": "chat1", "title": "Policies", "identity": None, "data": {"chat": asked}}]
+        },
+    }
+    space = client.post("/api/sessions", json=blob).json["id"]
+    chats = client.get("/api/sessions/chats").json["chats"]
+    assert [(row["space_id"], row["chat_id"], row["title"]) for row in chats] == [
+        (space, "chat1", "Policies")
+    ]
+    assert client.get(f"/api/sessions/{space}/chats/chat1").json == {"chat": asked}
+    assert client.get(f"/api/sessions/{space}/chats/gone").status_code == 404

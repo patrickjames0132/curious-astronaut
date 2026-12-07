@@ -2957,6 +2957,38 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **Mention a chat in another space, both ways** *(v9.32.0;
+      Patrick, 2026-12-07)*: stage 2b of the "Read any PDF or web page,
+      not only arXiv" plan. Until now `@thread[…]` reached only the open
+      exploration's own chats, so a library source's space (v9.31.0) was
+      an island: its chats couldn't be mentioned from an exploration, nor
+      an exploration's from a book.
+
+      **The picker reaches every space** (Patrick: "grouped, filtered").
+      This space's chats come first, under "Chats on this source" in a
+      library space or "Discussions in this exploration" elsewhere. Then
+      each other space's chats, under its name, a source's marked 📚,
+      only chats talked in, the most recently used spaces first, capped at
+      12. What's typed after `@` filters by chat or space name. The list
+      comes from a new `GET /api/sessions/chats` (`storage.sessions.all_chats`)
+      and is fetched afresh each time `@` opens, so a chat saved moments
+      ago elsewhere shows up.
+
+      **A chat from elsewhere names its space**: `@thread[Deep RL ›
+      Policies]`, so it can't be confused with a same-named chat here.
+      On send, `teacher/history.ts`'s `mentionContext` resolves it
+      (`mentions/spaceChats.ts`): its turns from the store when that
+      exploration is loaded this sitting, else from its last save
+      (`GET /api/sessions/<id>/chats/<chat>`), clipped and lent to Nova as
+      a mentioned thread, as same-space mentions already were. A known
+      edge, accepted: a chat here titled `X › Y` could collide with
+      space `X`'s chat `Y`.
+
+      **The chip goes there** (Patrick: "go there"). Clicking a borrowed
+      chat's chip on a sent question opens an exploration's chat full
+      screen, or a library chat in its source's viewer with the chat
+      docked (`CHAT_OPEN_EVENT`, handled in `App.tsx`).
+
 - [x] **The library's viewer, and a space per source** *(v9.31.0;
       Patrick, 2026-12-04/06)*: stage 2 of the OnePager's "Read any PDF or
       web page, not only arXiv" plan. Until now the Library modal listed
