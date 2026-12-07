@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import urllib.parse
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -141,6 +142,9 @@ class ResearcherDeps:
     #: about an answer's footing (see ``events.Provenance``).
     web_searches_run: int = 0
     web_pages_found: int = 0
+    #: The pages behind ``web_pages_found``, distinct, in the order found —
+    #: what the grounding line folds open to (v9.33.0).
+    web_pages: list[events.FoundPage] = field(default_factory=list)
 
     def source_id(self, number: int) -> str | None:
         """Resolve a model-written ``[Sn]`` index to a real source id.
@@ -516,6 +520,7 @@ def expand_node(
     new_nodes: list[events.DiscoveredNode] = []
     new_edges: list[Edge] = []
     lines: list[str] = []
+    found: list[events.FoundPaper] = []
     for hit in hits:
         neighbor = hit["node"]
         neighbor_id = neighbor["id"]
@@ -551,10 +556,16 @@ def expand_node(
         deps.nodes.append(discovered)
         new_nodes.append(discovered)
         lines.append(f"[{discovered.idx}] ({discovered.year or 'n.d.'}) {discovered.title}")
+        found.append(events.found_paper(discovered, discovered.idx))
 
     deps.emit(
         events.ExpandTrace(
-            ok=True, index=index, title=node.title, relation=relation, found=len(lines)
+            ok=True,
+            index=index,
+            title=node.title,
+            relation=relation,
+            found=len(lines),
+            papers=found,
         )
     )
     # The new papers' survey flags, where the hop's provider left them unknown.
@@ -630,6 +641,7 @@ async def find_papers(ctx: RunContext[ResearcherDeps], need: str) -> str:
     # They are numbered, readable, expandable and citable; they're just not
     # drawn until the reader clicks the citation that maps one.
     lines = []
+    named: list[events.FoundPaper] = []
     for found in result.found:
         if found["id"] in deps.known_ids:
             continue
@@ -643,6 +655,7 @@ async def find_papers(ctx: RunContext[ResearcherDeps], need: str) -> str:
         )
         deps.nodes.append(discovered)
         lines.append(f"[{discovered.idx}] ({discovered.year or 'n.d.'}) {discovered.title}")
+        named.append(events.found_paper(discovered, discovered.idx))
 
     # Logged, not only traced: the trace shows the reader one query, while the
     # question "did the web's names reach the paper search?" is answered by the
@@ -662,6 +675,7 @@ async def find_papers(ctx: RunContext[ResearcherDeps], need: str) -> str:
             query=result.queries[-1] if result.queries else need,
             provider=deps.provider,
             found=len(lines),
+            papers=named,
         )
     )
     if lines:
@@ -726,6 +740,8 @@ async def search_web(ctx: RunContext[ResearcherDeps], need: str) -> str:
 
     findings = await web.scout(need)
     deps.web_pages_found += len(findings.sources)
+    pages = [events.FoundPage(title=src.title, url=src.url) for src in findings.sources]
+    deps.web_pages.extend(page for page in pages if page not in deps.web_pages)
     # The summary is logged too: it is what the researcher actually reads, and
     # without it a disappointing answer can't be pinned on the scout or on the
     # researcher without re-running the search (v9.16.0).
@@ -736,13 +752,13 @@ async def search_web(ctx: RunContext[ResearcherDeps], need: str) -> str:
         findings.summary,
         [source.url for source in findings.sources],
     )
-    deps.emit(events.WebSearchTrace(ok=True, need=need, found=len(findings.sources)))
+    deps.emit(events.WebSearchTrace(ok=True, need=need, found=len(findings.sources), pages=pages))
     if not findings.sources:
         return f"Web scout found nothing usable. Scout's note: {findings.summary}"
-    pages = "\n".join(f"- [{src.title}]({src.url}) — {src.note}" for src in findings.sources)
+    listed = "\n".join(f"- [{src.title}]({src.url}) — {src.note}" for src in findings.sources)
     result = (
         f"Web scout on \"{need}\":\n{findings.summary}\n\nPages (cite these as "
-        f"markdown links):\n{pages}"
+        f"markdown links):\n{listed}"
     )
     # Only when there is a search left to spend it on: an instruction the model
     # cannot follow is worse than none — it burns a step to be refused, and
@@ -860,6 +876,36 @@ def show_source_figure(
     return library_figures.attach_source_figure(deps, source_id, page, figure)
 
 
+def _passage_sources(hits: list[dict], sources: Sequence[dict]) -> list[events.FoundSource]:
+    """Group a search's passages by the source they came from, for its chip.
+
+    Args:
+        hits: The passages retrieval returned (``source_id``, ``source_title``,
+            optional ``page``).
+        sources: The turn's numbered library, which ``[Sn]`` indexes into.
+
+    Returns:
+        One entry per source, in the order its first passage ranked.
+    """
+    numbers = {source["id"]: number for number, source in enumerate(sources, start=1)}
+    grouped: dict[str, events.FoundSource] = {}
+    for hit in hits:
+        key = hit.get("source_id") or hit["source_title"]
+        entry = grouped.get(key)
+        if entry is None:
+            entry = events.FoundSource(
+                source=numbers.get(hit.get("source_id", "")), title=hit["source_title"]
+            )
+            grouped[key] = entry
+        entry.passages += 1
+        page = hit.get("page")
+        if page and page not in entry.pages:
+            entry.pages.append(page)
+    for entry in grouped.values():
+        entry.pages.sort()
+    return list(grouped.values())
+
+
 def search_sources(ctx: RunContext[ResearcherDeps], query: str, source: int | None = None) -> str:
     """Semantic search over the student's OWN uploaded sources (books, PDFs,
     web pages) — not the citation graph. Returns the most relevant passages
@@ -913,7 +959,11 @@ def search_sources(ctx: RunContext[ResearcherDeps], query: str, source: int | No
     deps.source_searches_run += 1
     deps.source_hits += len(hits)
 
-    deps.emit(events.SourceSearchTrace(ok=True, query=query, found=len(hits)))
+    deps.emit(
+        events.SourceSearchTrace(
+            ok=True, query=query, found=len(hits), sources=_passage_sources(hits, deps.sources)
+        )
+    )
     if not hits:
         return f'No passages in your library matched "{query}".'
     return f'Passages from your library for "{query}":\n\n' + prompts.format_passages(

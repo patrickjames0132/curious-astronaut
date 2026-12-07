@@ -24,6 +24,8 @@ import FigCard from '../../figures/FigCard'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
 import AnswerMarkdown from './AnswerMarkdown'
+import { FoundList, FoundToggle } from './FoundList'
+import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
 import { provenanceLine } from './provenance'
 import { describeScope } from '../../scope/resolve'
@@ -60,9 +62,41 @@ function searchFailReason(reason: TraceEvent['reason']): string | null {
 /**
  * One trace chip: a human line per researcher action, failures included.
  *
+ * A step that turned something up carries the items (v9.33.0), and its count
+ * folds open to list them under the chip; older saves carry only the number,
+ * which stays plain text.
+ *
+ * @param props Component props.
+ * @param props.trace   The step.
+ * @param props.actions What a click on a listed item opens.
  * @returns The rendered trace line.
  */
-function TraceLine({ trace }: { trace: TraceEvent }) {
+function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundActions }) {
+  const [open, setOpen] = useState(false)
+  const listed =
+    (trace.papers?.length ?? 0) + (trace.sources?.length ?? 0) + (trace.pages?.length ?? 0)
+  // The count, as a toggle when there is a list behind it.
+  const count = (words: string) => (
+    <em>
+      {listed > 0 ? (
+        <FoundToggle open={open} onToggle={() => setOpen((prev) => !prev)}>
+          {words}
+        </FoundToggle>
+      ) : (
+        words
+      )}
+    </em>
+  )
+  const list =
+    listed > 0 ? (
+      <FoundList
+        open={open}
+        papers={trace.papers}
+        sources={trace.sources}
+        pages={trace.pages}
+        actions={trace.provider ? { ...actions, provider: trace.provider } : actions}
+      />
+    ) : null
   if (trace.action === 'figure')
     return (
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
@@ -85,9 +119,9 @@ function TraceLine({ trace }: { trace: TraceEvent }) {
             for <b>“{trace.query}”</b>
           </>
         ) : null}
-        {trace.ok && (
-          <em>{trace.found ? `${trace.found} passage${trace.found > 1 ? 's' : ''}` : 'nothing'}</em>
-        )}
+        {trace.ok &&
+          count(trace.found ? `${trace.found} passage${trace.found > 1 ? 's' : ''}` : 'nothing')}
+        {list}
       </div>
     )
   if (trace.action === 'search_web')
@@ -103,10 +137,10 @@ function TraceLine({ trace }: { trace: TraceEvent }) {
         {trace.pending ? (
           <span className="spin trace-spin" role="img" aria-label="Searching" />
         ) : (
-          trace.ok && (
-            <em>{trace.found ? `${trace.found} page${trace.found > 1 ? 's' : ''}` : 'nothing'}</em>
-          )
+          trace.ok &&
+          count(trace.found ? `${trace.found} page${trace.found > 1 ? 's' : ''}` : 'nothing')
         )}
+        {list}
       </div>
     )
   if (trace.action === 'search') {
@@ -128,10 +162,9 @@ function TraceLine({ trace }: { trace: TraceEvent }) {
           </span>
         ) : null}
         {trace.pending && <span className="spin trace-spin" role="img" aria-label="Searching" />}
-        {!trace.pending && trace.ok && (
-          <em>{trace.found ? `${trace.found} new` : 'nothing new'}</em>
-        )}
+        {!trace.pending && trace.ok && count(trace.found ? `${trace.found} new` : 'nothing new')}
         {!trace.ok && searchFailReason(trace.reason) && <em>{searchFailReason(trace.reason)}</em>}
+        {list}
       </div>
     )
   }
@@ -140,7 +173,8 @@ function TraceLine({ trace }: { trace: TraceEvent }) {
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
         🔗 {trace.ok ? 'Expanded' : 'Tried'} <b>{trace.relation}</b> of{' '}
         <b>{trace.title || `paper #${trace.index}`}</b>
-        {trace.ok && <em>{trace.found ? `${trace.found} new` : 'nothing new'}</em>}
+        {trace.ok && count(trace.found ? `${trace.found} new` : 'nothing new')}
+        {list}
       </div>
     )
   return (
@@ -172,16 +206,19 @@ function TraceLine({ trace }: { trace: TraceEvent }) {
  * @param props.trace   The steps to show.
  * @param props.working This turn's agent is still running.
  * @param props.onQuick Stop searching and answer now, when that's on offer.
+ * @param props.actions What a click on a step's listed item opens.
  * @returns The collapsible trace block.
  */
 function TraceBlock({
   trace,
   working,
   onQuick,
+  actions,
 }: {
   trace: TraceEvent[]
   working: boolean
   onQuick?: () => void
+  actions: FoundActions
 }) {
   const [open, setOpen] = useState(working)
   const chosenByReader = useRef(false)
@@ -219,7 +256,7 @@ function TraceBlock({
       <Fold open={open}>
         <div className="trace-steps">
           {trace.map((event, index) => (
-            <TraceLine key={index} trace={event} />
+            <TraceLine key={index} trace={event} actions={actions} />
           ))}
         </div>
       </Fold>
@@ -370,6 +407,22 @@ export default function ChatMessage({
   }, [editing])
   const borrowed = (title: string) =>
     message.borrowedThreads?.find((thread) => thread.title === title)
+  // What a listed item opens (v9.33.0): a paper as its `[n]` would — the
+  // spotlight on a turn asked over a graph, a thread of its own on one asked
+  // without — and a source through the turn's `[Sn]` index.
+  const found: FoundActions = {
+    onPaper:
+      message.graph && onRefClick
+        ? (paper) => onRefClick(paper.node_id)
+        : onPaperSeed
+          ? (paper, refProvider) => onPaperSeed(paper.node_id, refProvider ?? provider)
+          : (paper) => {
+              if (paper.url) window.open(paper.url, '_blank', 'noreferrer')
+            },
+    sourceRefs: message.sourceRefs,
+  }
+  // The grounding line's list, folded shut until asked for.
+  const [groundingOpen, setGroundingOpen] = useState(false)
   const lectureHeader =
     message.role === 'assistant' && (message.routedTo === 'lecture' || beats.length > 0)
   const quickHeader = message.role === 'assistant' && !!message.quickResponse
@@ -554,6 +607,7 @@ export default function ChatMessage({
           trace={message.trace}
           working={!!working}
           onQuick={!body ? onQuick : undefined}
+          actions={found}
         />
       )}
       {message.failed && !message.text && (
@@ -750,7 +804,26 @@ export default function ChatMessage({
           ) : null
         }
         const line = provenanceLine(message.provenance)
-        return line ? <div className="chat-cited">{line} ✦</div> : null
+        if (!line) return null
+        // What the line counts, when the turn carries it (v9.33.0): the line
+        // becomes the toggle, and the list folds open under it.
+        const { papers = [], sources = [], pages = [] } = message.provenance
+        if (papers.length + sources.length + pages.length === 0)
+          return <div className="chat-cited">{line} ✦</div>
+        return (
+          <div className="chat-cited">
+            <FoundToggle open={groundingOpen} onToggle={() => setGroundingOpen((prev) => !prev)}>
+              {line} ✦
+            </FoundToggle>
+            <FoundList
+              open={groundingOpen}
+              papers={papers}
+              sources={sources}
+              pages={pages}
+              actions={found}
+            />
+          </div>
+        )
       })()}
     </div>
   )

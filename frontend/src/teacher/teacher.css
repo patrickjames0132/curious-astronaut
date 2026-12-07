@@ -1586,6 +1586,78 @@
   color: var(--muted);
 }
 
+/* The items behind a count (v9.33.0, FoundList.tsx). The count itself is the
+   toggle — same words, same colour, plus a caret — and it underlines under
+   the pointer, as does every item in the list it opens: the bubble around
+   them lights up on hover too, and the underline is what says which of the
+   two a click will hit (Patrick). The list hangs indented under the chip,
+   behind a hairline in the chip's own accent, so it reads as the chip's
+   contents rather than another step. */
+.found-toggle {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.found-toggle:hover,
+.found-toggle:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.found-caret {
+  display: inline-block;
+  margin-right: 3px;
+  font-size: 8px;
+  transition: transform 0.18s ease;
+}
+.found-caret.open {
+  transform: rotate(90deg);
+}
+.found-list {
+  margin: 4px 0 2px 10px;
+  padding-left: 9px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.found-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.found-heading {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.found-heading:first-child {
+  margin-top: 0;
+}
+.found-item {
+  padding: 1px 0;
+}
+.found-link {
+  all: unset;
+  cursor: pointer;
+  color: var(--text);
+}
+.found-link:hover,
+.found-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.found-idx {
+  margin-right: 4px;
+  color: var(--accent);
+}
+.found-meta {
+  color: var(--muted);
+}
+
 /* A quiet line above the ask bar spelling out what the answers will draw on —
    played lectures, scoped sources, a hand-picked selection. Docked only: there
    the pickers are bare icons on the Chat row and this is the only place their

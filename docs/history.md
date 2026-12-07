@@ -1048,6 +1048,28 @@
 
 ### AI teacher & lectures
 
+- [x] **A count opens to the sources behind it** *(v9.33.0; Patrick,
+      2026-12-07)* — Nova's step chips (`6 new`, `5 pages`, `3 passages`) and
+      the answer's `grounded in 4 papers + 4 web pages ✦` were numbers the
+      reader had to take on trust. The backend had the items when it emitted
+      each count but sent only `len(...)`. Now the search, expand,
+      source-search and web-search traces carry `papers` / `sources` / `pages`
+      (`FoundPaper`, `FoundSource`, `FoundPage` in `agents/events.py`), and
+      `Provenance` carries the cited papers and sources plus every web page
+      found. Each count becomes a toggle that folds its list open in place
+      (`teacher/transcript/FoundList.tsx`), indented under the chip behind a
+      hairline in its accent. Patrick picked an inline fold over a popover: it
+      matches the trace's own caret and stays open while you work down it.
+      He asked mid-build for the toggle and every item to **underline on
+      hover**, because the bubble around them lights up on hover too and the
+      underline says which one a click hits. An item opens what its marker
+      would: a paper is spotlit on a turn asked over a graph and seeded as a
+      thread (with the chip's provider) on one asked without; a library
+      source opens in the viewer at its first page; a web page opens in a new
+      tab. Passages group by source with their pages. The grounding line's
+      web list is every page found, since web pages are counted, not cited.
+      Saves from before carry only counts, which stay plain text. The tour's
+      "The conversation" step mentions the lists.
 - [x] **← / → step through a lecture's beats** *(v9.28.0; Patrick,
       2026-12-04)* — the lit beat's **‹ Back / Next ›** (v8.50.0 in the
       Reader's guided read, v9.12.0 in the Citation Graph's chat) now have

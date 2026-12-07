@@ -285,6 +285,14 @@ Both agents that show library passages use this: the researcher
 converts the routes layer's `[{role, content}]` turns into PydanticAI
 message history.
 
+**Counts carry their items (v9.33.0).** The search, expand, source-search
+and web-search traces carry the papers (`FoundPaper`), library sources
+(`FoundSource`, passages grouped per source with their pages) and web pages
+(`FoundPage`) behind their `found` count, and `Provenance` carries the cited
+papers and sources and every web page found. The frontend folds each count
+open to them. The counts stay beside the lists: saves from before carry only
+the counts, and the frontend renders those as before.
+
 **Provenance is observed, never asked for.** `Provenance` carries what the
 server watched happen during a turn — whether a library was in scope, how many
 library searches and paper searches ran, how many passages came back, and how

@@ -844,6 +844,9 @@ def answer(
         deps.web_searches_run,
         deps.web_pages_found,
     )
+    # What the grounding line's counts are counting, for it to fold open to.
+    numbered = {node.id: (position, node) for position, node in enumerate(deps.nodes, start=1)}
+    cited_sources = prompts.source_refs(deps.sources, final.text)
     yield events.Provenance(
         kind=final.kind,
         had_library=deps.has_sources,
@@ -854,6 +857,16 @@ def answer(
         web_pages=deps.web_pages_found,
         # Counted off the finished prose, not claimed: which [Sn] markers the
         # answer actually kept, and which papers it cites.
-        cited_sources=len(prompts.source_refs(deps.sources, final.text)),
+        cited_sources=len(cited_sources),
         cited_papers=len(cited),
+        papers=[
+            events.found_paper(numbered[node_id][1], numbered[node_id][0])
+            for node_id in cited
+            if node_id in numbered
+        ],
+        sources=[
+            events.FoundSource(source=int(index), title=ref["title"])
+            for index, ref in cited_sources.items()
+        ],
+        pages=list(deps.web_pages),
     )
