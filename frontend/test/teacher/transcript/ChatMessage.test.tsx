@@ -538,7 +538,7 @@ describe('a question with @ attachments (v8.29.0)', () => {
     // The chat chip opens that chat, and the older "Context from" line steps aside.
     expect(container.querySelector('.chat-borrowed')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /PPO › Knowledge Graph/ }))
-    expect(onThreadOpen).toHaveBeenCalledWith('t9')
+    expect(onThreadOpen).toHaveBeenCalledWith({ id: 't9', title: 'PPO › Knowledge Graph' })
   })
 })
 

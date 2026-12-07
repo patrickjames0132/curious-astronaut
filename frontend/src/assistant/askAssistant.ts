@@ -64,7 +64,7 @@ import {
   turnStarted,
   selectChatKey,
 } from '../store/transcript'
-import { borrowedChats, conversationHistory, siblingContext } from '../teacher/history'
+import { conversationHistory, mentionContext } from '../teacher/history'
 import { release, stopChat, supersede } from './inFlight'
 
 /** A tool whose docked assistant runs on this engine. */
@@ -224,7 +224,8 @@ export function streamAnswer(
         typed: request.typed,
       }),
     )
-    dispatch(turnContextSet(borrowedChats(getState(), question, key), key))
+    const mentions = await mentionContext(getState(), question, key)
+    dispatch(turnContextSet(mentions.borrowed, key))
     let failed = false
     let failure = 'This answer stopped before it finished.'
     let produced = false
@@ -236,7 +237,7 @@ export function streamAnswer(
           provider,
           source_ids: sourceIds,
           history,
-          thread_context: siblingContext(getState(), question, key),
+          thread_context: mentions.context,
           ...(request.quick && { quick: true }),
           ...(request.places?.length && { places: request.places }),
           ...(request.figures?.length && { figures: request.figures }),

@@ -269,7 +269,8 @@ export const HOME_TOUR: TourStep[] = [
     title: 'Type @ to name a paper or a thread',
     body:
       'Start any word with @ and suggestions appear as you type: this exploration’s ' +
-      'other chats first, then papers. In a chat the top row is “Search for …”: press ' +
+      'other chats first, then chats from your other explorations and library sources, ' +
+      'each under its name, then papers. In a chat the top row is “Search for …”: press ' +
       'Enter and Curious Astronaut searches properly for what you typed and lists what it ' +
       'found. Arrow down onto a paper and Enter opens it in a thread of its own, as does a ' +
       'click. To ask about it here instead, click its Chat about, or press Shift+Enter: it ' +

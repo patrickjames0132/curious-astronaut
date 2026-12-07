@@ -379,3 +379,39 @@ def test_a_store_from_before_spaces_gains_the_column():
     conn.close()
     assert [row["id"] for row in sessions.list_sessions()] == ["old"]
     assert sessions.library_space("anything") is None
+
+
+def _with_chats(name: str, chats: list[tuple[str, str, list]], source_id: str | None = None) -> dict:
+    """A blob with chat threads (id, title, turns) and a paper thread."""
+    threads = [
+        {"id": chat_id, "title": title, "identity": None, "summary": f"About {title}", "data": {"chat": turns}}
+        for chat_id, title, turns in chats
+    ]
+    threads.append({"id": "paper", "title": "A paper", "identity": "s2:x", "data": {"chat": []}})
+    exploration: dict = {"threads": threads}
+    if source_id:
+        exploration["library"] = {"sourceId": source_id}
+    return {"name": name, "chat": [], "exploration": exploration}
+
+
+def test_every_talked_in_chat_is_listed_from_every_space():
+    asked = [{"role": "user", "text": "What is a policy?"}]
+    deep_rl = sessions.save_session(_with_chats("Deep RL", [("one", "Policies", asked), ("two", "New chat", [])]))
+    book = sessions.save_session(_with_chats("Sutton & Barto", [("three", "Bellman", asked)], "book1"))
+    rows = sessions.all_chats()
+    assert [(row["space_name"], row["title"]) for row in rows] == [
+        ("Sutton & Barto", "Bellman"),
+        ("Deep RL", "Policies"),
+    ]
+    assert rows[0] == {
+        "space_id": book["id"],
+        "space_name": "Sutton & Barto",
+        "source_id": "book1",
+        "chat_id": "three",
+        "title": "Bellman",
+        "summary": "About Bellman",
+    }
+    assert rows[1]["source_id"] is None
+    assert sessions.chat_turns(deep_rl["id"], "one") == asked
+    assert sessions.chat_turns(deep_rl["id"], "paper") is None
+    assert sessions.chat_turns("nowhere", "one") is None

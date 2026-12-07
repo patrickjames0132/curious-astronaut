@@ -1,6 +1,7 @@
 # `src/mentions`
 
-Naming a paper — or another discussion in this exploration — in the chat bar:
+Naming a paper — or another discussion, in this exploration or (v9.32.0)
+another space — in the chat bar:
 type `@`, pick from the suggestions that appear, and the message carries a real
 paper (or a real thread's history) rather than a phrase the assistant has to go
 and resolve.
@@ -15,6 +16,10 @@ mentions/
                               thread rows, the search row, keyboard selection
   MentionSuggestions.tsx    — the dropdown above the composer: the search row,
                               threads, then papers
+  spaceChats.ts             — chats in other spaces (v9.32.0): the list `@`
+                              offers, fetched afresh each time it opens; the
+                              turns a mention of one carries; and the window
+                              event that goes there
   attachments.ts            — a pick as an attachment (v8.29.0): cut the
                               `@query`, the `Attached:` line written on send
                               and read back for the transcript
@@ -87,6 +92,21 @@ question or losing the paper.
   name a discussion to attach rather than a paper to look up. Nothing else
   about a thread mention is tracked in the draft: the text is the whole
   reference, and `send` resolves it against the exploration's threads.
+
+  **Other spaces' chats follow, both ways** (v9.32.0, the OnePager's stage
+  2b). Since v9.31.0 a library source's chats live in its own space, apart
+  from the rail's explorations, so `@` reaching only the open space's chats
+  cut a book's chats off from the papers' and the papers' from the book's
+  (Patrick: *"it should go both ways"*). Below this space's chats come every
+  other space's chats that have been talked in, each space under its own
+  name (a library source's marked 📚), the most recently updated first,
+  matched by the chat's title or its space's name and capped at a dozen
+  (`OTHER_SPACE_LIMIT`). Inside a source's space the first head reads
+  "Chats on this source". The list (`GET /api/sessions/chats`) is fetched
+  afresh each time `@` opens, so a chat saved a moment ago elsewhere is
+  there. Such a pick inserts `@thread[Space › Chat]` (`threadLabel`): the
+  space's name keeps it from being taken for a same-named chat here, and
+  says where it lives.
 
   This replaced a separate picker that opened only on the literal keyword
   `@thread` (v7.22.0–v7.25.0). The keyword was the problem: the tour said
@@ -364,5 +384,11 @@ is claimed when the resolve was skipped.
 A picked thread's `@thread[Title]` attaches bounded, labelled sibling history
 to the message (`teacher/history.ts`'s `siblingContext`) rather than resolving
 a paper or changing the canvas. The sent answer retains stable thread ids for
-its `Context from` navigation controls. See `teacher/README.md` for the send
+its `Context from` navigation controls. A chat from another space
+(`@thread[Space › Chat]`, v9.32.0) carries its history the same way, read
+from the store when its exploration is loaded this sitting and otherwise
+from its last save (`spaceChats.ts`'s `mentionedSpaceChats`, through
+`teacher/history.ts`'s `mentionContext`). Its chip goes there (Patrick):
+`requestChatOpen` asks the shell (`App.tsx`) to open its exploration with
+the chat full screen, or its source's viewer with the chat in Nova's panel. See `teacher/README.md` for the send
 side; this package only puts the reference in the text.

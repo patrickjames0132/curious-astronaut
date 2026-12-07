@@ -83,6 +83,39 @@ describe('MentionSuggestions', () => {
     expect(onPick).toHaveBeenCalledWith({ kind: 'thread', thread: { id: 't1', title: 'PPO' } })
   })
 
+  it('groups other spaces’ chats under each space’s name, a source’s marked 📚 (v9.32.0)', () => {
+    render(
+      <MentionSuggestions
+        threads={[
+          { id: 't1', title: 'Policy gradients' },
+          { id: 't2', title: 'Value iteration', space: { id: 'x', name: 'Deep RL' } },
+          { id: 't3', title: 'Q-learning', space: { id: 'x', name: 'Deep RL' } },
+          {
+            id: 't4',
+            title: 'Bellman',
+            space: { id: 'y', name: 'Sutton & Barto', sourceId: 'book1' },
+          },
+        ]}
+        ownHeading="Chats on this source"
+        papers={[]}
+        highlighted={-1}
+        loading={false}
+        onPick={vi.fn()}
+      />,
+    )
+    const list = screen.getByRole('listbox')
+    const lines = Array.from(list.children).map((child) => child.textContent)
+    expect(lines).toEqual([
+      'Chats on this source',
+      '💬Policy gradients',
+      'Deep RL',
+      '💬Value iteration',
+      '💬Q-learning',
+      '📚 Sutton & Barto',
+      '💬Bellman',
+    ])
+  })
+
   it('numbers rows across both sections, so one highlight walks one list', () => {
     render(
       <MentionSuggestions

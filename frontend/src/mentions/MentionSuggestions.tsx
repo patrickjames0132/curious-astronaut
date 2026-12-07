@@ -7,7 +7,8 @@
  *
  * Above rather than below because the composer sits at the bottom of the panel
  * and a list below it would open off-screen. Two sections, threads first: the
- * reader's other discussions in this exploration, then the paper results. A
+ * reader's other discussions in this exploration (and since v9.32.0, other
+ * spaces' chats under each space's name), then the paper results. A
  * paper row is the **title** over `authors • venue • year` — the venue earns
  * its place here specifically, since two papers with near-identical titles
  * have to be told apart before one is picked, and where it was published is
@@ -34,7 +35,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import type { AnimationEvent } from 'react'
 import type { MentionPaper } from '../api'
 import type { MentionChoice, MentionThread } from './parse'
@@ -42,8 +43,11 @@ import './mentions.css'
 
 /** Props for {@link MentionSuggestions}. */
 export interface MentionSuggestionsProps {
-  /** The sibling threads matching the query, listed first. */
+  /** The threads matching the query, listed first: this space's, then
+   *  (v9.32.0) other spaces', grouped by space. */
   threads: MentionThread[]
+  /** The heading over this space's own chats. */
+  ownHeading?: string
   /** The paper candidates to show, in the order the backend ranked them. */
   papers: MentionPaper[]
   /** What the search row searches for, or null for no search row. */
@@ -105,6 +109,19 @@ export function hintFor(
 }
 
 /**
+ * The heading over a group of chats: this space's, or another space's name,
+ * a library source's marked 📚 (v9.32.0).
+ *
+ * @param thread The group's first chat.
+ * @param ownHeading The heading for this space's own.
+ * @returns The heading.
+ */
+function spaceHeading(thread: MentionThread, ownHeading: string): string {
+  if (!thread.space) return ownHeading
+  return thread.space.sourceId ? `📚 ${thread.space.name}` : thread.space.name
+}
+
+/**
  * Render the mention dropdown.
  *
  * @param props See {@link MentionSuggestionsProps}.
@@ -112,6 +129,7 @@ export function hintFor(
  */
 export default function MentionSuggestions({
   threads,
+  ownHeading = 'Discussions in this exploration',
   papers,
   search = null,
   highlighted,
@@ -166,34 +184,37 @@ export default function MentionSuggestions({
             </span>
           </button>
         )}
-        {threads.length > 0 && (
-          <>
-            <div className="mention-head">Discussions in this exploration</div>
-            {threads.map((thread, position) => {
-              const index = offset + position
-              return (
-                <button
-                  key={`thread:${thread.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={index === highlighted}
-                  className={`mention-row${index === highlighted ? ' on' : ''}`}
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                    onPick({ kind: 'thread', thread })
-                  }}
-                >
-                  <span className="mention-icon" aria-hidden="true">
-                    💬
-                  </span>
-                  <span className="mention-text">
-                    <span className="mention-title">{thread.title}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </>
-        )}
+        {threads.map((thread, position) => {
+          const index = offset + position
+          // A heading wherever the space changes: this one's chats, then
+          // each other space's under its name (v9.32.0).
+          const heading =
+            position === 0 || threads[position - 1].space?.id !== thread.space?.id
+              ? spaceHeading(thread, ownHeading)
+              : null
+          return (
+            <Fragment key={`thread:${thread.space?.id ?? ''}:${thread.id}`}>
+              {heading && <div className="mention-head">{heading}</div>}
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === highlighted}
+                className={`mention-row${index === highlighted ? ' on' : ''}`}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  onPick({ kind: 'thread', thread })
+                }}
+              >
+                <span className="mention-icon" aria-hidden="true">
+                  💬
+                </span>
+                <span className="mention-text">
+                  <span className="mention-title">{thread.title}</span>
+                </span>
+              </button>
+            </Fragment>
+          )
+        })}
         {showPapers && (
           <div className="mention-head">
             All paper results

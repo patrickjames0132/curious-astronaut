@@ -57,6 +57,7 @@ import {
   DEFAULT_SEARCH_OPTIONS,
   type AnswerFigure,
   type Beat,
+  type BorrowedThread,
   type ChatMsg,
   type MentionPaper,
   type SearchOptions,
@@ -113,7 +114,8 @@ import {
   withBody,
   withoutMention,
 } from '../mentions/attachments'
-import { mentionText, readMessage } from '../mentions/parse'
+import { mentionText, readMessage, threadLabel } from '../mentions/parse'
+import { requestChatOpen, useOtherSpaceChats } from '../mentions/spaceChats'
 import type { MentionChoice } from '../mentions/parse'
 import { useMentionSuggestions } from '../mentions/useMentionSuggestions'
 import { DRAFT_EVENT, draftWaiting, takeDraft } from './composerDraft'
@@ -441,9 +443,26 @@ export default function Teacher({
   )
   // Beside the course or the Reader, `@` offers chats only (as their own
   // panels did): that assistant has no numbered papers to attach one to.
+  /**
+   * Follow a chat a question carried: here, open it; in another space
+   * (v9.32.0), go there (Patrick), its exploration or its source's viewer.
+   *
+   * @param thread The chat.
+   */
+  const openBorrowed = (thread: BorrowedThread) => {
+    if (thread.space) requestChatOpen(thread.space, thread.id)
+    else void dispatch(openChat(thread.id))
+  }
+  // Chats in other spaces (v9.32.0): the other explorations' and the
+  // library sources', after this one's, both ways.
+  const otherSpaces = useOtherSpaceChats(explorationRecord?.id ?? '')
+  const mentionThreads = useMemo(
+    () => [...siblingThreads, ...otherSpaces.threads],
+    [siblingThreads, otherSpaces.threads],
+  )
   const mentions = useMentionSuggestions(
     provider,
-    siblingThreads,
+    mentionThreads,
     landing,
     landing || view ? undefined : graphPapers,
   )
@@ -451,6 +470,13 @@ export default function Teacher({
   // usually clears the hook's results in the same render, so the exit plays
   // over the last list that was actually on screen, not an emptied one.
   const mentionsPanel = usePresence(mentions.open)
+  // Fetched afresh each time the `@` list opens, so a chat saved a moment
+  // ago elsewhere is offered.
+  const mentionTyping = mentions.active !== null
+  const refreshOtherSpaces = otherSpaces.refresh
+  useEffect(() => {
+    if (mentionTyping) refreshOtherSpaces()
+  }, [mentionTyping, refreshOtherSpaces])
   const lastMentions = useRef(mentions)
   if (mentions.open) lastMentions.current = mentions
   const shownMentions = mentions.open ? mentions : lastMentions.current
@@ -1670,7 +1696,7 @@ export default function Teacher({
               key={`c${index}`}
               message={message}
               {...tags(message, index)}
-              onThreadOpen={(id) => void dispatch(openChat(id))}
+              onThreadOpen={openBorrowed}
               // A lecture's turn is its beats (v8.50.0): nothing of its own to
               // light, so it is neither clicked nor shown lit as a whole.
               active={!message.beats?.length && lights && passages?.active === index}
@@ -1740,7 +1766,7 @@ export default function Teacher({
         key={`c${index}`}
         message={message}
         {...tags(message, index)}
-        onThreadOpen={(id) => void dispatch(openChat(id))}
+        onThreadOpen={openBorrowed}
         active={activeChat === index}
         streaming={asking || searching}
         // Only the turn being generated gets the live trace treatment (`isLive`);
@@ -2061,7 +2087,7 @@ export default function Teacher({
           chips={attached.map((choice) => ({
             key: attachmentKey(choice),
             kind: choice.kind,
-            title: choice.kind === 'paper' ? choice.paper.title : choice.thread.title,
+            title: choice.kind === 'paper' ? choice.paper.title : threadLabel(choice.thread),
           }))}
           onRemove={(key) => {
             setAttached((current) => current.filter((choice) => attachmentKey(choice) !== key))
@@ -2079,6 +2105,11 @@ export default function Teacher({
           {mentionsPanel.present && (
             <MentionSuggestions
               threads={shownMentions.threads}
+              ownHeading={
+                explorationRecord?.library
+                  ? 'Chats on this source'
+                  : 'Discussions in this exploration'
+              }
               papers={shownMentions.papers}
               search={shownMentions.search}
               highlighted={shownMentions.highlighted}

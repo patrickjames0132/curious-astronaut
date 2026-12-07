@@ -8,6 +8,8 @@ GET   /api/sessions            -> list saved explorations (metadata only)
 POST  /api/sessions            -> save an exploration (new, or overwrite by id)
 GET   /api/sessions/<id>       -> full exploration to restore
 GET   /api/sessions/library/<source id> -> a library source's space, if any (v9.31.0)
+GET   /api/sessions/chats      -> every chat talked in, in every space (v9.32.0)
+GET   /api/sessions/<id>/chats/<chat id> -> one chat's turns (v9.32.0)
 PATCH /api/sessions/<id>       -> rename an exploration
 DEL   /api/sessions/<id>       -> delete an exploration
 POST  /api/sessions/title      -> name an exploration after its conversation
@@ -88,6 +90,36 @@ def api_library_space(source_id: str) -> Response:
         yet (it's made on the first question and saved like any other).
     """
     return jsonify({"id": sessions_service.library_space(source_id)})
+
+
+@bp.get("/api/sessions/chats")
+def api_all_chats() -> Response:
+    """Every chat talked in, in every space (v9.32.0): what a chat's ``@``
+    offers from the other explorations and library sources.
+
+    Returns:
+        JSON ``{chats: [...]}``, rows as ``all_chats`` gives them.
+    """
+    return jsonify({"chats": sessions_service.all_chats()})
+
+
+@bp.get("/api/sessions/<session_id>/chats/<chat_id>")
+def api_chat_turns(session_id: str, chat_id: str) -> ResponseReturnValue:
+    """One saved chat's turns (v9.32.0), for a mention of it from another
+    space.
+
+    Args:
+        session_id: The space it's in.
+        chat_id: The chat's thread id.
+
+    Returns:
+        JSON ``{chat: [...]}``; ``{error}`` with HTTP 404 when there's no
+        such space or chat.
+    """
+    turns = sessions_service.chat_turns(session_id, chat_id)
+    if turns is None:
+        return jsonify({"error": "no such chat"}), 404
+    return jsonify({"chat": turns})
 
 
 @bp.get("/api/sessions/<session_id>")

@@ -99,7 +99,7 @@ export interface ChatMsg {
   /** Answer requested via Quick response; available before its first token. */
   quickResponse?: boolean
   /** Explicitly attached sibling discussions, with stable navigation ids. */
-  borrowedThreads?: { id: string; title: string }[]
+  borrowedThreads?: BorrowedThread[]
   role: 'user' | 'assistant'
   text: string
   /**
@@ -451,6 +451,87 @@ export async function fetchLibrarySpace(sourceId: string): Promise<string | null
   const res = await fetch(`/api/sessions/library/${encodeURIComponent(sourceId)}`)
   if (!res.ok) throw new Error(`Couldn’t open this source’s chats (${res.status})`)
   return ((await res.json()) as { id: string | null }).id
+}
+
+/** A chat a question carried along: its id and label, and (v9.32.0) for a
+ *  chat in another space, the space a click goes to. */
+export interface BorrowedThread {
+  id: string
+  title: string
+  /** The space it's in, when not the asking chat's own. */
+  space?: ChatSpace
+}
+
+/** A space a chat lives in: an exploration, or a library source's space. */
+export interface ChatSpace {
+  /** The exploration's id. */
+  id: string
+  name: string
+  /** The library source, for a source's space; absent for an exploration. */
+  sourceId?: string
+}
+
+/** One saved chat in some space, as `GET /api/sessions/chats` lists it. */
+export interface SpaceChat {
+  space: ChatSpace
+  chatId: string
+  title: string
+  summary: string | null
+}
+
+/**
+ * Every chat talked in, in every space (v9.32.0): what a chat's `@` offers
+ * from the other explorations and library sources. Never throws: a failure
+ * offers none.
+ *
+ * @returns The chats, the most recently updated space first.
+ */
+export async function fetchSpaceChats(): Promise<SpaceChat[]> {
+  try {
+    const res = await fetch('/api/sessions/chats')
+    if (!res.ok) return []
+    const { chats } = (await res.json()) as {
+      chats: {
+        space_id: string
+        space_name: string
+        source_id: string | null
+        chat_id: string
+        title: string
+        summary: string | null
+      }[]
+    }
+    return chats.map((row) => ({
+      space: {
+        id: row.space_id,
+        name: row.space_name,
+        ...(row.source_id && { sourceId: row.source_id }),
+      },
+      chatId: row.chat_id,
+      title: row.title,
+      summary: row.summary,
+    }))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * One saved chat's turns (v9.32.0), for a mention of it from another space.
+ *
+ * @param spaceId The space it's in.
+ * @param chatId The chat's id.
+ * @returns Its turns, or empty when it's gone or can't be read.
+ */
+export async function fetchSpaceChat(spaceId: string, chatId: string): Promise<ChatMsg[]> {
+  try {
+    const res = await fetch(
+      `/api/sessions/${encodeURIComponent(spaceId)}/chats/${encodeURIComponent(chatId)}`,
+    )
+    if (!res.ok) return []
+    return ((await res.json()) as { chat: ChatMsg[] }).chat
+  } catch {
+    return []
+  }
 }
 
 /**

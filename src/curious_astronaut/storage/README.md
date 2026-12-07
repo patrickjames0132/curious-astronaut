@@ -43,7 +43,10 @@ list backed by it would work all afternoon and then quietly empty overnight.
   library source's **space**, the exploration its chats live in:
   `list_sessions` leaves those out (the library opens them, never the
   rail), `library_space` finds one, and `delete_library_spaces` removes
-  them with their source.
+  them with their source. `all_chats` (v9.32.0) lists every chat talked
+  in, in every space, spaces and explorations alike, and `chat_turns`
+  reads one chat's turns: what a chat's `@` offers from another space,
+  and what a mention of one carries.
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,
