@@ -1286,3 +1286,63 @@ def test_a_course_stands_where_the_graph_would(monkeypatch):
     assert "the course's assistant" in prompt
     assert "THE COURSE, on the paper 'DQN'" in prompt
     assert "No citation graph is open" not in prompt
+
+
+# --- what the counts are counting (v9.33.0) ----------------------------------
+
+
+def test_a_source_search_names_its_sources_grouped(monkeypatch):
+    """Three passages from one book are one source read at its pages, not the
+    title three times — and a page two passages share is listed once."""
+    monkeypatch.setattr(
+        researcher.tools.retrieval,
+        "search",
+        lambda query, **kwargs: [
+            {"source_id": "src1", "source_title": "My Textbook", "page": 40, "text": "A."},
+            {"source_id": "src1", "source_title": "My Textbook", "page": 12, "text": "B."},
+            {"source_id": "src1", "source_title": "My Textbook", "page": 40, "text": "C."},
+        ],
+    )
+    model = scripted(
+        [("search_sources", ['{"query": "momentum"}'])],
+        [final("See [S1, p.12].", [])],
+    )
+    out = run(model, monkeypatch, library=LIBRARY)
+    trace = next(event for event in out if isinstance(event, events.SourceSearchTrace))
+    assert trace.sources == [
+        events.FoundSource(source=1, title="My Textbook", passages=3, pages=[12, 40])
+    ]
+    assert provenance_of(out).sources == [events.FoundSource(source=1, title="My Textbook")]
+
+
+def test_a_paper_search_names_the_papers_it_numbered(monkeypatch):
+    stub_scout(monkeypatch, found=FOUND)
+    model = scripted(
+        [("find_papers", ['{"need": "what is new"}'])],
+        [final("As shown in [4].", [4])],
+    )
+    out = run(model, monkeypatch)
+    trace = [event for event in out if isinstance(event, events.SearchTrace)][-1]
+    assert trace.papers == [
+        events.FoundPaper(node_id="new1", idx=4, title="A Very Recent Result", year=2026)
+    ]
+    # The grounding line names what the prose cited, by its number.
+    assert [(paper.node_id, paper.idx) for paper in provenance_of(out).papers] == [("new1", 4)]
+
+
+def test_the_web_pages_reach_the_chip_and_the_grounding_line(monkeypatch):
+    """Web pages are counted, never cited, so the grounding line lists every
+    page the scout came back with — each once, however many runs found it."""
+    monkeypatch.setitem(researcher_config.BUDGETS, "web_searches", 2)
+    page = web_worker.WebSource(title="Release notes", url="https://x.test", note="v2 shipped")
+    stub_web(monkeypatch, sources=[page])
+    model = scripted(
+        [("search_web", ['{"need": "did it ship"}'])],
+        [("search_web", ['{"need": "when did it ship"}'])],
+        [final("It shipped.", [])],
+    )
+    out = run(model, monkeypatch)
+    found = events.FoundPage(title="Release notes", url="https://x.test")
+    traces = [event for event in out if isinstance(event, events.WebSearchTrace) and event.ok]
+    assert all(trace.pages == [found] for trace in traces if not trace.pending)
+    assert provenance_of(out).pages == [found]

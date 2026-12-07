@@ -639,3 +639,116 @@ describe('editing a question', () => {
     expect(screen.getByText('what is attenton?')).toBeTruthy()
   })
 })
+
+describe('the items behind a count (v9.33.0)', () => {
+  const PAPER = { node_id: 'p7', idx: 7, title: 'Suppressing quantum errors', year: 2023 }
+  const PAGE = { title: 'Meet Willow', url: 'https://www.blog.test/willow' }
+  const SEARCH: TraceEvent = {
+    action: 'search',
+    ok: true,
+    query: 'surface codes',
+    found: 1,
+    papers: [PAPER],
+  }
+  const WEB: TraceEvent = {
+    action: 'search_web',
+    ok: true,
+    need: 'willow',
+    found: 1,
+    pages: [PAGE],
+  }
+  const PROVENANCE = {
+    kind: 'answered' as const,
+    had_library: false,
+    searches: 0,
+    passages: 0,
+    paper_searches: 1,
+    web_searches: 1,
+    web_pages: 1,
+    cited_sources: 0,
+    cited_papers: 1,
+    papers: [PAPER],
+    pages: [PAGE],
+  }
+
+  it('folds a chip’s count open to its papers, and a click spotlights one', () => {
+    const onRefClick = vi.fn()
+    const onActivate = vi.fn()
+    render(
+      <ChatMessage
+        message={turn({ text: 'Answer.', trace: [SEARCH, WEB], graph: GRAPH })}
+        active={false}
+        streaming={false}
+        onEnlarge={() => {}}
+        onRefClick={onRefClick}
+        onActivate={onActivate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /\d+ steps?/ }))
+    const toggle = screen.getByRole('button', { name: /1 new/ })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByTitle('Open Suppressing quantum errors'))
+    expect(onRefClick).toHaveBeenCalledWith('p7')
+    // Neither the toggle nor the item re-lights the whole answer.
+    expect(onActivate).not.toHaveBeenCalled()
+    // A web page links out, named by its host.
+    fireEvent.click(screen.getByRole('button', { name: /1 page/ }))
+    const link = screen.getByTitle(PAGE.url)
+    expect(link.getAttribute('href')).toBe(PAGE.url)
+    expect(link.textContent).toContain('blog.test')
+  })
+
+  it('seeds a thread on a paper from a turn asked without a graph', () => {
+    const onPaperSeed = vi.fn()
+    render(
+      <ChatMessage
+        message={turn({ text: 'Answer.', trace: [{ ...SEARCH, provider: 'openalex' }] })}
+        active={false}
+        streaming={false}
+        onEnlarge={() => {}}
+        onRefClick={() => {}}
+        onPaperSeed={onPaperSeed}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /\d+ steps?/ }))
+    fireEvent.click(screen.getByRole('button', { name: /1 new/ }))
+    fireEvent.click(screen.getByTitle('Open Suppressing quantum errors'))
+    expect(onPaperSeed).toHaveBeenCalledWith('p7', 'openalex')
+  })
+
+  it('folds the grounding line open to what it counted, under headings', () => {
+    render(
+      <ChatMessage
+        message={turn({ text: 'Answer.', provenance: PROVENANCE, graph: GRAPH })}
+        active={false}
+        streaming={false}
+        onEnlarge={() => {}}
+      />,
+    )
+    const toggle = screen.getByRole('button', { name: /grounded in 1 paper \+ 1 web page/ })
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Papers')).toBeTruthy()
+    expect(screen.getByText('Web')).toBeTruthy()
+  })
+
+  it('leaves an older save’s counts as plain text', () => {
+    const { papers: _papers, pages: _pages, ...counts } = PROVENANCE
+    render(
+      <ChatMessage
+        message={turn({
+          text: 'Answer.',
+          provenance: counts,
+          trace: [{ ...SEARCH, papers: undefined }],
+        })}
+        active={false}
+        streaming={false}
+        onEnlarge={() => {}}
+      />,
+    )
+    expect(document.querySelector('.found-toggle')).toBeNull()
+    expect(screen.getByText(/grounded in 1 paper/)).toBeTruthy()
+  })
+})

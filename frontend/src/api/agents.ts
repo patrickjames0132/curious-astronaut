@@ -498,6 +498,39 @@ export async function streamLecture(
  * yet shown, or searching for off-graph papers. Surfaced live in the chat as
  * the agent works.
  */
+/**
+ * A paper a step turned up, or an answer cited, as the folded-open lists name
+ * it (v9.33.0) — the items behind a count like "6 new".
+ */
+export interface FoundPaper {
+  /** What a click acts on: a spotlight on the graph, or a new thread. */
+  node_id: string
+  /** The `[n]` the model knows it by, when it is on the numbered list. */
+  idx?: number | null
+  title: string
+  year?: number | null
+  /** The paper's landing page; may be empty. */
+  url?: string
+}
+
+/** A library source a step searched into, or an answer cited (v9.33.0). */
+export interface FoundSource {
+  /** The `[Sn]` index, resolved through the turn's `sourceRefs` to open it;
+   *  null when the source isn't on the numbered library. */
+  source?: number | null
+  title: string
+  /** How many of the step's passages came from it (0 on a cited source). */
+  passages?: number
+  /** The pages those passages sit on, ascending. */
+  pages?: number[]
+}
+
+/** A web page the web scout came back with (v9.33.0). */
+export interface FoundPage {
+  title: string
+  url: string
+}
+
 export interface TraceEvent {
   action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure'
   ok: boolean
@@ -543,6 +576,13 @@ export interface TraceEvent {
    * from before this field existed (renders as a generic "Tried" then).
    */
   reason?: 'empty_query' | 'steps_exhausted' | 'budget_exhausted' | 'error'
+  /** The new papers behind `found` — search and expand (v9.33.0). Absent on
+   *  older saves, whose chip then stays a plain count. */
+  papers?: FoundPaper[]
+  /** The sources the passages came from — search_sources (v9.33.0). */
+  sources?: FoundSource[]
+  /** The pages the scout came back with — search_web (v9.33.0). */
+  pages?: FoundPage[]
 }
 
 /**
@@ -765,6 +805,12 @@ export interface ProvenanceEvent {
   cited_sources: number
   /** Graph papers the finished prose cites. */
   cited_papers: number
+  /** What those counts are counting (v9.33.0), for the grounding line to
+   *  fold open to: cited papers and sources, and every web page found.
+   *  Absent on older saves, whose line then stays a plain count. */
+  papers?: FoundPaper[]
+  sources?: FoundSource[]
+  pages?: FoundPage[]
 }
 
 /**

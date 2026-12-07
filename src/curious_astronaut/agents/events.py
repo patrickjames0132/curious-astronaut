@@ -238,6 +238,70 @@ class PaperRefs(BaseModel):
     refs: dict[str, PaperRef]
 
 
+class FoundPaper(BaseModel):
+    """One paper a step turned up, or an answer cited, named for a list.
+
+    The trace chips and the grounding line used to carry only counts ("6
+    new", "grounded in 4 papers"), which left the reader taking the number on
+    trust. Each now carries the items behind it, so the count folds open to
+    show them (v9.33.0). ``node_id`` is what a click acts on: a spotlight on
+    the graph, or a new thread seeded on the paper when there is none.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    node_id: str
+    #: The ``[n]`` the model knows it by, when it is on the numbered list.
+    idx: int | None = None
+    title: str
+    year: int | None = None
+    #: The paper's landing page, for a click with nowhere else to go. May be empty.
+    url: str = ""
+
+
+class FoundSource(BaseModel):
+    """One library source a step searched into, or an answer cited.
+
+    Passages are grouped by source rather than listed one by one: five
+    passages from the same book are one source read at five pages, and the
+    list should say that rather than repeat the title five times.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The ``[Sn]`` index into the turn's numbered library, which the
+    #: frontend resolves through the turn's ``SourceRefs`` to open it. None
+    #: when the source isn't on that list (the passage is then unciteable).
+    source: int | None = None
+    title: str
+    #: How many of the step's passages came from it (0 on a cited source).
+    passages: int = 0
+    #: The pages those passages sit on, ascending and distinct.
+    pages: list[int] = []
+
+
+class FoundPage(BaseModel):
+    """One web page the web scout came back with."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+    url: str
+
+
+def found_paper(node: Node, idx: int | None) -> FoundPaper:
+    """Name a numbered paper for a trace's or the grounding line's list.
+
+    Args:
+        node: The paper.
+        idx: Its ``[n]`` on the numbered list, when it has one.
+
+    Returns:
+        The paper, as the lists carry it.
+    """
+    return FoundPaper(node_id=node.id, idx=idx, title=node.title, year=node.year, url=node.url)
+
+
 class Provenance(BaseModel):
     """Where an answer's knowledge actually came from — observed, not claimed.
 
@@ -292,6 +356,14 @@ class Provenance(BaseModel):
     #: nothing grounded the answer but the model's own knowledge.
     cited_sources: int
     cited_papers: int
+    #: What those counts are counting (v9.33.0), so the grounding line folds
+    #: open to name them: the cited papers and library sources, and every page
+    #: the web scout came back with (web pages are counted, not cited — see
+    #: ``web_pages``). The counts stay alongside, because saved turns from
+    #: before carry nothing else and the line still renders from them.
+    papers: list[FoundPaper] = []
+    sources: list[FoundSource] = []
+    pages: list[FoundPage] = []
 
 
 class Done(BaseModel):
@@ -345,6 +417,8 @@ class ExpandTrace(BaseModel):
     title: str | None
     relation: str | None
     found: int | None = None
+    #: The new papers behind ``found`` (v9.33.0), for the chip to fold open.
+    papers: list[FoundPaper] = []
 
 
 class SearchTrace(BaseModel):
@@ -374,6 +448,8 @@ class SearchTrace(BaseModel):
     year_from: int | None = None
     year_to: int | None = None
     reason: Literal["empty_query", "steps_exhausted", "budget_exhausted", "error"] | None = None
+    #: The new papers behind ``found`` (v9.33.0), for the chip to fold open.
+    papers: list[FoundPaper] = []
     #: Emitted *before* the work starts, so the reader sees the search begin
     #: rather than a silent gap. A scouting run is several provider calls
     #: deep and nothing else reaches the stream while it runs. The frontend
@@ -392,6 +468,8 @@ class SourceSearchTrace(BaseModel):
     ok: bool
     query: str
     found: int | None = None
+    #: The sources those passages came from (v9.33.0), for the chip to fold open.
+    sources: list[FoundSource] = []
 
 
 class WebSearchTrace(BaseModel):
@@ -411,6 +489,8 @@ class WebSearchTrace(BaseModel):
     need: str
     #: How many pages came back carrying a usable URL.
     found: int | None = None
+    #: Those pages (v9.33.0), for the chip to fold open.
+    pages: list[FoundPage] = []
     #: Emitted before the run starts — see ``SearchTrace.pending``. It matters
     #: most here: a web scout is the longest-running thing in the app.
     pending: bool = False

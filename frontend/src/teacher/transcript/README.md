@@ -21,6 +21,8 @@ transcript/
   hastText.ts        — a hast node's text (a code block's code, a link's words)
   provenance.ts      — the counts under an answer -> the one grounding line
                        (a lecture's comes from its scope instead — see below)
+  FoundList.tsx      — the items behind a count ("6 new", "grounded in …"),
+                       folded open in place (v9.33.0)
 ```
 
 ## The pieces
@@ -133,6 +135,31 @@ transcript/
   conversational turn renders no line: a greeting asserts nothing, so
   attributing it would be noise.
 
+- **`FoundList`** — the items behind a count (v9.33.0). A trace chip's
+  `6 new` / `5 pages` / `3 passages` and the grounding line itself used to be
+  numbers the reader took on trust; each now carries its list
+  (`TraceEvent.papers`/`sources`/`pages`, the same three on
+  `ProvenanceEvent`), and the count becomes a `FoundToggle` — same words, a
+  caret — that folds a `FoundList` open in place, indented under the chip
+  behind a hairline in its accent. An inline fold, not a popover (Patrick): it
+  matches the trace's own caret and the lecture's beats, and stays open while
+  the reader works down it. Things worth knowing:
+  - **Hovering underlines.** The bubble around a count lights up on hover
+    too, so the toggle and every listed item underline under the pointer —
+    that is what says which of the two a click will hit (Patrick).
+  - **An item opens what its marker would.** A paper is spotlit when the turn
+    was asked over a graph (`message.graph` set) and seeded as a thread of its
+    own when it wasn't — with the backend the chip recorded, since a paper id
+    means nothing outside it; a library source opens in the library's viewer
+    at its first page, through the turn's `[Sn]` index; a web page opens in a
+    new tab. Every click stops at the item, so none also re-lights the answer.
+  - **Passages list by source,** with their pages: five passages from one book
+    are one book read at five pages, not its title five times.
+  - **The grounding line's web pages are every page found,** not the cited
+    ones: web pages are counted, never cited (see `provenance`).
+  - **Older saves keep their plain counts.** A turn saved before the lists
+    existed has nothing to fold open, so nothing becomes a toggle.
+
 ## A guided read's beats (v8.50.0)
 
 The Reader's guided read is a lecture too, a turn of the Reader Assistant's
@@ -230,6 +257,9 @@ callbacks dispatch into the store's highlight slice. `AnswerMarkdown` and
 the *correction affordance*, since one-click correction is what makes routing
 by model affordable in the first place. Beats lighting as they stream, trace
 chips, and clickable `[n]` citations are standing browser-milestone items.
+Its `the items behind a count` block pins the fold-open lists: a chip's and
+the grounding line's toggles, what a listed paper opens with and without a
+graph, and an older save's counts staying plain text.
 
 Lecture turns put their scope/routing metadata and response timer in a shared
 flex header, aligned on the first baseline. Only the metadata wraps; the timer

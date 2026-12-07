@@ -137,7 +137,8 @@ const NOVA_PANEL_STOPS: TourStep[] = [
     body:
       'Each question sits over Nova’s reply. The tag on a question says where you asked ' +
       'it: General, or a paper and its tool. Open “steps” on a reply to see what Nova ' +
-      'searched and read, and the clock says how long it took. While Nova is still ' +
+      'searched and read; a count like “6 new” or “grounded in …” opens to list the ' +
+      'papers, sources and web pages behind it. The clock says how long it took. While Nova is still ' +
       'searching, “Quick response” beside “Working” answers now, from what it has. ' +
       'The ✎ on a question edits it and sends it again, replacing everything after it.',
   },
