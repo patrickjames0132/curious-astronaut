@@ -4,4 +4,16 @@
   border-radius: 8px;
   border: 1px solid var(--border);
   font-size: 13px;
+  transition:
+    border-color var(--motion-pop) var(--ease-rise),
+    box-shadow var(--motion-pop) var(--ease-rise);
+}
+/* A blue glowing outline under the pointer (Patrick, 2026-12-05), the tool
+   cards' neon glow in miniature. */
+.paper-link:hover,
+.paper-link:focus-visible {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }

@@ -2,14 +2,39 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The Skylab folder setting — the default written out, not an empty box meaning it;
- *   the default itself, or the box left empty, saving as no setting; another folder saving as typed.
+ *   the default itself, or the box left empty, saving as no setting; another folder saving as typed;
+ *   the 📁 button filling in the folder the OS chooser picked.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SKYLAB_DIR, SkylabDirInput } from '../../src/settings/SettingsModal'
 
-afterEach(cleanup)
+/**
+ * The row as the modal holds it: the draft feeds the saved folder back in.
+ *
+ * @param props Component props.
+ * @param props.onChange Sees each folder the row saves.
+ * @returns The Skylab folder row.
+ */
+function Held({ onChange }: { onChange: (folder: string | null) => void }) {
+  const [folder, setFolder] = useState<string | null>(null)
+  return (
+    <SkylabDirInput
+      value={folder}
+      onChange={(next) => {
+        setFolder(next)
+        onChange(next)
+      }}
+    />
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 it('shows the default folder written out, and saves the default as no setting', () => {
   const onChange = vi.fn()
@@ -30,5 +55,31 @@ it('shows the default folder written out, and saves the default as no setting', 
 
 it('shows a folder set before', () => {
   render(<SkylabDirInput value="/Volumes/Work/Skylab" onChange={() => {}} />)
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skylab')
+})
+
+it('the 📁 button asks the server for a folder and takes the one picked', async () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: '/Volumes/Work/Lab' })))
+  vi.stubGlobal('fetch', fetchMock)
+  const onChange = vi.fn()
+  render(<Held onChange={onChange} />)
+  fireEvent.click(screen.getByRole('button', { name: /Change/ }))
+  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('/Volumes/Work/Lab'))
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Lab')
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+  expect(url).toBe('/api/settings/pick')
+  expect(JSON.parse(String(init.body))).toEqual({ kind: 'folder' })
+})
+
+it('a cancelled folder pick changes nothing', async () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: null })))
+  vi.stubGlobal('fetch', fetchMock)
+  const onChange = vi.fn()
+  render(<SkylabDirInput value="/Volumes/Work/Skylab" onChange={onChange} />)
+  const button = screen.getByRole('button', { name: /Change/ })
+  fireEvent.click(button)
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+  await waitFor(() => expect(button).not.toHaveProperty('disabled', true))
+  expect(onChange).not.toHaveBeenCalled()
   expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skylab')
 })

@@ -6346,6 +6346,38 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's explorer edge glows as wide as the rail's**
+      *(v9.30.3, Patrick, 2026-12-05)* — hovering or dragging the file
+      explorer's right edge lit a purple bar 4px wide, against the left
+      rail's 3px blue. The rail's handle straddles its border, so its 3px
+      band covers the 1px line; Skylab's panel clips its handle inside the
+      border, so the 3px band sat *beside* the lit border, 3 + 1. The band is
+      now 2px, making 3px with the border, still flush with no dark gap.
+
+- [x] **Browse for the Skylab folder**
+      *(v9.30.2, Patrick, 2026-12-05)* — the Skylab folder setting gains
+      the **📁 Change** button the config file's Location row already had,
+      so a folder can be picked rather than typed. It reuses the native
+      chooser behind `POST /api/settings/pick`, which takes an optional
+      `{"kind": "folder"}` body to open a folder dialog instead of the JSON
+      file one (`osascript choose folder` on macOS, `FolderBrowserDialog` on
+      Windows, `zenity --directory` elsewhere; macOS's trailing slash is
+      trimmed). A cancelled pick changes nothing. **Verified by**
+      `routes/test_settings.py` and `frontend/test/settings/SkylabDirInput.test.tsx`,
+      and in the browser on macOS; the Windows and Linux dialogs are untried.
+
+- [x] **Quick search's full-row highlight; glowing paper links**
+      *(v9.30.1, Patrick, 2026-12-05)* — two small touches. In the quick
+      search, a paper row's hover and selection shade stopped short of its
+      **Chat about** button, so the band looked clipped; the shade now
+      lives on the `.mention-paper` wrapper (lit through `:has()` on the
+      inner row's state), so it runs the full width, button included, while
+      the button itself still lights only under the pointer. And the shared
+      **Abstract ↗ / PDF ↗** chips (`ui/PaperLinks.tsx`, in the Citation
+      Graph's detail panel and a paper's card home) gain a glowing blue
+      outline on hover and keyboard focus, the tool cards' neon glow in
+      miniature.
+
 - [x] **Animate the rest of the UI — panels and the graph's find bar**
       *(v8.8.0–v8.11.0; closed 2026-12-05)* —
       the sibling of "Animate the arrival of the graph" (below) and of the

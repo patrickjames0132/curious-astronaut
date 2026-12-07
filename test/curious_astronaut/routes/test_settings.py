@@ -179,10 +179,27 @@ def test_pick_returns_the_native_choosers_answer(client, _config_file, monkeypat
     """The pick endpoint relays the OS dialog's choice (mocked — no real GUI)."""
     from curious_astronaut.routes import settings as settings_routes
 
-    monkeypatch.setattr(settings_routes, "_native_pick", lambda: "/somewhere/config.json")
+    monkeypatch.setattr(settings_routes, "_native_pick", lambda folder=False: "/somewhere/config.json")
     assert client.post("/api/settings/pick").json == {"path": "/somewhere/config.json"}
-    monkeypatch.setattr(settings_routes, "_native_pick", lambda: None)
+    monkeypatch.setattr(settings_routes, "_native_pick", lambda folder=False: None)
     assert client.post("/api/settings/pick").json == {"path": None}
+
+
+def test_pick_asks_for_a_folder_when_told(client, _config_file, monkeypatch):
+    """``{"kind": "folder"}`` reaches the chooser as a folder pick; no body doesn't."""
+    from curious_astronaut.routes import settings as settings_routes
+
+    asked: list[bool] = []
+
+    def fake_pick(folder: bool = False) -> str:
+        asked.append(folder)
+        return "/somewhere/Skylab"
+
+    monkeypatch.setattr(settings_routes, "_native_pick", fake_pick)
+    response = client.post("/api/settings/pick", json={"kind": "folder"})
+    assert response.json == {"path": "/somewhere/Skylab"}
+    client.post("/api/settings/pick")
+    assert asked == [True, False]
 
 
 def test_location_rejects_missing_or_invalid_targets(client, _config_file, tmp_path):
