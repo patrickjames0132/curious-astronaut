@@ -6,7 +6,7 @@
  * The dock's breadcrumb, `Exploration ▾ › Chat ▾` (v9.24.0): the exploration
  * half names the exploration on screen (a new, unsaved one by its record's
  * title), lists the rail's explorations, and opens one or starts one the way
- * the rail does; the chat half and its 🗑 stay as they were.
+ * the rail does; the chat half and its ⋮ stay as they were.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -77,7 +77,7 @@ describe('the dock’s exploration picker', () => {
   it('names the exploration, then the chat, as a breadcrumb', () => {
     mount([row('x', 'Deep RL'), row('y', 'Diffusion')])
     const exploration = screen.getByRole('button', { name: /Deep RL/ })
-    const chat = screen.getByRole('button', { name: /RL basics/ })
+    const chat = screen.getByRole('button', { name: /^RL basics/ })
     // Exploration first, chat to its right; no "In" once the breadcrumb leads.
     expect(
       exploration.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING,

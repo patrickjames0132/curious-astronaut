@@ -7,6 +7,7 @@ graph was open) as the reader works, and reopen it later.
 GET   /api/sessions            -> list saved explorations (metadata only)
 POST  /api/sessions            -> save an exploration (new, or overwrite by id)
 GET   /api/sessions/<id>       -> full exploration to restore
+GET   /api/sessions/library/<source id> -> a library source's space, if any (v9.31.0)
 PATCH /api/sessions/<id>       -> rename an exploration
 DEL   /api/sessions/<id>       -> delete an exploration
 POST  /api/sessions/title      -> name an exploration after its conversation
@@ -73,6 +74,20 @@ def api_sessions_save() -> ResponseReturnValue:
         current_app.logger.exception("session save failed")
         return jsonify({"error": "Could not save the session."}), 500
     return jsonify(record)
+
+
+@bp.get("/api/sessions/library/<source_id>")
+def api_library_space(source_id: str) -> Response:
+    """The space of a library source (v9.31.0), if its chats have begun.
+
+    Args:
+        source_id: The library source's id.
+
+    Returns:
+        JSON ``{id}``: the space's exploration id, or null when it has none
+        yet (it's made on the first question and saved like any other).
+    """
+    return jsonify({"id": sessions_service.library_space(source_id)})
 
 
 @bp.get("/api/sessions/<session_id>")

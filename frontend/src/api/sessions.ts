@@ -64,7 +64,7 @@ export interface TurnTag {
    *  "Replace cell" changes (`skylab` only, v9.21.0). */
   cellId?: string
   /** The library source a question was asked beside, in the library's
-   *  viewer (`library` only, v9.28.0). */
+   *  viewer (`library` only, v9.31.0). */
   sourceId?: string
 }
 
@@ -305,6 +305,9 @@ export interface SessionData {
     activeThreadId: string
     /** The dock's chat: the chat last in (v9.0.0, `store/chats`). */
     chatId?: string
+    /** A library source's space (v9.31.0): the server keeps it off the
+     *  rail's list (`store/explorations`'s `LibrarySpace`). */
+    library?: import('../store/explorations').LibrarySpace
     threads: import('../store/explorations').ThreadRecord[]
   }
   /**
@@ -435,6 +438,19 @@ export async function getSession(id: string): Promise<SavedSession> {
     throw new Error((data as { error?: string }).error || `Failed to load session (${res.status})`)
   }
   return (await res.json()) as SavedSession
+}
+
+/**
+ * The saved space of a library source (v9.31.0), if its chats have begun.
+ *
+ * @param sourceId The library source's id.
+ * @returns The space's exploration id, or null when it has none yet.
+ * @throws When the server can't be asked: better than starting a second space.
+ */
+export async function fetchLibrarySpace(sourceId: string): Promise<string | null> {
+  const res = await fetch(`/api/sessions/library/${encodeURIComponent(sourceId)}`)
+  if (!res.ok) throw new Error(`Couldn’t open this source’s chats (${res.status})`)
+  return ((await res.json()) as { id: string | null }).id
 }
 
 /**

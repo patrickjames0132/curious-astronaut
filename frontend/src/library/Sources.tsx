@@ -58,9 +58,22 @@ async function runPool<Item>(
  * two management entries, Library and Settings, now open the same kind of
  * thing.
  *
+ * @param props Component props.
+ * @param props.open Whether the modal is open.
+ * @param props.onClose Close it.
+ * @param props.onRemoving Called before a source is removed, to drop its
+ *        space (v9.31.0).
  * @returns The modal, or null while closed.
  */
-export default function Sources({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Sources({
+  open,
+  onClose,
+  onRemoving,
+}: {
+  open: boolean
+  onClose: () => void
+  onRemoving?: (sourceId: string) => Promise<void>
+}) {
   const dispatch = useAppDispatch()
   const { available, sources: items, loading } = useAppSelector(selectLibrary)
   const [busy, setBusy] = useState<string | null>(null) // label of the in-flight URL ingest
@@ -185,10 +198,13 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
 
   const onRemove = useCallback(
     async (id: string) => {
+      // Its space first (v9.31.0): left if open, and its pending saves
+      // settled, so none lands after the server deletes it with the source.
+      await onRemoving?.(id).catch(() => {})
       await deleteSource(id)
       await refresh()
     },
-    [refresh],
+    [onRemoving, refresh],
   )
 
   // Fades out rather than vanishing (ui/usePresence).

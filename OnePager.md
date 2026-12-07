@@ -2077,8 +2077,9 @@ than deleted so the plan doesn't get re-proposed.
         library is global, so a book's chats shouldn't land in whichever
         exploration happens to be open. Removing the source deletes its
         space (see the Delete confirmation ticket).
-      - Decide whether a `[Sn, p.N]` citation now opens the viewer at the
-        page (and lights the cited chunk) instead of the new tab.
+      - A `[Sn, p.N]` citation opens the viewer at the page, instead of the
+        raw PDF in a new tab (Patrick, 2026-12-05). Lighting the cited
+        chunk there is left for later.
 
       **Stage 2b: mention a chat in another space, both ways.** `@thread[…]`
       only reaches the open exploration's own chats today

@@ -225,7 +225,7 @@ def test_a_paper_with_no_doi_and_no_link_tries_nothing(sources):
 
 
 def test_a_library_source_is_its_own_pdf(monkeypatch, tmp_path):
-    """The library's viewer (v9.28.0) reads a book through the Reader's
+    """The library's viewer (v9.31.0) reads a book through the Reader's
     routes as ``source:<id>``: resolved to itself while its file is there,
     never looked up as a paper."""
     from curious_astronaut.services.sources import store

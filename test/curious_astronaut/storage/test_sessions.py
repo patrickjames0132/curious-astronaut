@@ -337,3 +337,45 @@ def test_skylab_chats_names_the_chat_that_asked_most():
     saved = sessions.save_session(blob)
     assert sessions.skylab_chats(file)[0]["chat"] == "c2"
     assert sessions.skylab_chats(file)[0]["id"] == saved["id"]
+
+
+# --- a library source's space (v9.31.0) -----------------------------------------
+
+
+def _space(source_id: str, name: str = "Deep Learning") -> dict:
+    """A library space's blob: an exploration marked with its source."""
+    return {"name": name, "chat": [], "exploration": {"library": {"sourceId": source_id}}}
+
+
+def test_a_library_space_is_found_by_its_source_and_kept_off_the_list():
+    ordinary = sessions.save_session(_payload())
+    space = sessions.save_session(_space("book1"))
+    assert sessions.library_space("book1") == space["id"]
+    assert sessions.library_space("book2") is None
+    assert [row["id"] for row in sessions.list_sessions()] == [ordinary["id"]]
+    assert sessions.get_session(space["id"])["data"]["exploration"]["library"] == {
+        "sourceId": "book1"
+    }
+
+
+def test_removing_a_source_removes_its_space():
+    space = sessions.save_session(_space("book1"))
+    other = sessions.save_session(_space("book2"))
+    assert sessions.delete_library_spaces("book1") == 1
+    assert sessions.get_session(space["id"]) is None
+    assert sessions.get_session(other["id"]) is not None
+
+
+def test_a_store_from_before_spaces_gains_the_column():
+    config.storage.ensure_dirs()
+    conn = sqlite3.connect(config.storage.sessions_db)
+    conn.execute(
+        "CREATE TABLE saved_sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, seed_id TEXT, "
+        "seed_title TEXT, n_nodes INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, "
+        "created_at REAL NOT NULL, updated_at REAL NOT NULL)"
+    )
+    conn.execute("INSERT INTO saved_sessions VALUES ('old', 'Old', NULL, NULL, 0, '{}', 1, 1)")
+    conn.commit()
+    conn.close()
+    assert [row["id"] for row in sessions.list_sessions()] == ["old"]
+    assert sessions.library_space("anything") is None

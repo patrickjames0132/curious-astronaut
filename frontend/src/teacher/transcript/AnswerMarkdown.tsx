@@ -36,6 +36,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
+import { requestSourceOpen } from '../../library/viewerRequest'
 import type { PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
@@ -254,8 +255,9 @@ export default function AnswerMarkdown({
       },
       // A library citation from remarkCite. The model wrote `[S2, p.460]`; the
       // reader gets the source's real title and page, and a source with a
-      // stored PDF opens it at that page in a new tab, the way a lesson
-      // image's credit does; a URL source opens its web page there. One with
+      // stored PDF opens in the library's viewer at that page (v9.31.0,
+      // Patrick; a new tab of the raw PDF before, which ⌘/Ctrl-click still
+      // gives); a URL source opens its web page in a new tab. One with
       // neither (an old upload, or a save from before the flags) stays the
       // quiet attribution it was.
       // Unresolved (a hallucinated index, or an old save with no map)
@@ -292,7 +294,12 @@ export default function AnswerMarkdown({
             title={
               page && source.pdf ? `Open ${source.title} at page ${page}` : `Open ${source.title}`
             }
-            onClick={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              if (!source.pdf || event.metaKey || event.ctrlKey || event.shiftKey) return
+              event.preventDefault()
+              requestSourceOpen(source.source_id, page ? Number(page) || undefined : undefined)
+            }}
           >
             {label}
           </a>

@@ -249,7 +249,7 @@ export default function Teacher({
   source = null,
   explorations,
 }: {
-  /** The library source open in the library's viewer (v9.28.0): its view
+  /** The library source open in the library's viewer (v9.31.0): its view
    *  wins over the paper's behind it, as Skylab's does. */
   source?: Source | null
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */

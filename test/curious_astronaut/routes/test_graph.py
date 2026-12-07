@@ -742,7 +742,7 @@ def test_pdf_find_and_passage_speak_labels(client, monkeypatch, tmp_path):
 
 
 def test_the_readers_pdf_routes_serve_a_library_source(client, monkeypatch, tmp_path):
-    """The library's viewer (v9.28.0) reads a book through the Reader's PDF
+    """The library's viewer (v9.31.0) reads a book through the Reader's PDF
     routes as ``source:<id>``; an unknown one is a 404, not a lookup."""
     from curious_astronaut.services.sources import store
 

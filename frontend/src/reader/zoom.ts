@@ -3,7 +3,7 @@
  *
  * Description:
  * The PDF view's zoom steps (v8.44.0), shared by the Reader and, since
- * v9.28.0, the library's viewer (`library/SourceViewer`): − and + step
+ * v9.31.0, the library's viewer (`library/SourceViewer`): − and + step
  * around fitting the pane's width.
  *
  * Authors:

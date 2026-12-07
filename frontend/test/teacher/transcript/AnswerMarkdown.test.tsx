@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import AnswerMarkdown from '../../../src/teacher/transcript/AnswerMarkdown'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
 
 // Test globals are off, so RTL's auto-cleanup isn't registered — unmount
 // between cases so one test's chips don't leak into the next.
@@ -93,6 +94,22 @@ describe('AnswerMarkdown library citations', () => {
     })
     expect(link.getAttribute('href')).toBe('/api/sources/src-rl/pdf#page=460')
     expect(link.getAttribute('target')).toBe('_blank')
+  })
+
+  it('opens a cited PDF in the library’s viewer at the page; ⌘-click keeps the tab (v9.31.0)', () => {
+    const withPdf = { '2': { ...SOURCE_REFS['2'], pdf: true } }
+    render(<AnswerMarkdown text="Defined recursively [S2, p.460]." sourceRefs={withPdf} />)
+    const opened = vi.fn()
+    window.addEventListener(SOURCE_OPEN_EVENT, opened)
+    const link = screen.getByRole('link')
+    expect(fireEvent.click(link)).toBe(false) // the tab isn't opened
+    expect((opened.mock.calls[0][0] as CustomEvent<SourceOpen>).detail).toEqual({
+      sourceId: 'src-rl',
+      page: 460,
+    })
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true)
+    window.removeEventListener(SOURCE_OPEN_EVENT, opened)
+    expect(opened).toHaveBeenCalledTimes(1)
   })
 
   it('links a page-less citation to the start of the PDF', () => {

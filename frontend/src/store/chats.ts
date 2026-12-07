@@ -62,14 +62,17 @@ export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>
 
 /**
  * The conversation on screen: the active chat, or with a paper open, the
- * dock's chat beside it.
+ * dock's chat beside it. In a library source's space (v9.31.0) it's always
+ * the dock's: the viewer is its view, its chats are only ever switched in
+ * the dock's picker, and the thread it opened on stays the active one.
  *
  * @param record The exploration.
  * @returns The chat's id.
  */
 export function chatOnScreen(
-  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId'>,
+  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId' | 'library'>,
 ): string {
+  if (record.library) return dockChatId(record)
   const active = record.threads.find((thread) => thread.id === record.activeThreadId)
   return active && isChat(active) ? active.id : dockChatId(record)
 }
@@ -139,7 +142,7 @@ export function mentionsChat(message: string, chat: ChatEntry): boolean {
 }
 
 /** A tag naming one place a transcript shows: a paper's view, (v9.21.0) a
- *  file in Skylab, or (v9.28.0) a source in the library's viewer. */
+ *  file in Skylab, or (v9.31.0) a source in the library's viewer. */
 export type PaperTag = TurnTag & { tool: TurnTool | 'skylab' | 'library' }
 
 /**
@@ -157,7 +160,7 @@ export function placeToolName(tool: TurnTool | 'skylab' | 'library'): string {
 
 /**
  * The tag for a question asked in the library's viewer, beside one of its
- * sources (v9.28.0). It names a source, not a paper: its thread id is empty,
+ * sources (v9.31.0). It names a source, not a paper: its thread id is empty,
  * and a click opens the viewer at the source again (`assistant/useTurnTags`).
  *
  * @param source The source: its id and title.
@@ -250,7 +253,7 @@ export function placePhrase(
  */
 export function tagPapers(tag: TurnTag): TagPaper[] {
   // A Skylab question is about a file, not a paper (v9.21.0); a library
-  // question about a source (v9.28.0).
+  // question about a source (v9.31.0).
   if (tag.tool === 'skylab' || tag.tool === 'library') return []
   return tag.tool === 'across' && tag.papers?.length
     ? tag.papers

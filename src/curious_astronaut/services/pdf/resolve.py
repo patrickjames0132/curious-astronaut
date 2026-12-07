@@ -288,7 +288,7 @@ def paper_pdf_url(ref: str, provider: Provider) -> str | None:
 
     Returns:
         A library source itself when ``ref`` is one (``source:<id>``,
-        v9.28.0: the library's viewer reads a book through the Reader's
+        v9.31.0: the library's viewer reads a book through the Reader's
         routes); else the PDF the user attached to the paper (v9.27.0), as a
         ``source:`` address; else arXiv's PDF for an arXiv id (always open);
         else the first open-access copy that downloads; else None.

@@ -113,6 +113,19 @@ def test_delete_is_idempotent(client, monkeypatch):
     assert client.delete("/api/sources/nope").json == {"deleted": False}
 
 
+def test_removing_a_source_removes_its_space(client, monkeypatch):
+    """A library source's chats (v9.31.0) go with it."""
+    from curious_astronaut.storage import sessions
+
+    space = sessions.save_session(
+        {"name": "Deep Learning", "chat": [], "exploration": {"library": {"sourceId": "book1"}}}
+    )
+    monkeypatch.setattr(sources_routes.sources_service, "delete_source", lambda source_id: True)
+    assert client.get("/api/sessions/library/book1").json == {"id": space["id"]}
+    assert client.delete("/api/sources/book1").json == {"deleted": True}
+    assert client.get("/api/sessions/library/book1").json == {"id": None}
+
+
 def test_source_figure_route_serves_png_and_404s(client, monkeypatch):
     """The library figure route: PNG on success; 404 (never 500) for unknown
     sources/indices or sources without a stored PDF."""

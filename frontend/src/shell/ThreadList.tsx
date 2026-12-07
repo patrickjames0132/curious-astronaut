@@ -5,12 +5,10 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useState } from 'react'
-import { titleForConversation } from '../api'
-import { splitAttached } from '../mentions/attachments'
-import { useAppDispatch, useAppSelector, useAppStore } from '../store'
-import { deleteThread, newGeneralChat, openThread } from '../store/workspace'
+import { useAppDispatch, useAppSelector } from '../store'
+import { deleteThread, newGeneralChat, openThread, resummarizeChat } from '../store/workspace'
 import { threadRenamed, type ThreadRecord } from '../store/explorations'
-import { chatDeletable, chatTurns, isChat } from '../store/chats'
+import { chatDeletable, isChat } from '../store/chats'
 import SessionRow from './SessionRow'
 
 /**
@@ -89,7 +87,6 @@ export default function ThreadList({
   onNavigate?: () => void
 }) {
   const dispatch = useAppDispatch()
-  const store = useAppStore()
   const activeId = useAppSelector((state) => state.explorations.activeId)
   const record = useAppSelector((state) => state.explorations.byId[explorationId])
   const conversations = useAppSelector((state) => state.transcript.byKey)
@@ -97,24 +94,6 @@ export default function ThreadList({
   const [papersOpen, setPapersOpen] = useState(true)
   if (activeId !== explorationId || !record) return null
   const chats = record.threads.filter((thread) => !thread.identity)
-  /**
-   * Name a chat again from every question it holds (v8.31.0), as an
-   * exploration's ↻ Re-summarize does: its first-exchange title goes stale as
-   * the conversation wanders. The questions go without their `@` attachment
-   * lines; a null title leaves the name alone. Chats only — a paper thread's
-   * natural name is its paper's.
-   *
-   * @param thread The chat.
-   */
-  const resummarize = async (thread: ThreadRecord) => {
-    const questions = chatTurns(store.getState().transcript, thread)
-      .filter((turn) => turn.role === 'user')
-      .map((turn) => splitAttached(turn.text).body)
-      .filter(Boolean)
-    if (!questions.length) return
-    const title = await titleForConversation(questions)
-    if (title) dispatch(threadRenamed({ id: thread.id, title }))
-  }
   const papers = record.threads.filter((thread) => thread.identity)
   /**
    * One thread's row.
@@ -142,7 +121,7 @@ export default function ThreadList({
           ? () => void dispatch(deleteThread(thread.id))
           : undefined
       }
-      onResummarize={thread.identity ? undefined : () => void resummarize(thread)}
+      onResummarize={thread.identity ? undefined : () => void dispatch(resummarizeChat(thread.id))}
     />
   )
   return (

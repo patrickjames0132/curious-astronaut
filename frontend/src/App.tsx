@@ -64,7 +64,7 @@ import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SourceViewer from './library/SourceViewer'
-import { SOURCE_OPEN_EVENT } from './library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from './library/viewerRequest'
 import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
@@ -387,6 +387,9 @@ export default function App() {
     resummarize: resummarizeSessionRow,
     remove: removeSessionRow,
     working: workingSessionIds,
+    openSpace,
+    closeSpace,
+    dropSpace,
   } = useExplorations()
 
   /**
@@ -431,29 +434,39 @@ export default function App() {
     }
   }
 
-  // The library's viewer (v9.28.0): a source's PDF, in front of whatever is
-  // open, as Skylab stands. Opened by the Library modal's Open and a
-  // question's tag; the source is looked up fresh, so one deleted since
-  // opens nothing.
-  const [viewing, setViewing] = useState<Source | null>(null)
+  // The library's viewer (v9.31.0): a source's PDF, shown while its space
+  // (its chats, `store/explorations`'s `LibrarySpace`) is the active
+  // exploration. Opened by the Library modal's Open and a question's tag;
+  // the source is looked up fresh, so one deleted since opens nothing.
+  // Skylab stands in front of it, as in front of any view.
+  const spaceSourceId = useAppSelector(
+    (state) => state.explorations.byId[state.explorations.activeId]?.library?.sourceId,
+  )
+  const librarySources = useAppSelector((state) => state.library.sources)
+  const viewing: Source | null = spaceSourceId
+    ? (librarySources.find((each) => each.id === spaceSourceId && each.kind === 'pdf') ?? null)
+    : null
+  // A citation's page to go to: smoothly when the viewer already shows its
+  // source, else once the PDF has opened.
+  const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail
+      const { sourceId, page } = (event as CustomEvent<SourceOpen>).detail
       void dispatch(loadLibrary())
         .unwrap()
-        .then(({ sources }) => {
-          const source = sources.find((each) => each.id === id && each.kind === 'pdf')
+        .then(async ({ sources }) => {
+          const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
           if (!source) return
           setSkylab(null)
-          setViewing(source)
+          await openSpace(source)
+          // No page: none to replay when the viewer mounts again later.
+          setViewerJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
         })
         .catch(() => {})
     }
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
-  }, [dispatch])
-  // Skylab opening closes it.
-  if (skylab && viewing) setViewing(null)
+  }, [dispatch, openSpace])
 
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {
@@ -490,8 +503,6 @@ export default function App() {
     const arrived = following !== null && following.exploration === openSessionId
     if (following) setFollowing(null)
     if (skylab && !arrived && !returning.current) setSkylab(null)
-    // Going to another thread, tool or exploration leaves the viewer too.
-    if (viewing) setViewing(null)
   }
 
   // A place link in a file of another exploration's folder opens that
@@ -721,7 +732,7 @@ export default function App() {
           }}
         />
 
-        <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
+        <Sources open={showLibrary} onClose={() => setShowLibrary(false)} onRemoving={dropSpace} />
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
@@ -740,7 +751,9 @@ export default function App() {
               <SourceViewer
                 source={viewing}
                 provider={provider}
-                onClose={() => setViewing(null)}
+                hidden={!!skylab}
+                goTo={viewerJump}
+                onClose={() => void closeSpace()}
                 onAssistant={(passage) => {
                   setAssistantOpen(true)
                   if (passage)
@@ -855,16 +868,22 @@ export default function App() {
                   : null
               }
               onQuoteClear={() => setQuote(null)}
-              explorations={{
-                sessions,
-                activeId: openSessionId,
-                // As the rail's rows and its ＋ do (SideBar below).
-                onOpen: (id) => void openExploration(id),
-                onNew: () => {
-                  setSkylab(null)
-                  goHome()
-                },
-              }}
+              // A library source's space isn't an exploration to switch from
+              // (v9.31.0): the viewer's header names its source.
+              explorations={
+                spaceSourceId
+                  ? undefined
+                  : {
+                      sessions,
+                      activeId: openSessionId,
+                      // As the rail's rows and its ＋ do (SideBar below).
+                      onOpen: (id) => void openExploration(id),
+                      onNew: () => {
+                        setSkylab(null)
+                        goHome()
+                      },
+                    }
+              }
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}

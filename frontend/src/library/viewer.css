@@ -1,4 +1,4 @@
-/* The library's viewer (v9.28.0, `SourceViewer`): in the shell's body, in
+/* The library's viewer (v9.31.0, `SourceViewer`): in the shell's body, in
    front of whatever is open, as Skylab stands (it gives way to Nova's dock,
    the dock doesn't). Its pages are the Reader's PDF view (`reader.css`). */
 .source-viewer {
@@ -10,6 +10,10 @@
   background: var(--bg);
   color: var(--text);
   animation: fade 0.3s var(--ease-fade, ease) both;
+}
+/* Behind Skylab: kept, unseen. */
+.source-viewer[hidden] {
+  display: none;
 }
 .source-viewer-head {
   position: relative;
@@ -129,4 +133,34 @@
 /* The pages scroll under the zoom, which floats at their foot. */
 .source-viewer .reader-main {
   min-height: 0;
+}
+
+/* The page box (v9.31.0), after the zoom behind the Reader's thin line. */
+.source-viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 0 12px 0 10px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.source-viewer-page-input {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+.source-viewer-page-input:hover {
+  border-color: var(--border);
+}
+.source-viewer-page-input:focus {
+  border-color: var(--reader-ink, var(--accent));
+  outline: none;
+  background: var(--panel);
 }

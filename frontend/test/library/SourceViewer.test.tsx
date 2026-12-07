@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The library's viewer (v9.28.0) — a source's PDF read through the Reader's routes
+ * Description: The library's viewer (v9.31.0) — a source's PDF read through the Reader's routes
  *   as `source:<id>` (pdf.js stubbed), its contents, a highlight's Explain asked about the page in
  *   Nova's chat and Chat attaching it, and Esc or ✕ closing it.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
@@ -154,4 +154,47 @@ it('closes on ✕ and on Esc', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close the viewer' }))
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(onClose).toHaveBeenCalledTimes(2)
+})
+
+it('goes to a citation’s page: at once while opening, smoothly once open (v9.31.0)', async () => {
+  const scrolls: ScrollToOptions[] = []
+  HTMLElement.prototype.scrollTo = function scrollTo(options?: ScrollToOptions | number) {
+    if (typeof options === 'object') scrolls.push(options)
+  } as typeof HTMLElement.prototype.scrollTo
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const view = (goTo: { page: number; seq: number }) => (
+    <Provider store={store}>
+      <SourceViewer
+        source={BOOK}
+        provider="s2"
+        goTo={goTo}
+        onClose={vi.fn()}
+        onAssistant={vi.fn()}
+      />
+    </Provider>
+  )
+  const { rerender } = render(view({ page: 2, seq: 1 }))
+  await waitFor(() => expect(scrolls).toHaveLength(1))
+  expect(scrolls[0].behavior).toBe('auto')
+  rerender(view({ page: 1, seq: 2 }))
+  await waitFor(() => expect(scrolls).toHaveLength(2))
+  expect(scrolls[1].behavior).toBe('smooth')
+})
+
+it('goes straight to a typed page, and shows the page in view (v9.31.0)', async () => {
+  const scrolls: ScrollToOptions[] = []
+  HTMLElement.prototype.scrollTo = function scrollTo(options?: ScrollToOptions | number) {
+    if (typeof options === 'object') scrolls.push(options)
+  } as typeof HTMLElement.prototype.scrollTo
+  const { onClose } = mount()
+  const box = await screen.findByRole('textbox', { name: 'Page' })
+  expect((box as HTMLInputElement).value).toBe('1')
+  expect(screen.getByText('/ 2')).toBeTruthy()
+  fireEvent.change(box, { target: { value: '9' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(scrolls.at(-1)?.behavior).toBe('auto') // clamped to the last page, no scroll animation
+  expect((box as HTMLInputElement).value).toBe('2')
+  fireEvent.change(box, { target: { value: '1' } })
+  fireEvent.keyDown(box, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled() // Esc puts the box back, not the viewer away
 })

@@ -200,7 +200,7 @@
   flex: 1;
   min-width: 0;
 }
-/* Open and Remove, together at the row's end (v9.28.0). */
+/* Open and Remove, together at the row's end (v9.31.0). */
 .source-actions {
   display: flex;
   flex-shrink: 0;

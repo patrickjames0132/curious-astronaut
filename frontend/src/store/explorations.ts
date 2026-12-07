@@ -108,9 +108,21 @@ function updateKnowledge(
   found.thread.knowledge = change(found.thread.knowledge)
   found.record.revision++
 }
+/**
+ * What makes an exploration a library source's **space** (v9.31.0): the
+ * chats about that source, kept with it rather than in whichever
+ * exploration was open. A space is an ordinary exploration otherwise, saved
+ * like one, but never listed in the rail: the library's viewer opens it.
+ */
+export interface LibrarySpace {
+  sourceId: string
+}
+
 export interface ExplorationRecord {
   id: string
   title: string
+  /** Set on a library source's space (v9.31.0). */
+  library?: LibrarySpace
   threads: ThreadRecord[]
   activeThreadId: string
   /**
@@ -149,6 +161,17 @@ export function newExploration(id = nanoid()): ExplorationRecord {
       },
     ],
   }
+}
+
+/**
+ * A library source's new space (v9.31.0), named after the source, with one
+ * chat. It's saved once that chat has a question, like any exploration.
+ *
+ * @param source The source: its id and title.
+ * @returns The space.
+ */
+export function newLibrarySpace(source: { id: string; title: string }): ExplorationRecord {
+  return { ...newExploration(), title: source.title, library: { sourceId: source.id } }
 }
 
 /** What a new General chat is called until its first question names it

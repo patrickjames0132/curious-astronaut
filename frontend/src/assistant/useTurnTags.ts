@@ -89,6 +89,9 @@ export function useTurnTags(
   return useCallback(
     (message: ChatMsg, index: number) => {
       if (message.role !== 'user') return {}
+      // In a library source's space (v9.31.0) every question is about its
+      // source, so a tag would say nothing (Patrick): none is shown.
+      if (record?.library) return {}
       const tag = shownPlace(message.tag)
       const go = (target: typeof tag) => () => {
         onLeave?.()
@@ -109,7 +112,9 @@ export function useTurnTags(
       const asked = `Asked about ${placePhrase(record, tag)}.`
       // A Skylab question names a file, not a paper (v9.21.0): a click opens
       // Skylab at it.
-      // A library question (v9.28.0) names a source: a click opens it again.
+      // A library question (v9.31.0) names a source: a click opens it again.
+      // Only asked in its space, where it isn't shown (above); kept for one
+      // asked beside the viewer before spaces.
       if (tag.tool === 'skylab' || tag.tool === 'library')
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
       // A paper deleted since keeps its label but goes nowhere.

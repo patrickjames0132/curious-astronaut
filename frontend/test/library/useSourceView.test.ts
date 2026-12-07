@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Asking Nova from the library's viewer (v9.28.0) — the source read as the Reader
+ * Description: Asking Nova from the library's viewer (v9.31.0) — the source read as the Reader
  *   reads a paper's PDF (`source:<id>`, the page in view), a tag naming the source; nothing asked
  *   with no source on screen; the tag's label and filter key.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>

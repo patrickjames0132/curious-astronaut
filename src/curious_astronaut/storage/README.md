@@ -39,6 +39,11 @@ list backed by it would work all afternoon and then quietly empty overnight.
   *reference* to the graph that was open), but a few fields (`name`,
   `seed_id`, `seed_title`, `n_nodes`) are lifted into real columns so the
   rail's list view can render without deserializing every blob.
+  `source_id` (v9.31.0, added to an older store on connect) marks a
+  library source's **space**, the exploration its chats live in:
+  `list_sessions` leaves those out (the library opens them, never the
+  rail), `library_space` finds one, and `delete_library_spaces` removes
+  them with their source.
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,

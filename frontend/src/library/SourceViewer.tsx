@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The library's viewer (v9.28.0): a source's PDF, read in the app. Opened
+ * The library's viewer (v9.31.0): a source's PDF, read in the app. Opened
  * from the Library modal's Open, or a question's tag in Nova's chat. The
  * library is global, not one exploration's, so it isn't a thread: it stands
  * in the shell's body, in front of whatever is open, with Nova docked beside
@@ -71,6 +71,10 @@ function pageInView(pane: HTMLElement): number {
  * @param props Component props.
  * @param props.source The source to show.
  * @param props.provider The shell's provider, for an answer's searches.
+ * @param props.hidden Skylab stands in front: kept mounted (its place and
+ *        zoom), but hidden, and Esc is Skylab's.
+ * @param props.goTo A page to go to (a citation's), new with each `seq`:
+ *        scrolled to smoothly when the PDF is already open, else once it is.
  * @param props.onClose Close the viewer (✕, or Esc).
  * @param props.onAssistant Open Nova's panel, with a passage attached to its
  *        bar (Chat).
@@ -80,12 +84,16 @@ function pageInView(pane: HTMLElement): number {
 export default function SourceViewer({
   source,
   provider,
+  hidden = false,
+  goTo = null,
   onClose,
   onAssistant,
   children,
 }: {
   source: Source
   provider: Provider
+  hidden?: boolean
+  goTo?: { page: number; seq: number } | null
   onClose: () => void
   onAssistant: (quote?: PassageQuote) => void
   children?: ReactNode
@@ -100,6 +108,10 @@ export default function SourceViewer({
   const [contents, setContents] = useState<PdfOutlineEntry[]>([])
   const [contentsOpen, setContentsOpen] = useState(false)
 
+  // The page in view, for the page box; typing in it holds a draft.
+  const [page, setPage] = useState(1)
+  const [pageDraft, setPageDraft] = useState<string | null>(null)
+
   // Another source starts afresh.
   const [shown, setShown] = useState(source.id)
   if (shown !== source.id) {
@@ -109,7 +121,29 @@ export default function SourceViewer({
     setZoom(1)
     setContents([])
     setContentsOpen(false)
+    setPage(1)
+    setPageDraft(null)
   }
+
+  // A citation's page: smooth over pages already on screen, a plain jump
+  // into a PDF still opening (it would scroll from the top otherwise).
+  const [seenJump, setSeenJump] = useState<number | null>(null)
+  const [pendingJump, setPendingJump] = useState<{ page: number; smooth: boolean } | null>(null)
+  if (goTo && goTo.seq !== seenJump) {
+    setSeenJump(goTo.seq)
+    setPendingJump({ page: goTo.page, smooth: !!info })
+  }
+  useEffect(() => {
+    if (!pendingJump || !info) return
+    const page = document.getElementById(pdfPageId(pendingJump.page))
+    const pane = paneRef.current
+    if (page && pane)
+      pane.scrollTo({
+        top: page.offsetTop - 16,
+        behavior: pendingJump.smooth ? 'smooth' : 'auto',
+      })
+    setPendingJump(null)
+  }, [pendingJump, info])
 
   // Nova reads the source on screen, at the page in view.
   useEffect(() => {
@@ -117,7 +151,28 @@ export default function SourceViewer({
     return () => setSourceOnScreen(null)
   }, [source])
   const onScroll = () => {
-    if (paneRef.current) setSourceOnScreen(source, pageInView(paneRef.current))
+    if (!paneRef.current) return
+    const current = pageInView(paneRef.current)
+    setSourceOnScreen(source, current)
+    setPage(current)
+  }
+  /**
+   * Go to a typed page at once (Patrick: no scrolling for this one),
+   * clamped to the PDF's pages; anything not a number puts the box back.
+   *
+   * @param typed What was typed.
+   */
+  const goToPage = (typed: string) => {
+    setPageDraft(null)
+    const total = info?.pages ?? 0
+    const wanted = Number.parseInt(typed, 10)
+    if (!total || !Number.isFinite(wanted)) return
+    const target = Math.min(Math.max(wanted, 1), total)
+    const element = document.getElementById(pdfPageId(target))
+    const pane = paneRef.current
+    if (!element || !pane) return
+    pane.scrollTo({ top: element.offsetTop - 16, behavior: 'auto' })
+    setPage(target)
   }
 
   // The contents: the server's (the PDF's outline, else the headings found
@@ -133,6 +188,7 @@ export default function SourceViewer({
 
   // Esc closes the viewer, unless it's closing the contents first.
   useEffect(() => {
+    if (hidden) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (contentsOpen) setContentsOpen(false)
@@ -140,7 +196,7 @@ export default function SourceViewer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [contentsOpen, onClose])
+  }, [contentsOpen, hidden, onClose])
 
   const { selection, clear: clearSelection } = useTextSelection(pdfRef, !!info, readerSelectionText)
 
@@ -186,7 +242,11 @@ export default function SourceViewer({
   }
 
   return (
-    <section className="source-viewer" aria-label={`${source.title}, from your library`}>
+    <section
+      className="source-viewer"
+      aria-label={`${source.title}, from your library`}
+      hidden={hidden}
+    >
       <header className="source-viewer-head">
         <span className="source-viewer-title" title={source.origin ?? source.title}>
           📄 {source.title}
@@ -286,6 +346,38 @@ export default function SourceViewer({
                   +
                 </button>
               </div>
+              {/* The page (Patrick): the one in view, and typed, the one to
+                  go to, behind the line the Reader's zoom has. */}
+              {info && (
+                <label
+                  className="source-viewer-pages"
+                  title="Type a page and press Enter to go to it"
+                >
+                  <input
+                    className="source-viewer-page-input"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Page"
+                    value={pageDraft ?? String(page)}
+                    size={Math.max(2, String(info.pages).length)}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setPageDraft(event.target.value.replace(/[^0-9]/g, ''))}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        goToPage(event.currentTarget.value)
+                        event.currentTarget.blur()
+                      } else if (event.key === 'Escape') {
+                        // Puts the box back, not the viewer away.
+                        event.preventDefault()
+                        setPageDraft(null)
+                        event.currentTarget.blur()
+                      }
+                    }}
+                    onBlur={() => setPageDraft(null)}
+                  />
+                  <span className="source-viewer-page-total">/ {info.pages}</span>
+                </label>
+              )}
             </div>
           </div>
         )}

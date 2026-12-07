@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * What the library's viewer lends Nova (v9.28.0): the source on screen, read
+ * What the library's viewer lends Nova (v9.31.0): the source on screen, read
  * as the Reader reads a paper's PDF. The server takes `source:<id>` wherever
  * the Reader sends a paper's ref (`services/pdf`'s `paper_pdf_url`), so a
  * question gets the page in view, the book's text as far as it fits, a
@@ -94,8 +94,9 @@ export function useSourceView(source: Source | null, provider: Provider): Assist
               context: `Asking about ${source.title}, from the page you’re reading`,
               tip:
                 'Nova reads the page you’re on and as much of the rest as fits, and searches ' +
-                'your library and the web when a question reaches past it. It talks in the ' +
-                'chat you were last in (switch it under the title).',
+                'your library and the web when a question reaches past it. Its chats are this ' +
+                'source’s own, kept with it rather than in an exploration (switch or start ' +
+                'one under the title).',
               placeholder: `Ask Nova about ${source.title}…`,
               className: 'library-assistant',
             },
