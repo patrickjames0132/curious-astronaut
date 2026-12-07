@@ -129,3 +129,14 @@ describe('tags', () => {
     expect(tagKey(tag)).not.toBe(tagKey(paperTag(paperThread('p', 'Attention'), 'reader')))
   })
 })
+
+describe('a library source’s space (v9.31.0)', () => {
+  it('shows the dock’s chat, whichever thread it opened on', () => {
+    const threads = [
+      { id: 'a', title: 'New chat', identity: null, data: { chat: [], layout: 'force' } },
+      { id: 'b', title: 'Tensors', identity: null, data: { chat: [], layout: 'force' } },
+    ] as ThreadRecord[]
+    const space = { threads, chatId: 'b', activeThreadId: 'a', library: { sourceId: 'book1' } }
+    expect(chatOnScreen(space)).toBe('b')
+  })
+})

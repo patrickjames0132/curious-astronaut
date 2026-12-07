@@ -33,13 +33,16 @@ assistant/
   TagFilter.tsx       — the "Showing: All ▾" menu filtering a chat by where
                         its questions were asked (v9.0.0, stage 4a)
   DockChatPicker.tsx  — the line under the docked panel's title: its chat, a
-                        menu to switch to another or start one, and a 🗑
-                        that expands right into a compact confirmation; a
-                        second click deletes it (v9.0.0), and on the last
-                        chat leaves a new empty one, so the last chat shows
-                        it only once talked in (v9.3.0, `chatDeletable`).
+                        menu to switch to another or start one, and a ⋮
+                        with the rail's row menu for it (v9.31.0): ✎ Rename
+                        in place, ↻ Re-summarize (`workspace`'s
+                        `resummarizeChat`, shared with the rail) and 🗑
+                        Delete, which on the last chat leaves a new empty
+                        one, so the last chat offers it only once talked in
+                        (v9.3.0, `chatDeletable`). Until v9.31.0 a lone 🗑
+                        asked for its own confirmation.
                         Since v9.24.0 a breadcrumb, `Exploration ▾ › Chat ▾`:
-                        the 🗑 sits after the chat and deletes only it
+                        the ⋮ sits after the chat and acts only on it
   DockExplorationPicker.tsx — the breadcrumb's first half (v9.24.0): the
                         exploration this chat belongs to, and a menu of the
                         rail's own list (`shell/useExplorations`, handed down
@@ -62,6 +65,7 @@ The views' own layers are thin:
 | Reader | `reader/useReaderView` | `askOrGuideReader` (the `reader` view: the paper id and section) | `<paper> › Reader` |
 | Citation Graph, cards, Criticisms, a chat | nothing: `Teacher` asks itself (`useConversation`) | `send` | `<paper> › Citation Graph`, or General |
 | Skylab (v9.21.0) | `skylab/useSkylabView` | `askSkylab` (the `skylab` view: the file as it stands, the cell in focus) | `<file> › Skylab` |
+| Library's viewer (v9.31.0) | `library/useSourceView` | `askSource` (the `reader` view, with `source:<id>` as the paper and the page in view) | `<source> › Library` |
 
 **Skylab is the one view that isn't a paper** (v9.21.0). Its tag names a
 file (`path`, an empty `threadId`, and the focused `cellId`), so a view now
@@ -76,6 +80,14 @@ things follow, all found by mapping every tag consumer before building:
 
 The shell keeps Nova mounted by putting Skylab inside the body, beside the
 dock, rather than hiding the body.
+
+**The library's viewer (v9.31.0) is the second**, built on the same three
+rules: its tag names a source (`tool: 'library'`, `sourceId`, an empty
+`threadId`), it isn't placeable, its questions are editable only beside it,
+and a click on its tag opens the viewer again (`openTag` →
+`library/viewerRequest`). On the server it needs nothing of its own: it asks
+through the `reader` view, naming the source as the paper (`source:<id>`),
+which `services/pdf`'s `paper_pdf_url` resolves to the library's file.
 
 All ask the one backend assistant, `POST /api/assistant` (v9.0.0), naming
 the view they ask from (`api/agents.ts`); the view decides what the model
@@ -376,6 +388,12 @@ before streaming begins. All chat transcripts show a muted “Quick response”
 label with a colored bolt beside the clock immediately, retaining it on the
 finished/saved turn. Its tooltip says “Answered from the model’s own knowledge.”
 
-The dock's trash button expands right into **Delete this chat?**, replacing
-the icon with compact text, the Reader’s theme-aware red outline and hover tint. A second click deletes. Escape, a click elsewhere,
-four seconds, or switching chats dismisses it. Reduced motion skips the animation.
+The dock's **⋮** after the chat's name (v9.31.0) opens the rail's own row
+menu (`shell/SessionRow`'s markup and `.rail-menu` styles) for the docked chat:
+**✎ Rename** edits the name in place (Enter or a click away saves, Esc puts it
+back without closing the panel or viewer), **↻ Re-summarize** names it again
+from its questions through the same `resummarizeChat` thunk as the rail (shown
+once the chat has a question), and **🗑 Delete** deletes it, shown when
+`chatDeletable` allows. Opening the menu is the first of Delete's two clicks,
+as on the rail; until v9.31.0 a lone 🗑 expanded into "Delete this chat?"
+itself. Esc, a click elsewhere, or switching chats puts the menu away.

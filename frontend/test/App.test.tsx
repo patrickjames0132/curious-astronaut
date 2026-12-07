@@ -14,6 +14,7 @@ import App from '../src/App'
 import workspace, { activateThread, loadGraph, openTool } from '../src/store/workspace'
 import transcript from '../src/store/transcript'
 import explorations, { threadReturnSet } from '../src/store/explorations'
+import library from '../src/store/library'
 
 vi.mock('../src/graph/GraphExplorer', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -98,7 +99,7 @@ afterEach(() => {
   localStorage.clear()
 })
 it('replaces the explorer rather than accumulating sibling panels when threads change', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -123,7 +124,7 @@ it('replaces the explorer rather than accumulating sibling panels when threads c
 })
 
 it('docks one assistant beside every view of a paper, behind one launcher when closed (v9.0.0)', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -162,7 +163,7 @@ it('docks one assistant beside every view of a paper, behind one launcher when c
 })
 
 it('docks on the right or along the bottom, and remembers which (v9.0.0)', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   const { container } = render(
     <Provider store={store}>
       <App />
@@ -182,7 +183,7 @@ it('docks on the right or along the bottom, and remembers which (v9.0.0)', async
 
 it('floats over the view, keeping the edge it goes back to (v9.15.0)', async () => {
   localStorage.setItem('ca.assistantDock', 'bottom')
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   const { container } = render(
     <Provider store={store}>
       <App />
@@ -205,7 +206,7 @@ it('floats over the view, keeping the edge it goes back to (v9.15.0)', async () 
 })
 
 it('puts “Back to reading” in the ↑’s place after a lesson opened from the Reader (v8.44.0)', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -233,7 +234,7 @@ it('puts “Back to reading” in the ↑’s place after a lesson opened from t
 })
 
 it('puts “Back to Criticisms” in the ↑’s place after a citing paper shown from them', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -261,7 +262,7 @@ it('puts “Back to Criticisms” in the ↑’s place after a citing paper show
 
 it('opens the dock when the full-screen chat takes the reader to a paper (v9.0.0)', async () => {
   const { KEEP_CHAT_EVENT } = await import('../src/assistant/keepChatInView')
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -278,7 +279,7 @@ it('opens the dock when the full-screen chat takes the reader to a paper (v9.0.0
 })
 
 it('keeps the ↑ live over a build, and leaves the build off the cards', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />
@@ -304,7 +305,7 @@ it('keeps the ↑ live over a build, and leaves the build off the cards', async 
 })
 
 it('keeps a background build off the other tools opened from the cards', async () => {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   render(
     <Provider store={store}>
       <App />

@@ -14,7 +14,8 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../../src/api'
 import DockChatPicker from '../../src/assistant/DockChatPicker'
 import explorations, {
   dockChatSet,
@@ -27,7 +28,10 @@ import library from '../../src/store/library'
 import transcript, { selectChatKey, turnStarted } from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 /** A store with two chats beside a paper, the paper on screen and the first chat docked.
  * @returns The store.
@@ -69,7 +73,7 @@ describe('the dock’s chat picker', () => {
   it('switches the dock to another chat, and the paper stays on screen', () => {
     const store = setUp()
     mount(store)
-    fireEvent.click(screen.getByRole('button', { name: /RL basics/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^In RL basics/ }))
     // A paper is never offered.
     expect(screen.queryByLabelText('Attention')).toBeNull()
     fireEvent.click(screen.getByLabelText('Transformers'))
@@ -80,43 +84,58 @@ describe('the dock’s chat picker', () => {
   it('starts a new chat in the dock, reusing an empty one', () => {
     const store = setUp()
     mount(store)
-    fireEvent.click(screen.getByRole('button', { name: /RL basics/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^In RL basics/ }))
     fireEvent.click(screen.getByRole('button', { name: '＋ New chat' }))
     const docked = selectChatKey(store.getState())
     const chat = store.getState().explorations.byId.x.threads.find((item) => item.id === docked)
     expect(chat?.title).toBe('New chat')
     expect(store.getState().explorations.byId.x.activeThreadId).toBe('paper')
     // Asked again, the empty one is reused rather than joined by another.
-    fireEvent.click(screen.getByRole('button', { name: /New chat/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^In New chat/ }))
     fireEvent.click(screen.getByRole('button', { name: '＋ New chat' }))
     expect(selectChatKey(store.getState())).toBe(docked)
   })
 
-  it('deletes the docked chat in two clicks, and starts the last one over', async () => {
+  it('deletes the docked chat from its ⋮, and starts the last one over', async () => {
     const store = setUp()
     mount(store)
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this chat' }))
-    // Asked, not done.
+    fireEvent.click(screen.getByRole('button', { name: 'Options for RL basics' }))
+    // Opened, not done.
     expect(store.getState().explorations.byId.x.threads).toHaveLength(3)
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this chat?' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '🗑 Delete' }))
     const left = store.getState().explorations.byId.x.threads
     expect(left.map((thread) => thread.title)).toEqual(['Transformers', 'Attention'])
     // The dock falls back to the chat left. Empty and the last, it has
     // nothing to delete; once talked in, it can go too, and a new empty chat
-    // takes its place, with no 🗑 again.
+    // takes its place, with no Delete again.
     expect(selectChatKey(store.getState())).toBe('second')
-    expect(screen.queryByRole('button', { name: 'Delete this chat' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Transformers' }))
+    expect(screen.queryByRole('menuitem', { name: '🗑 Delete' })).toBeNull()
     act(() => {
       store.dispatch(turnStarted('a question', 'second'))
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this chat' }))
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Delete this chat?' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: '🗑 Delete' }))
     })
     const chats = store.getState().explorations.byId.x.threads.filter((thread) => !thread.identity)
     expect(chats.map((thread) => thread.title)).toEqual(['New chat'])
     expect(selectChatKey(store.getState())).toBe(chats[0].id)
-    expect(screen.queryByRole('button', { name: 'Delete this chat' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for New chat' }))
+    expect(screen.queryByRole('menuitem', { name: '🗑 Delete' })).toBeNull()
+  })
+
+  it('puts its ⋮ menu away on Esc, and only the menu', () => {
+    const store = setUp()
+    mount(store)
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    fireEvent.click(screen.getByRole('button', { name: 'Options for RL basics' }))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    window.removeEventListener('keydown', behind)
+    expect(behind).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Options for RL basics' }).getAttribute('aria-expanded'),
+    ).toBe('false')
   })
 
   it('never docks a paper', () => {
@@ -130,9 +149,52 @@ describe('the dock’s chat picker', () => {
 it('closes the chat menu with its ✕', () => {
   const store = setUp()
   mount(store)
-  fireEvent.click(screen.getByRole('button', { name: /RL basics/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^In RL basics/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Close the chat picker' }))
-  expect(screen.getByRole('button', { name: /RL basics/ }).getAttribute('aria-expanded')).toBe(
+  expect(screen.getByRole('button', { name: /^In RL basics/ }).getAttribute('aria-expanded')).toBe(
     'false',
   )
+})
+
+/** Pick an item from the docked chat's ⋮ menu.
+ * @param chat The docked chat's name.
+ * @param item The item's name.
+ */
+function choose(chat: string, item: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: `Options for ${chat}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: item }))
+}
+
+describe('renaming the dock’s chat from its ⋮ (v9.31.0)', () => {
+  it('renames it in place, and Esc puts the name back', () => {
+    const store = setUp()
+    mount(store)
+    choose('RL basics', /Rename/)
+    const box = screen.getByRole('textbox', { name: 'Chat name' })
+    fireEvent.change(box, { target: { value: 'Policy gradients' } })
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(store.getState().explorations.byId.x.threads[0].title).toBe('RL basics')
+
+    choose('RL basics', /Rename/)
+    const again = screen.getByRole('textbox', { name: 'Chat name' })
+    fireEvent.change(again, { target: { value: 'Policy gradients' } })
+    fireEvent.blur(again)
+    expect(store.getState().explorations.byId.x.threads[0].title).toBe('Policy gradients')
+    expect(screen.getByText('Policy gradients')).toBeTruthy()
+  })
+
+  it('names it again from its questions, offered once it has some', async () => {
+    const title = vi.spyOn(api, 'titleForConversation').mockResolvedValue('Value functions')
+    const store = setUp()
+    mount(store)
+    fireEvent.click(screen.getByRole('button', { name: 'Options for RL basics' }))
+    expect(screen.queryByRole('menuitem', { name: /Re-summarize/ })).toBeNull()
+    const chat = store.getState().explorations.byId.x.threads[0].id
+    act(() => {
+      store.dispatch(turnStarted('What is a value function?', chat))
+    })
+    fireEvent.click(screen.getByRole('menuitem', { name: /Re-summarize/ }))
+    await screen.findByText('Value functions')
+    expect(title).toHaveBeenCalledWith(['What is a value function?'])
+  })
 })

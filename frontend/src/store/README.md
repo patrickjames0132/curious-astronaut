@@ -196,6 +196,16 @@ is a major release, and nobody else had installed it): an 8.x save's paper
 chats and summaries are dropped on load (`threadPersistence`'s
 `chatsOwnTheConversation`) rather than read wrong.
 
+## A library source's space (v9.31.0)
+
+`ExplorationRecord.library` (`{sourceId}`) marks an exploration as a
+library source's **space**: the chats about that source, opened with the
+library's viewer (`newLibrarySpace`; `library/README.md` tells the story).
+Otherwise it is an ordinary exploration, so nothing here special-cases it:
+`explorationBody` saves the marker in the blob's `exploration`, which the
+server lifts into `saved_sessions.source_id` to keep the space off the
+rail's list, and `migrateExploration` reads it back with the rest.
+
 ## Persistence and migration
 
 `threadPersistence.ts` writes a versioned exploration container containing thread

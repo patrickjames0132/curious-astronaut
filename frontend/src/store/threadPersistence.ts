@@ -163,6 +163,7 @@ export function explorationBody(
       version: 1,
       activeThreadId: record.activeThreadId,
       chatId: record.chatId,
+      ...(record.library ? { library: record.library } : {}),
       threads,
       summary: threads
         .filter((thread) => thread.summary)

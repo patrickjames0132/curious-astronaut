@@ -40,7 +40,10 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import uuid4
 
 from ..config import config
@@ -55,14 +58,42 @@ CREATE TABLE IF NOT EXISTS saved_sessions (
     n_nodes    INTEGER NOT NULL DEFAULT 0,    -- papers on the saved graph
     data       TEXT NOT NULL,                 -- full JSON blob (graph + transcript)
     created_at REAL NOT NULL,
-    updated_at REAL NOT NULL
+    updated_at REAL NOT NULL,
+    source_id  TEXT                           -- a library space's source, else NULL
 );
 """
 
 
-def _connect() -> utils.ConnectionContext:
-    """Open a connection to the sessions store (data dir + schema ensured)."""
-    return utils.connect(config.storage.sessions_db, _SCHEMA)
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
+    """Open a connection to the sessions store (data dir + schema ensured).
+
+    A store made before library spaces (v9.31.0) gains ``source_id`` here:
+    ``CREATE TABLE IF NOT EXISTS`` leaves an existing table alone.
+
+    Yields:
+        The open connection.
+    """
+    with utils.connect(config.storage.sessions_db, _SCHEMA) as conn:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(saved_sessions)")}
+        if "source_id" not in columns:
+            conn.execute("ALTER TABLE saved_sessions ADD COLUMN source_id TEXT")
+        yield conn
+
+
+def _source_of(payload: dict) -> str | None:
+    """The library source an exploration is the space of (v9.31.0).
+
+    Args:
+        payload: The frontend's exploration blob.
+
+    Returns:
+        ``exploration.library.sourceId``, or None for an ordinary exploration.
+    """
+    exploration = payload.get("exploration")
+    library = exploration.get("library") if isinstance(exploration, dict) else None
+    source_id = library.get("sourceId") if isinstance(library, dict) else None
+    return source_id if isinstance(source_id, str) and source_id else None
 
 
 def list_sessions() -> list[dict]:
@@ -73,7 +104,8 @@ def list_sessions() -> list[dict]:
 
     Returns:
         A list of dicts with keys ``id, name, seed_id, seed_title, n_nodes,
-        created_at, updated_at``.
+        created_at, updated_at``. A library source's space (v9.31.0) isn't
+        listed: it's opened from the library, never the rail.
 
     Raises:
         sqlite3.Error: On database failures.
@@ -81,7 +113,7 @@ def list_sessions() -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT id, name, seed_id, seed_title, n_nodes, created_at, updated_at "
-            "FROM saved_sessions ORDER BY updated_at DESC"
+            "FROM saved_sessions WHERE source_id IS NULL ORDER BY updated_at DESC"
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -273,12 +305,13 @@ def save_session(payload: dict, session_id: str | None = None) -> dict:
                 updated_at = existing["updated_at"]
         conn.execute(
             "INSERT INTO saved_sessions "
-            "(id, name, seed_id, seed_title, n_nodes, data, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "(id, name, seed_id, seed_title, n_nodes, data, created_at, updated_at, source_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET "
             "name = excluded.name, seed_id = excluded.seed_id, "
             "seed_title = excluded.seed_title, n_nodes = excluded.n_nodes, "
-            "data = excluded.data, updated_at = excluded.updated_at",
+            "data = excluded.data, updated_at = excluded.updated_at, "
+            "source_id = excluded.source_id",
             (
                 sid,
                 name,
@@ -288,6 +321,7 @@ def save_session(payload: dict, session_id: str | None = None) -> dict:
                 blob,
                 created_at,
                 updated_at,
+                _source_of(payload),
             ),
         )
     return {
@@ -350,6 +384,47 @@ def rename_session(session_id: str, name: str) -> bool:
                 "UPDATE saved_sessions SET name = ? WHERE id = ?", (clean, session_id)
             )
         return True
+
+
+def library_space(source_id: str) -> str | None:
+    """The space of a library source (v9.31.0): the exploration its chats
+    live in, hidden from the rail.
+
+    Args:
+        source_id: The library source's id.
+
+    Returns:
+        The space's id (the newest, should there be two), or None before its
+        first question.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM saved_sessions WHERE source_id = ? "
+            "ORDER BY updated_at DESC LIMIT 1",
+            (source_id,),
+        ).fetchone()
+    return row["id"] if row else None
+
+
+def delete_library_spaces(source_id: str) -> int:
+    """Remove a library source's space, with its chats: removing the source
+    removes them (Patrick, 2026-12-05).
+
+    Args:
+        source_id: The library source's id.
+
+    Returns:
+        How many were removed.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with _connect() as conn:
+        cur = conn.execute("DELETE FROM saved_sessions WHERE source_id = ?", (source_id,))
+        return cur.rowcount
 
 
 def delete_session(session_id: str) -> bool:

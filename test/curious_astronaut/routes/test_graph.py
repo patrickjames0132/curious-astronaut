@@ -739,3 +739,15 @@ def test_pdf_find_and_passage_speak_labels(client, monkeypatch, tmp_path):
     # A box with no words (a figure) still reaches its label, by its own rectangle.
     response = client.post("/api/paper/x/pdf-passage", json={"places": box})
     assert response.json == {"text": "", "places": [], "labels": ["Figure 1"]}
+
+
+def test_the_readers_pdf_routes_serve_a_library_source(client, monkeypatch, tmp_path):
+    """The library's viewer (v9.31.0) reads a book through the Reader's PDF
+    routes as ``source:<id>``; an unknown one is a 404, not a lookup."""
+    from curious_astronaut.services.sources import store
+
+    (tmp_path / "abc123.pdf").write_bytes(b"%PDF-1.4 a book")
+    monkeypatch.setattr(store, "pdf_path", lambda source_id: tmp_path / f"{source_id}.pdf")
+    served = client.get("/api/paper/source:abc123/pdf")
+    assert served.status_code == 200 and served.data.startswith(b"%PDF")
+    assert client.get("/api/paper/source:nope/pdf").status_code == 404

@@ -3,7 +3,80 @@
 The Library modal (user-facing label "Library" / "Your library" since
 2026-07-14; the component keeps its original `Sources` name): manage the
 local semantic library the teacher searches — upload PDFs (several at once),
-paste a URL, list, remove.
+paste a URL, list, open, remove. And since v9.31.0 the library's viewer, a
+source's PDF read in the app.
+
+```
+library/
+  Sources.tsx       — the modal: upload, paste a URL, the list, Open, Remove
+  SourceViewer.tsx  — the viewer: a library PDF, its contents, zoom, and a
+                      highlight's Explain / Simplify / Chat (v9.31.0)
+  useSourceView.ts  — what the viewer lends Nova: the source on screen, the
+                      page in view, its asking (`askSource`) and its tag
+  viewerRequest.ts  — asking the shell to open the viewer, from anywhere
+  sources.css, viewer.css
+```
+
+## The viewer (v9.31.0)
+
+Stage 2 of the OnePager's "Read any PDF or web page" plan. **Open** on a
+library row:
+
+- **A PDF** opens the viewer, one attached to a paper under v9.27.0 too
+  (Patrick, 2026-12-05: the library reads its own sources, rather than
+  jumping into some exploration's Reader).
+- **A web page** opens in a new tab, until stage 3 gives it a reading view.
+
+**Each source has its own space** (Patrick, 2026-12-04/05): the library
+is global, not one exploration's, so a source's chats shouldn't land in
+whichever exploration happens to be open. A **space** is an exploration
+marked with its source (`store/explorations`'s `LibrarySpace`), never
+listed in the rail: the server keeps it off the list (`saved_sessions`'s
+`source_id`). It holds several chats like any exploration, and is made on
+the first Open and saved with its first question.
+
+**The bottom bar is the Reader's capsule**: zoom, then behind the same thin
+line the page in view, `12 / 340`. Typing a page and pressing Enter goes
+straight there (Patrick: no scroll for this one), clamped to the PDF's
+pages; Esc puts the box back rather than closing the viewer.
+
+**A chat's `[Sn, p.N]` citation opens the viewer at its page** (Patrick),
+in whichever exploration it was cited: `requestSourceOpen(id, page)`, which
+`App` turns into the viewer's `goTo`. Over pages already on screen it
+scrolls smoothly; into a PDF still opening it goes straight there.
+
+**No tags in a space** (Patrick): every question there is about its
+source, so `useTurnTags` shows none. Questions are still stamped with the
+source (`libraryTag`), which costs nothing and keeps them self-describing.
+
+**The viewer is the space on screen.** Open makes the source's space the
+active exploration (`shell/useExplorations`'s `openSpace`: the one in
+memory, else its save, `GET /api/sessions/library/<id>`, else a new one),
+and `App` shows the viewer while the active exploration is a space. So
+Nova's dock, its chat picker and ＋, `@` mentions and autosave work there
+unchanged; the dock drops its exploration breadcrumb, since the viewer's
+header names the source. ✕ or Esc goes back to the exploration it was
+opened from (`closeSpace`); the rail goes anywhere else. Skylab stands in
+front of the viewer, which stays mounted behind it. **Removing a source
+removes its space**: `dropSpace` leaves it and settles its pending saves
+first, then the server deletes both.
+
+**The Reader's PDF view without the paper.** The source is read through the
+Reader's own routes as `source:<id>` (`/api/paper/source:<id>/pdf`,
+`pdf-contents`, `pdf-passage`), which `services/pdf`'s `paper_pdf_url`
+resolves to the library's file, so the pages, the contents (the outline,
+else the headings found in the text) and a highlight's words in reading
+order are the Reader's. A highlight's **Explain** and **Simplify** ask
+Nova at once, **Chat** attaches the passage to its bar, all through
+`useSourceView`: the `reader` view, the page in view as its section, so
+Nova reads the page and as much of the source as fits, sees a highlighted
+passage pictured, and searches the library for the rest. Left out because
+they key on a paper: citation cards, Knowledge Graph and criticism notes,
+the lecture, ⌥-drag boxes and answers lighting their passages (both
+possible later, through the same routes).
+
+Verified by `test/library/` (the viewer with pdf.js stubbed, its asking
+and tag, the modal's Open).
 
 ## Design decisions worth knowing
 

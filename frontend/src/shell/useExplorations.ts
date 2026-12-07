@@ -4,7 +4,7 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useCallback, useEffect, useRef } from 'react'
-import { getSession, saveSession, titleForConversation } from '../api'
+import { fetchLibrarySpace, getSession, saveSession, titleForConversation } from '../api'
 import { useAppDispatch, useAppSelector, useAppStore } from '../store'
 import {
   awaitsTitle,
@@ -13,11 +13,12 @@ import {
   explorationRenamed,
   legacyTitled,
   newExploration,
+  newLibrarySpace,
   threadRenamed,
   threadSummarized,
   threadTool,
 } from '../store/explorations'
-import type { ThreadRecord } from '../store/explorations'
+import type { ExplorationRecord, ThreadRecord } from '../store/explorations'
 import { explorationBody, migrateExploration } from '../store/threadPersistence'
 import { loadGraph, errorSet, discoveryMerged } from '../store/workspace'
 import { conversationHistory } from '../teacher/history'
@@ -299,23 +300,95 @@ export function useExplorations() {
     },
     [dispatch, flush, store],
   )
-  const create = useCallback(() => {
-    flush()
-    ++navigation.current
+  /**
+   * Leave the active exploration for one not saved yet: park its canvas,
+   * then open the new one.
+   *
+   * @param record The new exploration.
+   */
+  const openUnsaved = useCallback(
+    (record: ExplorationRecord) => {
+      flush()
+      ++navigation.current
+      const state = store.getState()
+      const current = state.explorations.byId[state.explorations.activeId]
+      dispatch(
+        explorationOpened({
+          ...current,
+          threads: current.threads.map((thread) =>
+            thread.id === state.transcript.activeKey
+              ? { ...thread, workspace: state.workspace }
+              : thread,
+          ),
+        }),
+      )
+      dispatch(explorationOpened(record))
+    },
+    [dispatch, flush, store],
+  )
+  const create = useCallback(() => openUnsaved(newExploration()), [openUnsaved])
+
+  // A library source's space (v9.31.0): its chats, opened with the library's
+  // viewer as the active exploration, so Nova's dock, its chat picker and
+  // `@` work there as anywhere. Closing the viewer goes back to the
+  // exploration it was opened from.
+  const spaceReturn = useRef<string | null>(null)
+  /**
+   * Open a library source's space: the one in memory, else its save, else
+   * a new one (saved with its first question).
+   *
+   * @param source The source: its id and title.
+   */
+  const openSpace = useCallback(
+    async (source: { id: string; title: string }) => {
+      const state = store.getState()
+      const active = state.explorations.byId[state.explorations.activeId]
+      if (active?.library?.sourceId === source.id) return
+      if (!active?.library) spaceReturn.current = state.explorations.activeId
+      const loaded = Object.values(state.explorations.byId).find(
+        (record) => record.library?.sourceId === source.id,
+      )
+      try {
+        const saved = loaded ? loaded.id : await fetchLibrarySpace(source.id)
+        if (saved) await open(saved)
+        else openUnsaved(newLibrarySpace(source))
+      } catch (error) {
+        dispatch(errorSet(error instanceof Error ? error.message : 'Could not open the source'))
+      }
+    },
+    [dispatch, open, openUnsaved, store],
+  )
+  /** Leave a space for the exploration it was opened from (a new one, should
+   *  that have been deleted since). */
+  const closeSpace = useCallback(async () => {
+    const back = spaceReturn.current
+    spaceReturn.current = null
     const state = store.getState()
-    const current = state.explorations.byId[state.explorations.activeId]
-    dispatch(
-      explorationOpened({
-        ...current,
-        threads: current.threads.map((thread) =>
-          thread.id === state.transcript.activeKey
-            ? { ...thread, workspace: state.workspace }
-            : thread,
-        ),
-      }),
-    )
-    dispatch(explorationOpened(newExploration()))
-  }, [dispatch, flush, store])
+    const known = back && (state.explorations.byId[back] || sessions.some((row) => row.id === back))
+    if (known) await open(back)
+    else create()
+  }, [create, open, sessions, store])
+  /**
+   * Forget a removed source's space (the server deletes its save with the
+   * source), leaving it first when it's open.
+   *
+   * @param sourceId The removed source's id.
+   */
+  const dropSpace = useCallback(
+    async (sourceId: string) => {
+      const state = store.getState()
+      const spaces = Object.values(state.explorations.byId).filter(
+        (record) => record.library?.sourceId === sourceId,
+      )
+      if (spaces.some((record) => record.id === state.explorations.activeId)) await closeSpace()
+      for (const record of spaces) {
+        dispatch(explorationRemoved(record.id))
+        for (const thread of record.threads) dispatch(conversationDropped(thread.id))
+        await writes.current!.remove(record.id)
+      }
+    },
+    [closeSpace, dispatch, store],
+  )
   const remove = useCallback(
     async (id: string) => {
       const state = store.getState()
@@ -380,5 +453,8 @@ export function useExplorations() {
     rename,
     resummarize,
     working,
+    openSpace,
+    closeSpace,
+    dropSpace,
   }
 }

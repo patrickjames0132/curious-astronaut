@@ -90,11 +90,11 @@ const CHAT_WITH_NOVA: TourStep = {
 
 /**
  * The docked Nova panel, the same in every tool: the turns, which chat it
- * talks in, deleting one, the "Showing:" filter, the chat bar and its 📚 and
- * model buttons. Spread into each tool tour after its own Nova stop, and
- * staged `'assistant'` so the panel is open. The 🗑, the filter and the 📚
- * only render when they apply (a chat worth deleting, a chat asked from two
- * places or more, uploaded sources), so they carry no `presentIf` and drop
+ * talks in, its ⋮ menu (rename, re-summarize, delete), the "Showing:"
+ * filter, the chat bar and its 📚 and model buttons. Spread into each tool
+ * tour after its own Nova stop, and staged `'assistant'` so the panel is
+ * open. The filter and the 📚 only render when they apply (a chat asked from
+ * two places or more, uploaded sources), so they carry no `presentIf` and drop
  * out of the walk quietly when absent.
  */
 const NOVA_PANEL_STOPS: TourStep[] = [
@@ -119,14 +119,15 @@ const NOVA_PANEL_STOPS: TourStep[] = [
       'or ＋ New chat to start fresh.',
   },
   {
-    target: '[data-tour="dock-chat-delete"]',
+    target: '[data-tour="dock-chat-options"]',
     stage: 'assistant',
-    title: 'Delete a chat',
+    presentIf: NOVA_PRESENT,
+    title: 'Rename, re-summarize or delete a chat',
     body:
-      'The 🗑 after the chat’s name deletes that chat and all its messages (never the ' +
-      'exploration). Click once and it asks ' +
-      '“Delete this chat?”; click again to confirm. There’s no undo. Delete your last ' +
-      'chat and Nova starts a new one.',
+      'The ⋮ after the chat’s name has the same menu as the sidebar’s: Rename edits ' +
+      'the name in place, Re-summarize names it again from everything asked in it, ' +
+      'and Delete removes the chat and all its messages (never the exploration). ' +
+      'There’s no undo. Delete your last chat and Nova starts a new one.',
   },
   {
     target: '[data-tour="assistant-turns"]',
@@ -337,7 +338,8 @@ export const HOME_TOUR: TourStep[] = [
       'Bring your own material: textbooks, PDFs, web pages. Drop in many PDFs at once, ' +
       'or paste a URL. Everything is processed on this machine, so your books never ' +
       'leave it. Nova can search it, cite passages by page, and pull figures out of your ' +
-      'PDFs into its answers, right alongside the papers on the graph.',
+      'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
+      'read it here, with Nova beside it: each source keeps its own chats.',
   },
   {
     target: '[data-tour="settings-btn"]',

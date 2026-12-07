@@ -34,6 +34,7 @@ from flask.typing import ResponseReturnValue
 
 from ..services import sources as sources_service
 from ..services.sources import store as sources_store
+from ..storage import sessions as sessions_store
 from .sse import sse, sse_response
 
 bp = Blueprint("sources", __name__)
@@ -212,8 +213,12 @@ def api_sources_delete(source_id: str) -> Response:
     Args:
         source_id: The source's id.
 
+    Its space (v9.31.0), the chats about it, goes with it.
+
     Returns:
         JSON ``{deleted: bool}`` — False when no such source existed
         (delete is idempotent, not a 404).
     """
-    return jsonify({"deleted": sources_service.delete_source(source_id)})
+    deleted = sources_service.delete_source(source_id)
+    sessions_store.delete_library_spaces(source_id)
+    return jsonify({"deleted": deleted})

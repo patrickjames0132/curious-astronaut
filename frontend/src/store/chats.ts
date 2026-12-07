@@ -62,14 +62,17 @@ export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>
 
 /**
  * The conversation on screen: the active chat, or with a paper open, the
- * dock's chat beside it.
+ * dock's chat beside it. In a library source's space (v9.31.0) it's always
+ * the dock's: the viewer is its view, its chats are only ever switched in
+ * the dock's picker, and the thread it opened on stays the active one.
  *
  * @param record The exploration.
  * @returns The chat's id.
  */
 export function chatOnScreen(
-  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId'>,
+  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId' | 'library'>,
 ): string {
+  if (record.library) return dockChatId(record)
   const active = record.threads.find((thread) => thread.id === record.activeThreadId)
   return active && isChat(active) ? active.id : dockChatId(record)
 }
@@ -138,18 +141,35 @@ export function mentionsChat(message: string, chat: ChatEntry): boolean {
   return message.includes(`@thread[${chat.label}]`)
 }
 
-/** A tag naming one place a transcript shows: a paper's view, or (v9.21.0)
- *  a file in Skylab. */
-export type PaperTag = TurnTag & { tool: TurnTool | 'skylab' }
+/** A tag naming one place a transcript shows: a paper's view, (v9.21.0) a
+ *  file in Skylab, or (v9.31.0) a source in the library's viewer. */
+export type PaperTag = TurnTag & { tool: TurnTool | 'skylab' | 'library' }
 
 /**
- * A place's tool as the label names it: the paper's tool, or Skylab.
+ * A place's tool as the label names it: the paper's tool, Skylab, or the
+ * Library.
  *
  * @param tool The place's tool.
  * @returns Its name.
  */
-export function placeToolName(tool: TurnTool | 'skylab'): string {
-  return tool === 'skylab' ? 'Skylab' : TURN_TOOL_NAMES[tool]
+export function placeToolName(tool: TurnTool | 'skylab' | 'library'): string {
+  if (tool === 'skylab') return 'Skylab'
+  if (tool === 'library') return 'Library'
+  return TURN_TOOL_NAMES[tool]
+}
+
+/**
+ * The tag for a question asked in the library's viewer, beside one of its
+ * sources (v9.31.0). It names a source, not a paper: its thread id is empty,
+ * and a click opens the viewer at the source again (`assistant/useTurnTags`).
+ *
+ * @param source The source: its id and title.
+ * @param source.id Its id.
+ * @param source.title Its title.
+ * @returns The tag.
+ */
+export function libraryTag(source: { id: string; title: string }): TurnTag {
+  return { threadId: '', title: source.title, tool: 'library', sourceId: source.id }
 }
 
 /**
@@ -219,6 +239,7 @@ export function placePhrase(
   if (!place) return null
   const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
   if (place.tool === 'skylab') return `${title} in Skylab`
+  if (place.tool === 'library') return `${title} in your library`
   return place.tool === 'reader'
     ? `${title} in the Reader`
     : `the ${TURN_TOOL_NAMES[place.tool]} of ${title}`
@@ -231,8 +252,9 @@ export function placePhrase(
  * @returns Its papers, as stamped.
  */
 export function tagPapers(tag: TurnTag): TagPaper[] {
-  // A Skylab question is about a file, not a paper (v9.21.0).
-  if (tag.tool === 'skylab') return []
+  // A Skylab question is about a file, not a paper (v9.21.0); a library
+  // question about a source (v9.31.0).
+  if (tag.tool === 'skylab' || tag.tool === 'library') return []
   return tag.tool === 'across' && tag.papers?.length
     ? tag.papers
     : [{ threadId: tag.threadId, title: tag.title }]

@@ -2062,23 +2062,13 @@ than deleted so the plan doesn't get re-proposed.
       sit under `data/pdf/` (`downloads`, `library`, `attached`). The full
       story is in [docs/history.md](docs/history.md).
 
-      **Stage 2: the library's viewer, and a space per source.** Settled
-      with Patrick, 2026-12-04/05:
-      - **Open on any PDF source opens a full-window viewer**, in the
-        shell's body as Skylab stands, with Nova docked beside it. This
-        includes a source linked to a paper, which no longer jumps to the
-        paper's Reader in some exploration. Its tools: `PdfView`, zoom,
-        the contents, and a highlight's Explain, Simplify and Chat. Left
-        out, because they key on a paper: citation cards, Knowledge Graph
-        and criticism notes, and Give Lecture On Paper.
-      - **Each source has its own space**: an exploration the rail
-        doesn't show, marked with its source and made on its first
-        question. It can hold several chats, like any exploration. The
-        library is global, so a book's chats shouldn't land in whichever
-        exploration happens to be open. Removing the source deletes its
-        space (see the Delete confirmation ticket).
-      - Decide whether a `[Sn, p.N]` citation now opens the viewer at the
-        page (and lights the cited chunk) instead of the new tab.
+      **Stage 2 ✓, shipped in v9.31.0**: the library's viewer, and a space
+      per source. Open on a PDF source (including one linked to a paper)
+      opens a full-window viewer with Nova docked beside it, and each
+      source has its own space: an exploration the rail doesn't show,
+      holding its chats, deleted with the source. A `[Sn, p.N]` citation
+      opens the viewer at the page. Lighting the cited chunk there is left
+      for later. The full story is in [docs/history.md](docs/history.md).
 
       **Stage 2b: mention a chat in another space, both ways.** `@thread[…]`
       only reaches the open exploration's own chats today

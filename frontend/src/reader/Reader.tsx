@@ -104,6 +104,7 @@ import './reader.css'
 import { trackBusy } from '../tools/busy'
 import { loadLibrary, selectLibrary } from '../store/library'
 import { useAttachPdf } from './useAttachPdf'
+import { ZOOMS, zoomStep } from './zoom'
 
 /** The keys that scroll a page, when not typing (v9.21.0). */
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
@@ -183,23 +184,6 @@ function markLanded(element: Element) {
  */
 function boxStyle(rect: number[]) {
   return { left: rect[0], top: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] }
-}
-
-/** The PDF view's zoom steps, as multiples of fitting the pane's width. */
-const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
-
-/**
- * The next zoom step in or out from a zoom.
- *
- * @param zoom The zoom now.
- * @param direction 1 to zoom in, -1 to zoom out.
- * @returns The next step that way, or the last one when there's none.
- */
-function zoomStep(zoom: number, direction: 1 | -1): number {
-  const steps = direction > 0 ? ZOOMS : [...ZOOMS].reverse()
-  return (
-    steps.find((step) => (direction > 0 ? step > zoom : step < zoom)) ?? steps[steps.length - 1]
-  )
 }
 
 /** Room the PDF view leaves beside its pages for the Knowledge Graph notes:

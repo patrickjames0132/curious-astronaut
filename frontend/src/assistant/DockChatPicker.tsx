@@ -10,15 +10,18 @@
  *
  * Since v9.24.0 the line is a breadcrumb, `Exploration ▾ › Chat ▾`
  * (Patrick): `DockExplorationPicker` names the exploration before the chat
- * and switches between explorations as the rail does. The 🗑 stays after
- * the chat, the thing it deletes; an exploration is deleted from the rail.
+ * and switches between explorations as the rail does. The ⋮ stays after
+ * the chat, the thing it acts on; an exploration is deleted from the rail.
  *
- * A 🗑 beside it deletes the docked chat (Patrick), and the dock falls back
- * to the first chat left. The last chat's 🗑 starts it over as a `New chat`,
- * so it shows only once that chat has been talked in (v9.3.0). Two clicks, as the rail's
- * ⋮ → Delete is: the first expands the bin right into "Delete this chat?", the second
- * deletes, and it backs off after a few seconds or a click elsewhere. A
- * conversation has no undo, and a lone bin is one stray click away.
+ * A ⋮ after the chat's name opens the rail's own menu for it (v9.31.0,
+ * Patrick: a library source's space has no rail, and every dock is better
+ * for it): ✎ Rename edits the name in place, ↻ Re-summarize names it again
+ * from its questions (once it has some), and 🗑 Delete deletes it and all
+ * its messages, the dock falling back to the first chat left. The last
+ * chat's Delete starts it over as a `New chat`, so it shows only once that
+ * chat has been talked in (v9.3.0). Opening the menu is the first of the
+ * two clicks, as on the rail; until v9.31.0 a lone 🗑 here asked "Delete
+ * this chat?" itself.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -26,10 +29,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../store'
-import { chatDeletable, explorationChats } from '../store/chats'
-import { dockChatSet } from '../store/explorations'
-import { deleteThread, newDockChat } from '../store/workspace'
-import ClearGlyph from '../ui/ClearGlyph'
+import { chatDeletable, chatTurns, explorationChats } from '../store/chats'
+import { dockChatSet, threadRenamed } from '../store/explorations'
+import { deleteThread, newDockChat, resummarizeChat } from '../store/workspace'
 import { usePresence } from '../ui/usePresence'
 import DockExplorationPicker, { type DockExplorations } from './DockExplorationPicker'
 
@@ -53,7 +55,7 @@ export default function DockChatPicker({
   const record = useAppSelector((state) => state.explorations.byId[state.explorations.activeId])
   const chats = record ? explorationChats(record) : []
   const current = chats.find((chat) => chat.key === chatId)
-  // The 🗑 shows while another chat remains, or once the last one has been
+  // Delete shows while another chat remains, or once the last one has been
   // talked in (`chatDeletable`): an empty last chat is already new.
   const deletable = useAppSelector(
     (state) => !!record && !!current && chatDeletable(state.transcript, record, current.thread),
@@ -61,31 +63,32 @@ export default function DockChatPicker({
   const [open, setOpen] = useState(false)
   const popover = usePresence(open)
   const wrapRef = useRef<HTMLDivElement>(null)
-  // Asked once to delete the docked chat, waiting for the second click.
-  const [confirming, setConfirming] = useState(false)
-  const deleteRef = useRef<HTMLButtonElement>(null)
+  // The ⋮ menu: Rename, Re-summarize, Delete.
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const options = usePresence(optionsOpen)
+  // Esc puts the menu away, and only the menu, not the panel or viewer.
   useEffect(() => {
-    if (!confirming) return
-    const backOff = window.setTimeout(() => setConfirming(false), 4000)
-    const away = (event: PointerEvent) => {
-      if (!deleteRef.current?.contains(event.target as Node)) setConfirming(false)
-    }
+    if (!optionsOpen) return
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        setConfirming(false)
-      }
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      event.preventDefault()
+      setOptionsOpen(false)
     }
-    document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape, true)
-    return () => {
-      window.clearTimeout(backOff)
-      document.removeEventListener('pointerdown', away)
-      document.removeEventListener('keydown', escape, true)
-    }
-  }, [confirming])
-  // A different chat docked is a different question.
-  useEffect(() => setConfirming(false), [chatId])
+    return () => document.removeEventListener('keydown', escape, true)
+  }, [optionsOpen])
+  // ✎: the name being typed, in place of the name.
+  const [renaming, setRenaming] = useState<string | null>(null)
+  // A different chat docked is a different chat's menu and name.
+  useEffect(() => {
+    setRenaming(null)
+    setOptionsOpen(false)
+  }, [chatId])
+  const hasQuestions = useAppSelector(
+    (state) =>
+      !!current && chatTurns(state.transcript, current.thread).some((turn) => turn.role === 'user'),
+  )
 
   // A menu, so a click anywhere else or Esc puts it away.
   useEffect(() => {
@@ -128,20 +131,46 @@ export default function DockChatPicker({
           </>
         )}
         <div className="scope-wrap teacher-chat-pick" ref={wrapRef} data-tour="dock-chat">
-          <button
-            type="button"
-            className="teacher-chat-btn"
-            onClick={() => setOpen(!open)}
-            aria-haspopup="true"
-            aria-expanded={open}
-            title="The chat Nova talks in, beside every view: switch to another, or start one"
-          >
-            {!explorations && 'In '}
-            <strong>{current.label}</strong>
-            <span className="teacher-chat-caret" aria-hidden="true">
-              ▾
-            </span>
-          </button>
+          {renaming !== null ? (
+            <input
+              className="teacher-chat-rename"
+              aria-label="Chat name"
+              value={renaming}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setRenaming(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+                else if (event.key === 'Escape') {
+                  // Puts the name back, not the panel or viewer away.
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setRenaming(null)
+                }
+              }}
+              onBlur={() => {
+                const name = renaming.trim()
+                if (name && name !== current.label)
+                  dispatch(threadRenamed({ id: current.key, title: name }))
+                setRenaming(null)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="teacher-chat-btn"
+              onClick={() => setOpen(!open)}
+              aria-haspopup="true"
+              aria-expanded={open}
+              title="The chat Nova talks in, beside every view: switch to another, or start one"
+            >
+              {!explorations && 'In '}
+              <strong>{current.label}</strong>
+              <span className="teacher-chat-caret" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+          )}
           {popover.present && (
             <div
               className={`scope-pop teacher-chat-pop${popover.closing ? ' closing' : ''}`}
@@ -188,36 +217,74 @@ export default function DockChatPicker({
             </div>
           )}
         </div>
-        {deletable && (
-          <button
-            ref={deleteRef}
-            type="button"
-            data-tour="dock-chat-delete"
-            className={`teacher-chat-delete expandable-delete${confirming ? ' confirming' : ''}`}
-            onClick={() => {
-              if (!confirming) {
-                setConfirming(true)
-                return
-              }
-              setConfirming(false)
-              void dispatch(deleteThread(current.key))
-            }}
-            title={
-              confirming
-                ? chats.length > 1
-                  ? 'Delete this chat and all its messages. This cannot be undone.'
-                  : 'Delete this chat and all its messages, leaving a new empty chat. This cannot be undone.'
-                : 'Delete this chat — asks for confirmation'
-            }
-            aria-label={confirming ? 'Delete this chat?' : 'Delete this chat'}
-          >
-            <span className="delete-icon" aria-hidden="true">
-              <ClearGlyph />
-            </span>
-            <span className="delete-label" aria-hidden="true">
-              Delete this chat?
-            </span>
-          </button>
+        {renaming === null && (
+          <div className="teacher-chat-options">
+            <button
+              type="button"
+              className="rail-more"
+              data-tour="dock-chat-options"
+              onClick={() => setOptionsOpen((prev) => !prev)}
+              aria-label={`Options for ${current.label}`}
+              aria-expanded={optionsOpen}
+              title="Rename, re-summarize or delete this chat"
+            >
+              ⋮
+            </button>
+            {options.present && (
+              <>
+                {optionsOpen && (
+                  <div className="rail-menu-scrim" onClick={() => setOptionsOpen(false)} />
+                )}
+                <div
+                  className={`rail-menu${options.closing ? ' closing' : ''}`}
+                  role="menu"
+                  onAnimationEnd={options.onAnimationEnd}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOptionsOpen(false)
+                      setRenaming(current.label)
+                    }}
+                  >
+                    ✎ Rename
+                  </button>
+                  {hasQuestions && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      title="Name it again from everything asked in it"
+                      onClick={() => {
+                        setOptionsOpen(false)
+                        void dispatch(resummarizeChat(current.key))
+                      }}
+                    >
+                      ↻ Re-summarize
+                    </button>
+                  )}
+                  {deletable && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="danger"
+                      title={
+                        chats.length > 1
+                          ? 'Delete this chat and all its messages. This cannot be undone.'
+                          : 'Delete this chat and all its messages, leaving a new empty chat. This cannot be undone.'
+                      }
+                      onClick={() => {
+                        setOptionsOpen(false)
+                        void dispatch(deleteThread(current.key))
+                      }}
+                    >
+                      🗑 Delete
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>

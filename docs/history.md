@@ -2957,6 +2957,52 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **The library's viewer, and a space per source** *(v9.31.0;
+      Patrick, 2026-12-04/06)*: stage 2 of the OnePager's "Read any PDF or
+      web page, not only arXiv" plan. Until now the Library modal listed
+      sources with no way to read one, and a `[Sn, p.N]` citation opened
+      the raw PDF in a new tab (v8.51.0, on purpose: *"teaching it to open
+      a library book is its own piece of work"*).
+
+      **Open opens a viewer.** A PDF source opens full-window in the
+      shell's body, as Skylab does, with Nova docked beside it: `PdfView`,
+      zoom, the contents, a highlight's Explain, Simplify and Chat, read
+      through the Reader's routes as `source:<id>`. A source linked to a
+      paper (v9.27.0's attachments) opens here too, not in the paper's
+      Reader. Left out, because they key on a paper: citation cards, the
+      Knowledge Graph, criticism notes and Give Lecture On Paper. The
+      bottom bar gained a page box beside the zoom, `12 / 340`: it follows
+      the page in view, and a typed page jumps there at once, no scroll.
+
+      **Each source has its own space** (Patrick: *"each library source
+      has its own unique exploration space (which is not shown in the
+      exploration rail)"*). The library is global, so a book's chats
+      shouldn't land in whichever exploration happens to be open. A space
+      is an `ExplorationRecord` marked `library: {sourceId}`, saved with a
+      `source_id` column that keeps it off the rail's list
+      (`storage/sessions.py`, `GET /api/sessions/library/<id>`). Opening
+      the viewer makes the space the active exploration, so Nova's dock,
+      its chat picker, ＋, `@` mentions and autosave all work unchanged;
+      closing returns to the exploration you came from. Removing a source
+      deletes its space, after settling any pending save so a late one
+      can't bring it back. Inside a space the dock always shows its own
+      chat (`chatOnScreen`), which fixed switching chats there, and
+      questions carry no tags: there is only ever one place to have asked
+      them (Patrick: *"what purpose do tags serve in library chats?
+      Nothing lol"*).
+
+      **A citation opens the viewer at its page** (Patrick, 2026-12-05):
+      clicking `[Sn, p.N]` opens the source's space at that page, straight
+      there while the PDF opens and with a smooth scroll if it's already
+      open. A modifier-click still opens the raw PDF.
+
+      **A chat's ⋮ in every dock.** A space has no rail to rename a chat
+      from, so the dock's line gained the rail's row menu after the chat's
+      name: ✎ Rename in place, ↻ Re-summarize (`workspace`'s
+      `resummarizeChat`, now shared with the rail) and 🗑 Delete, which
+      replaces the lone 🗑 and its own "Delete this chat?" confirmation
+      (Patrick: *"just like in the exploration rail"*).
+
 - [x] **An attached PDF isn't a library source; the PDF folders sorted**
       *(v9.30.0; Patrick, 2026-12-05)*: stage 1b of the OnePager's "Read
       any PDF or web page, not only arXiv" plan, added when the plan was

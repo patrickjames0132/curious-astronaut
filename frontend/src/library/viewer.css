@@ -1,0 +1,166 @@
+/* The library's viewer (v9.31.0, `SourceViewer`): in the shell's body, in
+   front of whatever is open, as Skylab stands (it gives way to Nova's dock,
+   the dock doesn't). Its pages are the Reader's PDF view (`reader.css`). */
+.source-viewer {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  animation: fade 0.3s var(--ease-fade, ease) both;
+}
+/* Behind Skylab: kept, unseen. */
+.source-viewer[hidden] {
+  display: none;
+}
+.source-viewer-head {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.source-viewer-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source-viewer-meta {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.source-viewer-spacer {
+  flex: 1;
+}
+.source-viewer-button,
+.source-viewer-close {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.source-viewer-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-size: 15px;
+}
+.source-viewer-button:hover,
+.source-viewer-button[aria-expanded='true'] {
+  border-color: var(--reader-ink, var(--accent));
+  color: var(--text-strong);
+}
+.source-viewer-close:hover,
+.source-viewer-close:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-strong);
+}
+
+/* The contents: a list dropping from its button, over the pages. */
+.source-viewer-contents {
+  position: relative;
+  flex-shrink: 0;
+}
+.source-viewer-toc {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(360px, 80vw);
+  max-height: min(60vh, 520px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-float, var(--panel));
+  box-shadow: 0 8px 24px var(--shadow);
+  list-style: none;
+}
+.source-viewer-toc button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.source-viewer-toc .sub button {
+  padding-left: 24px;
+  color: var(--muted);
+}
+.source-viewer-toc button:hover,
+.source-viewer-toc button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text-strong);
+}
+.source-viewer-toc-page {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The zoom, always shown: the Reader's folds away with its text view, and
+   is hidden until its fold opens, which the viewer has none of. */
+.source-viewer .reader-zoom {
+  padding: 0 3px;
+  opacity: 1;
+}
+
+/* The pages scroll under the zoom, which floats at their foot. */
+.source-viewer .reader-main {
+  min-height: 0;
+}
+
+/* The page box (v9.31.0), after the zoom behind the Reader's thin line. */
+.source-viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 0 12px 0 10px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.source-viewer-page-input {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+.source-viewer-page-input:hover {
+  border-color: var(--border);
+}
+.source-viewer-page-input:focus {
+  border-color: var(--reader-ink, var(--accent));
+  outline: none;
+  background: var(--panel);
+}

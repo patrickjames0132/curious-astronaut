@@ -381,3 +381,93 @@ describe('naming a new General chat (v8.31.0)', () => {
     expect(title(store)).toBe('Mine')
   })
 })
+
+describe('a library source’s space (v9.31.0)', () => {
+  const BOOK = { id: 'book1', title: 'Deep Learning' }
+
+  it('opens a new space, saves it with its first question, and goes back on closing', async () => {
+    const lookup = vi.spyOn(api, 'fetchLibrarySpace').mockResolvedValue(null)
+    const { result, store } = setup()
+    const home = store.getState().explorations.activeId
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    expect(lookup).toHaveBeenCalledWith('book1')
+    const space = store.getState().explorations.byId[store.getState().explorations.activeId]
+    expect(space.library).toEqual({ sourceId: 'book1' })
+    expect(space.title).toBe('Deep Learning')
+    await tick()
+    expect(saved).toEqual([]) // nothing asked yet: nothing saved
+
+    act(() => {
+      store.dispatch(turnStarted('What is a tensor?'))
+    })
+    await tick()
+    const body = saved.findLast((each) => each.id === space.id)!
+    expect(body.exploration?.library).toEqual({ sourceId: 'book1' })
+    expect(body.name).toBe('Deep Learning')
+
+    // Opening it again from inside is a no-op; from elsewhere it comes back.
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    await act(async () => {
+      await result.current.closeSpace()
+    })
+    expect(store.getState().explorations.activeId).toBe(home)
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    expect(store.getState().explorations.activeId).toBe(space.id)
+    expect(lookup).toHaveBeenCalledTimes(1) // the second time it was in memory
+  })
+
+  it('reopens a saved space', async () => {
+    vi.spyOn(api, 'fetchLibrarySpace').mockResolvedValue('space1')
+    vi.spyOn(api, 'getSession').mockResolvedValue({
+      id: 'space1',
+      name: 'Deep Learning',
+      data: {
+        layout: 'force',
+        chat: [],
+        exploration: {
+          version: 1,
+          activeThreadId: 'chat1',
+          chatId: 'chat1',
+          library: { sourceId: 'book1' },
+          threads: [
+            {
+              id: 'chat1',
+              title: 'Tensors',
+              identity: null,
+              data: { chat: [{ role: 'user', text: 'What is a tensor?' }], layout: 'force' },
+            },
+          ],
+        },
+      },
+    } as SavedSession)
+    const { result, store } = setup()
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    const state = store.getState()
+    expect(state.explorations.activeId).toBe('space1')
+    expect(state.explorations.byId.space1.library).toEqual({ sourceId: 'book1' })
+    expect(state.transcript.byKey.chat1.chat[0].text).toBe('What is a tensor?')
+  })
+
+  it('drops a removed source’s space, leaving it first when it’s open', async () => {
+    vi.spyOn(api, 'fetchLibrarySpace').mockResolvedValue(null)
+    const { result, store } = setup()
+    const home = store.getState().explorations.activeId
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    const space = store.getState().explorations.activeId
+    await act(async () => {
+      await result.current.dropSpace('book1')
+    })
+    expect(store.getState().explorations.activeId).toBe(home)
+    expect(store.getState().explorations.byId[space]).toBeUndefined()
+  })
+})

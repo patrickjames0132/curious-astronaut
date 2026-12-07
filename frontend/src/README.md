@@ -27,6 +27,9 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  └─ notebook                     skylab/notebook/NotebookEditor.tsx — Python
 │                                   cells run by a kernel of its own (v9.19.0)
 ├─ Library modal (📚)              library/Sources.tsx
+├─ Library viewer                 library/SourceViewer.tsx — a library PDF read
+│                                   in the body, in front of the workspace,
+│                                   Nova beside it (v9.31.0)
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
 ├─ guided tour overlay (?)         tour/Tour.tsx (four phases in tour/steps.ts —
 │                                   search on first launch, a paper's cards on

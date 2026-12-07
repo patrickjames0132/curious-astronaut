@@ -197,7 +197,14 @@
   background: var(--bg);
 }
 .source-meta {
+  flex: 1;
   min-width: 0;
+}
+/* Open and Remove, together at the row's end (v9.31.0). */
+.source-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
 }
 .source-title {
   font-size: 13.5px;

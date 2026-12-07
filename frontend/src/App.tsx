@@ -30,7 +30,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSettings, locateSkylabFolder } from './api'
+import { getSettings, locateSkylabFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
@@ -63,6 +63,9 @@ import Teacher, { type AssistantDock } from './teacher/Teacher'
 import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
+import SourceViewer from './library/SourceViewer'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from './library/viewerRequest'
+import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
 import Skylab from './skylab/Skylab'
 import {
@@ -384,6 +387,9 @@ export default function App() {
     resummarize: resummarizeSessionRow,
     remove: removeSessionRow,
     working: workingSessionIds,
+    openSpace,
+    closeSpace,
+    dropSpace,
   } = useExplorations()
 
   /**
@@ -427,6 +433,40 @@ export default function App() {
       openSkylab('')
     }
   }
+
+  // The library's viewer (v9.31.0): a source's PDF, shown while its space
+  // (its chats, `store/explorations`'s `LibrarySpace`) is the active
+  // exploration. Opened by the Library modal's Open and a question's tag;
+  // the source is looked up fresh, so one deleted since opens nothing.
+  // Skylab stands in front of it, as in front of any view.
+  const spaceSourceId = useAppSelector(
+    (state) => state.explorations.byId[state.explorations.activeId]?.library?.sourceId,
+  )
+  const librarySources = useAppSelector((state) => state.library.sources)
+  const viewing: Source | null = spaceSourceId
+    ? (librarySources.find((each) => each.id === spaceSourceId && each.kind === 'pdf') ?? null)
+    : null
+  // A citation's page to go to: smoothly when the viewer already shows its
+  // source, else once the PDF has opened.
+  const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const { sourceId, page } = (event as CustomEvent<SourceOpen>).detail
+      void dispatch(loadLibrary())
+        .unwrap()
+        .then(async ({ sources }) => {
+          const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
+          if (!source) return
+          setSkylab(null)
+          await openSpace(source)
+          // No page: none to replay when the viewer mounts again later.
+          setViewerJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
+        })
+        .catch(() => {})
+    }
+    window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
+  }, [dispatch, openSpace])
 
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {
@@ -692,11 +732,11 @@ export default function App() {
           }}
         />
 
-        <Sources open={showLibrary} onClose={() => setShowLibrary(false)} />
+        <Sources open={showLibrary} onClose={() => setShowLibrary(false)} onRemoving={dropSpace} />
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
-            className={`shell-body${(paperThread || skylab) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
+            className={`shell-body${(paperThread || skylab || viewing) && !floating && dock === 'bottom' ? ' dock-bottom' : ''}`}
           >
             {/* Skylab (v9.21.0) stands in the body, in front of the paper's
                 surface, which stays mounted behind it, hidden; Nova docks
@@ -707,6 +747,22 @@ export default function App() {
                 {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
               </Skylab>
             )}
+            {viewing && (
+              <SourceViewer
+                source={viewing}
+                provider={provider}
+                hidden={!!skylab}
+                goTo={viewerJump}
+                onClose={() => void closeSpace()}
+                onAssistant={(passage) => {
+                  setAssistantOpen(true)
+                  if (passage)
+                    setQuote({ ...passage, threadId: `source:${viewing.id}`, seq: Date.now() })
+                }}
+              >
+                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+              </SourceViewer>
+            )}
             {/* The overlays belong to whichever surface is up: over the canvas in
               graph mode, over the card home, over the landing chat in General.
               A graph tool still building has nothing to draw yet, so the
@@ -715,7 +771,7 @@ export default function App() {
               <div
                 key={`surface:${activeThread?.id}:${tool}`}
                 className={`tool-surface${scroll ? ` scroll-${scroll}` : ''}`}
-                hidden={!!skylab}
+                hidden={!!skylab || !!viewing}
                 // Played once: a surface that later swaps its own content (a
                 // graph arriving after its build) mustn't scroll in again.
                 onAnimationEnd={(event) => {
@@ -784,7 +840,7 @@ export default function App() {
                 <div className="figure-layer" ref={setFigureLayer} />
               </div>
             ) : (
-              <div className="landing-overlays" hidden={!!skylab}>
+              <div className="landing-overlays" hidden={!!skylab || !!viewing}>
                 {overlays}
               </div>
             )}
@@ -797,30 +853,43 @@ export default function App() {
                 astronaut. */}
             <Teacher
               key={`teacher:${epoch}`}
-              landing={!paperThread && !skylab}
-              collapsed={(paperThread || !!skylab) && !assistantOpen}
-              onClose={paperThread || skylab ? () => setAssistantOpen(false) : undefined}
+              landing={!paperThread && !skylab && !viewing}
+              collapsed={(paperThread || !!skylab || !!viewing) && !assistantOpen}
+              onClose={paperThread || skylab || viewing ? () => setAssistantOpen(false) : undefined}
               skylab={!!skylab}
+              source={viewing}
               dock={dock}
               onDockChange={setDock}
               floating={floating}
               onFloatChange={setFloating}
-              quote={quote?.threadId === activeThread?.id ? quote : null}
+              quote={
+                quote?.threadId === (viewing ? `source:${viewing.id}` : activeThread?.id)
+                  ? quote
+                  : null
+              }
               onQuoteClear={() => setQuote(null)}
-              explorations={{
-                sessions,
-                activeId: openSessionId,
-                // As the rail's rows and its ＋ do (SideBar below).
-                onOpen: (id) => void openExploration(id),
-                onNew: () => {
-                  setSkylab(null)
-                  goHome()
-                },
-              }}
+              // A library source's space isn't an exploration to switch from
+              // (v9.31.0): the viewer's header names its source.
+              explorations={
+                spaceSourceId
+                  ? undefined
+                  : {
+                      sessions,
+                      activeId: openSessionId,
+                      // As the rail's rows and its ＋ do (SideBar below).
+                      onOpen: (id) => void openExploration(id),
+                      onNew: () => {
+                        setSkylab(null)
+                        goHome()
+                      },
+                    }
+              }
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}
-            {!paperThread && !skylab && <div className="figure-layer" ref={setFigureLayer} />}
+            {!paperThread && !skylab && !viewing && (
+              <div className="figure-layer" ref={setFigureLayer} />
+            )}
           </div>
         </FigureLayerContext.Provider>
       </div>

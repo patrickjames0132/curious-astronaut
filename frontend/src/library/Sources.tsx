@@ -14,9 +14,10 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteSource, ingestUrl, uploadSource } from '../api'
+import { deleteSource, ingestUrl, uploadSource, type Source } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
+import { requestSourceOpen } from './viewerRequest'
 import { usePresence } from '../ui/usePresence'
 import './sources.css'
 
@@ -57,9 +58,22 @@ async function runPool<Item>(
  * two management entries, Library and Settings, now open the same kind of
  * thing.
  *
+ * @param props Component props.
+ * @param props.open Whether the modal is open.
+ * @param props.onClose Close it.
+ * @param props.onRemoving Called before a source is removed, to drop its
+ *        space (v9.31.0).
  * @returns The modal, or null while closed.
  */
-export default function Sources({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Sources({
+  open,
+  onClose,
+  onRemoving,
+}: {
+  open: boolean
+  onClose: () => void
+  onRemoving?: (sourceId: string) => Promise<void>
+}) {
   const dispatch = useAppDispatch()
   const { available, sources: items, loading } = useAppSelector(selectLibrary)
   const [busy, setBusy] = useState<string | null>(null) // label of the in-flight URL ingest
@@ -77,6 +91,21 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
   const refresh = useCallback(async () => {
     await dispatch(loadLibrary())
   }, [dispatch])
+
+  /**
+   * Open a source (v9.31.0): a PDF in the library's viewer, a web page in a
+   * new tab.
+   *
+   * @param source The source.
+   */
+  const openSource = (source: Source) => {
+    if (source.kind === 'url') {
+      if (source.origin) window.open(source.origin, '_blank', 'noreferrer')
+      return
+    }
+    onClose()
+    requestSourceOpen(source.id)
+  }
 
   useEffect(() => {
     if (open) refresh()
@@ -169,10 +198,13 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
 
   const onRemove = useCallback(
     async (id: string) => {
+      // Its space first (v9.31.0): left if open, and its pending saves
+      // settled, so none lands after the server deletes it with the source.
+      await onRemoving?.(id).catch(() => {})
       await deleteSource(id)
       await refresh()
     },
-    [refresh],
+    [onRemoving, refresh],
   )
 
   // Fades out rather than vanishing (ui/usePresence).
@@ -201,7 +233,8 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
 
         <p className="sources-blurb">
           Upload a book/PDF or paste a link. It's chunked and embedded <b>locally</b> (nothing
-          leaves your machine), so the teacher can search it during Q&amp;A.
+          leaves your machine), so the teacher can search it during Q&amp;A. Open a PDF to read it
+          here, with Nova beside it.
         </p>
 
         {!available && (
@@ -325,14 +358,29 @@ export default function Sources({ open, onClose }: { open: boolean; onClose: () 
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => onRemove(source.id)}
-                  aria-label={`Remove ${source.title}`}
-                >
-                  Remove
-                </button>
+                <div className="source-actions">
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => openSource(source)}
+                    title={
+                      source.kind === 'url'
+                        ? 'Open the page in a new tab'
+                        : 'Read it here, with Nova beside it'
+                    }
+                    aria-label={`Open ${source.title}`}
+                  >
+                    {source.kind === 'url' ? 'Open ↗' : 'Open'}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => onRemove(source.id)}
+                    aria-label={`Remove ${source.title}`}
+                  >
+                    Remove
+                  </button>
+                </div>
               </div>
             ))
           )}

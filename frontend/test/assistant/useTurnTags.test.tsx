@@ -17,7 +17,11 @@ import { Provider } from 'react-redux'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatMsg } from '../../src/api'
 import { takeTurnAnchor, useTurnTags } from '../../src/assistant/useTurnTags'
-import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
+import explorations, {
+  explorationOpened,
+  newExploration,
+  newLibrarySpace,
+} from '../../src/store/explorations'
 import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 
@@ -124,4 +128,18 @@ describe('a question’s tag', () => {
     vi.advanceTimersByTime(5000)
     expect(takeTurnAnchor('chat')).toBeNull()
   })
+})
+
+it('shows no tag in a library source’s space, where every question is about it (v9.31.0)', () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  store.dispatch(explorationOpened(newLibrarySpace({ id: 'book1', title: 'Deep Learning' })))
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(Provider, { store }, children)
+  const tags = renderHook(() => useTurnTags('chat', false), { wrapper }).result.current
+  const question: ChatMsg = {
+    role: 'user',
+    text: 'What is a tensor?',
+    tag: { threadId: '', title: 'Deep Learning', tool: 'library', sourceId: 'book1' },
+  }
+  expect(tags(question, 0)).toEqual({})
 })

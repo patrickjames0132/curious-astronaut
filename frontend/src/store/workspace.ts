@@ -16,12 +16,14 @@
  */
 
 import { requestSkylabOpen } from '../skylab/openRequest'
+import { requestSourceOpen } from '../library/viewerRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
   fetchGraphStream,
   fetchPaperDetail,
   saveSession,
+  titleForConversation,
   type Beat,
   type ChatMsg,
   type ExpandHop,
@@ -37,6 +39,8 @@ import {
   type TurnTag,
 } from '../api'
 import { withoutHop } from '../graph/expansions'
+import { splitAttached } from '../mentions/attachments'
+import { chatTurns } from './chats'
 import { cleanNode, countRels, foldRetiredEdgeTypes, foldRetiredNodeRels } from '../graph/model'
 import type { VNode } from '../graph/model'
 import { requestDraft } from '../teacher/composerDraft'
@@ -558,6 +562,37 @@ export const newDockChat = createAsyncThunk<void, void, { state: NavigationState
   },
 )
 
+/**
+ * Name a chat again from every question it holds (v8.31.0), as an
+ * exploration's ↻ Re-summarize does: its first-exchange title goes stale as
+ * the conversation wanders. The questions go without their `@` attachment
+ * lines; a null title leaves the name alone. Chats only: a paper thread's
+ * natural name is its paper's. Shared by the rail's ⋮ and (v9.31.0) the
+ * dock's ↻.
+ *
+ * @param chatId The chat.
+ * @returns Whether it was renamed.
+ */
+export const resummarizeChat = createAsyncThunk<boolean, string, { state: NavigationState }>(
+  'workspace/resummarizeChat',
+  async (chatId, { dispatch, getState }) => {
+    const state = getState()
+    const thread = Object.values(state.explorations.byId)
+      .flatMap((record) => record.threads)
+      .find((each) => each.id === chatId)
+    if (!thread || thread.identity) return false
+    const questions = chatTurns(state.transcript, thread)
+      .filter((turn) => turn.role === 'user')
+      .map((turn) => splitAttached(turn.text).body)
+      .filter(Boolean)
+    if (!questions.length) return false
+    const title = await titleForConversation(questions)
+    if (!title) return false
+    dispatch(threadRenamed({ id: chatId, title }))
+    return true
+  },
+)
+
 /** Open a thread the way the rail does: a paper thread comes back on the
  * tool it was left on, and a second click, on the thread already on screen,
  * goes up to its cards (Patrick, 2026-10-30). From v8.16.0 until then every
@@ -622,6 +657,11 @@ export const openTag = createAsyncThunk<
   // Skylab there.
   if (tag.tool === 'skylab') {
     if (tag.path) requestSkylabOpen(tag.path)
+    return
+  }
+  // A library question (v9.31.0) names a source: the shell opens its viewer.
+  if (tag.tool === 'library') {
+    if (tag.sourceId) requestSourceOpen(tag.sourceId)
     return
   }
   const { explorations } = getState()

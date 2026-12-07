@@ -103,9 +103,11 @@ transcript/
   the answer's `graphRefs` map (highlight a paper on the current graph) or
   `paperRefs` map (graph icon opens that paper's graph thread directly), and
   `[Sn]` from `sourceRefs` (the real source title and page). A source with a
-  stored PDF (`pdf` on its ref) is a link that opens it at that page in a new
-  tab, `/api/sources/<id>/pdf#page=N`, the way a lesson image's credit opens
-  its book. A URL source has no PDF, so its ref carries the `url` it was
+  stored PDF (`pdf` on its ref) is a link that opens it in the library's
+  viewer at that page (v9.31.0, Patrick; `library/viewerRequest`), scrolling
+  smoothly when the viewer already shows it. Until then it opened the raw PDF
+  in a new tab, `/api/sources/<id>/pdf#page=N`, which stays the link's `href`,
+  so ⌘/Ctrl-click still does. A URL source has no PDF, so its ref carries the `url` it was
   added from, and the link opens that web page instead (`prompts.source_refs`
   returns only http(s) addresses). One with neither (an old upload, or a save
   from before the flags) stays quiet grey text. The spotlight and
