@@ -1975,14 +1975,25 @@ than deleted so the plan doesn't get re-proposed.
                 problem). Kernel state can't be undone, so say so: after a
                 Reject of code that ran, show a quiet "The kernel still holds
                 what this ran · Restart" line.
-           2. **The default mode** (Run with limits is the likely pick).
+           2. **The default mode.** **Settled 2026-12-09 (Patrick): Ask
+              before running**, today's behaviour, until the reader opts in.
            3. **Budgets**: attempts per cell, steps per request, wall clock,
               tokens (like the researcher's `BUDGETS`), and what Nova says
-              when one runs out.
+              when one runs out. **Settled 2026-12-09 (Patrick): a budget
+              control in Nova's panel, per request**, beside the mode switch,
+              so a big job can be given more room. It starts from defaults in
+              code (proposed: 3 attempts per cell, 20 cell runs per request,
+              10 minutes of wall clock). When one runs out Nova stops and says
+              which, what it last saw, and what it would try next.
            4. **What "limits" can promise without Docker.** Before stage 7,
               catching `%pip`, `!`, `subprocess`, sockets or writes is a
-              static check of the code, a heuristic. Say so in the help
-              rather than overclaim.
+              static check of the code, a heuristic. **Settled 2026-12-09
+              (Patrick): hold Run with limits until Docker.** Stage 5 ships
+              *Ask before running* and *Autonomous* only, Autonomous with a
+              plain warning that it runs model-written code with the reader's
+              permissions. *Run with limits*, and with it decision 1's (b)
+              review shape, arrives with stage 7's sandbox, where the limits
+              can be enforced rather than guessed.
          - **How it fits what's built:**
            - Backend: the researcher gains notebook tools for Skylab's view
              (`run_cell`, `read_outputs`, `propose_cell`), running through
