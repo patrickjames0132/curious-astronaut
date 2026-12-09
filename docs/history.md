@@ -3479,6 +3479,66 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       we actually lock. *(Shipped 2026-07-16; browser-tested on a real PDF
       upload. From the `todos.md` inbox, 2026-07-07.)*
 
+- [x] **Chunking strategies for library embeddings** *(v9.34.0)* — library
+      sources were cut into fixed-size, overlapping character windows per page
+      (`extract.py`'s `chunk_text`), blind to sentences, paragraphs and
+      sections: the end of an exercise glued to the start of the next section,
+      a pseudocode box split across two passages. Started as a research
+      ticket; Patrick redirected it (2026-12-09) — *"I was just thinking we can
+      give the user the option to play around with different chunking
+      strategies in settings"*, since the best one probably changes document
+      to document — so it shipped as a feature, and the measuring went back to
+      the Backlog.
+
+      **Four strategies, one algorithm** (`services/sources/chunking.py`):
+      *Fixed size*, *Sentences*, *Paragraphs* and *Sections*. Each breaks the
+      text into pieces at its grain and packs them greedily up to the size; a
+      piece too big alone is broken one grain finer (block → sentences → words
+      → a hard cut), so nothing overflows and nothing is lost, and overlap
+      carries whole trailing pieces, never part of one. *Sections* also never
+      lets a passage cross a heading from the PDF's outline, so passages may
+      span pages (citing the one they start on). A PDF without an outline, and
+      every web page, falls back to *Paragraphs*.
+
+      **Headings come from the outline, matched fuzzily** (`extract.py`'s
+      `_heading_blocks`). Two traps on Patrick's real books: a running header
+      repeating the section title on every page, and outline points that are
+      bottom-up in some PDFs, top-down in others — and some outlines point a
+      page early. Best letters-and-digits match, ties broken by nearness to the
+      point read either way up, then the next page: 186/191 headings found in
+      one textbook, 194/194 in the other.
+
+      **Characters or tokens.** Tokens are the embedder's own word-pieces
+      (`embeddings.count_tokens`), and exist because characters only
+      approximate the model's input limit: measured on those two books,
+      900-character passages overflowed MiniLM's 254 tokens **11–13% of the
+      time** — their tails embedded into nothing — against 0% in tokens. The
+      UI caps a token size at the model's real budget (`max_tokens`, reported
+      by `GET /api/sources`) and lowers the size when the unit switches; the
+      backend clamps too, for a hand-edited config. A size is a whole number
+      above 0 (Patrick, at review). The default stayed `fixed` / 900
+      characters, so an upgrade doesn't recut the next upload unasked.
+
+      **A library default plus per-source re-chunking** (Patrick's pick):
+      Settings › Library › Chunking sets the default for new uploads (the key
+      `chunking.chars` became `size`; an old file's `chars` still loads, and
+      the settings GET upgrades the block). Each Library row names how its
+      source was cut ("Sections · 200 tokens" — the *applied* spec, so a
+      fallback reads true) and *Re-chunk* opens a form under it.
+      Re-chunking **replaces in place** (Patrick's pick over keeping several
+      chunkings side by side): text re-extracted from the stored PDF or by
+      fetching the URL again, chunked and embedded first, then one transaction
+      swaps the passages, so the source keeps its id and its citations.
+
+      Review also turned up a number-field bug older than the ticket: Settings
+      clamped what a field *showed* on every keystroke, so emptying `254` to
+      retype it snapped back to `2`. `ui/NumberInput` now shows what's typed
+      while focused and reports the clamped value, for every Settings knob and
+      the re-chunk form. *(From the `todos.md` inbox, 2026-11-29; shipped
+      2026-12-09, browser-tested by Patrick. The retrieval-quality half
+      continues as "Measure the chunking strategies against retrieval quality"
+      in the OnePager.)*
+
 ### Citation graph — landmark/latest & mega-papers
 
 - [x] **Refresh the corpus incrementally instead of re-downloading it**

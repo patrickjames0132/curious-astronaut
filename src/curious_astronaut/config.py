@@ -730,26 +730,78 @@ class Embedding(ConfigModel):
     )
 
 
-class Chunking(ConfigModel):
-    """How uploaded text is split into embeddable, searchable passages."""
+ChunkingStrategy = Literal["fixed", "sentence", "paragraph", "section"]
+"""How a source's text is cut into passages — see services/sources/chunking.py."""
 
-    chars: PositiveInt = Field(
-        description="Characters per chunk. Character-based chunking is cheap and "
-        "model-agnostic, but must respect the embedding model's token limit — "
-        "MiniLM truncates at ~256 word-pieces (~1000 chars), so anything longer has "
-        "its tail embedded into nothing, i.e. unsearchable text."
+ChunkingUnit = Literal["characters", "tokens"]
+"""What a chunk's ``size`` and ``overlap`` are counted in."""
+
+
+class Chunking(ConfigModel):
+    """How uploaded text is split into embeddable, searchable passages.
+
+    This is the library's **default**, applied to every new upload; each source
+    can be re-chunked with its own choice from the Library, and remembers it.
+    """
+
+    strategy: ChunkingStrategy = Field(
+        default="fixed",
+        description="Where passage boundaries fall. 'fixed' packs words up to the "
+        "size, ignoring structure; 'sentence' never cuts mid-sentence; 'paragraph' "
+        "keeps paragraphs whole where they fit; 'section' also never lets a passage "
+        "cross a heading from the PDF's outline (a PDF without one, or a web page, "
+        "falls back to 'paragraph'). Section passages may span pages and cite the "
+        "page they start on. See services/sources/README.md.",
+    )
+    unit: ChunkingUnit = Field(
+        default="characters",
+        description="What 'size' and 'overlap' count. 'tokens' counts the embedding "
+        "model's own word-pieces, so no passage can overflow the model's input limit "
+        "(a size above it is lowered to it); 'characters' is model-agnostic but only "
+        "approximates that limit.",
+    )
+    size: PositiveInt = Field(
+        description="Target passage size, in 'unit'. In characters it must respect "
+        "the embedding model's token limit — MiniLM truncates at ~256 word-pieces "
+        "(~1000 chars), so anything longer has its tail embedded into nothing, i.e. "
+        "unsearchable text. In tokens, ~200 leaves MiniLM headroom."
     )
     overlap: NonNegativeInt = Field(
-        description="Characters shared between consecutive chunks, so a sentence "
-        "straddling a boundary stays findable from either side. Must be smaller "
-        "than 'chars'."
+        description="How much of a passage's end is repeated at the start of the "
+        "next, in 'unit', so a sentence straddling a boundary stays findable from "
+        "either side. Whole words, sentences or paragraphs are carried, never part "
+        "of one. Must be smaller than 'size'."
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_the_old_size_key(cls, data: object) -> object:
+        """Read a pre-strategies config's ``chars`` as ``size``.
+
+        The field was ``chars`` until sizes could be counted in tokens too.
+        Every existing ``config.json`` still says ``chars``, and an unknown key
+        fails startup, so the old name is read as the new one here; the next
+        save from the settings modal writes ``size`` out.
+
+        Args:
+            data: The raw ``chunking`` block.
+
+        Returns:
+            The block without ``chars``: renamed to ``size`` when that's
+            absent, dropped when both are there (a draft of an old file
+            edited in the modal carries both).
+        """
+        if isinstance(data, dict) and "chars" in data:
+            data = dict(data)
+            chars = data.pop("chars")
+            data.setdefault("size", chars)
+        return data
 
     @model_validator(mode="after")
     def _overlap_fits_inside_chunk(self) -> Chunking:
         """An overlap as big as the chunk would make chunking loop forever."""
-        if self.overlap >= self.chars:
-            raise ValueError(f"overlap ({self.overlap}) must be smaller than chars ({self.chars})")
+        if self.overlap >= self.size:
+            raise ValueError(f"overlap ({self.overlap}) must be smaller than size ({self.size})")
         return self
 
 

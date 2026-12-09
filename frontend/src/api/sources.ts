@@ -14,6 +14,20 @@
 
 import { readSSE } from './sse'
 
+/** Where passage boundaries fall — see the backend's `services/sources/chunking.py`. */
+export type ChunkingStrategy = 'fixed' | 'sentence' | 'paragraph' | 'section'
+
+/** What a chunk's size and overlap are counted in. */
+export type ChunkingUnit = 'characters' | 'tokens'
+
+/** How a source is cut into passages (the config's `sources.chunking` block). */
+export interface ChunkSpec {
+  strategy: ChunkingStrategy
+  unit: ChunkingUnit
+  size: number
+  overlap: number
+}
+
 /** One ingested source in the library. */
 export interface Source {
   id: string
@@ -30,6 +44,8 @@ export interface Source {
    *  v9.27.0 attached PDFs through the library; since v9.30.0 an attachment
    *  isn't a library source (`./attachments`). */
   paper: AttachedPaper | null
+  /** The spec it was cut with — null for a source from before chunking strategies. */
+  chunking: ChunkSpec | null
 }
 
 /** A paper a PDF is attached to: its ref (arXiv id or provider id) and title. */
@@ -43,12 +59,17 @@ export interface SourcesResponse {
   /** Local embeddings + sqlite-vec loaded — false disables the whole feature. */
   available: boolean
   sources: Source[]
+  /** The spec new uploads are cut with (Settings › Library › Chunking). */
+  default_chunking: ChunkSpec | null
+  /** How many tokens of a passage the embedding model reads (254 for MiniLM):
+   *  the cap on a size measured in tokens. Null when the model isn't loaded. */
+  max_tokens: number | null
 }
 
 /**
  * List the user's uploaded sources.
  *
- * Never throws — failures degrade to `{ available: false, sources: [] }` so
+ * Never throws — failures degrade to an unavailable, empty library so
  * the library panel can render a disabled state.
  *
  * @returns The source list, or the disabled shape on any failure.
@@ -56,10 +77,10 @@ export interface SourcesResponse {
 export async function listSources(): Promise<SourcesResponse> {
   try {
     const res = await fetch('/api/sources')
-    if (!res.ok) return { available: false, sources: [] }
+    if (!res.ok) return { available: false, sources: [], default_chunking: null, max_tokens: null }
     return (await res.json()) as SourcesResponse
   } catch {
-    return { available: false, sources: [] }
+    return { available: false, sources: [], default_chunking: null, max_tokens: null }
   }
 }
 
@@ -73,8 +94,9 @@ export interface IngestProgress {
  * Consume an ingestion's SSE stream: `progress` frames feed the callback,
  * `done` resolves with the stored record, `error` rejects with the server's
  * message (a SourceError's text verbatim — written for users).
- * Shared by {@link uploadSource}, {@link ingestUrl} and (v9.30.0) adding an
- * attached PDF to the library, whose `done` carries the attachment.
+ * Shared by {@link uploadSource}, {@link ingestUrl}, {@link rechunkSource} and
+ * (v9.30.0) adding an attached PDF to the library, whose `done` carries the
+ * attachment.
  *
  * @param res        The ingestion endpoint's SSE response.
  * @param onProgress Called per embedding batch with `{done, total}` chunks.
@@ -140,6 +162,34 @@ export async function ingestUrl(
     }),
     onProgress,
   )
+}
+
+/**
+ * Cut an existing source into passages again, another way. The server
+ * re-extracts it (the stored PDF, or the URL fetched again), re-embeds it,
+ * and swaps the passages in place — so it streams progress like an upload.
+ *
+ * @param id         The source's id.
+ * @param spec       How to cut it now.
+ * @param onProgress Called per embedding batch with `{done, total}` chunks.
+ * @returns The updated source record.
+ * @throws With the server's error message when re-chunking fails.
+ */
+export async function rechunkSource(
+  id: string,
+  spec: ChunkSpec,
+  onProgress?: (progress: IngestProgress) => void,
+): Promise<Source> {
+  const res = await fetch(`/api/sources/${encodeURIComponent(id)}/rechunk`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(spec),
+  })
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    throw new Error(body?.error ?? `Re-chunk failed (${res.status})`)
+  }
+  return ingestResult(res, onProgress)
 }
 
 /**

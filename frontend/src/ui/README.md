@@ -43,6 +43,10 @@ ui/
                          until it became a footer button in v8.23.0).
                          `--switch-on` on an ancestor recolours "on";
                          visible text is `.switch-label`, after the input
+  NumberInput.tsx      — a number field bounded to `[min, max]` that can
+                         still be retyped: it shows what's typed while
+                         focused and reports the clamped number (v9.34.0;
+                         Settings' knobs and the Library's re-chunk form)
 ```
 
 ## `useBoxSelect`

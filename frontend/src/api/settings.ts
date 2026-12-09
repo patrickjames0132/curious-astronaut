@@ -11,6 +11,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { ChunkSpec } from './sources'
+
 /**
  * The config file's parsed contents. Only the sections the modal edits are
  * typed; everything else rides along untouched (the whole object round-trips
@@ -52,7 +54,7 @@ export interface AppConfig {
   sources: {
     semantic_enabled: boolean
     embedding: { model: string; dim: number; query_prefix: string; device: string }
-    chunking: { chars: number; overlap: number }
+    chunking: ChunkSpec
     retrieval: { search_k: number; hybrid: boolean; rrf_k: number; chat_k: number }
   }
   llm: {
