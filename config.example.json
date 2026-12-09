@@ -33,7 +33,9 @@
       "device": "auto"
     },
     "chunking": {
-      "chars": 900,
+      "strategy": "fixed",
+      "unit": "characters",
+      "size": 900,
       "overlap": 150
     },
     "retrieval": {

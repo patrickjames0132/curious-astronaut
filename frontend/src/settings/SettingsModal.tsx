@@ -30,7 +30,7 @@
  */
 
 import OpenWithList from './OpenWithList'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
 import Tour from '../tour/Tour'
 import { SETTINGS_TOUR, TOUR_KEYS } from '../tour/steps'
 import {
@@ -38,6 +38,7 @@ import {
   getAgentModels,
   type AgentModels,
   getSettings,
+  listSources,
   pickFolder,
   pickSettingsFile,
   putSettings,
@@ -45,12 +46,16 @@ import {
   SettingsError,
   type SettingsFieldError,
   type AppConfig,
+  type ChunkingStrategy,
+  type ChunkingUnit,
   type SettingsPayload,
 } from '../api'
+import { STRATEGIES, UNITS, fitSize, sizeLimit, withUnit } from '../library/chunking'
 import { DEFAULT_SHAPE, setBuildShape, useBuildShape } from '../graph/buildShape'
 import { usePresence } from '../ui/usePresence'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
+import NumberInput from '../ui/NumberInput'
 import './settings.css'
 
 /** Bounds for the band-shape inputs, mirroring the backend's own clamps. */
@@ -251,55 +256,6 @@ export function SkylabDirInput({
         📁 Change
       </button>
     </div>
-  )
-}
-
-/**
- * A number input that can't produce a value its config field would reject.
- *
- * The server validates every save regardless — this is the second line, so a
- * bounded knob (a `PositiveInt` budget, a `NonNegativeInt` count) can't reach
- * the save bar looking valid: the spinner stops at `min`, and a typed-in
- * lower value is clamped on the way into the draft.
- *
- * @returns The input element.
- */
-function NumberInput({
-  value,
-  min,
-  max,
-  step,
-  placeholder,
-  onChange,
-}: {
-  /** Current value; `''` renders empty (an unset optional knob). */
-  value: number | ''
-  /** Smallest value the config field accepts — 1 for positive, 0 for non-negative. */
-  min: number
-  /** Largest accepted value, if bounded. */
-  max?: number
-  step?: number
-  /** Shown while empty — the code default an unset knob falls back to. */
-  placeholder?: string
-  /** Receives the clamped number, or `''` when the field was cleared. */
-  onChange: (value: number | '') => void
-}) {
-  return (
-    <input
-      type="number"
-      min={min}
-      max={max}
-      step={step}
-      placeholder={placeholder}
-      value={value}
-      onChange={(event) =>
-        onChange(
-          event.target.value === ''
-            ? ''
-            : Math.min(max ?? Infinity, Math.max(min, Number(event.target.value))),
-        )
-      }
-    />
   )
 }
 
@@ -930,6 +886,76 @@ function SourcesText({
           ;(next.sources[group] as unknown as Record<string, string>)[field] = event.target.value
         })
       }
+    />
+  )
+}
+
+/**
+ * The embedding model's token budget per passage (254 for MiniLM), fetched
+ * when the modal opens: the cap on a chunking size measured in tokens. Null
+ * while unknown — the model isn't loaded — and then nothing is capped here;
+ * ingestion still lowers an oversized size to the real budget.
+ */
+const TokenLimit = createContext<number | null>(null)
+
+/**
+ * The chunking unit select. Switching to tokens lowers the size to what the
+ * model reads (900 characters don't become an impossible 900 tokens), and
+ * keeps the overlap below it.
+ *
+ * @param props       The control's inputs.
+ * @param props.draft The settings draft.
+ * @param props.edit  Applies a change to the draft.
+ * @returns The select.
+ */
+function ChunkUnitSelect({ draft, edit }: { draft: AppConfig; edit: Edit }) {
+  const maxTokens = useContext(TokenLimit)
+  return (
+    <select
+      value={draft.sources.chunking.unit}
+      onChange={(event) =>
+        edit((next) => {
+          next.sources.chunking = withUnit(
+            next.sources.chunking,
+            event.target.value as ChunkingUnit,
+            maxTokens,
+          )
+        })
+      }
+    >
+      {UNITS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/**
+ * The chunking size: a whole number above 0, and measured in tokens no more
+ * than the model reads.
+ *
+ * @param props       The control's inputs.
+ * @param props.draft The settings draft.
+ * @param props.edit  Applies a change to the draft.
+ * @returns The number input.
+ */
+function ChunkSizeNumber({ draft, edit }: { draft: AppConfig; edit: Edit }) {
+  const maxTokens = useContext(TokenLimit)
+  const { unit, size } = draft.sources.chunking
+  return (
+    <NumberInput
+      value={size}
+      min={1}
+      max={sizeLimit(unit, maxTokens)}
+      step={1}
+      onChange={(value) => {
+        if (value === '') return
+        edit((next) => {
+          next.sources.chunking.size = fitSize(value, unit, maxTokens)
+        })
+      }}
     />
   )
 }
@@ -1709,21 +1735,50 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
-    key: 'chunking-chars',
+    key: 'chunking-strategy',
     section: 'sources',
     page: 'chunking',
-    label: 'Passage size (characters)',
-    hint: 'How long each embedded passage is. Bigger passages carry more context but must fit the model — MiniLM truncates past roughly 1,000 characters, and anything beyond that is embedded into nothing, i.e. unsearchable.',
+    label: 'Strategy',
+    hint: `Where passage boundaries fall, for new uploads. ${STRATEGIES.map((option) => `${option.label}: ${option.hint}`).join(' ')} A source already in your library keeps its own until you re-chunk it from the Library.`,
     control: (draft, edit) => (
-      <SourcesNumber draft={draft} edit={edit} group="chunking" field="chars" min={1} />
+      <select
+        value={draft.sources.chunking.strategy}
+        onChange={(event) =>
+          edit((next) => {
+            next.sources.chunking.strategy = event.target.value as ChunkingStrategy
+          })
+        }
+      >
+        {STRATEGIES.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     ),
+  },
+  {
+    key: 'chunking-unit',
+    section: 'sources',
+    page: 'chunking',
+    label: 'Measure in',
+    hint: "What the passage size and overlap count. Tokens are the embedding model's own word-pieces, so no passage can run past what it reads: the size stops at the model's limit (254 for MiniLM), and switching to tokens lowers a bigger size to it. Characters only approximate that limit.",
+    control: (draft, edit) => <ChunkUnitSelect draft={draft} edit={edit} />,
+  },
+  {
+    key: 'chunking-size',
+    section: 'sources',
+    page: 'chunking',
+    label: 'Passage size',
+    hint: "How long each embedded passage is, in the unit above — a whole number, at least 1. Bigger passages carry more context but must fit the model — MiniLM reads 254 tokens (about 1,000 characters), and anything beyond is embedded into nothing, i.e. unsearchable. In tokens the size can't go past that limit; in characters it can, so around 900 fits. Around 200 tokens is a good start.",
+    control: (draft, edit) => <ChunkSizeNumber draft={draft} edit={edit} />,
   },
   {
     key: 'chunking-overlap',
     section: 'sources',
     page: 'chunking',
-    label: 'Overlap (characters)',
-    hint: 'Characters shared by consecutive passages, so a sentence straddling a boundary stays findable from either side. Must be smaller than the passage size.',
+    label: 'Overlap',
+    hint: "How much of a passage's end is repeated at the start of the next, in the unit above, so a sentence straddling a boundary stays findable from either side. Whole words, sentences or paragraphs are carried, never part of one. Must be smaller than the passage size.",
     control: (draft, edit) => (
       <SourcesNumber draft={draft} edit={edit} group="chunking" field="overlap" min={0} />
     ),
@@ -1815,6 +1870,8 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   // so everything is open on arrival: folding is for tidying a section you are
   // done with, not a wall you have to dismantle before you can read anything.
   const [foldedGroups, setFoldedGroups] = useState<ReadonlySet<string>>(new Set())
+  // The model's token budget, for the chunking size's cap (TokenLimit).
+  const [maxTokens, setMaxTokens] = useState<number | null>(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -1833,6 +1890,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     if (open) {
       void refresh()
       void getAgentModels().then(setModels)
+      void listSources().then((library) => setMaxTokens(library.max_tokens ?? null))
       if (!localStorage.getItem(TOUR_KEYS.settings)) setTourOpen(true)
     }
   }, [open, refresh])
@@ -1990,296 +2048,298 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     })
 
   return (
-    <div
-      className={`settings-backdrop${presence.closing ? ' closing' : ''}`}
-      onClick={onClose}
-      onAnimationEnd={presence.onAnimationEnd}
-    >
+    <TokenLimit.Provider value={maxTokens}>
       <div
-        className="settings-modal"
-        role="dialog"
-        aria-label="Settings"
-        onClick={(event) => event.stopPropagation()}
+        className={`settings-backdrop${presence.closing ? ' closing' : ''}`}
+        onClick={onClose}
+        onAnimationEnd={presence.onAnimationEnd}
       >
-        <aside className="settings-sidebar">
-          <input
-            className="settings-search"
-            data-tour="settings-search"
-            placeholder="Search settings"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          <div className="settings-nav-group">Settings</div>
-          <div data-tour="settings-nav">
-            {visibleSections.map((entry) => {
-              const pages = 'pages' in entry ? entry.pages : undefined
-              const here = section === entry.id
-              return (
-                <div key={entry.id}>
+        <div
+          className="settings-modal"
+          role="dialog"
+          aria-label="Settings"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <aside className="settings-sidebar">
+            <input
+              className="settings-search"
+              data-tour="settings-search"
+              placeholder="Search settings"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+            <div className="settings-nav-group">Settings</div>
+            <div data-tour="settings-nav">
+              {visibleSections.map((entry) => {
+                const pages = 'pages' in entry ? entry.pages : undefined
+                const here = section === entry.id
+                return (
+                  <div key={entry.id}>
+                    <button
+                      type="button"
+                      className={`settings-nav-item ${here && (!pages || page === '') ? 'active' : ''}`}
+                      onClick={() => {
+                        setSection(entry.id)
+                        setPage('')
+                      }}
+                    >
+                      <span className="settings-nav-icon">{entry.icon}</span>
+                      {entry.label}
+                    </button>
+                    {/* Sub-pages show only for the section you are in — the nav is
+                    a place to navigate, not an outline of everything. */}
+                    {pages &&
+                      here &&
+                      pages.map((sub) => (
+                        <button
+                          type="button"
+                          key={sub.id}
+                          className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
+                          onClick={() => setPage(sub.id)}
+                          // A page with nothing on it yet (the Knowledge Graph)
+                          // is shown greyed out, with the reason as its tooltip.
+                          disabled={'disabled' in sub}
+                          title={'disabled' in sub ? sub.disabled : undefined}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                  </div>
+                )
+              })}
+            </div>
+          </aside>
+
+          <div className="settings-content">
+            <header className="settings-header">
+              <h2>
+                {SECTIONS.find((entry) => entry.id === section)?.label}
+                {pageLabel && (
+                  <>
+                    <span className="settings-crumb-sep">›</span>
+                    {pageLabel}
+                  </>
+                )}
+              </h2>
+              <div className="settings-header-actions">
+                <button
+                  type="button"
+                  className="settings-help"
+                  onClick={() => setTourOpen(true)}
+                  aria-label="Tour the settings"
+                  title="Tour the settings"
+                  data-tour="settings-help"
+                >
+                  ?
+                </button>
+                <button
+                  type="button"
+                  className="settings-close"
+                  onClick={onClose}
+                  aria-label="Close settings"
+                >
+                  ✕
+                </button>
+              </div>
+            </header>
+            {tabbedAgents && draft && (
+              <div className="settings-agent-tabs" role="tablist" aria-label="Agents">
+                {groups.map((group, index) => (
                   <button
+                    key={group.name}
                     type="button"
-                    className={`settings-nav-item ${here && (!pages || page === '') ? 'active' : ''}`}
-                    onClick={() => {
-                      setSection(entry.id)
-                      setPage('')
+                    role="tab"
+                    id={`${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`}
+                    aria-selected={group === selectedAgent}
+                    aria-controls={`${agentTabsId}-panel`}
+                    tabIndex={group === selectedAgent ? 0 : -1}
+                    onClick={() => setAgentTab(group.name!)}
+                    onKeyDown={(event) => {
+                      let nextIndex = index
+                      if (event.key === 'ArrowRight') nextIndex = (index + 1) % groups.length
+                      else if (event.key === 'ArrowLeft')
+                        nextIndex = (index + groups.length - 1) % groups.length
+                      else if (event.key === 'Home') nextIndex = 0
+                      else if (event.key === 'End') nextIndex = groups.length - 1
+                      else return
+                      event.preventDefault()
+                      setAgentTab(groups[nextIndex].name!)
+                      const tabs =
+                        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                          '[role="tab"]',
+                        )
+                      tabs?.[nextIndex].focus()
                     }}
                   >
-                    <span className="settings-nav-icon">{entry.icon}</span>
-                    {entry.label}
+                    {group.name}
                   </button>
-                  {/* Sub-pages show only for the section you are in — the nav is
-                    a place to navigate, not an outline of everything. */}
-                  {pages &&
-                    here &&
+                ))}
+              </div>
+            )}
+            <div className="settings-scroll" key={tabbedAgents ? selectedAgent?.name : 'settings'}>
+              {!draft && !error && <div className="settings-loading">Loading…</div>}
+
+              {draft && (
+                <>
+                  {activeSection?.blurb && !searching && !pageLabel && (
+                    <p className="settings-blurb">{activeSection.blurb}</p>
+                  )}
+                  {shownGroups.map((group) => {
+                    // A search opens everything it matched: the reader asked for
+                    // exactly these rows and should not have to unfold them.
+                    const open =
+                      tabbedAgents ||
+                      group.name === undefined ||
+                      searching ||
+                      !foldedGroups.has(group.name)
+                    return (
+                      <div
+                        key={group.name ?? group.rows[0].key}
+                        role={tabbedAgents ? 'tabpanel' : undefined}
+                        id={tabbedAgents ? `${agentTabsId}-panel` : undefined}
+                        aria-labelledby={
+                          tabbedAgents
+                            ? `${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`
+                            : undefined
+                        }
+                        tabIndex={tabbedAgents ? 0 : undefined}
+                      >
+                        {group.name !== undefined && !tabbedAgents && (
+                          <button
+                            type="button"
+                            className="settings-group-head"
+                            aria-expanded={open}
+                            onClick={() => toggleGroup(group.name as string)}
+                          >
+                            {group.name}
+                            <span className="settings-group-rule" />
+                            <span className="settings-group-caret">{open ? '▾' : '▸'}</span>
+                          </button>
+                        )}
+                        <Fold open={open}>
+                          {group.name !== undefined && GROUP_BLURBS[group.name] && (
+                            <p className="settings-group-blurb">{GROUP_BLURBS[group.name]}</p>
+                          )}
+                          {group.rows.map((row) =>
+                            row.bare ? (
+                              <div key={row.key} className="settings-row bare" data-tour={row.tour}>
+                                {row.control(draft, edit, models, setPage)}
+                              </div>
+                            ) : (
+                              <div key={row.key} className="settings-row" data-tour={row.tour}>
+                                <div className="settings-row-label">
+                                  <span>{row.label}</span>
+                                  {row.hint && <span className="settings-hint">{row.hint}</span>}
+                                </div>
+                                <div className="settings-row-control">
+                                  {row.control(draft, edit, models, setPage)}
+                                </div>
+                              </div>
+                            ),
+                          )}
+                        </Fold>
+                      </div>
+                    )
+                  })}
+                  {/* A section's own rows, if any, sit above the way in. */}
+                  {onLanding &&
                     pages.map((sub) => (
                       <button
-                        type="button"
                         key={sub.id}
-                        className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
+                        type="button"
+                        className="settings-landing-link"
                         onClick={() => setPage(sub.id)}
-                        // A page with nothing on it yet (the Knowledge Graph)
-                        // is shown greyed out, with the reason as its tooltip.
                         disabled={'disabled' in sub}
                         title={'disabled' in sub ? sub.disabled : undefined}
                       >
                         {sub.label}
                       </button>
                     ))}
-                </div>
-              )
-            })}
-          </div>
-        </aside>
-
-        <div className="settings-content">
-          <header className="settings-header">
-            <h2>
-              {SECTIONS.find((entry) => entry.id === section)?.label}
-              {pageLabel && (
-                <>
-                  <span className="settings-crumb-sep">›</span>
-                  {pageLabel}
+                  {rows.length === 0 && query !== '' && (
+                    <div className="settings-loading">No matching settings here.</div>
+                  )}
                 </>
               )}
-            </h2>
-            <div className="settings-header-actions">
-              <button
-                type="button"
-                className="settings-help"
-                onClick={() => setTourOpen(true)}
-                aria-label="Tour the settings"
-                title="Tour the settings"
-                data-tour="settings-help"
-              >
-                ?
-              </button>
-              <button
-                type="button"
-                className="settings-close"
-                onClick={onClose}
-                aria-label="Close settings"
-              >
-                ✕
-              </button>
-            </div>
-          </header>
-          {tabbedAgents && draft && (
-            <div className="settings-agent-tabs" role="tablist" aria-label="Agents">
-              {groups.map((group, index) => (
-                <button
-                  key={group.name}
-                  type="button"
-                  role="tab"
-                  id={`${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`}
-                  aria-selected={group === selectedAgent}
-                  aria-controls={`${agentTabsId}-panel`}
-                  tabIndex={group === selectedAgent ? 0 : -1}
-                  onClick={() => setAgentTab(group.name!)}
-                  onKeyDown={(event) => {
-                    let nextIndex = index
-                    if (event.key === 'ArrowRight') nextIndex = (index + 1) % groups.length
-                    else if (event.key === 'ArrowLeft')
-                      nextIndex = (index + groups.length - 1) % groups.length
-                    else if (event.key === 'Home') nextIndex = 0
-                    else if (event.key === 'End') nextIndex = groups.length - 1
-                    else return
-                    event.preventDefault()
-                    setAgentTab(groups[nextIndex].name!)
-                    const tabs =
-                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                        '[role="tab"]',
-                      )
-                    tabs?.[nextIndex].focus()
-                  }}
-                >
-                  {group.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="settings-scroll" key={tabbedAgents ? selectedAgent?.name : 'settings'}>
-            {!draft && !error && <div className="settings-loading">Loading…</div>}
 
-            {draft && (
-              <>
-                {activeSection?.blurb && !searching && !pageLabel && (
-                  <p className="settings-blurb">{activeSection.blurb}</p>
-                )}
-                {shownGroups.map((group) => {
-                  // A search opens everything it matched: the reader asked for
-                  // exactly these rows and should not have to unfold them.
-                  const open =
-                    tabbedAgents ||
-                    group.name === undefined ||
-                    searching ||
-                    !foldedGroups.has(group.name)
-                  return (
-                    <div
-                      key={group.name ?? group.rows[0].key}
-                      role={tabbedAgents ? 'tabpanel' : undefined}
-                      id={tabbedAgents ? `${agentTabsId}-panel` : undefined}
-                      aria-labelledby={
-                        tabbedAgents
-                          ? `${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`
-                          : undefined
-                      }
-                      tabIndex={tabbedAgents ? 0 : undefined}
-                    >
-                      {group.name !== undefined && !tabbedAgents && (
-                        <button
-                          type="button"
-                          className="settings-group-head"
-                          aria-expanded={open}
-                          onClick={() => toggleGroup(group.name as string)}
-                        >
-                          {group.name}
-                          <span className="settings-group-rule" />
-                          <span className="settings-group-caret">{open ? '▾' : '▸'}</span>
-                        </button>
-                      )}
-                      <Fold open={open}>
-                        {group.name !== undefined && GROUP_BLURBS[group.name] && (
-                          <p className="settings-group-blurb">{GROUP_BLURBS[group.name]}</p>
-                        )}
-                        {group.rows.map((row) =>
-                          row.bare ? (
-                            <div key={row.key} className="settings-row bare" data-tour={row.tour}>
-                              {row.control(draft, edit, models, setPage)}
-                            </div>
-                          ) : (
-                            <div key={row.key} className="settings-row" data-tour={row.tour}>
-                              <div className="settings-row-label">
-                                <span>{row.label}</span>
-                                {row.hint && <span className="settings-hint">{row.hint}</span>}
-                              </div>
-                              <div className="settings-row-control">
-                                {row.control(draft, edit, models, setPage)}
-                              </div>
-                            </div>
-                          ),
-                        )}
-                      </Fold>
+              {draft && section === 'general' && matches(FILE_ROW_TEXT) && (
+                <>
+                  <div className="settings-row" data-tour="settings-location">
+                    <div className="settings-row-label">
+                      <span>Location</span>
+                      <span className="settings-hint">
+                        The config file this app runs on — every setting above reads from and saves
+                        to it. Type a path and press Enter, or browse with 📁.
+                      </span>
                     </div>
-                  )
-                })}
-                {/* A section's own rows, if any, sit above the way in. */}
-                {onLanding &&
-                  pages.map((sub) => (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      className="settings-landing-link"
-                      onClick={() => setPage(sub.id)}
-                      disabled={'disabled' in sub}
-                      title={'disabled' in sub ? sub.disabled : undefined}
-                    >
-                      {sub.label}
-                    </button>
-                  ))}
-                {rows.length === 0 && query !== '' && (
-                  <div className="settings-loading">No matching settings here.</div>
-                )}
-              </>
-            )}
+                    <div className="settings-row-control settings-locationbar">
+                      <input
+                        type="text"
+                        className="settings-wide"
+                        value={locationDraft}
+                        onChange={(event) => setLocationDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && locationDraft !== payload?.path) {
+                            void switchLocation(locationDraft)
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="settings-filepick"
+                        disabled={saving}
+                        onClick={() => void chooseConfigFile()}
+                      >
+                        📁 Change
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
 
-            {draft && section === 'general' && matches(FILE_ROW_TEXT) && (
-              <>
-                <div className="settings-row" data-tour="settings-location">
-                  <div className="settings-row-label">
-                    <span>Location</span>
-                    <span className="settings-hint">
-                      The config file this app runs on — every setting above reads from and saves to
-                      it. Type a path and press Enter, or browse with 📁.
-                    </span>
-                  </div>
-                  <div className="settings-row-control settings-locationbar">
-                    <input
-                      type="text"
-                      className="settings-wide"
-                      value={locationDraft}
-                      onChange={(event) => setLocationDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && locationDraft !== payload?.path) {
-                          void switchLocation(locationDraft)
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="settings-filepick"
-                      disabled={saving}
-                      onClick={() => void chooseConfigFile()}
-                    >
-                      📁 Change
-                    </button>
-                  </div>
+            <div className="settings-footer">
+              {error && (
+                <div className="settings-error">
+                  <strong>{error}</strong>
+                  {errorFields.length > 0 && (
+                    <ul>
+                      {errorFields.map((field) => (
+                        <li key={field.path}>
+                          <code>{field.path}</code> — {field.message}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-              </>
-            )}
+              )}
+              {dirty && (
+                <div className="settings-savebar">
+                  <span>Unsaved changes</span>
+                  <button
+                    type="button"
+                    className="settings-discard"
+                    disabled={saving}
+                    onClick={() => payload && setDraft(structuredClone(payload.config))}
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-save"
+                    disabled={saving}
+                    onClick={() => void save()}
+                  >
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-
-          <div className="settings-footer">
-            {error && (
-              <div className="settings-error">
-                <strong>{error}</strong>
-                {errorFields.length > 0 && (
-                  <ul>
-                    {errorFields.map((field) => (
-                      <li key={field.path}>
-                        <code>{field.path}</code> — {field.message}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {dirty && (
-              <div className="settings-savebar">
-                <span>Unsaved changes</span>
-                <button
-                  type="button"
-                  className="settings-discard"
-                  disabled={saving}
-                  onClick={() => payload && setDraft(structuredClone(payload.config))}
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  className="settings-save"
-                  disabled={saving}
-                  onClick={() => void save()}
-                >
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            )}
-          </div>
+          {tourOpen && draft && (
+            <Tour steps={SETTINGS_TOUR} onClose={closeTour} onStage={onTourStage} />
+          )}
         </div>
-        {tourOpen && draft && (
-          <Tour steps={SETTINGS_TOUR} onClose={closeTour} onStage={onTourStage} />
-        )}
       </div>
-    </div>
+    </TokenLimit.Provider>
   )
 }

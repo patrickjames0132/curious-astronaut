@@ -20,8 +20,10 @@ Modules:
 * ``embeddings`` — the local sentence-transformers model (lazy, degrades).
 * ``store``      — the SQLite schema, connection, sqlite-vec/FTS5 setup, CRUD,
   and where each uploaded PDF's original file is kept.
-* ``extract``    — PDF/URL → clean, chunked text.
-* ``ingest``     — chunk → embed → store (and keep the PDF beside the index).
+* ``extract``    — PDF/URL → clean text blocks (with the PDF outline's headings).
+* ``chunking``   — blocks → passages, by strategy (fixed/sentence/paragraph/section).
+* ``ingest``     — chunk → embed → store (and keep the PDF beside the index);
+  re-chunk an existing source in place.
 * ``retrieval``  — the hybrid (semantic + lexical) search.
 * ``figures``    — the figure manifest mined from a stored PDF + its renders.
 * ``errors``     — ``SourceError``.
@@ -35,13 +37,17 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+from .chunking import Block, ChunkSpec
+from .embeddings import max_tokens
 from .errors import SourceError
 from .figures import get_source_figures, render_source_figure
-from .ingest import ProgressFn, add_source, ingest_pdf, ingest_url
+from .ingest import ProgressFn, add_source, ingest_pdf, ingest_url, rechunk_source
 from .retrieval import search
 from .store import attached_source, available, delete_source, get_source, list_sources
 
 __all__ = [
+    "Block",
+    "ChunkSpec",
     "ProgressFn",
     "SourceError",
     "add_source",
@@ -53,6 +59,8 @@ __all__ = [
     "ingest_pdf",
     "ingest_url",
     "list_sources",
+    "max_tokens",
+    "rechunk_source",
     "render_source_figure",
     "search",
 ]

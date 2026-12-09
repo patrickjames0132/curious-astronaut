@@ -67,7 +67,7 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from .. import config as config_module
-from ..config import EXAMPLE_CONFIG_PATH, Config
+from ..config import EXAMPLE_CONFIG_PATH, Chunking, Config
 from ..storage import cache
 
 bp = Blueprint("settings", __name__)
@@ -143,7 +143,33 @@ def _settings_payload() -> dict:
         # A missing default config.json is created from the example (a fresh
         # checkout's first GET); load_settings owns that copy step.
         config_module.load_settings()
-    return {"path": str(path), "config": json.loads(path.read_text(encoding="utf-8"))}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    _upgrade_chunking(raw)
+    return {"path": str(path), "config": raw}
+
+
+def _upgrade_chunking(raw: dict) -> None:
+    """Show a pre-strategies ``chunking`` block in its current shape.
+
+    A config.json from before chunking strategies says ``chars`` and has no
+    ``strategy`` or ``unit``. The modal edits the file's raw JSON, so it would
+    otherwise get a draft without the fields it renders; running the block
+    through the model renames ``chars`` and fills the defaults, and the next
+    save writes the new shape out.
+
+    Args:
+        raw: The parsed config file; its chunking block is replaced in place.
+    """
+    sources = raw.get("sources")
+    if not isinstance(sources, dict):
+        return
+    block = sources.get("chunking")
+    if not isinstance(block, dict):
+        return
+    try:
+        sources["chunking"] = Chunking.model_validate(block).model_dump()
+    except ValidationError:
+        pass  # an invalid block is the save's to report, field by field
 
 
 @bp.get("/api/settings")

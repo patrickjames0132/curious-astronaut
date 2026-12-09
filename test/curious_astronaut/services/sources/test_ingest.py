@@ -45,13 +45,13 @@ def test_ingest_pdf_end_to_end(tmp_path, stub_embeddings):
 
 def test_add_source_requires_chunks(stub_embeddings):
     with pytest.raises(sources.SourceError, match="No text to index"):
-        sources.add_source("Empty", "pdf", None, [(1, "   ")])
+        sources.add_source("Empty", "pdf", None, [sources.Block(1, "   ")])
 
 
 def test_add_source_embed_failure_raises(monkeypatch, stub_embeddings):
     monkeypatch.setattr(embeddings, "embed_texts", lambda texts, **kw: None)
     with pytest.raises(sources.SourceError, match="Embedding failed"):
-        sources.add_source("Book", "pdf", None, [(1, "real text")])
+        sources.add_source("Book", "pdf", None, [sources.Block(1, "real text")])
 
 
 def test_ingest_url_uses_page_title(monkeypatch, stub_embeddings):
@@ -67,8 +67,10 @@ def test_ingest_url_uses_page_title(monkeypatch, stub_embeddings):
 
 @pytest.fixture()
 def two_sources(stub_embeddings):
-    optim = sources.add_source("Optim Book", "pdf", None, [(1, "the adam optimizer rules")])
-    zoo = sources.add_source("Zoo Book", "pdf", None, [(1, "the adam quokka hops")])
+    optim = sources.add_source(
+        "Optim Book", "pdf", None, [sources.Block(1, "the adam optimizer rules")]
+    )
+    zoo = sources.add_source("Zoo Book", "pdf", None, [sources.Block(1, "the adam quokka hops")])
     return optim["id"], zoo["id"]
 
 
@@ -176,3 +178,83 @@ def test_a_library_from_before_attachments_gains_the_columns(stub_embeddings):
 
     assert store.get_source("old1")["paper"] is None
     assert store.attached_source("anything") is None
+
+
+# --- chunking specs and re-chunking -----------------------------------------------
+
+def test_a_source_records_the_spec_it_was_cut_with(stub_embeddings):
+    record = sources.add_source("Book", "pdf", None, [sources.Block(1, "some text")])
+    assert record["chunking"] == sources.ChunkSpec.from_config().to_dict()
+    paragraphs = sources.add_source(
+        "Book", "pdf", None, [sources.Block(1, "some text")],
+        spec=sources.ChunkSpec("section", "characters", 500, 0),
+    )
+    # No outline headings, so what was actually applied is recorded.
+    assert paragraphs["chunking"] == {
+        "strategy": "paragraph", "unit": "characters", "size": 500, "overlap": 0,
+    }
+
+
+def test_rechunk_replaces_the_passages_in_place(tmp_path, stub_embeddings):
+    from curious_astronaut.services.sources import store
+
+    pdf = tmp_path / "book.pdf"
+    make_pdf(pdf, ["The Adam optimizer adapts step sizes. " * 10])
+    record = sources.ingest_pdf(pdf, title="Book")
+    with store.connect() as conn:
+        before = conn.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0]
+
+    updated = sources.rechunk_source(
+        record["id"], sources.ChunkSpec("fixed", "characters", 100, 0)
+    )
+    assert updated["id"] == record["id"] and updated["created_at"] == record["created_at"]
+    assert updated["chunking"]["size"] == 100 and updated["n_chunks"] > record["n_chunks"]
+    with store.connect() as conn:
+        chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        vectors = conn.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0]
+    # The old passages and their vectors are gone, not left beside the new.
+    assert chunks == vectors == updated["n_chunks"] and before == record["n_chunks"]
+    hits = sources.search("Adam optimizer", top_k=1)
+    assert hits and hits[0]["source_title"] == "Book"
+
+
+def test_rechunk_a_url_fetches_it_again(monkeypatch, stub_embeddings):
+    monkeypatch.setattr(extract, "fetch_url", lambda url: ("Old wording.", "Page"))
+    record = sources.ingest_url("https://x.test/page")
+    fetched = []
+    monkeypatch.setattr(
+        extract, "fetch_url", lambda url: fetched.append(url) or ("New wording.", "Page")
+    )
+    sources.rechunk_source(record["id"], sources.ChunkSpec("paragraph", "characters", 900, 0))
+    assert fetched == ["https://x.test/page"]
+    assert sources.search("wording", top_k=5)[0]["text"] == "New wording."
+
+
+def test_rechunk_without_a_kept_pdf_says_to_upload_again(stub_embeddings):
+    record = sources.add_source("Old Book", "pdf", "old.pdf", [sources.Block(1, "text")])
+    with pytest.raises(sources.SourceError, match="upload it again"):
+        sources.rechunk_source(record["id"], sources.ChunkSpec.from_config())
+    assert sources.get_source(record["id"])["n_chunks"] == 1  # left as it was
+
+
+def test_rechunk_an_unknown_source():
+    with pytest.raises(sources.SourceError, match="isn't in the library"):
+        sources.rechunk_source("ghost", sources.ChunkSpec.from_config())
+
+
+def test_a_library_from_before_strategies_gains_the_column(stub_embeddings):
+    """An existing sources table gets ``chunking`` added; its rows read None."""
+    import sqlite3
+
+    from curious_astronaut.config import config
+
+    config.storage.ensure_dirs()
+    with sqlite3.connect(config.storage.sources_db) as conn:
+        conn.execute(
+            "CREATE TABLE sources (id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+            "kind TEXT NOT NULL, origin TEXT, pages INTEGER, "
+            "n_chunks INTEGER NOT NULL DEFAULT 0, "
+            "created_at TEXT NOT NULL DEFAULT (datetime('now')))"
+        )
+        conn.execute("INSERT INTO sources (id, title, kind) VALUES ('old', 'Old', 'pdf')")
+    assert sources.get_source("old")["chunking"] is None

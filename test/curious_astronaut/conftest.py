@@ -116,3 +116,9 @@ def stub_embeddings(monkeypatch):
         embeddings, "embed_query",
         lambda text: _hash_vector(prefix + text, dim),
     )
+    # One token per whitespace word, and MiniLM's real passage budget (256
+    # less [CLS]/[SEP]) — enough for chunking's token unit to run offline.
+    monkeypatch.setattr(
+        embeddings, "count_tokens", lambda texts: [len(text.split()) for text in texts]
+    )
+    monkeypatch.setattr(embeddings, "max_tokens", lambda: 254)

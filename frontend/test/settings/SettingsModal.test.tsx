@@ -50,7 +50,7 @@ function makeConfig(): AppConfig {
         query_prefix: '',
         device: 'auto',
       },
-      chunking: { chars: 900, overlap: 150 },
+      chunking: { strategy: 'fixed', unit: 'characters', size: 900, overlap: 150 },
       retrieval: { search_k: 6, hybrid: true, rrf_k: 60, chat_k: 8 },
     },
     llm: {
@@ -108,6 +108,13 @@ beforeEach(() => {
             ollama: { advanced: 'qwen3:8b', light: 'llama3.2:1b' },
           },
         }),
+        { status: 200 },
+      )
+    }
+    if (!init?.method && String(url).endsWith('/api/sources')) {
+      // The library list, read for the embedding model's token budget.
+      return new Response(
+        JSON.stringify({ available: true, sources: [], default_chunking: null, max_tokens: 254 }),
         { status: 200 },
       )
     }
@@ -281,9 +288,13 @@ describe('SettingsModal', () => {
     expect(body.config.llm.agents.find((agent) => agent.id === 'tutor')?.extras?.lesson_words).toBe(
       600,
     )
+    // What's typed shows while typing; the bounded value once the field is left.
     fireEvent.change(length, { target: { value: '2000' } })
+    expect(length.value).toBe('2000')
+    fireEvent.blur(length)
     expect(length.value).toBe('1500')
     fireEvent.change(length, { target: { value: '10' } })
+    fireEvent.blur(length)
     expect(length.value).toBe('100')
     fireEvent.change(length, { target: { value: '' } })
     fireEvent.click(screen.getByText('Save'))
@@ -423,6 +434,7 @@ describe('SettingsModal', () => {
     const cacheTtl = screen.getByDisplayValue('86400')
     expect(cacheTtl.getAttribute('min')).toBe('0')
     fireEvent.change(cacheTtl, { target: { value: '-5' } })
+    fireEvent.blur(cacheTtl)
     expect(await screen.findByDisplayValue('0')).toBeTruthy()
   })
 
@@ -432,6 +444,7 @@ describe('SettingsModal', () => {
     const stepBudget = await screen.findByDisplayValue('20') // researcher max_steps
     expect(stepBudget.getAttribute('min')).toBe('1')
     fireEvent.change(stepBudget, { target: { value: '-3' } })
+    fireEvent.blur(stepBudget)
     expect(await screen.findByDisplayValue('1')).toBeTruthy()
   })
 
@@ -583,16 +596,62 @@ describe('SettingsModal', () => {
     expect(body.config.sources.semantic_enabled).toBe(false)
     expect(body.config.sources.retrieval.search_k).toBe(9)
     // Everything else in the block rode along untouched.
-    expect(body.config.sources.chunking).toEqual({ chars: 900, overlap: 150 })
+    expect(body.config.sources.chunking).toEqual({
+      strategy: 'fixed',
+      unit: 'characters',
+      size: 900,
+      overlap: 150,
+    })
   })
 
   it('a library count refuses to be cleared — the file always carries a value', async () => {
     await renderOpen()
     fireEvent.click(screen.getByText('Library'))
     openSubPage('Chunking')
-    fireEvent.change(await screen.findByDisplayValue('150'), { target: { value: '' } })
-    expect(screen.getByDisplayValue('150')).toBeTruthy()
+    const overlap = await screen.findByDisplayValue('150')
+    fireEvent.change(overlap, { target: { value: '' } })
+    // Empty while retyping — a field you can't empty can't be retyped
+    // (Patrick, 2026-12-09) — but the draft keeps its value, and leaving the
+    // field empty puts it back.
+    expect((overlap as HTMLInputElement).value).toBe('')
     expect(screen.queryByText('Unsaved changes')).toBeNull()
+    fireEvent.blur(overlap)
+    expect(screen.getByDisplayValue('150')).toBeTruthy()
+  })
+
+  it('a chunking size is above 0, and in tokens no more than the model reads', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Library'))
+    openSubPage('Chunking')
+    const size = (await screen.findByDisplayValue('900')) as HTMLInputElement
+    fireEvent.change(size, { target: { value: '0' } })
+    fireEvent.blur(size)
+    expect(size.value).toBe('1') // a passage of nothing isn't a passage
+    fireEvent.change(size, { target: { value: '900' } })
+    fireEvent.blur(size)
+    // Switching to tokens lowers 900 to the model's 254, not an impossible 900 tokens.
+    fireEvent.change(screen.getByDisplayValue('Characters'), { target: { value: 'tokens' } })
+    await waitFor(() => expect(size.value).toBe('254'))
+    expect(size.max).toBe('254')
+    fireEvent.change(size, { target: { value: '1000' } })
+    fireEvent.blur(size)
+    expect(size.value).toBe('254')
+  })
+
+  it('a number field can be emptied and retyped digit by digit', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Library'))
+    openSubPage('Chunking')
+    const size = (await screen.findByDisplayValue('900')) as HTMLInputElement
+    for (const raw of ['90', '9', '', '4', '45', '450']) {
+      fireEvent.change(size, { target: { value: raw } })
+      expect(size.value).toBe(raw) // every keystroke shows as typed, the empty field too
+    }
+    fireEvent.blur(size)
+    expect(size.value).toBe('450')
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    expect((fetchState.lastPutBody as { config: AppConfig }).config.sources.chunking.size).toBe(450)
   })
 
   it('Graphs splits into Citation Graph and a greyed-out Knowledge Graph', async () => {

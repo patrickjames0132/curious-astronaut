@@ -20,7 +20,7 @@
 
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { RootState } from './index'
-import { listSources, type Source } from '../api'
+import { listSources, type ChunkSpec, type Source } from '../api'
 
 /** The library slice's state. */
 export interface LibraryState {
@@ -28,6 +28,11 @@ export interface LibraryState {
   available: boolean
   /** The uploaded sources, as of the last {@link loadLibrary}. */
   sources: Source[]
+  /** The spec new uploads are cut with — what a re-chunk form starts from. */
+  defaultChunking: ChunkSpec | null
+  /** The embedding model's token budget per passage — the most a size in
+   *  tokens can be. Null while unknown (model not loaded). */
+  maxTokens: number | null
   /** A load has completed at least once — gates lazy first fetches, so two
    *  mounted readers don't each fire one. */
   loaded: boolean
@@ -38,6 +43,8 @@ export interface LibraryState {
 const initialState: LibraryState = {
   available: true,
   sources: [],
+  defaultChunking: null,
+  maxTokens: null,
   loaded: false,
   loading: false,
 }
@@ -59,6 +66,8 @@ const library = createSlice({
       .addCase(loadLibrary.fulfilled, (state, action) => {
         state.available = action.payload.available
         state.sources = action.payload.sources
+        state.defaultChunking = action.payload.default_chunking
+        state.maxTokens = action.payload.max_tokens ?? null
         state.loaded = true
         state.loading = false
       })

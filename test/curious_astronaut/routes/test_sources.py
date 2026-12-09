@@ -34,7 +34,13 @@ RECORD = {"id": "src01", "title": "Deep Learning", "kind": "pdf", "pages": 800}
 def test_list_reports_availability_and_degrades(client, monkeypatch):
     monkeypatch.setattr(sources_routes.sources_service, "available", lambda: True)
     monkeypatch.setattr(sources_routes.sources_service, "list_sources", lambda: [RECORD])
-    assert client.get("/api/sources").json == {"available": True, "sources": [RECORD]}
+    monkeypatch.setattr(sources_routes.sources_service, "max_tokens", lambda: 254)
+    assert client.get("/api/sources").json == {
+        "available": True,
+        "sources": [RECORD],
+        "default_chunking": sources_routes.sources_service.ChunkSpec.from_config().to_dict(),
+        "max_tokens": 254,
+    }
 
     def boom():
         raise RuntimeError("torch exploded")
@@ -43,6 +49,7 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
     response = client.get("/api/sources")
     assert response.status_code == 200
     assert response.json["available"] is False  # degrade, don't error
+    assert response.json["max_tokens"] is None  # no model, no token budget to report
 
 
 def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeypatch):
@@ -86,6 +93,36 @@ def test_url_ingestion_and_the_no_input_400(client, monkeypatch):
     assert seen == {"url": "https://example.org/notes", "title": "Notes"}
 
     assert client.post("/api/sources", json={}).status_code == 400  # pre-stream JSON 400
+
+
+def test_rechunk_fills_the_spec_from_the_default_and_streams(client, monkeypatch):
+    seen = {}
+
+    def fake_rechunk(source_id, spec, on_progress=None):
+        seen["id"], seen["spec"] = source_id, spec
+        on_progress(3, 3)
+        return RECORD
+
+    monkeypatch.setattr(sources_routes.sources_service, "get_source", lambda source_id: RECORD)
+    monkeypatch.setattr(sources_routes.sources_service, "rechunk_source", fake_rechunk)
+    response = client.post(
+        "/api/sources/src01/rechunk", json={"strategy": "section", "unit": "tokens", "size": 200}
+    )
+    assert frames(response) == [("progress", {"done": 3, "total": 3}), ("done", RECORD)]
+    default = sources_routes.sources_service.ChunkSpec.from_config()
+    assert seen == {
+        "id": "src01",
+        "spec": sources_routes.sources_service.ChunkSpec("section", "tokens", 200, default.overlap),
+    }
+
+
+def test_rechunk_rejects_a_bad_spec_and_an_unknown_source(client, monkeypatch):
+    monkeypatch.setattr(sources_routes.sources_service, "get_source", lambda source_id: None)
+    bad = client.post("/api/sources/src01/rechunk", json={"strategy": "chapters"})
+    assert bad.status_code == 400 and "error" in bad.json
+    overlapping = client.post("/api/sources/src01/rechunk", json={"size": 100, "overlap": 100})
+    assert overlapping.status_code == 400 and "overlap" in overlapping.json["error"]
+    assert client.post("/api/sources/ghost/rechunk", json={}).status_code == 404
 
 
 def test_two_tier_error_contract(client, monkeypatch):

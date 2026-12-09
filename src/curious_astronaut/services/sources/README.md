@@ -20,8 +20,8 @@ upload/URL ─▶ extract ─▶ chunk ─▶ embed (local) ─▶ store ─┐
                        query ─▶ hybrid retrieval (semantic + lexical) ─▶ passages
 ```
 
-Each source is extracted to text, split into overlapping chunks (page-aware for
-PDFs so a hit can cite an exact page), **embedded locally** (no API, no key — the
+Each source is extracted to text blocks, cut into passages by a **chunking
+strategy** (below — page-aware for PDFs so a hit can cite an exact page), **embedded locally** (no API, no key — the
 text never leaves the machine, which matters for copyrighted books), and stored
 in a dedicated SQLite database with a vector index. Search is **hybrid** — see
 below.
@@ -42,14 +42,17 @@ errors.py      — SourceError                                   (leaf)
 embeddings.py  — the local sentence-transformers model (lazy, degrades)
 store.py       — SQLite schema, connection, sqlite-vec + FTS5 setup, record CRUD,
                  and where each uploaded PDF's original file lives (pdf_path)
-extract.py     — PDF/URL → clean, chunked text
-ingest.py      — chunk → embed → store  (add_source, ingest_pdf, ingest_url)
+extract.py     — PDF/URL → clean text blocks (+ the PDF outline's headings)
+chunking.py    — blocks → passages, by strategy (Block, ChunkSpec, chunk_blocks)
+ingest.py      — chunk → embed → store  (add_source, ingest_pdf, ingest_url,
+                 rechunk_source)
 retrieval.py   — the hybrid search  (search, + the two rankers and RRF)
 figures.py     — the figure manifest mined from a stored PDF + PNG renders
 ```
 
-Dependencies flow one way (no cycles): `store`→`embeddings`; `extract`→`errors`
-+ `arxiv.html_to_text`; `ingest`→`store`+`extract`+`embeddings`;
+Dependencies flow one way (no cycles): `store`→`embeddings`;
+`chunking`→`embeddings`+`errors`; `extract`→`chunking`+`errors` +
+`arxiv.html_to_text`; `ingest`→`store`+`extract`+`chunking`+`embeddings`;
 `retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`. `__init__`
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
@@ -91,6 +94,76 @@ stay for the sources attached before:
   attachment takes the paper, or the Reader's Remove is used on it.
 - Removing the source in the Library removes it, and the Reader falls back
   to the paper's own PDF.
+
+## Chunking strategies (v9.34.0)
+
+How a source is cut into passages decides what a search can return: a passage
+is the unit that gets one embedding, one BM25 score and one citation. Before
+v9.34.0 there was one way — fixed character windows per page, which happily
+glued the end of an exercise to the start of the next section and split a
+pseudocode box across two passages. Now `chunking.py` offers four, chosen
+per source:
+
+| strategy | never split (if it fits) | passages may cross |
+|---|---|---|
+| `fixed` | a word | nothing — one page per passage |
+| `sentence` | a sentence | nothing — one page per passage |
+| `paragraph` | a block (PyMuPDF's paragraph-ish text block) | nothing — one page per passage |
+| `section` | a block | pages, but **never an outline heading** |
+
+**One algorithm at four grains.** Each strategy breaks the text into *pieces*
+at its grain, then packs pieces greedily into passages up to `size`. A piece
+too big for a passage alone is broken one grain finer (block → sentences →
+words → a hard character cut), so nothing overflows and nothing is lost. When
+a passage closes, the next opens with the closed one's trailing **whole**
+pieces that fit inside `overlap` — so a paragraph strategy carries no overlap
+between whole paragraphs, only inside one it had to split.
+
+**Units: characters or tokens.** `size`/`overlap` count characters (cheap,
+model-agnostic) or the embedder's own word-pieces (`embeddings.count_tokens`).
+Tokens exist because characters only approximate the model's input limit:
+measured on the two RL textbooks in the dev library, 900-character passages
+overflowed MiniLM's 254-token budget **11–13% of the time** — their tails
+embedded into nothing — against 0% in tokens. A token size above
+`embeddings.max_tokens()` is lowered to it — the last line of defence, for a
+hand-edited config: the UI already caps it there (`GET /api/sources` reports
+the budget as `max_tokens`), and lowers the size when the unit switches to
+tokens. A size is always a whole number above 0 (`PositiveInt`); an overlap
+of 0 is allowed and means none.
+
+**Sections come from the PDF's outline** (`extract._heading_blocks`), not
+from guessing at font sizes. The outline gives a title, a page and usually a
+point — but two traps showed up on real books: a running header repeats the
+section title at the top of every page (so a title-only match lands on it),
+and the point's coordinates are top-down in some PDFs and bottom-up in
+others (named destinations). So the heading is the block whose letters and
+digits best match the title (fuzzy, so a broken ligature — "O↵-policy" for
+"Off-policy" — costs similarity, not the match), near-ties broken by
+nearness to the point read either way up; an entry with no match on its
+listed page is looked for on the next, since some outlines point a page
+early. That found 186/191 headings in one dev textbook and 194/194 in the
+other. A PDF with no outline, and every web page, falls back to `paragraph`.
+
+**The applied spec is stored, not the requested one.** `sources.chunking`
+holds the JSON spec a source was actually cut with — so a `section` request
+on an outline-less PDF reads back as `paragraph`, and a clamped token size as
+the clamp. Sources from before v9.34.0 hold NULL (their sizes were never
+recorded); the column is added in place on an existing library
+(`store._add_columns`).
+
+**Re-chunking replaces, in place** (`ingest.rechunk_source`). The text is
+re-extracted — from the stored PDF, or by fetching the URL again — chunked and
+embedded *before* anything is touched; then one transaction deletes the old
+passages and vectors and writes the new. The source keeps its id, title and
+date, so scopes, citations and its figure manifest still point at it. A PDF
+uploaded before v5.28.0 has no stored file and can't be re-chunked (the
+message says to upload it again). Keeping several chunkings side by side, to
+flip between them instantly, was considered and declined: more storage and a
+schema change, for a comparison the user can make by re-chunking again.
+
+The library **default** lives in `config.sources.chunking` and applies to new
+uploads; the config key `size` was `chars` before units existed, and an old
+file's `chars` is still read as `size`.
 
 ## The two search modalities, and why we use both
 
@@ -248,9 +321,7 @@ missing. `available()` reports the full-capability state up front.
 - **Its own connection helper**, not the shared `storage.connect`. This DB needs
   per-connection extension loading (sqlite-vec), capability probing, and
   conditional virtual-table creation that the generic helper doesn't do.
-- **Character-based chunking.** Cheap and model-agnostic, but it must respect the
-  embedder's token limit (MiniLM truncates at ~1000 chars) — see
-  `config.sources.chunking`.
+- **Chunking is a per-source choice** — see "Chunking strategies" above.
 - **`html_to_text` is borrowed from the `arxiv` package.** `extract.fetch_url` is
   its one non-arXiv consumer; not worth extracting into a standalone module for a
   single caller, so it's imported as-is.
@@ -265,7 +336,8 @@ missing. `available()` reports the full-capability state up front.
 - **`teacher/sources_chat.py`** — the graph-free "chat with your sources" mode
   retrieves passages via `search()` and answers grounded in them.
 - **`routes/sources.py`** — the `/api/sources` CRUD endpoints (`ingest_pdf` /
-  `ingest_url` / `list_sources` / `delete_source`).
+  `ingest_url` / `list_sources` / `delete_source`), and `/rechunk`
+  (`rechunk_source`).
 - **`cli.py`** — `ingest` / `sources` / `search-sources` commands.
 
 ## Testing
@@ -273,10 +345,14 @@ missing. `available()` reports the full-capability state up front.
 `test_embeddings.py` — device resolution (`auto` → sentence-transformers'
 own pick; explicit strings passed through) and the degradation ladder, with a
 fake `sentence_transformers` injected into `sys.modules` so no torch loads.
-`test_extract.py` — `chunk_text` (overlap, space-breaking, whitespace) and
-`extract_pdf` against **real in-memory PDFs** built with pymupdf (including the
-scanned/image-only rejection). `test_ingest.py` — the full ingest→search
-pipeline and multi-source scope semantics, on the `stub_embeddings` hash embedder
+`test_extract.py` — `extract_pdf` against **real in-memory PDFs** built with
+pymupdf (the scanned/image-only rejection, and outline headings found past a
+running header and a one-page-early outline entry). `test_chunking.py` — the
+contracts every strategy shares (no overflow, no lost or cut words, whole-piece
+overlap), what each keeps whole, page vs section spans, the outline-less
+fallback, and the token unit's clamp on the stub tokenizer. `test_ingest.py` — the full ingest→search
+pipeline, multi-source scope semantics, the stored spec and in-place
+re-chunking (PDF and URL, plus the no-stored-file refusal), on the `stub_embeddings` hash embedder
 (no torch) with real sqlite-vec. `test_retrieval.py` — the FTS5 query sanitizer
 and RRF fusion as pure functions, plus the lexical path and FTS-purge-on-delete
 driven through the real `search()` with the vector side stubbed off. All offline;
