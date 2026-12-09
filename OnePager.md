@@ -1957,6 +1957,24 @@ than deleted so the plan doesn't get re-proposed.
               under the diff, so Accept means "keep what you just saw work";
               (c) running modes only run, and edits stay proposals. (b) keeps
               stage 4's promise best; (a) is what an agent loop needs.
+              **Settled 2026-12-09 (Patrick): the run mode picks the review
+              shape, with no second setting.** Both would answer "how much do
+              I trust Nova right now", so a separate setting would only add
+              confusing mixes (Autonomous with Accept on every edit).
+              - *Ask before running*: proposals, as today ((c) is just this).
+              - *Run with limits*: **(b)**. Nova runs its proposal before
+                the reader sees it and retries until it works or gives up,
+                showing only the final version, with its output under the
+                diff and a note such as "3rd try". Accept keeps code that was
+                seen to work.
+              - *Autonomous*: **(a)**. Edits land as Nova works, each with
+                Undo, and the session ends with one Keep all / Revert all.
+              - **The catch with (b):** a rejected proposal has still run,
+                so the kernel holds its variables and imports while the
+                notebook doesn't hold its code (Jupyter's usual hidden-state
+                problem). Kernel state can't be undone, so say so: after a
+                Reject of code that ran, show a quiet "The kernel still holds
+                what this ran · Restart" line.
            2. **The default mode** (Run with limits is the likely pick).
            3. **Budgets**: attempts per cell, steps per request, wall clock,
               tokens (like the researcher's `BUDGETS`), and what Nova says
