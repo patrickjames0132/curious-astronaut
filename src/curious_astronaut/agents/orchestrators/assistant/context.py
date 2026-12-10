@@ -29,6 +29,7 @@ from ....services import pdf as pdf_service
 from ....services.graph import Provider
 from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
+from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
 
 log = logging.getLogger(__name__)
@@ -408,6 +409,12 @@ def boxed_figures(raw: object) -> tuple[str, list[bytes]]:
 #: The most of a Skylab file Nova reads, in characters: a notebook's code is
 #: the point, but a notebook can hold megabytes of outputs.
 SKYLAB_LIMIT = 40_000
+#: The most of a notebook's raw ``.ipynb`` text parsed, in characters. It is
+#: **parsed whole, then trimmed**: cutting the JSON first leaves it invalid,
+#: and a notebook with one saved animation (a few hundred KB of base64)
+#: read as empty to Nova (2026-12-09, stage 5's first browser test). The
+#: outputs' pictures are dropped in the laying out, so only this bounds it.
+NOTEBOOK_RAW_LIMIT = 50_000_000
 #: The most of one output's text kept, and of a traceback's last lines.
 OUTPUT_LIMIT = 1_500
 TRACEBACK_LINES = 20
@@ -512,11 +519,12 @@ def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
         the paper before it answers, and the reader should see that it did).
     """
     file = _clip(view.get("file"), 1_000)
-    content = _clip(view.get("content"), SKYLAB_LIMIT * 4)
+    notebook = file.lower().endswith(".ipynb")
+    content = _clip(view.get("content"), NOTEBOOK_RAW_LIMIT if notebook else SKYLAB_LIMIT)
     if not file:
         return "", ""
     focus = view.get("focus") if isinstance(view.get("focus"), int) else None
-    if file.lower().endswith(".ipynb"):
+    if notebook:
         laid_out = _notebook_lines(content, focus)
         body = f"The notebook {file}, cell by cell:\n\n{laid_out or '(it is empty)'}"
     else:
@@ -532,3 +540,38 @@ def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
         + (f"the paper is below, already read for you.\n\n{reading}" if reading else "its text isn't available to read.")
     )
     return block, paper["title"] if reading else ""
+
+
+def skylab_kernel(view: dict) -> tuple[str | None, list[str | None]]:
+    """The open notebook's kernel and cells, when Nova may run them (stage 5).
+
+    The editor sends its kernel only in a run mode that lets Nova run
+    (``run_mode: "autonomous"``), and only a kernel still running counts: one
+    that's gone (the app restarted) leaves Nova as it was, unable to run.
+
+    Args:
+        view: The request's ``skylab`` view: ``kernel?``, ``run_mode?``,
+            ``file`` and ``content``.
+
+    Returns:
+        ``(kernel, cells)``: the kernel's id and the cells, 1-based by
+        position (a code cell's source, None for Markdown); or ``(None, [])``
+        when Nova may not run.
+    """
+    kernel = view.get("kernel")
+    if view.get("run_mode") != "autonomous" or not isinstance(kernel, str) or not kernel:
+        return None, []
+    if not str(view.get("file", "")).lower().endswith(".ipynb"):
+        return None, []
+    try:
+        if not kernels.pool.is_running(kernel):
+            return None, []
+        cells = json.loads(str(view.get("content", ""))).get("cells")
+    except (ValueError, AttributeError):
+        return None, []
+    if not isinstance(cells, list):
+        return None, []
+    return kernel, [
+        _text_of(cell.get("source")) if isinstance(cell, dict) and cell.get("cell_type") == "code" else None
+        for cell in cells
+    ]

@@ -19,6 +19,7 @@
 import { readSSE } from './sse'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
+import type { CellEvent } from './skylab'
 
 /**
  * Where a question is asked from (v9.0.0), and what that view lends the
@@ -69,7 +70,22 @@ export type AssistantView =
       content: string
       /** The 0-based index of the notebook cell in focus. */
       focus?: number
+      /** The notebook's kernel, for Nova to run its cells in (stage 5's
+       *  spike); read only with `run_mode: 'autonomous'`. */
+      kernel?: string
+      run_mode?: SkylabRunMode
     }
+
+/** Whether Nova may run a notebook's cells (Skylab stage 5): `ask` (it
+ *  proposes, the reader runs) or `autonomous` (it runs what it needs). */
+export type SkylabRunMode = 'ask' | 'autonomous'
+
+/** One step of a cell Nova runs: the kernel's own events, and a `start`
+ *  first. `cell` is 1-based, as the notebook was numbered for the model. */
+export interface CellRunEvent {
+  cell: number
+  event: CellEvent | { type: 'start' }
+}
 
 /** What a question can set running: an answer, a lecture over the graph, or
  *  a guided read of the paper in the Reader. */
@@ -141,7 +157,11 @@ async function postAssistant(request: AssistantRequest, signal?: AbortSignal): P
 }
 
 /** Every handler any of the assistant's workflows may call. */
-type StreamHandlers = Partial<AskHandlers> & Partial<LectureHandlers>
+type StreamHandlers = Partial<AskHandlers> &
+  Partial<LectureHandlers> & {
+    /** Nova ran a notebook cell: one step of it (Skylab stage 5). */
+    onCellRun?: (run: CellRunEvent) => void
+  }
 
 /**
  * Relay the assistant's stream to whichever handlers the caller gave. An
@@ -163,6 +183,7 @@ async function relayAssistant(res: Response, handlers: StreamHandlers): Promise<
     else if (event === 'provenance') handlers.onProvenance?.(data as ProvenanceEvent)
     else if (event === 'paper_refs')
       handlers.onPaperRefs?.((data as { refs: Record<string, PaperRef> }).refs)
+    else if (event === 'cell_run') handlers.onCellRun?.(data as CellRunEvent)
     else if (event === 'done') handlers.onDone?.()
     else if (event === 'error') handlers.onError?.((data as { message: string }).message)
   })
@@ -532,7 +553,7 @@ export interface FoundPage {
 }
 
 export interface TraceEvent {
-  action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure'
+  action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure' | 'run'
   ok: boolean
   title?: string | null
   index?: number | null
@@ -583,6 +604,12 @@ export interface TraceEvent {
   sources?: FoundSource[]
   /** The pages the scout came back with — search_web (v9.33.0). */
   pages?: FoundPage[]
+  /** The notebook Nova ran a cell of — run (Skylab stage 5). */
+  file?: string
+  /** The cell it ran, 1-based as numbered for the model — run. */
+  cell?: number
+  /** It ran and raised, or was stopped at its time limit — run. */
+  failed?: boolean
 }
 
 /**
@@ -1015,6 +1042,10 @@ export async function streamAskSkylab(
     content: string
     /** The 0-based index of the notebook cell in focus. */
     focus?: number
+    /** The notebook's kernel and the run mode: Nova runs cells in it only
+     *  when the mode is `autonomous`. */
+    kernel?: string
+    runMode?: SkylabRunMode
     provider: Provider
     source_ids?: string[]
     history?: HistoryTurn[]
@@ -1022,12 +1053,12 @@ export async function streamAskSkylab(
     quick?: boolean
     model?: string
   },
-  handlers: AskSourcesHandlers,
+  handlers: AskSourcesHandlers & { onCellRun?: (run: CellRunEvent) => void },
 ): Promise<void> {
-  const { file, content, focus, ...rest } = body
+  const { file, content, focus, kernel, runMode, ...rest } = body
   await relayAssistant(
     await postAssistant(
-      { ...rest, view: { kind: 'skylab', file, content, focus } },
+      { ...rest, view: { kind: 'skylab', file, content, focus, kernel, run_mode: runMode } },
       handlers.signal,
     ),
     handlers,

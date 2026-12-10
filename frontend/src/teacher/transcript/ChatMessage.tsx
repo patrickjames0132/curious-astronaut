@@ -28,6 +28,7 @@ import { FoundList, FoundToggle } from './FoundList'
 import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
 import { provenanceLine } from './provenance'
+import { requestCellReveal } from '../../skylab/revealCell'
 import { describeScope } from '../../scope/resolve'
 import Fold from '../../ui/Fold'
 import QuickResponse from '../../ui/QuickResponse'
@@ -97,6 +98,43 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
         actions={trace.provider ? { ...actions, provider: trace.provider } : actions}
       />
     ) : null
+  if (trace.action === 'run') {
+    // Nova ran a notebook cell (Skylab stage 5). Its outcome, in the blue
+    // the other chips' counts use, opens the notebook at that cell
+    // (Patrick); saved turns keep the path and number.
+    const { file, cell } = trace
+    const verb = trace.pending ? 'Running' : trace.ok ? 'Ran' : 'Couldn’t run'
+    const outcome = trace.pending || !trace.ok ? null : trace.failed ? 'raised an error' : 'ran'
+    const name = file?.split('/').pop() ?? 'the notebook'
+    return (
+      <div
+        className={`trace-line${!trace.ok || trace.failed ? ' fail' : ''}${trace.pending ? ' pending' : ''}`}
+      >
+        ▶ {verb} <b>cell {cell}</b> of <b>{name}</b>
+        {trace.pending && <span className="spin trace-spin" role="img" aria-label="Running" />}
+        {outcome && (
+          <em>
+            {file && cell ? (
+              <button
+                type="button"
+                className="found-toggle"
+                title={`Open ${name} at cell ${cell}`}
+                onClick={(event) => {
+                  // The bubble itself re-lights this answer's papers; this isn't that.
+                  event.stopPropagation()
+                  requestCellReveal(file, cell)
+                }}
+              >
+                {outcome}
+              </button>
+            ) : (
+              outcome
+            )}
+          </em>
+        )}
+      </div>
+    )
+  }
   if (trace.action === 'figure')
     return (
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>

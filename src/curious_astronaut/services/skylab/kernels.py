@@ -512,6 +512,18 @@ class KernelPool:
         for kernel_id in ids:
             self.shutdown(kernel_id)
 
+    def is_running(self, kernel_id: str) -> bool:
+        """Whether a kernel is running.
+
+        Args:
+            kernel_id: Its id.
+
+        Returns:
+            True when it's in the pool.
+        """
+        with self._lock:
+            return kernel_id in self._kernels
+
     def running(self) -> int:
         """How many kernels are running.
 

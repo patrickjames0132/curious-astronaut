@@ -38,6 +38,8 @@ skylab/
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
+  revealCell.ts  — opening a notebook at one of its cells, from a run's
+                   chip in the chat (v9.36.0)
   skylab.css     — the view, and the rail beaker's glow
 ```
 
@@ -244,6 +246,34 @@ How it fits together:
     once it shows, since a hidden Reader can't measure where to scroll.
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
+
+## Nova runs cells (v9.36.0, stage 5's spike)
+
+With the run mode `autonomous`, Nova runs the notebook's cells in its own
+kernel and reads what they print (`researcher/running.py`). Until stage 5's
+mode switch exists in Nova's panel, the mode is a flag in the browser:
+`localStorage['skylab.runMode'] = 'autonomous'` (`useSkylabView`'s
+`runMode`); anything else is `ask`, today's behaviour, and the server is
+never sent leave to run.
+
+- **The editor lends its kernel** through `onScreen` (`SkylabFile.kernel`),
+  and `askSkylab` sends it with the mode.
+- **A run shows as the reader's own do.** The kernel's events come back
+  through Nova's answer as `cell_run` events; `showNovaRun` finds the cell by
+  the number Nova ran it by (once, at `start`, so the run stays with its
+  cell) and hands each event to `SkylabCells.novaRun`, which the notebook
+  applies with the same `showRun` its Run button uses: the `[*]`, the
+  outputs streaming in.
+- **The chat's chip** ("▶ Ran cell 7 of dqn.ipynb · raised an error"): its
+  blue outcome opens the notebook at that cell (`revealCell`). The cell
+  waits there until the notebook's editor has loaded and takes it, or the
+  editor already showing the file hears the window event; it's selected,
+  scrolled to the middle and lit a moment (`nb-cell-shown`). The chip
+  keeps the path and number, so a saved turn's still works; a number, so
+  cells added above it since move where it lands.
+- **Nova's hint** ("nothing runs until you run it") stays true: the default
+  is `ask`, and the switch that changes it, with its help text, is still
+  stage 5's to build.
 
 ## Rare cases worth remembering (v9.21.0)
 

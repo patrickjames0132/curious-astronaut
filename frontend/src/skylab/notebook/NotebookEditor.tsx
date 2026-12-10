@@ -68,6 +68,8 @@ import {
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT, useAutosave } from '../useAutosave'
 import { showFile } from '../onScreen'
+import { CELL_REVEAL_EVENT, takeCellReveal } from '../revealCell'
+import { SHOW_GLOW_MS } from './CodeActions'
 import ProposalView from '../ProposalView'
 import { anchorOf, pendingIn, settleAll, useProposals } from '../proposals'
 import { askSkylab } from '../useSkylabView'
@@ -333,9 +335,37 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           return made.id
         },
         remove: (cellId) => commit((all) => all.filter((cell) => cell.id !== cellId), null),
+        novaRun: (cellId, event) => novaRun.current(cellId, event),
       },
+      kernel: () => kernel.current,
     })
   }, [loaded_, path, updateCells])
+
+  // A cell asked for from the chat (a "Ran cell 7" step in Nova's answer):
+  // selected, scrolled to and lit a moment, once the notebook has loaded,
+  // or at once when it's already the one open.
+  useEffect(() => {
+    if (!loaded_) return
+    const reveal = () => {
+      const number = takeCellReveal(path)
+      if (number === null) return
+      const cellId = latest.current?.cells[number - 1]?.id
+      if (!cellId) return
+      setSelected(cellId)
+      requestAnimationFrame(() => {
+        const element = root.current?.querySelector<HTMLElement>(`[data-cell-id="${cellId}"]`)
+        if (!element) return
+        element.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+        element.classList.remove('nb-cell-shown')
+        void element.offsetWidth // restart the glow if it's already running
+        element.classList.add('nb-cell-shown')
+        window.setTimeout(() => element.classList.remove('nb-cell-shown'), SHOW_GLOW_MS)
+      })
+    }
+    reveal()
+    window.addEventListener(CELL_REVEAL_EVENT, reveal)
+    return () => window.removeEventListener(CELL_REVEAL_EVENT, reveal)
+  }, [loaded_, path])
 
   // Load the notebook.
   useEffect(() => {
@@ -427,19 +457,18 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   }, [ensureKernel])
 
   /**
-   * Run one cell to completion, its outputs filling in as they stream.
+   * Show a run in a cell: its old outputs cleared now, then each of the
+   * kernel's events as it comes. The reader's own runs and Nova's (stage 5)
+   * show the same way.
    *
    * @param cellId The cell.
-   * @param kernelId Its kernel.
-   * @returns Whether it ran without an error (an error stops the queue).
+   * @returns `apply`, for each event; `clean`, whether no error has shown yet.
    */
-  const runOne = async (cellId: string, kernelId: string): Promise<boolean> => {
-    const cell = latest.current?.cells.find((each) => each.id === cellId)
-    if (!cell || cell.type !== 'code') return true
+  const showRun = (cellId: string) => {
     let clearOnNext = false
     let clean = true
     updateCell(cellId, (prev) => ({ ...prev, outputs: [], executionCount: null }))
-    await runSkylabCell(kernelId, cell.source, (event: CellEvent) => {
+    const apply = (event: CellEvent) => {
       if (event.type === 'count') {
         updateCell(cellId, (prev) => ({ ...prev, executionCount: event.execution_count }))
       } else if (event.type === 'output') {
@@ -456,8 +485,44 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
       } else if (event.type === 'gone') {
         clean = false
       }
-    })
-    return clean
+    }
+    return { apply, clean: () => clean }
+  }
+
+  /**
+   * Run one cell to completion, its outputs filling in as they stream.
+   *
+   * @param cellId The cell.
+   * @param kernelId Its kernel.
+   * @returns Whether it ran without an error (an error stops the queue).
+   */
+  const runOne = async (cellId: string, kernelId: string): Promise<boolean> => {
+    const cell = latest.current?.cells.find((each) => each.id === cellId)
+    if (!cell || cell.type !== 'code') return true
+    const run = showRun(cellId)
+    await runSkylabCell(kernelId, cell.source, run.apply)
+    return run.clean()
+  }
+
+  // Nova's runs (Skylab stage 5's spike): the kernel runs the cell for the
+  // answer, and its events arrive through the answer's stream instead of
+  // a stream of the editor's own. Through a ref, so the registration in
+  // `showFile` (made once per notebook) always reaches this render's state.
+  const novaRuns = useRef(new Map<string, (event: CellEvent) => void>())
+  const novaRun = useRef<(cellId: string, event: CellEvent | { type: 'start' }) => void>(() => {})
+  novaRun.current = (cellId, event) => {
+    if (event.type === 'start') {
+      novaRuns.current.set(cellId, showRun(cellId).apply)
+      setRunning(cellId)
+      setKernelState('busy')
+      return
+    }
+    novaRuns.current.get(cellId)?.(event)
+    if (event.type === 'done' || event.type === 'gone') {
+      novaRuns.current.delete(cellId)
+      setRunning((now) => (now === cellId ? null : now))
+      if (!draining.current && kernel.current) setKernelState('idle')
+    }
   }
 
   /** Run the queue, one cell at a time, until it is empty or a cell fails. */

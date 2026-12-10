@@ -2044,9 +2044,22 @@ than deleted so the plan doesn't get re-proposed.
            `skylab:<path>:`, which the card reads the way the others do. Do it
            with this stage, since Nova's runs need the same thing: they
            can't depend on one open view either.
-         - **First step next session:** settle decision 1 with Patrick, then
-           spike `run_cell` from the backend against the open notebook's
-           kernel (outputs reaching the editor live) before any UI.
+         - ✓ **The spike shipped in v9.36.0** (full record in
+           `docs/history.md`): Nova's `run_cell` runs a cell in the open
+           notebook's kernel, its output streaming into the notebook as it
+           prints, with a "▶ Ran cell 7" chip that opens the notebook there.
+           It sits behind a browser flag (`localStorage['skylab.runMode'] =
+           'autonomous'`) until the mode switch exists.
+         - **Next, in order:** (1) **edits as tools**, so Autonomous can
+           apply its changes as it goes (today Nova runs the cells as the
+           request sent them, so a proposal accepted mid-answer isn't what
+           runs); (2) **runs that outlive the view** (the pinned card spinner
+           above, and a run that survives leaving Skylab); (3) the **mode
+           switch and budget control** in Nova's panel, with their help text,
+           replacing the flag and the fixed 10 runs / 120 s per cell; (4) the
+           Keep all / Revert all review at the end of an Autonomous answer.
+           Also: a run's chip finds its cell by number, so cells added above
+           it since move where it lands; record the cell's id instead.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.

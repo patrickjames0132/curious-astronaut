@@ -19,6 +19,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
+import type { CellEvent } from '../api'
 
 /** A notebook's cells, as Nova's answers can change them. */
 export interface SkylabCells {
@@ -35,6 +36,9 @@ export interface SkylabCells {
   insertAfter: (cellId: string | null, source: string, type?: 'code' | 'markdown') => string
   /** Remove a cell (an inserted cell's Undo). */
   remove: (cellId: string) => void
+  /** Show one step of a run Nova made in the kernel (Skylab stage 5): the
+   *  cell's `*` from `start`, its outputs as they stream, back at the end. */
+  novaRun: (cellId: string, event: CellEvent | { type: 'start' }) => void
 }
 
 /** A note's text, as Nova's answers can change it. */
@@ -55,6 +59,8 @@ export interface SkylabFile {
   focus?: () => { id: string; index: number } | null
   /** A notebook's cells, for Nova's answers to change. */
   cells?: SkylabCells
+  /** The notebook's kernel, once it has one, for Nova to run its cells in. */
+  kernel?: () => string | null
   /** A note's text, for Nova's answers to change. */
   note?: SkylabNote
 }
