@@ -751,6 +751,14 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **⌥-drag a box over a page in the library's viewer, as in the
+      Reader** — the Reader's PDF view lets you hold ⌥ (Alt) and drag a box
+      over an equation, a figure or a table, then Explain, Simplify or Chat
+      about it with Nova seeing a picture of it (`reader/useBoxDraw`,
+      v8.46.0). The library's viewer (v9.31.0) is the same `PdfView` over
+      `source:<id>`, but has only text highlights. Give it the box, its menu
+      and its help line. *(From the `todos.md` inbox, 2026-12-09.)*
+
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
@@ -1497,15 +1505,32 @@ than deleted so the plan doesn't get re-proposed.
       shared, and bring the READMEs (`frontend/src/README.md`'s map
       included), tests (`frontend/test/` mirrors `src/`) and imports along in
       one sweep. *(From the `todos.md` inbox, 2026-10-20.)*
-- [ ] **Design chunking strategies for local library embeddings** — library
-      sources are cut into fixed-size, overlapping character windows
-      (`services/sources/extract.py`'s `chunk_text`), with no regard for
-      sections, paragraphs, equations or figure captions. Design better
-      strategies (structure-aware, e.g. split on headings/paragraphs, keep
-      captions with their figure, tune size/overlap) and **judge them against
-      retrieval quality on real library queries**, not by eye (data-driven over
-      magic numbers). Changing the chunker means re-embedding existing
-      libraries, so plan a migration. *(From the `todos.md` inbox, 2026-11-29.)*
+- [ ] **Measure the chunking strategies against retrieval quality** — the
+      engineering half of "design chunking strategies" shipped in v9.34.0 (see
+      `docs/history.md`): four strategies, characters or tokens, a library
+      default and per-source re-chunking. What's left is the research half the
+      ticket started with: **judge them against retrieval quality on real
+      library queries**, not by eye, and pick the default from that. Only
+      measured so far: 900-character passages overflow MiniLM's 254 tokens
+      11–13% of the time on the two RL textbooks, 0% in tokens — which argues
+      for a token default (~200), left unchanged so an upgrade doesn't recut
+      the next upload unasked. The best choice likely varies by document, so
+      the output may be guidance in the UI as much as one default. A research
+      problem (`research` branch). *(Split from the 2026-11-29 ticket at
+      v9.34.0.)*
+- [ ] **Read the vector size from the model, not a setting** —
+      `sources.embedding.dim` (Settings › Library › Embedding › Vector size)
+      exists only because `store.connect()` creates `chunks_vec` as
+      `float[dim]` before the model loads (lazily — it's the 1 GB torch
+      import), so the width has to come from config; the model's real
+      dimension is only compared at load, and a mismatch is just logged.
+      But the setting can't do its job: an existing table keeps its width
+      (`CREATE … IF NOT EXISTS`), and a new model makes every stored vector
+      meaningless anyway. Instead: take the dimension from the model, record
+      it (and the model id) with the library, and when the configured model no
+      longer matches, say the library needs re-embedding and offer to do it —
+      `rechunk_source` already re-embeds a source in place. Then drop the
+      setting. *(Patrick's question at v9.34.0's review, 2026-12-09.)*
 - [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
       so they embed to nothing and can't be retrieved or cited. OCR was
       **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation

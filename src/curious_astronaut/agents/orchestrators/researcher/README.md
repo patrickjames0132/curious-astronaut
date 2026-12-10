@@ -331,7 +331,12 @@ and that they aren't a citation graph. No graph is built for it (Patrick,
   number, resolved to a real id by `deps.source_id` — and picks from the figure
   manifest mined off the source's stored PDF (`services/sources/figures.py`);
   the attached image serves from `/api/sources/<id>/figure/<n>` and its
-  `Figure` event carries `index=None` (no numbered paper). It shares the
+  `Figure` event carries `index=None` (no numbered paper) and, since
+  v9.35.0, a `link` to the source's PDF at that page, which the chat's
+  figure card opens in the library's viewer (a paper's figure links the
+  paper's page). Because the caption carries the source, `skills/figures.md`
+  tells the model not to link it again in the prose, only to say what the
+  figure shows and why it's there (Patrick). It shares the
   `figures` budget and the library `prepare` gate below, and everything past
   the step charge lives in the shared `agents/library_figures.py` — the
   core was shared with the librarian's twin until that agent was retired in

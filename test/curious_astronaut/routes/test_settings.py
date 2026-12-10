@@ -65,6 +65,20 @@ def test_get_returns_path_and_raw_file(client, _config_file):
     assert response.json["config"]["graph"] == {"cache_ttl": 86400}
 
 
+def test_an_old_chunking_block_is_shown_and_saved_in_its_new_shape(client, _config_file):
+    """A file from before chunking strategies (``chars``, no strategy/unit)
+    reaches the modal upgraded, and a save of that draft writes the new shape."""
+    payload = json.loads(_config_file.read_text())
+    payload["sources"]["chunking"] = {"chars": 700, "overlap": 100}
+    _config_file.write_text(json.dumps(payload))
+    chunking = client.get("/api/settings").json["config"]["sources"]["chunking"]
+    assert chunking == {"strategy": "fixed", "unit": "characters", "size": 700, "overlap": 100}
+
+    payload["sources"]["chunking"] = {**chunking, "chars": 700, "strategy": "section"}
+    assert client.put("/api/settings", json={"config": payload}).status_code == 200
+    assert config.sources.chunking.strategy == "section"
+
+
 def test_put_writes_the_file_and_applies_live(client, _config_file):
     payload = json.loads(_config_file.read_text())
     payload["graph"]["cache_ttl"] = 123

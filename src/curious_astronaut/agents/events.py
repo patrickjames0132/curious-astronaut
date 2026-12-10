@@ -152,6 +152,11 @@ class Figure(BaseModel):
     ``caption`` holding the remaining text. None when the caption carries no
     designation (the frontend then numbers attachments by slot); absent on
     pre-v5.28 saved sessions."""
+    link: str | None = None
+    """Where the card's credit leads, as a lesson image's does (v8.24.0):
+    the paper's page for a paper's figure, the source's PDF at the figure's
+    page for a library one (which the frontend opens in the library's own
+    viewer). None on saved sessions from before it."""
 
 
 class Cited(BaseModel):

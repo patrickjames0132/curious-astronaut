@@ -519,7 +519,16 @@ export default function ChatMessage({
     <div
       className={`chat ${message.role}${clickable ? ' clickable' : ''}${active ? ' active' : ''}`}
       data-turn={turn}
-      onClick={onActivate}
+      // Letting go of a highlight (the chat's menu, v9.35.0) isn't a click
+      // on the answer: it would re-light its papers under the menu.
+      onClick={
+        onActivate
+          ? () => {
+              if (window.getSelection()?.isCollapsed === false) return
+              onActivate()
+            }
+          : undefined
+      }
     >
       {lectureHeader || quickHeader ? (
         <div className="chat-lecture-header">

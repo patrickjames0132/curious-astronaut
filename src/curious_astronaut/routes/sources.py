@@ -5,6 +5,7 @@ Bring-your-own sources routes: the user's local semantic library.
 
 GET  /api/sources       -> list the user's local semantic library
 POST /api/sources       -> ingest a PDF upload or a {url}, streaming progress
+POST /api/sources/<id>/rechunk -> cut a source again another way, streaming progress
 DEL  /api/sources/<id>  -> remove a source from the library
 GET  /api/sources/<id>/figure/<n> -> one mined source figure, rendered to PNG
 
@@ -31,7 +32,9 @@ from typing import Callable, Iterator
 
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
+from pydantic import ValidationError
 
+from ..config import Chunking
 from ..services import sources as sources_service
 from ..services.sources import store as sources_store
 from ..storage import sessions as sessions_store
@@ -49,17 +52,29 @@ def api_sources_list() -> Response:
     """List the user's uploaded sources.
 
     Returns:
-        JSON ``{available, sources}``. ``available`` reports whether local
-        embeddings + sqlite-vec loaded (so the UI can explain a disabled
-        state); an availability-check failure degrades to False rather than
-        erroring.
+        JSON ``{available, sources, default_chunking, max_tokens}``.
+        ``available`` reports whether local embeddings + sqlite-vec loaded (so
+        the UI can explain a disabled state); an availability-check failure
+        degrades to False rather than erroring. ``default_chunking`` is the
+        spec new uploads are cut with — what the Library's re-chunk form
+        starts from for a source that has none recorded. ``max_tokens`` is
+        how many tokens of a passage the embedding model reads (254 for
+        MiniLM), the cap on a size measured in tokens; None when the model
+        isn't loaded. Free here: the availability check already loaded it.
     """
+    max_tokens = None
     try:
         available = sources_service.available()
+        max_tokens = sources_service.max_tokens() if available else None
     except Exception:
         current_app.logger.exception("sources availability check failed")
         available = False
-    return jsonify({"available": available, "sources": sources_service.list_sources()})
+    return jsonify({
+        "available": available,
+        "sources": sources_service.list_sources(),
+        "default_chunking": sources_service.ChunkSpec.from_config().to_dict(),
+        "max_tokens": max_tokens,
+    })
 
 
 def _ingest_stream(work: Callable[[sources_service.ProgressFn], dict]) -> Iterator[str]:
@@ -147,6 +162,45 @@ def api_sources_add() -> ResponseReturnValue:
         _ingest_stream(
             lambda on_progress: sources_service.ingest_url(
                 url, title=url_title, on_progress=on_progress
+            )
+        )
+    )
+
+
+@bp.post("/api/sources/<source_id>/rechunk")
+def api_sources_rechunk(source_id: str) -> ResponseReturnValue:
+    """Cut a source again with another chunking spec, streaming progress.
+
+    Body:
+        JSON ``{strategy?, unit?, size?, overlap?}`` — any field left out
+        takes the library default (``config.sources.chunking``).
+
+    Args:
+        source_id: The source to re-chunk.
+
+    Returns:
+        The same SSE stream as ingestion: ``progress`` frames, then ``done``
+        (the updated source record) or ``error``. HTTP 400 (JSON) when the
+        spec is invalid, 404 when there's no such source — both before the
+        stream starts.
+    """
+    payload = request.get_json(silent=True) or {}
+    defaults = sources_service.ChunkSpec.from_config().to_dict()
+    try:
+        chunking = Chunking.model_validate({
+            field: payload.get(field, value) for field, value in defaults.items()
+        })
+    except ValidationError as exc:
+        return jsonify({"error": exc.errors()[0]["msg"]}), 400
+    if sources_service.get_source(source_id) is None:
+        return jsonify({"error": "no such source"}), 404
+    spec = sources_service.ChunkSpec(
+        chunking.strategy, chunking.unit, chunking.size, chunking.overlap
+    )
+    return sse_response(
+        _ingest_stream(
+            lambda on_progress: sources_service.rechunk_source(
+                source_id, spec, on_progress=on_progress
             )
         )
     )

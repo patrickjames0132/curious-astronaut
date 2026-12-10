@@ -27,10 +27,15 @@ overlays).
   (it's a setting about the file, not a section of its own) and applies
   *immediately* via `PUT /api/settings/location`, because it isn't part of
   the file's contents; the modal then reloads everything from the new file.
-- **Number fields carry their config field's floor** (`NumberInput`): the
-  spinner stops there and a typed-in lower value is clamped, so a bounded
-  knob can't reach the save bar looking valid. The server still validates —
-  this is the second line, not the only one.
+- **Number fields carry their config field's floor** (`ui/NumberInput`,
+  shared with the Library's re-chunk form since v9.34.0): the spinner stops
+  there and a typed-in lower value is clamped, so a bounded knob can't reach
+  the save bar looking valid. The server still validates — this is the second
+  line, not the only one. The clamp applies to what the field *reports*, not
+  what it *shows*: while focused it shows what was typed, even empty, and on
+  blur the bounded value. Clamping the display on every keystroke made a
+  field impossible to retype — emptying it snapped back to the last digit
+  (Patrick, v9.34.0's review).
 - **The Graphs section is browser state, not the config file.** Its four rows
   (`adaptive` plus the three band-shape numbers, all on the Citation Graph
   sub-page) read and write
@@ -121,6 +126,17 @@ overlays).
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*
   and *Retrieval* mirror the three typed sub-blocks of `config.sources`.
+  *Chunking* (v9.34.0) sets the library's **default** — strategy, unit,
+  size, overlap — for new uploads; its strategy and unit names come from
+  `library/chunking.ts`, shared with the Library's per-source re-chunk form,
+  and the strategy row's hint says an existing source keeps its own until
+  re-chunked there. The size is a whole number above 0 and, measured in
+  tokens, stops at the embedding model's budget (`max_tokens` from
+  `GET /api/sources`, fetched on open into the `TokenLimit` context, since
+  the rows' controls take only the draft); switching the unit to tokens
+  lowers a bigger size to it (`chunking.ts`'s `withUnit`). The settings GET upgrades a pre-v9.34.0 `chunking` block
+  (`chars`, no strategy/unit) to the current shape, since the draft is the
+  file's raw JSON and would otherwise lack the fields these rows render.
   The switch sat on the section's landing page at first, above the links —
   the reasoning being that a sub-page of one field wastes space — and moved
   to its own General page because a control on a landing page reads as

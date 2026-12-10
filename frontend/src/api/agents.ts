@@ -641,10 +641,11 @@ export interface AnswerFigure {
    */
   label?: string | null
   /**
-   * Where the credit (`title`) leads (v8.24.0, lesson images): the web page
-   * an image came from, the paper's page, or the reader's own book at the
-   * figure's page. Absent on the assistant's figures, whose title stays
-   * plain text.
+   * Where the credit (`title`) and the label lead (v8.24.0, lesson images;
+   * Nova's figures since v9.35.0): the web page an image came from, the
+   * paper's page, or the reader's own book at the figure's page, which
+   * `FigCard` opens in the library's viewer. Absent on saved turns from
+   * before, whose credit stays plain text.
    */
   link?: string | null
   /**

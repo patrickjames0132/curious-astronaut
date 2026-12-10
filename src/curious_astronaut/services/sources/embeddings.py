@@ -175,6 +175,43 @@ def embed_texts(texts: list[str], *, batch_size: int = 64) -> list[list[float]] 
     return [vector.tolist() for vector in vectors]
 
 
+def count_tokens(texts: list[str]) -> list[int] | None:
+    """Count each text's word-pieces, the way the embedder will read it.
+
+    What chunking measures when its unit is tokens. Counted without the
+    model's special tokens (``[CLS]``/``[SEP]``); :func:`max_tokens` already
+    leaves room for those.
+
+    Args:
+        texts: The texts to measure.
+
+    Returns:
+        One count per text, or None when the model is unavailable.
+    """
+    model = _load_model()
+    if model is None:
+        return None
+    if not texts:
+        return []
+    encoded = model.tokenizer(texts, add_special_tokens=False)["input_ids"]
+    return [len(ids) for ids in encoded]
+
+
+def max_tokens() -> int | None:
+    """How many word-pieces of a passage the embedder actually reads.
+
+    The model's input limit (``max_seq_length`` — 256 for MiniLM) less its
+    two special tokens. Anything past it is truncated: embedded into nothing.
+
+    Returns:
+        The passage budget in tokens, or None when the model is unavailable.
+    """
+    model = _load_model()
+    if model is None:
+        return None
+    return int(model.max_seq_length) - 2
+
+
 def embed_query(text: str) -> list[float] | None:
     """Embed a single search query.
 

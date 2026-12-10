@@ -3479,6 +3479,66 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       we actually lock. *(Shipped 2026-07-16; browser-tested on a real PDF
       upload. From the `todos.md` inbox, 2026-07-07.)*
 
+- [x] **Chunking strategies for library embeddings** *(v9.34.0)* — library
+      sources were cut into fixed-size, overlapping character windows per page
+      (`extract.py`'s `chunk_text`), blind to sentences, paragraphs and
+      sections: the end of an exercise glued to the start of the next section,
+      a pseudocode box split across two passages. Started as a research
+      ticket; Patrick redirected it (2026-12-09) — *"I was just thinking we can
+      give the user the option to play around with different chunking
+      strategies in settings"*, since the best one probably changes document
+      to document — so it shipped as a feature, and the measuring went back to
+      the Backlog.
+
+      **Four strategies, one algorithm** (`services/sources/chunking.py`):
+      *Fixed size*, *Sentences*, *Paragraphs* and *Sections*. Each breaks the
+      text into pieces at its grain and packs them greedily up to the size; a
+      piece too big alone is broken one grain finer (block → sentences → words
+      → a hard cut), so nothing overflows and nothing is lost, and overlap
+      carries whole trailing pieces, never part of one. *Sections* also never
+      lets a passage cross a heading from the PDF's outline, so passages may
+      span pages (citing the one they start on). A PDF without an outline, and
+      every web page, falls back to *Paragraphs*.
+
+      **Headings come from the outline, matched fuzzily** (`extract.py`'s
+      `_heading_blocks`). Two traps on Patrick's real books: a running header
+      repeating the section title on every page, and outline points that are
+      bottom-up in some PDFs, top-down in others — and some outlines point a
+      page early. Best letters-and-digits match, ties broken by nearness to the
+      point read either way up, then the next page: 186/191 headings found in
+      one textbook, 194/194 in the other.
+
+      **Characters or tokens.** Tokens are the embedder's own word-pieces
+      (`embeddings.count_tokens`), and exist because characters only
+      approximate the model's input limit: measured on those two books,
+      900-character passages overflowed MiniLM's 254 tokens **11–13% of the
+      time** — their tails embedded into nothing — against 0% in tokens. The
+      UI caps a token size at the model's real budget (`max_tokens`, reported
+      by `GET /api/sources`) and lowers the size when the unit switches; the
+      backend clamps too, for a hand-edited config. A size is a whole number
+      above 0 (Patrick, at review). The default stayed `fixed` / 900
+      characters, so an upgrade doesn't recut the next upload unasked.
+
+      **A library default plus per-source re-chunking** (Patrick's pick):
+      Settings › Library › Chunking sets the default for new uploads (the key
+      `chunking.chars` became `size`; an old file's `chars` still loads, and
+      the settings GET upgrades the block). Each Library row names how its
+      source was cut ("Sections · 200 tokens" — the *applied* spec, so a
+      fallback reads true) and *Re-chunk* opens a form under it.
+      Re-chunking **replaces in place** (Patrick's pick over keeping several
+      chunkings side by side): text re-extracted from the stored PDF or by
+      fetching the URL again, chunked and embedded first, then one transaction
+      swaps the passages, so the source keeps its id and its citations.
+
+      Review also turned up a number-field bug older than the ticket: Settings
+      clamped what a field *showed* on every keystroke, so emptying `254` to
+      retype it snapped back to `2`. `ui/NumberInput` now shows what's typed
+      while focused and reports the clamped value, for every Settings knob and
+      the re-chunk form. *(From the `todos.md` inbox, 2026-11-29; shipped
+      2026-12-09, browser-tested by Patrick. The retrieval-quality half
+      continues as "Measure the chunking strategies against retrieval quality"
+      in the OnePager.)*
+
 ### Citation graph — landmark/latest & mega-papers
 
 - [x] **Refresh the corpus incrementally instead of re-downloading it**
@@ -6472,6 +6532,36 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **Explain · Simplify · Chat on Nova's own answers**
+      *(v9.35.0, Patrick, 2026-12-09)* — the highlight pill
+      (`selection/SelectionMenu`) worked over a lesson and over the Reader's
+      page, but not over the chat. Highlight a passage in one of Nova's
+      answers and the Reader's three come up: Explain and Simplify ask about
+      it where the bar would (the view on screen, or General, never placed
+      elsewhere), and Chat attaches it over the bar for your own question,
+      held by the panel since it is the chat's own passage rather than a
+      tool's. **Answers only** (Patrick): your own turns are what you wrote.
+      While Nova is answering, only Chat is offered. Letting go of a highlight
+      no longer counts as a click on the answer, which had re-lit its papers
+      under the menu. **The full-screen chat stretched the pill to 720px**
+      on first try: `.teacher.landing > *` sizes every child to the reading
+      column, so the pill renders on `<body>` through a portal.
+
+- [x] **A figure in Nova's chat leads to its source, as a lesson image's
+      does** *(v9.35.0, Patrick, 2026-12-09)* — a lesson image's credit was a
+      link (`AnswerFigure.link`, v8.24.0), but Nova's figures (`show_figure`,
+      `show_source_figure`) carried none, so "**Figure 1.1** · *Source*" went
+      nowhere. The `Figure` event now carries `link`: the paper's page
+      (arXiv abs, else its URL), or the library PDF at the figure's page.
+      The label leads where the credit does, since it is what a reader clicks
+      first, and a link to a library PDF opens the **library's own viewer**
+      at the page (`requestSourceOpen`, as an `[Sn, p.N]` citation does since
+      v9.31.0), lesson images included; ⌘/Ctrl/Shift-click still gives the raw
+      PDF. Since the caption now carries the source, `skills/figures.md` tells
+      Nova **not to link it again in the prose** before the figure, and to say
+      what the figure shows and why it's in the answer instead (Patrick).
+      Saved turns from before keep a plain-text credit.
 
 - [x] **Skylab's explorer edge glows as wide as the rail's**
       *(v9.30.3, Patrick, 2026-12-05)* — hovering or dragging the file

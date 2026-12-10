@@ -24,12 +24,22 @@ const A_SOURCE: Source = {
   n_chunks: 1234,
   paper: null,
   created_at: '2026-07-17T00:00:00Z',
+  chunking: { strategy: 'section', unit: 'tokens', size: 200, overlap: 30 },
 }
+
+const DEFAULT_CHUNKING = { strategy: 'fixed', unit: 'characters', size: 900, overlap: 150 } as const
 
 describe('library slice', () => {
   it('starts empty, un-loaded, and assumed-available', () => {
     const state = reducer(undefined, { type: 'noop' })
-    expect(state).toEqual({ available: true, sources: [], loaded: false, loading: false })
+    expect(state).toEqual({
+      available: true,
+      sources: [],
+      defaultChunking: null,
+      maxTokens: null,
+      loaded: false,
+      loading: false,
+    })
   })
 
   it('marks loading while a fetch is in flight', () => {
@@ -42,11 +52,22 @@ describe('library slice', () => {
     const pending = reducer(undefined, loadLibrary.pending('req-1', undefined))
     const state = reducer(
       pending,
-      loadLibrary.fulfilled({ available: true, sources: [A_SOURCE] }, 'req-1', undefined),
+      loadLibrary.fulfilled(
+        {
+          available: true,
+          sources: [A_SOURCE],
+          default_chunking: DEFAULT_CHUNKING,
+          max_tokens: 254,
+        },
+        'req-1',
+        undefined,
+      ),
     )
     expect(state).toEqual({
       available: true,
       sources: [A_SOURCE],
+      defaultChunking: DEFAULT_CHUNKING,
+      maxTokens: 254,
       loaded: true,
       loading: false,
     })
@@ -56,7 +77,11 @@ describe('library slice', () => {
     // listSources never rejects — failures arrive as this payload.
     const state = reducer(
       undefined,
-      loadLibrary.fulfilled({ available: false, sources: [] }, 'req-1', undefined),
+      loadLibrary.fulfilled(
+        { available: false, sources: [], default_chunking: null, max_tokens: null },
+        'req-1',
+        undefined,
+      ),
     )
     expect(state.available).toBe(false)
     expect(state.loaded).toBe(true)

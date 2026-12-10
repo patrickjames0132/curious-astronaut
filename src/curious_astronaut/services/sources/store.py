@@ -23,6 +23,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 from collections.abc import Iterator
@@ -75,7 +76,8 @@ CREATE TABLE IF NOT EXISTS sources (
     n_chunks   INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     paper_ref   TEXT,                        -- the paper it's attached to, else NULL
-    paper_title TEXT                         -- that paper's title, for the list
+    paper_title TEXT,                        -- that paper's title, for the list
+    chunking    TEXT                         -- JSON ChunkSpec; NULL = before strategies
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id        INTEGER PRIMARY KEY,
@@ -92,6 +94,10 @@ CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_id);
 _ADDED_COLUMNS = (
     ("paper_ref", "TEXT"),  # v9.27.0: a PDF attached to a paper for its Reader
     ("paper_title", "TEXT"),
+    # v9.34.0: the ChunkSpec it was cut with. Older sources keep NULL: they
+    # were cut with the fixed character windows of the time, at sizes
+    # nobody recorded.
+    ("chunking", "TEXT"),
 )
 
 
@@ -240,8 +246,11 @@ def _source_row(row: sqlite3.Row) -> dict:
         row: A row from the ``sources`` table.
 
     Returns:
-        A dict with keys ``id, title, kind, origin, pages, n_chunks, created_at``,
-        and ``paper: {ref, title}`` for a PDF attached to a paper, else None.
+        A dict with keys ``id, title, kind, origin, pages, n_chunks,
+        created_at, chunking``, and ``paper: {ref, title}`` for a PDF attached
+        to a paper, else None. ``chunking`` is the spec it was cut with
+        (``{strategy, unit, size, overlap}``), or None for a source ingested
+        before chunking strategies existed.
     """
     return {
         "id": row["id"], "title": row["title"], "kind": row["kind"],
@@ -250,6 +259,7 @@ def _source_row(row: sqlite3.Row) -> dict:
         "paper": (
             {"ref": row["paper_ref"], "title": row["paper_title"]} if row["paper_ref"] else None
         ),
+        "chunking": json.loads(row["chunking"]) if row["chunking"] else None,
     }
 
 
@@ -334,6 +344,28 @@ def detach_paper(paper_ref: str) -> None:
         )
 
 
+def delete_chunks(conn: sqlite3.Connection, source_id: str) -> None:
+    """Remove a source's chunks and their vectors, leaving its record.
+
+    The FTS5 index follows by trigger; the vectors don't (``chunks_vec`` is
+    keyed by chunk id alone), so they're deleted explicitly first.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        source_id: The source's id.
+    """
+    chunk_ids = [
+        row["id"] for row in conn.execute(
+            "SELECT id FROM chunks WHERE source_id = ?", (source_id,)
+        ).fetchall()
+    ]
+    if HAS_VEC and chunk_ids:
+        conn.executemany(
+            "DELETE FROM chunks_vec WHERE rowid = ?", [(cid,) for cid in chunk_ids]
+        )
+    conn.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
+
+
 def delete_source(source_id: str) -> bool:
     """Remove a source and all its chunks/vectors.
 
@@ -347,17 +379,8 @@ def delete_source(source_id: str) -> bool:
         sqlite3.Error: On database failures.
     """
     with connect() as conn:
-        chunk_ids = [
-            row["id"] for row in conn.execute(
-                "SELECT id FROM chunks WHERE source_id = ?", (source_id,)
-            ).fetchall()
-        ]
-        if HAS_VEC and chunk_ids:
-            conn.executemany(
-                "DELETE FROM chunks_vec WHERE rowid = ?", [(cid,) for cid in chunk_ids]
-            )
+        delete_chunks(conn, source_id)
         cursor = conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
-        conn.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
     try:
         pdf_path(source_id).unlink(missing_ok=True)
     except OSError:  # the rows are gone either way; a stray file is harmless

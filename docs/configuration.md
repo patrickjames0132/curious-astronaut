@@ -290,12 +290,20 @@ and on reloads rather than staying "failed" until restart.
   resolve from PyPI unchanged. Measured on an RTX 3070 Ti, 2000 chunks
   embedded at **1497/s on cuda vs 80/s on cpu (~19×)**; ingest is where that
   lands, since a single query embedding is overhead-dominated either way.
-- **`chunking.chars: 900`, `chunking.overlap: 150`** — chunking is
-  character-based (cheap, model-agnostic), but MiniLM truncates its input at
-  ~256 word-pieces, roughly 1000 characters. A chunk longer than that has its
-  tail silently embedded into nothing — unsearchable text with no error. 900
-  stays under that ceiling with margin; the 150-char overlap keeps a sentence
-  that straddles a chunk boundary findable from either side.
+- **`chunking.strategy: "fixed"`, `chunking.unit: "characters"`,
+  `chunking.size: 900`, `chunking.overlap: 150`** — the library's *default*
+  for new uploads; each source can be re-chunked its own way from the
+  Library and remembers it (see `services/sources/README.md`, "Chunking
+  strategies"). The default stays the pre-v9.34.0 behaviour on purpose: an
+  upgrade shouldn't change how the next upload is cut without the user
+  choosing it. The numbers carry a known cost: MiniLM truncates its input at
+  254 word-pieces, and 900 *characters* only approximates that — measured on
+  two RL textbooks, 11–13% of 900-char passages overflowed, their tails
+  embedded into nothing. `unit: "tokens"` with `size` ~200 removes that
+  (sizes above the model's limit are lowered to it). Overlap carries whole
+  words/sentences/paragraphs, so a sentence straddling a boundary stays
+  findable from either side. `size` was `chars` before units existed; an old
+  file's `chars` is still read as `size`.
 - **`retrieval.hybrid: true`, `retrieval.rrf_k: 60`** — hybrid search fuses
   vector (semantic) and FTS5 (lexical, BM25) rankings via Reciprocal Rank
   Fusion, so an exact term or proper noun the embedder blurs together still

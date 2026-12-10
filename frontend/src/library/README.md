@@ -3,14 +3,18 @@
 The Library modal (user-facing label "Library" / "Your library" since
 2026-07-14; the component keeps its original `Sources` name): manage the
 local semantic library the teacher searches — upload PDFs (several at once),
-paste a URL, list, open, remove. And since v9.31.0 the library's viewer, a
+paste a URL, list, open, re-chunk, remove. And since v9.31.0 the library's viewer, a
 source's PDF read in the app.
 
 ```
 library/
-  Sources.tsx       — the modal: upload, paste a URL, the list, Open, Remove
+  Sources.tsx       — the modal: upload, paste a URL, the list, Open,
+                      Re-chunk, Remove
   SourceViewer.tsx  — the viewer: a library PDF, its contents, zoom, and a
                       highlight's Explain / Simplify / Chat (v9.31.0)
+  RechunkForm.tsx   — one source's re-chunk form, opened under its row
+  chunking.ts       — strategy/unit names + hints and the size rules,
+                      shared with Settings
   useSourceView.ts  — what the viewer lends Nova: the source on screen, the
                       page in view, its asking (`askSource`) and its tag
   viewerRequest.ts  — asking the shell to open the viewer, from anywhere
@@ -107,11 +111,30 @@ and tag, the modal's Open).
   `loadLibrary`, and the modal re-loads on open — so the teacher panel's
   source-scope picker sees a new source the moment it lands instead of
   after a page reload.
+- **Re-chunk, per source** (v9.34.0): each row's sub-line names how the
+  source was cut ("Sections · 200 tokens"; nothing for a source from before
+  strategies were recorded), and *Re-chunk* opens `RechunkForm` under the
+  row, starting from that spec — or the library default the list response
+  carries as `default_chunking` (kept in the `library` slice as
+  `defaultChunking`). The size is a whole number above 0 — a cleared field
+  keeps the last one rather than reading as 0 — and in tokens stops at the
+  model's budget (`maxTokens`, from the list's `max_tokens`); switching to
+  tokens lowers it, and a recorded size above the budget opens lowered.
+  Those rules live in `chunking.ts` (`fitSize`, `withUnit`), shared with
+  Settings. Submitting streams progress like an upload, into the
+  row; success closes the form and reloads the list, failure keeps it open
+  with the server's message so the user can adjust and retry. One re-chunk
+  at a time, and nothing else ingests meanwhile (`locked`) — each is a whole
+  book's worth of embedding. The default itself is set in Settings ›
+  Library › Chunking, from the same `chunking.ts` words, so the two lists
+  can't drift.
 
 ## Who uses it / verified
 
 Rendered by the shell behind the header's 📚 toggle. `tsc` strict +
-oxlint; upload progress and failure-lingering are browser-milestone items.
+oxlint; `test/library/RechunkForm.test.tsx` covers the form (edit → submit,
+the overlap guard, locking) and `describeSpec`; upload progress and
+failure-lingering are browser-milestone items.
 
 
 ## A modal (v7.32.0)

@@ -5,7 +5,8 @@ Ingestion: chunk a source's text, embed it locally, and store it.
 
 ``add_source`` is the core pipeline (chunk → embed → write to ``sources`` +
 ``chunks`` + ``chunks_vec`` in one transaction); ``ingest_pdf`` / ``ingest_url``
-are thin wrappers that extract the text first.
+are thin wrappers that extract the text first. ``rechunk_source`` runs an
+existing source through it again with a different chunking spec, in place.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -13,14 +14,16 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import json
 import logging
 import shutil
+import sqlite3
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
-from ...config import config
 from . import embeddings, extract, store
+from .chunking import Block, ChunkSpec, blocks_from_text, chunk_blocks
 from .errors import SourceError
 
 log = logging.getLogger(__name__)
@@ -40,21 +43,23 @@ def add_source(
     title: str,
     kind: str,
     origin: str | None,
-    page_texts: Sequence[tuple[int | None, str]],
+    blocks: Sequence[Block],
     pages: int | None = None,
     on_progress: ProgressFn | None = None,
+    spec: ChunkSpec | None = None,
 ) -> dict:
-    """Chunk, embed, and store a source's page texts.
+    """Chunk, embed, and store a source's text.
 
     Args:
         title: Display title for the source.
         kind: ``"pdf"`` or ``"url"``.
         origin: Where it came from — the original filename or URL (or None).
-        page_texts: ``[(page_no, text)]`` — page numbers are 1-based for PDFs and
-            None for pageless sources (web pages).
+        blocks: The source's text, in reading order (see ``chunking.Block``).
         pages: Total page count (PDFs), or None.
         on_progress: Optional ``(done, total)`` callback, ticked per
             embedding batch (see ``ProgressFn``).
+        spec: How to chunk it; None (the default) uses the library default
+            from ``config.sources.chunking``.
 
     Returns:
         The stored source record (see ``store.get_source``).
@@ -64,19 +69,105 @@ def add_source(
             embedding fails, or chunking produced no text to index.
         sqlite3.Error: On database failures.
     """
+    rows, vectors, applied = _chunk_and_embed(blocks, spec or ChunkSpec.from_config(), on_progress)
+    source_id = uuid4().hex
+    with store.connect() as conn:
+        if not store.HAS_VEC:
+            raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
+        conn.execute(
+            "INSERT INTO sources (id, title, kind, origin, pages, n_chunks, chunking) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (source_id, title, kind, origin, pages, len(rows), json.dumps(applied.to_dict())),
+        )
+        _insert_chunks(conn, source_id, rows, vectors)
+    log.info("Ingested source %s (%s, %d chunks, %s)", title, kind, len(rows), applied)
+    record = store.get_source(source_id)
+    assert record is not None  # just inserted above
+    return record
+
+
+def rechunk_source(
+    source_id: str, spec: ChunkSpec, on_progress: ProgressFn | None = None
+) -> dict:
+    """Cut an existing source again with a different spec, in place.
+
+    The text is extracted afresh — from the stored PDF, or by fetching the
+    URL again — then chunked and embedded; only then are the old passages
+    swapped for the new in one transaction, so a failure part-way leaves the
+    source as it was. Its id, title and date are kept, so scopes, citations
+    and its figure manifest still point at it.
+
+    Args:
+        source_id: The source to re-chunk.
+        spec: How to chunk it now.
+        on_progress: Optional ``(done, total)`` callback, ticked per
+            embedding batch (see ``ProgressFn``).
+
+    Returns:
+        The updated source record.
+
+    Raises:
+        SourceError: When the source doesn't exist, its original can't be
+            had (a PDF uploaded before v5.28.0 was never kept), or extraction
+            or embedding fails.
+        sqlite3.Error: On database failures.
+    """
+    record = store.get_source(source_id)
+    if record is None:
+        raise SourceError("That source isn't in the library any more.")
+    if record["kind"] == "pdf":
+        path = store.pdf_path(source_id)
+        if not path.exists():
+            raise SourceError(
+                "This PDF was added before the library kept original files, so "
+                "there is nothing to re-chunk it from. Remove it and upload it again."
+            )
+        blocks, _ = extract.extract_pdf(path)
+    else:
+        text, _ = extract.fetch_url(record["origin"] or "")
+        blocks = blocks_from_text(None, text)
+    rows, vectors, applied = _chunk_and_embed(blocks, spec, on_progress)
+    with store.connect() as conn:
+        if not store.HAS_VEC:
+            raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
+        store.delete_chunks(conn, source_id)
+        _insert_chunks(conn, source_id, rows, vectors)
+        conn.execute(
+            "UPDATE sources SET n_chunks = ?, chunking = ? WHERE id = ?",
+            (len(rows), json.dumps(applied.to_dict()), source_id),
+        )
+    log.info("Re-chunked source %s (%d chunks, %s)", record["title"], len(rows), applied)
+    updated = store.get_source(source_id)
+    assert updated is not None  # updated above
+    return updated
+
+
+def _chunk_and_embed(
+    blocks: Sequence[Block], spec: ChunkSpec, on_progress: ProgressFn | None
+) -> tuple[list[tuple[int | None, str]], list[list[float]], ChunkSpec]:
+    """Chunk a source's blocks and embed every passage.
+
+    Args:
+        blocks: The source's text.
+        spec: How to chunk it.
+        on_progress: Optional ``(done, total)`` callback (see ``ProgressFn``).
+
+    Returns:
+        ``(rows, vectors, applied_spec)`` — ``[(page, text)]`` passages, one
+        vector each, and the spec as actually applied (see
+        ``chunking.chunk_blocks``).
+
+    Raises:
+        SourceError: When the embedding model is unavailable, embedding
+            fails, or chunking produced no text to index.
+    """
     if not embeddings.available():
         raise SourceError("Embedding model unavailable — cannot ingest sources.")
-
-    chunk_rows: list[tuple[int | None, str]] = []
-    for page, text in page_texts:
-        for chunk in extract.chunk_text(
-            text, config.sources.chunking.chars, config.sources.chunking.overlap
-        ):
-            chunk_rows.append((page, chunk))
-    if not chunk_rows:
+    rows, applied = chunk_blocks(blocks, spec)
+    if not rows:
         raise SourceError("No text to index after chunking.")
 
-    texts = [chunk for _, chunk in chunk_rows]
+    texts = [text for _, text in rows]
     total = len(texts)
     if on_progress:
         on_progress(0, total)
@@ -88,31 +179,34 @@ def add_source(
         vectors.extend(batch)
         if on_progress:
             on_progress(len(vectors), total)
+    return rows, vectors, applied
 
+
+def _insert_chunks(
+    conn: sqlite3.Connection,
+    source_id: str,
+    rows: list[tuple[int | None, str]],
+    vectors: list[list[float]],
+) -> None:
+    """Write a source's passages and their vectors.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        source_id: The source they belong to.
+        rows: ``[(page, text)]`` passages.
+        vectors: One embedding per passage.
+    """
     import sqlite_vec
 
-    source_id = uuid4().hex
-    with store.connect() as conn:
-        if not store.HAS_VEC:
-            raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
-        conn.execute(
-            "INSERT INTO sources (id, title, kind, origin, pages, n_chunks) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (source_id, title, kind, origin, pages, len(chunk_rows)),
+    for (page, text), vector in zip(rows, vectors):
+        cursor = conn.execute(
+            "INSERT INTO chunks (source_id, page, text) VALUES (?, ?, ?)",
+            (source_id, page, text),
         )
-        for (page, text), vector in zip(chunk_rows, vectors):
-            cursor = conn.execute(
-                "INSERT INTO chunks (source_id, page, text) VALUES (?, ?, ?)",
-                (source_id, page, text),
-            )
-            conn.execute(
-                "INSERT INTO chunks_vec (rowid, embedding) VALUES (?, ?)",
-                (cursor.lastrowid, sqlite_vec.serialize_float32(vector)),
-            )
-    log.info("Ingested source %s (%s, %d chunks)", title, kind, len(chunk_rows))
-    record = store.get_source(source_id)
-    assert record is not None  # just inserted above
-    return record
+        conn.execute(
+            "INSERT INTO chunks_vec (rowid, embedding) VALUES (?, ?)",
+            (cursor.lastrowid, sqlite_vec.serialize_float32(vector)),
+        )
 
 
 def ingest_pdf(
@@ -136,12 +230,12 @@ def ingest_pdf(
             and ``add_source``).
     """
     path = Path(path)
-    pages, total = extract.extract_pdf(path)
+    blocks, total = extract.extract_pdf(path)
     record = add_source(
         title or path.stem,
         "pdf",
         path.name,
-        pages,
+        blocks,
         pages=total,
         on_progress=on_progress,
     )
@@ -176,5 +270,6 @@ def ingest_url(
     """
     text, page_title = extract.fetch_url(url)
     return add_source(
-        title or page_title or url, "url", url, [(None, text)], on_progress=on_progress
+        title or page_title or url, "url", url, blocks_from_text(None, text),
+        on_progress=on_progress,
     )

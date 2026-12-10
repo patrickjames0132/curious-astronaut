@@ -4,7 +4,7 @@
  * Description:
  * The Library modal: manage the user's local semantic library — upload PDFs /
  * books (several at once, embedded in parallel) or paste a URL, list what's
- * loaded, remove sources. The library is global and persistent; the AI teacher
+ * loaded, re-chunk a source another way, remove sources. The library is global and persistent; the AI teacher
  * searches it during Q&A (Phase 3d). The list itself lives in the library
  * slice — every mutation here re-loads it THROUGH the store, so the teacher
  * panel's source-scope picker updates the moment an upload lands (it used to
@@ -14,11 +14,20 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteSource, ingestUrl, uploadSource, type Source } from '../api'
+import {
+  deleteSource,
+  ingestUrl,
+  rechunkSource,
+  uploadSource,
+  type ChunkSpec,
+  type Source,
+} from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
 import { requestSourceOpen } from './viewerRequest'
 import { usePresence } from '../ui/usePresence'
+import { describeSpec } from './chunking'
+import RechunkForm from './RechunkForm'
 import './sources.css'
 
 /** One file in an in-flight upload batch, tracked for per-file progress.
@@ -75,7 +84,13 @@ export default function Sources({
   onRemoving?: (sourceId: string) => Promise<void>
 }) {
   const dispatch = useAppDispatch()
-  const { available, sources: items, loading } = useAppSelector(selectLibrary)
+  const {
+    available,
+    sources: items,
+    loading,
+    defaultChunking,
+    maxTokens,
+  } = useAppSelector(selectLibrary)
   const [busy, setBusy] = useState<string | null>(null) // label of the in-flight URL ingest
   const [busyPct, setBusyPct] = useState<number | null>(null) // its embedding progress (0-1)
   // Per-file progress for a multi-file upload batch (parallel, capped).
@@ -83,10 +98,15 @@ export default function Sources({
   const [dragging, setDragging] = useState(false)
   const [url, setUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // The source whose re-chunk form is open, the one being re-chunked (with
+  // its embedding progress), and a failed re-chunk's message, under its row.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [rechunking, setRechunking] = useState<{ id: string; pct?: number } | null>(null)
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const uploading = uploads.some((upload) => upload.status === 'ingesting')
-  const locked = !!busy || uploading || !available
+  const locked = !!busy || uploading || !!rechunking || !available
 
   const refresh = useCallback(async () => {
     await dispatch(loadLibrary())
@@ -194,6 +214,27 @@ export default function Sources({
       }
     },
     [url, locked, refresh],
+  )
+
+  // Re-chunk one source in place; the form closes on success and stays open
+  // (with the server's message under the row) on failure, to adjust and retry.
+  const onRechunk = useCallback(
+    async (id: string, spec: ChunkSpec) => {
+      setRowError(null)
+      setRechunking({ id })
+      try {
+        await rechunkSource(id, spec, (progress) =>
+          setRechunking({ id, pct: progress.total ? progress.done / progress.total : 0 }),
+        )
+        setEditing(null)
+        await refresh()
+      } catch (err) {
+        setRowError({ id, message: err instanceof Error ? err.message : String(err) })
+      } finally {
+        setRechunking(null)
+      }
+    },
+    [refresh],
   )
 
   const onRemove = useCallback(
@@ -350,6 +391,7 @@ export default function Sources({
                   <div className="source-sub">
                     {source.pages ? `${source.pages} pages · ` : ''}
                     {source.n_chunks} passages
+                    {source.chunking ? ` · ${describeSpec(source.chunking)}` : ''}
                     {/* A PDF attached to a paper for its Reader (v9.27.0). */}
                     {source.paper && (
                       <span title="Attached to this paper: its Reader shows this PDF. Removing it here detaches it.">
@@ -375,12 +417,57 @@ export default function Sources({
                   <button
                     type="button"
                     className="link-btn"
+                    disabled={locked}
+                    onClick={() => {
+                      setRowError(null)
+                      setEditing(editing === source.id ? null : source.id)
+                    }}
+                    title="Cut this source into passages another way"
+                  >
+                    Re-chunk
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    disabled={rechunking?.id === source.id}
                     onClick={() => onRemove(source.id)}
                     aria-label={`Remove ${source.title}`}
                   >
                     Remove
                   </button>
                 </div>
+                {editing === source.id && (
+                  <RechunkForm
+                    initial={
+                      source.chunking ??
+                      defaultChunking ?? {
+                        strategy: 'fixed',
+                        unit: 'characters',
+                        size: 900,
+                        overlap: 150,
+                      }
+                    }
+                    maxTokens={maxTokens}
+                    disabled={!!rechunking}
+                    onSubmit={(spec) => onRechunk(source.id, spec)}
+                    onCancel={() => setEditing(null)}
+                  />
+                )}
+                {rechunking?.id === source.id && (
+                  <div className="rechunk-progress">
+                    <span className="spin" />{' '}
+                    {rechunking.pct != null
+                      ? `embedding ${Math.round(rechunking.pct * 100)}%`
+                      : 'reading…'}
+                    <div className="upload-bar">
+                      <div
+                        className="upload-bar-fill"
+                        style={{ width: `${Math.round((rechunking.pct ?? 0) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {rowError?.id === source.id && <div className="upload-err">{rowError.message}</div>}
               </div>
             ))
           )}

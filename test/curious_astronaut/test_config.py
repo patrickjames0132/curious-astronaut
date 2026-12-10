@@ -148,9 +148,21 @@ def test_bad_values_are_rejected(path, bad_value):
 def test_overlap_must_be_smaller_than_chunk():
     """An overlap as big as the chunk would make chunking loop forever."""
     cfg = example_config()
-    cfg["sources"]["chunking"]["overlap"] = cfg["sources"]["chunking"]["chars"]
+    cfg["sources"]["chunking"]["overlap"] = cfg["sources"]["chunking"]["size"]
     with pytest.raises(ValidationError, match="overlap"):
         Config.model_validate(cfg)
+
+
+def test_a_pre_strategies_chunking_block_still_loads():
+    """A config.json from before chunking strategies says ``chars`` and has no
+    strategy or unit: it loads as ``size`` with the old fixed-window defaults,
+    rather than failing startup on an unknown key."""
+    cfg = example_config()
+    cfg["sources"]["chunking"] = {"chars": 700, "overlap": 100}
+    chunking = Config.model_validate(cfg).sources.chunking
+    assert (chunking.strategy, chunking.unit, chunking.size, chunking.overlap) == (
+        "fixed", "characters", 700, 100,
+    )
 
 
 def test_missing_user_chosen_config_file_errors(tmp_path):
