@@ -156,3 +156,33 @@ it('shows a failed re-embed’s message under the notice', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Re-embed 4,695 passages' }))
   expect(await screen.findByText('Embedding model unavailable.')).toBeTruthy()
 })
+
+it('cancels a running re-embed without calling it a failure', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [BOOK],
+    default_chunking: null,
+    max_tokens: 254,
+    embedding: STALE,
+  })
+  // The re-embed runs until cancelled, then its stream ends in an error.
+  let stop: (error: Error) => void = () => {}
+  vi.spyOn(api, 'reembedLibrary').mockImplementation(
+    (onProgress) =>
+      new Promise((_resolve, reject) => {
+        onProgress?.({ done: 470, total: 4695 })
+        stop = reject
+      }),
+  )
+  const cancel = vi.spyOn(api, 'cancelReembed').mockImplementation(async () => {
+    stop(new Error('Re-embedding cancelled — your library is as it was.'))
+  })
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Re-embed 4,695 passages' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(cancel).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull())
+  expect(screen.queryByText(/Re-embedding cancelled/)).toBeNull() // not shown as a failure
+  // The notice stays, so it can be started again.
+  expect(screen.getByRole('button', { name: 'Re-embed 4,695 passages' })).toBeTruthy()
+})

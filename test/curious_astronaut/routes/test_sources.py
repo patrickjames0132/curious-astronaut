@@ -142,6 +142,13 @@ def test_reembed_reports_a_source_error_verbatim(client, monkeypatch):
     ]
 
 
+def test_reembed_cancel_asks_the_running_one_to_stop(client, monkeypatch):
+    asked = []
+    monkeypatch.setattr(sources_routes.sources_service, "cancel_reembed", lambda: asked.append(1))
+    assert client.post("/api/sources/reembed/cancel").json == {"cancelled": True}
+    assert asked == [1]
+
+
 def test_rechunk_rejects_a_bad_spec_and_an_unknown_source(client, monkeypatch):
     monkeypatch.setattr(sources_routes.sources_service, "get_source", lambda source_id: None)
     bad = client.post("/api/sources/src01/rechunk", json={"strategy": "chapters"})

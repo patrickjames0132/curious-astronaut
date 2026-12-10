@@ -240,6 +240,21 @@ export async function reembedLibrary(
 }
 
 /**
+ * Stop a running re-embed before its next batch. The library is left as it
+ * was (every vector is made before anything is written); the re-embed's own
+ * stream then ends in an error, which the caller expects.
+ *
+ * Never throws — a failed request just lets the re-embed finish.
+ */
+export async function cancelReembed(): Promise<void> {
+  try {
+    await fetch('/api/sources/reembed/cancel', { method: 'POST' })
+  } catch {
+    // The re-embed finishes instead.
+  }
+}
+
+/**
  * Remove a source and its chunks/vectors from the library.
  *
  * Never throws — returns false on any failure.

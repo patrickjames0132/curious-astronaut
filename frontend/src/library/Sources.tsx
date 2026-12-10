@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   deleteSource,
   ingestUrl,
+  cancelReembed,
   rechunkSource,
   reembedLibrary,
   uploadSource,
@@ -109,6 +110,8 @@ export default function Sources({
   // before the first frame, undefined when not running) and a failure.
   const [reembedding, setReembedding] = useState<number | null | undefined>(undefined)
   const [reembedError, setReembedError] = useState<string | null>(null)
+  // Cancel was clicked: the stream's closing error is expected, not a failure.
+  const cancelledRef = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const uploading = uploads.some((upload) => upload.status === 'ingesting')
@@ -251,12 +254,15 @@ export default function Sources({
   const onReembed = useCallback(async () => {
     setReembedError(null)
     setReembedding(null)
+    cancelledRef.current = false
     try {
       await reembedLibrary((progress) =>
         setReembedding(progress.total ? progress.done / progress.total : 0),
       )
     } catch (err) {
-      setReembedError(err instanceof Error ? err.message : String(err))
+      if (!cancelledRef.current) {
+        setReembedError(err instanceof Error ? err.message : String(err))
+      }
     } finally {
       setReembedding(undefined)
       await refresh()
@@ -336,6 +342,17 @@ export default function Sources({
                       style={{ width: `${Math.round((reembedding ?? 0) * 100)}%` }}
                     />
                   </span>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    title="Stop re-embedding. Nothing is written until every passage is done, so your library stays as it was."
+                    onClick={() => {
+                      cancelledRef.current = true
+                      void cancelReembed()
+                    }}
+                  >
+                    Cancel
+                  </button>
                 </span>
               )}
             </div>

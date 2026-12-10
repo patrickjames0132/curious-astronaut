@@ -276,7 +276,9 @@ and on reloads rather than staying "failed" until restart.
   prefix needed). Swapping in an asymmetric model (e.g.
   `BAAI/bge-small-en-v1.5`) needs a non-empty `query_prefix` *and* a
   re-embedded library — the stored vectors were produced by the old model and
-  aren't comparable to the new one's. The Library says so and offers
+  aren't comparable to the new one's. Settings picks the model from a curated
+  list (which also sets the query prefix) or a Hugging Face search, or takes
+  a typed id (v9.39.0). After a change the Library says so and offers
   **Re-embed**; until then its search goes by keywords only and new uploads
   wait. The vector size comes from the model itself: **`embedding.dim` was a
   setting until v9.37.0** and is now ignored if an old file still has it (the

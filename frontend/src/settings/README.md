@@ -126,6 +126,20 @@ overlays).
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*
   and *Retrieval* mirror the three typed sub-blocks of `config.sources`.
+  *Embedding*'s *Model* is a picker since v9.39.0 (`EmbeddingModelPicker`),
+  shaped like the full-screen chat's quick search (Patrick, at review): type
+  into the field, and a list pops **over** the rows below — they don't move —
+  with *Suggested* (the curated few, filtered by the text) then *Hugging
+  Face* (a search, spinner and status line while it runs), ↑↓/Enter/Esc and
+  a footer saying what Enter does. It reuses the quick search's panel and row
+  styles (`mentions/mentions.css`), dropped below the field. Each row names a
+  model's download size unless it's already downloaded, and a hub result its
+  downloads. Typed text that isn't listed is its own first row, so any id
+  works. The listing is fetched as the row shows, so focus opens onto a full
+  list. Not an `<input list=>`, for the reason the agents' model field
+  stopped being one (a datalist filters its suggestions by the text already
+  in the box). A suggested pick sets its query prefix; any other model resets
+  it to none.
   *Embedding* has no *Vector size* since v9.37.0: the size is read from the
   model, and a changed model is the Library's to handle (a re-embed notice),
   which the *Model* hint says; the settings GET drops an old file's

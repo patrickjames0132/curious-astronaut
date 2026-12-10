@@ -7,6 +7,7 @@ GET  /api/sources       -> list the user's local semantic library
 POST /api/sources       -> ingest a PDF upload or a {url}, streaming progress
 POST /api/sources/<id>/rechunk -> cut a source again another way, streaming progress
 POST /api/sources/reembed -> re-embed the whole library with the configured model
+POST /api/sources/reembed/cancel -> stop a running re-embed (nothing changes)
 DEL  /api/sources/<id>  -> remove a source from the library
 GET  /api/sources/<id>/figure/<n> -> one mined source figure, rendered to PNG
 
@@ -97,6 +98,20 @@ def api_sources_reembed() -> Response:
         (the library's new embedding status) or ``error``.
     """
     return sse_response(_ingest_stream(sources_service.reembed_library))
+
+
+@bp.post("/api/sources/reembed/cancel")
+def api_sources_reembed_cancel() -> Response:
+    """Stop a running re-embed before its next batch.
+
+    Every vector is made before the library is touched, so a stopped re-embed
+    leaves it as it was; its stream ends with an ``error`` frame saying so.
+
+    Returns:
+        JSON ``{cancelled: true}``.
+    """
+    sources_service.cancel_reembed()
+    return jsonify({"cancelled": True})
 
 
 def _ingest_stream(work: Callable[[sources_service.ProgressFn], dict]) -> Iterator[str]:

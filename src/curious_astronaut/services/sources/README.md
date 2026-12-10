@@ -48,12 +48,15 @@ ingest.py      — chunk → embed → store  (add_source, ingest_pdf, ingest_ur
                  rechunk_source)
 retrieval.py   — the hybrid search  (search, + the two rankers and RRF)
 figures.py     — the figure manifest mined from a stored PDF + PNG renders
+catalog.py     — which embedding models Settings offers: a curated few, and a
+                 Hugging Face search (v9.39.0)
 ```
 
 Dependencies flow one way (no cycles): `store`→`embeddings`;
 `chunking`→`embeddings`+`errors`; `extract`→`chunking`+`errors` +
 `arxiv.html_to_text`; `ingest`→`store`+`extract`+`chunking`+`embeddings`;
-`retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`. `__init__`
+`retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`;
+`catalog` stands alone (used by `routes/settings`, not re-exported). `__init__`
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
 get_source_figures/render_source_figure/available/SourceError`), so callers use
@@ -266,10 +269,37 @@ with one way out:
   re-chunking each source: that works for every source (a PDF uploaded before
   v5.28.0 has no file to re-extract) and costs embedding alone. A passage sized
   in tokens was sized by the old tokenizer, so it may run a little over or
-  under the new model's budget; re-chunking that source fixes it.
+  under the new model's budget; re-chunking that source fixes it. It can be
+  **cancelled** (`cancel_reembed`, v9.39.0): a flag checked between batches
+  and once more before the write raises `ReembedCancelled`, and since nothing
+  is written until every vector is made, the library stays as it was. One
+  flag serves, since the Library runs one re-embed at a time; it's cleared as
+  each starts.
 
 The Library modal shows the stale state with a **Re-embed N passages** button
 (`embedding` in `GET /api/sources`, `store.embedding_status`).
+
+### Choosing the model (v9.39.0)
+
+Settings › Library › Embedding › Model is a picker, not a text field
+(`catalog.py`, `GET /api/settings/embedding-models`). **Suggested** is a
+curated few, each known to load with plain `SentenceTransformer(id)` and to
+need nothing but a *query* prefix, the one asymmetry knob here — so the e5
+family, which also wants its passages prefixed, is left out, and picking a
+listed model sets its prefix (bge's instruction, or none). **Search** is
+Hugging Face's model API: `filter=sentence-transformers` (its `library=`
+parameter filters nothing, checked live — a time-series and a speech model
+came back), then only embedders (pipeline `sentence-similarity` or
+`feature-extraction`, not the library's rerankers), and none tagged
+`custom_code` (needs `trust_remote_code`, which isn't passed) or `gguf`
+(llama.cpp's format) — neither would load. Offline the search is empty and a
+typed id still works. A model that doesn't load still only turns semantic
+search off, as before. Each model says whether it's **downloaded** (its folder
+in the local Hugging Face cache, found the way `huggingface_hub` finds it, so
+no optional package is needed to list) and a hub result its **size**, from the
+per-number-type parameter counts the API reports (`expand[]=safetensors`):
+MiniLM's 22.7M 32-bit floats are its 90.9 MB. A model published only as
+`pytorch_model.bin` reports none (bge-m3), and shows its downloads alone.
 
 ### FTS5 — the lexical (keyword) search
 

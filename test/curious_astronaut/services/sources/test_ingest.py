@@ -359,3 +359,27 @@ def test_a_library_from_before_the_record_is_taken_as_the_configured_model(stub_
     status = sources.embedding_status()
     assert (status["model"], status["dim"]) == (embeddings.model_id(), 384)
     assert status["stale"] is False
+
+
+def test_a_cancelled_re_embed_leaves_the_library_as_it_was(monkeypatch, stub_embeddings):
+    blocks = [sources.Block(1, f"Passage number {index} about optimizers.") for index in range(80)]
+    sources.add_source("Book", "pdf", None, blocks, spec=sources.ChunkSpec("paragraph", "characters", 60, 0))
+    passages = sources.embedding_status()["passages"]
+    assert passages > 64  # more than one batch, so there's a "between batches"
+    _switch_model(monkeypatch)
+    embed = embeddings.embed_texts
+
+    def embed_then_cancel(texts, **kw):
+        sources.cancel_reembed()  # the user clicks Cancel during the first batch
+        return embed(texts, **kw)
+
+    monkeypatch.setattr(embeddings, "embed_texts", embed_then_cancel)
+    with pytest.raises(sources.ReembedCancelled, match="as it was"):
+        sources.reembed_library()
+    status = sources.embedding_status()
+    assert status["stale"] is True and status["dim"] == 384  # untouched
+    assert _vector_width() == 384
+
+    # The next re-embed isn't cancelled by the last one's flag.
+    monkeypatch.setattr(embeddings, "embed_texts", embed)
+    assert sources.reembed_library()["stale"] is False

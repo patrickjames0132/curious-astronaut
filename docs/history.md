@@ -3573,6 +3573,41 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       Patrick's question at v9.34.0's review, 2026-12-09; shipped 2026-12-09,
       browser-tested by Patrick.)*
 
+- [x] **Pick the embedding model from a list** *(v9.39.0)* — Settings ›
+      Library › Embedding › Model was a free-text field wanting an exact
+      sentence-transformers id. Patrick asked for a dropdown of Hugging Face
+      models instead, and chose **a curated list plus a hub search** over
+      either alone. It went through three shapes at review: a button opening a
+      panel in place (it "sort of just pops up"), the same unfolding smoothly
+      (still not right, and it pushed the rows below down), then the shape he
+      named — **the full-screen chat's quick search**, with the local cache's
+      place taken by the suggestions. So: type into the field, and a list pops
+      *over* the rows below (they don't move), Suggested then Hugging Face, a
+      spinner and status line while the search runs, ↑↓/Enter/Esc and a footer
+      saying what Enter does — built from the quick search's own panel and row
+      styles, so the two can't drift.
+
+      **The curated few** (`services/sources/catalog.py`) are models known to
+      load with plain `SentenceTransformer(id)` and to need nothing but a
+      *query* prefix, and a pick sets it (bge's instruction, or none); the e5
+      family, which also prefixes passages, is left out. **The hub search** was
+      checked against the live API first, and its obvious filter turned out to
+      filter nothing (`library=` returned a time-series and a speech model), so
+      it uses `filter=sentence-transformers`, keeps only embedders (not the
+      library's rerankers) and drops remote-code and GGUF models, neither of
+      which would load. Each row names its **download size** unless the model
+      is **already downloaded** (Patrick): sizes from the parameter counts the
+      hub reports per number type (MiniLM: 90.9 MB, matching its file), and
+      downloaded-ness from the local Hugging Face cache. Any typed id still
+      works, offline included.
+
+      Also asked for at review, and shipped with it: a **Cancel** for the
+      Library's re-embed (v9.37.0). Nothing is written until every vector is
+      made, so a cancel leaves the library exactly as it was. Patrick floated
+      a model *per document* too — filed in the OnePager as a thought, with
+      its costs. *(From Patrick's review of v9.37.0, 2026-12-09; shipped
+      2026-12-09.)*
+
 ### Citation graph — landmark/latest & mega-papers
 
 - [x] **Refresh the corpus incrementally instead of re-downloading it**
