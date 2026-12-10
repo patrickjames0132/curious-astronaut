@@ -190,7 +190,16 @@ def test_read_traces_live_and_joins_cited(monkeypatch):
     )
     out = run(model, monkeypatch)
     trace = next(event for event in out if isinstance(event, events.ReadTrace))
-    assert trace == events.ReadTrace(ok=True, index=2, title="Q-learning", detail="summary")
+    # The paper's id and page ride along, so the chip opens it (v9.41.0).
+    assert trace == events.ReadTrace(
+        ok=True,
+        index=2,
+        title="Q-learning",
+        detail="summary",
+        paper="node02",
+        url=trace.url,
+    )
+    assert trace.url
     # The read's text reached the model as the tool result.
     returns = [part for part in seen["turns"][1][-1].parts if part.part_kind == "tool-return"]
     assert "TL;DR: Q converges." in returns[0].content
@@ -387,6 +396,8 @@ def test_show_figure_attaches_with_proxy_url_and_slot(monkeypatch):
     assert figure.slot == 1 and figure.title == "Playing Atari with Deep RL"
     # Its credit leads to the paper, as a lesson image's does.
     assert figure.link == "https://arxiv.org/abs/1312.5602"
+    # And its paper's id, for the link to open its Reader when it has a thread.
+    assert figure.paper == "seed01"
     trace = next(event for event in out if isinstance(event, events.FigureTrace))
     assert trace.ok is True
 

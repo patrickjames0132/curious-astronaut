@@ -572,6 +572,10 @@ export interface TraceEvent {
   index?: number | null
   /** 'summary' | 'full' — read_paper. */
   detail?: string
+  /** The paper's node id and page, on a read that worked (v9.41.0), so the
+   *  chip's "full text" / "summary" opens it as its `[n]` would. */
+  paper?: string | null
+  url?: string | null
   /** 'references' | 'citations' — expand_node, citation hops only. */
   relation?: string | null
   /** New papers discovered / passages found. */
@@ -663,6 +667,11 @@ export interface AnswerFigure {
    * before, whose credit stays plain text.
    */
   link?: string | null
+  /**
+   * The paper's node id, for a paper's figure (v9.41.0): the link opens its
+   * Reader at the figure when this exploration has a thread for the paper.
+   */
+  paper?: string | null
   /**
    * The tutor's own words on what the image shows and what to notice in it
    * (v8.24.0, lesson images), shown under the caption.

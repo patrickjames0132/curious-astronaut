@@ -14,12 +14,18 @@
  * grey: the app degrades correctly across a graph switch but says nothing
  * about why, and this is the half that says why.
  *
+ * And since v9.41.0 the chips' blue words lead somewhere: a figure's
+ * "source" to where its caption goes, a read's "full text" to the paper.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { store } from '../../../src/store'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
 import type { Beat, ChatMsg, TraceEvent } from '../../../src/api'
 import ChatMessage from '../../../src/teacher/transcript/ChatMessage'
 
@@ -836,4 +842,84 @@ it('shows a cell Nova wrote or added, its blue word opening the notebook there',
   window.removeEventListener('curious-astronaut:skylab-open', asked)
   expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe('RL/dqn.ipynb')
   expect(screen.getByRole('button', { name: 'updated' }).title).toBe('Open dqn.ipynb at cell 3')
+})
+
+it('leads a figure chip’s “source” to the figure’s own place (v9.41.0)', () => {
+  const opened = vi.fn()
+  const listener = (event: Event) => opened((event as CustomEvent<SourceOpen>).detail)
+  window.addEventListener(SOURCE_OPEN_EVENT, listener)
+  render(
+    <Provider store={store}>
+      <ChatMessage
+        message={turn({
+          text: 'Answer.',
+          trace: [
+            {
+              action: 'figure',
+              ok: true,
+              index: null,
+              title: 'My Textbook',
+              figure: 2,
+              label: 'Figure 1.1',
+            },
+            { action: 'figure', ok: true, index: 3, title: 'DQN', figure: 1, label: 'Figure 1' },
+          ],
+          figures: [
+            {
+              image: '/api/sources/src1/figure/1',
+              caption: 'Backprop.',
+              title: 'My Textbook',
+              figure: 2,
+              label: 'Figure 1.1',
+              link: '/api/sources/src1/pdf#page=12',
+            },
+            {
+              image: '/proxy',
+              caption: 'Atari.',
+              title: 'DQN',
+              index: 3,
+              figure: 1,
+              label: 'Figure 1',
+              link: 'https://arxiv.org/abs/1312.5602',
+              paper: 'p3',
+            },
+          ],
+        })}
+        active={false}
+        streaming={false}
+        onEnlarge={() => {}}
+      />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /\d+ steps?/ }))
+  const [library, paper] = screen.getAllByRole('link', { name: 'source' })
+  fireEvent.click(library)
+  window.removeEventListener(SOURCE_OPEN_EVENT, listener)
+  expect(opened).toHaveBeenCalledWith({ sourceId: 'src1', page: 12 })
+  // No thread reads the paper in this exploration: its arXiv page, in a new tab.
+  expect(paper.getAttribute('href')).toBe('https://arxiv.org/abs/1312.5602')
+  expect(fireEvent.click(paper)).toBe(true)
+})
+
+it('opens the paper from a read chip’s “full text”, and leaves an old one plain (v9.41.0)', () => {
+  const onPaperSeed = vi.fn()
+  render(
+    <ChatMessage
+      message={turn({
+        text: 'Answer.',
+        trace: [
+          { action: 'read', ok: true, index: 2, title: 'DQN', detail: 'full', paper: 'p3' },
+          { action: 'read', ok: true, index: 4, title: 'Old', detail: 'summary' },
+        ],
+      })}
+      active={false}
+      streaming={false}
+      onEnlarge={() => {}}
+      onPaperSeed={onPaperSeed}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /\d+ steps?/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'full text' }))
+  expect(onPaperSeed).toHaveBeenCalledWith('p3', undefined)
+  expect(screen.queryByRole('button', { name: 'summary' })).toBeNull()
 })

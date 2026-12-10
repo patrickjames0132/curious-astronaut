@@ -308,7 +308,7 @@ describe('SettingsModal', () => {
     fetchState.pickAnswer = '/elsewhere/config.json'
     await renderOpen()
     expect(await screen.findByDisplayValue('/repo/config.json')).toBeTruthy()
-    fireEvent.click(screen.getByText(/Change/))
+    fireEvent.click(screen.getByRole('button', { name: /Browse/ }))
     expect(await screen.findByDisplayValue('/elsewhere/config.json')).toBeTruthy()
   })
 
@@ -323,7 +323,7 @@ describe('SettingsModal', () => {
   it('a cancelled pick changes nothing', async () => {
     fetchState.pickAnswer = null
     await renderOpen()
-    fireEvent.click(screen.getByText(/Change/))
+    fireEvent.click(screen.getByRole('button', { name: /Browse/ }))
     expect(await screen.findByDisplayValue('/repo/config.json')).toBeTruthy()
   })
 

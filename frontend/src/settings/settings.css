@@ -409,22 +409,30 @@
   align-items: center;
 }
 
+/* 📁 Browse (Patrick, v9.41.0: once "📁 Change", a blue pill at rest): the
+   same button as the Open-with list's New / Edit / Delete, lighting up
+   blue, wash, outline and words, on hover only. No focus ring: the OS
+   chooser hands focus back to it, which wore the browser's blue outline as
+   if tabbed to. */
 .settings-filepick {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--accent);
-  cursor: pointer;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 13px;
+  font-family: inherit;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
   white-space: nowrap;
 }
-
+.settings-filepick:focus {
+  outline: none;
+}
+.settings-filepick:focus-visible,
 .settings-filepick:hover:not(:disabled) {
+  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
 .settings-filepick:disabled {

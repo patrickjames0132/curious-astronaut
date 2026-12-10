@@ -8,7 +8,11 @@ lightbox — click anywhere (or the ✕, or Escape) to close.
 figures/
   FigCard.tsx  — one figure card: image, label, credit, caption (and a lesson
                  image's description); a linked label and credit lead to its
-                 source (the library's viewer for a library PDF); click to enlarge
+                 source; click to enlarge
+  FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0)
+  openFigure.ts  — where it leads: `libraryPlace`, the paper's thread here
+                 (`paperThread`), its Reader at the figure (`figureTarget`,
+                 `openFigureInReader`)
   split.ts     — the interleaver: pairs <<FIG n>> markers with attached figures
   Lightbox.tsx — the enlarged view, over the shell's middle (see below)
   figureLayer.ts — where it goes: the layer the shell provides over its middle
@@ -87,8 +91,18 @@ since v9.35.0** (the paper's page; the library PDF at the page), and the label
 first (Patrick). A link to a library PDF (`/api/sources/<id>/pdf#page=<n>`,
 `libraryPlace`) opens in the **library's own viewer** at that page
 (`requestSourceOpen`, as an `[Sn, p.N]` citation does since v9.31.0), lesson
-images included; ⌘/Ctrl/Shift-click still gives the raw PDF. Verified by
-`test/figures/FigCard.test.tsx`.
+images included; ⌘/Ctrl/Shift-click still gives the raw PDF.
+
+**A paper's figure opens in its Reader, when it can (v9.41.0).** Nova's
+paper figures carry the paper's node id (`paper`), and the link opens that
+paper's thread **in the exploration on screen**, on its Reader, at the
+figure (`requestReaderJump` with `figure:3` / `table:2`, read off the
+label). With no such thread it follows `link`, the arXiv page: Patrick
+didn't want a click on a figure to open a new thread or exploration. The
+same `FigureLink` is the **"source" word on the figure's trace chip**
+(`teacher/transcript/ChatMessage`), so chip and caption can't lead to
+different places. Verified by `test/figures/FigCard.test.tsx` (and the
+chip by `test/teacher/transcript/ChatMessage.test.tsx`).
 
 ## `Lightbox` — design decisions worth knowing
 

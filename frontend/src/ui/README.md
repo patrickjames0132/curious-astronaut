@@ -7,7 +7,8 @@ home — the root-level case of the hybrid structure rule:
 ui/
   AuthorList.tsx       — author lists over 160 characters collapse to an ellipsis
                          with a keyboard-accessible expand/collapse control
-                         (detail panel, card home, Knowledge Graph panel)
+                         (detail panel, card home, Knowledge Graph panel);
+                         its line's height eases open and shut (v9.41.0)
   PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips, and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
                          detail panel and the card home (v9.24.0)

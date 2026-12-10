@@ -7,76 +7,18 @@
  * the tutor's description of what it shows; Nova's figures link theirs too
  * (v9.35.0). The label ("Figure 1.1") leads where the credit does, and a
  * figure from a library PDF opens in the library's own viewer at its page,
- * as an `[Sn, p.N]` citation does (v9.31.0), not the raw PDF in a new tab.
+ * as an `[Sn, p.N]` citation does (v9.31.0), not the raw PDF in a new tab;
+ * a paper's figure in its Reader when the paper has a thread here
+ * (v9.41.0, `FigureLink`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { MouseEvent, ReactNode } from 'react'
 import type { AnswerFigure } from '../api'
-import { requestSourceOpen } from '../library/viewerRequest'
 import MathText from '../notation/MathText'
+import FigureLink from './FigureLink'
 import './figures.css'
-
-/** A link to a library source's PDF, at a page: what the backend gives a
- *  library figure (`/api/sources/<id>/pdf#page=<n>`). */
-const LIBRARY_PDF = /^\/api\/sources\/([^/]+)\/pdf(?:#page=(\d+))?$/
-
-/**
- * The source a library-PDF link names, and its page, or null for any other
- * link (a paper's page, a web page).
- *
- * @param link The figure's link.
- * @returns The source's id and page, or null.
- */
-export function libraryPlace(link: string): { sourceId: string; page?: number } | null {
-  const match = LIBRARY_PDF.exec(link)
-  if (!match) return null
-  return {
-    sourceId: decodeURIComponent(match[1]),
-    page: match[2] ? Number(match[2]) : undefined,
-  }
-}
-
-/**
- * A link to where a figure came from: a new tab, or for a library PDF the
- * library's viewer at the page (⌘/Ctrl/Shift-click still gives the raw PDF).
- *
- * @param props Component props.
- * @param props.link Where it leads.
- * @param props.className Its class.
- * @param props.children What it says.
- * @returns The link.
- */
-function SourceLink({
-  link,
-  className,
-  children,
-}: {
-  link: string
-  className: string
-  children: ReactNode
-}) {
-  const place = libraryPlace(link)
-  const open = (event: MouseEvent) => {
-    if (!place || event.metaKey || event.ctrlKey || event.shiftKey) return
-    event.preventDefault()
-    requestSourceOpen(place.sourceId, place.page)
-  }
-  return (
-    <a
-      className={className}
-      href={link}
-      target="_blank"
-      rel="noreferrer"
-      title={place ? 'Open it in the library' : 'Open the source'}
-      onClick={open}
-    >
-      {children}
-    </a>
-  )
-}
 
 /**
  * Render one inline figure card.
@@ -120,9 +62,14 @@ export default function FigCard({
           </span>
         )}
         {figure.link ? (
-          <SourceLink link={figure.link} className="chat-fig-label">
+          <FigureLink
+            link={figure.link}
+            paper={figure.paper}
+            label={figure.label}
+            className="chat-fig-label"
+          >
             {label}
-          </SourceLink>
+          </FigureLink>
         ) : (
           <b>{label}</b>
         )}
@@ -132,9 +79,14 @@ export default function FigCard({
             {/* The source stands out like the label; only the caption stays
                 muted. A figure with a link leads to its source. */}
             {figure.link ? (
-              <SourceLink link={figure.link} className="chat-fig-credit">
+              <FigureLink
+                link={figure.link}
+                paper={figure.paper}
+                label={figure.label}
+                className="chat-fig-credit"
+              >
                 {credit}
-              </SourceLink>
+              </FigureLink>
             ) : (
               <b>{credit}</b>
             )}

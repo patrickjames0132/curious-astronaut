@@ -144,9 +144,16 @@ transcript/
   behind a hairline in its accent. An inline fold, not a popover (Patrick): it
   matches the trace's own caret and the lecture's beats, and stays open while
   the reader works down it. Things worth knowing:
-  - **Hovering underlines.** The bubble around a count lights up on hover
-    too, so the toggle and every listed item underline under the pointer —
-    that is what says which of the two a click will hit (Patrick).
+  - **Underlined at rest, firmer on hover.** The bubble around a count lights
+    up on hover too, so the toggle and every listed item underline under the
+    pointer — that is what says which of the two a click will hit (Patrick).
+    Since v9.41.0 a chip's clickable blue word is underlined at rest too, in
+    a fainter blue (Patrick: a chip's blue status should read as a link).
+  - **More chips' blue words lead somewhere (v9.41.0).** A figure chip ends
+    in "source", which goes where the figure's caption does (`FigureLink`:
+    the library's viewer, the paper's Reader when it has a thread here, else
+    its page); a read chip's "full text" / "summary" opens the paper as its
+    `[n]` would (`ReadTrace.paper`/`url`). Saves from before keep them plain.
   - **An item opens what its marker would.** A paper is spotlit when the turn
     was asked over a graph (`message.graph` set) and seeded as a thread of its
     own when it wasn't — with the backend the chip recorded, since a paper id

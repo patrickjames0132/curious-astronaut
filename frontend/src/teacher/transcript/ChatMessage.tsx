@@ -21,6 +21,7 @@ import { PROVIDER_LABEL } from '../../api'
 import type { AnswerFigure, Beat, BorrowedThread, ChatMsg, Provider, TraceEvent } from '../../api'
 import MathText from '../../notation/MathText'
 import FigCard from '../../figures/FigCard'
+import FigureLink from '../../figures/FigureLink'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
 import AnswerMarkdown from './AnswerMarkdown'
@@ -70,9 +71,18 @@ function searchFailReason(reason: TraceEvent['reason']): string | null {
  * @param props Component props.
  * @param props.trace   The step.
  * @param props.actions What a click on a listed item opens.
+ * @param props.figures The turn's figures, for a figure chip to lead to its own.
  * @returns The rendered trace line.
  */
-function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundActions }) {
+function TraceLine({
+  trace,
+  actions,
+  figures,
+}: {
+  trace: TraceEvent
+  actions: FoundActions
+  figures?: AnswerFigure[]
+}) {
   const [open, setOpen] = useState(false)
   const listed =
     (trace.papers?.length ?? 0) + (trace.sources?.length ?? 0) + (trace.pages?.length ?? 0)
@@ -167,7 +177,20 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
       </div>
     )
   }
-  if (trace.action === 'figure')
+  if (trace.action === 'figure') {
+    // Its "source" leads where the figure's caption does (v9.41.0): the
+    // library's viewer, the paper's Reader when it has a thread here, else
+    // the paper's or the web's page. Found among the turn's figures: a
+    // paper's by its [n] and number, a library one's by its title and number.
+    const shown = trace.ok
+      ? figures?.find((figure) =>
+          trace.index != null
+            ? figure.index === trace.index && figure.figure === trace.figure
+            : figure.index == null &&
+              figure.figure === trace.figure &&
+              figure.title === trace.title,
+        )
+      : undefined
     return (
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
         🖼 {trace.ok ? 'Showed' : 'Tried'} <b>{trace.label ?? `Figure ${trace.figure}`}</b>
@@ -177,8 +200,21 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
             of <b>{trace.title}</b>
           </>
         ) : null}
+        {shown?.link && (
+          <em>
+            <FigureLink
+              link={shown.link}
+              paper={shown.paper}
+              label={shown.label}
+              className="found-toggle"
+            >
+              source
+            </FigureLink>
+          </em>
+        )}
       </div>
     )
+  }
   if (trace.action === 'search_sources')
     return (
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
@@ -250,7 +286,32 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
   return (
     <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
       📖 {trace.ok ? 'Read' : 'Tried'} <b>{trace.title || `paper #${trace.index}`}</b>
-      <em>{trace.detail === 'full' ? 'full text' : 'summary'}</em>
+      <em>
+        {/* Opens the paper as its [n] would (v9.41.0); reads saved before
+            then carry no id and stay plain. */}
+        {trace.paper && actions.onPaper ? (
+          <button
+            type="button"
+            className="found-toggle"
+            title={`Open ${trace.title ?? 'the paper'}`}
+            onClick={(event) => {
+              event.stopPropagation()
+              actions.onPaper?.({
+                node_id: trace.paper ?? '',
+                idx: trace.index,
+                title: trace.title ?? '',
+                url: trace.url ?? undefined,
+              })
+            }}
+          >
+            {trace.detail === 'full' ? 'full text' : 'summary'}
+          </button>
+        ) : trace.detail === 'full' ? (
+          'full text'
+        ) : (
+          'summary'
+        )}
+      </em>
     </div>
   )
 }
@@ -277,6 +338,7 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
  * @param props.working This turn's agent is still running.
  * @param props.onQuick Stop searching and answer now, when that's on offer.
  * @param props.actions What a click on a step's listed item opens.
+ * @param props.figures The turn's figures, for its figure chips to lead to.
  * @returns The collapsible trace block.
  */
 function TraceBlock({
@@ -284,11 +346,13 @@ function TraceBlock({
   working,
   onQuick,
   actions,
+  figures,
 }: {
   trace: TraceEvent[]
   working: boolean
   onQuick?: () => void
   actions: FoundActions
+  figures?: AnswerFigure[]
 }) {
   const [open, setOpen] = useState(working)
   const chosenByReader = useRef(false)
@@ -326,7 +390,7 @@ function TraceBlock({
       <Fold open={open}>
         <div className="trace-steps">
           {trace.map((event, index) => (
-            <TraceLine key={index} trace={event} actions={actions} />
+            <TraceLine key={index} trace={event} actions={actions} figures={figures} />
           ))}
         </div>
       </Fold>
@@ -687,6 +751,7 @@ export default function ChatMessage({
           working={!!working}
           onQuick={!body ? onQuick : undefined}
           actions={found}
+          figures={message.figures}
         />
       )}
       {message.failed && !message.text && (

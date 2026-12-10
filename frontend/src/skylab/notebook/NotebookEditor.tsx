@@ -78,6 +78,7 @@ import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
 import { CodeGlyph, MarkdownGlyph, OpenGlyph, RedoGlyph, RestartGlyph, UndoGlyph } from './icons'
 import Cell from './Cell'
+import { useStatusUnderActions } from './statusUnderActions'
 import { EMPTY_HISTORY, historyKey, record, redo, undo, type NotebookHistory } from './history'
 import {
   appendOutput,
@@ -176,6 +177,10 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const missingRef = useRef(onMissing)
   missingRef.current = onMissing
   const root = useRef<HTMLDivElement>(null)
+  // "Saved" under the bar's buttons' right end when the bar wraps (v9.41.0).
+  const actionsRef = useRef<HTMLSpanElement>(null)
+  const statusRef = useRef<HTMLSpanElement>(null)
+  useStatusUnderActions(actionsRef, statusRef)
   // Undo and Redo, the whole notebook's; the toolbar's buttons follow `canTravel`.
   const history = useRef<NotebookHistory>(EMPTY_HISTORY)
   const [canTravel, setCanTravel] = useState({ undo: false, redo: false })
@@ -834,7 +839,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           >
             {KERNEL_TEXT[kernelState]}
           </span>
-          <span className="nb-actions">
+          <span className="nb-actions" ref={actionsRef}>
             <span className="nb-open">
               <button
                 type="button"
@@ -985,6 +990,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             </button>
           </span>
           <span
+            ref={statusRef}
             className={`skylab-note-status is-${state}`}
             role="status"
             title={state === 'error' ? message : undefined}
