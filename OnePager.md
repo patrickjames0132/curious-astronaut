@@ -1951,7 +1951,9 @@ than deleted so the plan doesn't get re-proposed.
            with auto-mode, permission, etc."), a default in Settings › Skylab
            and a quick switch in Nova's panel (like Claude Code's mode
            toggle), shown in the notebook's header:
-           - **Ask before running**: Nova proposes; the reader runs. Today's
+           - **Accept edits** (named *Accept edits* until Patrick
+             renamed it, 2026-12-09, to match the notebook header's "Nova:
+             Accept edits" pill): Nova proposes; the reader runs. Today's
              behaviour.
            - **Run with limits**: Nova runs and fixes on its own, only in
              that notebook's kernel, asking first before any `%pip install`
@@ -1975,7 +1977,7 @@ than deleted so the plan doesn't get re-proposed.
               shape, with no second setting.** Both would answer "how much do
               I trust Nova right now", so a separate setting would only add
               confusing mixes (Autonomous with Accept on every edit).
-              - *Ask before running*: proposals, as today ((c) is just this).
+              - *Accept edits*: proposals, as today ((c) is just this).
               - *Run with limits*: **(b)**. Nova runs its proposal before
                 the reader sees it and retries until it works or gives up,
                 showing only the final version, with its output under the
@@ -1989,8 +1991,8 @@ than deleted so the plan doesn't get re-proposed.
                 problem). Kernel state can't be undone, so say so: after a
                 Reject of code that ran, show a quiet "The kernel still holds
                 what this ran · Restart" line.
-           2. **The default mode.** **Settled 2026-12-09 (Patrick): Ask
-              before running**, today's behaviour, until the reader opts in.
+           2. **The default mode.** **Settled 2026-12-09 (Patrick): Accept
+              edits**, today's behaviour, until the reader opts in.
            3. **Budgets**: attempts per cell, steps per request, wall clock,
               tokens (like the researcher's `BUDGETS`), and what Nova says
               when one runs out. **Settled 2026-12-09 (Patrick): a budget
@@ -2003,7 +2005,7 @@ than deleted so the plan doesn't get re-proposed.
               catching `%pip`, `!`, `subprocess`, sockets or writes is a
               static check of the code, a heuristic. **Settled 2026-12-09
               (Patrick): hold Run with limits until Docker.** Stage 5 ships
-              *Ask before running* and *Autonomous* only, Autonomous with a
+              *Accept edits* and *Autonomous* only, Autonomous with a
               plain warning that it runs model-written code with the reader's
               permissions. *Run with limits*, and with it decision 1's (b)
               review shape, arrives with stage 7's sandbox, where the limits
@@ -2043,11 +2045,13 @@ than deleted so the plan doesn't get re-proposed.
            `write_cell` / `insert_cell` change the open notebook as Nova
            goes (on its Undo), shown as "✎ Edited cell 3 · updated" chips
            with no code in the chat, and Nova runs what it wrote.
-         - **Next, in order** (Patrick, 2026-12-09: the switch first, since
-           the flag was what he couldn't find): (3) the **mode
-           switch and budget control** in Nova's panel, with their help text,
-           replacing the flag and the fixed 10 runs / 120 s per cell;
-           (2) **runs that outlive the view** (the pinned card spinner
+         - ✓ **(3) The mode switch and budgets shipped in v9.42.0**
+           (Patrick took it before (2), since the flag was what he couldn't
+           find): ▷ in Nova's bar or Shift+Tab, Accept edits (renamed from
+           Ask before running) or Autonomous, with cell runs / tries per
+           cell / minutes per answer and a header pill. No Settings ›
+           Skylab default: the switch remembers.
+         - **Next, in order:** (2) **runs that outlive the view** (the pinned card spinner
            above, and a run that survives leaving Skylab); (4) the
            Keep all / Revert all review at the end of an Autonomous answer.
            Also: a run's chip finds its cell by number, so cells added above
@@ -2058,7 +2062,10 @@ than deleted so the plan doesn't get re-proposed.
       7. **Local Docker**: a Jupyter image with the workspace folder mounted.
          Since stage 5 it has a second purpose: **the real sandbox for
          Nova's Autonomous mode**, where model-written code can't touch the
-         reader's machine beyond the mounted folder.
+         reader's machine beyond the mounted folder. **When it lands, remove
+         the warning in Nova's run mode switch** ("Nova's code runs on this
+         computer with your permissions…", `skylab/RunModePicker`; Patrick,
+         2026-12-09), or say there what the sandbox does and doesn't reach.
       8. **The reader's own AWS**, which **starts with a research ticket**:
          ECS Fargate vs EC2 (Fargate has no GPUs), signing in via the reader's
          AWS SSO profile and never storing keys, a tunnel such as SSM rather

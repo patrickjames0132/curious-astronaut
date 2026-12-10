@@ -326,14 +326,16 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         lent["kernel"], lent["notebook"] = context.skylab_kernel(view)
         if lent["kernel"] is not None:
             lent["notebook_path"] = str(view.get("file", ""))
+            lent["run_budget"] = context.skylab_budget(view)
         # Whether Nova may run cells, and what the editor sent: the first
         # browser test of stage 5 couldn't tell from the log which it was.
         log.info(
-            "skylab ask: run_mode=%s kernel_sent=%s may_run=%s cells=%d",
+            "skylab ask: run_mode=%s kernel_sent=%s may_run=%s cells=%d budget=%s",
             view.get("run_mode"),
             bool(view.get("kernel")),
             lent["kernel"] is not None,
             len(lent["notebook"]),
+            lent.get("run_budget"),
         )
     elif kind == "reader":
         highlight, images = context.highlight_context(view.get("paper"), provider, view.get("places"))

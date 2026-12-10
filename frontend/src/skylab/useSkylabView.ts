@@ -18,13 +18,7 @@
  */
 
 import { createElement, useMemo } from 'react'
-import {
-  streamAskSkylab,
-  type CellEditEvent,
-  type CellRunEvent,
-  type Provider,
-  type SkylabRunMode,
-} from '../api'
+import { streamAskSkylab, type CellEditEvent, type CellRunEvent, type Provider } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
@@ -34,6 +28,8 @@ import { propose } from './proposals'
 import { EarlierChats, PendingBar } from './NovaAsides'
 import { usePaperPlaces } from './openPaperRef'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
+import RunModePicker from './RunModePicker'
+import { runSettings, setRunSettings, useRunSettings } from './runSettings'
 
 /**
  * Ask Nova about the file on screen in Skylab, tagged with it and with the
@@ -54,6 +50,9 @@ export function askSkylab(request: AssistantQuestion) {
     // The cells Nova is running, by the number it ran them by: the id is
     // looked up once, at the start, so the run stays with its cell.
     const running = new Map<number, string>()
+    // A note has nothing to run, so it always asks.
+    const run = runSettings()
+    const autonomous = !!file.cells && run.mode === 'autonomous'
     await dispatch(
       streamAnswer(
         tag,
@@ -66,7 +65,8 @@ export function askSkylab(request: AssistantQuestion) {
               content: file.content(),
               focus: focus?.index,
               kernel: file.kernel?.() ?? undefined,
-              runMode: runMode(),
+              runMode: autonomous ? 'autonomous' : 'ask',
+              budget: autonomous ? run.budget : undefined,
             },
             {
               ...handlers,
@@ -81,21 +81,6 @@ export function askSkylab(request: AssistantQuestion) {
           : {},
       ),
     )
-  }
-}
-
-/**
- * The run mode (Skylab stage 5's spike, before its switch in Nova's panel
- * exists): `localStorage['skylab.runMode'] = 'autonomous'` lets Nova run
- * cells; anything else, or no storage, is `ask`, the default.
- *
- * @returns The mode.
- */
-function runMode(): SkylabRunMode {
-  try {
-    return localStorage.getItem('skylab.runMode') === 'autonomous' ? 'autonomous' : 'ask'
-  } catch {
-    return 'ask'
   }
 }
 
@@ -203,10 +188,13 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
   // The places its answers name ("Section 4.2") link into the paper's
   // Reader while the file sits in a paper's folder.
   const openPlace = usePaperPlaces(file?.path ?? null)
+  const { mode } = useRunSettings()
   return useMemo<AssistantView | null>(() => {
     if (!open) return null
     const tag = file ? skylabTag(file.path) : { ...skylabTag(''), title: 'Skylab' }
     const notebook = !!file?.cells
+    // A note has nothing to run: the mode is a notebook's alone.
+    const autonomous = notebook && mode === 'autonomous'
     return {
       tool: 'skylab',
       tag,
@@ -217,23 +205,39 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
       notice: file ? createElement(EarlierChats, { path: file.path, name: tag.title }) : undefined,
       openPlace: openPlace ?? undefined,
       footer: file ? createElement(PendingBar, { path: file.path }) : undefined,
+      barControl: notebook ? (popover) => createElement(RunModePicker, popover) : undefined,
+      onShiftTab: notebook
+        ? () => setRunSettings({ mode: autonomous ? 'ask' : 'autonomous' })
+        : undefined,
       copy: {
-        hint:
-          'Ask Nova about this ' +
-          (notebook ? 'notebook' : 'note') +
-          ': why a cell fails, how a step of the paper becomes code, what an output means. ' +
-          'Its changes wait in the ' +
-          (notebook ? 'notebook' : 'note') +
-          ', in red and green, until you accept or reject them, there or under its answer; ' +
-          'nothing runs until you run it.',
+        hint: autonomous
+          ? 'Ask Nova about this notebook, or to build a step of the paper: it edits the ' +
+            'notebook and runs the cells itself, fixing what fails, and each change shows ' +
+            'as a step of its answer. Undo takes an edit back. Shift+Tab switches back to Accept ' +
+            'edits; ▷ in the bar also sets how much one answer may run.'
+          : 'Ask Nova about this ' +
+            (notebook ? 'notebook' : 'note') +
+            ': why a cell fails, how a step of the paper becomes code, what an output means. ' +
+            'Its changes wait in the ' +
+            (notebook ? 'notebook' : 'note') +
+            ', in red and green, until you accept or reject them, there or under its answer; ' +
+            'nothing runs until you run it' +
+            (notebook ? ' (Shift+Tab, or ▷ in the bar, lets Nova run cells itself).' : '.'),
         context: file
-          ? `Asking about ${tag.title}${notebook ? ', from the cell you’re in' : ''}`
+          ? `Asking about ${tag.title}` +
+            (notebook
+              ? `, from the cell you’re in · ${autonomous ? 'Autonomous' : 'Accept edits'} (⇧Tab)`
+              : '')
           : 'Open a note or notebook to ask Nova about it',
         tip:
           'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
-          'it’s in. On an error, Fix with Nova asks why the cell failed. Its changes are ' +
-          'proposals: Accept or Reject each in the file or under the answer, and Undo one ' +
-          'accepted. A section, equation or figure of the paper it names is a link into the ' +
+          'it’s in. On an error, Fix with Nova asks why the cell failed. ' +
+          (autonomous
+            ? 'In Autonomous it edits and runs the notebook itself, within the budget set ' +
+              'under ▷; Undo takes an edit back. '
+            : 'Its changes are proposals: Accept or Reject each in the file or under the ' +
+              'answer, and Undo one accepted. ') +
+          'A section, equation or figure of the paper it names is a link into the ' +
           'paper’s Reader. It talks in the chat you were last in (switch it under the title).',
         placeholder: file
           ? `Ask Nova about ${tag.title}…`
@@ -241,5 +245,5 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
         className: 'skylab-assistant',
       },
     }
-  }, [file, open, provider, openPlace])
+  }, [file, open, provider, openPlace, mode])
 }

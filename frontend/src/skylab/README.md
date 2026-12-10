@@ -250,11 +250,24 @@ How it fits together:
 ## Nova runs cells (v9.36.0, stage 5's spike)
 
 With the run mode `autonomous`, Nova runs the notebook's cells in its own
-kernel and reads what they print (`researcher/running.py`). Until stage 5's
-mode switch exists in Nova's panel, the mode is a flag in the browser:
-`localStorage['skylab.runMode'] = 'autonomous'` (`useSkylabView`'s
-`runMode`); anything else is `ask`, today's behaviour, and the server is
-never sent leave to run.
+kernel and reads what they print (`researcher/running.py`). In **Accept
+edits** (`ask` on the wire, the default) it proposes and the reader runs,
+and the server is never sent leave to run.
+
+- **The switch** (v9.42.0, `RunModePicker`): ▷ in Nova's bar while a
+  notebook is open (the view's `barControl`), or **Shift+Tab** in the
+  question box (`onShiftTab`, as in Claude Code). Autonomous shows the
+  budget (cell runs, tries per cell, minutes; each field keeps a typed
+  draft, digits only, 1 to its cap) and a plain warning that Nova's code
+  runs with the reader's permissions: **remove it when stage 7's Docker
+  sandbox lands** (Patrick). The line over the bar names the mode, and the
+  notebook's header wears a pill: grey "Nova: Accept edits", amber "Nova:
+  Autonomous". The mode was called *Ask before running* until Patrick
+  renamed it to match the pill.
+- **Where it lives:** `runSettings` keeps mode and budget in this browser
+  (`localStorage['skylab.run']`), and `askSkylab` sends them; a note always
+  asks. The spike's flag (`skylab.runMode`) is read once as the starting
+  mode, then dropped.
 
 - **The editor lends its kernel** through `onScreen` (`SkylabFile.kernel`),
   and `askSkylab` sends it with the mode.
@@ -278,9 +291,8 @@ never sent leave to run.
   arrive in order, so Nova's numbering and the notebook's agree unless the
   reader adds or deletes cells meanwhile; an edit for a file no longer on
   screen is dropped. The chip: "✎ Edited cell 3 of dqn.ipynb · updated".
-- **Nova's hint** ("nothing runs until you run it") stays true: the default
-  is `ask`, and the switch that changes it, with its help text, is still
-  stage 5's to build.
+- **Nova's hint and ⓘ tip follow the mode**, as does the Skylab tour's Nova
+  step, which names Shift+Tab and ▷.
 
 ## Rare cases worth remembering (v9.21.0)
 

@@ -104,7 +104,10 @@ reads and which tools it gets.
   and each kept a column. Now `Teacher` is the panel for all of them, and a
   view's hook gives it an `AssistantView`: a `copy` (title, hint, notes line,
   tip, placeholder, class), an `available` flag, an `ask` thunk and, for
-  the Reader, its `passages`. `Teacher` sends through the view's `ask` when
+  the Reader, its `passages`. Since v9.42.0 a view can also put a control of
+  its own in the bar (`barControl`, after Model and 📚, sharing their
+  one-open-popover slot) and take Shift+Tab in the question box
+  (`onShiftTab`): Skylab's run mode switch, both. `Teacher` sends through the view's `ask` when
   there is one, else through `useConversation` as it always has, so the
   Citation Graph's routing, scope and lectures are untouched. The engine
   takes a `prepare(thread)` that returns the view's stream call, or null

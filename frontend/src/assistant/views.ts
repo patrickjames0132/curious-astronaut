@@ -78,6 +78,13 @@ export interface AssistantView {
   notice?: ReactNode
   /** Under the chat's last message (Skylab: Accept all / Reject all). */
   footer?: ReactNode
+  /** A control of the view's own in the bar, after the model and 📚
+   *  pickers (Skylab: the run mode switch, stage 5). The bar arbitrates its
+   *  popover with theirs, so only one is open at a time. */
+  barControl?: (popover: { open: boolean; onOpenChange: (open: boolean) => void }) => ReactNode
+  /** Shift+Tab in the question box (Skylab: switch the run mode, as Claude
+   *  Code's Shift+Tab does). Without it the key moves focus as usual. */
+  onShiftTab?: () => void
   /** Opens the view's paper at a place its answers name ("Section 4.2"),
    *  making those places links (Skylab, beside a paper's file, v9.21.0). */
   openPlace?: (target: string, link?: { href: string; paper: string }) => void

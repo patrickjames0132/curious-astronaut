@@ -56,10 +56,40 @@ class NotebookCell:
     Attributes:
         kind: ``code`` or ``markdown``.
         source: Its text.
+        runs: How many times Nova has run it this answer, against the
+            budget's attempts per cell; a rewrite (``running.write_cell``)
+            keeps the count.
     """
 
     kind: Literal["code", "markdown"]
     source: str
+    runs: int = 0
+
+
+@dataclass(frozen=True)
+class RunBudget:
+    """How much running one Autonomous answer may do (Skylab stage 5).
+
+    The reader sets it per request in Nova's panel, beside the run mode
+    (``assistant/context.skylab_budget`` reads it, clamped to
+    ``RUN_BUDGET_BOUNDS``); these are its defaults.
+
+    Attributes:
+        runs: Cell runs in the whole answer.
+        attempts: Runs of any one cell: how often Nova may retry a cell
+            that fails before it stops and says what's wrong.
+        minutes: Wall clock for the answer, from when it starts: past it,
+            a running cell is interrupted and nothing more runs or changes.
+    """
+
+    runs: int = 20
+    attempts: int = 3
+    minutes: int = 10
+
+
+#: Each budget's least and most, so a hand-made request can't ask for an
+#: answer that runs for a day.
+RUN_BUDGET_BOUNDS: dict[str, tuple[int, int]] = {"runs": (1, 100), "attempts": (1, 10), "minutes": (1, 60)}
 
 
 @dataclass
@@ -156,6 +186,12 @@ class ResearcherDeps:
     cell_edits_left: int = 0
     #: How many more cells Nova may run this answer.
     cell_runs_left: int = 0
+    #: The reader's budget for this answer's running (attempts per cell and
+    #: its wall clock are read from it; runs and edits count down above).
+    run_budget: RunBudget = field(default_factory=RunBudget)
+    #: When the answer's running must end (``time.monotonic``), from
+    #: ``run_budget.minutes``; 0 when Nova may not run.
+    run_deadline: float = 0.0
     #: Whether the look-before-you-answer guard demands the library and the
     #: web (``main._unconsulted``). Not in Skylab, where the notebook and its
     #: paper are the sources and searching is the exception: demanded there,

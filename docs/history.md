@@ -4631,6 +4631,29 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5, step 3: the run mode switch and budgets**
+      *(v9.42.0; Patrick, 2026-12-09)* — taken before step 2 because the
+      browser flag was what Patrick couldn't find.
+      - **The switch:** ▷ in Nova's bar beside Model and 📚 while a notebook
+        is open, or **Shift+Tab** in the question box (Patrick's idea, as in
+        Claude Code). Two modes: **Accept edits** (the default; called *Ask
+        before running* until Patrick renamed it) and **Autonomous**. The
+        line over the bar names the mode; the notebook's header wears a pill,
+        grey "Nova: Accept edits" or amber "Nova: Autonomous" (Patrick: a
+        pill for both, the quiet one not alarming).
+      - **The budget, per request** (Autonomous only): cell runs (20), tries
+        per cell (3) and minutes per answer (10). When one runs out Nova
+        stops and says which, what it last saw and what it would try next.
+        The minutes replace the spike's 120 s per cell; edits scale with the
+        runs. The fields kept snapping back to their first digit while
+        typed (bound to the clamped value); they now keep a draft, take
+        digits only (no 0, no minus) and keep their steppers.
+      - **A warning** in Autonomous that Nova's code runs with the reader's
+        permissions; the OnePager's stage 7 says to remove it when the
+        Docker sandbox lands (Patrick).
+      - Kept in this browser; no Settings › Skylab default, since the
+        switch remembers. The spike's flag is read once and dropped.
+
 - [x] **Skylab stage 5, step 1: Nova edits the notebook as it goes**
       *(v9.38.0; Patrick, 2026-12-09)* — in the Autonomous run mode, Nova
       changes the notebook itself instead of proposing fenced blocks. Asked

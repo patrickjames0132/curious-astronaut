@@ -17,6 +17,7 @@ import { tagKey } from '../../src/assistant/TagFilter'
 import { applyNovaEdit, askSkylab } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
 import { clearProposals, pendingIn, reject } from '../../src/skylab/proposals'
+import { reloadRunSettingsForTest, setRunSettings } from '../../src/skylab/runSettings'
 import { fakeCells, fakeNote } from './notebook/fakeCells'
 
 let hide: () => void = () => {}
@@ -25,6 +26,8 @@ afterEach(() => {
   hide()
   clearProposals()
   vi.restoreAllMocks()
+  localStorage.clear()
+  reloadRunSettingsForTest()
 })
 
 it('sends the file as it stands, with the cell in focus, tagged with both', async () => {
@@ -176,4 +179,26 @@ it('makes an Autonomous edit in the notebook at once, in order, by number', () =
   // Another notebook's edit isn't made in this one.
   applyNovaEdit('RL/other.ipynb', { operation: 'write', cell: 1, cell_type: 'code', source: 'x' })
   expect(fake.sources()[0]).toBe('a = 1')
+})
+
+it('sends the kernel’s leave and the budget only for a notebook in Autonomous', async () => {
+  const stream = vi.spyOn(api, 'streamAskSkylab').mockResolvedValue()
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const fake = fakeCells('a = 1')
+  hide = showFile({ path: 'n.ipynb', content: () => '', cells: fake.cells, kernel: () => 'k1' })
+  await store.dispatch(askSkylab({ threadId: '', question: 'run it', provider: 's2' }))
+  expect(stream.mock.calls[0][0]).toMatchObject({ runMode: 'ask', budget: undefined })
+  setRunSettings({ mode: 'autonomous', budget: { runs: 7 } })
+  await store.dispatch(askSkylab({ threadId: '', question: 'run it', provider: 's2' }))
+  expect(stream.mock.calls[1][0]).toMatchObject({
+    runMode: 'autonomous',
+    kernel: 'k1',
+    budget: { runs: 7, attempts: 3, minutes: 10 },
+  })
+  // A note has nothing to run, so it asks whatever the mode.
+  hide()
+  const { note } = fakeNote('# SAC')
+  hide = showFile({ path: 'sac.md', content: note.text, note })
+  await store.dispatch(askSkylab({ threadId: '', question: 'why?', provider: 's2' }))
+  expect(stream.mock.calls[2][0]).toMatchObject({ runMode: 'ask', budget: undefined })
 })

@@ -5,6 +5,8 @@ Nova running a notebook's cells (Skylab stage 5's spike): ``run_cell`` is
 offered only beside a kernel, its output streams out **while the cell is
 still running** (``drive``'s heartbeat), the model reads it back trimmed,
 and a bad cell number, a Markdown cell or a spent budget come back as text.
+The reader's budget (v9.42.0) bounds the answer's runs, each cell's
+attempts and its minutes, and its end tells Nova to stop and say which.
 One test runs a real ipykernel, as the kernel pool's own tests do.
 
 Authors:
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -22,7 +25,7 @@ import pytest
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import researcher
 from curious_astronaut.agents.orchestrators.researcher import running
-from curious_astronaut.agents.orchestrators.researcher.tools import NotebookCell
+from curious_astronaut.agents.orchestrators.researcher.tools import NotebookCell, RunBudget
 from curious_astronaut.services.skylab import kernels
 
 from .test_main import final, scripted
@@ -159,22 +162,28 @@ def test_a_plot_is_named_not_sent():
 
 
 @pytest.mark.parametrize(
-    ("cell", "runs_left", "expected"),
+    ("cell", "runs_left", "already_ran", "seconds_left", "expected"),
     [
-        (9, 10, "There is no cell 9"),
-        (2, 10, "Cell 2 is a Markdown cell"),
-        (1, 0, "No cell runs left"),
+        (9, 10, 0, 60, "There is no cell 9"),
+        (2, 10, 0, 60, "Cell 2 is a Markdown cell"),
+        (1, 0, 0, 60, "The answer's budget of 5 cell runs is spent. Stop now"),
+        (1, 10, 2, 60, "Cell 1 has had its 2 tries this answer, the limit for one cell. Stop now"),
+        (1, 10, 0, -1, "The answer's 7 minutes of running are up. Stop now"),
     ],
 )
-def test_what_cannot_run_comes_back_as_text(cell, runs_left, expected):
+def test_what_cannot_run_comes_back_as_text(cell, runs_left, already_ran, seconds_left, expected):
+    cells = notebook()
+    cells[cell - 1 if cell <= len(cells) else 0].runs = already_ran
     deps = researcher.tools.ResearcherDeps(
         nodes=[],
         known_ids=set(),
         scope=None,
         has_sources=False,
         kernel="k1",
-        notebook=notebook(),
+        notebook=cells,
         cell_runs_left=runs_left,
+        run_budget=RunBudget(runs=5, attempts=2, minutes=7),
+        run_deadline=time.monotonic() + seconds_left,
     )
 
     class Context:
@@ -280,6 +289,7 @@ def test_an_insert_moves_the_later_cells_down(monkeypatch):
         ("write", {"cell": 9, "source": "x"}, 30, "There is no cell 9"),
         ("insert", {"after": 9, "source": "x"}, 30, "There is no cell 9 to add after"),
         ("write", {"cell": 1, "source": "x"}, 0, "No cell edits left"),
+        ("insert", {"after": 1, "source": "x"}, None, "The answer's 10 minutes of running are up"),
     ],
 )
 def test_what_cannot_be_edited_comes_back_as_text(tool, args, edits_left, expected):
@@ -290,7 +300,9 @@ def test_what_cannot_be_edited_comes_back_as_text(tool, args, edits_left, expect
         has_sources=False,
         kernel="k1",
         notebook=notebook(),
-        cell_edits_left=edits_left,
+        cell_edits_left=30 if edits_left is None else edits_left,
+        # None: edits to spare, but no time.
+        run_deadline=time.monotonic() + (-1 if edits_left is None else 60),
     )
 
     class Context:
@@ -302,3 +314,54 @@ def test_what_cannot_be_edited_comes_back_as_text(tool, args, edits_left, expect
     assert function(context, **args).startswith(expected)  # type: ignore[arg-type]
     assert deps.drain() == []
     assert [cell.source for cell in deps.notebook] == [source for _kind, source in NOTEBOOK_CELLS]
+
+
+def test_a_rewrite_keeps_the_cells_attempts(monkeypatch):
+    pool = FakePool([{"type": "done"}])
+    monkeypatch.setattr(running.kernels, "pool", pool)
+    seen: dict = {}
+    model = scripted(
+        [("run_cell", ['{"cell": 3}'])],
+        [("write_cell", ['{"cell": 3, "source": "1 / 1"}'])],
+        [("run_cell", ['{"cell": 3}'])],
+        [("write_cell", ['{"cell": 3, "source": "1 / 2"}'])],
+        # A third try at cell 3, over the budget's two.
+        [("run_cell", ['{"cell": 3}'])],
+        [final("Cell 3 still fails.", [], kind="conversational")],
+        seen=seen,
+    )
+    with researcher.agent.override(model=model):
+        list(
+            ask(
+                model,
+                monkeypatch,
+                kernel="k1",
+                notebook=notebook(),
+                run_budget=RunBudget(runs=10, attempts=2, minutes=5),
+            )
+        )
+    assert pool.sent == ["1 / 0", "1 / 1"]
+    returns = [part for part in seen["turns"][5][-1].parts if part.part_kind == "tool-return"]
+    assert returns[0].content.startswith("Cell 3 has had its 2 tries this answer")
+
+
+def test_the_readers_budget_reaches_the_tools(monkeypatch):
+    pool = FakePool([{"type": "done"}])
+    monkeypatch.setattr(running.kernels, "pool", pool)
+    seen: dict = {}
+    model = scripted(
+        [("run_cell", ['{"cell": 1}'])],
+        [("run_cell", ['{"cell": 3}'])],
+        [final("One run was all I had.", [], kind="conversational")],
+        seen=seen,
+    )
+    with researcher.agent.override(model=model):
+        list(ask(model, monkeypatch, kernel="k1", notebook=notebook(), run_budget=RunBudget(runs=1)))
+    assert pool.sent == [NOTEBOOK_CELLS[0][1]]
+    returns = [part for part in seen["turns"][2][-1].parts if part.part_kind == "tool-return"]
+    assert returns[0].content.startswith("The answer's budget of 1 cell run is spent")
+
+
+def test_a_bigger_run_budget_allows_more_edits():
+    assert running.edits_for(RunBudget(runs=40)) == 120
+    assert running.edits_for(RunBudget(runs=5)) == running.CELL_EDITS
