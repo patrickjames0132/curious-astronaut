@@ -4502,6 +4502,33 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5's spike: Nova runs a notebook's cells**
+      *(v9.36.0; Patrick, 2026-12-07 to 2026-12-09)* — the first build step
+      of stage 5 ("Nova implements a paper: Nova runs what it writes"), after
+      its four decisions were settled with Patrick (recorded in the
+      OnePager's stage 5 entry: the run mode picks the review shape; Ask
+      before running is the default; budgets are a control per request; Run
+      with limits waits for stage 7's Docker sandbox).
+      - **`run_cell`** (`researcher/running.py`) runs a code cell in the
+        kernel the notebook's editor started, so it sees the reader's
+        variables, and Nova reads back the output trimmed as the prompt trims
+        a notebook. Offered only in the `autonomous` run mode with a kernel
+        still running; until the mode switch exists, the mode is a browser
+        flag (`localStorage['skylab.runMode'] = 'autonomous'`).
+      - **Live output.** The model's stream is silent while a tool runs, so
+        events a tool queued used to wait for it to finish. `streams.drive`
+        gained a heartbeat (`TICK`), and the researcher drains on it; a test
+        fails if the heartbeat goes. The notebook shows Nova's run as it shows
+        the reader's own (`showRun`, shared): the `[*]`, outputs streaming in.
+      - **A "▶ Ran cell 7 of dqn.ipynb" chip** in the answer's steps, running
+        then ran or raised; its blue outcome opens the notebook scrolled to
+        that cell, lit a moment (Patrick: only the blue text, as on the other
+        chips).
+      - **Two bugs the browser test found, both older than the spike** (see
+        `docs/bugs.md`): a notebook with a big saved output read as empty to
+        Nova (since v9.21.0), and the general chat's look-before-you-answer
+        guard forced library and web searches on every Skylab answer.
+
 - [x] **Skylab: Undo and Redo, the whole notebook's** *(v9.25.0; Patrick,
       2026-12-04)* — Patrick asked for Undo/Redo buttons and shortcuts in
       Skylab's editor. Each cell had CodeMirror's own Cmd-Z, but only for its

@@ -18,7 +18,7 @@
  */
 
 import { createElement, useMemo } from 'react'
-import { streamAskSkylab, type Provider } from '../api'
+import { streamAskSkylab, type CellRunEvent, type Provider, type SkylabRunMode } from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
@@ -45,14 +45,24 @@ export function askSkylab(request: AssistantQuestion) {
     // The blocks this answer has proposed, so one rejected mid-answer isn't
     // proposed again by the next token.
     const proposed = new Set<string>()
+    // The cells Nova is running, by the number it ran them by: the id is
+    // looked up once, at the start, so the run stays with its cell.
+    const running = new Map<number, string>()
     await dispatch(
       streamAnswer(
         tag,
         request,
         (body, handlers) =>
           streamAskSkylab(
-            { ...body, file: file.path, content: file.content(), focus: focus?.index },
-            handlers,
+            {
+              ...body,
+              file: file.path,
+              content: file.content(),
+              focus: focus?.index,
+              kernel: file.kernel?.() ?? undefined,
+              runMode: runMode(),
+            },
+            { ...handlers, onCellRun: (run) => showNovaRun(file.path, run, running) },
           ),
         // Each block is proposed the moment its fence closes, while Nova is
         // still writing (Patrick: not only once the answer ends).
@@ -62,6 +72,41 @@ export function askSkylab(request: AssistantQuestion) {
       ),
     )
   }
+}
+
+/**
+ * The run mode (Skylab stage 5's spike, before its switch in Nova's panel
+ * exists): `localStorage['skylab.runMode'] = 'autonomous'` lets Nova run
+ * cells; anything else, or no storage, is `ask`, the default.
+ *
+ * @returns The mode.
+ */
+function runMode(): SkylabRunMode {
+  try {
+    return localStorage.getItem('skylab.runMode') === 'autonomous' ? 'autonomous' : 'ask'
+  } catch {
+    return 'ask'
+  }
+}
+
+/**
+ * Show one step of a cell Nova runs in the notebook it ran in, if that's
+ * still the one on screen.
+ *
+ * @param path The notebook the answer was asked about.
+ * @param run The step: the cell, by the number Nova ran it by, and the event.
+ * @param running The answer's runs so far: number to cell id.
+ */
+export function showNovaRun(path: string, run: CellRunEvent, running: Map<number, string>): void {
+  const file = fileOnScreen()
+  if (file?.path !== path || !file.cells) return
+  if (run.event.type === 'start') {
+    const cellId = file.cells.idAt(run.cell)
+    if (!cellId) return
+    running.set(run.cell, cellId)
+  }
+  const cellId = running.get(run.cell)
+  if (cellId) file.cells.novaRun(cellId, run.event)
 }
 
 /**

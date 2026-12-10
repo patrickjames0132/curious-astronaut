@@ -112,6 +112,13 @@
     border-color var(--motion-pop, 0.15s) ease,
     box-shadow var(--motion-pop, 0.15s) ease;
 }
+/* A cell opened from the chat (a "Ran cell 7" step in Nova's answer):
+   lit a moment so the eye lands on it, as a shown proposal is. */
+.nb-cell.nb-cell-shown {
+  box-shadow:
+    0 0 0 2px var(--skylab-ink),
+    0 0 18px color-mix(in srgb, var(--skylab-ink) 55%, transparent);
+}
 .nb-cell.selected {
   border-color: color-mix(in srgb, var(--skylab-ink) 60%, var(--border));
   box-shadow:

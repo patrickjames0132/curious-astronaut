@@ -80,6 +80,10 @@ can still be written and saved.
   is the app's line trash can (`ui/ClearGlyph`). The type picker fits the
   option it shows (CSS `field-sizing`, with a width worked out from the label
   where a browser lacks it), not its longest.
+- **Nova's runs show the same way** (v9.36.0): `showRun` is the one place a
+  run's events land in a cell, shared by `runOne` and `novaRun`, which
+  `onScreen` lends Nova's answer (see `../README.md`, "Nova runs cells").
+  Cells carry `data-cell-id`, for a chip in the chat to scroll to.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
 

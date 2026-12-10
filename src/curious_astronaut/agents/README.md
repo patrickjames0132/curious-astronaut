@@ -213,6 +213,15 @@ lectures) each ran on their own loop over the one httpx pool, and the first
 loop to close surfaced `Event loop is closed` in the others. One persistent
 loop fixes it: httpx multiplexes concurrent requests on a single loop safely.
 
+**The heartbeat (v9.36.0).** The model's stream says nothing while a tool
+runs, so whatever a tool queues for the reader waited for the tool to
+finish: fine for a search, wrong for a notebook cell whose output should
+fill in as it prints. `drive(..., heartbeat=seconds)` waits on each event
+with a timeout and yields `streams.TICK` whenever that long passes quietly;
+the caller drains its queue on it. Without a heartbeat (the default) it
+behaves as before. An abandoned generator cancels the read still in flight
+before closing the stream.
+
 **Every agent call goes through that loop, streamed or not.** A one-shot
 result uses `streams.run(agent.run(...))`, never `agent.run_sync(...)`.
 `run_sync` spins up its own loop, and since the anthropic 1.x upgrade

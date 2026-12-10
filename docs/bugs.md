@@ -22,6 +22,40 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### A notebook with a saved animation read as empty to Nova (v9.36.0)
+
+- **Symptom.** Asked to run cell 2 of a 22-cell DQN notebook, Nova answered
+  that `dqn.ipynb` was empty and suggested adding an imports cell.
+- **Root cause.** `assistant/context.skylab_context` cut the request's
+  `content`, the notebook's raw `.ipynb` JSON, to 160,000 characters
+  (`SKYLAB_LIMIT * 4`) **before** parsing it. The notebook was 555 KB, almost
+  all of it the trained lander's animation saved as a base64 GIF, so the cut
+  left invalid JSON, `_notebook_lines` returned nothing, and the prompt said
+  "(it is empty)". True of every Nova question on such a notebook since
+  stage 4 (v9.21.0).
+- **Fix.** Parse whole, trim after: a notebook's raw text is bounded only by
+  `NOTEBOOK_RAW_LIMIT` (50 MB), and the laid-out text by `SKYLAB_LIMIT` as
+  before; pictures were already dropped in the laying out.
+- **Lesson / guard.** Never truncate structured text before parsing it.
+  `test_skylab_reads_a_notebook_whose_saved_picture_is_bigger_than_the_limit`
+  holds a 300,000-character image.
+
+### Every Skylab answer searched the library and the web (v9.36.0)
+
+- **Symptom.** Nova ran a cell, which failed on a missing Box2D, and then
+  searched the reader's library for "Gymnasium LunarLander Box2D" and the web
+  too, for a question that only asked to rerun a cell.
+- **Root cause.** The researcher's look-before-you-answer guard
+  (`main._unconsulted`) rejects a substantive answer that didn't search every
+  available source, and retries it. It was built for the general chat, but
+  ran in Skylab too, against the Skylab prompt's own "don't search the web or
+  the library". So since v9.21.0 every answered Skylab turn searched both just
+  to be accepted.
+- **Fix.** `ResearcherDeps.demand_sources`, off when the question comes with a
+  Skylab `workspace`: the notebook and its paper are the sources there.
+- **Lesson / guard.** A guard written for one view needs checking against
+  every view that reuses the agent. `test_skylab_answers_are_not_sent_back_to_search`.
+
 ### A Skylab link did nothing after Back to Skylab (v9.23.0, before release)
 
 - **Symptom.** A section link in a notebook opened the paper's Reader; Back
