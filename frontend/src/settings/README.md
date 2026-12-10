@@ -126,6 +126,10 @@ overlays).
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*
   and *Retrieval* mirror the three typed sub-blocks of `config.sources`.
+  *Embedding* has no *Vector size* since v9.37.0: the size is read from the
+  model, and a changed model is the Library's to handle (a re-embed notice),
+  which the *Model* hint says; the settings GET drops an old file's
+  `embedding.dim` from the draft, so the next save leaves it out.
   *Chunking* (v9.34.0) sets the library's **default** — strategy, unit,
   size, overlap — for new uploads; its strategy and unit names come from
   `library/chunking.ts`, shared with the Library's per-source re-chunk form,

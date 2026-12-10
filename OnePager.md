@@ -1518,19 +1518,16 @@ than deleted so the plan doesn't get re-proposed.
       the output may be guidance in the UI as much as one default. A research
       problem (`research` branch). *(Split from the 2026-11-29 ticket at
       v9.34.0.)*
-- [ ] **Read the vector size from the model, not a setting** —
-      `sources.embedding.dim` (Settings › Library › Embedding › Vector size)
-      exists only because `store.connect()` creates `chunks_vec` as
-      `float[dim]` before the model loads (lazily — it's the 1 GB torch
-      import), so the width has to come from config; the model's real
-      dimension is only compared at load, and a mismatch is just logged.
-      But the setting can't do its job: an existing table keeps its width
-      (`CREATE … IF NOT EXISTS`), and a new model makes every stored vector
-      meaningless anyway. Instead: take the dimension from the model, record
-      it (and the model id) with the library, and when the configured model no
-      longer matches, say the library needs re-embedding and offer to do it —
-      `rechunk_source` already re-embeds a source in place. Then drop the
-      setting. *(Patrick's question at v9.34.0's review, 2026-12-09.)*
+- [ ] **An embedding model per document?** — *a thought, not a plan
+      (Patrick, 2026-12-09).* Since v9.37.0 the library holds one model's
+      vectors and a model change means re-embedding it all. Per-document
+      models would keep a vector table per model, embed each query once per
+      model in use, search each table with its own query vector, and fuse the
+      lists by rank — which hybrid search's RRF already does, and must, since
+      scores from different models aren't comparable. The cost: every search
+      loads and runs every model in use (memory and latency), and each upload
+      asks which model. Worth it only for a genuinely mixed library where
+      different models suit different documents; measure before building.
 - [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
       so they embed to nothing and can't be retrieved or cited. OCR was
       **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation

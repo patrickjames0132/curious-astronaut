@@ -3539,6 +3539,40 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       continues as "Measure the chunking strategies against retrieval quality"
       in the OnePager.)*
 
+- [x] **Read the vector size from the model, not a setting** *(v9.37.0)* —
+      `sources.embedding.dim` (Settings › Library › Embedding › Vector size)
+      existed only because `store.connect()` made `chunks_vec` as `float[dim]`
+      before the model had loaded (lazily — it's the 1 GB torch import), so the
+      width had to come from config; the model's real size was compared at load
+      and a mismatch merely logged. The setting couldn't do its job: an existing
+      table kept its width (`CREATE … IF NOT EXISTS`), and a new model makes
+      every stored vector meaningless anyway. Patrick asked why it was needed at
+      v9.34.0's review; it wasn't.
+
+      **The library records its model.** The first ingest makes the vector table
+      from the vectors in hand, and `library_meta` records the model and size
+      that filled it (`store.prepare_vectors`). A library from before the record
+      is adopted as the configured model's, at its table's width — Patrick's
+      4,695 passages read back as MiniLM, 384, unchanged.
+
+      **A changed model makes the library stale** (`store.is_stale`): passages
+      there, and the configured model (or the loaded model's vector size) isn't
+      the one that made them. Search then goes by keywords alone — rather than
+      matching noise, or failing on a width mismatch — and uploads, links and
+      re-chunks are refused (checked before any extraction or embedding), since
+      two models' vectors in one table make search meaningless. An emptied
+      library takes the new model on its next upload.
+
+      **Re-embed** (`ingest.reembed_library`, `POST /api/sources/reembed`): the
+      Library names both models and offers *Re-embed N passages*, with progress.
+      It re-embeds the **stored passages** rather than re-chunking each source —
+      every source qualifies, a PDF whose file was never kept included, and it
+      costs embedding alone — then remakes the table at the new width and fills
+      it in one transaction. An old config's `dim` is dropped on load and from
+      the settings draft, and Settings lost its Vector size row. *(From
+      Patrick's question at v9.34.0's review, 2026-12-09; shipped 2026-12-09,
+      browser-tested by Patrick.)*
+
 ### Citation graph — landmark/latest & mega-papers
 
 - [x] **Refresh the corpus incrementally instead of re-downloading it**

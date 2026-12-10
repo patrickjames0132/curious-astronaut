@@ -35,11 +35,14 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
     monkeypatch.setattr(sources_routes.sources_service, "available", lambda: True)
     monkeypatch.setattr(sources_routes.sources_service, "list_sources", lambda: [RECORD])
     monkeypatch.setattr(sources_routes.sources_service, "max_tokens", lambda: 254)
+    status = {"model": "m", "dim": 384, "current": "m", "stale": False, "passages": 3}
+    monkeypatch.setattr(sources_routes.sources_service, "embedding_status", lambda: status)
     assert client.get("/api/sources").json == {
         "available": True,
         "sources": [RECORD],
         "default_chunking": sources_routes.sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": 254,
+        "embedding": status,
     }
 
     def boom():
@@ -50,6 +53,7 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
     assert response.status_code == 200
     assert response.json["available"] is False  # degrade, don't error
     assert response.json["max_tokens"] is None  # no model, no token budget to report
+    assert response.json["embedding"] is None
 
 
 def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeypatch):
@@ -114,6 +118,28 @@ def test_rechunk_fills_the_spec_from_the_default_and_streams(client, monkeypatch
         "id": "src01",
         "spec": sources_routes.sources_service.ChunkSpec("section", "tokens", 200, default.overlap),
     }
+
+
+def test_reembed_streams_progress_then_the_new_status(client, monkeypatch):
+    status = {"model": "new", "dim": 8, "current": "new", "stale": False, "passages": 2}
+
+    def fake_reembed(on_progress=None):
+        on_progress(2, 2)
+        return status
+
+    monkeypatch.setattr(sources_routes.sources_service, "reembed_library", fake_reembed)
+    response = client.post("/api/sources/reembed")
+    assert frames(response) == [("progress", {"done": 2, "total": 2}), ("done", status)]
+
+
+def test_reembed_reports_a_source_error_verbatim(client, monkeypatch):
+    def failing(on_progress=None):
+        raise sources_routes.sources_service.SourceError("Embedding model unavailable.")
+
+    monkeypatch.setattr(sources_routes.sources_service, "reembed_library", failing)
+    assert frames(client.post("/api/sources/reembed")) == [
+        ("error", {"message": "Embedding model unavailable."})
+    ]
 
 
 def test_rechunk_rejects_a_bad_spec_and_an_unknown_source(client, monkeypatch):

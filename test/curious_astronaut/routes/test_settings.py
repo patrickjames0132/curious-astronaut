@@ -79,6 +79,18 @@ def test_an_old_chunking_block_is_shown_and_saved_in_its_new_shape(client, _conf
     assert config.sources.chunking.strategy == "section"
 
 
+def test_an_old_embedding_dim_is_dropped_from_the_draft(client, _config_file):
+    """The vector size comes from the model now: a file that still says
+    ``embedding.dim`` reaches the modal without it, so a save leaves it out."""
+    payload = json.loads(_config_file.read_text())
+    payload["sources"]["embedding"]["dim"] = 384
+    _config_file.write_text(json.dumps(payload))
+    draft = client.get("/api/settings").json["config"]
+    assert "dim" not in draft["sources"]["embedding"]
+    assert client.put("/api/settings", json={"config": draft}).status_code == 200
+    assert "dim" not in json.loads(_config_file.read_text())["sources"]["embedding"]
+
+
 def test_put_writes_the_file_and_applies_live(client, _config_file):
     payload = json.loads(_config_file.read_text())
     payload["graph"]["cache_ttl"] = 123
