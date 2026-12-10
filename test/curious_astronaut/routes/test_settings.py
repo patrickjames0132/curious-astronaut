@@ -489,3 +489,24 @@ def test_chat_models_drop_the_live_voice_line():
     assert settings_routes._chat_models("openai", ids) == ["gpt-6-astra", "gpt-5.5"]
     google = ["gemini-live-2.5-flash", "gemini-flash-latest"]
     assert settings_routes._chat_models("google", google) == ["gemini-flash-latest"]
+
+
+def test_embedding_models_offer_the_curated_list_and_a_search(client, monkeypatch, tmp_path):
+    from curious_astronaut.services.sources import catalog
+
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))  # nothing downloaded
+
+    searched = []
+    monkeypatch.setattr(
+        catalog, "search_hub", lambda query: searched.append(query) or [{"id": "a/b", "downloads": 1}]
+    )
+    body = client.get("/api/settings/embedding-models?q=bge").json
+    assert searched == ["bge"]
+    assert body["results"] == [{"id": "a/b", "downloads": 1}]
+    assert body["suggested"][0] == {
+        "id": "sentence-transformers/all-MiniLM-L6-v2",
+        "size_mb": 90,
+        "note": "Fast and small. The default.",
+        "query_prefix": "",
+        "downloaded": False,
+    }

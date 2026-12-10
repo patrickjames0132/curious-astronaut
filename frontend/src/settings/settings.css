@@ -905,3 +905,32 @@
 .open-with-restore:hover {
   text-decoration: underline;
 }
+
+/* The embedding model picker (EmbeddingModelPicker.tsx): the quick search's
+   panel and rows (mentions/mentions.css), dropped *below* the field rather
+   than above the composer, and laid over the rows beneath — they don't move
+   (Patrick, at review). The settings scroll isn't clipped, so a list running
+   past the bottom just makes the page scroll. */
+.model-picker {
+  position: relative;
+}
+.model-picker > input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.mention-panel.model-picker-panel {
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform-origin: top center;
+  max-height: 380px;
+  z-index: 30;
+}
+.model-picker-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The model in use, among the rows. */
+.model-picker-panel .mention-row.current .mention-title {
+  color: var(--accent);
+}

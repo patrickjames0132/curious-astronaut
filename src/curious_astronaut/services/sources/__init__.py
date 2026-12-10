@@ -28,6 +28,7 @@ Modules:
   change.
 * ``retrieval``  — the hybrid (semantic + lexical) search.
 * ``figures``    — the figure manifest mined from a stored PDF + its renders.
+* ``catalog``    — which embedding models Settings offers (curated + a hub search).
 * ``errors``     — ``SourceError``.
 
 The public API is re-exported here, so callers use ``sources.ingest_pdf(...)`` /
@@ -45,7 +46,9 @@ from .errors import SourceError
 from .figures import get_source_figures, render_source_figure
 from .ingest import (
     ProgressFn,
+    ReembedCancelled,
     add_source,
+    cancel_reembed,
     ingest_pdf,
     ingest_url,
     rechunk_source,
@@ -65,9 +68,11 @@ __all__ = [
     "Block",
     "ChunkSpec",
     "ProgressFn",
+    "ReembedCancelled",
     "SourceError",
     "add_source",
     "attached_source",
+    "cancel_reembed",
     "available",
     "delete_source",
     "embedding_status",

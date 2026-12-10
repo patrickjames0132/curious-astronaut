@@ -20,6 +20,7 @@ import json
 import logging
 import shutil
 import sqlite3
+import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
@@ -39,6 +40,25 @@ bar should measure."""
 # Chunks embedded per progress step. The encoder batches internally anyway;
 # this only sets how often the callback (and any progress UI) ticks.
 _EMBED_BATCH = 64
+
+# Set to stop a running re-embed (``cancel_reembed``); cleared as one starts.
+# One flag serves, since the Library runs one re-embed at a time.
+_reembed_cancelled = threading.Event()
+
+
+class ReembedCancelled(SourceError):
+    """A re-embed stopped by ``cancel_reembed`` — the library is as it was."""
+
+
+def cancel_reembed() -> None:
+    """Stop a running re-embed before its next batch.
+
+    Safe at any point before the final write: every vector is made before the
+    library is touched, so a stopped re-embed leaves it exactly as it was. A
+    cancel arriving during that last transaction is too late, and the re-embed
+    completes.
+    """
+    _reembed_cancelled.set()
 
 
 def add_source(
@@ -305,10 +325,12 @@ def reembed_library(on_progress: ProgressFn | None = None) -> dict:
         The library's embedding status (``store.embedding_status``).
 
     Raises:
+        ReembedCancelled: When ``cancel_reembed`` stopped it; nothing changed.
         SourceError: When the embedding model or sqlite-vec is unavailable, or
             embedding fails.
         sqlite3.Error: On database failures.
     """
+    _reembed_cancelled.clear()
     if not embeddings.available():
         raise SourceError("Embedding model unavailable — cannot re-embed the library.")
     dim = embeddings.dimension()
@@ -321,6 +343,9 @@ def reembed_library(on_progress: ProgressFn | None = None) -> dict:
         on_progress(0, total)
     vectors: dict[int, list[float]] = {}
     for start in range(0, total, _EMBED_BATCH):
+        if _reembed_cancelled.is_set():
+            log.info("Re-embed cancelled at %d of %d passages", len(vectors), total)
+            raise ReembedCancelled("Re-embedding cancelled — your library is as it was.")
         batch = chunks[start : start + _EMBED_BATCH]
         embedded = embeddings.embed_texts([row["text"] for row in batch])
         if embedded is None:
@@ -328,6 +353,8 @@ def reembed_library(on_progress: ProgressFn | None = None) -> dict:
         vectors.update(zip((row["id"] for row in batch), embedded, strict=True))
         if on_progress:
             on_progress(len(vectors), total)
+    if _reembed_cancelled.is_set():  # after the last batch, still before any write
+        raise ReembedCancelled("Re-embedding cancelled — your library is as it was.")
     with store.connect() as conn:
         if not store.HAS_VEC:
             raise SourceError("sqlite-vec unavailable — cannot store embeddings.")

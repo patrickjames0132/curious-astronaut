@@ -36,6 +36,10 @@ source of truth (hand-edits and modal edits are the same thing). Endpoints:
   ``KNOWN_MODELS`` for why neither is negotiable. Falls back to the curated
   names when a vendor can't be reached, which costs freshness and nothing
   else.
+* ``GET  /api/settings/embedding-models?q=`` — the embedding models the
+  Library's picker offers: a curated few, each with its size, a note and the
+  query prefix it wants (``services/sources/catalog.py``), and a search over
+  Hugging Face's sentence-transformers embedders (empty offline).
 * ``POST /api/settings/pick`` — open the **native** file chooser on the
   machine running the server and return the chosen path. Exists because a
   browser's own file picker never reveals an absolute path (sandboxing), and
@@ -68,6 +72,7 @@ from pydantic import ValidationError
 
 from .. import config as config_module
 from ..config import EXAMPLE_CONFIG_PATH, Chunking, Config
+from ..services.sources import catalog
 from ..storage import cache
 
 bp = Blueprint("settings", __name__)
@@ -523,6 +528,26 @@ def _tiers(vendor: str, ids: list[str]) -> dict[str, str] | None:
                 light = min(sized)[1]
     advanced = advanced or ids[0]
     return {"advanced": advanced, "light": light or advanced}
+
+
+@bp.get("/api/settings/embedding-models")
+def list_embedding_models() -> ResponseReturnValue:
+    """Embedding models to offer: the curated few, and a Hugging Face search.
+
+    Query:
+        ``q`` — text to search model ids for; empty lists the most downloaded.
+
+    Returns:
+        ``{"suggested": [{id, size_mb, note, query_prefix}], "results":
+        [{id, downloads}]}``. ``results`` is empty when Hugging Face can't be
+        reached — the picker still takes a typed model id, like the agents'
+        model fields when a vendor's listing fails.
+    """
+    query = request.args.get("q", "")
+    return {
+        "suggested": [model.to_dict() for model in catalog.SUGGESTED],
+        "results": catalog.search_hub(query),
+    }
 
 
 @bp.get("/api/settings/models")
