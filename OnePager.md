@@ -751,24 +751,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Explain · Simplify · Chat on Nova's own answers** — the highlight
-      pill (`selection/SelectionMenu`) works over a lesson and over the
-      Reader's page, but not over the chat. Highlight a passage in one of
-      Nova's answers to get the same three: Explain and Simplify ask about it
-      in the same chat, and Chat attaches it to the bar as a quote. **Answers
-      only** (Patrick, 2026-12-09): your own turns are what you wrote.
-      *(From the `todos.md` inbox, 2026-12-09.)*
-
-- [ ] **A figure in Nova's chat should lead to its source, as a lesson
-      image's does** — a lesson image's credit is a link (`AnswerFigure.link`,
-      v8.24.0: the paper's page, the web page, the book at the figure's page),
-      but Nova's figures (`show_figure`, `show_source_figure`) carry no link,
-      so "**Figure 1.1** · *Source*" under them goes nowhere. Give them one,
-      and have a **library** figure open the library's own viewer at its page
-      (as an `[S2, p.460]` citation does since v9.31.0), not the raw PDF in a
-      new tab. Lesson images whose link is a library PDF get the same.
-      *(From the `todos.md` inbox, 2026-12-09.)*
-
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →

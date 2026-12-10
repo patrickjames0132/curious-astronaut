@@ -52,6 +52,7 @@ import { openChat, openTag, selectScope } from '../store/workspace'
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AnimationEvent, CSSProperties, FormEvent, KeyboardEvent, PointerEvent } from 'react'
 import {
   DEFAULT_SEARCH_OPTIONS,
@@ -80,7 +81,10 @@ import {
   selectConversation,
   turnsDroppedFrom,
 } from '../store/transcript'
-import { quotedMessage, type PassageQuote } from '../assistant/askAssistant'
+import { passageMessage, quotedMessage, type PassageQuote } from '../assistant/askAssistant'
+import SelectionMenu from '../selection/SelectionMenu'
+import { selectionText } from '../selection/formulas'
+import { useTextSelection } from '../selection/useTextSelection'
 import DockChatPicker from '../assistant/DockChatPicker'
 import type { DockExplorations } from '../assistant/DockExplorationPicker'
 import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTags'
@@ -151,6 +155,50 @@ function prefersStill(): boolean {
 const lectureFolds = new Map<string, Record<number, boolean>>()
 /** A stable empty fold record, for a chat with none chosen. */
 const NO_FOLDS: Record<number, boolean> = {}
+
+/** Where a passage highlighted in the chat is from, as its message says. */
+const ANSWER_FROM = 'Nova’s answer'
+
+/**
+ * The chat's own highlight menu (v9.35.0): the Reader's three, over a
+ * passage of one of Nova's answers.
+ */
+const ANSWER_MENU = [
+  {
+    action: 'explain',
+    label: 'Explain',
+    title: 'Ask Nova to explain this passage',
+    verb: 'Explain',
+  },
+  {
+    action: 'simplify',
+    label: 'Simplify',
+    title: 'Ask Nova to say this in plain words',
+    verb: 'Simplify, in plain words,',
+  },
+  {
+    action: 'chat',
+    label: 'Chat',
+    title: 'Ask Nova your own question about this passage',
+    verb: '',
+  },
+] as const
+
+/**
+ * What a selection in the chat says, when it lies within one of Nova's
+ * answers (formulas as LaTeX, as everywhere); nothing otherwise, which
+ * `useTextSelection` reads as no selection. Your own turns are what you
+ * wrote, so they get no menu (Patrick, 2026-12-09).
+ *
+ * @param range The selection's range.
+ * @returns Its text, or '' outside an answer.
+ */
+function answerSelectionText(range: Range): string {
+  const answerOf = (node: Node) =>
+    (node instanceof Element ? node : node.parentElement)?.closest('.chat.assistant')
+  const answer = answerOf(range.startContainer)
+  return answer && answer === answerOf(range.endContainer) ? selectionText(range) : ''
+}
 
 /** Where the docked assistant sits (v9.0.0): beside the view, or under it. */
 export type AssistantDock = 'right' | 'bottom'
@@ -369,6 +417,18 @@ export default function Teacher({
     (state) => state.explorations.byId[state.explorations.activeId],
   )
   const activeKey = useAppSelector(selectChatKey)
+  // A passage of one of Nova's own answers, attached to the bar by the
+  // chat's highlight menu (v9.35.0): the shell holds a tool's passage
+  // (`quote`), and this one is the chat's own, so it lives here. Either
+  // shows over the bar; the chat's wins, being the more recent pick.
+  const [chatQuote, setChatQuote] = useState<(PassageQuote & { seq: number }) | null>(null)
+  const attachedQuote = chatQuote ?? quote
+  const clearQuote = () => {
+    setChatQuote(null)
+    onQuoteClear?.()
+  }
+  // It belongs to the chat it came from: switching chats lets go of it.
+  useEffect(() => setChatQuote(null), [activeKey])
   const siblingThreads = useMemo(
     () =>
       explorationRecord
@@ -739,15 +799,20 @@ export default function Teacher({
     // labels for the Reader to light.
     if (view) {
       if (!view.available) return
-      const question = attachedMessage(attached, quote ? quotedMessage(typed, quote) : typed)
+      const question = attachedMessage(
+        attached,
+        attachedQuote ? quotedMessage(typed, attachedQuote) : typed,
+      )
       // A passage attached is about the paper it came from: never placed.
       const placeable =
-        view?.placeable !== false && !quote && !attached.some((choice) => choice.kind === 'paper')
-      const passage = quote
+        view?.placeable !== false &&
+        !attachedQuote &&
+        !attached.some((choice) => choice.kind === 'paper')
+      const passage = attachedQuote
       setAttached([])
       setInput('')
       mentions.reset()
-      onQuoteClear?.()
+      clearQuote()
       followNextTurn()
       const askHere = () =>
         dispatch(
@@ -765,6 +830,18 @@ export default function Teacher({
           }),
         )
       awaiting(question, placeable ? placeOrHere(question, askHere) : askHere())
+      return
+    }
+    // A passage of an answer attached (the chat's own highlight, v9.35.0):
+    // asked here, about the passage, never placed or read as a command.
+    if (attachedQuote) {
+      const quoted = attachedMessage(attached, quotedMessage(typed, attachedQuote))
+      setAttached([])
+      setInput('')
+      mentions.reset()
+      clearQuote()
+      followNextTurn()
+      awaiting(quoted, send(quoted, scopeArg, activeOptions, [], false))
       return
     }
     const question = attachedMessage(attached, typed)
@@ -1217,13 +1294,13 @@ export default function Teacher({
     // composers, and then of an attached passage.
     if (event.key === 'Backspace' && !input) {
       if (attached.length) setAttached((current) => current.slice(0, -1))
-      else if (quote) onQuoteClear?.()
+      else if (attachedQuote) clearQuote()
     }
   }
 
   // A passage just attached (a highlight's Chat): the bar takes focus, ready
   // for the question.
-  const quoteSeq = quote?.seq
+  const quoteSeq = attachedQuote?.seq
   useEffect(() => {
     if (quoteSeq) inputRef.current?.focus()
   }, [quoteSeq])
@@ -1317,6 +1394,43 @@ export default function Teacher({
   // lets the `[chat]` effect above take the very next frame to the bottom.
   const followNextTurn = () => {
     following.current = true
+  }
+
+  // **The highlight menu over Nova's answers** (v9.35.0): Explain and
+  // Simplify ask about the passage here, where the bar would; Chat attaches
+  // it to the bar for the reader's own question.
+  const { selection: answerSelection, clear: clearAnswerSelection } = useTextSelection(
+    scrollRef,
+    !collapsed,
+    answerSelectionText,
+  )
+  const busy = asking || searching || waiting
+  const pickAnswerPassage = (action: (typeof ANSWER_MENU)[number], passage: string) => {
+    clearAnswerSelection()
+    window.getSelection()?.removeAllRanges()
+    if (action.action === 'chat') {
+      setChatQuote({ text: passage, from: ANSWER_FROM, seq: Date.now() })
+      return
+    }
+    if (busy) return
+    const question = passageMessage(action.verb, passage, ANSWER_FROM)
+    followNextTurn()
+    if (view) {
+      if (!view.available) return
+      awaiting(
+        question,
+        dispatch(
+          view.ask({
+            threadId: view.thread?.id ?? '',
+            question,
+            provider: viewProvider,
+            sourceIds: scopeArg,
+          }),
+        ),
+      )
+      return
+    }
+    awaiting(question, send(question, scopeArg, activeOptions, [], false))
   }
   // A tag clicked keeps its place (Patrick): going where it was asked
   // remounts this panel, which would otherwise follow the bottom, so the
@@ -1427,7 +1541,7 @@ export default function Teacher({
   // With chips waiting, the bar asks for the question they wait on: chips
   // alone send nothing (v8.29.0), and a greyed Send shouldn't be the only
   // sign of why.
-  const askPlaceholder = quote
+  const askPlaceholder = attachedQuote
     ? 'Ask Nova anything about this passage…'
     : attached.length
       ? 'Now ask Nova about what you attached…'
@@ -2063,17 +2177,17 @@ export default function Teacher({
           }
         />
         {/* The passage a highlight's Chat attached (v8.26.0), over the bar. */}
-        {quote && (
+        {attachedQuote && (
           <div className="course-quote" role="group" aria-label="Attached passage">
             <div className="course-quote-body">
-              <p className="course-quote-text">“{quote.text.trim()}”</p>
-              <p className="course-quote-from">From {quote.from}</p>
+              <p className="course-quote-text">“{attachedQuote.text.trim()}”</p>
+              <p className="course-quote-from">From {attachedQuote.from}</p>
             </div>
             <button
               type="button"
               className="link-btn course-quote-clear"
               onClick={() => {
-                onQuoteClear?.()
+                clearQuote()
                 inputRef.current?.focus()
               }}
               aria-label="Remove the attached passage"
@@ -2203,6 +2317,23 @@ export default function Teacher({
         )}
       </div>
 
+      {/* On <body>, not in the panel: the full-screen chat sizes every
+          child to its reading column, and as a size container it would
+          also be the fixed pill's frame (Patrick saw a 720px-wide pill). */}
+      {answerSelection &&
+        createPortal(
+          <SelectionMenu
+            selection={answerSelection}
+            label="Highlighted answer text"
+            // While Nova is answering, only Chat: the others would ask now.
+            actions={ANSWER_MENU.filter((item) => !busy || item.action === 'chat').map((item) => ({
+              label: item.label,
+              title: item.title,
+              onPick: (passage) => pickAnswerPassage(item, passage),
+            }))}
+          />,
+          document.body,
+        )}
       <Lightbox figure={lightbox} onClose={() => setLightbox(null)} />
     </section>
   )

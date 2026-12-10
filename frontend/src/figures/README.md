@@ -7,7 +7,8 @@ lightbox — click anywhere (or the ✕, or Escape) to close.
 ```
 figures/
   FigCard.tsx  — one figure card: image, label, credit, caption (and a lesson
-                 image's description and linked credit); click to enlarge
+                 image's description); a linked label and credit lead to its
+                 source (the library's viewer for a library PDF); click to enlarge
   split.ts     — the interleaver: pairs <<FIG n>> markers with attached figures
   Lightbox.tsx — the enlarged view, over the shell's middle (see below)
   figureLayer.ts — where it goes: the layer the shell provides over its middle
@@ -76,11 +77,18 @@ Image (already proxied same-origin by the backend — the frontend never
 hotlinks ar5iv, or a web image), its label (the float's own designation, else
 `Figure N` by slot), the credit, and the caption (credit and caption through
 `MathText` — captions carry LaTeX), and an `onEnlarge` callback the parent
-wires to a `Lightbox`. Two optional fields serve **lesson images** (v8.24.0)
-and nothing else sets them: `description`, the tutor's words on what to see,
-shown first on its own line (and as the image's alt text), and `link`, which
-turns the credit into a link to where the image came from — the web page, the
-paper, or the reader's own book at the figure's page.
+wires to a `Lightbox`. Two optional fields began with **lesson images**
+(v8.24.0): `description`, the tutor's words on what to see, shown first on its
+own line (and as the image's alt text), and `link`, which turns the credit
+into a link to where the image came from — the web page, the paper, or the
+reader's own book at the figure's page. **Nova's figures carry `link` too
+since v9.35.0** (the paper's page; the library PDF at the page), and the label
+("Figure 1.1") leads where the credit does, since it is what a reader clicks
+first (Patrick). A link to a library PDF (`/api/sources/<id>/pdf#page=<n>`,
+`libraryPlace`) opens in the **library's own viewer** at that page
+(`requestSourceOpen`, as an `[Sn, p.N]` citation does since v9.31.0), lesson
+images included; ⌘/Ctrl/Shift-click still gives the raw PDF. Verified by
+`test/figures/FigCard.test.tsx`.
 
 ## `Lightbox` — design decisions worth knowing
 

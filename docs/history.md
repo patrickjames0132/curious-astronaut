@@ -6506,6 +6506,36 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Explain · Simplify · Chat on Nova's own answers**
+      *(v9.35.0, Patrick, 2026-12-09)* — the highlight pill
+      (`selection/SelectionMenu`) worked over a lesson and over the Reader's
+      page, but not over the chat. Highlight a passage in one of Nova's
+      answers and the Reader's three come up: Explain and Simplify ask about
+      it where the bar would (the view on screen, or General, never placed
+      elsewhere), and Chat attaches it over the bar for your own question,
+      held by the panel since it is the chat's own passage rather than a
+      tool's. **Answers only** (Patrick): your own turns are what you wrote.
+      While Nova is answering, only Chat is offered. Letting go of a highlight
+      no longer counts as a click on the answer, which had re-lit its papers
+      under the menu. **The full-screen chat stretched the pill to 720px**
+      on first try: `.teacher.landing > *` sizes every child to the reading
+      column, so the pill renders on `<body>` through a portal.
+
+- [x] **A figure in Nova's chat leads to its source, as a lesson image's
+      does** *(v9.35.0, Patrick, 2026-12-09)* — a lesson image's credit was a
+      link (`AnswerFigure.link`, v8.24.0), but Nova's figures (`show_figure`,
+      `show_source_figure`) carried none, so "**Figure 1.1** · *Source*" went
+      nowhere. The `Figure` event now carries `link`: the paper's page
+      (arXiv abs, else its URL), or the library PDF at the figure's page.
+      The label leads where the credit does, since it is what a reader clicks
+      first, and a link to a library PDF opens the **library's own viewer**
+      at the page (`requestSourceOpen`, as an `[Sn, p.N]` citation does since
+      v9.31.0), lesson images included; ⌘/Ctrl/Shift-click still gives the raw
+      PDF. Since the caption now carries the source, `skills/figures.md` tells
+      Nova **not to link it again in the prose** before the figure, and to say
+      what the figure shows and why it's in the answer instead (Patrick).
+      Saved turns from before keep a plain-text credit.
+
 - [x] **Skylab's explorer edge glows as wide as the rail's**
       *(v9.30.3, Patrick, 2026-12-05)* — hovering or dragging the file
       explorer's right edge lit a purple bar 4px wide, against the left

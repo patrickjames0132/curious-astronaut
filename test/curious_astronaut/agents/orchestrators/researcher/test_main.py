@@ -385,6 +385,8 @@ def test_show_figure_attaches_with_proxy_url_and_slot(monkeypatch):
     figure = next(event for event in out if isinstance(event, events.Figure))
     assert figure.image == "/api/figure_proxy?src=https%3A%2F%2Far5iv.org%2Ff1.png"
     assert figure.slot == 1 and figure.title == "Playing Atari with Deep RL"
+    # Its credit leads to the paper, as a lesson image's does.
+    assert figure.link == "https://arxiv.org/abs/1312.5602"
     trace = next(event for event in out if isinstance(event, events.FigureTrace))
     assert trace.ok is True
 
@@ -422,6 +424,8 @@ def test_show_source_figure_attaches_a_library_figure(monkeypatch):
     assert figure.index is None and figure.title == "My Textbook"
     # The designation splits off as `label`; the caption keeps the rest.
     assert figure.label == "Figure 3.1" and figure.caption == "Backprop."
+    # Its credit leads to the book at the figure's page (the library viewer).
+    assert figure.link == "/api/sources/src1/pdf#page=12"
     trace = next(event for event in out if isinstance(event, events.FigureTrace))
     assert trace.ok is True and trace.index is None
 
