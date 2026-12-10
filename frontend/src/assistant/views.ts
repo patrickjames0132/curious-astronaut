@@ -39,8 +39,8 @@ export interface AssistantCopy {
 
 /**
  * What an answer can light in the view beside it (v8.45.0): the Reader's
- * passages. Only the Reader's view has them; the course's answers stay
- * unclickable.
+ * passages, and since v9.40.0 the library viewer's (`useAnswerPassages`).
+ * The course's answers stay unclickable.
  */
 export interface AnswerPassages {
   /** The answer whose passages are lit, by its index in the chat. */

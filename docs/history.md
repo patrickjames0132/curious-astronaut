@@ -6625,6 +6625,34 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **⌥-drag a box over a page in the library's viewer, as in the
+      Reader; answers light their passage there** *(v9.40.0, Patrick,
+      2026-12-09)* — the library's viewer (v9.31.0) is the Reader's
+      `PdfView` over `source:<id>`, but had only text highlights. Now hold ⌥
+      (Alt) and drag a box over an equation, a figure or a table
+      (`reader/useBoxDraw`): its words are read at once (`pdf-passage` with
+      `places`), and its Explain, Simplify or Chat sends the place along, so
+      the server crops it from the book (`paper_pdf_url` resolves
+      `source:<id>`) and Nova sees a picture of it. A box with no words is
+      quoted as `BOXED_AREA` ("the boxed area, pictured"), and the controls'
+      ⓘ teaches the gesture.
+      - **Answers light their passage on the page** (Patrick, from the first
+        browser test), the Reader's way: the passage a highlight or a box
+        asked about, else the answer's ⟦quotes⟧, lit in place when the answer
+        finishes, and lit and scrolled to when its bubble is clicked (again to
+        turn it off). The Reader's logic moved into a shared hook,
+        `assistant/useAnswerPassages`, keyed by the view (`source:<id>` here,
+        the thread id there) in `store/highlight`, and only answers to
+        questions asked beside this source light anything.
+      - **Esc lets go of one thing at a time**: the contents, then a drawn
+        box, then the lit passage, then the viewer. The first fix read the
+        box's state in a later keydown listener, and passed its test, but in
+        the browser Esc closed the viewer with the box: a real keypress runs
+        React's re-render between listeners, so the later one saw the box
+        already gone, while jsdom's synchronous dispatch never does. The
+        viewer now reads what's on screen from a ref, in the window's capture
+        phase, before anything else handles the key.
+
 - [x] **Explain · Simplify · Chat on Nova's own answers**
       *(v9.35.0, Patrick, 2026-12-09)* — the highlight pill
       (`selection/SelectionMenu`) worked over a lesson and over the Reader's

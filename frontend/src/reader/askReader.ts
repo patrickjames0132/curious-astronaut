@@ -110,6 +110,10 @@ export function readerMessage(action: keyof typeof VERBS, passage: string, from:
  *  button (v8.50.0); one asked for in the chat keeps the reader's words. */
 export const LECTURE_ASK = 'Give me a lecture on this paper'
 
+/** What a box with no words in it (a figure) is quoted as: the model sees
+ *  its picture. The Reader's and, since v9.40.0, the library viewer's. */
+export const BOXED_AREA = 'the boxed area, pictured'
+
 /**
  * What a lecture's beat lights in the paper: **one place** (Patrick: a beat
  * lit two places far apart read as noise). A beat about an equation, a

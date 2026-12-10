@@ -15,17 +15,13 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
+import type { TurnTag } from '../api'
+import { useAnswerPassages } from '../assistant/useAnswerPassages'
 import type { AssistantView } from '../assistant/views'
-import { useAppDispatch, useAppSelector } from '../store'
 import type { ThreadRecord } from '../store/explorations'
-import { passagesCleared, passagesLit } from '../store/highlight'
-import { selectConversation } from '../store/transcript'
 import { paperTag } from '../store/chats'
-import { answerLight, askOrGuideReader, beatLight, documentRef } from './askReader'
-
-/** A stable empty transcript, for a chat that hasn't started. */
-const NO_TURNS: never[] = []
+import { askOrGuideReader, documentRef } from './askReader'
 
 /**
  * The Reader's view, while the Reader is the view on screen.
@@ -35,91 +31,17 @@ const NO_TURNS: never[] = []
  * @returns The view, or null.
  */
 export function useReaderView(thread: ThreadRecord | undefined): AssistantView | null {
-  // An answer lights what it's about in the paper (v8.45.0): the passage its
-  // question was asked about, else its ⟦quotes⟧; a quote clicked lights just
-  // it. On finishing, in place; on a click, there too, and the Reader goes
-  // to it (Patrick).
-  const dispatch = useAppDispatch()
-  const chat = useAppSelector((state) => (thread ? selectConversation(state).chat : NO_TURNS))
-  const asking = useAppSelector((state) => !!thread && !!selectConversation(state).running.length)
-  const lit = useAppSelector((state) => state.highlight?.passages)
+  // What an answer lights in the paper (v8.45.0), shared with the library's
+  // viewer since v9.40.0 (`assistant/useAnswerPassages`). Only the answers
+  // to questions asked beside this paper's Reader light passages in it
+  // (v9.0.0): the chat is the dock's, and also holds turns asked beside
+  // other views and papers.
   const threadId = thread?.id
-  const active = threadId && lit?.threadId === threadId ? lit.answer : null
-  // Kept as one object across renders, so the passages below aren't rebuilt
-  // on every one.
-  const beatAnswer =
-    threadId && lit?.threadId === threadId && typeof lit.beat === 'number' ? lit.answer : null
-  const beatIndex = beatAnswer !== null ? (lit?.beat ?? null) : null
-  const activeBeat = useMemo(
-    () =>
-      beatAnswer !== null && beatIndex !== null ? { answer: beatAnswer, beat: beatIndex } : null,
-    [beatAnswer, beatIndex],
+  const ownsTag = useCallback(
+    (tag: TurnTag | undefined) => tag?.tool === 'reader' && tag.threadId === threadId,
+    [threadId],
   )
-
-  const passages = useMemo(() => {
-    if (!threadId) return undefined
-    // The whole answer stands for the passage it was asked about; its quotes
-    // light one at a time, clicked (`answerLight`).
-    const about = (index: number) => answerLight(chat, index)
-    const show = (answer: number | null, lighting: ReturnType<typeof about>, scroll: boolean) =>
-      dispatch(passagesLit({ threadId, answer, ...lighting, scroll }))
-    // A guided read's beat lights its passage (v8.50.0): its words, and the
-    // label of the equation or figure it teaches, in either view.
-    const showBeat = (answer: number, index: number) => {
-      const beat = chat[answer]?.beats?.[index]
-      if (!beat) return
-      dispatch(
-        passagesLit({
-          threadId,
-          answer,
-          beat: index,
-          ...beatLight(beat),
-          places: [],
-          quotes: [],
-          scroll: true,
-        }),
-      )
-    }
-    // Only the answers to questions asked beside this paper's Reader light
-    // passages in it (v9.0.0): the chat is the dock's, and also holds turns
-    // asked beside other views and papers.
-    const owns = (index: number) => {
-      const tag = chat[index - 1]?.tag
-      return tag?.tool === 'reader' && tag.threadId === threadId
-    }
-    return {
-      active,
-      activeBeat,
-      owns,
-      onActivate: (index: number) => {
-        if (active === index) dispatch(passagesCleared())
-        else show(index, about(index), true)
-      },
-      onQuote: (quote: string) =>
-        show(null, { passage: null, places: [], labels: [], quotes: [quote] }, true),
-      onBeat: (answer: number, index: number) => {
-        if (activeBeat?.answer === answer && activeBeat.beat === index) dispatch(passagesCleared())
-        else showBeat(answer, index)
-      },
-      // Lighting an answer the moment it finishes, without moving the page.
-      finished: (index: number) => {
-        // A guided read lit its first beat as it arrived.
-        if (chat[index]?.beats?.length || !owns(index)) return
-        const lit = about(index)
-        if (lit.passage || lit.places.length || lit.quotes.length) show(index, lit, false)
-      },
-    }
-  }, [active, activeBeat, chat, dispatch, threadId])
-
-  // An answer finishing (v8.45.0): light what it's about.
-  const wasAsking = useRef(asking)
-  useEffect(() => {
-    const finished = wasAsking.current && !asking
-    wasAsking.current = asking
-    const last = chat.at(-1)
-    if (finished && passages && last?.role === 'assistant' && !last.failed)
-      passages.finished(chat.length - 1)
-  }, [asking, chat, passages])
+  const passages = useAnswerPassages(threadId, ownsTag)
 
   return useMemo<AssistantView | null>(
     () =>

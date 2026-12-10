@@ -11,7 +11,8 @@ library/
   Sources.tsx       — the modal: upload, paste a URL, the list, Open,
                       Re-chunk, Remove
   SourceViewer.tsx  — the viewer: a library PDF, its contents, zoom, and a
-                      highlight's Explain / Simplify / Chat (v9.31.0)
+                      highlight's Explain / Simplify / Chat (v9.31.0), or
+                      an ⌥-drag box's (v9.40.0)
   RechunkForm.tsx   — one source's re-chunk form, opened under its row
   chunking.ts       — strategy/unit names + hints and the size rules,
                       shared with Settings
@@ -74,13 +75,30 @@ order are the Reader's. A highlight's **Explain** and **Simplify** ask
 Nova at once, **Chat** attaches the passage to its bar, all through
 `useSourceView`: the `reader` view, the page in view as its section, so
 Nova reads the page and as much of the source as fits, sees a highlighted
-passage pictured, and searches the library for the rest. Left out because
-they key on a paper: citation cards, Knowledge Graph and criticism notes,
-the lecture, ⌥-drag boxes and answers lighting their passages (both
-possible later, through the same routes).
+passage pictured, and searches the library for the rest. **⌥-drag boxes
+joined in v9.40.0** (Patrick), the Reader's own (`reader/useBoxDraw`): a
+box over an equation, a figure or a table has its words read at once
+(`pdf-passage` with `places`), and its Explain, Simplify or Chat sends the
+place along, so the server crops it from the book and Nova sees it; a box
+with no words is quoted as `BOXED_AREA` ("the boxed area, pictured"), and
+the controls' ⓘ teaches it, as the Reader's does. **Answers light their
+passage on the page** in the same change (Patrick), the Reader's way: the
+passage a highlight or a box asked about (its places), else the answer's
+quotes, lit when the answer finishes and lit and gone to when it's clicked
+(`assistant/useAnswerPassages`, keyed `source:<id>` in `store/highlight`,
+drawn by `reader/usePdfPassages`). Only the answers to questions asked
+beside this source light anything. **Esc lets go of one thing at a time**:
+the contents, then a drawn box, then the lit passage, then the viewer. It
+is read from a ref in the window's capture phase, because a real keypress
+runs React between listeners: the first fix read the box's state in a
+later listener, saw it already gone, and closed the viewer with it
+(jsdom's synchronous dispatch couldn't show that). Left out because they
+key on a paper: citation cards, Knowledge Graph and criticism notes, and
+the lecture.
 
 Verified by `test/library/` (the viewer with pdf.js stubbed, its asking
-and tag, the modal's Open).
+and tag, a box's place, a lit answer's place and the Esc order, the
+modal's Open).
 
 ## Design decisions worth knowing
 
