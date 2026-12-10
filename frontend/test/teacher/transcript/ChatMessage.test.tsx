@@ -785,7 +785,7 @@ describe('a cell Nova ran (Skylab stage 5)', () => {
       />,
     )
     // Only the outcome, in the counts' blue, is the link.
-    const link = screen.getByRole('button', { name: 'raised an error' })
+    const link = screen.getByRole('button', { name: 'error' })
     expect(link.title).toBe('Open dqn.ipynb at cell 7')
     const chip = link.closest('.trace-line')
     expect(chip?.textContent).toContain('Ran cell 7 of dqn.ipynb')
@@ -811,4 +811,29 @@ describe('a cell Nova ran (Skylab stage 5)', () => {
     expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe('RL/Atari/dqn.ipynb')
     expect(onActivate).not.toHaveBeenCalled()
   })
+})
+
+it('shows a cell Nova wrote or added, its blue word opening the notebook there', () => {
+  const asked = vi.fn()
+  window.addEventListener('curious-astronaut:skylab-open', asked)
+  render(
+    <ChatMessage
+      message={turn({
+        trace: [
+          { action: 'edit', ok: true, file: 'RL/dqn.ipynb', cell: 3, operation: 'write' },
+          { action: 'edit', ok: true, file: 'RL/dqn.ipynb', cell: 4, operation: 'insert' },
+        ],
+      })}
+      active={false}
+      streaming
+      working
+      onEnlarge={() => {}}
+    />,
+  )
+  expect(screen.getByText(/Edited/).textContent).toContain('Edited cell 3 of dqn.ipynb')
+  expect(screen.getByText(/Added/).textContent).toContain('Added cell 4 of dqn.ipynb')
+  fireEvent.click(screen.getByRole('button', { name: 'new' }))
+  window.removeEventListener('curious-astronaut:skylab-open', asked)
+  expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe('RL/dqn.ipynb')
+  expect(screen.getByRole('button', { name: 'updated' }).title).toBe('Open dqn.ipynb at cell 3')
 })

@@ -87,6 +87,16 @@ export interface CellRunEvent {
   event: CellEvent | { type: 'start' }
 }
 
+/** Nova changed the open notebook (Skylab stage 5): a cell's source written,
+ *  or a cell added. `cell` is its number after the edit; an insert goes
+ *  after `cell - 1`. */
+export interface CellEditEvent {
+  operation: 'write' | 'insert'
+  cell: number
+  cell_type: 'code' | 'markdown'
+  source: string
+}
+
 /** What a question can set running: an answer, a lecture over the graph, or
  *  a guided read of the paper in the Reader. */
 export type AssistantWorkflow = 'answer' | 'lecture' | 'guide'
@@ -161,6 +171,8 @@ type StreamHandlers = Partial<AskHandlers> &
   Partial<LectureHandlers> & {
     /** Nova ran a notebook cell: one step of it (Skylab stage 5). */
     onCellRun?: (run: CellRunEvent) => void
+    /** Nova wrote or added a notebook cell (Skylab stage 5). */
+    onCellEdit?: (edit: CellEditEvent) => void
   }
 
 /**
@@ -184,6 +196,7 @@ async function relayAssistant(res: Response, handlers: StreamHandlers): Promise<
     else if (event === 'paper_refs')
       handlers.onPaperRefs?.((data as { refs: Record<string, PaperRef> }).refs)
     else if (event === 'cell_run') handlers.onCellRun?.(data as CellRunEvent)
+    else if (event === 'cell_edit') handlers.onCellEdit?.(data as CellEditEvent)
     else if (event === 'done') handlers.onDone?.()
     else if (event === 'error') handlers.onError?.((data as { message: string }).message)
   })
@@ -553,7 +566,7 @@ export interface FoundPage {
 }
 
 export interface TraceEvent {
-  action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure' | 'run'
+  action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure' | 'run' | 'edit'
   ok: boolean
   title?: string | null
   index?: number | null
@@ -610,6 +623,8 @@ export interface TraceEvent {
   cell?: number
   /** It ran and raised, or was stopped at its time limit — run. */
   failed?: boolean
+  /** A cell's source written, or a cell added — edit (Skylab stage 5). */
+  operation?: 'write' | 'insert'
 }
 
 /**
@@ -1053,7 +1068,10 @@ export async function streamAskSkylab(
     quick?: boolean
     model?: string
   },
-  handlers: AskSourcesHandlers & { onCellRun?: (run: CellRunEvent) => void },
+  handlers: AskSourcesHandlers & {
+    onCellRun?: (run: CellRunEvent) => void
+    onCellEdit?: (edit: CellEditEvent) => void
+  },
 ): Promise<void> {
   const { file, content, focus, kernel, runMode, ...rest } = body
   await relayAssistant(
