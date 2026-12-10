@@ -31,6 +31,7 @@ from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
+from ..researcher.tools import NotebookCell
 
 log = logging.getLogger(__name__)
 
@@ -542,7 +543,7 @@ def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
     return block, paper["title"] if reading else ""
 
 
-def skylab_kernel(view: dict) -> tuple[str | None, list[str | None]]:
+def skylab_kernel(view: dict) -> tuple[str | None, list[NotebookCell]]:
     """The open notebook's kernel and cells, when Nova may run them (stage 5).
 
     The editor sends its kernel only in a run mode that lets Nova run
@@ -555,8 +556,7 @@ def skylab_kernel(view: dict) -> tuple[str | None, list[str | None]]:
 
     Returns:
         ``(kernel, cells)``: the kernel's id and the cells, 1-based by
-        position (a code cell's source, None for Markdown); or ``(None, [])``
-        when Nova may not run.
+        position; or ``(None, [])`` when Nova may not run.
     """
     kernel = view.get("kernel")
     if view.get("run_mode") != "autonomous" or not isinstance(kernel, str) or not kernel:
@@ -572,6 +572,10 @@ def skylab_kernel(view: dict) -> tuple[str | None, list[str | None]]:
     if not isinstance(cells, list):
         return None, []
     return kernel, [
-        _text_of(cell.get("source")) if isinstance(cell, dict) and cell.get("cell_type") == "code" else None
+        NotebookCell(
+            kind="code" if cell.get("cell_type") == "code" else "markdown",
+            source=_text_of(cell.get("source")),
+        )
         for cell in cells
+        if isinstance(cell, dict)
     ]

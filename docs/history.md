@@ -4596,6 +4596,29 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5, step 1: Nova edits the notebook as it goes**
+      *(v9.38.0; Patrick, 2026-12-09)* — in the Autonomous run mode, Nova
+      changes the notebook itself instead of proposing fenced blocks. Asked
+      how its edits should show in the chat, Patrick picked **chips, no
+      code**: the code lives only in the notebook.
+      - **Two tools** (`researcher/running.py`): `write_cell` replaces a
+        cell's source and `insert_cell` adds a code or Markdown cell after
+        another, up to 30 edits an answer. They edit the researcher's own
+        copy of the notebook (`NotebookCell`s), so `run_cell` runs what Nova
+        just wrote: write, run, read the traceback, fix, run again.
+      - **Each edit lands at once** (`CellEdit` → `applyNovaEdit`), on the
+        notebook's Undo, with a step chip: "✎ Edited cell 3 of dqn.ipynb ·
+        updated" or "✎ Added cell 4 … · new", the blue word opening the cell.
+        The run chip's outcomes became "success" and "error" (Patrick, over
+        "ran" and "raised an error").
+      - **The Skylab prompt splits by mode**: Ask keeps the proposal
+        instructions word for word; Autonomous says to use the tools, write
+        an explanation cell before each code cell, and retry a failing cell
+        a few times before saying what's wrong.
+      - **Known gap:** cells are referred to by number, so cells the reader
+        adds or deletes during an answer make Nova's numbers drift; the fix
+        (refer by id) is the same one the chips need.
+
 - [x] **Skylab stage 5's spike: Nova runs a notebook's cells**
       *(v9.36.0; Patrick, 2026-12-07 to 2026-12-09)* — the first build step
       of stage 5 ("Nova implements a paper: Nova runs what it writes"), after

@@ -2047,13 +2047,16 @@ than deleted so the plan doesn't get re-proposed.
            prints, with a "▶ Ran cell 7" chip that opens the notebook there.
            It sits behind a browser flag (`localStorage['skylab.runMode'] =
            'autonomous'`) until the mode switch exists.
-         - **Next, in order:** (1) **edits as tools**, so Autonomous can
-           apply its changes as it goes (today Nova runs the cells as the
-           request sent them, so a proposal accepted mid-answer isn't what
-           runs); (2) **runs that outlive the view** (the pinned card spinner
-           above, and a run that survives leaving Skylab); (3) the **mode
+         - ✓ **(1) Edits as tools shipped in v9.38.0**: in Autonomous,
+           `write_cell` / `insert_cell` change the open notebook as Nova
+           goes (on its Undo), shown as "✎ Edited cell 3 · updated" chips
+           with no code in the chat, and Nova runs what it wrote.
+         - **Next, in order** (Patrick, 2026-12-09: the switch first, since
+           the flag was what he couldn't find): (3) the **mode
            switch and budget control** in Nova's panel, with their help text,
-           replacing the flag and the fixed 10 runs / 120 s per cell; (4) the
+           replacing the flag and the fixed 10 runs / 120 s per cell;
+           (2) **runs that outlive the view** (the pinned card spinner
+           above, and a run that survives leaving Skylab); (4) the
            Keep all / Revert all review at the end of an Autonomous answer.
            Also: a run's chip finds its cell by number, so cells added above
            it since move where it lands; record the cell's id instead.

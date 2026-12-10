@@ -14,7 +14,7 @@ import transcript from '../../src/store/transcript'
 import explorations from '../../src/store/explorations'
 import { placePhrase, skylabTag, tagLabel } from '../../src/store/chats'
 import { tagKey } from '../../src/assistant/TagFilter'
-import { askSkylab } from '../../src/skylab/useSkylabView'
+import { applyNovaEdit, askSkylab } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
 import { clearProposals, pendingIn, reject } from '../../src/skylab/proposals'
 import { fakeCells, fakeNote } from './notebook/fakeCells'
@@ -149,4 +149,31 @@ it('proposes a note’s labelled Markdown', async () => {
   await store.dispatch(askSkylab({ threadId: '', question: 'document it', provider: 's2' }))
   expect(text()).toBe('# SAC')
   expect(pendingIn('sac.md').map((proposal) => proposal.code)).toEqual(['## Critics'])
+})
+
+it('makes an Autonomous edit in the notebook at once, in order, by number', () => {
+  const fake = fakeCells('a = 1', 'print(a)')
+  hide = showFile({ path: 'RL/n.ipynb', content: () => '', cells: fake.cells })
+  // Cell 2 rewritten, then an explanation added after cell 1 and code after
+  // it: each number is the cell's after the edit before it.
+  applyNovaEdit('RL/n.ipynb', {
+    operation: 'write',
+    cell: 2,
+    cell_type: 'code',
+    source: 'print(a * 2)',
+  })
+  applyNovaEdit('RL/n.ipynb', {
+    operation: 'insert',
+    cell: 2,
+    cell_type: 'markdown',
+    source: '## Why',
+  })
+  applyNovaEdit('RL/n.ipynb', { operation: 'insert', cell: 3, cell_type: 'code', source: 'b = a' })
+  expect(fake.sources()).toEqual(['a = 1', '## Why', 'b = a', 'print(a * 2)'])
+  expect(fake.types()).toEqual(['code', 'markdown', 'code', 'code'])
+  // Never a proposal.
+  expect(pendingIn('RL/n.ipynb')).toEqual([])
+  // Another notebook's edit isn't made in this one.
+  applyNovaEdit('RL/other.ipynb', { operation: 'write', cell: 1, cell_type: 'code', source: 'x' })
+  expect(fake.sources()[0]).toBe('a = 1')
 })
