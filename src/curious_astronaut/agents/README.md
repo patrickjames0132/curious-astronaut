@@ -33,7 +33,7 @@ protocol for every workflow, declared in one file.
 | `Token`     | researcher                 | a chunk of streamed answer prose                               |
 | `Trace`     | researcher, orchestrator   | "watch the agent work" — one variant per action (below) |
 | `Discovery` | researcher            | papers + edges to merge into the live graph — only growth that *attaches* (see below) |
-| `Figure`    | researcher | a real figure attached to the answer — a paper's, or one mined from an uploaded PDF (`index=None`) |
+| `Figure`    | researcher | a real figure attached to the answer — a paper's, or one mined from an uploaded PDF (`index=None`); its `link` (v9.35.0) is where its caption leads, so the prose needn't link it (`skills/figures.md`) |
 | `Cited`     | researcher            | the node ids the answer draws on                               |
 | `SourceRefs` | researcher, lecturer | `[Sn]` marker index → library source, sent *before* the prose  |
 | `PaperRefs` | researcher            | `[n]` marker index → paper (title + URL + the provider that minted the id), for when there's no graph to resolve against |
@@ -212,6 +212,15 @@ Anthropic client) are singletons, so several streams at once (concurrent
 lectures) each ran on their own loop over the one httpx pool, and the first
 loop to close surfaced `Event loop is closed` in the others. One persistent
 loop fixes it: httpx multiplexes concurrent requests on a single loop safely.
+
+**The heartbeat (v9.36.0).** The model's stream says nothing while a tool
+runs, so whatever a tool queues for the reader waited for the tool to
+finish: fine for a search, wrong for a notebook cell whose output should
+fill in as it prints. `drive(..., heartbeat=seconds)` waits on each event
+with a timeout and yields `streams.TICK` whenever that long passes quietly;
+the caller drains its queue on it. Without a heartbeat (the default) it
+behaves as before. An abandoned generator cancels the read still in flight
+before closing the stream.
 
 **Every agent call goes through that loop, streamed or not.** A one-shot
 result uses `streams.run(agent.run(...))`, never `agent.run_sync(...)`.

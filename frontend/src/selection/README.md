@@ -19,6 +19,18 @@ selection/
 | --- | --- |
 | A finished Knowledge Graph lesson | Explain · Expand · Chat |
 | The Reader | Explain · Simplify · Chat |
+| Nova's answers, in the chat (v9.35.0) | Explain · Simplify · Chat |
+
+In the chat, the menu comes up over **Nova's answers only** (Patrick: your
+own turns are what you wrote), which `teacher/Teacher`'s `readText` decides
+by returning nothing outside a `.chat.assistant` bubble. Explain and Simplify
+ask where the bar would (the view on screen, or General), never placed
+elsewhere; Chat attaches the passage over the bar, held by the panel itself
+since it is the chat's own rather than a tool's. While Nova is answering,
+only Chat is offered. The chat's pill renders on `<body>` (a portal):
+the full-screen chat sizes each of its children to the 720px reading
+column, and stretched the first one to match (Patrick, 2026-12-09). Letting go of a highlight in an answer no longer
+counts as a click on it (which re-lit its papers under the menu).
 
 The Reader has no Expand: in the Knowledge Graph it adds a concept to the
 course, and the Reader has no graph to add to. A SpatialRead-style canvas of
@@ -54,5 +66,6 @@ ideas spun off the paper would give it one (Patrick, 2026-10-24).
 
 `test/knowledge/KnowledgeNetwork.test.tsx` (a lesson's Explain, Expand and
 Chat), `test/reader/Reader.test.tsx` (the Reader's three, and a formula read
-back as LaTeX) and `test/selection/formulas.test.ts` (whole formulas,
+back as LaTeX), `test/teacher/Teacher.test.tsx` (an answer's Explain and
+Chat, and no menu over the reader's own question) and `test/selection/formulas.test.ts` (whole formulas,
 parts of one, and a range ending mid-formula).

@@ -210,30 +210,68 @@ def terminated(events_in: Iterator[Any]) -> Iterator[Any]:
     yield events_mod.Done()
 
 
+class _Tick:
+    """The type of :data:`TICK`."""
+
+    def __repr__(self) -> str:
+        """Name it in logs and test failures.
+
+        Returns:
+            ``TICK``.
+        """
+        return "TICK"
+
+
+TICK = _Tick()
+"""What :func:`drive` yields when its heartbeat passes with no event: a
+chance for the caller to flush what a still-running tool has queued."""
+
+
 def drive(
-    agent: Agent[Any, Any], *args: Any, **kwargs: Any
-) -> Iterator[AgentStreamEvent | AgentRunResultEvent[Any]]:
+    agent: Agent[Any, Any], *args: Any, heartbeat: float | None = None, **kwargs: Any
+) -> Iterator[AgentStreamEvent | AgentRunResultEvent[Any] | _Tick]:
     """Run an agent and yield its stream events synchronously.
+
+    **The heartbeat** (Skylab stage 5): the model's stream says nothing while
+    a tool runs, so whatever the tool queues for the reader waits for the
+    tool to finish. That's fine for a search, but not for a notebook cell
+    whose output should fill in as it prints. With a heartbeat, ``drive``
+    also yields :data:`TICK` each time that many seconds pass with no event,
+    and the caller drains its queue on it.
 
     Args:
         agent: The PydanticAI agent to run.
         *args: Positional arguments for ``run_stream_events`` (the prompt).
+        heartbeat: Seconds of quiet before each :data:`TICK`, or
+            None (the default) to wait for each event however long it takes.
         **kwargs: Keyword arguments for ``run_stream_events`` (deps,
             message_history, usage_limits, ...).
 
     Yields:
-        Every ``AgentStreamEvent``, then the final ``AgentRunResultEvent``.
+        Every ``AgentStreamEvent``, then the final ``AgentRunResultEvent``,
+        with :data:`TICK` between them when a heartbeat is set.
         The async context manager is exited whether the consumer finishes,
         raises, or abandons the generator early. Each event is awaited on the
         shared background loop (see ``_AsyncRunner``).
     """
     stream_ctx = agent.run_stream_events(*args, **kwargs)
     stream = _runner.run(stream_ctx.__aenter__())
+    pending: Future[Any] | None = None
     try:
         while True:
-            event = _runner.run(_anext_or_done(stream))
+            pending = _runner.submit(_anext_or_done(stream))
+            while True:
+                try:
+                    event = pending.result(timeout=heartbeat)
+                    break
+                except TimeoutError:
+                    yield TICK
             if event is _STREAM_DONE:
                 break
             yield event
     finally:
+        # Abandoned between ticks: stop the read still in flight before
+        # closing the stream it reads.
+        if pending is not None and not pending.done():
+            pending.cancel()
         _runner.run(stream_ctx.__aexit__(None, None, None))

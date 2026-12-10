@@ -23,6 +23,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+import threading
 import urllib.parse
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -125,6 +126,26 @@ class ResearcherDeps:
     figures_shown: dict[tuple[str, int], int] = field(default_factory=dict)
     cited_ids: list[str] = field(default_factory=list)
     queue: list[events.Event] = field(default_factory=list)
+    #: Guards ``queue``: a notebook run (``running.run_cell``) emits from the
+    #: tool's worker thread while the request thread drains on each tick.
+    queue_lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Skylab stage 5's spike: the open notebook's kernel, when Nova may run
+    #: its cells (the reader's run mode allows it); None otherwise, and then
+    #: ``run_cell`` isn't offered.
+    kernel: str | None = None
+    #: That notebook's workspace-relative path, for the run's chip.
+    notebook_path: str = ""
+    #: That notebook's cells as the request sent them, 1-based by position:
+    #: a code cell's source, or None for a Markdown cell.
+    notebook: list[str | None] = field(default_factory=list)
+    #: How many more cells Nova may run this answer.
+    cell_runs_left: int = 0
+    #: Whether the look-before-you-answer guard demands the library and the
+    #: web (``main._unconsulted``). Not in Skylab, where the notebook and its
+    #: paper are the sources and searching is the exception: demanded there,
+    #: a cell's error sent Nova to search the library for "Box2D" and the
+    #: web too, only to get its answer accepted (stage 5's browser test).
+    demand_sources: bool = True
     #: How many times ``search_sources`` actually reached retrieval this run,
     #: and how many passages came back in total. Both are *observed facts*, not
     #: model self-report — they drive the "did it look?" output guard and the
@@ -166,7 +187,8 @@ class ResearcherDeps:
         Args:
             event: The typed event to queue.
         """
-        self.queue.append(event)
+        with self.queue_lock:
+            self.queue.append(event)
 
     def drain(self) -> list[events.Event]:
         """Take (and clear) everything queued since the last drain.
@@ -174,7 +196,8 @@ class ResearcherDeps:
         Returns:
             The queued events, oldest first.
         """
-        queued, self.queue = self.queue, []
+        with self.queue_lock:
+            queued, self.queue = self.queue, []
         return queued
 
 
@@ -831,6 +854,7 @@ def show_figure(ctx: RunContext[ResearcherDeps], index: int, figure: int) -> str
             figure=figure,
             slot=slot,
             label=label,
+            link=f"https://arxiv.org/abs/{node.arxiv_id}" if node.arxiv_id else node.url,
         )
     )
     return (

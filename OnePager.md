@@ -751,23 +751,13 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Explain · Simplify · Chat on Nova's own answers** — the highlight
-      pill (`selection/SelectionMenu`) works over a lesson and over the
-      Reader's page, but not over the chat. Highlight a passage in one of
-      Nova's answers to get the same three: Explain and Simplify ask about it
-      in the same chat, and Chat attaches it to the bar as a quote. **Answers
-      only** (Patrick, 2026-12-09): your own turns are what you wrote.
-      *(From the `todos.md` inbox, 2026-12-09.)*
-
-- [ ] **A figure in Nova's chat should lead to its source, as a lesson
-      image's does** — a lesson image's credit is a link (`AnswerFigure.link`,
-      v8.24.0: the paper's page, the web page, the book at the figure's page),
-      but Nova's figures (`show_figure`, `show_source_figure`) carry no link,
-      so "**Figure 1.1** · *Source*" under them goes nowhere. Give them one,
-      and have a **library** figure open the library's own viewer at its page
-      (as an `[S2, p.460]` citation does since v9.31.0), not the raw PDF in a
-      new tab. Lesson images whose link is a library PDF get the same.
-      *(From the `todos.md` inbox, 2026-12-09.)*
+- [ ] **⌥-drag a box over a page in the library's viewer, as in the
+      Reader** — the Reader's PDF view lets you hold ⌥ (Alt) and drag a box
+      over an equation, a figure or a table, then Explain, Simplify or Chat
+      about it with Nova seeing a picture of it (`reader/useBoxDraw`,
+      v8.46.0). The library's viewer (v9.31.0) is the same `PdfView` over
+      `source:<id>`, but has only text highlights. Give it the box, its menu
+      and its help line. *(From the `todos.md` inbox, 2026-12-09.)*
 
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
@@ -2054,9 +2044,22 @@ than deleted so the plan doesn't get re-proposed.
            `skylab:<path>:`, which the card reads the way the others do. Do it
            with this stage, since Nova's runs need the same thing: they
            can't depend on one open view either.
-         - **First step next session:** settle decision 1 with Patrick, then
-           spike `run_cell` from the backend against the open notebook's
-           kernel (outputs reaching the editor live) before any UI.
+         - ✓ **The spike shipped in v9.36.0** (full record in
+           `docs/history.md`): Nova's `run_cell` runs a cell in the open
+           notebook's kernel, its output streaming into the notebook as it
+           prints, with a "▶ Ran cell 7" chip that opens the notebook there.
+           It sits behind a browser flag (`localStorage['skylab.runMode'] =
+           'autonomous'`) until the mode switch exists.
+         - **Next, in order:** (1) **edits as tools**, so Autonomous can
+           apply its changes as it goes (today Nova runs the cells as the
+           request sent them, so a proposal accepted mid-answer isn't what
+           runs); (2) **runs that outlive the view** (the pinned card spinner
+           above, and a run that survives leaving Skylab); (3) the **mode
+           switch and budget control** in Nova's panel, with their help text,
+           replacing the flag and the fixed 10 runs / 120 s per cell; (4) the
+           Keep all / Revert all review at the end of an Autonomous answer.
+           Also: a run's chip finds its cell by number, so cells added above
+           it since move where it lands; record the cell's id instead.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.

@@ -25,7 +25,8 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
   2  agent.run_stream_events(...) driven one event at a time
      on a private loop (the sync bridge)
   3  tools fire: read_paper / expand_node / find_papers / search_web /
-     show_figure / search_sources / show_source_figure —
+     show_figure / search_sources / show_source_figure /
+     run_cell (Skylab, running.py) —
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
      the stream between run events (live "watch it work")
@@ -34,6 +35,43 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
      deltas mid-generation
   5  Cited = papers actually read + papers named by index
 ```
+
+## Running a notebook's cells (v9.36.0, Skylab stage 5's spike)
+
+`running.run_cell(cell)` runs a code cell of the open notebook in **the
+kernel its editor started** (`services/skylab/kernels`), so the cell sees
+the reader's variables and its output lands in the notebook they're looking
+at. It's offered only when the request carried that kernel (`_if_kernel`),
+which the Skylab view does only in the `autonomous` run mode
+(`assistant/context.skylab_kernel`); otherwise the prompt keeps saying Nova
+can't run code.
+
+- **Live, through the heartbeat.** Each of the kernel's events goes out as a
+  `CellRun` the moment it arrives, but the model's stream is silent while a
+  tool runs, and the queue used to drain only between its events. So the
+  researcher drives the run with `heartbeat=0.1` when there's a kernel, and
+  drains on every `TICK` (see `agents/README.md`, `streams.py`). The deps'
+  queue has a lock now: the tool emits from its worker thread while the
+  request thread drains.
+- **A step chip, `RunTrace`**: pending as the cell starts, replaced when it
+  ends, naming the notebook and the cell (the chat's chip opens it there).
+  `ok` means it ran; `failed`, that it ran and raised or hit its time limit.
+- **What the model reads back** is trimmed as the prompt trims a notebook:
+  printed text and results (the tail, 4,000 characters), a traceback's last
+  20 lines without ANSI, a picture named not sent.
+- **Limits, for now:** 10 cells per answer (`CELL_RUNS`, added to the usage
+  backstop, since each run is a model request) and 120 seconds a cell, then
+  an interrupt. The reader's per-request budget control replaces them.
+- **What it runs** is the cell as the request sent it; a proposal the reader
+  accepts mid-answer isn't what runs. Autonomous mode's edits-as-they-go
+  will need edits to be tools rather than fenced blocks.
+
+**The look-before-you-answer guard doesn't apply in Skylab**
+(`ResearcherDeps.demand_sources`, off when there's a `workspace`). The notebook
+and its paper are the sources there, and the prompt says to search only for
+what neither holds. Demanded anyway, a cell's error sent Nova to search the
+library for "Box2D" and then the web, only to get its answer accepted. That
+had been true of every Skylab answer since v9.21.0.
 
 ## The two scouts (v7.0.0)
 
@@ -293,7 +331,12 @@ and that they aren't a citation graph. No graph is built for it (Patrick,
   number, resolved to a real id by `deps.source_id` — and picks from the figure
   manifest mined off the source's stored PDF (`services/sources/figures.py`);
   the attached image serves from `/api/sources/<id>/figure/<n>` and its
-  `Figure` event carries `index=None` (no numbered paper). It shares the
+  `Figure` event carries `index=None` (no numbered paper) and, since
+  v9.35.0, a `link` to the source's PDF at that page, which the chat's
+  figure card opens in the library's viewer (a paper's figure links the
+  paper's page). Because the caption carries the source, `skills/figures.md`
+  tells the model not to link it again in the prose, only to say what the
+  figure shows and why it's there (Patrick). It shares the
   `figures` budget and the library `prepare` gate below, and everything past
   the step charge lives in the shared `agents/library_figures.py` — the
   core was shared with the librarian's twin until that agent was retired in

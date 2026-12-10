@@ -20,6 +20,16 @@ You can show the student a paper's **real** figures — never draw your own.
   line** in your prose at exactly the point where the figure belongs, and
   refer to it in the text (e.g. "as Figure 2 shows") — don't rely on the
   image alone to make the point.
+- **Say why it's there.** In the prose around the marker, tell the student
+  what the figure shows and what it adds to the answer: what to notice in
+  it and how that bears on the point you're making.
+- **Don't link the figure's source in your prose.** The figure's caption
+  already names where it's from and links there (the paper's page, or the
+  page of their book in their library), so a link or citation that only
+  points at the figure (a URL, or a `[Sn, p.N]` / `[n]` tacked on to
+  introduce it) is a duplicate: leave it out. Name it in words if that
+  helps ("Figure 2 of the DQN paper"). Citing a *passage* whose words you
+  draw on is still right.
 - Markers are per-answer: place every marker this turn's `show_figure`
   results give you in **this** answer, even if an earlier answer used the
   same marker text.

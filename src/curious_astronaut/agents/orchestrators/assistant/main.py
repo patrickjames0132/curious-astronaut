@@ -15,6 +15,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import itertools
+import logging
 from typing import Callable, Iterator
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -26,6 +27,8 @@ from ... import events
 from .. import lecturer, researcher, router
 from . import context
 from .views import CAPABILITIES, ViewKind, Workflow, view_kind
+
+log = logging.getLogger(__name__)
 
 
 class RequestError(ValueError):
@@ -320,6 +323,18 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         lent["workspace"], read = context.skylab_context(view, provider)
         if not lent["workspace"]:
             raise RequestError("file is required")
+        lent["kernel"], lent["notebook"] = context.skylab_kernel(view)
+        if lent["kernel"] is not None:
+            lent["notebook_path"] = str(view.get("file", ""))
+        # Whether Nova may run cells, and what the editor sent: the first
+        # browser test of stage 5 couldn't tell from the log which it was.
+        log.info(
+            "skylab ask: run_mode=%s kernel_sent=%s may_run=%s cells=%d",
+            view.get("run_mode"),
+            bool(view.get("kernel")),
+            lent["kernel"] is not None,
+            len(lent["notebook"]),
+        )
     elif kind == "reader":
         highlight, images = context.highlight_context(view.get("paper"), provider, view.get("places"))
         boxed, figures = context.boxed_figures(view.get("figures"))

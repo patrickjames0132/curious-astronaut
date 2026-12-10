@@ -182,7 +182,8 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Click a paper citation in an answer to highlight it on the current graph. Its ' +
       'graph icon opens that paper in its own thread: onto its graph if you are already ' +
-      'on one, onto its cards otherwise.',
+      'on one, onto its cards otherwise. Select a passage of an answer for Explain, ' +
+      'Simplify or Chat about it, and click a figure’s caption to open its source.',
   },
   {
     target: '[data-tour="assistant-panel"]',
