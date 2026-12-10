@@ -47,7 +47,7 @@ class _FakeModel:
         self.device = device or "cpu"
 
     def get_embedding_dimension(self) -> int:
-        return config.sources.embedding.dim
+        return 384  # MiniLM's
 
 
 def _install_fake(monkeypatch, *, fail_on: str | None = None) -> list[str | None]:
