@@ -387,9 +387,10 @@ mid-motion, and they fade as they go (`inert` while folded). There's no
 animation mid-drag, so the edge tracks the pointer, and none under reduced
 motion. The new-item buttons are **+ and an icon** (the tree's own page,
 notebook and folder) with the word beside them, and the words drop away
-below 330px of panel (a container query), so a narrow panel never wraps "+"
+below 290px of panel (a container query), so a narrow panel never wraps "+"
 over "Note" (the bug that started this). The cutoff was 300px until "+ Folder"
-was clipped just above it. The buttons may also shrink, their words trimming
+was clipped just above it, then 330px, which left a wide gap before the words
+went; since v9.41.0 it's 290px, a little over the 282px they measure (Patrick). The buttons may also shrink, their words trimming
 to "…", so nothing is cut off at the edge if a font runs wider than the
 cutoff assumes.
 

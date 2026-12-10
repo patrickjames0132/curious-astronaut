@@ -85,7 +85,7 @@ overlays).
   rendering *and* the PyCharm-style search, which reaches individual settings
   (nav narrows to sections with a matching row; the pane shows the matching
   rows; the active section auto-jumps to the first hit).
-- **The 📁 button is a backend picker.** A browser's file input never reveals
+- **The Browse button is a backend picker.** A browser's file input never reveals
   absolute paths, so `POST /api/settings/pick` opens the OS chooser on the
   server's machine (same machine in this app's model) and the modal switches
   to whatever was picked. A missing default `config.json` is auto-created
@@ -118,7 +118,8 @@ overlays).
   command, being Skylab's, isn't edited or moved. **The Skylab folder shows
   the folder it is** (`SkylabDirInput`): the default written out, not an
   empty box meaning it; the default, or the box left empty, saves as no
-  setting. Its **📁 Change** button (v9.30.2) opens the OS folder chooser
+  setting. Its **📁 Browse** button (v9.30.2; "📁 Change", a blue pill, until
+  v9.41.0, now the Open-with list's button, blue only on hover) opens the OS folder chooser
   through the same `POST /api/settings/pick` as the config file's Location
   row, with `{kind: "folder"}` — a browser's own picker never reveals an
   absolute path.

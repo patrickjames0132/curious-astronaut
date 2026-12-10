@@ -633,9 +633,10 @@ button.skylab-crumb:focus-visible {
   color: var(--skylab-ink);
 }
 /* The new-item buttons: + and an icon always, the word while there's room.
-   The words go below 330px of panel: the three need about 290px with
-   their padding, and the margin covers a wider font (Patrick, v9.20.1:
-   "+ Folder" was clipped at the old 300px cutoff). Belt and braces: the
+   The words go below 290px of panel: the three measure about 282px with
+   the row's padding (Patrick's screenshot, v9.41.0), so 330px (v9.20.1,
+   after "+ Folder" clipped at 300px) left a wide empty gap before they
+   folded (Patrick: let the edge come closer). Belt and braces: the
    buttons may also shrink, their words trimming to "…", so nothing is ever
    cut off at the panel's edge. */
 .skylab-side-actions {
@@ -662,7 +663,7 @@ button.skylab-crumb:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@container skylab-side (max-width: 330px) {
+@container skylab-side (max-width: 290px) {
   .skylab-side-actions .skylab-tool-label {
     display: none;
   }

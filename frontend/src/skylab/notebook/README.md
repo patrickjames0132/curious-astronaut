@@ -15,6 +15,8 @@ notebook/
   icons.tsx          — the header's other line icons: </>, M↓, open
   Outputs.tsx        — a code cell's outputs, HTML sandboxed, an embedded
                        video in a player of the app's own
+  statusUnderActions.ts — "Saved" under the buttons' right end when the
+                       header wraps (v9.41.0)
   history.ts         — Undo and Redo, the whole notebook's (pure; v9.25.0)
   intelligence.ts    — squiggles, completions and hover docs as CodeMirror
                        pieces (v9.20.0)
@@ -88,6 +90,14 @@ can still be written and saved.
   The cell is run again, and a banner says the old variables went with it.
 
 ## The header, wide and narrow (v9.20.1)
+
+**"Saved" ends where the buttons end (v9.41.0, Patrick).** A narrow
+header wraps, and the save status drops to its own line at the bar's right
+edge, which a wrapped row of buttons stops short of, so it hung out past
+them. CSS can't see where wrapped items stop (the wrapping box is as wide
+as its line), so `statusUnderActions` measures the buttons and gives the
+status the difference as a right margin, again on every resize of the bar
+(`statusInset`, pure, is what `test/skylab/notebook/` checks).
 
 Every header action has an icon: ▶ ■ for Run all and Interrupt; for Restart,
 an open circular arrow with an outlined stop square in its gap, as PyCharm

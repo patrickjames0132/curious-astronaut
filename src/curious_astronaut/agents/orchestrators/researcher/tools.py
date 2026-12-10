@@ -504,7 +504,16 @@ def read_paper(
         if read_ok:
             deps.read_cache[cache_key] = text
         setattr(deps, budget_attr, getattr(deps, budget_attr) - 1)
-    deps.emit(events.ReadTrace(ok=read_ok, index=index, title=node.title, detail=detail))
+    deps.emit(
+        events.ReadTrace(
+            ok=read_ok,
+            index=index,
+            title=node.title,
+            detail=detail,
+            paper=node.id if read_ok else None,
+            url=(node.url or None) if read_ok else None,
+        )
+    )
     _record_cited(deps, node.id)
     return text
 
@@ -871,6 +880,7 @@ def show_figure(ctx: RunContext[ResearcherDeps], index: int, figure: int) -> str
             slot=slot,
             label=label,
             link=f"https://arxiv.org/abs/{node.arxiv_id}" if node.arxiv_id else node.url,
+            paper=node.id,
         )
     )
     return (

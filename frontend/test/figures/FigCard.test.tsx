@@ -5,7 +5,8 @@
  * Description:
  * A figure card's way back to its source (v9.35.0): the label and the
  * credit both lead there, a library PDF in the library's own viewer at the
- * figure's page, anything else in a new tab.
+ * figure's page, a paper's in its Reader when this exploration has a
+ * thread for it (v9.41.0), anything else in a new tab.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -13,7 +14,17 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import FigCard, { libraryPlace } from '../../src/figures/FigCard'
+import { configureStore } from '@reduxjs/toolkit'
+import type { ReactElement } from 'react'
+import { Provider } from 'react-redux'
+import FigCard from '../../src/figures/FigCard'
+import { figureTarget, libraryPlace, paperThread } from '../../src/figures/openFigure'
+import { store as appStore, type RootState } from '../../src/store'
+import explorations from '../../src/store/explorations'
+import highlight from '../../src/store/highlight'
+import library from '../../src/store/library'
+import transcript from '../../src/store/transcript'
+import workspace from '../../src/store/workspace'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/viewerRequest'
 import type { AnswerFigure } from '../../src/api'
 
@@ -26,7 +37,49 @@ const FIGURE: AnswerFigure = {
   slot: 1,
 }
 
-afterEach(() => cleanup())
+const opened = vi.hoisted(() => vi.fn())
+vi.mock('../../src/figures/openFigure', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/figures/openFigure')>()),
+  openFigureInReader: (threadId: string, paperId: string, target: string | null) => () => {
+    opened(threadId, paperId, target)
+    return Promise.resolve()
+  },
+}))
+
+afterEach(() => {
+  cleanup()
+  opened.mockReset()
+})
+
+/**
+ * The app's state with one thread reading a paper in the exploration on screen.
+ *
+ * @param paper The thread's paper id.
+ * @returns The state.
+ */
+function withPaperThread(paper: string): RootState {
+  const state = structuredClone(appStore.getState())
+  const active = state.explorations.byId[state.explorations.activeId]
+  active.threads = [
+    { ...active.threads[0], id: 'thread-1', paper: { id: paper } },
+  ] as unknown as typeof active.threads
+  return state
+}
+
+/**
+ * Render inside a store.
+ *
+ * @param element What to render.
+ * @param state The store's state, else a fresh one.
+ * @returns The render result.
+ */
+function mount(element: ReactElement, state?: RootState) {
+  const store = configureStore({
+    reducer: { workspace, transcript, highlight, library, explorations },
+    preloadedState: state,
+  })
+  return render(<Provider store={store}>{element}</Provider>)
+}
 
 describe('libraryPlace', () => {
   it('reads a library PDF link as its source and page', () => {
@@ -39,12 +92,31 @@ describe('libraryPlace', () => {
   })
 })
 
+describe('figureTarget', () => {
+  it('reads a float’s label as the Reader’s place', () => {
+    expect(figureTarget('Figure 3')).toBe('figure:3')
+    expect(figureTarget('Fig. 12.4')).toBe('figure:12')
+    expect(figureTarget('Table 2')).toBe('table:2')
+    expect(figureTarget('Algorithm 1')).toBe('algorithm:1')
+    expect(figureTarget(null)).toBeNull()
+    expect(figureTarget('Overview')).toBeNull()
+  })
+})
+
+describe('paperThread', () => {
+  it('finds the thread reading a paper in the exploration on screen, and no other', () => {
+    const state = withPaperThread('p1')
+    expect(paperThread(state, 'p1')).toEqual({ threadId: 'thread-1', paperId: 'p1' })
+    expect(paperThread(state, 'p2')).toBeNull()
+  })
+})
+
 describe('FigCard', () => {
   it('opens a library figure in the library viewer, from its label or its credit', () => {
     const opened = vi.fn()
     const listener = (event: Event) => opened((event as CustomEvent<SourceOpen>).detail)
     window.addEventListener(SOURCE_OPEN_EVENT, listener)
-    render(
+    mount(
       <FigCard figure={{ ...FIGURE, link: '/api/sources/src1/pdf#page=12' }} onEnlarge={vi.fn()} />,
     )
     fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
@@ -57,7 +129,7 @@ describe('FigCard', () => {
   })
 
   it('leads a paper figure to the paper, in a new tab', () => {
-    render(
+    mount(
       <FigCard
         figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602' }}
         onEnlarge={vi.fn()}
@@ -68,8 +140,33 @@ describe('FigCard', () => {
     expect(credit.getAttribute('target')).toBe('_blank')
   })
 
+  it('opens a paper figure in its Reader when this exploration reads the paper', () => {
+    mount(
+      <FigCard
+        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p1' }}
+        onEnlarge={vi.fn()}
+      />,
+      withPaperThread('p1'),
+    )
+    // fireEvent returns false when the click's default (the new tab) was stopped.
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(false)
+    expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1')
+  })
+
+  it('leaves a paper figure to its link when no thread here reads the paper', () => {
+    mount(
+      <FigCard
+        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p2' }}
+        onEnlarge={vi.fn()}
+      />,
+      withPaperThread('p1'),
+    )
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(true)
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it('stays plain text without a link (a turn saved before them)', () => {
-    render(<FigCard figure={FIGURE} onEnlarge={vi.fn()} />)
+    mount(<FigCard figure={FIGURE} onEnlarge={vi.fn()} />)
     expect(screen.queryByRole('link')).toBeNull()
   })
 })

@@ -6625,6 +6625,42 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **A chat figure's chip opens its source, and a chip's blue words
+      are links** *(v9.41.0, Patrick, 2026-12-09)* — the trace's "🖼 Showed
+      Figure 1 of …" chip ends in a blue **source**, which goes where the
+      figure's caption does, through one shared `figures/FigureLink`: a
+      library figure to the viewer at its page, a web image to its page, and
+      a paper's figure to its Reader at the figure (`requestReaderJump`,
+      `figure:3` off the label) **when the paper already has a thread in this
+      exploration** (Patrick: never a new thread or exploration for a
+      figure), else its arXiv page. The figure event carries the paper's node
+      id (`Figure.paper`) for that. A read chip's "full text" / "summary"
+      opens the paper as its `[n]` would (`ReadTrace.paper`/`url`). Every
+      clickable blue word in a chip is underlined at rest, in a fainter blue,
+      firmer on hover (it used to underline on hover only), and a count's ▸
+      caret sits at the middle of the digits rather than on the baseline
+      (`vertical-align: middle` centres on the lowercase x-height, which
+      still read low beside "6 passages"). Saves from before keep plain
+      words.
+
+- [x] **Skylab and Settings polish** *(v9.41.0, Patrick, 2026-12-09)* —
+      - **The notebook bar's "Saved" ends where its buttons end.** A narrow
+        bar wraps and the status dropped to the bar's right edge, past a
+        wrapped row of buttons. CSS can't see where wrapped items stop (the
+        wrapping box is as wide as its line), so
+        `skylab/notebook/statusUnderActions` measures them and gives the
+        status the difference as a right margin, on every resize.
+      - **The file explorer's + Note / + Notebook / + Folder fold to icons
+        below 290px** of panel, not 330px: they measure about 282px, so the
+        edge can come up nearly to "+ Folder" first (Patrick). Their words
+        still trim to "…" if a font runs wider.
+      - **"📁 Change" is "📁 Browse"**, in the Skylab folder and config file
+        rows: the Open-with list's button at rest, lit blue (wash, outline,
+        words) on hover only, and no focus ring, which the OS chooser left on
+        it as it handed focus back.
+      - **"Show all authors" eases its line open and shut** (`ui/AuthorList`,
+        a height animation on the card's line, off under reduced motion).
+
 - [x] **⌥-drag a box over a page in the library's viewer, as in the
       Reader; answers light their passage there** *(v9.40.0, Patrick,
       2026-12-09)* — the library's viewer (v9.31.0) is the Reader's

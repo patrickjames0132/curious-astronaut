@@ -157,6 +157,11 @@ class Figure(BaseModel):
     the paper's page for a paper's figure, the source's PDF at the figure's
     page for a library one (which the frontend opens in the library's own
     viewer). None on saved sessions from before it."""
+    paper: str | None = None
+    """The paper's node id, for a paper's figure (v9.41.0): the frontend
+    opens the paper's Reader at the figure when this exploration already
+    has a thread for it, else follows ``link``. None for a library figure
+    and on saved sessions from before it."""
 
 
 class Cited(BaseModel):
@@ -438,6 +443,11 @@ class ReadTrace(BaseModel):
     index: int | None
     title: str | None
     detail: Literal["summary", "full"]
+    paper: str | None = None
+    """The paper's node id, on a read that worked (v9.41.0): the chip's
+    "full text" / "summary" opens the paper as its ``[n]`` would."""
+    url: str | None = None
+    """The paper's page, for a turn asked with no graph to spotlight it on."""
 
 
 class ExpandTrace(BaseModel):

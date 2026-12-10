@@ -1587,8 +1587,8 @@
 }
 
 /* The items behind a count (v9.33.0, FoundList.tsx). The count itself is the
-   toggle — same words, same colour, plus a caret — and it underlines under
-   the pointer, as does every item in the list it opens: the bubble around
+   toggle — same words, same colour, plus a caret — and it underlines (firmer
+   under the pointer since v9.41.0), as does every item in the list it opens: the bubble around
    them lights up on hover too, and the underline is what says which of the
    two a click will hit (Patrick). The list hangs indented under the chip,
    behind a hairline in the chip's own accent, so it reads as the chip's
@@ -1598,16 +1598,27 @@
   cursor: pointer;
   color: inherit;
   font: inherit;
+  /* Since v9.41.0 every blue word a click acts on is underlined at rest, in
+     a fainter blue (Patrick: a chip's blue status should read as a link);
+     the pointer firms it up, which still says it's this and not the bubble. */
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
 }
 .found-toggle:hover,
 .found-toggle:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: currentColor;
 }
 .found-caret {
   display: inline-block;
   margin-right: 3px;
   font-size: 8px;
+  /* Raised to the middle of the words' capitals and digits ("6 passages"),
+     not sat on their baseline (Patrick): 2px is a quarter of its own 8px.
+     `vertical-align: middle` centred it on the lowercase x-height, which
+     still read low beside digits. */
+  position: relative;
+  top: -0.25em;
   transition: transform 0.18s ease;
 }
 .found-caret.open {

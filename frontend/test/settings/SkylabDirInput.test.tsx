@@ -63,7 +63,7 @@ it('the 📁 button asks the server for a folder and takes the one picked', asyn
   vi.stubGlobal('fetch', fetchMock)
   const onChange = vi.fn()
   render(<Held onChange={onChange} />)
-  fireEvent.click(screen.getByRole('button', { name: /Change/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Browse/ }))
   await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('/Volumes/Work/Lab'))
   expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Lab')
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
@@ -76,7 +76,7 @@ it('a cancelled folder pick changes nothing', async () => {
   vi.stubGlobal('fetch', fetchMock)
   const onChange = vi.fn()
   render(<SkylabDirInput value="/Volumes/Work/Skylab" onChange={onChange} />)
-  const button = screen.getByRole('button', { name: /Change/ })
+  const button = screen.getByRole('button', { name: /Browse/ })
   fireEvent.click(button)
   await waitFor(() => expect(fetchMock).toHaveBeenCalled())
   await waitFor(() => expect(button).not.toHaveProperty('disabled', true))

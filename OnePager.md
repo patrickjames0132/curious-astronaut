@@ -751,29 +751,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **A chat figure's chip opens its source, and every blue status in a
-      chip is a link** — the trace's "🖼 Showed Figure 1.1 of …" chip should
-      go where the figure came from: a library figure to the viewer at its
-      page, a web image to its page, and a paper's figure to its Reader at
-      the figure **when the paper already has a thread in this exploration**
-      (Patrick: never a new thread for it), else its arXiv page. More
-      broadly, a chip's blue words should be clickable and underlined in
-      blue wherever they can lead somewhere. *(From the `todos.md` inbox,
-      2026-12-09.)*
-
-- [ ] **Skylab: the "Saved" status spaces oddly when the header collapses**
-      *(From the `todos.md` inbox, 2026-12-09.)*
-
-- [ ] **Skylab: the file explorer's buttons sit too far apart before they
-      collapse to icons** *(From the `todos.md` inbox, 2026-12-09.)*
-
-- [ ] **No blue outline on the folder-browse buttons** (📁 Change in
-      Settings) *(From the `todos.md` inbox, 2026-12-09.)*
-
-- [ ] **Animate "Show all authors" on a paper's card home** as the list
-      opens and closes (`ui/AuthorList`). *(From the `todos.md` inbox,
-      2026-12-09.)*
-
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →

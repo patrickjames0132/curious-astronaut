@@ -15,7 +15,7 @@
  * writes the whole draft back on Save — the server validates before writing
  * anything, applies accepted writes to the running app live, and returns the
  * exact field error on a rejection (shown red in the footer). General's
- * config-file row is the one hand-rendered control (a path field plus a 📁
+ * config-file row is the one hand-rendered control (a path field plus a Browse
  * button that opens the OS file chooser via the backend — a browser's own
  * picker never reveals absolute paths); a missing default config.json is
  * auto-created from the example server-side.
@@ -192,7 +192,7 @@ export const DEFAULT_SKYLAB_DIR = '~/Documents/Skylab'
  * the default written out rather than an empty box meaning it. Typed text
  * is kept as typed while editing (so it can be cleared to type another);
  * the default itself, or a box left empty, saves as no setting, which is the
- * default. A 📁 Change button beside it opens the OS folder chooser
+ * default. A Browse button beside it opens the OS folder chooser
  * (v9.30.2), like the config file's Location row.
  *
  * @param props Component props.
@@ -254,7 +254,7 @@ export function SkylabDirInput({
         disabled={picking}
         onClick={() => void browse()}
       >
-        📁 Change
+        📁 Browse
       </button>
     </div>
   )
@@ -1097,7 +1097,7 @@ const ROW_DEFS: RowDef[] = [
     key: 'skylab-dir',
     section: 'skylab',
     label: 'Skylab folder',
-    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or browse with 📁. Changing it starts Skylab in the new folder; move your files over yourself.',
+    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or Browse. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
       <SkylabDirInput
         value={draft.storage.skylab_dir}
@@ -2267,7 +2267,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       <span>Location</span>
                       <span className="settings-hint">
                         The config file this app runs on — every setting above reads from and saves
-                        to it. Type a path and press Enter, or browse with 📁.
+                        to it. Type a path and press Enter, or Browse.
                       </span>
                     </div>
                     <div className="settings-row-control settings-locationbar">
@@ -2288,7 +2288,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         disabled={saving}
                         onClick={() => void chooseConfigFile()}
                       >
-                        📁 Change
+                        📁 Browse
                       </button>
                     </div>
                   </div>
