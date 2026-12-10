@@ -11,14 +11,20 @@
  * It is the Reader's PDF view without the paper: the pages (`PdfView`, read
  * through the Reader's routes as `source:<id>`), zoom, the contents, and a
  * highlight's Explain, Simplify and Chat, asked about the page in Nova's
- * chat (`useSourceView`). What keys on a paper (citation cards, Knowledge
+ * chat (`useSourceView`). Since v9.40.0, the Reader's ⌥-drag box too
+ * (`useBoxDraw`): over an equation, a figure or a table, its words read by
+ * the server and its picture sent along, as the Reader's PDF view sends one.
+ * And an answer to a highlight or a box lights it on the page, as the
+ * Reader's do (`usePdfPassages`, set by `assistant/useAnswerPassages`),
+ * until something else is chosen: another answer, Esc, or a new highlight
+ * or box. What keys on a paper (citation cards, Knowledge
  * Graph and criticism notes, the lecture) isn't here.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   fetchPdfContents,
   fetchPdfPassage,
@@ -28,16 +34,20 @@ import {
   type Source,
 } from '../api'
 import type { PassageQuote } from '../assistant/askAssistant'
-import { readerMessage } from '../reader/askReader'
+import { BOXED_AREA, readerMessage } from '../reader/askReader'
 import { pdfPageId } from '../reader/links'
+import { usePdfPassages, type PdfLight } from '../reader/usePdfPassages'
 import PdfView from '../reader/PdfView'
 import type { PdfOutlineEntry } from '../reader/pdf'
 import { selectionSpan } from '../reader/pdfPlaces'
 import { readerSelectionText, selectionSource } from '../reader/selectionText'
+import { boxOnScreen, boxPlace, PDF_FRAMES, useBoxDraw } from '../reader/useBoxDraw'
 import { ZOOMS, zoomStep } from '../reader/zoom'
 import SelectionMenu from '../selection/SelectionMenu'
-import { useTextSelection } from '../selection/useTextSelection'
-import { useAppDispatch } from '../store'
+import { pillAnchor, useTextSelection } from '../selection/useTextSelection'
+import InfoTip from '../ui/InfoTip'
+import { useAppDispatch, useAppSelector } from '../store'
+import { passagesCleared } from '../store/highlight'
 import { askSource, setSourceOnScreen, sourceRef } from './useSourceView'
 import '../reader/reader.css'
 import './viewer.css'
@@ -186,18 +196,6 @@ export default function SourceViewer({
   }, [ref, provider])
   const outline = contents.length ? contents : (info?.outline ?? [])
 
-  // Esc closes the viewer, unless it's closing the contents first.
-  useEffect(() => {
-    if (hidden) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (contentsOpen) setContentsOpen(false)
-      else onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [contentsOpen, hidden, onClose])
-
   const { selection, clear: clearSelection } = useTextSelection(pdfRef, !!info, readerSelectionText)
 
   const jump = (entry: PdfOutlineEntry) => {
@@ -207,6 +205,122 @@ export default function SourceViewer({
     if (!page || !pane) return
     const scale = Number(page.dataset.scale) || 1
     pane.scrollTo({ top: page.offsetTop + (entry.top ?? 0) * scale - 16 })
+  }
+
+  // A box drawn with ⌥-drag (v9.40.0), as in the Reader's PDF view: its
+  // words are read as soon as it's drawn, and it's asked about like a
+  // highlight, pictured (the server crops the place for the model).
+  const {
+    box,
+    moved: boxMoved,
+    clear: clearBox,
+  } = useBoxDraw(paneRef, !!info && !failure && !hidden, PDF_FRAMES)
+  const boxDone = box?.done ? box : null
+  const boxRead = useRef<Promise<{ text: string }> | null>(null)
+  useEffect(() => {
+    boxRead.current = boxDone
+      ? fetchPdfPassage(ref, provider, { places: [boxPlace(boxDone)] }).catch(() => ({
+          text: '',
+        }))
+      : null
+  }, [boxDone, ref, provider])
+  const boxMenu = useMemo(() => {
+    const pane = paneRef.current
+    const onScreen = boxDone && pane ? boxOnScreen(pane, PDF_FRAMES, boxDone) : null
+    return onScreen ? { text: '', ...pillAnchor(onScreen) } : null
+    // boxMoved: the page scrolled under the box, so its menu moves too.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxDone, boxMoved])
+
+  // An answer's passage, lit (v9.40.0): the one asked about, a highlight
+  // or a box, else the answer's quotes, found on the pages and drawn as the
+  // Reader draws them. Only this source's.
+  const litPassages = useAppSelector((state) => state.highlight?.passages)
+  const lit = litPassages?.threadId === ref ? litPassages : null
+  const pdfLight = useMemo<PdfLight | null>(
+    () =>
+      lit && (lit.passage || lit.places.length || lit.labels.length || lit.quotes.length)
+        ? { passage: lit.passage, places: lit.places, labels: lit.labels, quotes: lit.quotes }
+        : null,
+    [lit],
+  )
+  const pdfPaper = useMemo(() => (info ? { ref, provider } : null), [info, ref, provider])
+  const { lit: pdfLit } = usePdfPassages(pdfPaper, paneRef, pdfLight, lit?.scroll ?? 0)
+  // A new highlight or box lets the light go (not one still standing when
+  // its answer finishes: that answer is what lit it).
+  const litNow = useRef(false)
+  litNow.current = !!pdfLight
+  useEffect(() => {
+    if ((selection || boxDone) && litNow.current) dispatch(passagesCleared())
+  }, [selection, boxDone, dispatch])
+
+  // **Esc lets go of one thing at a time** (Patrick): the contents, then a
+  // drawn box, then the lit passage, then the viewer. Read when the key
+  // comes, in the capture phase, ahead of the box's own listener and of the
+  // re-render its letting go causes (a real keypress runs React between
+  // listeners, so state read in a later one had already moved on).
+  const escState = useRef({ contentsOpen, boxed: false, lit: false })
+  escState.current = { contentsOpen, boxed: !!boxDone, lit: !!pdfLight }
+  useEffect(() => {
+    if (hidden) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const now = escState.current
+      if (now.contentsOpen) setContentsOpen(false)
+      else if (now.boxed) clearBox()
+      else if (now.lit) dispatch(passagesCleared())
+      else return
+      // Handled: the viewer stays open.
+      event.preventDefault()
+    }
+    const onClosingKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keydown', onClosingKey)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keydown', onClosingKey)
+    }
+  }, [hidden, onClose, clearBox, dispatch])
+
+  /**
+   * Ask about a passage of the source: Chat attaches it to Nova's bar,
+   * Explain and Simplify ask at once.
+   *
+   * @param action The menu's button.
+   * @param passage The words (or `BOXED_AREA` for a box with none).
+   * @param from Where it is, as a phrase ("page 12").
+   * @param places Where it sits in the PDF, when known.
+   */
+  const ask = (
+    action: (typeof MENU)[number]['action'],
+    passage: string,
+    from: string,
+    places: PdfPlace[] | undefined,
+  ) => {
+    const where = `${from} of ${source.title}`
+    if (action === 'chat') {
+      onAssistant({ text: passage, from: where, places })
+      return
+    }
+    onAssistant()
+    void dispatch(
+      askSource({
+        threadId: '',
+        question: readerMessage(action, passage, where),
+        provider,
+        places,
+      }),
+    )
+  }
+
+  const pickBox = async (action: (typeof MENU)[number]['action']) => {
+    if (!boxDone) return
+    const read = await boxRead.current
+    clearBox()
+    // A figure has no words: the picture is the passage.
+    ask(action, read?.text || BOXED_AREA, `page ${boxDone.page}`, [boxPlace(boxDone)])
   }
 
   const pick = async (action: (typeof MENU)[number]['action'], browserPassage: string) => {
@@ -225,20 +339,7 @@ export default function SourceViewer({
       if (read.text) passage = read.text
       if (read.places.length) places = read.places
     }
-    const where = `${from} of ${source.title}`
-    if (action === 'chat') {
-      onAssistant({ text: passage, from: where, places })
-      return
-    }
-    onAssistant()
-    void dispatch(
-      askSource({
-        threadId: '',
-        question: readerMessage(action, passage, where),
-        provider,
-        places,
-      }),
-    )
+    ask(action, passage, from, places)
   }
 
   return (
@@ -312,6 +413,8 @@ export default function SourceViewer({
               onLoaded={setInfo}
               onFailed={setFailure}
               zoom={zoom}
+              box={box}
+              lit={pdfLit}
             />
           )}
         </div>
@@ -378,6 +481,16 @@ export default function SourceViewer({
                   <span className="source-viewer-page-total">/ {info.pages}</span>
                 </label>
               )}
+              <InfoTip label="How to use the viewer" className="reader-controls-help">
+                <p>
+                  Select text, a word, a sentence or an equation, for Explain, Simplify or Chat.
+                </p>
+                <p>
+                  Hold ⌥ (Alt) and drag to draw a box over an equation, a figure or a table, and ask
+                  about it the same way: Nova sees a picture of it.
+                </p>
+                <p>− and + zoom; the percentage fits the page to the width.</p>
+              </InfoTip>
             </div>
           </div>
         )}
@@ -390,6 +503,17 @@ export default function SourceViewer({
             label: item.label,
             title: item.title,
             onPick: (passage) => void pick(item.action, passage),
+          }))}
+        />
+      )}
+      {boxMenu && !selection && (
+        <SelectionMenu
+          selection={boxMenu}
+          label="Boxed area"
+          actions={MENU.map((item) => ({
+            label: item.label,
+            title: item.title,
+            onPick: () => void pickBox(item.action),
           }))}
         />
       )}

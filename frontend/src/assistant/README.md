@@ -16,6 +16,9 @@ and the dock's controls. Until stage 3 the course (v8.25.0) and the Reader
 assistant/
   views.ts            — what a view lends the one assistant (AssistantView):
                         its words, how it asks, what its answers light
+  useAnswerPassages.ts — what an answer lights in the PDF beside it: the
+                        Reader's (v8.45.0) and the library viewer's
+                        (v9.40.0), keyed in `store/highlight` by the view
   askAssistant.ts     — the stream engine (`streamAnswer`, a thunk), the
                         course's and the Reader's asking through it, Stop and
                         Clear, the passage messages

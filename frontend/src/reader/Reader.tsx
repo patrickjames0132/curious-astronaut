@@ -90,7 +90,14 @@ import { labelElements, labelsInRange, labelsOf, readBox } from './textBox'
 import { usePdfPassages, type PdfLight } from './usePdfPassages'
 import PdfView, { type PdfMarginNote } from './PdfView'
 import type { PdfOutlineEntry } from './pdf'
-import { askReader, documentRef, guideReader, readerMessage, setReadingSection } from './askReader'
+import {
+  askReader,
+  BOXED_AREA,
+  documentRef,
+  guideReader,
+  readerMessage,
+  setReadingSection,
+} from './askReader'
 import {
   PDF_TEXT_DRAWN,
   ReaderLinksContext,
@@ -115,10 +122,6 @@ const CONTENTS_DEPTH = 3
 /** Room left above a PDF heading a jump lands on, as the text view's
  *  `scroll-padding-top` leaves above its headings. */
 const HEADING_ROOM = 24
-
-/** What a box with no words in it (a figure) is quoted as: the model sees
- *  its picture. */
-const BOXED_AREA = 'the boxed area, pictured'
 
 /**
  * Papers being read in, by ref. Module-level so leaving the Reader mid-load

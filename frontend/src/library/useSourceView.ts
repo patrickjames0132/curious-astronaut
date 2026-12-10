@@ -10,13 +10,16 @@
  * `reader` view. Like Skylab's, it names a source, not a paper: its
  * questions are tagged with it (`store/chats`' `libraryTag`), a click on the
  * tag opens the viewer there, and the router never places them elsewhere.
+ * Since v9.40.0 its answers light what they're about on the page, as the
+ * Reader's do (`assistant/useAnswerPassages`), keyed `source:<id>`.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useMemo } from 'react'
-import { streamAskReader, type Provider, type Source } from '../api'
+import { useCallback, useMemo } from 'react'
+import { streamAskReader, type Provider, type Source, type TurnTag } from '../api'
+import { useAnswerPassages } from '../assistant/useAnswerPassages'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
@@ -76,6 +79,15 @@ export function askSource(request: AssistantQuestion) {
  * @returns The view, or null.
  */
 export function useSourceView(source: Source | null, provider: Provider): AssistantView | null {
+  // An answer to a highlight or a box lights it in the book, as the Reader's
+  // do in a paper (v9.40.0, `assistant/useAnswerPassages`): only the answers
+  // to questions asked beside this source.
+  const sourceId = source?.id
+  const ownsTag = useCallback(
+    (tag: TurnTag | undefined) => tag?.tool === 'library' && tag.sourceId === sourceId,
+    [sourceId],
+  )
+  const passages = useAnswerPassages(sourceId ? sourceRef(sourceId) : undefined, ownsTag)
   return useMemo<AssistantView | null>(
     () =>
       source
@@ -86,22 +98,25 @@ export function useSourceView(source: Source | null, provider: Provider): Assist
             available: true,
             placeable: false,
             ask: askSource,
+            passages,
             copy: {
               hint:
                 'Ask Nova about this source: what a passage means, where an idea comes from. ' +
-                'Highlight text and choose Explain or Simplify to ask about it here, or Chat ' +
-                'to attach it and ask anything.',
+                'Highlight text, or hold ⌥ (Alt) and drag a box over a figure or an equation, ' +
+                'and choose Explain or Simplify to ask about it here, or Chat to attach it and ' +
+                'ask anything.',
               context: `Asking about ${source.title}, from the page you’re reading`,
               tip:
                 'Nova reads the page you’re on and as much of the rest as fits, and searches ' +
                 'your library and the web when a question reaches past it. Its chats are this ' +
                 'source’s own, kept with it rather than in an exploration (switch or start ' +
-                'one under the title).',
+                'one under the title). An answer to a highlight or a box lights it on the ' +
+                'page: click the answer to go back to it.',
               placeholder: `Ask Nova about ${source.title}…`,
               className: 'library-assistant',
             },
           }
         : null,
-    [provider, source],
+    [provider, source, passages],
   )
 }

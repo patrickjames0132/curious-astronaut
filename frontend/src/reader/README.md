@@ -178,6 +178,8 @@ Conclusion landed **1,000px** short. Two fixes:
 Hold ⌥ (Alt) and drag over a PDF page to draw a box, for what a text
 selection can't grab: an equation, a figure, a table (`useBoxDraw`, which
 draws in either view's frames: the PDF's pages, the text's article). The
+library's viewer draws the same box over a book's pages since v9.40.0
+(`library/SourceViewer`), sharing `BOXED_AREA` from `askReader`. The
 highlight menu comes up over it (`SelectionMenu`, labelled "Boxed area",
 placed by `pillAnchor`), and it's asked about the way a highlight is,
 because a box is a place (`PdfPlace`, from v8.45.0, below):
@@ -270,8 +272,9 @@ stay lit until something else is chosen.
   won't flow inline, and the words after a quote broke onto their own line); a stray marker (a quote still
   streaming) never shows. A question asked from a highlight already knows
   its passage ("Explain this passage from …: “…”"), so that's lit too.
-- **What lights it, and when** (`useReaderView`, `store/highlight`'s
-  `passages`): **an answer stands for the passage its question was asked
+- **What lights it, and when** (`useReaderView`, through
+  `assistant/useAnswerPassages` since v9.40.0, when the library's viewer
+  became its second user; `store/highlight`'s `passages`): **an answer stands for the passage its question was asked
   about**, exactly as highlighted, and an answer to a typed question for its
   quotes (Patrick, 2026-10-25: clicking the answer lit bits of its quotes,
   not the passage he'd highlighted). An answer finishing lights that where
