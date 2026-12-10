@@ -425,7 +425,9 @@ The five sessions:
   blocking. **Secrets only report**, and skip `config.json` and `.env` —
   both gitignored, both *meant* to hold live keys, so failing on them would
   leave the gate permanently red on any machine that has run the app; a key in
-  a **tracked** file is still caught. Waive a specific finding in a
+  a **tracked** file is still caught. It skips the gitignored `data/` too
+  (since v9.36.0): Skylab's notebook Python lives in `data/skylab-python`,
+  and walking its site-packages hung the scan for 53 minutes. Waive a specific finding in a
   `.trivyignore` with a comment saying why and when to revisit — don't raise
   `--severity` or drop the exit code. It still **skips cleanly when `trivy`
   isn't on PATH**, so the gate stays green locally without it; trivy is pinned
