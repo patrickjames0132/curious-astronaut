@@ -37,6 +37,7 @@ import highlightReducer from '../../src/store/highlight'
 import libraryReducer from '../../src/store/library'
 import transcriptReducer, {
   chatBeatAdded,
+  tokenAppended,
   turnStarted,
   turnsDroppedFrom,
 } from '../../src/store/transcript'
@@ -870,5 +871,81 @@ describe('editing a question', () => {
     expect(ask.mock.calls[0]).toEqual([
       expect.objectContaining({ question: 'what is the encoder?', typed: true }),
     ])
+  })
+})
+
+describe('the highlight menu over Nova\u2019s answers (v9.35.0)', () => {
+  /**
+   * Select a phrase inside the element holding some text, and let go.
+   *
+   * @param holder The text of the element to select in.
+   * @param phrase The words to select.
+   */
+  function highlight(holder: RegExp, phrase: string) {
+    // jsdom lays nothing out; the pill only needs a box to sit by.
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect(100, 200, 80, 16)
+    const element = screen.getByText(holder)
+    const textNode = element.firstChild!
+    const start = textNode.textContent!.indexOf(phrase)
+    const range = document.createRange()
+    range.setStart(textNode, start)
+    range.setEnd(textNode, start + phrase.length)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    fireEvent.mouseUp(element)
+  }
+
+  beforeEach(() => {
+    turns = [
+      turnStarted('What does Q-learning do?'),
+      tokenAppended('Q-learning bootstraps from its own estimates.'),
+    ]
+  })
+
+  it('explains a passage of an answer, in the same chat', async () => {
+    render(<Teacher onClose={() => {}} />)
+    highlight(/bootstraps from/, 'bootstraps')
+    const menu = await screen.findByRole('toolbar', { name: 'Highlighted answer text' })
+    expect([...menu.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      'Explain',
+      'Simplify',
+      'Chat',
+    ])
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Explain' }))
+    expect(send).toHaveBeenCalledWith(
+      'Explain this passage from Nova\u2019s answer:\n\n\u201cbootstraps\u201d',
+      undefined,
+      expect.anything(),
+      [],
+      false,
+    )
+    expect(screen.queryByRole('toolbar', { name: 'Highlighted answer text' })).toBeNull()
+  })
+
+  it('offers nothing over the reader\u2019s own question', () => {
+    render(<Teacher onClose={() => {}} />)
+    highlight(/What does Q-learning/, 'Q-learning')
+    expect(screen.queryByRole('toolbar', { name: 'Highlighted answer text' })).toBeNull()
+  })
+
+  it('attaches a passage to the bar with Chat, and sends it with the question', async () => {
+    render(<Teacher onClose={() => {}} />)
+    highlight(/bootstraps from/, 'its own estimates')
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Chat' }))
+    const quote = screen.getByRole('group', { name: 'Attached passage' })
+    expect(quote.textContent).toContain('\u201cits own estimates\u201d')
+    expect(quote.textContent).toContain('From Nova\u2019s answer')
+    const field = screen.getByRole('textbox', { name: /Ask Nova/ })
+    fireEvent.change(field, { target: { value: 'Why is that a problem?' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(send).toHaveBeenCalledWith(
+      'About this passage from Nova\u2019s answer:\n\n\u201cits own estimates\u201d\n\nWhy is that a problem?',
+      undefined,
+      expect.anything(),
+      [],
+      false,
+    )
+    expect(screen.queryByRole('group', { name: 'Attached passage' })).toBeNull()
   })
 })

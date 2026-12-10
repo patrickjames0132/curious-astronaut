@@ -52,6 +52,16 @@
 .chat-fig-credit:hover {
   text-decoration: underline;
 }
+/* The label leads where the credit does (v9.35.0), and keeps its own look:
+   bold, in the caption's colour, underlined on hover. */
+.chat-fig-label {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.chat-fig-label:hover {
+  text-decoration: underline;
+}
 
 /* Click-to-enlarge lightbox for an answer figure. */
 .fig-lightbox {

@@ -25,7 +25,8 @@ Then dig in:
   it reads the paper, explains it in code, fixes a failing cell, and proposes
   its changes inline for you to accept or reject.
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
-  PDFs and the web, and cites its sources.
+  PDFs and the web, and cites its sources. Highlight part of an answer to have
+  it explained or simplified, or to ask about it.
 
 It runs on your own machine and pulls papers live from
 [Semantic Scholar](https://www.semanticscholar.org) and
