@@ -79,6 +79,18 @@ def test_an_old_chunking_block_is_shown_and_saved_in_its_new_shape(client, _conf
     assert config.sources.chunking.strategy == "section"
 
 
+def test_an_old_embedding_dim_is_dropped_from_the_draft(client, _config_file):
+    """The vector size comes from the model now: a file that still says
+    ``embedding.dim`` reaches the modal without it, so a save leaves it out."""
+    payload = json.loads(_config_file.read_text())
+    payload["sources"]["embedding"]["dim"] = 384
+    _config_file.write_text(json.dumps(payload))
+    draft = client.get("/api/settings").json["config"]
+    assert "dim" not in draft["sources"]["embedding"]
+    assert client.put("/api/settings", json={"config": draft}).status_code == 200
+    assert "dim" not in json.loads(_config_file.read_text())["sources"]["embedding"]
+
+
 def test_put_writes_the_file_and_applies_live(client, _config_file):
     payload = json.loads(_config_file.read_text())
     payload["graph"]["cache_ttl"] = 123
@@ -477,3 +489,24 @@ def test_chat_models_drop_the_live_voice_line():
     assert settings_routes._chat_models("openai", ids) == ["gpt-6-astra", "gpt-5.5"]
     google = ["gemini-live-2.5-flash", "gemini-flash-latest"]
     assert settings_routes._chat_models("google", google) == ["gemini-flash-latest"]
+
+
+def test_embedding_models_offer_the_curated_list_and_a_search(client, monkeypatch, tmp_path):
+    from curious_astronaut.services.sources import catalog
+
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))  # nothing downloaded
+
+    searched = []
+    monkeypatch.setattr(
+        catalog, "search_hub", lambda query: searched.append(query) or [{"id": "a/b", "downloads": 1}]
+    )
+    body = client.get("/api/settings/embedding-models?q=bge").json
+    assert searched == ["bge"]
+    assert body["results"] == [{"id": "a/b", "downloads": 1}]
+    assert body["suggested"][0] == {
+        "id": "sentence-transformers/all-MiniLM-L6-v2",
+        "size_mb": 90,
+        "note": "Fast and small. The default.",
+        "query_prefix": "",
+        "downloaded": False,
+    }

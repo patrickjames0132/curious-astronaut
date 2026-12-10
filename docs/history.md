@@ -3539,6 +3539,75 @@ now lives in the parent exploration; switching graphs resumes its own transcript
       continues as "Measure the chunking strategies against retrieval quality"
       in the OnePager.)*
 
+- [x] **Read the vector size from the model, not a setting** *(v9.37.0)* —
+      `sources.embedding.dim` (Settings › Library › Embedding › Vector size)
+      existed only because `store.connect()` made `chunks_vec` as `float[dim]`
+      before the model had loaded (lazily — it's the 1 GB torch import), so the
+      width had to come from config; the model's real size was compared at load
+      and a mismatch merely logged. The setting couldn't do its job: an existing
+      table kept its width (`CREATE … IF NOT EXISTS`), and a new model makes
+      every stored vector meaningless anyway. Patrick asked why it was needed at
+      v9.34.0's review; it wasn't.
+
+      **The library records its model.** The first ingest makes the vector table
+      from the vectors in hand, and `library_meta` records the model and size
+      that filled it (`store.prepare_vectors`). A library from before the record
+      is adopted as the configured model's, at its table's width — Patrick's
+      4,695 passages read back as MiniLM, 384, unchanged.
+
+      **A changed model makes the library stale** (`store.is_stale`): passages
+      there, and the configured model (or the loaded model's vector size) isn't
+      the one that made them. Search then goes by keywords alone — rather than
+      matching noise, or failing on a width mismatch — and uploads, links and
+      re-chunks are refused (checked before any extraction or embedding), since
+      two models' vectors in one table make search meaningless. An emptied
+      library takes the new model on its next upload.
+
+      **Re-embed** (`ingest.reembed_library`, `POST /api/sources/reembed`): the
+      Library names both models and offers *Re-embed N passages*, with progress.
+      It re-embeds the **stored passages** rather than re-chunking each source —
+      every source qualifies, a PDF whose file was never kept included, and it
+      costs embedding alone — then remakes the table at the new width and fills
+      it in one transaction. An old config's `dim` is dropped on load and from
+      the settings draft, and Settings lost its Vector size row. *(From
+      Patrick's question at v9.34.0's review, 2026-12-09; shipped 2026-12-09,
+      browser-tested by Patrick.)*
+
+- [x] **Pick the embedding model from a list** *(v9.39.0)* — Settings ›
+      Library › Embedding › Model was a free-text field wanting an exact
+      sentence-transformers id. Patrick asked for a dropdown of Hugging Face
+      models instead, and chose **a curated list plus a hub search** over
+      either alone. It went through three shapes at review: a button opening a
+      panel in place (it "sort of just pops up"), the same unfolding smoothly
+      (still not right, and it pushed the rows below down), then the shape he
+      named — **the full-screen chat's quick search**, with the local cache's
+      place taken by the suggestions. So: type into the field, and a list pops
+      *over* the rows below (they don't move), Suggested then Hugging Face, a
+      spinner and status line while the search runs, ↑↓/Enter/Esc and a footer
+      saying what Enter does — built from the quick search's own panel and row
+      styles, so the two can't drift.
+
+      **The curated few** (`services/sources/catalog.py`) are models known to
+      load with plain `SentenceTransformer(id)` and to need nothing but a
+      *query* prefix, and a pick sets it (bge's instruction, or none); the e5
+      family, which also prefixes passages, is left out. **The hub search** was
+      checked against the live API first, and its obvious filter turned out to
+      filter nothing (`library=` returned a time-series and a speech model), so
+      it uses `filter=sentence-transformers`, keeps only embedders (not the
+      library's rerankers) and drops remote-code and GGUF models, neither of
+      which would load. Each row names its **download size** unless the model
+      is **already downloaded** (Patrick): sizes from the parameter counts the
+      hub reports per number type (MiniLM: 90.9 MB, matching its file), and
+      downloaded-ness from the local Hugging Face cache. Any typed id still
+      works, offline included.
+
+      Also asked for at review, and shipped with it: a **Cancel** for the
+      Library's re-embed (v9.37.0). Nothing is written until every vector is
+      made, so a cancel leaves the library exactly as it was. Patrick floated
+      a model *per document* too — filed in the OnePager as a thought, with
+      its costs. *(From Patrick's review of v9.37.0, 2026-12-09; shipped
+      2026-12-09.)*
+
 ### Citation graph — landmark/latest & mega-papers
 
 - [x] **Refresh the corpus incrementally instead of re-downloading it**
@@ -4561,6 +4630,56 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       recommendation stay. *(From the `todos.md` inbox, 2026-07-10.)*
 
 ### Saved sessions & workspaces
+
+- [x] **Skylab stage 5, step 1: Nova edits the notebook as it goes**
+      *(v9.38.0; Patrick, 2026-12-09)* — in the Autonomous run mode, Nova
+      changes the notebook itself instead of proposing fenced blocks. Asked
+      how its edits should show in the chat, Patrick picked **chips, no
+      code**: the code lives only in the notebook.
+      - **Two tools** (`researcher/running.py`): `write_cell` replaces a
+        cell's source and `insert_cell` adds a code or Markdown cell after
+        another, up to 30 edits an answer. They edit the researcher's own
+        copy of the notebook (`NotebookCell`s), so `run_cell` runs what Nova
+        just wrote: write, run, read the traceback, fix, run again.
+      - **Each edit lands at once** (`CellEdit` → `applyNovaEdit`), on the
+        notebook's Undo, with a step chip: "✎ Edited cell 3 of dqn.ipynb ·
+        updated" or "✎ Added cell 4 … · new", the blue word opening the cell.
+        The run chip's outcomes became "success" and "error" (Patrick, over
+        "ran" and "raised an error").
+      - **The Skylab prompt splits by mode**: Ask keeps the proposal
+        instructions word for word; Autonomous says to use the tools, write
+        an explanation cell before each code cell, and retry a failing cell
+        a few times before saying what's wrong.
+      - **Known gap:** cells are referred to by number, so cells the reader
+        adds or deletes during an answer make Nova's numbers drift; the fix
+        (refer by id) is the same one the chips need.
+
+- [x] **Skylab stage 5's spike: Nova runs a notebook's cells**
+      *(v9.36.0; Patrick, 2026-12-07 to 2026-12-09)* — the first build step
+      of stage 5 ("Nova implements a paper: Nova runs what it writes"), after
+      its four decisions were settled with Patrick (recorded in the
+      OnePager's stage 5 entry: the run mode picks the review shape; Ask
+      before running is the default; budgets are a control per request; Run
+      with limits waits for stage 7's Docker sandbox).
+      - **`run_cell`** (`researcher/running.py`) runs a code cell in the
+        kernel the notebook's editor started, so it sees the reader's
+        variables, and Nova reads back the output trimmed as the prompt trims
+        a notebook. Offered only in the `autonomous` run mode with a kernel
+        still running; until the mode switch exists, the mode is a browser
+        flag (`localStorage['skylab.runMode'] = 'autonomous'`).
+      - **Live output.** The model's stream is silent while a tool runs, so
+        events a tool queued used to wait for it to finish. `streams.drive`
+        gained a heartbeat (`TICK`), and the researcher drains on it; a test
+        fails if the heartbeat goes. The notebook shows Nova's run as it shows
+        the reader's own (`showRun`, shared): the `[*]`, outputs streaming in.
+      - **A "▶ Ran cell 7 of dqn.ipynb" chip** in the answer's steps, running
+        then ran or raised; its blue outcome opens the notebook scrolled to
+        that cell, lit a moment (Patrick: only the blue text, as on the other
+        chips).
+      - **Two bugs the browser test found, both older than the spike** (see
+        `docs/bugs.md`): a notebook with a big saved output read as empty to
+        Nova (since v9.21.0), and the general chat's look-before-you-answer
+        guard forced library and web searches on every Skylab answer.
 
 - [x] **Skylab: Undo and Redo, the whole notebook's** *(v9.25.0; Patrick,
       2026-12-04)* — Patrick asked for Undo/Redo buttons and shortcuts in

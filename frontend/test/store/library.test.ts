@@ -29,6 +29,14 @@ const A_SOURCE: Source = {
 
 const DEFAULT_CHUNKING = { strategy: 'fixed', unit: 'characters', size: 900, overlap: 150 } as const
 
+const EMBEDDING = {
+  model: 'sentence-transformers/all-MiniLM-L6-v2',
+  dim: 384,
+  current: 'sentence-transformers/all-MiniLM-L6-v2',
+  stale: false,
+  passages: 12,
+}
+
 describe('library slice', () => {
   it('starts empty, un-loaded, and assumed-available', () => {
     const state = reducer(undefined, { type: 'noop' })
@@ -37,6 +45,7 @@ describe('library slice', () => {
       sources: [],
       defaultChunking: null,
       maxTokens: null,
+      embedding: null,
       loaded: false,
       loading: false,
     })
@@ -58,6 +67,7 @@ describe('library slice', () => {
           sources: [A_SOURCE],
           default_chunking: DEFAULT_CHUNKING,
           max_tokens: 254,
+          embedding: EMBEDDING,
         },
         'req-1',
         undefined,
@@ -68,6 +78,7 @@ describe('library slice', () => {
       sources: [A_SOURCE],
       defaultChunking: DEFAULT_CHUNKING,
       maxTokens: 254,
+      embedding: EMBEDDING,
       loaded: true,
       loading: false,
     })
@@ -78,7 +89,13 @@ describe('library slice', () => {
     const state = reducer(
       undefined,
       loadLibrary.fulfilled(
-        { available: false, sources: [], default_chunking: null, max_tokens: null },
+        {
+          available: false,
+          sources: [],
+          default_chunking: null,
+          max_tokens: null,
+          embedding: null,
+        },
         'req-1',
         undefined,
       ),

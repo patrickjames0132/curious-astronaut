@@ -51,7 +51,15 @@ What `run` reads off `request["view"]`; everything else (`question`,
   `known?` / `learning?` (the course's concepts checked off, and not).
 - **`skylab`** (v9.21.0): `file` (workspace-relative), `content` (the
   text as the editor holds it, a notebook's `.ipynb` JSON), `focus?` (the
-  0-based cell in focus). `context.skylab_context` lays it out (a cell's
+  0-based cell in focus), and since v9.36.0 `kernel?` and `run_mode?`
+  (`ask` | `autonomous`): with `autonomous` and a kernel that's still
+  running, `context.skylab_kernel` hands the researcher the kernel and the
+  notebook's cells (`NotebookCell`s: kind and source), and Nova may run
+  and, since v9.38.0, edit them (`researcher/running.py`). Each
+  Skylab question logs `skylab ask: run_mode=… kernel_sent=… may_run=…`. A
+  notebook is **parsed whole and trimmed after**: cutting its raw JSON first
+  (as stage 4 did, at 160,000 characters) left it invalid, and a notebook with
+  one saved animation read as empty. `context.skylab_context` lays it out (a cell's
   stream output and result clipped, an error's last 20 traceback lines whole
   with ANSI stripped, a plot named not sent, at most 40,000 characters), then
   appends the paper whose folder it sits in (`services/skylab`'s `paper_of`,

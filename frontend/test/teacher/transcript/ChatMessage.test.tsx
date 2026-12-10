@@ -752,3 +752,88 @@ describe('the items behind a count (v9.33.0)', () => {
     expect(screen.getByText(/grounded in 1 paper/)).toBeTruthy()
   })
 })
+
+describe('a cell Nova ran (Skylab stage 5)', () => {
+  const run = (overrides: Partial<TraceEvent> = {}): TraceEvent => ({
+    action: 'run',
+    ok: true,
+    file: 'RL/Atari/dqn.ipynb',
+    cell: 7,
+    ...overrides,
+  })
+
+  it('names the cell and the notebook, running and then ran or raised', () => {
+    const { rerender } = render(
+      <ChatMessage
+        message={turn({ trace: [run({ pending: true })] })}
+        active={false}
+        streaming
+        working
+        onEnlarge={() => {}}
+      />,
+    )
+    expect(screen.getByText(/Running/).textContent).toContain('Running cell 7 of dqn.ipynb')
+    // Nothing to open until it has run.
+    expect(screen.queryByTitle('Open dqn.ipynb at cell 7')).toBeNull()
+    rerender(
+      <ChatMessage
+        message={turn({ trace: [run({ failed: true })] })}
+        active={false}
+        streaming
+        working
+        onEnlarge={() => {}}
+      />,
+    )
+    // Only the outcome, in the counts' blue, is the link.
+    const link = screen.getByRole('button', { name: 'error' })
+    expect(link.title).toBe('Open dqn.ipynb at cell 7')
+    const chip = link.closest('.trace-line')
+    expect(chip?.textContent).toContain('Ran cell 7 of dqn.ipynb')
+    expect(chip?.classList.contains('fail')).toBe(true)
+  })
+
+  it('opens the notebook at that cell when clicked, without re-lighting the answer', () => {
+    const asked = vi.fn()
+    window.addEventListener('curious-astronaut:skylab-open', asked)
+    const onActivate = vi.fn()
+    render(
+      <ChatMessage
+        message={turn({ trace: [run()] })}
+        active={false}
+        streaming
+        working
+        onActivate={onActivate}
+        onEnlarge={() => {}}
+      />,
+    )
+    fireEvent.click(screen.getByTitle('Open dqn.ipynb at cell 7'))
+    window.removeEventListener('curious-astronaut:skylab-open', asked)
+    expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe('RL/Atari/dqn.ipynb')
+    expect(onActivate).not.toHaveBeenCalled()
+  })
+})
+
+it('shows a cell Nova wrote or added, its blue word opening the notebook there', () => {
+  const asked = vi.fn()
+  window.addEventListener('curious-astronaut:skylab-open', asked)
+  render(
+    <ChatMessage
+      message={turn({
+        trace: [
+          { action: 'edit', ok: true, file: 'RL/dqn.ipynb', cell: 3, operation: 'write' },
+          { action: 'edit', ok: true, file: 'RL/dqn.ipynb', cell: 4, operation: 'insert' },
+        ],
+      })}
+      active={false}
+      streaming
+      working
+      onEnlarge={() => {}}
+    />,
+  )
+  expect(screen.getByText(/Edited/).textContent).toContain('Edited cell 3 of dqn.ipynb')
+  expect(screen.getByText(/Added/).textContent).toContain('Added cell 4 of dqn.ipynb')
+  fireEvent.click(screen.getByRole('button', { name: 'new' }))
+  window.removeEventListener('curious-astronaut:skylab-open', asked)
+  expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe('RL/dqn.ipynb')
+  expect(screen.getByRole('button', { name: 'updated' }).title).toBe('Open dqn.ipynb at cell 3')
+})

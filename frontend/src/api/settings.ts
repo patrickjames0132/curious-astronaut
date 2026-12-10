@@ -53,7 +53,7 @@ export interface AppConfig {
   }
   sources: {
     semantic_enabled: boolean
-    embedding: { model: string; dim: number; query_prefix: string; device: string }
+    embedding: { model: string; query_prefix: string; device: string }
     chunking: ChunkSpec
     retrieval: { search_k: number; hybrid: boolean; rrf_k: number; chat_k: number }
   }
@@ -224,6 +224,52 @@ export async function getAgentModels(): Promise<AgentModels> {
     }
   } catch {
     return { models: {}, vendors: [], known: [], tiers: {} }
+  }
+}
+
+/** One curated embedding model (`services/sources/catalog.py`). */
+export interface SuggestedEmbeddingModel {
+  id: string
+  /** The weights' download, rounded. */
+  size_mb: number
+  /** What it's good for, in a few words. */
+  note: string
+  /** The prefix its queries want — empty for a symmetric model. */
+  query_prefix: string
+  /** It's in the local Hugging Face cache already: picking it downloads nothing. */
+  downloaded: boolean
+}
+
+/** The embedding models to offer: the curated few, and a Hugging Face search. */
+export interface EmbeddingModels {
+  suggested: SuggestedEmbeddingModel[]
+  /** Sentence-transformers embedders matching the query, most downloaded
+   *  first — empty offline. */
+  results: {
+    id: string
+    downloads: number
+    /** Its download size, when the hub knows it. */
+    size_mb: number | null
+    downloaded: boolean
+  }[]
+}
+
+/**
+ * The embedding models to offer in Settings. Never throws: a failure is an
+ * empty listing, and the picker still takes a typed model id.
+ *
+ * @param query Text to search Hugging Face's model ids for; empty lists the
+ *              most downloaded.
+ * @returns The curated list and the search's results.
+ */
+export async function getEmbeddingModels(query: string): Promise<EmbeddingModels> {
+  try {
+    const res = await fetch(`/api/settings/embedding-models?q=${encodeURIComponent(query)}`)
+    if (!res.ok) return { suggested: [], results: [] }
+    const body = (await res.json()) as Partial<EmbeddingModels>
+    return { suggested: body.suggested ?? [], results: body.results ?? [] }
+  } catch {
+    return { suggested: [], results: [] }
   }
 }
 

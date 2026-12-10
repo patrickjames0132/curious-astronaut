@@ -28,6 +28,7 @@ import { FoundList, FoundToggle } from './FoundList'
 import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
 import { provenanceLine } from './provenance'
+import { requestCellReveal } from '../../skylab/revealCell'
 import { describeScope } from '../../scope/resolve'
 import Fold from '../../ui/Fold'
 import QuickResponse from '../../ui/QuickResponse'
@@ -97,6 +98,75 @@ function TraceLine({ trace, actions }: { trace: TraceEvent; actions: FoundAction
         actions={trace.provider ? { ...actions, provider: trace.provider } : actions}
       />
     ) : null
+  if (trace.action === 'edit') {
+    // Nova wrote or added a notebook cell in Autonomous mode (Skylab stage
+    // 5). The code lives in the notebook, not the chat (Patrick); the blue
+    // word opens the notebook at the cell, as a run's chip does.
+    const { file, cell } = trace
+    const added = trace.operation === 'insert'
+    const name = file?.split('/').pop() ?? 'the notebook'
+    const word = added ? 'new' : 'updated'
+    return (
+      <div className={`trace-line${trace.ok ? '' : ' fail'}`}>
+        ✎ {added ? 'Added' : 'Edited'} <b>cell {cell}</b> of <b>{name}</b>
+        <em>
+          {file && cell ? (
+            <button
+              type="button"
+              className="found-toggle"
+              title={`Open ${name} at cell ${cell}`}
+              onClick={(event) => {
+                // The bubble itself re-lights this answer's papers; this isn't that.
+                event.stopPropagation()
+                requestCellReveal(file, cell)
+              }}
+            >
+              {word}
+            </button>
+          ) : (
+            word
+          )}
+        </em>
+      </div>
+    )
+  }
+  if (trace.action === 'run') {
+    // Nova ran a notebook cell (Skylab stage 5). Its outcome, in the blue
+    // the other chips' counts use, opens the notebook at that cell
+    // (Patrick); saved turns keep the path and number.
+    const { file, cell } = trace
+    const verb = trace.pending ? 'Running' : trace.ok ? 'Ran' : 'Couldn’t run'
+    const outcome = trace.pending || !trace.ok ? null : trace.failed ? 'error' : 'success'
+    const name = file?.split('/').pop() ?? 'the notebook'
+    return (
+      <div
+        className={`trace-line${!trace.ok || trace.failed ? ' fail' : ''}${trace.pending ? ' pending' : ''}`}
+      >
+        ▶ {verb} <b>cell {cell}</b> of <b>{name}</b>
+        {trace.pending && <span className="spin trace-spin" role="img" aria-label="Running" />}
+        {outcome && (
+          <em>
+            {file && cell ? (
+              <button
+                type="button"
+                className="found-toggle"
+                title={`Open ${name} at cell ${cell}`}
+                onClick={(event) => {
+                  // The bubble itself re-lights this answer's papers; this isn't that.
+                  event.stopPropagation()
+                  requestCellReveal(file, cell)
+                }}
+              >
+                {outcome}
+              </button>
+            ) : (
+              outcome
+            )}
+          </em>
+        )}
+      </div>
+    )
+  }
   if (trace.action === 'figure')
     return (
       <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>

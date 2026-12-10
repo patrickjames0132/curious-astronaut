@@ -228,6 +228,15 @@ view the lecture belongs to.
   provider and replayed under the other must still say where it actually
   looked. Turns from before the field existed carry no name and render the
   bare `Searched “…”` they always did.
+- **A cell Nova ran** (v9.36.0, Skylab) is `▶ Running cell 7 of dqn.ipynb`
+  with a spinner, then `▶ Ran cell 7 of dqn.ipynb · success` or `· error`
+  (a red edge; Patrick's words, v9.38.0, over "ran" / "raised an error"). As with the counts on the other chips, only the blue
+  outcome is clickable, underlined on hover (Patrick: consistent with the
+  rest); it opens the notebook at that cell (`skylab/revealCell`).
+- **A cell Nova edited** (v9.38.0) is `✎ Edited cell 3 of dqn.ipynb ·
+  updated` or `✎ Added cell 4 of dqn.ipynb · new`, the same shape: the blue
+  word opens the cell. The code itself is never in the chat, only in the
+  notebook (Patrick's pick: "chips, no code").
 - **A failed answer says so on the turn itself**, not in panel state. The
   commonest failure by far is a run the reader *left* — closed the tab, or the
   page died mid-answer — so a message living in component state would be gone

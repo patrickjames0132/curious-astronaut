@@ -1510,19 +1510,16 @@ than deleted so the plan doesn't get re-proposed.
       the output may be guidance in the UI as much as one default. A research
       problem (`research` branch). *(Split from the 2026-11-29 ticket at
       v9.34.0.)*
-- [ ] **Read the vector size from the model, not a setting** —
-      `sources.embedding.dim` (Settings › Library › Embedding › Vector size)
-      exists only because `store.connect()` creates `chunks_vec` as
-      `float[dim]` before the model loads (lazily — it's the 1 GB torch
-      import), so the width has to come from config; the model's real
-      dimension is only compared at load, and a mismatch is just logged.
-      But the setting can't do its job: an existing table keeps its width
-      (`CREATE … IF NOT EXISTS`), and a new model makes every stored vector
-      meaningless anyway. Instead: take the dimension from the model, record
-      it (and the model id) with the library, and when the configured model no
-      longer matches, say the library needs re-embedding and offer to do it —
-      `rechunk_source` already re-embeds a source in place. Then drop the
-      setting. *(Patrick's question at v9.34.0's review, 2026-12-09.)*
+- [ ] **An embedding model per document?** — *a thought, not a plan
+      (Patrick, 2026-12-09).* Since v9.37.0 the library holds one model's
+      vectors and a model change means re-embedding it all. Per-document
+      models would keep a vector table per model, embed each query once per
+      model in use, search each table with its own query vector, and fuse the
+      lists by rank — which hybrid search's RRF already does, and must, since
+      scores from different models aren't comparable. The cost: every search
+      loads and runs every model in use (memory and latency), and each upload
+      asks which model. Worth it only for a genuinely mixed library where
+      different models suit different documents; measure before building.
 - [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
       so they embed to nothing and can't be retrieved or cited. OCR was
       **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation
@@ -2036,9 +2033,25 @@ than deleted so the plan doesn't get re-proposed.
            `skylab:<path>:`, which the card reads the way the others do. Do it
            with this stage, since Nova's runs need the same thing: they
            can't depend on one open view either.
-         - **First step next session:** settle decision 1 with Patrick, then
-           spike `run_cell` from the backend against the open notebook's
-           kernel (outputs reaching the editor live) before any UI.
+         - ✓ **The spike shipped in v9.36.0** (full record in
+           `docs/history.md`): Nova's `run_cell` runs a cell in the open
+           notebook's kernel, its output streaming into the notebook as it
+           prints, with a "▶ Ran cell 7" chip that opens the notebook there.
+           It sits behind a browser flag (`localStorage['skylab.runMode'] =
+           'autonomous'`) until the mode switch exists.
+         - ✓ **(1) Edits as tools shipped in v9.38.0**: in Autonomous,
+           `write_cell` / `insert_cell` change the open notebook as Nova
+           goes (on its Undo), shown as "✎ Edited cell 3 · updated" chips
+           with no code in the chat, and Nova runs what it wrote.
+         - **Next, in order** (Patrick, 2026-12-09: the switch first, since
+           the flag was what he couldn't find): (3) the **mode
+           switch and budget control** in Nova's panel, with their help text,
+           replacing the flag and the fixed 10 runs / 120 s per cell;
+           (2) **runs that outlive the view** (the pinned card spinner
+           above, and a run that survives leaving Skylab); (4) the
+           Keep all / Revert all review at the end of an Autonomous answer.
+           Also: a run's chip finds its cell by number, so cells added above
+           it since move where it lands; record the cell's id instead.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.

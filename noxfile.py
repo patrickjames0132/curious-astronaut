@@ -83,6 +83,9 @@ def security(session: nox.Session) -> None:
     keys, so failing on them would leave the gate permanently red on every
     machine that has ever run the app. What we actually want to catch is a
     key in a *tracked* file, and those are still scanned and reported.
+    It skips ``data/`` too (v9.36.0), gitignored like them: it holds
+    Skylab's own Python for notebooks (``data/skylab-python``, hundreds of
+    MB of site-packages), and walking it hung the scan for 53 minutes.
 
     To waive a specific finding, add it to a ``.trivyignore`` with a comment
     saying why and when to revisit — don't reach for ``--severity`` or drop
@@ -99,5 +102,6 @@ def security(session: nox.Session) -> None:
     )
     session.run(
         "trivy", "fs", "--scanners", "secret",
-        "--skip-files", "config.json", "--skip-files", ".env", ".", external=True,
+        "--skip-files", "config.json", "--skip-files", ".env", "--skip-dirs", "data",
+        ".", external=True,
     )

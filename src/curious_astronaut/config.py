@@ -711,10 +711,11 @@ class Embedding(ConfigModel):
 
     model: str = Field(
         min_length=1,
-        description="sentence-transformers model id. Changing this requires "
-        "re-ingesting existing sources — their vectors were made by the old model.",
+        description="sentence-transformers model id. Changing it means re-embedding "
+        "the library — its vectors were made by the old model — which the Library "
+        "offers to do; until then search there is by keywords only. The vector "
+        "size comes from the model itself.",
     )
-    dim: PositiveInt = Field(description="Embedding vector size. Must match the model.")
     query_prefix: str = Field(
         description="Instruction prepended to SEARCH QUERIES only (never to stored "
         "passages). Asymmetric-retrieval models want one; symmetric models like the "
@@ -728,6 +729,27 @@ class Embedding(ConfigModel):
         "torch device string ('cpu', 'cuda', 'cuda:1', 'mps') to override — a bad or "
         "unavailable device falls back to cpu rather than breaking search.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_the_old_dim_key(cls, data: object) -> object:
+        """Ignore a pre-v9.37.0 config's ``dim``.
+
+        The vector size was a setting until it was read from the model itself
+        (the library records it, ``services/sources/store.py``). Every existing
+        ``config.json`` still says ``dim``, and an unknown key fails startup,
+        so it is dropped here; the next save from the settings modal leaves it
+        out.
+
+        Args:
+            data: The raw ``embedding`` block.
+
+        Returns:
+            The block without ``dim``.
+        """
+        if isinstance(data, dict) and "dim" in data:
+            data = {key: value for key, value in data.items() if key != "dim"}
+        return data
 
 
 ChunkingStrategy = Literal["fixed", "sentence", "paragraph", "section"]

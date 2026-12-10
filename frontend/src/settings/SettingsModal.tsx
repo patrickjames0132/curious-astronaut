@@ -56,6 +56,7 @@ import { usePresence } from '../ui/usePresence'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
+import EmbeddingModelPicker from './EmbeddingModelPicker'
 import './settings.css'
 
 /** Bounds for the band-shape inputs, mirroring the backend's own clamps. */
@@ -1699,19 +1700,17 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'embedding',
     label: 'Model',
-    hint: 'A sentence-transformers model id, downloaded once and run locally. Changing it means re-ingesting the library — its stored vectors were made by the old model — and the next search loads the new one.',
+    hint: 'The sentence-transformers model that embeds your library, downloaded once and run locally. Pick a suggested one, search Hugging Face, or type a model id. Changing it means re-embedding your library — its stored vectors were made by the old model — which the Library offers to do; until then, search there goes by keywords only.',
     control: (draft, edit) => (
-      <SourcesText draft={draft} edit={edit} group="embedding" field="model" />
-    ),
-  },
-  {
-    key: 'embedding-dim',
-    section: 'sources',
-    page: 'embedding',
-    label: 'Vector size',
-    hint: 'The dimension of the vectors the model produces — 384 for MiniLM. It must match the model; a mismatch is logged at load and search returns nothing useful.',
-    control: (draft, edit) => (
-      <SourcesNumber draft={draft} edit={edit} group="embedding" field="dim" min={1} />
+      <EmbeddingModelPicker
+        value={draft.sources.embedding.model}
+        onPick={(model, queryPrefix) =>
+          edit((next) => {
+            next.sources.embedding.model = model
+            next.sources.embedding.query_prefix = queryPrefix
+          })
+        }
+      />
     ),
   },
   {
@@ -1719,7 +1718,7 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'embedding',
     label: 'Query prefix',
-    hint: 'Text put in front of search queries only, never stored passages. Asymmetric-retrieval models (bge, e5) want an instruction here; MiniLM wants it empty.',
+    hint: "Text put in front of search queries only, never stored passages. Picking a suggested model fills it in; choosing any other model empties it. Asymmetric-retrieval models (bge) want an instruction here — check the model's card; MiniLM wants it empty. Models that also want their passages prefixed (e5) aren't supported.",
     control: (draft, edit) => (
       <SourcesText draft={draft} edit={edit} group="embedding" field="query_prefix" />
     ),

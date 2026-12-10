@@ -195,6 +195,12 @@ server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
   `gone` (it restarted or stopped first). A `ping` every 15s keeps an idle
   connection alive through a slow cell. `stream` checks the kernel and cell
   before returning its generator, so the route can still answer a clean 404.
+- **Nova runs cells in the same kernel** (v9.36.0, stage 5's spike): the
+  researcher's `run_cell` calls `execute` and `stream` with the id the editor
+  sent, and passes the events on through its answer, so the notebook shows
+  them. `is_running` is how the assistant checks that id before offering the
+  tool. When the reader leaves the notebook its kernel still stops, and a run
+  in progress ends `gone`.
 - **No orphans.** Notebooks close their kernels; `shutdown_all` runs at exit;
   and a crash of the app takes its kernels with it, because ipykernel watches
   its parent (the spike checked it with `kill -9`).

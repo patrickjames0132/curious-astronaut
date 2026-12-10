@@ -258,3 +258,128 @@ def test_a_library_from_before_strategies_gains_the_column(stub_embeddings):
         )
         conn.execute("INSERT INTO sources (id, title, kind) VALUES ('old', 'Old', 'pdf')")
     assert sources.get_source("old")["chunking"] is None
+
+
+# --- the model that filled the library -----------------------------------------
+
+
+def _switch_model(monkeypatch, model="BAAI/bge-small-en-v1.5", dim=8):
+    """Configure another embedding model, whose vectors are ``dim`` wide."""
+    from curious_astronaut.config import config
+
+    from ...conftest import _hash_vector
+
+    monkeypatch.setattr(config.sources.embedding, "model", model)
+    monkeypatch.setattr(embeddings, "dimension", lambda: dim)
+    monkeypatch.setattr(
+        embeddings, "embed_texts",
+        lambda texts, **kw: [_hash_vector(text, dim) for text in texts] or None,
+    )
+    monkeypatch.setattr(embeddings, "embed_query", lambda text: _hash_vector(text, dim))
+
+
+def _vector_width():
+    """How wide the library's vector table is."""
+    from curious_astronaut.services.sources import store
+
+    with store.connect() as conn:
+        return store._vector_width(conn)
+
+
+def test_the_first_ingest_makes_the_vector_table_from_the_model(stub_embeddings):
+    status = sources.embedding_status()
+    assert (status["model"], status["dim"], status["stale"]) == (None, None, False)
+    assert _vector_width() is None  # nothing made until there's something to hold
+
+    sources.add_source("Book", "pdf", None, [sources.Block(1, "Adam adapts step sizes.")])
+    status = sources.embedding_status()
+    assert status["model"] == embeddings.model_id() and status["dim"] == 384
+    assert status["stale"] is False and status["passages"] == 1
+    assert _vector_width() == 384
+
+
+def test_another_model_makes_the_library_stale_until_re_embedded(monkeypatch, stub_embeddings):
+    sources.add_source("Book", "pdf", None, [sources.Block(1, "Adam adapts step sizes.")])
+    _switch_model(monkeypatch)
+    status = sources.embedding_status()
+    assert status["stale"] is True and status["current"] == "BAAI/bge-small-en-v1.5"
+
+    # Search still finds it, by keywords; the old vectors are left out.
+    assert sources.search("Adam", top_k=1)[0]["source_title"] == "Book"
+    # New passages would mix two models' vectors, so they wait.
+    with pytest.raises(sources.SourceError, match="Re-embed it from the Library"):
+        sources.add_source("Other", "pdf", None, [sources.Block(1, "More text.")])
+
+    progress = []
+    status = sources.reembed_library(lambda done, total: progress.append((done, total)))
+    assert progress == [(0, 1), (1, 1)]
+    assert (status["model"], status["dim"], status["stale"]) == ("BAAI/bge-small-en-v1.5", 8, False)
+    assert _vector_width() == 8  # remade at the new model's size
+    assert sources.get_source(sources.list_sources()[0]["id"])["n_chunks"] == 1  # passages kept
+    sources.add_source("Other", "pdf", None, [sources.Block(1, "More text.")])  # no longer refused
+
+
+def test_a_same_named_model_with_another_size_is_stale_too(monkeypatch, stub_embeddings):
+    sources.add_source("Book", "pdf", None, [sources.Block(1, "text")])
+    monkeypatch.setattr(embeddings, "dimension", lambda: 768)
+    assert sources.embedding_status()["stale"] is True
+
+
+def test_rechunk_waits_for_a_re_embed_too(monkeypatch, stub_embeddings):
+    record = sources.add_source("Book", "pdf", None, [sources.Block(1, "text")])
+    _switch_model(monkeypatch)
+    with pytest.raises(sources.SourceError, match="Re-embed"):
+        sources.rechunk_source(record["id"], sources.ChunkSpec.from_config())
+
+
+def test_an_emptied_library_takes_the_new_model_without_re_embedding(monkeypatch, stub_embeddings):
+    record = sources.add_source("Book", "pdf", None, [sources.Block(1, "text")])
+    _switch_model(monkeypatch)
+    sources.delete_source(record["id"])
+    assert sources.embedding_status()["stale"] is False  # nothing left to be stale
+    sources.add_source("New", "pdf", None, [sources.Block(1, "Fresh text.")])
+    assert _vector_width() == 8
+    assert sources.embedding_status()["model"] == "BAAI/bge-small-en-v1.5"
+
+
+def test_re_embedding_an_empty_library_records_the_model(monkeypatch, stub_embeddings):
+    _switch_model(monkeypatch)
+    status = sources.reembed_library()
+    assert (status["model"], status["dim"], status["passages"]) == ("BAAI/bge-small-en-v1.5", 8, 0)
+
+
+def test_a_library_from_before_the_record_is_taken_as_the_configured_model(stub_embeddings):
+    """A vector table made before ``library_meta`` was filled by the model
+    configured then — assumed to be the configured one now."""
+    from curious_astronaut.services.sources import store
+
+    sources.add_source("Book", "pdf", None, [sources.Block(1, "text")])
+    with store.connect() as conn:
+        conn.execute("DELETE FROM library_meta")  # as a pre-v9.37.0 library has none
+    status = sources.embedding_status()
+    assert (status["model"], status["dim"]) == (embeddings.model_id(), 384)
+    assert status["stale"] is False
+
+
+def test_a_cancelled_re_embed_leaves_the_library_as_it_was(monkeypatch, stub_embeddings):
+    blocks = [sources.Block(1, f"Passage number {index} about optimizers.") for index in range(80)]
+    sources.add_source("Book", "pdf", None, blocks, spec=sources.ChunkSpec("paragraph", "characters", 60, 0))
+    passages = sources.embedding_status()["passages"]
+    assert passages > 64  # more than one batch, so there's a "between batches"
+    _switch_model(monkeypatch)
+    embed = embeddings.embed_texts
+
+    def embed_then_cancel(texts, **kw):
+        sources.cancel_reembed()  # the user clicks Cancel during the first batch
+        return embed(texts, **kw)
+
+    monkeypatch.setattr(embeddings, "embed_texts", embed_then_cancel)
+    with pytest.raises(sources.ReembedCancelled, match="as it was"):
+        sources.reembed_library()
+    status = sources.embedding_status()
+    assert status["stale"] is True and status["dim"] == 384  # untouched
+    assert _vector_width() == 384
+
+    # The next re-embed isn't cancelled by the last one's flag.
+    monkeypatch.setattr(embeddings, "embed_texts", embed)
+    assert sources.reembed_library()["stale"] is False

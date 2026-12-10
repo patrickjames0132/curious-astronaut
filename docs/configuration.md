@@ -269,14 +269,22 @@ workers it sends out, `paper_scout` and `web_scout`. Each entry:
 Editable in **Settings ▸ Library** since v7.29.0 — the master switch on its
 General sub-page, the rest on Embedding / Chunking / Retrieval — and a saved change applies live: the embedder is keyed on the
 config that loaded it, so a new model or device loads on the next search
-(the sources still need re-ingesting, see below), and the switch flipped off
+(the library then needs re-embedding, see below), and the switch flipped off
 and on reloads rather than staying "failed" until restart.
 
 - **`embedding.model`**: `all-MiniLM-L6-v2`, 384-dim, symmetric (no query
   prefix needed). Swapping in an asymmetric model (e.g.
-  `BAAI/bge-small-en-v1.5`) needs a non-empty `query_prefix` *and*
-  re-ingesting every existing source — their stored vectors were produced by
-  the old model and aren't comparable to the new one's.
+  `BAAI/bge-small-en-v1.5`) needs a non-empty `query_prefix` *and* a
+  re-embedded library — the stored vectors were produced by the old model and
+  aren't comparable to the new one's. Settings picks the model from a curated
+  list (which also sets the query prefix) or a Hugging Face search, or takes
+  a typed id (v9.39.0). After a change the Library says so and offers
+  **Re-embed**; until then its search goes by keywords only and new uploads
+  wait. The vector size comes from the model itself: **`embedding.dim` was a
+  setting until v9.37.0** and is now ignored if an old file still has it (the
+  next save from Settings drops it). It could never do its job — an existing
+  vector table keeps the width it was made with, and a new model needs new
+  vectors anyway.
 - **`embedding.device: "auto"`** — the torch device the embedder runs on.
   `auto` hands the choice to sentence-transformers, which already knows how to
   find cuda / mps / xpu and falls back to cpu; we don't second-guess it. Set an

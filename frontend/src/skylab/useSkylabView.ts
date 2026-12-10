@@ -18,7 +18,13 @@
  */
 
 import { createElement, useMemo } from 'react'
-import { streamAskSkylab, type Provider } from '../api'
+import {
+  streamAskSkylab,
+  type CellEditEvent,
+  type CellRunEvent,
+  type Provider,
+  type SkylabRunMode,
+} from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
@@ -45,14 +51,28 @@ export function askSkylab(request: AssistantQuestion) {
     // The blocks this answer has proposed, so one rejected mid-answer isn't
     // proposed again by the next token.
     const proposed = new Set<string>()
+    // The cells Nova is running, by the number it ran them by: the id is
+    // looked up once, at the start, so the run stays with its cell.
+    const running = new Map<number, string>()
     await dispatch(
       streamAnswer(
         tag,
         request,
         (body, handlers) =>
           streamAskSkylab(
-            { ...body, file: file.path, content: file.content(), focus: focus?.index },
-            handlers,
+            {
+              ...body,
+              file: file.path,
+              content: file.content(),
+              focus: focus?.index,
+              kernel: file.kernel?.() ?? undefined,
+              runMode: runMode(),
+            },
+            {
+              ...handlers,
+              onCellRun: (run) => showNovaRun(file.path, run, running),
+              onCellEdit: (edit) => applyNovaEdit(file.path, edit),
+            },
           ),
         // Each block is proposed the moment its fence closes, while Nova is
         // still writing (Patrick: not only once the answer ends).
@@ -61,6 +81,62 @@ export function askSkylab(request: AssistantQuestion) {
           : {},
       ),
     )
+  }
+}
+
+/**
+ * The run mode (Skylab stage 5's spike, before its switch in Nova's panel
+ * exists): `localStorage['skylab.runMode'] = 'autonomous'` lets Nova run
+ * cells; anything else, or no storage, is `ask`, the default.
+ *
+ * @returns The mode.
+ */
+function runMode(): SkylabRunMode {
+  try {
+    return localStorage.getItem('skylab.runMode') === 'autonomous' ? 'autonomous' : 'ask'
+  } catch {
+    return 'ask'
+  }
+}
+
+/**
+ * Show one step of a cell Nova runs in the notebook it ran in, if that's
+ * still the one on screen.
+ *
+ * @param path The notebook the answer was asked about.
+ * @param run The step: the cell, by the number Nova ran it by, and the event.
+ * @param running The answer's runs so far: number to cell id.
+ */
+export function showNovaRun(path: string, run: CellRunEvent, running: Map<number, string>): void {
+  const file = fileOnScreen()
+  if (file?.path !== path || !file.cells) return
+  if (run.event.type === 'start') {
+    const cellId = file.cells.idAt(run.cell)
+    if (!cellId) return
+    running.set(run.cell, cellId)
+  }
+  const cellId = running.get(run.cell)
+  if (cellId) file.cells.novaRun(cellId, run.event)
+}
+
+/**
+ * Make an edit Nova made in Autonomous mode (Skylab stage 5) in the notebook
+ * it was made to, if that's still the one on screen: at once, as an edit
+ * the notebook's Undo takes back, never as a proposal. The cell numbers
+ * match the server's copy because the edits arrive, and are made, in order.
+ *
+ * @param path The notebook the answer was asked about.
+ * @param edit The edit: a cell's source written, or a cell added.
+ */
+export function applyNovaEdit(path: string, edit: CellEditEvent): void {
+  const file = fileOnScreen()
+  if (file?.path !== path || !file.cells) return
+  if (edit.operation === 'write') {
+    const cellId = file.cells.idAt(edit.cell)
+    if (cellId) file.cells.replace(cellId, edit.source)
+  } else {
+    const afterId = file.cells.idAt(edit.cell - 1)
+    if (afterId) file.cells.insertAfter(afterId, edit.source, edit.cell_type)
   }
 }
 

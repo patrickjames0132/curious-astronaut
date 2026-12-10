@@ -147,6 +147,18 @@ modal's Open).
   Library › Chunking, from the same `chunking.ts` words, so the two lists
   can't drift.
 
+- **A library embedded by another model** (v9.37.0): when Settings' model
+  isn't the one that filled the library (`embedding.stale` in the list
+  response, kept in the `library` slice), a notice names both models and
+  offers **Re-embed N passages**, with progress in place and a **Cancel**
+  beside it (v9.39.0; the library stays as it was, so a cancel isn't shown as
+  a failure). Until then search
+  goes by keywords only and the modal takes nothing new — upload, URL and
+  re-chunk are locked, as the backend would refuse them: two models' vectors
+  in one table make search meaningless. Remove still works, and emptying the
+  library clears the state (the next upload makes the table for the new
+  model).
+
 ## Who uses it / verified
 
 Rendered by the shell behind the header's 📚 toggle. `tsc` strict +

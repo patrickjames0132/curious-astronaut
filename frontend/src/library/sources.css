@@ -52,6 +52,30 @@
   border-radius: 8px;
   padding: 8px 10px;
 }
+/* The stale-library notice (the embedding model changed): its Re-embed
+   button and progress on a line of their own. */
+.reembed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.reembed-progress {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+/* Spans here (inside the row's span), so made blocks to take a size. */
+.reembed-progress .upload-bar {
+  display: block;
+  flex: 1;
+  margin-top: 0;
+}
+.reembed-progress .upload-bar-fill {
+  display: block;
+}
 .sources-add {
   display: flex;
   flex-direction: column;

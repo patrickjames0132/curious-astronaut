@@ -64,6 +64,24 @@ export interface SourcesResponse {
   /** How many tokens of a passage the embedding model reads (254 for MiniLM):
    *  the cap on a size measured in tokens. Null when the model isn't loaded. */
   max_tokens: number | null
+  /** Which model filled the library, and whether it needs re-embedding — null
+   *  when that couldn't be checked. */
+  embedding: EmbeddingStatus | null
+}
+
+/** The library's embedding: which model made its vectors, against the configured one. */
+export interface EmbeddingStatus {
+  /** The model that filled the vector table — null before the first ingest. */
+  model: string | null
+  /** Its vector size, read from the model — null before the first ingest. */
+  dim: number | null
+  /** The model in Settings, which new vectors are made with. */
+  current: string
+  /** The vectors came from another model: search there is by keywords only,
+   *  and nothing new is added, until the library is re-embedded. */
+  stale: boolean
+  /** How many passages the library holds — what a re-embed would embed. */
+  passages: number
 }
 
 /**
@@ -77,10 +95,23 @@ export interface SourcesResponse {
 export async function listSources(): Promise<SourcesResponse> {
   try {
     const res = await fetch('/api/sources')
-    if (!res.ok) return { available: false, sources: [], default_chunking: null, max_tokens: null }
+    if (!res.ok)
+      return {
+        available: false,
+        sources: [],
+        default_chunking: null,
+        max_tokens: null,
+        embedding: null,
+      }
     return (await res.json()) as SourcesResponse
   } catch {
-    return { available: false, sources: [], default_chunking: null, max_tokens: null }
+    return {
+      available: false,
+      sources: [],
+      default_chunking: null,
+      max_tokens: null,
+      embedding: null,
+    }
   }
 }
 
@@ -190,6 +221,37 @@ export async function rechunkSource(
     throw new Error(body?.error ?? `Re-chunk failed (${res.status})`)
   }
   return ingestResult(res, onProgress)
+}
+
+/**
+ * Re-embed every passage in the library with the configured model, after the
+ * model changed. The passages stay as they are; only their vectors are remade.
+ *
+ * @param onProgress Called per embedding batch with `{done, total}` passages.
+ * @returns The library's new embedding status.
+ * @throws {Error} The server's message when re-embedding fails.
+ */
+export async function reembedLibrary(
+  onProgress?: (progress: IngestProgress) => void,
+): Promise<EmbeddingStatus> {
+  const res = await fetch('/api/sources/reembed', { method: 'POST' })
+  if (!res.ok) throw new Error(`Re-embed failed (${res.status})`)
+  return ingestResult<EmbeddingStatus>(res, onProgress)
+}
+
+/**
+ * Stop a running re-embed before its next batch. The library is left as it
+ * was (every vector is made before anything is written); the re-embed's own
+ * stream then ends in an error, which the caller expects.
+ *
+ * Never throws — a failed request just lets the re-embed finish.
+ */
+export async function cancelReembed(): Promise<void> {
+  try {
+    await fetch('/api/sources/reembed/cancel', { method: 'POST' })
+  } catch {
+    // The re-embed finishes instead.
+  }
 }
 
 /**

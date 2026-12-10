@@ -165,6 +165,15 @@ def test_a_pre_strategies_chunking_block_still_loads():
     )
 
 
+def test_an_old_embedding_dim_still_loads():
+    """``embedding.dim`` was a setting until the vector size was read from the
+    model; a config.json that still says it loads rather than failing startup."""
+    cfg = example_config()
+    cfg["sources"]["embedding"]["dim"] = 384
+    embedding = Config.model_validate(cfg).sources.embedding
+    assert not hasattr(embedding, "dim")
+
+
 def test_missing_user_chosen_config_file_errors(tmp_path):
     """A sidecar-named file that doesn't exist is an error (only the DEFAULT
     config.json is auto-created from the example — see load_settings)."""

@@ -371,6 +371,40 @@ class Provenance(BaseModel):
     pages: list[FoundPage] = []
 
 
+class CellRun(BaseModel):
+    """Nova ran a notebook cell in Skylab (stage 5's spike): one step of it.
+
+    The kernel's own cell events (``services/skylab/kernels``: ``count``,
+    ``output``, ``clear``, ``done``, ``gone``), passed through as they happen,
+    plus a ``start`` before the first, so the open notebook shows the run the
+    way it shows one of the reader's own: the ``*`` while it runs, and the
+    outputs filling in under the cell.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["cell_run"] = "cell_run"
+    #: The cell, 1-based, as the notebook was numbered for the model.
+    cell: int
+    event: dict
+
+
+class CellEdit(BaseModel):
+    """Nova changed the open notebook (Skylab stage 5): a cell written or added.
+
+    The notebook applies it at once, as an edit Undo can take back. ``cell``
+    is the cell's number after the edit; an ``insert`` goes after ``cell - 1``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["cell_edit"] = "cell_edit"
+    operation: Literal["write", "insert"]
+    cell: int
+    cell_type: Literal["code", "markdown"]
+    source: str
+
+
 class Done(BaseModel):
     """The workflow finished cleanly. Always the last event on success."""
 
@@ -501,6 +535,50 @@ class WebSearchTrace(BaseModel):
     pending: bool = False
 
 
+class RunTrace(BaseModel):
+    """Nova ran (or is running) a cell of the open notebook (Skylab stage 5).
+
+    Emitted ``pending`` as the cell starts and replaced by the finished one,
+    like a scout's search. ``file`` and ``cell`` say where, so the chip can
+    open that notebook at that cell from the chat, later sessions included.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["trace"] = "trace"
+    action: Literal["run"] = "run"
+    #: False when the cell couldn't run at all (no such cell, a Markdown
+    #: cell, the kernel gone); a cell that ran and raised is ``ok`` and
+    #: ``failed``.
+    ok: bool
+    #: The notebook's workspace-relative path.
+    file: str
+    #: The cell, 1-based, as the notebook was numbered for the model.
+    cell: int
+    #: It ran and raised (or was stopped at its time limit).
+    failed: bool = False
+    pending: bool = False
+
+
+class EditTrace(BaseModel):
+    """Nova wrote or added a cell of the open notebook (Skylab stage 5).
+
+    The chat shows it as a step whose blue words open the notebook at that
+    cell, as a run's do; the code itself lives only in the notebook.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["trace"] = "trace"
+    action: Literal["edit"] = "edit"
+    ok: bool
+    #: The notebook's workspace-relative path.
+    file: str
+    #: The cell's number after the edit.
+    cell: int
+    operation: Literal["write", "insert"]
+
+
 class FigureTrace(BaseModel):
     """An agent attached (or failed to attach) a figure — a paper's
     (``show_figure``) or an uploaded source's (``show_source_figure``).
@@ -526,6 +604,8 @@ Trace: TypeAlias = Annotated[
     | SearchTrace
     | SourceSearchTrace
     | WebSearchTrace
+    | RunTrace
+    | EditTrace
     | FigureTrace,
     Field(discriminator="action"),
 ]
@@ -540,6 +620,8 @@ Event: TypeAlias = Annotated[
     | SourceRefs
     | PaperRefs
     | Provenance
+    | CellRun
+    | CellEdit
     | Done
     | Error
     | Trace,

@@ -7,6 +7,8 @@ Ingestion: chunk a source's text, embed it locally, and store it.
 ``chunks`` + ``chunks_vec`` in one transaction); ``ingest_pdf`` / ``ingest_url``
 are thin wrappers that extract the text first. ``rechunk_source`` runs an
 existing source through it again with a different chunking spec, in place.
+``reembed_library`` gives every passage a vector from the configured model,
+after the model changes.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -18,6 +20,7 @@ import json
 import logging
 import shutil
 import sqlite3
+import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
@@ -37,6 +40,25 @@ bar should measure."""
 # Chunks embedded per progress step. The encoder batches internally anyway;
 # this only sets how often the callback (and any progress UI) ticks.
 _EMBED_BATCH = 64
+
+# Set to stop a running re-embed (``cancel_reembed``); cleared as one starts.
+# One flag serves, since the Library runs one re-embed at a time.
+_reembed_cancelled = threading.Event()
+
+
+class ReembedCancelled(SourceError):
+    """A re-embed stopped by ``cancel_reembed`` — the library is as it was."""
+
+
+def cancel_reembed() -> None:
+    """Stop a running re-embed before its next batch.
+
+    Safe at any point before the final write: every vector is made before the
+    library is touched, so a stopped re-embed leaves it exactly as it was. A
+    cancel arriving during that last transaction is too late, and the re-embed
+    completes.
+    """
+    _reembed_cancelled.set()
 
 
 def add_source(
@@ -74,6 +96,7 @@ def add_source(
     with store.connect() as conn:
         if not store.HAS_VEC:
             raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
+        store.prepare_vectors(conn, len(vectors[0]))
         conn.execute(
             "INSERT INTO sources (id, title, kind, origin, pages, n_chunks, chunking) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -107,14 +130,16 @@ def rechunk_source(
         The updated source record.
 
     Raises:
-        SourceError: When the source doesn't exist, its original can't be
-            had (a PDF uploaded before v5.28.0 was never kept), or extraction
-            or embedding fails.
+        SourceError: When the source doesn't exist, the library was embedded
+            by another model (re-embed it first), its original can't be had (a
+            PDF uploaded before v5.28.0 was never kept), or extraction or
+            embedding fails.
         sqlite3.Error: On database failures.
     """
     record = store.get_source(source_id)
     if record is None:
         raise SourceError("That source isn't in the library any more.")
+    store.require_current()  # before re-extracting, which can be the slow part
     if record["kind"] == "pdf":
         path = store.pdf_path(source_id)
         if not path.exists():
@@ -131,6 +156,7 @@ def rechunk_source(
         if not store.HAS_VEC:
             raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
         store.delete_chunks(conn, source_id)
+        store.prepare_vectors(conn, len(vectors[0]))
         _insert_chunks(conn, source_id, rows, vectors)
         conn.execute(
             "UPDATE sources SET n_chunks = ?, chunking = ? WHERE id = ?",
@@ -158,11 +184,13 @@ def _chunk_and_embed(
         ``chunking.chunk_blocks``).
 
     Raises:
-        SourceError: When the embedding model is unavailable, embedding
-            fails, or chunking produced no text to index.
+        SourceError: When the embedding model is unavailable, the library was
+            embedded by another model (re-embed it first), embedding fails,
+            or chunking produced no text to index.
     """
     if not embeddings.available():
         raise SourceError("Embedding model unavailable — cannot ingest sources.")
+    store.require_current()
     rows, applied = chunk_blocks(blocks, spec)
     if not rows:
         raise SourceError("No text to index after chunking.")
@@ -273,3 +301,63 @@ def ingest_url(
         title or page_title or url, "url", url, blocks_from_text(None, text),
         on_progress=on_progress,
     )
+
+
+def reembed_library(on_progress: ProgressFn | None = None) -> dict:
+    """Give every passage in the library a vector from the configured model.
+
+    For after the embedding model changes: the old vectors can't be searched
+    with the new model's queries. The passages are kept as they are — only
+    their vectors are remade — so it works for every source, a PDF whose file
+    was never kept included, and costs embedding alone, not extraction. Every
+    vector is made first; then one transaction remakes the vector table at the
+    new model's size and fills it, so a failure part-way changes nothing.
+
+    A passage chunked in tokens was sized by the old model's tokenizer; under a
+    new one it may run a little over, or under. Re-chunking a source fixes
+    that, one at a time.
+
+    Args:
+        on_progress: Optional ``(done, total)`` callback, ticked per embedding
+            batch (see ``ProgressFn``).
+
+    Returns:
+        The library's embedding status (``store.embedding_status``).
+
+    Raises:
+        ReembedCancelled: When ``cancel_reembed`` stopped it; nothing changed.
+        SourceError: When the embedding model or sqlite-vec is unavailable, or
+            embedding fails.
+        sqlite3.Error: On database failures.
+    """
+    _reembed_cancelled.clear()
+    if not embeddings.available():
+        raise SourceError("Embedding model unavailable — cannot re-embed the library.")
+    dim = embeddings.dimension()
+    if dim is None:
+        raise SourceError("Embedding model unavailable — cannot re-embed the library.")
+    with store.connect() as conn:
+        chunks = conn.execute("SELECT id, text FROM chunks ORDER BY id").fetchall()
+    total = len(chunks)
+    if on_progress:
+        on_progress(0, total)
+    vectors: dict[int, list[float]] = {}
+    for start in range(0, total, _EMBED_BATCH):
+        if _reembed_cancelled.is_set():
+            log.info("Re-embed cancelled at %d of %d passages", len(vectors), total)
+            raise ReembedCancelled("Re-embedding cancelled — your library is as it was.")
+        batch = chunks[start : start + _EMBED_BATCH]
+        embedded = embeddings.embed_texts([row["text"] for row in batch])
+        if embedded is None:
+            raise SourceError("Embedding failed — cannot re-embed the library.")
+        vectors.update(zip((row["id"] for row in batch), embedded, strict=True))
+        if on_progress:
+            on_progress(len(vectors), total)
+    if _reembed_cancelled.is_set():  # after the last batch, still before any write
+        raise ReembedCancelled("Re-embedding cancelled — your library is as it was.")
+    with store.connect() as conn:
+        if not store.HAS_VEC:
+            raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
+        store.replace_vectors(conn, dim, vectors)
+    log.info("Re-embedded the library (%d passages, %s)", total, embeddings.model_id())
+    return store.embedding_status()

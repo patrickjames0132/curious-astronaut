@@ -19,13 +19,16 @@ Modules:
 
 * ``embeddings`` — the local sentence-transformers model (lazy, degrades).
 * ``store``      — the SQLite schema, connection, sqlite-vec/FTS5 setup, CRUD,
-  and where each uploaded PDF's original file is kept.
+  where each uploaded PDF's original file is kept, and which model filled the
+  vector table (a library filled by another model is stale until re-embedded).
 * ``extract``    — PDF/URL → clean text blocks (with the PDF outline's headings).
 * ``chunking``   — blocks → passages, by strategy (fixed/sentence/paragraph/section).
 * ``ingest``     — chunk → embed → store (and keep the PDF beside the index);
-  re-chunk an existing source in place.
+  re-chunk an existing source in place; re-embed the library after a model
+  change.
 * ``retrieval``  — the hybrid (semantic + lexical) search.
 * ``figures``    — the figure manifest mined from a stored PDF + its renders.
+* ``catalog``    — which embedding models Settings offers (curated + a hub search).
 * ``errors``     — ``SourceError``.
 
 The public API is re-exported here, so callers use ``sources.ingest_pdf(...)`` /
@@ -41,19 +44,38 @@ from .chunking import Block, ChunkSpec
 from .embeddings import max_tokens
 from .errors import SourceError
 from .figures import get_source_figures, render_source_figure
-from .ingest import ProgressFn, add_source, ingest_pdf, ingest_url, rechunk_source
+from .ingest import (
+    ProgressFn,
+    ReembedCancelled,
+    add_source,
+    cancel_reembed,
+    ingest_pdf,
+    ingest_url,
+    rechunk_source,
+    reembed_library,
+)
 from .retrieval import search
-from .store import attached_source, available, delete_source, get_source, list_sources
+from .store import (
+    attached_source,
+    available,
+    delete_source,
+    embedding_status,
+    get_source,
+    list_sources,
+)
 
 __all__ = [
     "Block",
     "ChunkSpec",
     "ProgressFn",
+    "ReembedCancelled",
     "SourceError",
     "add_source",
     "attached_source",
+    "cancel_reembed",
     "available",
     "delete_source",
+    "embedding_status",
     "get_source",
     "get_source_figures",
     "ingest_pdf",
@@ -61,6 +83,7 @@ __all__ = [
     "list_sources",
     "max_tokens",
     "rechunk_source",
+    "reembed_library",
     "render_source_figure",
     "search",
 ]

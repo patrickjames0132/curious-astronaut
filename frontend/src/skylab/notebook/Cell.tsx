@@ -288,6 +288,7 @@ export default function Cell(props: CellProps) {
     <section
       className={`nb-cell nb-cell-${cell.type}${selected ? ' selected' : ''}${running ? ' running' : ''}`}
       aria-label={`Cell ${props.index}, ${cell.type}`}
+      data-cell-id={cell.id}
       onClick={props.onSelect}
     >
       <div className="nb-gutter">

@@ -182,3 +182,43 @@ def test_skylab_keeps_a_huge_notebook_bounded():
 
     big = _notebook(*[{"cell_type": "code", "source": "x = 1\n" * 400} for _ in range(100)])
     assert len(context.skylab_context({"file": "big.ipynb", "content": big}, "s2")[0]) <= context.SKYLAB_LIMIT
+
+
+def test_skylab_reads_a_notebook_whose_saved_picture_is_bigger_than_the_limit():
+    # The raw JSON used to be cut before it was parsed, so one saved animation
+    # (here 300,000 characters of base64) made the whole notebook "(it is
+    # empty)" to Nova (2026-12-09).
+    from curious_astronaut.agents.orchestrators.assistant import context
+
+    content = _notebook(
+        {"cell_type": "code", "source": "train()", "outputs": []},
+        {
+            "cell_type": "code",
+            "source": "show_episode()",
+            "outputs": [{"output_type": "display_data", "data": {"image/gif": "A" * 300_000}}],
+        },
+    )
+    block, _read = context.skylab_context({"file": "dqn.ipynb", "content": content}, "s2")
+    assert "(it is empty)" not in block
+    assert "--- Cell 2 (code) ---\nshow_episode()" in block
+    assert "AAAA" not in block
+
+
+def test_skylab_kernel_only_in_the_autonomous_mode_and_while_it_runs(monkeypatch):
+    from curious_astronaut.agents.orchestrators.assistant import context
+
+    monkeypatch.setattr(context.kernels.pool, "is_running", lambda kernel: kernel == "k1")
+    content = _notebook(
+        {"cell_type": "markdown", "source": "# Notes"},
+        {"cell_type": "code", "source": ["x = 1\n", "print(x)"]},
+    )
+    view = {"file": "n.ipynb", "content": content, "kernel": "k1", "run_mode": "autonomous"}
+    from curious_astronaut.agents.orchestrators.researcher.tools import NotebookCell
+
+    assert context.skylab_kernel(view) == (
+        "k1",
+        [NotebookCell(kind="markdown", source="# Notes"), NotebookCell(kind="code", source="x = 1\nprint(x)")],
+    )
+    assert context.skylab_kernel({**view, "run_mode": "ask"}) == (None, [])
+    assert context.skylab_kernel({**view, "kernel": "gone"}) == (None, [])
+    assert context.skylab_kernel({**view, "file": "notes.md"}) == (None, [])

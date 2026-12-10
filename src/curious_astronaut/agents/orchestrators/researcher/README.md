@@ -25,7 +25,8 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
   2  agent.run_stream_events(...) driven one event at a time
      on a private loop (the sync bridge)
   3  tools fire: read_paper / expand_node / find_papers / search_web /
-     show_figure / search_sources / show_source_figure —
+     show_figure / search_sources / show_source_figure /
+     run_cell / write_cell / insert_cell (Skylab, running.py) —
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
      the stream between run events (live "watch it work")
@@ -34,6 +35,69 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
      deltas mid-generation
   5  Cited = papers actually read + papers named by index
 ```
+
+## Running a notebook's cells (v9.36.0, Skylab stage 5's spike)
+
+`running.run_cell(cell)` runs a code cell of the open notebook in **the
+kernel its editor started** (`services/skylab/kernels`), so the cell sees
+the reader's variables and its output lands in the notebook they're looking
+at. It's offered only when the request carried that kernel (`_if_kernel`),
+which the Skylab view does only in the `autonomous` run mode
+(`assistant/context.skylab_kernel`); otherwise the prompt keeps saying Nova
+can't run code.
+
+- **Live, through the heartbeat.** Each of the kernel's events goes out as a
+  `CellRun` the moment it arrives, but the model's stream is silent while a
+  tool runs, and the queue used to drain only between its events. So the
+  researcher drives the run with `heartbeat=0.1` when there's a kernel, and
+  drains on every `TICK` (see `agents/README.md`, `streams.py`). The deps'
+  queue has a lock now: the tool emits from its worker thread while the
+  request thread drains.
+- **A step chip, `RunTrace`**: pending as the cell starts, replaced when it
+  ends, naming the notebook and the cell (the chat's chip opens it there).
+  `ok` means it ran; `failed`, that it ran and raised or hit its time limit.
+- **What the model reads back** is trimmed as the prompt trims a notebook:
+  printed text and results (the tail, 4,000 characters), a traceback's last
+  20 lines without ANSI, a picture named not sent.
+- **Limits, for now:** 10 cells per answer (`CELL_RUNS`, added to the usage
+  backstop, since each run is a model request) and 120 seconds a cell, then
+  an interrupt. The reader's per-request budget control replaces them.
+- **What it runs** is the deps' own copy of the notebook
+  (`ResearcherDeps.notebook`, a list of `NotebookCell(kind, source)`), which
+  Nova's own edits keep current, so it runs what it just wrote.
+
+### Edits as tools (v9.38.0, stage 5 step 1)
+
+In the `autonomous` mode Nova changes the notebook itself rather than
+proposing fenced blocks: `write_cell(cell, source)` replaces a cell's whole
+source (its kind kept) and `insert_cell(after, source, markdown=False)` adds
+a code or Markdown cell after another. Both are gated like `run_cell` (only
+with a kernel), edit the deps' copy first, then emit:
+
+- **`CellEdit`** (`operation`, `cell`, `cell_type`, `source`): the frontend
+  applies it to the notebook on screen at once, on its Undo
+  (`useSkylabView.applyNovaEdit`). Edits go out in order, so the numbering
+  the model sees and the notebook's agree; an insert moves every later cell
+  down one, and the tool says so.
+- **`EditTrace`** (`action="edit"`): the step chip, "✎ Edited cell 3 of
+  dqn.ipynb · updated" or "✎ Added cell 4 … · new". The code lives only in
+  the notebook, never in the chat.
+- **Limit:** 30 edits per answer (`CELL_EDITS`), added to the usage
+  backstop like the runs.
+- **The prompt splits by mode**: `_SKYLAB_PROPOSING` (Ask: the proposal
+  instructions, unchanged) and `_SKYLAB_RUNNING` (Autonomous: use the tools,
+  no fenced code, an explanation cell before each code cell, run and fix a
+  failing cell a few times before saying what's wrong).
+- **Known gap:** cells are referred to by number, so the reader inserting or
+  deleting cells while Nova works makes the two drift. Referring by cell id
+  fixes it, along with the chips.
+
+**The look-before-you-answer guard doesn't apply in Skylab**
+(`ResearcherDeps.demand_sources`, off when there's a `workspace`). The notebook
+and its paper are the sources there, and the prompt says to search only for
+what neither holds. Demanded anyway, a cell's error sent Nova to search the
+library for "Box2D" and then the web, only to get its answer accepted. That
+had been true of every Skylab answer since v9.21.0.
 
 ## The two scouts (v7.0.0)
 
