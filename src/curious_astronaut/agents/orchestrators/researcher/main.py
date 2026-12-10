@@ -24,6 +24,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+import time
 from typing import Iterator, Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -43,10 +44,11 @@ from ....services.graph import Node, Provider
 from ....services.sources import store
 from ... import events, factory, prompts, streams
 from .config import AGENT_ID, BUDGETS, SKILLS, SYSTEM_PROMPT
-from .running import CELL_EDITS, CELL_RUNS, insert_cell, run_cell, write_cell
+from .running import edits_for, insert_cell, run_cell, write_cell
 from .tools import (
     NotebookCell,
     ResearcherDeps,
+    RunBudget,
     expand_node,
     find_papers,
     read_paper,
@@ -396,7 +398,7 @@ markers are rare enough in prose never to collide, and the frontend renders
 them as clickable quotes (``remarkQuote``)."""
 
 
-#: How Nova changes a notebook in Ask before running (v9.21.0): proposals,
+#: How Nova changes a notebook in Accept edits (v9.21.0): proposals,
 #: as fenced blocks labelled with where they go, which Skylab shows as diffs
 #: to accept or reject. It can't run anything.
 _SKYLAB_PROPOSING = (
@@ -454,10 +456,12 @@ _SKYLAB_RUNNING = (
     "kernel, as it stands now (your edits included), and the student watches "
     "each run while you read what it printed. Run the cells a step needs, in "
     "order. When a cell fails, read the traceback, fix the cell with "
-    "write_cell, and run it again; stop after a few tries at one cell and say "
-    "what is wrong instead. A setup cell that installs packages or builds "
-    "something may be slow: run it only if a later cell needs what it makes "
-    "and it hasn't run in this kernel.\n\n"
+    "write_cell, and run it again. The student gives each answer a budget "
+    "(cell runs, tries at any one cell, minutes): when a tool says one has "
+    "run out, stop and say what is wrong instead of working around it. A "
+    "setup cell that installs packages or builds something may be slow: run "
+    "it only if a later cell needs what it makes and it hasn't run in this "
+    "kernel.\n\n"
     "The notebook should explain itself, not just run: when you add code, "
     "insert a Markdown cell before each code cell saying in plain words what "
     "it does and why, which part of the paper it implements (its section, "
@@ -713,6 +717,7 @@ def answer(
     kernel: str | None = None,
     notebook: list[NotebookCell] | None = None,
     notebook_path: str = "",
+    run_budget: RunBudget | None = None,
 ) -> Iterator[events.Event]:
     """Answer a question agentically: read / expand / search via tool use.
 
@@ -773,6 +778,9 @@ def answer(
             with ``kernel``.
         notebook_path: That notebook's workspace-relative path, which a
             run's chip opens.
+        run_budget: How much running the reader allows this answer (cell
+            runs, attempts per cell, minutes), set in Nova's panel; None for
+            the defaults. Read only with ``kernel``.
 
     Yields:
         One ``SourceRefs`` up front when a library is in play, then ``Trace``
@@ -792,6 +800,7 @@ def answer(
         library = [source for source in library if source.get("id") in wanted]
 
     graph_nodes = list(nodes or [])
+    budget = run_budget or RunBudget()
     deps = ResearcherDeps(
         nodes=graph_nodes,
         known_ids={node.id for node in graph_nodes},
@@ -822,8 +831,10 @@ def answer(
         kernel=kernel,
         notebook=list(notebook or []),
         notebook_path=notebook_path,
-        cell_runs_left=CELL_RUNS if kernel else 0,
-        cell_edits_left=CELL_EDITS if kernel else 0,
+        cell_runs_left=budget.runs if kernel else 0,
+        cell_edits_left=edits_for(budget) if kernel else 0,
+        run_budget=budget,
+        run_deadline=time.monotonic() + 60 * budget.minutes if kernel else 0.0,
         demand_sources=not workspace,
     )
 

@@ -78,6 +78,7 @@ import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
 import { CodeGlyph, MarkdownGlyph, OpenGlyph, RedoGlyph, RestartGlyph, UndoGlyph } from './icons'
 import Cell from './Cell'
+import { useRunSettings } from '../runSettings'
 import { useStatusUnderActions } from './statusUnderActions'
 import { EMPTY_HISTORY, historyKey, record, redo, undo, type NotebookHistory } from './history'
 import {
@@ -152,6 +153,9 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<Set<string>>(() => new Set())
   const [kernelState, setKernelState] = useState<KernelState>('checking')
+  // Nova's run mode, shown in the header (stage 5): grey for accepting
+  // edits, amber while Nova may run the notebook itself.
+  const autonomous = useRunSettings().mode === 'autonomous'
   const [notice, setNotice] = useState('')
   const [running, setRunning] = useState<string | null>(null)
   const [queued, setQueued] = useState<string[]>([])
@@ -838,6 +842,16 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             title="This notebook’s kernel"
           >
             {KERNEL_TEXT[kernelState]}
+          </span>
+          <span
+            className={`nb-run-mode${autonomous ? ' is-autonomous' : ''}`}
+            title={
+              autonomous
+                ? 'Nova edits and runs this notebook itself when you ask it something. Switch with Shift+Tab in Nova’s question box, or ▷ in its bar.'
+                : 'Nova’s changes wait in the notebook for you to accept, and only you run cells. Switch with Shift+Tab in Nova’s question box, or ▷ in its bar.'
+            }
+          >
+            {autonomous ? 'Nova: Autonomous' : 'Nova: Accept edits'}
           </span>
           <span className="nb-actions" ref={actionsRef}>
             <span className="nb-open">

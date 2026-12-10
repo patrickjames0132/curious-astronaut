@@ -36,6 +36,22 @@
   border-color: #c0523f;
   color: #d9705c;
 }
+/* Nova's run mode (stage 5), beside the kernel: a quiet grey while its
+   edits wait to be accepted (Patrick: nothing alarming there), and the
+   amber of the warning in Nova's switch in Autonomous, since it runs code
+   nobody has read yet. */
+.nb-run-mode {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.nb-run-mode.is-autonomous {
+  border-color: color-mix(in srgb, #d9a23f 60%, var(--border));
+  color: #d9a23f;
+}
 .nb-actions {
   display: flex;
   flex-wrap: wrap;

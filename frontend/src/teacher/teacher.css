@@ -2324,3 +2324,88 @@ button.chat-tag:hover {
 .model-glyph {
   display: block;
 }
+
+/* --- Skylab's run mode switch (stage 5, `skylab/RunModePicker`) --- */
+/* After 📚, spaced as 📚 is after Model (see the ink-spacing note above). */
+.teacher-ask .run-picker {
+  margin-inline-start: -6px;
+}
+/* Autonomous wears the model picker's dot: the circle itself is never lit. */
+.teacher-ask .run-picker .scope-btn.on::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9a23f;
+}
+.run-pop {
+  width: 300px;
+}
+.ask-dock .run-pop {
+  width: 300px;
+}
+.run-mode {
+  align-items: flex-start;
+}
+.run-mode-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.run-mode-title {
+  color: var(--text-strong);
+}
+.run-mode-detail {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  white-space: normal;
+}
+.run-warning {
+  margin: 6px 8px 4px;
+  padding: 6px 8px;
+  border-left: 2px solid #d9a23f;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+  background: color-mix(in srgb, #d9a23f 10%, transparent);
+  border-radius: 4px;
+}
+.run-budget {
+  margin-top: 6px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--border);
+}
+.run-budget-head {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+.run-budget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.run-budget-row input {
+  width: 64px;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--text-strong);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.run-budget-row input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}

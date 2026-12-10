@@ -18,10 +18,13 @@ Since v9.38.0 Nova also edits the notebook as it goes: ``write_cell`` and
 what Nova just wrote) and send each change to the notebook on screen as a
 ``CellEdit``, with an ``EditTrace`` step chip.
 
+**The reader's budget** (v9.42.0, ``RunBudget``, set per request in Nova's
+panel) bounds the running: cell runs in the answer, runs of any one cell,
+and the answer's wall clock. When one runs out the tool says which, and
+tells Nova to stop and report what it last saw and what it would try next.
+
 **Left for later** (the OnePager's stage 5): cells are referred to by
-number, so the reader's own inserts mid-answer make the numbers drift; a
-time limit per cell, not per answer; and the budgets are fixed rather than
-the reader's per-request control.
+number, so the reader's own inserts mid-answer make the numbers drift.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -37,16 +40,18 @@ from pydantic_ai import RunContext
 
 from ....services.skylab import kernels
 from ... import events
-from .tools import NotebookCell, ResearcherDeps
+from .tools import NotebookCell, ResearcherDeps, RunBudget
 
-#: How many cells Nova may run in one answer, for now.
-CELL_RUNS = 10
-
-#: How many cell edits (writes and inserts) Nova may make in one answer.
+#: The fewest cell edits (writes and inserts) Nova may make in one answer;
+#: a bigger run budget allows more (``edits_for``).
 CELL_EDITS = 30
 
-#: How long one cell may run before Nova stops it, in seconds.
-CELL_SECONDS = 120.0
+#: What Nova is told when a budget runs out, after saying which.
+_STOP = (
+    " Stop now: tell the student which limit ran out, what you last saw, and "
+    "what you would try next. They can give the next answer more room in "
+    "Nova's run settings."
+)
 
 #: How much of a cell's printed output the model reads back, in characters
 #: (the tail: the end of a long log is where its result is).
@@ -56,6 +61,48 @@ OUTPUT_LIMIT = 4_000
 TRACEBACK_LINES = 20
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _count(number: int, one: str, many: str) -> str:
+    """A number with its noun, singular or plural.
+
+    Args:
+        number: How many.
+        one: The noun for one.
+        many: The noun for any other number.
+
+    Returns:
+        Such as "1 cell run" or "5 cell runs".
+    """
+    return f"{number} {one if number == 1 else many}"
+
+
+def edits_for(budget: RunBudget) -> int:
+    """How many cell edits an answer with this budget may make.
+
+    Args:
+        budget: The reader's run budget.
+
+    Returns:
+        Room for a Markdown cell, a code cell and a fix per run, and never
+        fewer than ``CELL_EDITS``.
+    """
+    return max(CELL_EDITS, 3 * budget.runs)
+
+
+def _out_of_time(deps: ResearcherDeps) -> str | None:
+    """Why nothing more may run or change, if the answer's time is up.
+
+    Args:
+        deps: The run's deps.
+
+    Returns:
+        The reason, as text for the model; None while there's time.
+    """
+    if time.monotonic() < deps.run_deadline:
+        return None
+    minutes = deps.run_budget.minutes
+    return f"The answer's {_count(minutes, 'minute', 'minutes')} of running {'is' if minutes == 1 else 'are'} up." + _STOP
 
 
 def _summary(outputs: list[dict[str, Any]]) -> str:
@@ -105,14 +152,22 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
     deps = ctx.deps
     if deps.kernel is None:
         return "The notebook has no running kernel, so nothing can run."
+    late = _out_of_time(deps)
+    if late:
+        return late
     if deps.cell_runs_left <= 0:
-        return "No cell runs left for this answer: answer now with what you have seen."
+        return f"The answer's budget of {_count(deps.run_budget.runs, 'cell run', 'cell runs')} is spent." + _STOP
     if not 1 <= cell <= len(deps.notebook):
         return f"There is no cell {cell}: the notebook has {len(deps.notebook)} cells."
-    if deps.notebook[cell - 1].kind != "code":
+    target = deps.notebook[cell - 1]
+    if target.kind != "code":
         return f"Cell {cell} is a Markdown cell; only code cells run."
-    source = deps.notebook[cell - 1].source
+    if target.runs >= deps.run_budget.attempts:
+        tries = _count(target.runs, "try", "tries")
+        return f"Cell {cell} has had its {tries} this answer, the limit for one cell." + _STOP
+    source = target.source
     deps.cell_runs_left -= 1
+    target.runs += 1
 
     def chip(ok: bool = True, failed: bool = False, pending: bool = False) -> None:
         """Show the run as a step of the answer: pending, then finished.
@@ -134,7 +189,6 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
         deps.emit(events.CellRun(cell=cell, event={"type": "gone"}))
         chip(ok=False)
         return f"Cell {cell} couldn't run: {error}"
-    deadline = time.monotonic() + CELL_SECONDS
     interrupted = False
     for event in stream:
         if event["type"] != "ping":
@@ -146,14 +200,17 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
         elif event["type"] == "gone":
             chip(ok=False)
             return f"Cell {cell} stopped: its kernel restarted or shut down."
-        if not interrupted and time.monotonic() > deadline:
+        if not interrupted and time.monotonic() > deps.run_deadline:
             interrupted = True
             kernels.pool.interrupt(deps.kernel)
     text = _summary(outputs)
     failed = interrupted or any(output.get("output_type") == "error" for output in outputs)
     chip(failed=failed)
     if interrupted:
-        return f"Cell {cell} ran past {CELL_SECONDS:.0f} seconds and was stopped:\n{text}"
+        return (
+            f"Cell {cell} was stopped when the answer's "
+            f"{_count(deps.run_budget.minutes, 'minute', 'minutes')} of running ran out:\n{text}\n" + _STOP.strip()
+        )
     head = f"Cell {cell} failed:" if failed else f"Cell {cell} ran"
     return f"{head}\n{text}" if text.strip() else f"{head}, printing nothing."
 
@@ -190,8 +247,11 @@ def _may_edit(deps: ResearcherDeps) -> str | None:
     """
     if deps.kernel is None:
         return "The notebook can't be edited from here."
+    late = _out_of_time(deps)
+    if late:
+        return late
     if deps.cell_edits_left <= 0:
-        return "No cell edits left for this answer: answer now with what you have done."
+        return "No cell edits left for this answer." + _STOP
     return None
 
 
@@ -216,7 +276,8 @@ def write_cell(ctx: RunContext[ResearcherDeps], cell: int, source: str) -> str:
     if not 1 <= cell <= len(deps.notebook):
         return f"There is no cell {cell}: the notebook has {len(deps.notebook)} cells."
     deps.cell_edits_left -= 1
-    deps.notebook[cell - 1] = NotebookCell(kind=deps.notebook[cell - 1].kind, source=source)
+    old = deps.notebook[cell - 1]
+    deps.notebook[cell - 1] = NotebookCell(kind=old.kind, source=source, runs=old.runs)
     _edited(deps, "write", cell)
     return f"Wrote cell {cell}."
 

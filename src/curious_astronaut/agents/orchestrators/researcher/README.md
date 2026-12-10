@@ -59,9 +59,17 @@ can't run code.
 - **What the model reads back** is trimmed as the prompt trims a notebook:
   printed text and results (the tail, 4,000 characters), a traceback's last
   20 lines without ANSI, a picture named not sent.
-- **Limits, for now:** 10 cells per answer (`CELL_RUNS`, added to the usage
-  backstop, since each run is a model request) and 120 seconds a cell, then
-  an interrupt. The reader's per-request budget control replaces them.
+- **The reader's budget** (v9.42.0, `RunBudget`, set per request in Nova's
+  panel and read by `assistant/context.skylab_budget`, each part clamped to
+  `RUN_BUDGET_BOUNDS`): **cell runs** in the answer (default 20), **tries**
+  at any one cell (3; `NotebookCell.runs` counts them, and a rewrite keeps
+  the count) and **minutes** of wall clock from the answer's start (10;
+  `ResearcherDeps.run_deadline`: past it a running cell is interrupted and
+  nothing more runs or changes). It replaced the spike's fixed 10 runs and
+  120 seconds a cell. When one runs out the tool says which and tells Nova
+  to stop and report what it last saw and what it would try next; the
+  prompt says not to work around it. Runs and edits are added to the usage
+  backstop, since each is a model request.
 - **What it runs** is the deps' own copy of the notebook
   (`ResearcherDeps.notebook`, a list of `NotebookCell(kind, source)`), which
   Nova's own edits keep current, so it runs what it just wrote.
@@ -82,8 +90,8 @@ with a kernel), edit the deps' copy first, then emit:
 - **`EditTrace`** (`action="edit"`): the step chip, "✎ Edited cell 3 of
   dqn.ipynb · updated" or "✎ Added cell 4 … · new". The code lives only in
   the notebook, never in the chat.
-- **Limit:** 30 edits per answer (`CELL_EDITS`), added to the usage
-  backstop like the runs.
+- **Limit:** three edits per run budgeted, never fewer than 30
+  (`edits_for`), so a big job isn't capped by edits before runs.
 - **The prompt splits by mode**: `_SKYLAB_PROPOSING` (Ask: the proposal
   instructions, unchanged) and `_SKYLAB_RUNNING` (Autonomous: use the tools,
   no fenced code, an explanation cell before each code cell, run and fix a

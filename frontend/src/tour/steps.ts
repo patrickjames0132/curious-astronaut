@@ -558,7 +558,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Fix with Nova asks for you. The changes it writes, code and the Markdown that explains ' +
       'it, wait in the file in red and green until you Accept or Reject them, there or under ' +
       'its answer. Sections and equations it names open in the paper’s Reader. Nothing runs ' +
-      'until you run it.',
+      'until you run it, unless you switch Nova to Autonomous (Shift+Tab in its question box, or ▷ in its bar): then it edits ' +
+      'and runs the notebook itself, within a budget you set there.',
   },
   {
     target: '[data-tour="skylab-root"]',

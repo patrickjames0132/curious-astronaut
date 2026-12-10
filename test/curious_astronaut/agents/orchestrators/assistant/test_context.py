@@ -222,3 +222,15 @@ def test_skylab_kernel_only_in_the_autonomous_mode_and_while_it_runs(monkeypatch
     assert context.skylab_kernel({**view, "run_mode": "ask"}) == (None, [])
     assert context.skylab_kernel({**view, "kernel": "gone"}) == (None, [])
     assert context.skylab_kernel({**view, "file": "notes.md"}) == (None, [])
+
+
+def test_skylab_budget_is_the_readers_clamped_with_defaults():
+    from curious_astronaut.agents.orchestrators.assistant import context
+    from curious_astronaut.agents.orchestrators.researcher.tools import RunBudget
+
+    assert context.skylab_budget({}) == RunBudget()
+    assert context.skylab_budget({"budget": "lots"}) == RunBudget()
+    sent = {"budget": {"runs": 500, "attempts": 0, "minutes": 15}}
+    assert context.skylab_budget(sent) == RunBudget(runs=100, attempts=1, minutes=15)
+    # Not a whole number, or a bool: the default stays.
+    assert context.skylab_budget({"budget": {"runs": "9", "minutes": True}}) == RunBudget()

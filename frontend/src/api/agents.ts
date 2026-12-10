@@ -74,6 +74,9 @@ export type AssistantView =
        *  spike); read only with `run_mode: 'autonomous'`. */
       kernel?: string
       run_mode?: SkylabRunMode
+      /** An Autonomous answer's budget (stage 5): cell runs, tries per
+       *  cell, minutes; the server clamps each and defaults what's missing. */
+      budget?: { runs: number; attempts: number; minutes: number }
     }
 
 /** Whether Nova may run a notebook's cells (Skylab stage 5): `ask` (it
@@ -1070,6 +1073,8 @@ export async function streamAskSkylab(
      *  when the mode is `autonomous`. */
     kernel?: string
     runMode?: SkylabRunMode
+    /** The Autonomous answer's budget, from Nova's panel. */
+    budget?: { runs: number; attempts: number; minutes: number }
     provider: Provider
     source_ids?: string[]
     history?: HistoryTurn[]
@@ -1082,10 +1087,13 @@ export async function streamAskSkylab(
     onCellEdit?: (edit: CellEditEvent) => void
   },
 ): Promise<void> {
-  const { file, content, focus, kernel, runMode, ...rest } = body
+  const { file, content, focus, kernel, runMode, budget, ...rest } = body
   await relayAssistant(
     await postAssistant(
-      { ...rest, view: { kind: 'skylab', file, content, focus, kernel, run_mode: runMode } },
+      {
+        ...rest,
+        view: { kind: 'skylab', file, content, focus, kernel, run_mode: runMode, budget },
+      },
       handlers.signal,
     ),
     handlers,

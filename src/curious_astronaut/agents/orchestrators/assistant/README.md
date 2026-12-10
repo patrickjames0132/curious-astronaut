@@ -51,7 +51,9 @@ What `run` reads off `request["view"]`; everything else (`question`,
   `known?` / `learning?` (the course's concepts checked off, and not).
 - **`skylab`** (v9.21.0): `file` (workspace-relative), `content` (the
   text as the editor holds it, a notebook's `.ipynb` JSON), `focus?` (the
-  0-based cell in focus), and since v9.36.0 `kernel?` and `run_mode?`
+  0-based cell in focus), since v9.36.0 `kernel?` and `run_mode?`, and
+  since v9.42.0 `budget?` (`runs`, `attempts`, `minutes`: `skylab_budget`
+  clamps each and defaults what's missing)
   (`ask` | `autonomous`): with `autonomous` and a kernel that's still
   running, `context.skylab_kernel` hands the researcher the kernel and the
   notebook's cells (`NotebookCell`s: kind and source), and Nova may run

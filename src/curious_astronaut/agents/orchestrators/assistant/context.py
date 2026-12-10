@@ -31,7 +31,7 @@ from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
-from ..researcher.tools import NotebookCell
+from ..researcher.tools import RUN_BUDGET_BOUNDS, NotebookCell, RunBudget
 
 log = logging.getLogger(__name__)
 
@@ -579,3 +579,26 @@ def skylab_kernel(view: dict) -> tuple[str | None, list[NotebookCell]]:
         for cell in cells
         if isinstance(cell, dict)
     ]
+
+
+def skylab_budget(view: dict) -> RunBudget:
+    """The reader's run budget for this answer (Skylab stage 5).
+
+    As Nova's panel sent it, each part clamped to ``RUN_BUDGET_BOUNDS``.
+
+    Args:
+        view: The request's ``skylab`` view: ``budget?``, an object with
+            ``runs``, ``attempts`` and ``minutes``, any of them missing.
+
+    Returns:
+        The budget; a part missing or not a whole number keeps its default.
+    """
+    sent = view.get("budget")
+    if not isinstance(sent, dict):
+        return RunBudget()
+    parts: dict[str, int] = {}
+    for name, (least, most) in RUN_BUDGET_BOUNDS.items():
+        value = sent.get(name)
+        if isinstance(value, int) and not isinstance(value, bool):
+            parts[name] = min(most, max(least, value))
+    return RunBudget(**parts)

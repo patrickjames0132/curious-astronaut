@@ -542,9 +542,9 @@ export default function Teacher({
   const shownMentions = mentions.open ? mentions : lastMentions.current
   // Which scope picker's popover is open — one shared slot, so opening either
   // picker closes the other (their popovers overlap when both are open).
-  const [openScope, setOpenScope] = useState<'lectures' | 'sources' | 'filters' | 'model' | null>(
-    null,
-  )
+  const [openScope, setOpenScope] = useState<
+    'lectures' | 'sources' | 'filters' | 'model' | 'view' | null
+  >(null)
   // The bar's filters. They bind every paper search — the reader's `@`
   // lookups excepted (see routes/search.py's api_mentions) and the
   // assistant's own included — which is why they sit beside the input rather
@@ -1290,6 +1290,14 @@ export default function Teacher({
       event.preventDefault()
       submitQuestion()
     }
+    // Shift+Tab switches the view's mode, as in Claude Code (Patrick,
+    // Skylab stage 5: Accept edits ⇄ Autonomous). Only where a view
+    // has a mode; elsewhere it moves focus back, as it always has.
+    if (event.key === 'Tab' && event.shiftKey && view?.onShiftTab) {
+      event.preventDefault()
+      view.onShiftTab()
+      return
+    }
     // Backspace in an empty bar lets go of the last chip, as in most
     // composers, and then of an attached passage.
     if (event.key === 'Backspace' && !input) {
@@ -1601,6 +1609,13 @@ export default function Teacher({
       onOpenChange={(nowOpen) => setOpenScope(nowOpen ? 'model' : null)}
     />
   )
+
+  // The view's own control (Skylab's run mode switch, stage 5), last of the
+  // bar's pickers: after Model and 📚, before send.
+  const viewControl = view?.barControl?.({
+    open: openScope === 'view',
+    onOpenChange: (nowOpen) => setOpenScope(nowOpen ? 'view' : null),
+  })
 
   // The paper filters, beside the library picker in the landing chat's tool
   // row — and only there (v8.28.0; see `activeOptions`). Its popover anchors
@@ -2269,6 +2284,7 @@ export default function Teacher({
           {/* Model first, then 📚 (Patrick, v8.33.0), as in the landing row. */}
           {!landing && modelPicker}
           {!landing && sourcePicker}
+          {!landing && viewControl}
           {/* One button, two jobs. While an answer streams it shows the same
               hopping dots the lecture buttons wear — and hovering turns it into a
               stop, so the control that says "working" is also the one that ends
@@ -2312,6 +2328,7 @@ export default function Teacher({
           <div className="ask-tools">
             {modelPicker}
             {sourcePicker}
+            {viewControl}
             {searchControls}
           </div>
         )}
