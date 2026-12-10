@@ -751,6 +751,14 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **⌥-drag a box over a page in the library's viewer, as in the
+      Reader** — the Reader's PDF view lets you hold ⌥ (Alt) and drag a box
+      over an equation, a figure or a table, then Explain, Simplify or Chat
+      about it with Nova seeing a picture of it (`reader/useBoxDraw`,
+      v8.46.0). The library's viewer (v9.31.0) is the same `PdfView` over
+      `source:<id>`, but has only text highlights. Give it the box, its menu
+      and its help line. *(From the `todos.md` inbox, 2026-12-09.)*
+
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
