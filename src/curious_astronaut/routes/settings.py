@@ -157,12 +157,19 @@ def _upgrade_chunking(raw: dict) -> None:
     through the model renames ``chars`` and fills the defaults, and the next
     save writes the new shape out.
 
+    The same goes for ``embedding.dim``, a setting until v9.37.0 read the
+    vector size from the model: it's dropped from the draft, so the next save
+    leaves it out of the file.
+
     Args:
         raw: The parsed config file; its chunking block is replaced in place.
     """
     sources = raw.get("sources")
     if not isinstance(sources, dict):
         return
+    embedding = sources.get("embedding")
+    if isinstance(embedding, dict):
+        embedding.pop("dim", None)
     block = sources.get("chunking")
     if not isinstance(block, dict):
         return

@@ -76,9 +76,11 @@ def _vector_search(
 
     Returns:
         Chunk dicts ``{id, source_id, source_title, page, text}`` best-first, or
-        ``[]`` when the embedder or sqlite-vec is unavailable.
+        ``[]`` when the embedder or sqlite-vec is unavailable, there are no
+        vectors yet, or they came from another model (``store.is_stale``:
+        search is by keywords alone until the library is re-embedded).
     """
-    if not store.HAS_VEC:
+    if not store.has_vectors(conn) or store.is_stale(conn):
         return []
     query_vector = embeddings.embed_query(query)
     if query_vector is None:

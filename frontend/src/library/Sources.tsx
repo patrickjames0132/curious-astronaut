@@ -18,6 +18,7 @@ import {
   deleteSource,
   ingestUrl,
   rechunkSource,
+  reembedLibrary,
   uploadSource,
   type ChunkSpec,
   type Source,
@@ -90,6 +91,7 @@ export default function Sources({
     loading,
     defaultChunking,
     maxTokens,
+    embedding,
   } = useAppSelector(selectLibrary)
   const [busy, setBusy] = useState<string | null>(null) // label of the in-flight URL ingest
   const [busyPct, setBusyPct] = useState<number | null>(null) // its embedding progress (0-1)
@@ -103,10 +105,18 @@ export default function Sources({
   const [editing, setEditing] = useState<string | null>(null)
   const [rechunking, setRechunking] = useState<{ id: string; pct?: number } | null>(null)
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
+  // A library re-embed after the model changed: its progress (0-1; null
+  // before the first frame, undefined when not running) and a failure.
+  const [reembedding, setReembedding] = useState<number | null | undefined>(undefined)
+  const [reembedError, setReembedError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const uploading = uploads.some((upload) => upload.status === 'ingesting')
-  const locked = !!busy || uploading || !!rechunking || !available
+  // A stale library takes nothing new until it's re-embedded: its vectors and
+  // the new passages' would come from two models (the backend refuses too).
+  const stale = !!embedding?.stale
+  const locked =
+    !!busy || uploading || !!rechunking || reembedding !== undefined || stale || !available
 
   const refresh = useCallback(async () => {
     await dispatch(loadLibrary())
@@ -237,6 +247,22 @@ export default function Sources({
     [refresh],
   )
 
+  // Re-embed the whole library with the configured model.
+  const onReembed = useCallback(async () => {
+    setReembedError(null)
+    setReembedding(null)
+    try {
+      await reembedLibrary((progress) =>
+        setReembedding(progress.total ? progress.done / progress.total : 0),
+      )
+    } catch (err) {
+      setReembedError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setReembedding(undefined)
+      await refresh()
+    }
+  }, [refresh])
+
   const onRemove = useCallback(
     async (id: string) => {
       // Its space first (v9.31.0): left if open, and its pending saves
@@ -282,6 +308,38 @@ export default function Sources({
           <div className="sources-warn">
             Local embeddings aren't available, so search over your sources is off. (Is the embedding
             model able to load?)
+          </div>
+        )}
+
+        {available && embedding?.stale && (
+          <div className="sources-warn reembed-warn">
+            Your library was embedded with <b>{embedding.model}</b>, but Settings now use{' '}
+            <b>{embedding.current}</b>. Until it's re-embedded, search here goes by keywords only,
+            and nothing new can be added.
+            <div className="reembed-row">
+              <button
+                type="button"
+                className="src-btn"
+                disabled={reembedding !== undefined || !!busy || uploading || !!rechunking}
+                onClick={() => void onReembed()}
+                title="Embed every passage again with the new model. The passages themselves stay as they are."
+              >
+                Re-embed {embedding.passages.toLocaleString()} passages
+              </button>
+              {reembedding !== undefined && (
+                <span className="reembed-progress">
+                  <span className="spin" />{' '}
+                  {reembedding === null ? 'starting…' : `${Math.round(reembedding * 100)}%`}
+                  <span className="upload-bar">
+                    <span
+                      className="upload-bar-fill"
+                      style={{ width: `${Math.round((reembedding ?? 0) * 100)}%` }}
+                    />
+                  </span>
+                </span>
+              )}
+            </div>
+            {reembedError && <div className="upload-err">{reembedError}</div>}
           </div>
         )}
 

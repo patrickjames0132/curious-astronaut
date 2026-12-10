@@ -75,8 +75,7 @@ def _load_model():
 
     The first call pays the torch import + model download/load; afterwards the
     singleton is returned. A failed load is remembered so subsequent calls don't
-    retry (and re-log) on every query. Also warns when the model's embedding
-    dimension disagrees with ``config.sources.embedding.dim``.
+    retry (and re-log) on every query.
 
     An explicitly configured device that won't load (a CUDA build without a GPU,
     a typo, a busy device) falls back to CPU rather than taking semantic search
@@ -125,13 +124,6 @@ def _load_model():
             )
             _model = SentenceTransformer(model_id, device="cpu")
         log.info("Embedding model %s ready on device %s", model_id, _model.device)
-        dim = _model.get_embedding_dimension()
-        if dim != config.sources.embedding.dim:
-            log.warning(
-                "Embedding model %s has dimension %d but config.sources.embedding.dim=%d. "
-                "Set the config to %d and re-ingest existing sources.",
-                model_id, dim, config.sources.embedding.dim, dim,
-            )
         return _model
     except Exception:
         log.exception("Could not load embedding model %s", model_id)
@@ -195,6 +187,31 @@ def count_tokens(texts: list[str]) -> list[int] | None:
         return []
     encoded = model.tokenizer(texts, add_special_tokens=False)["input_ids"]
     return [len(ids) for ids in encoded]
+
+
+def dimension() -> int | None:
+    """How many numbers the model's vectors hold — 384 for MiniLM.
+
+    Read from the model rather than configured: the library's vector table is
+    made this wide on its first ingest, and a library made by another model
+    is re-embedded rather than reconfigured (``store.embedded_with``).
+
+    Returns:
+        The vector size, or None when the model is unavailable.
+    """
+    model = _load_model()
+    if model is None:
+        return None
+    return int(model.get_embedding_dimension())
+
+
+def model_id() -> str:
+    """The configured embedding model — what new vectors are made with.
+
+    Returns:
+        The sentence-transformers model id from ``config.sources.embedding``.
+    """
+    return config.sources.embedding.model
 
 
 def max_tokens() -> int | None:

@@ -6,6 +6,7 @@ Bring-your-own sources routes: the user's local semantic library.
 GET  /api/sources       -> list the user's local semantic library
 POST /api/sources       -> ingest a PDF upload or a {url}, streaming progress
 POST /api/sources/<id>/rechunk -> cut a source again another way, streaming progress
+POST /api/sources/reembed -> re-embed the whole library with the configured model
 DEL  /api/sources/<id>  -> remove a source from the library
 GET  /api/sources/<id>/figure/<n> -> one mined source figure, rendered to PNG
 
@@ -52,7 +53,7 @@ def api_sources_list() -> Response:
     """List the user's uploaded sources.
 
     Returns:
-        JSON ``{available, sources, default_chunking, max_tokens}``.
+        JSON ``{available, sources, default_chunking, max_tokens, embedding}``.
         ``available`` reports whether local embeddings + sqlite-vec loaded (so
         the UI can explain a disabled state); an availability-check failure
         degrades to False rather than erroring. ``default_chunking`` is the
@@ -61,11 +62,16 @@ def api_sources_list() -> Response:
         how many tokens of a passage the embedding model reads (254 for
         MiniLM), the cap on a size measured in tokens; None when the model
         isn't loaded. Free here: the availability check already loaded it.
+        ``embedding`` is ``store.embedding_status`` — which model filled the
+        library, the configured one, and whether it needs re-embedding — or
+        None when that check fails.
     """
     max_tokens = None
+    embedding = None
     try:
         available = sources_service.available()
         max_tokens = sources_service.max_tokens() if available else None
+        embedding = sources_service.embedding_status()
     except Exception:
         current_app.logger.exception("sources availability check failed")
         available = False
@@ -74,7 +80,23 @@ def api_sources_list() -> Response:
         "sources": sources_service.list_sources(),
         "default_chunking": sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": max_tokens,
+        "embedding": embedding,
     })
+
+
+@bp.post("/api/sources/reembed")
+def api_sources_reembed() -> Response:
+    """Re-embed every passage with the configured model, streaming progress.
+
+    For a library made with another embedding model (``embedding.stale`` in
+    the list response). The passages stay as they are; only their vectors are
+    remade.
+
+    Returns:
+        The same SSE stream as ingestion: ``progress`` frames, then ``done``
+        (the library's new embedding status) or ``error``.
+    """
+    return sse_response(_ingest_stream(sources_service.reembed_library))
 
 
 def _ingest_stream(work: Callable[[sources_service.ProgressFn], dict]) -> Iterator[str]:

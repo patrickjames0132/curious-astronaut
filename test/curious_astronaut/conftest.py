@@ -87,6 +87,10 @@ def _isolate(monkeypatch, tmp_path):
 
 # --- deterministic offline embeddings -----------------------------------------
 
+STUB_DIM = 384
+"""The stub embedder's vector size — MiniLM's, read from the model in real use."""
+
+
 def _hash_vector(text: str, dim: int) -> list[float]:
     """A cheap deterministic unit vector derived from the text's words.
 
@@ -105,7 +109,7 @@ def _hash_vector(text: str, dim: int) -> list[float]:
 @pytest.fixture()
 def stub_embeddings(monkeypatch):
     """Replace the sentence-transformers embedder with the hash embedder."""
-    dim = config.sources.embedding.dim
+    dim = STUB_DIM
     prefix = config.sources.embedding.query_prefix
     monkeypatch.setattr(embeddings, "available", lambda: True)
     monkeypatch.setattr(
@@ -122,3 +126,4 @@ def stub_embeddings(monkeypatch):
         embeddings, "count_tokens", lambda texts: [len(text.split()) for text in texts]
     )
     monkeypatch.setattr(embeddings, "max_tokens", lambda: 254)
+    monkeypatch.setattr(embeddings, "dimension", lambda: dim)

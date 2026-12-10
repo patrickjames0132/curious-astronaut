@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The Library modal's Open (v9.31.0) — a PDF attached to a paper opens that paper's
  *   Reader, any other PDF the library's viewer, a web page a new tab — and the attached tag.
+ *   And (v9.37.0) the notice for a library embedded by another model, and its Re-embed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -94,4 +95,64 @@ it('opens a web page in a new tab', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Open A blog post' }))
   expect(open).toHaveBeenCalledWith('https://example.com/post', '_blank', 'noreferrer')
   expect(onClose).not.toHaveBeenCalled()
+})
+
+const STALE = {
+  model: 'sentence-transformers/all-MiniLM-L6-v2',
+  dim: 384,
+  current: 'BAAI/bge-small-en-v1.5',
+  stale: true,
+  passages: 4695,
+}
+
+it('says a library from another model needs re-embedding, and holds new uploads', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [BOOK],
+    default_chunking: null,
+    max_tokens: 254,
+    embedding: STALE,
+  })
+  await mount()
+  expect(screen.getByText(/search here goes by keywords only/)).toBeTruthy()
+  expect(screen.getByText('BAAI/bge-small-en-v1.5')).toBeTruthy()
+  // Nothing new goes in while the library holds another model's vectors.
+  const upload = screen.getByRole('button', { name: /Upload/ }) as HTMLButtonElement
+  expect(upload.disabled).toBe(true)
+  expect((screen.getByRole('button', { name: 'Re-chunk' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  )
+})
+
+it('re-embeds the library and reloads it', async () => {
+  const listed = vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [BOOK],
+    default_chunking: null,
+    max_tokens: 254,
+    embedding: STALE,
+  })
+  const reembed = vi.spyOn(api, 'reembedLibrary').mockImplementation(async (onProgress) => {
+    onProgress?.({ done: 4695, total: 4695 })
+    return { ...STALE, model: STALE.current, stale: false }
+  })
+  await mount()
+  const calls = listed.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Re-embed 4,695 passages' }))
+  await waitFor(() => expect(listed.mock.calls.length).toBeGreaterThan(calls))
+  expect(reembed).toHaveBeenCalledTimes(1)
+})
+
+it('shows a failed re-embed’s message under the notice', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [BOOK],
+    default_chunking: null,
+    max_tokens: 254,
+    embedding: STALE,
+  })
+  vi.spyOn(api, 'reembedLibrary').mockRejectedValue(new Error('Embedding model unavailable.'))
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Re-embed 4,695 passages' }))
+  expect(await screen.findByText('Embedding model unavailable.')).toBeTruthy()
 })

@@ -8,7 +8,11 @@ text pieces) — plus two search indexes over the chunks that live alongside the
 
 * ``chunks_vec`` — a sqlite-vec virtual table for semantic (cosine KNN) search.
   sqlite-vec is a *loadable extension*, so it must be re-loaded on **every**
-  connection; ``HAS_VEC`` records whether that succeeded.
+  connection; ``HAS_VEC`` records whether that succeeded. The table is as
+  wide as the model's vectors, so it's made on the first ingest, from the
+  model itself, and ``library_meta`` records which model filled it
+  (``embedded_with``). A library filled by another model than the configured
+  one is **stale** until re-embedded (``ingest.reembed_library``).
 * ``chunks_fts`` — an FTS5 external-content table for lexical search, kept in
   sync with ``chunks`` by triggers. FTS5 is a SQLite *compile-time* option, so
   it's probed once; ``HAS_FTS`` records whether it's available.
@@ -25,6 +29,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -33,6 +38,7 @@ from pathlib import Path
 from ...config import config
 from ...storage import pdfs
 from . import embeddings
+from .errors import SourceError
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +92,10 @@ CREATE TABLE IF NOT EXISTS chunks (
     text      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_id);
+CREATE TABLE IF NOT EXISTS library_meta (
+    key   TEXT PRIMARY KEY,                  -- 'embedding_model' | 'embedding_dim'
+    value TEXT NOT NULL
+);
 """
 
 # Columns added after the table first shipped, as ``(name, type)``: a library
@@ -196,7 +206,9 @@ def connect() -> Iterator[sqlite3.Connection]:
 
     Ensures the schema exists, loads sqlite-vec (recording the result in
     ``HAS_VEC``), creates the vector table when the extension is available, and
-    sets up the FTS5 lexical index (recording ``HAS_FTS``).
+    sets up the FTS5 lexical index (recording ``HAS_FTS``). The vector table
+    isn't made here — its width comes from the model, so the first ingest
+    makes it (``prepare_vectors``).
 
     Yields:
         An open ``sqlite3.Connection`` with ``Row`` as its row factory and
@@ -214,16 +226,250 @@ def connect() -> Iterator[sqlite3.Connection]:
         HAS_VEC = _try_load_vec(conn)
         conn.executescript(_SCHEMA)
         _add_columns(conn)
-        if HAS_VEC:
-            conn.execute(
-                f"CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec USING vec0("
-                f"embedding float[{config.sources.embedding.dim}] distance_metric=cosine)"
-            )
+        _record_old_vectors(conn)
         HAS_FTS = _try_setup_fts(conn)
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+# --- which model filled the vector table ---------------------------------------
+# ``chunks_vec`` holds vectors from one model, as wide as that model's vectors.
+# ``library_meta`` records which: the vectors are only comparable with a query
+# embedded by the same model, and a table of one width can't take another's.
+
+_WIDTH = re.compile(r"float\[(\d+)\]")
+
+
+def _vector_width(conn: sqlite3.Connection) -> int | None:
+    """How wide the vector table was made, read from its definition.
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        The vector size, or None when there's no vector table yet.
+    """
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'chunks_vec'"
+    ).fetchone()
+    match = _WIDTH.search(row["sql"]) if row else None
+    return int(match.group(1)) if match else None
+
+
+def _set_meta(conn: sqlite3.Connection, model: str, dim: int) -> None:
+    """Record the model that filled the vector table, and its vector size.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        model: The embedding model id.
+        dim: Its vector size.
+    """
+    conn.executemany(
+        "INSERT OR REPLACE INTO library_meta (key, value) VALUES (?, ?)",
+        [("embedding_model", model), ("embedding_dim", str(dim))],
+    )
+
+
+def _record_old_vectors(conn: sqlite3.Connection) -> None:
+    """Give a library from before ``library_meta`` its record.
+
+    Its vector table was made as wide as ``embedding.dim`` said, and filled by
+    whichever model was configured then — assumed to be the configured one
+    now, the only one there's any record of. (A library already filled by
+    another model was broken before this, and still is; re-embedding fixes
+    it.)
+
+    Args:
+        conn: An open connection.
+    """
+    width = _vector_width(conn)
+    if width is None:
+        return
+    known = conn.execute(
+        "SELECT 1 FROM library_meta WHERE key = 'embedding_model'"
+    ).fetchone()
+    if not known:
+        _set_meta(conn, embeddings.model_id(), width)
+
+
+def embedded_with(conn: sqlite3.Connection) -> dict | None:
+    """Which model filled the library's vector table.
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        ``{model, dim}``, or None for a library with no vectors yet.
+    """
+    rows = dict(conn.execute("SELECT key, value FROM library_meta").fetchall())
+    if "embedding_model" not in rows:
+        return None
+    return {"model": rows["embedding_model"], "dim": int(rows["embedding_dim"])}
+
+
+def _passage_count(conn: sqlite3.Connection) -> int:
+    """How many passages the library holds.
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        The count of ``chunks`` rows.
+    """
+    return int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
+
+
+def is_stale(conn: sqlite3.Connection) -> bool:
+    """Whether the library's vectors came from another model than the configured one.
+
+    A stale library's vectors can't be searched with this model's queries —
+    by meaning they'd match noise, and a different width can't be compared
+    at all — so search skips them and ingestion refuses, until the library is
+    re-embedded. An empty library is never stale: the next ingest remakes the
+    table for the model it uses.
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        True when there are passages and the model that embedded them isn't
+        the configured one (or its vectors aren't the loaded model's size).
+    """
+    recorded = embedded_with(conn)
+    if recorded is None or _passage_count(conn) == 0:
+        return False
+    if recorded["model"] != embeddings.model_id():
+        return True
+    dim = embeddings.dimension()
+    return dim is not None and dim != recorded["dim"]
+
+
+def stale_message(conn: sqlite3.Connection) -> str:
+    """Why a stale library can't take new passages, for the user.
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        The message.
+    """
+    recorded = embedded_with(conn) or {"model": "another model"}
+    return (
+        f"Your library was embedded with {recorded['model']}, but Settings now use "
+        f"{embeddings.model_id()}. Re-embed it from the Library first."
+    )
+
+
+def require_current() -> None:
+    """Refuse to add passages to a stale library, before any work is done.
+
+    Raises:
+        SourceError: When the library was embedded by another model.
+    """
+    with connect() as conn:
+        if is_stale(conn):
+            raise SourceError(stale_message(conn))
+
+
+def has_vectors(conn: sqlite3.Connection) -> bool:
+    """Whether the vector table exists (sqlite-vec loaded, and made by an ingest).
+
+    Args:
+        conn: An open connection.
+
+    Returns:
+        True when ``chunks_vec`` can be queried.
+    """
+    return bool(HAS_VEC) and _vector_width(conn) is not None
+
+
+def _make_vector_table(conn: sqlite3.Connection, model: str, dim: int) -> None:
+    """(Re)make the vector table for a model's vectors, empty, and record it.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        model: The embedding model id.
+        dim: Its vector size.
+    """
+    conn.execute("DROP TABLE IF EXISTS chunks_vec")
+    conn.execute(
+        f"CREATE VIRTUAL TABLE chunks_vec USING vec0("
+        f"embedding float[{int(dim)}] distance_metric=cosine)"
+    )
+    _set_meta(conn, model, dim)
+
+
+def prepare_vectors(conn: sqlite3.Connection, dim: int) -> None:
+    """Make the vector table ready for the configured model's vectors.
+
+    Nothing to do when it already holds them. An empty library — new, or
+    emptied — gets a table made for this model. A library holding another
+    model's vectors is refused: mixing the two would make search meaningless.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        dim: The vectors' size, as the model made them.
+
+    Raises:
+        SourceError: When the library holds another model's vectors.
+    """
+    model = embeddings.model_id()
+    if embedded_with(conn) == {"model": model, "dim": dim} and has_vectors(conn):
+        return
+    if _passage_count(conn) > 0:
+        raise SourceError(stale_message(conn))
+    _make_vector_table(conn, model, dim)
+
+
+def replace_vectors(
+    conn: sqlite3.Connection, dim: int, vectors: dict[int, list[float]]
+) -> None:
+    """Swap every passage's vector for the configured model's.
+
+    The table is remade at the new size, so a model with wider or narrower
+    vectors fits; the passages themselves are untouched.
+
+    Args:
+        conn: An open connection, inside the caller's transaction.
+        dim: The new vectors' size.
+        vectors: The new vector for each chunk id.
+    """
+    import sqlite_vec
+
+    _make_vector_table(conn, embeddings.model_id(), dim)
+    existing = {row[0] for row in conn.execute("SELECT id FROM chunks").fetchall()}
+    conn.executemany(
+        "INSERT INTO chunks_vec (rowid, embedding) VALUES (?, ?)",
+        [
+            (chunk_id, sqlite_vec.serialize_float32(vector))
+            for chunk_id, vector in vectors.items()
+            if chunk_id in existing  # one removed while the rest were embedding
+        ],
+    )
+
+
+def embedding_status() -> dict:
+    """The library's embedding, for the Library modal.
+
+    Returns:
+        ``{model, dim, current, stale, passages}`` — the model and size that
+        filled the vector table (None for both before the first ingest), the
+        configured model, whether the library needs re-embedding, and how many
+        passages that would embed.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        recorded = embedded_with(conn) or {"model": None, "dim": None}
+        return {
+            **recorded,
+            "current": embeddings.model_id(),
+            "stale": is_stale(conn),
+            "passages": _passage_count(conn),
+        }
 
 
 def available() -> bool:
@@ -359,7 +605,7 @@ def delete_chunks(conn: sqlite3.Connection, source_id: str) -> None:
             "SELECT id FROM chunks WHERE source_id = ?", (source_id,)
         ).fetchall()
     ]
-    if HAS_VEC and chunk_ids:
+    if chunk_ids and has_vectors(conn):
         conn.executemany(
             "DELETE FROM chunks_vec WHERE rowid = ?", [(cid,) for cid in chunk_ids]
         )

@@ -46,7 +46,6 @@ function makeConfig(): AppConfig {
       semantic_enabled: true,
       embedding: {
         model: 'sentence-transformers/all-MiniLM-L6-v2',
-        dim: 384,
         query_prefix: '',
         device: 'auto',
       },

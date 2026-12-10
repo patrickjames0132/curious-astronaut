@@ -53,7 +53,7 @@ export interface AppConfig {
   }
   sources: {
     semantic_enabled: boolean
-    embedding: { model: string; dim: number; query_prefix: string; device: string }
+    embedding: { model: string; query_prefix: string; device: string }
     chunking: ChunkSpec
     retrieval: { search_k: number; hybrid: boolean; rrf_k: number; chat_k: number }
   }

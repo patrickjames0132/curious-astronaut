@@ -1699,19 +1699,9 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'embedding',
     label: 'Model',
-    hint: 'A sentence-transformers model id, downloaded once and run locally. Changing it means re-ingesting the library — its stored vectors were made by the old model — and the next search loads the new one.',
+    hint: 'A sentence-transformers model id, downloaded once and run locally. Its vector size is read from the model itself. Changing it means re-embedding your library — its stored vectors were made by the old model — which the Library offers to do; until then, search there goes by keywords only.',
     control: (draft, edit) => (
       <SourcesText draft={draft} edit={edit} group="embedding" field="model" />
-    ),
-  },
-  {
-    key: 'embedding-dim',
-    section: 'sources',
-    page: 'embedding',
-    label: 'Vector size',
-    hint: 'The dimension of the vectors the model produces — 384 for MiniLM. It must match the model; a mismatch is logged at load and search returns nothing useful.',
-    control: (draft, edit) => (
-      <SourcesNumber draft={draft} edit={edit} group="embedding" field="dim" min={1} />
     ),
   },
   {

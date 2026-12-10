@@ -376,7 +376,8 @@ failure is a canned 500 with details in the log.
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/sources` | list the library + the `available` flag, the `default_chunking` spec, and `max_tokens` — the embedding model's token budget per passage, the cap on a size in tokens (v9.34.0) |
+| `GET /api/sources` | list the library + the `available` flag, the `default_chunking` spec, `max_tokens` — the embedding model's token budget per passage, the cap on a size in tokens (v9.34.0) — and `embedding`: which model filled the library, the configured one, and whether it's stale (v9.37.0) |
+| `POST /api/sources/reembed` | re-embed every stored passage with the configured model after it changed, streaming SSE progress; `done` carries the new embedding status (v9.37.0) |
 | `POST /api/sources/<id>/rechunk` | cut a source again with a `{strategy, unit, size, overlap}` spec (unset fields from the default), replacing its passages in place, streaming SSE progress; 400 for an invalid spec, 404 for an unknown source (v9.34.0) |
 | `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress |
 | `DELETE /api/sources/<id>` | remove a source, and its space with it (v9.31.0) — `{deleted: bool}`, idempotent |
