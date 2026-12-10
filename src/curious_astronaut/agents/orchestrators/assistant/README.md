@@ -54,7 +54,8 @@ What `run` reads off `request["view"]`; everything else (`question`,
   0-based cell in focus), and since v9.36.0 `kernel?` and `run_mode?`
   (`ask` | `autonomous`): with `autonomous` and a kernel that's still
   running, `context.skylab_kernel` hands the researcher the kernel and the
-  notebook's cells, and Nova may run them (`researcher/running.py`). Each
+  notebook's cells (`NotebookCell`s: kind and source), and Nova may run
+  and, since v9.38.0, edit them (`researcher/running.py`). Each
   Skylab question logs `skylab ask: run_mode=… kernel_sent=… may_run=…`. A
   notebook is **parsed whole and trimmed after**: cutting its raw JSON first
   (as stage 4 did, at 160,000 characters) left it invalid, and a notebook with

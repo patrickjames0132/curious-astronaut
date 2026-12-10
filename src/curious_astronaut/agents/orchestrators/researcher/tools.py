@@ -50,6 +50,19 @@ log = logging.getLogger(__name__)
 
 
 @dataclass
+class NotebookCell:
+    """One cell of the notebook open in Skylab, as Nova may run and edit it.
+
+    Attributes:
+        kind: ``code`` or ``markdown``.
+        source: Its text.
+    """
+
+    kind: Literal["code", "markdown"]
+    source: str
+
+
+@dataclass
 class ResearcherDeps:
     """One question's run-state, shared by the loop and every tool.
 
@@ -135,9 +148,12 @@ class ResearcherDeps:
     kernel: str | None = None
     #: That notebook's workspace-relative path, for the run's chip.
     notebook_path: str = ""
-    #: That notebook's cells as the request sent them, 1-based by position:
-    #: a code cell's source, or None for a Markdown cell.
-    notebook: list[str | None] = field(default_factory=list)
+    #: That notebook's cells, 1-based by position: as the request sent them,
+    #: then as Nova's own edits (``running.write_cell`` / ``insert_cell``)
+    #: change them, so a cell it just wrote is what runs.
+    notebook: list[NotebookCell] = field(default_factory=list)
+    #: How many more cell edits Nova may make this answer.
+    cell_edits_left: int = 0
     #: How many more cells Nova may run this answer.
     cell_runs_left: int = 0
     #: Whether the look-before-you-answer guard demands the library and the

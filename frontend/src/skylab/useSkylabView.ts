@@ -18,7 +18,13 @@
  */
 
 import { createElement, useMemo } from 'react'
-import { streamAskSkylab, type CellRunEvent, type Provider, type SkylabRunMode } from '../api'
+import {
+  streamAskSkylab,
+  type CellEditEvent,
+  type CellRunEvent,
+  type Provider,
+  type SkylabRunMode,
+} from '../api'
 import type { AssistantView } from '../assistant/views'
 import { streamAnswer, type AssistantQuestion } from '../assistant/askAssistant'
 import type { AppDispatch } from '../store'
@@ -62,7 +68,11 @@ export function askSkylab(request: AssistantQuestion) {
               kernel: file.kernel?.() ?? undefined,
               runMode: runMode(),
             },
-            { ...handlers, onCellRun: (run) => showNovaRun(file.path, run, running) },
+            {
+              ...handlers,
+              onCellRun: (run) => showNovaRun(file.path, run, running),
+              onCellEdit: (edit) => applyNovaEdit(file.path, edit),
+            },
           ),
         // Each block is proposed the moment its fence closes, while Nova is
         // still writing (Patrick: not only once the answer ends).
@@ -107,6 +117,27 @@ export function showNovaRun(path: string, run: CellRunEvent, running: Map<number
   }
   const cellId = running.get(run.cell)
   if (cellId) file.cells.novaRun(cellId, run.event)
+}
+
+/**
+ * Make an edit Nova made in Autonomous mode (Skylab stage 5) in the notebook
+ * it was made to, if that's still the one on screen: at once, as an edit
+ * the notebook's Undo takes back, never as a proposal. The cell numbers
+ * match the server's copy because the edits arrive, and are made, in order.
+ *
+ * @param path The notebook the answer was asked about.
+ * @param edit The edit: a cell's source written, or a cell added.
+ */
+export function applyNovaEdit(path: string, edit: CellEditEvent): void {
+  const file = fileOnScreen()
+  if (file?.path !== path || !file.cells) return
+  if (edit.operation === 'write') {
+    const cellId = file.cells.idAt(edit.cell)
+    if (cellId) file.cells.replace(cellId, edit.source)
+  } else {
+    const afterId = file.cells.idAt(edit.cell - 1)
+    if (afterId) file.cells.insertAfter(afterId, edit.source, edit.cell_type)
+  }
 }
 
 /**

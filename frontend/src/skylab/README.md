@@ -264,13 +264,20 @@ never sent leave to run.
   cell) and hands each event to `SkylabCells.novaRun`, which the notebook
   applies with the same `showRun` its Run button uses: the `[*]`, the
   outputs streaming in.
-- **The chat's chip** ("▶ Ran cell 7 of dqn.ipynb · raised an error"): its
+- **The chat's chip** ("▶ Ran cell 7 of dqn.ipynb · error"): its
   blue outcome opens the notebook at that cell (`revealCell`). The cell
   waits there until the notebook's editor has loaded and takes it, or the
   editor already showing the file hears the window event; it's selected,
   scrolled to the middle and lit a moment (`nb-cell-shown`). The chip
   keeps the path and number, so a saved turn's still works; a number, so
   cells added above it since move where it lands.
+- **Nova edits as it goes** (v9.38.0). Its `write_cell` / `insert_cell`
+  come back as `cell_edit` events, and `applyNovaEdit` makes each in the
+  notebook on screen at once (`SkylabCells.replace`, or `insertAfter` the
+  cell before), so it lands on the notebook's Undo like any change. Edits
+  arrive in order, so Nova's numbering and the notebook's agree unless the
+  reader adds or deletes cells meanwhile; an edit for a file no longer on
+  screen is dropped. The chip: "✎ Edited cell 3 of dqn.ipynb · updated".
 - **Nova's hint** ("nothing runs until you run it") stays true: the default
   is `ask`, and the switch that changes it, with its help text, is still
   stage 5's to build.

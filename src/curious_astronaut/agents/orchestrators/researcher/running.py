@@ -13,10 +13,15 @@ them.
 Like every researcher tool, a failure comes back to the model as text, never
 raised: a cell that doesn't exist, a spent budget, a kernel that's gone.
 
-**What the spike leaves for later** (the OnePager's stage 5): the cells are
-the ones the request carried, so a change Nova proposes and the reader
-accepts mid-answer isn't what runs; a time limit per cell, not per answer;
-and the budget is fixed rather than the reader's per-request control.
+Since v9.38.0 Nova also edits the notebook as it goes: ``write_cell`` and
+``insert_cell`` change the deps' own copy of the cells (so ``run_cell`` runs
+what Nova just wrote) and send each change to the notebook on screen as a
+``CellEdit``, with an ``EditTrace`` step chip.
+
+**Left for later** (the OnePager's stage 5): cells are referred to by
+number, so the reader's own inserts mid-answer make the numbers drift; a
+time limit per cell, not per answer; and the budgets are fixed rather than
+the reader's per-request control.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -26,16 +31,19 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Any
+from typing import Any, Literal
 
 from pydantic_ai import RunContext
 
 from ....services.skylab import kernels
 from ... import events
-from .tools import ResearcherDeps
+from .tools import NotebookCell, ResearcherDeps
 
 #: How many cells Nova may run in one answer, for now.
 CELL_RUNS = 10
+
+#: How many cell edits (writes and inserts) Nova may make in one answer.
+CELL_EDITS = 30
 
 #: How long one cell may run before Nova stops it, in seconds.
 CELL_SECONDS = 120.0
@@ -101,9 +109,9 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
         return "No cell runs left for this answer: answer now with what you have seen."
     if not 1 <= cell <= len(deps.notebook):
         return f"There is no cell {cell}: the notebook has {len(deps.notebook)} cells."
-    source = deps.notebook[cell - 1]
-    if source is None:
+    if deps.notebook[cell - 1].kind != "code":
         return f"Cell {cell} is a Markdown cell; only code cells run."
+    source = deps.notebook[cell - 1].source
     deps.cell_runs_left -= 1
 
     def chip(ok: bool = True, failed: bool = False, pending: bool = False) -> None:
@@ -148,3 +156,96 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
         return f"Cell {cell} ran past {CELL_SECONDS:.0f} seconds and was stopped:\n{text}"
     head = f"Cell {cell} failed:" if failed else f"Cell {cell} ran"
     return f"{head}\n{text}" if text.strip() else f"{head}, printing nothing."
+
+
+def _edited(deps: ResearcherDeps, operation: Literal["write", "insert"], cell: int) -> None:
+    """Send an edit to the open notebook, and its step to the answer.
+
+    Args:
+        deps: The run's deps, whose notebook already holds the edit.
+        operation: ``write`` (a cell's source replaced) or ``insert`` (a new
+            cell, at ``cell``).
+        cell: The cell's number after the edit.
+    """
+    made = deps.notebook[cell - 1]
+    deps.emit(
+        events.CellEdit(
+            operation=operation,
+            cell=cell,
+            cell_type=made.kind,
+            source=made.source,
+        )
+    )
+    deps.emit(events.EditTrace(ok=True, file=deps.notebook_path, cell=cell, operation=operation))
+
+
+def _may_edit(deps: ResearcherDeps) -> str | None:
+    """Why Nova can't edit the notebook now, if it can't.
+
+    Args:
+        deps: The run's deps.
+
+    Returns:
+        The reason, as text for the model; None when it may.
+    """
+    if deps.kernel is None:
+        return "The notebook can't be edited from here."
+    if deps.cell_edits_left <= 0:
+        return "No cell edits left for this answer: answer now with what you have done."
+    return None
+
+
+def write_cell(ctx: RunContext[ResearcherDeps], cell: int, source: str) -> str:
+    """Replace a cell's whole source in the notebook, keeping its kind.
+
+    The change is made in the student's notebook at once (they can undo it),
+    and run_cell runs the new source. Give the whole cell, ready to run.
+
+    Args:
+        ctx: The run context.
+        cell: The cell's number, as the notebook is numbered now (1-based).
+        source: Its new source, whole.
+
+    Returns:
+        What was done, or why it couldn't be.
+    """
+    deps = ctx.deps
+    refused = _may_edit(deps)
+    if refused:
+        return refused
+    if not 1 <= cell <= len(deps.notebook):
+        return f"There is no cell {cell}: the notebook has {len(deps.notebook)} cells."
+    deps.cell_edits_left -= 1
+    deps.notebook[cell - 1] = NotebookCell(kind=deps.notebook[cell - 1].kind, source=source)
+    _edited(deps, "write", cell)
+    return f"Wrote cell {cell}."
+
+
+def insert_cell(
+    ctx: RunContext[ResearcherDeps], after: int, source: str, markdown: bool = False
+) -> str:
+    """Add a new cell to the notebook after another, code unless said.
+
+    The cell is added in the student's notebook at once (they can undo it).
+    Every cell after it moves down one number.
+
+    Args:
+        ctx: The run context.
+        after: The number of the cell it goes after (1-based); the
+            notebook's cell count puts it at the end.
+        source: Its source, whole.
+        markdown: True for a Markdown cell (an explanation), False for code.
+
+    Returns:
+        The new cell's number, or why it couldn't be added.
+    """
+    deps = ctx.deps
+    refused = _may_edit(deps)
+    if refused:
+        return refused
+    if not 1 <= after <= len(deps.notebook):
+        return f"There is no cell {after} to add after: the notebook has {len(deps.notebook)} cells."
+    deps.cell_edits_left -= 1
+    deps.notebook.insert(after, NotebookCell(kind="markdown" if markdown else "code", source=source))
+    _edited(deps, "insert", after + 1)
+    return f"Added cell {after + 1}; the cells after it moved down one."

@@ -31,6 +31,7 @@ export function fakeCells(...sources: string[]) {
     remove: (cellId) => {
       list = list.filter((cell) => cell.id !== cellId)
     },
+    novaRun: () => {},
   }
   return {
     cells,
