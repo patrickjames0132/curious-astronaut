@@ -293,6 +293,16 @@ def test_macros_katex_lacks_are_swapped():
     assert _math("\\nicefracs") == "\\nicefracs"  # a longer name isn't the macro
 
 
+def test_array_position_argument_is_dropped_for_katex():
+    # 1312.5602 (DQN): LaTeXML gives the array an empty [] KaTeX can't parse.
+    assert _math(
+        "y_{j}=\\left\\{\\begin{array}[]{l l}r_{j}&amp;\\text{terminal}\\end{array}\\right."
+    ) == "y_{j}=\\left\\{\\begin{array}{l l}r_{j}&\\text{terminal}\\end{array}\\right."
+    assert _math("\\begin{array} [t]{c}x\\end{array}") == "\\begin{array}{c}x\\end{array}"
+    # An optional argument elsewhere (here \sqrt's degree) is left alone.
+    assert _math("\\sqrt[]{x}") == "\\sqrt[]{x}"
+
+
 def test_algorithm_lines_keep_their_number_and_indent():
     # Cut down from 2402.03300's GRPO algorithm: depth is em/en spaces.
     page = (

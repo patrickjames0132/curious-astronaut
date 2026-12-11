@@ -57,7 +57,7 @@ from . import client
 
 # Part of the cache key: bump it when the parse's output changes, so a
 # document cached by an older parse isn't served for the rest of its 30 days.
-_PARSE_VERSION = 4
+_PARSE_VERSION = 5
 
 Inline = dict[str, Any]
 Block = dict[str, Any]
@@ -251,6 +251,10 @@ def _skipped(element: _Element) -> bool:
 _BOX_COMMANDS = {"resizebox": 2, "scalebox": 1, "adjustbox": 1}
 # Macros KaTeX lacks, mapped to the nearest one it has.
 _MACRO_SWAPS = {"\\nicefrac": "\\tfrac"}
+# LaTeXML writes every array with a vertical-position argument, usually empty
+# (``\begin{array}[]{l l}``). KaTeX has no such argument: it reads the ``[``
+# as the column spec and fails (1312.5602, DQN's target ``y_j``), so drop it.
+_POSITION_ARGUMENT = re.compile(r"(\\begin\{(?:array|subarray|tabular)\})\s*\[[tbc]?\]")
 
 
 def _latex(element: _Element) -> str:
@@ -260,10 +264,10 @@ def _latex(element: _Element) -> str:
         element: The ``<math>`` element.
 
     Returns:
-        Its ``alttext``, box wrappers removed and unsupported macros swapped;
-        "" when it has none.
+        Its ``alttext``, box wrappers and array position arguments removed and
+        unsupported macros swapped; "" when it has none.
     """
-    latex = element.attrs.get("alttext", "").strip()
+    latex = _POSITION_ARGUMENT.sub(r"\1", element.attrs.get("alttext", "").strip())
     for macro, swap in _MACRO_SWAPS.items():
         latex = re.sub(re.escape(macro) + r"(?![A-Za-z])", lambda _: swap, latex)
     return _unbox(latex).strip()
