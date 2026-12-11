@@ -32,6 +32,7 @@ import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
 import { useOpening } from '../skylab/readerTrip'
+import { useRunningNotebooks } from '../skylab/useSkylabRunning'
 import type { Provider, SavedSessionMeta } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
@@ -233,6 +234,16 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
 }
 
 /**
+ * A notebook's file name from its workspace-relative path.
+ *
+ * @param path The path.
+ * @returns Its last part.
+ */
+function fileName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
  * Render the left rail.
  *
  * @returns The rail, expanded or collapsed.
@@ -260,6 +271,8 @@ export default function SideBar({
   loadingGraph,
 }: SideBarProps) {
   const opening = useOpening()
+  // The notebooks still running (Skylab stage 5), for the Skylab item.
+  const runningNotebooks = useRunningNotebooks()
   const explorationsDialog = useRef<HTMLDialogElement>(null)
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
@@ -455,20 +468,40 @@ export default function SideBar({
           title={
             opening
               ? `Opening ${opening} in the Reader…`
-              : skylabOpen
-                ? 'Close Skylab, back to where you were'
-                : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
+              : runningNotebooks.length > 0
+                ? `Running: ${runningNotebooks.map(fileName).join(', ')} — ${
+                    skylabOpen ? 'click to close Skylab' : 'click to open Skylab'
+                  }`
+                : skylabOpen
+                  ? 'Close Skylab, back to where you were'
+                  : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
           }
         >
           {/* A place link opening its paper (v9.21.0): the spinner after
               the name, or in the beaker's place when the rail is folded,
               seen even if the reader left Skylab meanwhile. */}
           <span className="rail-glyph" aria-hidden="true">
-            {opening && !open ? <span className="spin" /> : <SkylabIcon size={16} />}
+            {(opening || runningNotebooks.length > 0) && !open ? (
+              <span className="spin" />
+            ) : (
+              <SkylabIcon size={16} />
+            )}
           </span>
           {open && <span className="rail-label">Skylab</span>}
           {open && opening && (
             <span className="spin rail-skylab-spin" role="status" aria-label="Opening the Reader" />
+          )}
+          {/* A notebook still running (stage 5), the reader's or Nova's,
+              Skylab open or not: which ones, the file tree shows. */}
+          {open && !opening && runningNotebooks.length > 0 && (
+            <span
+              className="rail-skylab-running"
+              role="status"
+              aria-label={`Skylab: running ${runningNotebooks.map(fileName).join(', ')}`}
+            >
+              <span className="spin" aria-hidden="true" />
+              Running…
+            </span>
           )}
         </button>
         <button

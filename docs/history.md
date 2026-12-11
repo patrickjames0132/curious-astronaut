@@ -4631,6 +4631,35 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5, step 2: runs outlive the view**
+      *(v9.43.0; Patrick, 2026-12-10)* — the pinned ask (2026-12-07), a
+      "Running" spinner on Skylab's card, needed runs that survive leaving
+      the notebook, and so did Nova's.
+      - **A session per notebook** (`skylab/notebook/session.ts`): its cells,
+        kernel, run queue and saving moved out of `NotebookEditor`, which is
+        now a view of it. Closing Skylab or opening another file no longer
+        stops a run or drops its outputs; reopening shows what streamed
+        meanwhile, and re-reads the disk only when nothing in memory is
+        newer. Saving became the `Autosaver` class so it needs no component.
+      - **Kernels stay until the tab closes** (Patrick's pick, as in
+        Jupyter), so a model trained while the reader was elsewhere is still
+        there. The Trash and Restart still end one.
+      - **Nova's runs and Autonomous edits land in the session**, on screen
+        or not, and an Autonomous answer holds the notebook "running" for its
+        whole length (Patrick: nothing spun while Nova worked between cells).
+      - **"Running…" in three places:** the paper's Skylab card; the rail's
+        Skylab item, as a pill like the card's (spinner in the beaker's place
+        when folded), naming the notebooks in its tooltip; and the file tree,
+        a purple spinner left of a running notebook's icon and after a folded
+        folder's name. Patrick asked for the latter two at review: a run
+        started from the rail can land the reader on another paper's page,
+        and the card alone doesn't say which notebook.
+      - **Found along the way:** an empty notebook refused every Nova insert
+        (`insert_cell` took no `after=0`), so Nova described the code in prose
+        and its blocks came up as Accept/Reject in Autonomous; and Nova's
+        "Talk in" picker was locked while Skylab stood over a chat shown full
+        screen (see `docs/bugs.md`).
+
 - [x] **Skylab stage 5, step 3: the run mode switch and budgets**
       *(v9.42.0; Patrick, 2026-12-09)* — taken before step 2 because the
       browser flag was what Patrick couldn't find.

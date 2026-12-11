@@ -136,6 +136,13 @@ export interface ExplorationRecord {
 export interface ExplorationsState {
   activeId: string
   byId: Record<string, ExplorationRecord>
+  /**
+   * A full-page view (Skylab) stands in front of the workspace: Nova's panel
+   * talks in the dock's chat even when the thread underneath is a chat shown
+   * full screen, so its chat picker switches it (`store/chats`'s
+   * `chatOnScreen`). Never saved: it's the shell's, set by `App`.
+   */
+  viewInFront?: boolean
 }
 
 /** Start an exploration with its permanent General thread.
@@ -278,6 +285,13 @@ const slice = createSlice({
   name: 'explorations',
   initialState,
   reducers: {
+    /** A full-page view (Skylab) opened in front of the workspace, or closed.
+     * @param state Exploration state.
+     * @param action Whether one stands in front now.
+     */
+    viewInFrontSet(state, action: PayloadAction<boolean>) {
+      state.viewInFront = action.payload
+    },
     /** Remove a thread. A General chat goes only while another remains
      * (v8.31.0): an exploration always keeps one. Deleting the last chat
      * adds its replacement first (`deleteThread`).
@@ -745,6 +759,7 @@ export const {
   threadRemoved,
   generalChatAdded,
   dockChatSet,
+  viewInFrontSet,
   threadEdited,
   explorationRenamed,
   explorationRemoved,

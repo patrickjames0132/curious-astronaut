@@ -132,6 +132,13 @@ What counts as "working", per tool:
   fetch on leaving, so there was nothing to show; the read is now shared at
   module level (`Reader.tsx`'s `readDocument`), so it finishes, and coming
   back joins it. Often too quick to notice, which is fine.
+- **Skylab** (stage 5, step 2): "Running…" while a notebook in this paper's
+  Skylab folder runs, the reader's cells or Nova's, Skylab open or not, or
+  while an Autonomous answer about one is still going. A
+  notebook's session (`skylab/notebook/session`) holds `skylab:<path>`
+  while it runs; `skylab/useSkylabRunning` lists those keys (`useBusyKeys`)
+  and matches each path to its paper, by id. The other status it shows,
+  "Opening the Reader…", wins while a place link opens the paper.
 
 **Why a registry, not Redux.** Two of the three already kept their in-flight
 work at module level (the lessons' `IN_FLIGHT`, Criticisms' `GATHERED`), because

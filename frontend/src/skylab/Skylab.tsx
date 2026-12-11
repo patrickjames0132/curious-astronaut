@@ -39,7 +39,13 @@ import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
 import NotebookEditor from './notebook/NotebookEditor'
+import {
+  closeNotebookSessions,
+  flushNotebookSessions,
+  moveNotebookSessions,
+} from './notebook/session'
 import SkylabIcon from './SkylabIcon'
+import { useRunningNotebooks } from './useSkylabRunning'
 import { findEntry, isWithin, lineage, movedPath, parentOf, rowName, targetFolder } from './paths'
 import './skylab.css'
 
@@ -137,6 +143,8 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const editor = useRef<NoteEditorHandle>(null)
+  // The notebooks still running (stage 5), for the tree's spinners.
+  const runningNotebooks = useRunningNotebooks()
 
   /** Read the tree again from disk; the reader may have changed it in Finder. */
   const reload = useCallback(async () => {
@@ -256,6 +264,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     if (from === to) return
     dispatch(skylabPathMoved({ from, to }))
     moveProposals(from, to)
+    moveNotebookSessions(from, to)
   }
 
   /**
@@ -268,6 +277,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const rename = (entry: SkylabEntry, name: string) =>
     act(async () => {
       if (isWithin(openNote, entry.path)) await editor.current?.flush()
+      await flushNotebookSessions(entry.path)
       const { path } = await renameSkylabEntry(entry.path, name)
       followed(entry.path, path)
       setSelected((prev) => (prev ? movedPath(prev, entry.path, path) : prev))
@@ -286,6 +296,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   const move = (from: string, folder: string) =>
     act(async () => {
       if (isWithin(openNote, from)) await editor.current?.flush()
+      await flushNotebookSessions(from)
       const { path } = await moveSkylabEntry(from, folder)
       followed(from, path)
       setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
@@ -322,6 +333,8 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     act(async () => {
       const hadNote = isWithin(openNote, entry.path)
       if (hadNote) editor.current?.discard()
+      // A notebook's run, kernel and waiting saves end with it (stage 5).
+      closeNotebookSessions(entry.path)
       await trashSkylabEntry(entry.path)
       if (hadNote) setOpenNote(null)
       if (isWithin(selected, entry.path)) setSelected(parentOf(entry.path) || null)
@@ -495,6 +508,7 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
               )}
               <FileTree
                 entries={entries}
+                running={runningNotebooks}
                 expanded={expanded}
                 selected={selected}
                 renaming={renaming}

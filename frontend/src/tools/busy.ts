@@ -14,7 +14,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 /** Work in flight, by key, with how many requests hold it. */
 const BUSY = new Map<string, number>()
@@ -71,6 +71,16 @@ export function isBusy(prefix: string): boolean {
 }
 
 /**
+ * The keys in flight under a prefix, sorted.
+ *
+ * @param prefix A key's start, e.g. `skylab:`.
+ * @returns The keys.
+ */
+export function busyKeys(prefix: string): string[] {
+  return [...BUSY.keys()].filter((key) => key.startsWith(prefix)).sort()
+}
+
+/**
  * Subscribe to the registry.
  *
  * @param listener Called on every change.
@@ -92,6 +102,19 @@ function subscribe(listener: () => void) {
 export function useBusy(prefix: string | null): boolean {
   const snapshot = useCallback(() => (prefix ? isBusy(prefix) : false), [prefix])
   return useSyncExternalStore(subscribe, snapshot)
+}
+
+/**
+ * The keys in flight under a prefix, re-rendering as they change (Skylab's
+ * card, which matches each running notebook to its paper).
+ *
+ * @param prefix A key's start.
+ * @returns The keys, the same array until they change.
+ */
+export function useBusyKeys(prefix: string): string[] {
+  const snapshot = useCallback(() => busyKeys(prefix).join('\n'), [prefix])
+  const joined = useSyncExternalStore(subscribe, snapshot)
+  return useMemo(() => (joined ? joined.split('\n') : []), [joined])
 }
 
 /** Forget everything in flight (the tests' isolation). */

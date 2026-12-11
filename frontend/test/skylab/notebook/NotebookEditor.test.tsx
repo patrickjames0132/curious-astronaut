@@ -23,6 +23,8 @@ import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../
 import { KEEP_CHAT_EVENT } from '../../../src/assistant/keepChatInView'
 import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
 import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
+import { forgetNotebookSessions } from '../../../src/skylab/notebook/session'
+import { isBusy } from '../../../src/tools/busy'
 
 /**
  * Render inside a store, as the app does: the notebook asks Nova through it.
@@ -71,6 +73,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  // Sessions outlive the view (stage 5): each test starts as a fresh page.
+  forgetNotebookSessions()
   vi.restoreAllMocks()
   vi.useRealTimers()
   clearProposals()
@@ -108,11 +112,42 @@ function runsAs(bySource: Record<string, CellEvent[]>) {
   })
 }
 
-it('starts a kernel for the notebook and stops it when the notebook closes', async () => {
+it('starts a kernel for the notebook and keeps it when the notebook closes', async () => {
+  // Kept until the page closes (stage 5, Patrick: as in Jupyter), so a run
+  // outlives the view and its variables are there on return.
   const view = await open('1')
   expect(api.startSkylabKernel).toHaveBeenCalledWith('n.ipynb')
   view.unmount()
+  expect(shutdown).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event('pagehide'))
   expect(shutdown).toHaveBeenCalledWith('k1')
+})
+
+it('keeps running after it closes, and shows what streamed meanwhile when reopened', async () => {
+  let finish: () => void = () => {}
+  let emit: (event: CellEvent) => void = () => {}
+  vi.spyOn(api, 'runSkylabCell').mockImplementation(
+    (_kernel, _code, onEvent) =>
+      new Promise<void>((resolve) => {
+        emit = onEvent
+        finish = resolve
+      }),
+  )
+  const view = await open('train()')
+  fireEvent.click(screen.getByRole('button', { name: 'Run cell 1' }))
+  await waitFor(() => expect(isBusy('skylab:n.ipynb')).toBe(true))
+  view.unmount()
+  // The reader is elsewhere; the cell goes on printing.
+  emit({ type: 'output', output: { output_type: 'stream', name: 'stdout', text: 'epoch 9\n' } })
+  // Reopened while it runs: memory is newer than the disk, so it isn't re-read.
+  const read = vi.mocked(api.readSkylabNote).mock.calls.length
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  await waitFor(() => expect(screen.getByText('epoch 9')).toBeTruthy())
+  expect(vi.mocked(api.readSkylabNote).mock.calls.length).toBe(read)
+  emit({ type: 'done' })
+  finish()
+  await waitFor(() => expect(isBusy('skylab:n.ipynb')).toBe(false))
+  expect(api.startSkylabKernel).toHaveBeenCalledTimes(1)
 })
 
 it('runs a cell and shows its count and streamed output', async () => {

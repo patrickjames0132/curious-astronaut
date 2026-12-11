@@ -79,11 +79,13 @@ can't run code.
 In the `autonomous` mode Nova changes the notebook itself rather than
 proposing fenced blocks: `write_cell(cell, source)` replaces a cell's whole
 source (its kind kept) and `insert_cell(after, source, markdown=False)` adds
-a code or Markdown cell after another. Both are gated like `run_cell` (only
-with a kernel), edit the deps' copy first, then emit:
+a code or Markdown cell after another, `after=0` putting it first. Until
+stage 5's review `0` was refused, so an empty notebook refused every insert
+and Nova fell back to describing the code in prose. Both are gated like
+`run_cell` (only with a kernel), edit the deps' copy first, then emit:
 
 - **`CellEdit`** (`operation`, `cell`, `cell_type`, `source`): the frontend
-  applies it to the notebook on screen at once, on its Undo
+  applies it to the notebook's session at once, on screen or not, on its Undo
   (`useSkylabView.applyNovaEdit`). Edits go out in order, so the numbering
   the model sees and the notebook's agree; an insert moves every later cell
   down one, and the tool says so.

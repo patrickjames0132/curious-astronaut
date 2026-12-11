@@ -531,6 +531,29 @@
 .rail-skylab .rail-glyph .spin {
   border-top-color: var(--skylab-ink);
 }
+/* …and while a notebook runs (stage 5): a pill at the item's right end,
+   spinner first, as the paper's Skylab card shows it (`.tool-card-status`,
+   Patrick: the two should match). */
+.rail-skylab-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--skylab-ink) 16%, var(--panel));
+  color: color-mix(in srgb, var(--skylab-ink) 70%, var(--text-strong));
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rail-skylab-running .spin {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--skylab-ink) 25%, transparent);
+  border-top-color: var(--skylab-ink);
+}
 
 /* --- still working --- */
 /* Three quiet dots on an exploration whose answer is still streaming. This is

@@ -290,6 +290,19 @@ button.skylab-crumb:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A notebook still running (stage 5), left of its icon; or a folded folder
+   holding one, after its name. Purple like the rest of Skylab: `.spin.` so it
+   outranks the app's own `.spin`, which loads later at the same weight. */
+.spin.skylab-row-running {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--skylab-ink) 25%, transparent);
+  border-top-color: var(--skylab-ink);
+}
+.skylab-row-name + .spin.skylab-row-running {
+  margin-left: 6px;
+}
 .skylab-row-add,
 .skylab-row-more {
   width: 24px;

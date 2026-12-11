@@ -171,7 +171,12 @@ An exploration is **a set of papers plus several chats** (the OnePager's
   (`dockChatSet`, `workspace.newDockChat`; `assistant/DockChatPicker`), and
   deleting it falls back to the first chat (`dockChatId`). Every view's
   docked assistant talks in it. `selectChatKey` is the conversation on
-  screen: the active chat, or beside a paper, the dock's chat.
+  screen: the active chat, or beside a paper, the dock's chat. While Skylab
+  stands in front (`ExplorationsState.viewInFront`, set by `App`, never
+  saved) it's always the dock's chat, even over a chat shown full screen:
+  the chat underneath stays the active thread, so without this the panel's
+  picker couldn't switch away from it (Skylab stage 5's review). Closing
+  Skylab back onto that chat opens the one picked meanwhile.
   `transcript.activeKey` still means the **thread on screen**, a chat or a
   paper, which the graph's parking and a stale load's check rely on.
 - **Every question is tagged** with where it was asked (`ChatMsg.tag`,

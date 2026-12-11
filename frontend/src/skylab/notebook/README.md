@@ -8,8 +8,11 @@ README covers the kernel side.
 
 ```
 notebook/
-  NotebookEditor.tsx — the notebook: its kernel's life, the run queue,
-                       autosave, the header's actions and banners
+  NotebookEditor.tsx — the notebook on screen: a view of its session, with
+                       the header's actions and banners
+  session.ts         — the notebook apart from its view: cells, kernel,
+                       run queue and saving, kept until the page closes, so
+                       a run outlives the view (stage 5, step 2)
   Cell.tsx           — one cell: its CodeMirror, run count, tools, outputs
   BroomGlyph.tsx     — the broom: clear a cell's output
   icons.tsx          — the header's other line icons: </>, M↓, open
@@ -44,9 +47,49 @@ Skylab entry has the numbers):
   output streams back over SSE (`api/skylab.ts`'s `runSkylabCell`, through the
   shared `readSSE`), the pattern Nova's answers already use. There's no
   second server, port, token or websocket.
-- **One kernel per open notebook.** Opening a notebook starts its kernel, in
-  the notebook's own folder, so relative paths work. Closing it stops the
-  kernel, and so does closing the page (`pagehide`, with a `keepalive` fetch).
+- **One kernel per notebook, kept until the page closes.** Opening a notebook
+  starts its kernel, in the notebook's own folder, so relative paths work.
+  Since stage 5's step 2 closing the notebook doesn't stop it (Patrick,
+  2026-12-10, as in Jupyter: a model trained while the reader was elsewhere
+  is still there on return); closing the page does (`pagehide`, with a
+  `keepalive` fetch), and so does sending the notebook to the Trash. Until
+  then, each notebook opened this page-load keeps one Python process.
+
+## The session: runs that outlive the view (stage 5, step 2)
+
+Until step 2 the cells, the kernel, the queue and the autosave were
+`NotebookEditor`'s own state, so closing Skylab or opening another file
+unmounted them: the queue stopped, the kernel shut down, and Nova's runs and
+edits had nowhere to land. Patrick's pinned ask (2026-12-07), a "Running"
+spinner on Skylab's card, needed the opposite, and so did Nova's runs.
+
+- **`session.ts` holds one `NotebookSession` per path**, made when the
+  notebook is first opened (`notebookSession`) and kept until the page
+  closes or the Trash takes it (`closeNotebookSessions`). The editor is a
+  view: `useNotebookSession` gives it the session and its state
+  (`useSyncExternalStore`), and every change goes through the session's
+  `updateCells`, which commits at once and saves.
+- **Saving needs no component.** `useAutosave`'s logic became the
+  `Autosaver` class (`../useAutosave.ts`), which the session owns; a note's
+  editor uses it through the same `useAutosave` hook as before. Outputs
+  that stream with no view open save as they always did.
+- **Reopening reads the disk again**, as opening always did, unless a run is
+  still going or a change still waits to save (`session.open`): then memory
+  is newer, and the notebook shows as it stands, with what streamed
+  meanwhile.
+- **Nova's runs and edits land in the session**, on screen or not
+  (`useSkylabView`'s `showNovaRun` and `applyNovaEdit` call
+  `existingSession(path).novaCells`).
+- **A run in flight holds `skylab:<path>`** in `tools/busy` (the reader's
+  queue or a run of Nova's; and `askSkylab` holds it for a whole Autonomous
+  answer, since Nova may edit or run at any moment of it — Patrick, at
+  review: nothing spun while Nova worked between cells), which Skylab's card reads through
+  `../useSkylabRunning`. The key has no trailing `:` because the card lists
+  the keys and matches each path to its paper, rather than asking about a
+  prefix.
+- **A rename or a move carries the session** (`moveNotebookSessions`, from
+  Skylab's `followed`; the waiting saves go first, `flushNotebookSessions`),
+  kernel and all.
 
 ## The notebooks' Python
 
@@ -83,8 +126,8 @@ can still be written and saved.
   option it shows (CSS `field-sizing`, with a width worked out from the label
   where a browser lacks it), not its longest.
 - **Nova's runs show the same way** (v9.36.0): `showRun` is the one place a
-  run's events land in a cell, shared by `runOne` and `novaRun`, which
-  `onScreen` lends Nova's answer (see `../README.md`, "Nova runs cells").
+  run's events land in a cell, shared by `runOne` and `novaRun`, both the
+  session's now (see `../README.md`, "Nova runs cells").
   Cells carry `data-cell-id`, for a chip in the chat to scroll to.
 - **A kernel found gone** (a 404, because the app restarted) is replaced once.
   The cell is run again, and a banner says the old variables went with it.
@@ -219,7 +262,7 @@ back the way Jupyter does (line lists, one-space indents, nbformat 4.5 with
 cell ids). **Anything it doesn't use is carried through** (cell metadata,
 tags, the notebook's own metadata), so a notebook from elsewhere loses
 nothing by being opened here. Cells without ids, or with repeated ones (older
-notebooks), get fresh ids. Saving is `useAutosave`'s job, shared with the note
+notebooks), get fresh ids. Saving is `useAutosave`'s `Autosaver`'s job (held by the session), shared with the note
 editor: a moment after a change, never over an edit made elsewhere. Outputs
 are saved too, so a notebook reopens as it was left.
 

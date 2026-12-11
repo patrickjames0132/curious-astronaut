@@ -27,6 +27,8 @@ import { cellEdits, noteEdits } from './notebook/novaEdits'
 import { propose } from './proposals'
 import { EarlierChats, PendingBar } from './NovaAsides'
 import { usePaperPlaces } from './openPaperRef'
+import { RUN_BUSY_PREFIX, existingSession } from './notebook/session'
+import { markBusy } from '../tools/busy'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 import RunModePicker from './RunModePicker'
 import { runSettings, setRunSettings, useRunSettings } from './runSettings'
@@ -53,60 +55,72 @@ export function askSkylab(request: AssistantQuestion) {
     // A note has nothing to run, so it always asks.
     const run = runSettings()
     const autonomous = !!file.cells && run.mode === 'autonomous'
-    await dispatch(
-      streamAnswer(
-        tag,
-        request,
-        (body, handlers) =>
-          streamAskSkylab(
-            {
-              ...body,
-              file: file.path,
-              content: file.content(),
-              focus: focus?.index,
-              kernel: file.kernel?.() ?? undefined,
-              runMode: autonomous ? 'autonomous' : 'ask',
-              budget: autonomous ? run.budget : undefined,
-            },
-            {
-              ...handlers,
-              onCellRun: (run) => showNovaRun(file.path, run, running),
-              onCellEdit: (edit) => applyNovaEdit(file.path, edit),
-            },
-          ),
-        // Each block is proposed the moment its fence closes, while Nova is
-        // still writing (Patrick: not only once the answer ends).
-        file.cells || file.note
-          ? { onProse: (prose) => proposeAnswer(file.path, prose, proposed) }
-          : {},
-      ),
-    )
+    // In Autonomous the whole answer is work on the notebook (it may edit or
+    // run a cell at any moment), so the notebook reads as running for all of
+    // it, in the rail, the files and the card (Patrick, at review: nothing
+    // spun while Nova worked, only while a cell ran). The session's own runs
+    // share the key; it's counted.
+    const release = autonomous ? markBusy(RUN_BUSY_PREFIX + file.path) : () => {}
+    try {
+      await dispatch(
+        streamAnswer(
+          tag,
+          request,
+          (body, handlers) =>
+            streamAskSkylab(
+              {
+                ...body,
+                file: file.path,
+                content: file.content(),
+                focus: focus?.index,
+                kernel: file.kernel?.() ?? undefined,
+                runMode: autonomous ? 'autonomous' : 'ask',
+                budget: autonomous ? run.budget : undefined,
+              },
+              {
+                ...handlers,
+                onCellRun: (run) => showNovaRun(file.path, run, running),
+                onCellEdit: (edit) => applyNovaEdit(file.path, edit),
+              },
+            ),
+          // Each block is proposed the moment its fence closes, while Nova is
+          // still writing (Patrick: not only once the answer ends).
+          file.cells || file.note
+            ? { onProse: (prose) => proposeAnswer(file.path, prose, proposed) }
+            : {},
+        ),
+      )
+    } finally {
+      release()
+    }
   }
 }
 
 /**
- * Show one step of a cell Nova runs in the notebook it ran in, if that's
- * still the one on screen.
+ * Show one step of a cell Nova runs in the notebook it ran in, on screen or
+ * not: the notebook's session holds it (`notebook/session`, stage 5), so a
+ * run Nova makes after the reader has left the notebook still lands, saved,
+ * with the card on the paper's page saying it's running.
  *
  * @param path The notebook the answer was asked about.
  * @param run The step: the cell, by the number Nova ran it by, and the event.
  * @param running The answer's runs so far: number to cell id.
  */
 export function showNovaRun(path: string, run: CellRunEvent, running: Map<number, string>): void {
-  const file = fileOnScreen()
-  if (file?.path !== path || !file.cells) return
+  const cells = existingSession(path)?.novaCells
+  if (!cells) return
   if (run.event.type === 'start') {
-    const cellId = file.cells.idAt(run.cell)
+    const cellId = cells.idAt(run.cell)
     if (!cellId) return
     running.set(run.cell, cellId)
   }
   const cellId = running.get(run.cell)
-  if (cellId) file.cells.novaRun(cellId, run.event)
+  if (cellId) cells.novaRun(cellId, run.event)
 }
 
 /**
  * Make an edit Nova made in Autonomous mode (Skylab stage 5) in the notebook
- * it was made to, if that's still the one on screen: at once, as an edit
+ * it was made to, on screen or not (its session's): at once, as an edit
  * the notebook's Undo takes back, never as a proposal. The cell numbers
  * match the server's copy because the edits arrive, and are made, in order.
  *
@@ -114,14 +128,18 @@ export function showNovaRun(path: string, run: CellRunEvent, running: Map<number
  * @param edit The edit: a cell's source written, or a cell added.
  */
 export function applyNovaEdit(path: string, edit: CellEditEvent): void {
-  const file = fileOnScreen()
-  if (file?.path !== path || !file.cells) return
+  const cells = existingSession(path)?.novaCells
+  if (!cells) return
   if (edit.operation === 'write') {
-    const cellId = file.cells.idAt(edit.cell)
-    if (cellId) file.cells.replace(cellId, edit.source)
+    const cellId = cells.idAt(edit.cell)
+    if (cellId) cells.replace(cellId, edit.source)
+  } else if (edit.cell === 1) {
+    // First: Nova's after=0, which is how an empty notebook gets its first
+    // cell (there's no cell 0 to add after; the edit used to be dropped).
+    cells.insertFirst(edit.source, edit.cell_type)
   } else {
-    const afterId = file.cells.idAt(edit.cell - 1)
-    if (afterId) file.cells.insertAfter(afterId, edit.source, edit.cell_type)
+    const afterId = cells.idAt(edit.cell - 1)
+    if (afterId) cells.insertAfter(afterId, edit.source, edit.cell_type)
   }
 }
 

@@ -34,6 +34,9 @@ export interface SkylabCells {
   /** Add a cell after one (or at the end, for null), code unless said;
    *  returns its id. */
   insertAfter: (cellId: string | null, source: string, type?: 'code' | 'markdown') => string
+  /** Add a cell first, code unless said (Nova's `after=0`, the way into an
+   *  empty notebook); returns its id. */
+  insertFirst: (source: string, type?: 'code' | 'markdown') => string
   /** Remove a cell (an inserted cell's Undo). */
   remove: (cellId: string) => void
   /** Show one step of a run Nova made in the kernel (Skylab stage 5): the

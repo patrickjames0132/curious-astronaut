@@ -858,7 +858,7 @@ export const selectChatKey = (state: {
   explorations: ExplorationsState
 }): string => {
   const record = state.explorations.byId[state.explorations.activeId]
-  return record ? chatOnScreen(record) : state.transcript.activeKey
+  return record ? chatOnScreen(record, state.explorations.viewInFront) : state.transcript.activeKey
 }
 
 /**

@@ -85,6 +85,10 @@ describe('the dock’s chat', () => {
     const threads = [chatThread('a', 'A'), paperThread('p', 'PPO'), chatThread('b', 'B')]
     expect(chatOnScreen({ threads, chatId: 'b', activeThreadId: 'p' })).toBe('b')
     expect(chatOnScreen({ threads, chatId: 'b', activeThreadId: 'a' })).toBe('a')
+    // With Skylab in front of a chat shown full screen, the dock's pick wins,
+    // so the panel's chat picker switches it (it was locked to the chat
+    // underneath).
+    expect(chatOnScreen({ threads, chatId: 'b', activeThreadId: 'a' }, true)).toBe('b')
   })
 })
 

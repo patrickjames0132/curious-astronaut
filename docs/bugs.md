@@ -22,6 +22,37 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### Nova's chat picker was locked while Skylab stood over a chat (v9.43.0)
+
+- **Symptom.** With a chat open full screen and Skylab opened over it, Nova's
+  "Talk in" picker in Skylab ticked another chat but the panel kept showing
+  the first.
+- **Root cause.** `store/chats.chatOnScreen` returns the active thread when
+  it's a chat and the dock's chat (`chatId`) only beside a paper. Skylab
+  doesn't change the thread underneath, so the chat full screen stayed the
+  active thread, and the picker's `dockChatSet` changed a value nothing read.
+  Since v9.17.0, when Skylab became a view over the workspace.
+- **Fix.** `ExplorationsState.viewInFront` (never saved), set by `App` while
+  Skylab is open: `chatOnScreen` then returns the dock's chat, seeded from the
+  chat underneath. Closing Skylab back onto that chat opens the one picked.
+- **Lesson / guard.** A view drawn over the workspace must say so to the
+  store, or anything keyed on "the thread on screen" reads the one hidden
+  underneath. `test/store/chats.test.ts` checks `chatOnScreen(…, true)`.
+
+### Nova couldn't start an empty notebook (v9.43.0)
+
+- **Symptom.** In Autonomous, asked to build a demo in a new notebook, Nova
+  wrote nothing and ran nothing; its code came up as Accept/Reject proposals.
+- **Root cause.** `insert_cell(after, …)` accepted `1 ≤ after ≤ len`, so with
+  no cells every insert was refused, and Nova fell back to fenced blocks,
+  which Skylab proposes in any mode. The frontend had the twin gap: an insert
+  of cell 1 looked for a cell 0 to follow and was dropped. Both since v9.38.0.
+- **Fix.** `after=0` puts a cell first (said in the tool's docstring and the
+  prompt), and `applyNovaEdit` inserts cell 1 with `SkylabCells.insertFirst`.
+- **Lesson / guard.** Test a tool on the empty case its first use will hit.
+  `test_an_empty_notebook_takes_its_first_cell_at_zero`, and the frontend's
+  "puts Nova's first cell into an empty notebook".
+
 ### A notebook with a saved animation read as empty to Nova (v9.36.0)
 
 - **Symptom.** Asked to run cell 2 of a 22-cell DQN notebook, Nova answered

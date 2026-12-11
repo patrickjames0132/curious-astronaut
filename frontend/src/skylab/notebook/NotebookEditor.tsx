@@ -5,9 +5,15 @@
  * A notebook (v9.19.0, Skylab stage 2): code and Markdown cells, run by a
  * kernel of its own, saved as `.ipynb` beside the reader's notes.
  *
- * **Its kernel.** Opening a notebook starts a kernel for it (one per open
- * notebook), in the notebook's folder; closing it stops the kernel, and so
- * does closing the page (`keepalive`). Before the first kernel ever, the
+ * **Its session** ({@link ./session}, Skylab stage 5): the cells, the
+ * kernel, the run queue and the saving live outside this view, for as long
+ * as the page is open, so a run goes on when the reader closes Skylab or
+ * opens another file, and reopening the notebook shows what streamed
+ * meanwhile. This component shows the session and edits through it.
+ *
+ * **Its kernel.** Opening a notebook starts a kernel for it (one per
+ * notebook), in the notebook's folder, kept until the page closes
+ * (`keepalive`) or Restart clears it. Before the first kernel ever, the
  * notebooks' own Python has to exist: if it doesn't, opening a notebook
  * builds it, saying so (a minute the first time, seconds after), since the
  * reader opening a notebook is the intent. An install without the `lab`
@@ -22,11 +28,12 @@
  *
  * **Undo and Redo** (↶ ↷, Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z or Ctrl+Y) are the
  * whole notebook's, {@link ./history}: every change but a run's outputs goes
- * through `updateCells` with `remember`, and the history starts afresh when
- * the notebook is (re)loaded from disk.
+ * through the session's `updateCells` with `remember`, and the history
+ * starts afresh when the notebook is (re)loaded from disk.
  *
- * **Saving** is the note editor's: {@link useAutosave}, never over an edit
- * made elsewhere; outputs are saved too, so a notebook reopens as it was left.
+ * **Saving** is the note editor's (`useAutosave`'s `Autosaver`), held by the session,
+ * never over an edit made elsewhere; outputs are saved too, so a notebook
+ * reopens as it was left.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -41,19 +48,12 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
   type Ref,
 } from 'react'
 import {
   KernelRequestError,
-  SkylabRequestError,
   buildSkylabPython,
-  fetchSkylabPython,
-  interruptSkylabKernel,
-  readSkylabNote,
-  restartSkylabKernel,
-  runSkylabCell,
-  shutdownSkylabKernel,
-  startSkylabKernel,
   completeSkylabCode,
   fetchSkylabApps,
   inspectSkylabCode,
@@ -61,12 +61,11 @@ import {
   lintSkylabNotebook,
   revealSkylabFile,
   whereSkylabFile,
-  type CellEvent,
   type LintDiagnostic,
   type SkylabApps,
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
-import { STATUS_TEXT, useAutosave } from '../useAutosave'
+import { STATUS_TEXT } from '../useAutosave'
 import { showFile } from '../onScreen'
 import { CELL_REVEAL_EVENT, takeCellReveal } from '../revealCell'
 import { SHOW_GLOW_MS } from './CodeActions'
@@ -80,37 +79,18 @@ import { CodeGlyph, MarkdownGlyph, OpenGlyph, RedoGlyph, RestartGlyph, UndoGlyph
 import Cell from './Cell'
 import { useRunSettings } from '../runSettings'
 import { useStatusUnderActions } from './statusUnderActions'
-import { EMPTY_HISTORY, historyKey, record, redo, undo, type NotebookHistory } from './history'
-import {
-  appendOutput,
-  newCell,
-  parseNotebook,
-  serializeNotebook,
-  type CellType,
-  type Notebook,
-  type NotebookCell,
-} from './model'
+import { historyKey } from './history'
+import { newCell, serializeNotebook, type CellType } from './model'
+import { useNotebookSession, type KernelState } from './session'
 import './notebook.css'
 
 /** How long after the last change the notebook is linted, in ms. */
 export const LINT_DELAY_MS = 500
 
-/** How often to ask whether the notebooks' Python has finished building, in ms. */
-export const SETUP_POLL_MS = 1500
+export { SETUP_POLL_MS, type KernelState } from './session'
 
 /** No problems: one shared empty list, so a clean cell's underlines don't redraw. */
 const NO_PROBLEMS: LintDiagnostic[] = []
-
-/** Where the notebook's kernel stands, for the header's chip. */
-export type KernelState =
-  | 'checking'
-  | 'building'
-  | 'setup-failed'
-  | 'no-lab'
-  | 'starting'
-  | 'idle'
-  | 'busy'
-  | 'failed'
 
 /** The chip's words for each kernel state. */
 const KERNEL_TEXT: Record<KernelState, string> = {
@@ -135,30 +115,23 @@ interface NotebookEditorProps {
 }
 
 /**
- * Edit and run one notebook.
+ * Edit and run one notebook: a view of its session ({@link ./session}),
+ * which holds the cells, the kernel, the run queue and the saving, so a run
+ * goes on when this view closes.
  *
  * @param props Component props (see {@link NotebookEditorProps}).
  * @returns The notebook.
  */
 export default function NotebookEditor({ path, onMissing, controls }: NotebookEditorProps) {
-  const autosave = useAutosave(path)
-  const { state, message, loaded, failed, changed, flush, discard, keepMine, reload } = autosave
-  const [notebook, setNotebook] = useState<Notebook | null>(null)
-  // Bumped when the notebook is replaced wholesale, so every cell's editor is rebuilt.
-  const [epoch, setEpoch] = useState(0)
-  // A cell whose text changes from outside (Nova's accepted change, Undo)
-  // takes the change into its editor in place (`Cell`); bumping `epoch` for
-  // it rebuilt every cell, which emptied the page for a moment and threw the
-  // scroll back to the top (Patrick, accepting an inserted cell).
-  const [selected, setSelected] = useState<string | null>(null)
+  const [session, view] = useNotebookSession(path)
+  const { notebook, epoch, selected, kernelState, notice, running, queued, canTravel } = view
+  const { state, message } = useSyncExternalStore(session.saver.subscribe, session.saver.snapshot)
+  const { updateCells, updateCell, travel, setNotice, run } = session
+  const setSelected = session.select
   const [editing, setEditing] = useState<Set<string>>(() => new Set())
-  const [kernelState, setKernelState] = useState<KernelState>('checking')
   // Nova's run mode, shown in the header (stage 5): grey for accepting
   // edits, amber while Nova may run the notebook itself.
   const autonomous = useRunSettings().mode === 'autonomous'
-  const [notice, setNotice] = useState('')
-  const [running, setRunning] = useState<string | null>(null)
-  const [queued, setQueued] = useState<string[]>([])
   // ruff's problems, by cell id (v9.20.0); and the "Open in…" menu.
   const [problems, setProblems] = useState<Map<string, LintDiagnostic[]>>(() => new Map())
   const [openMenu, setOpenMenu] = useState(false)
@@ -169,15 +142,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
 
   const dispatch = useAppDispatch()
   const provider = useAppSelector((state) => state.workspace.provider)
-  const kernel = useRef<string | null>(null)
-  const latest = useRef<Notebook | null>(null)
-  latest.current = notebook
-  const selectedRef = useRef(selected)
-  selectedRef.current = selected
-  const queue = useRef<string[]>([])
-  const draining = useRef(false)
-  const closed = useRef(false)
-  const skipSave = useRef(true)
   const missingRef = useRef(onMissing)
   missingRef.current = onMissing
   const root = useRef<HTMLDivElement>(null)
@@ -185,101 +149,20 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   const actionsRef = useRef<HTMLSpanElement>(null)
   const statusRef = useRef<HTMLSpanElement>(null)
   useStatusUnderActions(actionsRef, statusRef)
-  // Undo and Redo, the whole notebook's; the toolbar's buttons follow `canTravel`.
-  const history = useRef<NotebookHistory>(EMPTY_HISTORY)
-  const [canTravel, setCanTravel] = useState({ undo: false, redo: false })
-  const setHistory = useCallback((next: NotebookHistory) => {
-    history.current = next
-    setCanTravel({ undo: next.past.length > 0, redo: next.future.length > 0 })
-  }, [])
 
-  useImperativeHandle(controls, () => ({ flush, discard }), [flush, discard])
+  useImperativeHandle(
+    controls,
+    () => ({ flush: session.saver.flush, discard: session.saver.discard }),
+    [session],
+  )
 
-  // Every change to the notebook saves (the load and a reload aside).
+  // Opened: read from disk (unless a run that outlived the last view is
+  // still going), and a kernel, kept until the page closes. Leaving doesn't
+  // stop either: the session goes on without this view.
   useEffect(() => {
-    if (!notebook) return
-    if (skipSave.current) {
-      skipSave.current = false
-      return
-    }
-    changed(serializeNotebook(notebook))
-  }, [notebook, changed])
-
-  /**
-   * Change the notebook's cells. It commits at once, not through a state
-   * updater, so the next change (the next streamed output, Undo straight
-   * after) already sees it.
-   *
-   * @param change Turns the cells into the new cells.
-   * @param remember Make it a step Undo can take back: `{}`, or the cell typed
-   *   in, so the keystrokes that follow join it. A run's outputs aren't.
-   * @param remember.typedIn The cell typed in.
-   */
-  const updateCells = useCallback(
-    (change: (cells: NotebookCell[]) => NotebookCell[], remember?: { typedIn?: string }) => {
-      const now = latest.current
-      if (!now) return
-      const cells = change(now.cells)
-      if (cells === now.cells) return
-      const next = { ...now, cells }
-      latest.current = next
-      setNotebook(next)
-      if (remember)
-        setHistory(
-          record(history.current, {
-            before: now.cells,
-            after: cells,
-            typedIn: remember.typedIn,
-            at: Date.now(),
-          }),
-        )
-    },
-    [setHistory],
-  )
-
-  /**
-   * Change one cell.
-   *
-   * @param cellId The cell.
-   * @param change Turns it into the new cell.
-   * @param remember Make it a step Undo can take back (see {@link updateCells}).
-   * @param remember.typedIn The cell typed in.
-   */
-  const updateCell = useCallback(
-    (
-      cellId: string,
-      change: (cell: NotebookCell) => NotebookCell,
-      remember?: { typedIn?: string },
-    ) =>
-      updateCells(
-        (cells) => cells.map((cell) => (cell.id === cellId ? change(cell) : cell)),
-        remember,
-      ),
-    [updateCells],
-  )
-
-  /**
-   * Undo the notebook's last change, or redo the last one undone.
-   *
-   * @param direction Which.
-   */
-  const travel = useCallback(
-    (direction: 'undo' | 'redo') => {
-      const now = latest.current
-      if (!now) return
-      const went = (direction === 'undo' ? undo : redo)(history.current, now.cells)
-      if (!went) return
-      const next = { ...now, cells: went.cells }
-      latest.current = next
-      setNotebook(next)
-      setHistory(went.history)
-      if (went.select) {
-        setSelected(went.select)
-        selectedRef.current = went.select
-      }
-    },
-    [setHistory],
-  )
+    void session.open(() => missingRef.current())
+    void session.ensureKernel()
+  }, [session])
 
   // Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (Ctrl+Y) outside a cell's editor: on the
   // notebook, or on nothing (the focus lost with a deleted cell). A cell's
@@ -307,48 +190,23 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   }, [travel])
 
   // On screen for Nova (v9.21.0): the notebook as it stands, the cell in
-  // focus, and the edits its accepted proposals (and their Undo) make. They
-  // commit at once, not through a state updater, so the next read (a cell's
-  // number, another edit of the same answer) already sees them.
+  // focus, and the edits its accepted proposals (and their Undo) make,
+  // which are the session's own, as Nova's runs and Autonomous edits are.
   const loaded_ = notebook !== null
   useEffect(() => {
     if (!loaded_) return
-    const cellsNow = () => latest.current?.cells ?? []
-    // Each is a step Undo can take back, as well as the proposal's own Undo.
-    const commit = (change: (cells: NotebookCell[]) => NotebookCell[], select: string | null) => {
-      updateCells(change, {})
-      if (select) setSelected(select)
-    }
     return showFile({
-      path,
-      content: () => (latest.current ? serializeNotebook(latest.current) : ''),
+      path: session.path,
+      content: () => (session.notebook ? serializeNotebook(session.notebook) : ''),
       focus: () => {
-        const index = cellsNow().findIndex((cell) => cell.id === selectedRef.current)
-        return index < 0 ? null : { id: cellsNow()[index].id, index }
+        const cells = session.cells
+        const index = cells.findIndex((cell) => cell.id === session.snapshot().selected)
+        return index < 0 ? null : { id: cells[index].id, index }
       },
-      cells: {
-        source: (cellId) => cellsNow().find((cell) => cell.id === cellId)?.source,
-        number: (cellId) => cellsNow().findIndex((cell) => cell.id === cellId) + 1,
-        idAt: (number) => cellsNow()[number - 1]?.id,
-        replace: (cellId, source) =>
-          commit(
-            (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
-            cellId,
-          ),
-        insertAfter: (cellId, source, type = 'code') => {
-          const made = { ...newCell(type), source }
-          commit((all) => {
-            const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
-            return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
-          }, made.id)
-          return made.id
-        },
-        remove: (cellId) => commit((all) => all.filter((cell) => cell.id !== cellId), null),
-        novaRun: (cellId, event) => novaRun.current(cellId, event),
-      },
-      kernel: () => kernel.current,
+      cells: session.novaCells,
+      kernel: () => session.kernel,
     })
-  }, [loaded_, path, updateCells])
+  }, [loaded_, session])
 
   // A cell asked for from the chat (a "Ran cell 7" step in Nova's answer):
   // selected, scrolled to and lit a moment, once the notebook has loaded,
@@ -358,7 +216,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     const reveal = () => {
       const number = takeCellReveal(path)
       if (number === null) return
-      const cellId = latest.current?.cells[number - 1]?.id
+      const cellId = session.cells[number - 1]?.id
       if (!cellId) return
       setSelected(cellId)
       requestAnimationFrame(() => {
@@ -374,219 +232,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     reveal()
     window.addEventListener(CELL_REVEAL_EVENT, reveal)
     return () => window.removeEventListener(CELL_REVEAL_EVENT, reveal)
-  }, [loaded_, path])
-
-  // Load the notebook.
-  useEffect(() => {
-    let cancelled = false
-    void readSkylabNote(path)
-      .then((note) => {
-        if (cancelled) return
-        try {
-          const parsed = parseNotebook(note.content)
-          loaded(note.content, note.version)
-          skipSave.current = true
-          setNotebook(parsed)
-          setHistory(EMPTY_HISTORY)
-          setSelected(parsed.cells[0]?.id ?? null)
-        } catch (error) {
-          failed(error instanceof Error ? error.message : String(error))
-        }
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return
-        if (error instanceof SkylabRequestError && error.status === 404) missingRef.current()
-        failed(error instanceof Error ? error.message : String(error))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [path, loaded, failed, setHistory])
-
-  /**
-   * Make sure the notebook has a running kernel, building the notebooks'
-   * Python first if it doesn't exist yet.
-   *
-   * @returns The kernel's id, or null when one can't run.
-   */
-  const ensureKernel = useCallback(async (): Promise<string | null> => {
-    if (kernel.current) return kernel.current
-    setKernelState('checking')
-    try {
-      let python = await fetchSkylabPython()
-      if (!python.lab) {
-        setKernelState('no-lab')
-        return null
-      }
-      if (python.state === 'missing') python = await buildSkylabPython()
-      while (python.state === 'building') {
-        setKernelState('building')
-        await new Promise((resolve) => window.setTimeout(resolve, SETUP_POLL_MS))
-        if (closed.current) return null
-        python = await fetchSkylabPython()
-      }
-      if (python.state !== 'ready') {
-        setNotice(python.detail)
-        setKernelState('setup-failed')
-        return null
-      }
-      setKernelState('starting')
-      const started = await startSkylabKernel(path)
-      if (closed.current) {
-        shutdownSkylabKernel(started)
-        return null
-      }
-      kernel.current = started
-      setKernelState('idle')
-      return started
-    } catch (error) {
-      if (error instanceof KernelRequestError && error.missingExtra) setKernelState('no-lab')
-      else {
-        setNotice(error instanceof Error ? error.message : String(error))
-        setKernelState('failed')
-      }
-      return null
-    }
-  }, [path])
-
-  // A kernel for as long as the notebook is open; closing the page stops it too.
-  useEffect(() => {
-    closed.current = false
-    void ensureKernel()
-    const onLeave = () => {
-      if (kernel.current) shutdownSkylabKernel(kernel.current)
-    }
-    window.addEventListener('pagehide', onLeave)
-    return () => {
-      closed.current = true
-      window.removeEventListener('pagehide', onLeave)
-      onLeave()
-      kernel.current = null
-    }
-  }, [ensureKernel])
-
-  /**
-   * Show a run in a cell: its old outputs cleared now, then each of the
-   * kernel's events as it comes. The reader's own runs and Nova's (stage 5)
-   * show the same way.
-   *
-   * @param cellId The cell.
-   * @returns `apply`, for each event; `clean`, whether no error has shown yet.
-   */
-  const showRun = (cellId: string) => {
-    let clearOnNext = false
-    let clean = true
-    updateCell(cellId, (prev) => ({ ...prev, outputs: [], executionCount: null }))
-    const apply = (event: CellEvent) => {
-      if (event.type === 'count') {
-        updateCell(cellId, (prev) => ({ ...prev, executionCount: event.execution_count }))
-      } else if (event.type === 'output') {
-        if (event.output.output_type === 'error') clean = false
-        const wipe = clearOnNext
-        clearOnNext = false
-        updateCell(cellId, (prev) => ({
-          ...prev,
-          outputs: appendOutput(wipe ? [] : prev.outputs, event.output),
-        }))
-      } else if (event.type === 'clear') {
-        if (event.wait) clearOnNext = true
-        else updateCell(cellId, (prev) => ({ ...prev, outputs: [] }))
-      } else if (event.type === 'gone') {
-        clean = false
-      }
-    }
-    return { apply, clean: () => clean }
-  }
-
-  /**
-   * Run one cell to completion, its outputs filling in as they stream.
-   *
-   * @param cellId The cell.
-   * @param kernelId Its kernel.
-   * @returns Whether it ran without an error (an error stops the queue).
-   */
-  const runOne = async (cellId: string, kernelId: string): Promise<boolean> => {
-    const cell = latest.current?.cells.find((each) => each.id === cellId)
-    if (!cell || cell.type !== 'code') return true
-    const run = showRun(cellId)
-    await runSkylabCell(kernelId, cell.source, run.apply)
-    return run.clean()
-  }
-
-  // Nova's runs (Skylab stage 5's spike): the kernel runs the cell for the
-  // answer, and its events arrive through the answer's stream instead of
-  // a stream of the editor's own. Through a ref, so the registration in
-  // `showFile` (made once per notebook) always reaches this render's state.
-  const novaRuns = useRef(new Map<string, (event: CellEvent) => void>())
-  const novaRun = useRef<(cellId: string, event: CellEvent | { type: 'start' }) => void>(() => {})
-  novaRun.current = (cellId, event) => {
-    if (event.type === 'start') {
-      novaRuns.current.set(cellId, showRun(cellId).apply)
-      setRunning(cellId)
-      setKernelState('busy')
-      return
-    }
-    novaRuns.current.get(cellId)?.(event)
-    if (event.type === 'done' || event.type === 'gone') {
-      novaRuns.current.delete(cellId)
-      setRunning((now) => (now === cellId ? null : now))
-      if (!draining.current && kernel.current) setKernelState('idle')
-    }
-  }
-
-  /** Run the queue, one cell at a time, until it is empty or a cell fails. */
-  const drain = async () => {
-    if (draining.current) return
-    draining.current = true
-    try {
-      while (queue.current.length > 0 && !closed.current) {
-        const kernelId = await ensureKernel()
-        if (!kernelId) break
-        const cellId = queue.current.shift()
-        if (cellId === undefined) break
-        setQueued([...queue.current])
-        setRunning(cellId)
-        setKernelState('busy')
-        let ok: boolean
-        try {
-          ok = await runOne(cellId, kernelId)
-        } catch (error) {
-          // The kernel was gone (the app restarted): start another, run it again once.
-          if (error instanceof KernelRequestError && error.status === 404) {
-            kernel.current = null
-            setNotice(
-              'The kernel had stopped, so a new one started: variables from before are gone.',
-            )
-            const fresh = await ensureKernel()
-            ok = fresh ? await runOne(cellId, fresh) : false
-          } else {
-            setNotice(error instanceof Error ? error.message : String(error))
-            ok = false
-          }
-        }
-        if (!ok) queue.current = []
-      }
-    } finally {
-      draining.current = false
-      setRunning(null)
-      setQueued([])
-      if (kernel.current) setKernelState('idle')
-    }
-  }
-
-  /**
-   * Put cells on the run queue and start it.
-   *
-   * @param cellIds The cells, in order.
-   */
-  const run = (cellIds: string[]) => {
-    const code = cellIds.filter((cellId) =>
-      latest.current?.cells.some((cell) => cell.id === cellId && cell.type === 'code'),
-    )
-    queue.current.push(...code)
-    setQueued([...queue.current])
-    void drain()
-  }
+  }, [loaded_, path, session, setSelected])
 
   /**
    * A cell's Run: Markdown renders, code queues; Shift+Enter then moves on,
@@ -596,7 +242,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
    * @param advance Move the selection to the next cell.
    */
   const runCell = (cellId: string, advance: boolean) => {
-    const cells = latest.current?.cells ?? []
+    const cells = session.cells
     const index = cells.findIndex((cell) => cell.id === cellId)
     if (cells[index]?.type === 'markdown') {
       setEditing((prev) => {
@@ -631,46 +277,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     if (type === 'markdown') setEditing((prev) => new Set(prev).add(made.id))
   }
 
-  /** Stop the running cell and empty the queue; the kernel keeps its variables. */
-  const interrupt = () => {
-    queue.current = []
-    setQueued([])
-    if (kernel.current) void interruptSkylabKernel(kernel.current).catch(() => {})
-  }
-
-  /** Restart the kernel: every variable goes, the cells and outputs stay. */
-  const restart = async () => {
-    queue.current = []
-    setQueued([])
-    if (!kernel.current) {
-      void ensureKernel()
-      return
-    }
-    setKernelState('starting')
-    try {
-      await restartSkylabKernel(kernel.current)
-      setNotice('')
-      setKernelState('idle')
-    } catch {
-      kernel.current = null
-      void ensureKernel()
-    }
-  }
-
-  /** Throw this version away and load the one on disk. */
-  const loadTheirs = async () => {
-    const content = await reload()
-    if (content === null) return
-    try {
-      skipSave.current = true
-      setNotebook(parseNotebook(content))
-      setHistory(EMPTY_HISTORY)
-      setEpoch((prev) => prev + 1)
-    } catch (error) {
-      failed(error instanceof Error ? error.message : String(error))
-    }
-  }
-
   // Lint a moment after each change (ruff, over the notebook as it stands,
   // unsaved edits included), and give each cell its own problems. An install
   // without the lab extra has no ruff: it stops asking.
@@ -701,10 +307,13 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
    * @param cursor The cursor's offset.
    * @returns The suggestions, or null without a kernel (or on any failure).
    */
-  const complete = useCallback(async (code: string, cursor: number) => {
-    if (!kernel.current) return null
-    return completeSkylabCode(kernel.current, code, cursor).catch(() => null)
-  }, [])
+  const complete = useCallback(
+    async (code: string, cursor: number) => {
+      if (!session.kernel) return null
+      return completeSkylabCode(session.kernel, code, cursor).catch(() => null)
+    },
+    [session],
+  )
 
   /**
    * Ask the kernel for the docs at the cursor.
@@ -713,10 +322,13 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
    * @param cursor The cursor's offset.
    * @returns The docs, or null.
    */
-  const inspect = useCallback(async (code: string, cursor: number) => {
-    if (!kernel.current) return null
-    return inspectSkylabCode(kernel.current, code, cursor).catch(() => null)
-  }, [])
+  const inspect = useCallback(
+    async (code: string, cursor: number) => {
+      if (!session.kernel) return null
+      return inspectSkylabCode(session.kernel, code, cursor).catch(() => null)
+    },
+    [session],
+  )
 
   /** Open or close "Open in…", asking the server what it can offer as it opens. */
   const toggleOpenMenu = () => {
@@ -742,7 +354,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
       }
       if (typeof choice === 'object') {
         // Save first, so the IDE opens what's on screen.
-        await flush()
+        await session.saver.flush()
         await openSkylabFileIn(path, choice.app)
         return
       }
@@ -774,7 +386,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     error: { ename: string; evalue: string },
   ) => {
     setSelected(cellId)
-    selectedRef.current = cellId
     keepChatInView()
     void dispatch(
       askSkylab({
@@ -924,7 +535,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             </button>
             <button
               type="button"
-              onClick={interrupt}
+              onClick={session.interrupt}
               disabled={!running}
               title="Stop the running cell; the kernel keeps its variables"
               aria-label="Interrupt"
@@ -936,7 +547,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             </button>
             <button
               type="button"
-              onClick={() => void restart()}
+              onClick={() => void session.restart()}
               disabled={!canRun}
               title="Restart the kernel: every variable goes, the cells and outputs stay"
               aria-label="Restart"
@@ -1015,10 +626,10 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
         {state === 'conflict' && (
           <div className="skylab-conflict" role="alert">
             <span>This notebook changed on disk since you opened it.</span>
-            <button type="button" onClick={keepMine}>
+            <button type="button" onClick={session.saver.keepMine}>
               Keep this version
             </button>
-            <button type="button" onClick={() => void loadTheirs()}>
+            <button type="button" onClick={() => void session.loadTheirs()}>
               Load the one on disk
             </button>
           </div>
@@ -1049,8 +660,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               onClick={() => {
                 setNotice('')
                 void (kernelState === 'setup-failed'
-                  ? buildSkylabPython().then(() => ensureKernel())
-                  : ensureKernel())
+                  ? buildSkylabPython().then(() => session.ensureKernel())
+                  : session.ensureKernel())
               }}
             >
               Try again
