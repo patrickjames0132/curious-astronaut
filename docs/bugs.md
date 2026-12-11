@@ -2591,6 +2591,27 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
+### DQN's target printed as red LaTeX source in the reader (v9.42.1)
+
+- **Symptom.** In DQN (1312.5602)'s Algorithm 1, the "Set y_j = …" line showed
+  its raw LaTeX in red instead of the two-case brace (terminal vs.
+  non-terminal), while every other formula in the listing typeset fine.
+- **Root cause.** arXiv's HTML render is made by LaTeXML, which writes every
+  array with a vertical-position argument, nearly always empty:
+  `\begin{array}[]{l l}`. That's valid LaTeX, but KaTeX's `array` takes no
+  optional argument, reads the `[` as the column spec, and stops with
+  `Unknown column alignment: [`. `throwOnError: false` is why it showed red
+  source rather than throwing.
+- **Fix.** `integrations/arxiv/document.py`'s `_latex()` strips the argument
+  (`_POSITION_ARGUMENT`: empty, `[t]`, `[b]` or `[c]` after `\begin{array}`,
+  `subarray` or `tabular`). `_PARSE_VERSION` 4 → 5, so documents cached by
+  the old parse are re-parsed instead of served broken for 30 days.
+- **Lesson / guard.** `test_array_position_argument_is_dropped_for_katex`. The
+  regex looks unnecessary because the `[]` is legal LaTeX; it's there for
+  KaTeX, so don't remove it in a cleanup. Figure captions (`figures.py`) and
+  `fulltext.py` still pass `alttext` through untouched, like the
+  `\resizebox` cleanup before it.
+
 ### Free papers with no PDF link in either provider (v9.26.0)
 
 - **Symptom.** The Reader showed no PDF for papers anyone can download:

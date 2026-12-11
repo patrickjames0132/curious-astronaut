@@ -112,6 +112,9 @@ vocab.py        — the bundled taxonomy: what categories exist + their labels
     the boxes by brace matching (an unbalanced one is left alone) and swaps
     the macros (`_MACRO_SWAPS`). SAC went from 165 to 168 of 168 formulas
     typesetting. Add a macro there when a paper turns up another one.
+    It also drops the vertical-position argument LaTeXML gives every array
+    (`\begin{array}[]{l l}`): KaTeX has none, reads the `[` as the column
+    spec, and printed DQN's (1312.5602) case-split target as red source.
   - **Algorithms indent with typographic spaces.** An `ltx_listing`'s lines
     lead with em/en/thin spaces (2402.03300), while the ASCII whitespace
     around them is the HTML source's own formatting. `_listing()` sums the
