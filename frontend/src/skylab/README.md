@@ -32,6 +32,8 @@ skylab/
   proposals.ts   — Nova's changes waiting to be accepted or rejected
                    (v9.21.0)
   ProposalView.tsx — one proposal inline: red and green, Accept, Reject
+  NovaReview.tsx — Keep all / Revert all for an Autonomous answer's changes
+                   (stage 5, step 4), in the notebook and under the chat
   NovaAsides.tsx — around Nova's chat: earlier chats elsewhere, Accept all
   openPaperRef.ts — a place Nova names, opened in its paper's Reader;
                    usePaperPlaces
@@ -299,6 +301,20 @@ and the server is never sent leave to run.
   arrive in order, so Nova's numbering and the notebook's agree unless the
   reader adds or deletes cells meanwhile. Since step 2 an edit lands, and
   saves, even after the reader has left the notebook.
+- **Keep all / Revert all** (step 4; decision 1(a), Patrick 2026-12-09:
+  the run mode picks the review shape). Edits still land as Nova works,
+  each on Undo; the session remembers each cell an Autonomous answer
+  rewrote, added or ran, as it was before (`autonomousCells`, used by
+  `applyNovaEdit` and `showNovaRun`; an accepted proposal goes through
+  `novaCells` and isn't reviewed again). Once the answer ends
+  (`beginNovaAnswer`'s release) `NovaReview` shows "Nova changed N cells ·
+  Keep all · Revert all" over the cells and under the chat, and the changed
+  cells wear a purple edge (`nova-changed`). Revert all restores them, code
+  and outputs, and removes the added ones, as one Undo step; the kernel
+  can't be put back, so when Nova had run cells a note says the kernel
+  still holds what they ran, with Restart (the catch the OnePager names).
+  Changes from several answers gather into one review until the reader
+  decides.
 - **Runs outlive the view** (step 2). The notebook's cells, kernel, queue
   and saving live in its session (`notebook/session`, see its README) for
   as long as the page is open, so a run goes on when Skylab closes or

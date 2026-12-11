@@ -141,6 +141,19 @@
     0 0 0 1px color-mix(in srgb, var(--skylab-ink) 25%, transparent),
     0 0 16px color-mix(in srgb, var(--skylab-ink) 16%, transparent);
 }
+/* Changed by an Autonomous answer and not yet kept or reverted (stage 5,
+   step 4): a purple edge down the left, whatever else the cell shows. */
+.nb-cell.nova-changed::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--skylab-ink);
+  pointer-events: none;
+}
 .nb-cell.running {
   border-color: var(--skylab-ink);
   box-shadow: 0 0 18px color-mix(in srgb, var(--skylab-ink) 35%, transparent);

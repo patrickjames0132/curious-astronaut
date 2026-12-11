@@ -25,6 +25,7 @@ import { fetchSkylabChats, type SkylabChats, type SkylabFileChats } from '../api
 import { useAppSelector } from '../store'
 import { requestSkylabFollow } from './openRequest'
 import { pendingIn, settleAll, useProposals } from './proposals'
+import NovaReviewBar from './NovaReview'
 import './skylab.css'
 import './notebook/notebook.css'
 
@@ -192,7 +193,8 @@ export function EarlierChatsBanner({ path }: { path: string }) {
 
 /**
  * Accept all and Reject all for the changes waiting in a file, under the
- * chat's last message; only with more than one.
+ * chat's last message; only with more than one. Otherwise an Autonomous
+ * answer's Keep all / Revert all, when it has changes to review.
  *
  * @param props Component props.
  * @param props.path The file on screen.
@@ -201,7 +203,10 @@ export function EarlierChatsBanner({ path }: { path: string }) {
 export function PendingBar({ path }: { path: string }) {
   useProposals()
   const waiting = pendingIn(path).length
-  if (waiting < 2) return null
+  // An Autonomous answer's changes (stage 5, step 4) wait for Keep all /
+  // Revert all here too; proposals and a review never wait at once, since
+  // Autonomous makes no proposals.
+  if (waiting < 2) return <NovaReviewBar path={path} inChat />
   return (
     <div className="proposal-bar skylab-chat-bar" role="group" aria-label="Nova’s changes">
       <span>{waiting} changes waiting</span>

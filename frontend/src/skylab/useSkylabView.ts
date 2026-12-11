@@ -27,8 +27,7 @@ import { cellEdits, noteEdits } from './notebook/novaEdits'
 import { propose } from './proposals'
 import { EarlierChats, PendingBar } from './NovaAsides'
 import { usePaperPlaces } from './openPaperRef'
-import { RUN_BUSY_PREFIX, existingSession } from './notebook/session'
-import { markBusy } from '../tools/busy'
+import { existingSession } from './notebook/session'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 import RunModePicker from './RunModePicker'
 import { runSettings, setRunSettings, useRunSettings } from './runSettings'
@@ -58,9 +57,10 @@ export function askSkylab(request: AssistantQuestion) {
     // In Autonomous the whole answer is work on the notebook (it may edit or
     // run a cell at any moment), so the notebook reads as running for all of
     // it, in the rail, the files and the card (Patrick, at review: nothing
-    // spun while Nova worked, only while a cell ran). The session's own runs
-    // share the key; it's counted.
-    const release = autonomous ? markBusy(RUN_BUSY_PREFIX + file.path) : () => {}
+    // spun while Nova worked, only while a cell ran), and what it changes is
+    // reviewed together once it ends: Keep all or Revert all (step 4).
+    const session = autonomous ? existingSession(file.path) : undefined
+    const release = session ? session.beginNovaAnswer() : () => {}
     try {
       await dispatch(
         streamAnswer(
@@ -107,7 +107,7 @@ export function askSkylab(request: AssistantQuestion) {
  * @param running The answer's runs so far: number to cell id.
  */
 export function showNovaRun(path: string, run: CellRunEvent, running: Map<number, string>): void {
-  const cells = existingSession(path)?.novaCells
+  const cells = existingSession(path)?.autonomousCells
   if (!cells) return
   if (run.event.type === 'start') {
     const cellId = cells.idAt(run.cell)
@@ -128,7 +128,7 @@ export function showNovaRun(path: string, run: CellRunEvent, running: Map<number
  * @param edit The edit: a cell's source written, or a cell added.
  */
 export function applyNovaEdit(path: string, edit: CellEditEvent): void {
-  const cells = existingSession(path)?.novaCells
+  const cells = existingSession(path)?.autonomousCells
   if (!cells) return
   if (edit.operation === 'write') {
     const cellId = cells.idAt(edit.cell)
@@ -231,7 +231,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
         hint: autonomous
           ? 'Ask Nova about this notebook, or to build a step of the paper: it edits the ' +
             'notebook and runs the cells itself, fixing what fails, and each change shows ' +
-            'as a step of its answer. Undo takes an edit back. Shift+Tab switches back to Accept ' +
+            'as a step of its answer. When it’s done, Keep all or Revert all decides what stays. ' +
+            'Shift+Tab switches back to Accept ' +
             'edits; ▷ in the bar also sets how much one answer may run.'
           : 'Ask Nova about this ' +
             (notebook ? 'notebook' : 'note') +
@@ -252,7 +253,7 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           'it’s in. On an error, Fix with Nova asks why the cell failed. ' +
           (autonomous
             ? 'In Autonomous it edits and runs the notebook itself, within the budget set ' +
-              'under ▷; Undo takes an edit back. '
+              'under ▷; when it’s done, Keep all or Revert all decides what stays (Undo takes one edit back). '
             : 'Its changes are proposals: Accept or Reject each in the file or under the ' +
               'answer, and Undo one accepted. ') +
           'A section, equation or figure of the paper it names is a link into the ' +

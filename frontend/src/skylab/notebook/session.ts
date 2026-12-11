@@ -92,6 +92,15 @@ export interface SessionState {
   queued: string[]
   /** Whether Undo and Redo have anything to take. */
   canTravel: { undo: boolean; redo: boolean }
+  /** The cells Autonomous answers changed (rewrote, added or ran) since the
+   *  reader last kept or reverted them, for Keep all / Revert all. */
+  novaChanged: string[]
+  /** An Autonomous answer about this notebook is still going: the review
+   *  waits for it to end. */
+  novaAnswering: boolean
+  /** Revert all put back cells Nova had run: the kernel still holds what
+   *  they ran, and Restart is the way to clear it. */
+  kernelAhead: boolean
 }
 
 /** A change to the notebook's cells that Undo can take back. */
@@ -127,6 +136,9 @@ export class NotebookSession {
     running: null,
     queued: [],
     canTravel: { undo: false, redo: false },
+    novaChanged: [],
+    novaAnswering: false,
+    kernelAhead: false,
   }
   private listeners = new Set<() => void>()
   private history: NotebookHistory = EMPTY_HISTORY
@@ -137,6 +149,13 @@ export class NotebookSession {
   private novaRuns = new Map<string, (event: CellEvent) => void>()
   private releaseBusy: (() => void) | null = null
   private disposed = false
+  /** Autonomous answers in flight about this notebook. */
+  private answers = 0
+  /** What Autonomous answers changed, for Revert all: each cell's state
+   *  before an answer first touched it, or null for a cell Nova added. */
+  private review = new Map<string, NotebookCell | null>()
+  /** Whether any cell under review was run by Nova (the kernel holds it). */
+  private reviewRan = false
 
   /**
    * A notebook's session.
@@ -200,7 +219,7 @@ export class NotebookSession {
    * @returns True while it is.
    */
   busy(): boolean {
-    return this.draining || this.queue.length > 0 || this.novaRuns.size > 0
+    return this.draining || this.queue.length > 0 || this.novaRuns.size > 0 || this.answers > 0
   }
 
   /** Hold the busy registry's key while anything runs, and let it go after. */
@@ -561,7 +580,7 @@ export class NotebookSession {
     this.set({ kernelState: 'starting' })
     try {
       await restartSkylabKernel(this.kernel)
-      this.set({ notice: '', kernelState: 'idle' })
+      this.set({ notice: '', kernelState: 'idle', kernelAhead: false })
     } catch {
       this.kernel = null
       void this.ensureKernel()
@@ -627,6 +646,105 @@ export class NotebookSession {
     },
     remove: (cellId) => this.commit((all) => all.filter((cell) => cell.id !== cellId), null),
     novaRun: (cellId, event) => this.novaRun(cellId, event),
+  }
+
+  /**
+   * An Autonomous answer about this notebook starts (Skylab stage 5): the
+   * notebook reads as running for all of it, and its changes join the review.
+   *
+   * @returns Its end: call once when the answer ends.
+   */
+  beginNovaAnswer = (): (() => void) => {
+    this.answers++
+    this.set({ novaAnswering: true, kernelAhead: false })
+    this.syncBusy()
+    let ended = false
+    return () => {
+      if (ended) return
+      ended = true
+      this.answers--
+      if (this.answers === 0) this.set({ novaAnswering: false })
+      this.syncBusy()
+    }
+  }
+
+  /**
+   * Remember a cell as it was before an Autonomous answer first touched it.
+   *
+   * @param cellId The cell.
+   * @param added Nova added it (Revert all removes it).
+   */
+  private touched(cellId: string, added = false) {
+    if (this.review.has(cellId)) return
+    const cell = this.cells.find((each) => each.id === cellId)
+    if (!added && !cell) return
+    this.review.set(cellId, added ? null : (cell as NotebookCell))
+    this.set({ novaChanged: [...this.review.keys()] })
+  }
+
+  /**
+   * The cells as an Autonomous answer changes and runs them: Nova's own
+   * cells ({@link novaCells}), each change remembered for the review.
+   * Proposals accepted in Accept edits go through `novaCells` and aren't
+   * reviewed again: accepting them was the review.
+   */
+  readonly autonomousCells: SkylabCells = {
+    ...this.novaCells,
+    replace: (cellId, source) => {
+      this.touched(cellId)
+      this.novaCells.replace(cellId, source)
+    },
+    insertAfter: (cellId, source, type) => {
+      const made = this.novaCells.insertAfter(cellId, source, type)
+      this.touched(made, true)
+      return made
+    },
+    insertFirst: (source, type) => {
+      const made = this.novaCells.insertFirst(source, type)
+      this.touched(made, true)
+      return made
+    },
+    novaRun: (cellId, event) => {
+      if (event.type === 'start') {
+        this.touched(cellId)
+        this.reviewRan = true
+      }
+      this.novaRun(cellId, event)
+    },
+  }
+
+  /** Keep all: Nova's changes stay as they are, and the review ends. */
+  keepAll = () => {
+    this.review.clear()
+    this.reviewRan = false
+    this.set({ novaChanged: [] })
+  }
+
+  /**
+   * Revert all: every cell an Autonomous answer changed goes back to how it
+   * was, code and outputs, and the cells it added go. One step Undo can take
+   * back. The kernel can't be put back, so when Nova had run cells the
+   * notebook says the kernel still holds what they ran.
+   */
+  revertAll = () => {
+    const review = this.review
+    if (review.size === 0) return
+    this.updateCells(
+      (all) =>
+        all
+          .filter((cell) => !(review.has(cell.id) && review.get(cell.id) === null))
+          .map((cell) => review.get(cell.id) ?? cell),
+      {},
+    )
+    const ran = this.reviewRan
+    this.review = new Map()
+    this.reviewRan = false
+    this.set({ novaChanged: [], kernelAhead: ran })
+  }
+
+  /** Put away the "kernel still holds" line (Restart, or the reader's ✕). */
+  dismissKernelAhead = () => {
+    if (this.state.kernelAhead) this.set({ kernelAhead: false })
   }
 
   /**
