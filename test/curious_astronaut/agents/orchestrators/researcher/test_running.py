@@ -262,6 +262,23 @@ def test_nova_writes_a_cell_then_runs_what_it_wrote(monkeypatch):
     assert (chip.file, chip.cell, chip.operation) == ("RL/dqn.ipynb", 3, "write")
 
 
+def test_an_empty_notebook_takes_its_first_cell_at_zero(monkeypatch):
+    # Every insert was refused in an empty notebook, so Nova described the
+    # code in prose and nothing ran (Skylab stage 5's review).
+    pool = FakePool([{"type": "done"}])
+    monkeypatch.setattr(running.kernels, "pool", pool)
+    model = scripted(
+        [("insert_cell", ['{"after": 0, "source": "import gymnasium"}'])],
+        [("run_cell", ['{"cell": 1}'])],
+        [final("Done.", [], kind="conversational")],
+    )
+    with researcher.agent.override(model=model):
+        out = list(ask(model, monkeypatch, kernel="k1", notebook=[], notebook_path="RL/new.ipynb"))
+    edits = [(event.operation, event.cell) for event in out if isinstance(event, events.CellEdit)]
+    assert edits == [("insert", 1)]
+    assert pool.sent == ["import gymnasium"]
+
+
 def test_an_insert_moves_the_later_cells_down(monkeypatch):
     pool = FakePool([{"type": "done"}])
     monkeypatch.setattr(running.kernels, "pool", pool)

@@ -199,9 +199,11 @@ server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
   researcher's `run_cell` calls `execute` and `stream` with the id the editor
   sent, and passes the events on through its answer, so the notebook shows
   them. `is_running` is how the assistant checks that id before offering the
-  tool. When the reader leaves the notebook its kernel still stops, and a run
-  in progress ends `gone`.
-- **No orphans.** Notebooks close their kernels; `shutdown_all` runs at exit;
+  tool. Since stage 5's step 2 the kernel belongs to the notebook's session
+  in the browser, not its view, so leaving the notebook no longer stops it,
+  and Nova's run goes on; the page closing does (`pagehide`), and a run in
+  progress then ends `gone`.
+- **No orphans.** The page closing shuts its notebooks' kernels down; `shutdown_all` runs at exit;
   and a crash of the app takes its kernels with it, because ipykernel watches
   its parent (the spike checked it with `kill -9`).
 

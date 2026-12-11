@@ -2023,18 +2023,6 @@ than deleted so the plan doesn't get re-proposed.
              the loop.
            - Tests: a fake kernel for the loop; real-kernel tests outside
              the sandbox (they need local ports).
-         - **Pinned (Patrick, 2026-12-07): a "Running" spinner on Skylab's
-           card**, like the Knowledge Graph's "Writing". It needs runs that
-           **outlive the open notebook**: today the run queue and running
-           cell are `NotebookEditor`'s own state, and leaving Skylab unmounts
-           it, which stops the queue and shuts the kernel down. So by the time
-           the cards are on screen nothing is running. Move the kernel and the
-           queue out of the view (a run keeps going when Skylab closes;
-           reopening the notebook picks up the outputs that streamed
-           meanwhile) and register the run in `tools/busy.ts` under
-           `skylab:<path>:`, which the card reads the way the others do. Do it
-           with this stage, since Nova's runs need the same thing: they
-           can't depend on one open view either.
          - ✓ **The spike shipped in v9.36.0** (full record in
            `docs/history.md`): Nova's `run_cell` runs a cell in the open
            notebook's kernel, its output streaming into the notebook as it
@@ -2051,9 +2039,13 @@ than deleted so the plan doesn't get re-proposed.
            Ask before running) or Autonomous, with cell runs / tries per
            cell / minutes per answer and a header pill. No Settings ›
            Skylab default: the switch remembers.
-         - **Next, in order:** (2) **runs that outlive the view** (the pinned card spinner
-           above, and a run that survives leaving Skylab); (4) the
-           Keep all / Revert all review at the end of an Autonomous answer.
+         - ✓ **(2) Runs outlive the view shipped in v9.43.0**: each
+           notebook's cells, kernel, queue and saving live in a session for
+           the page's life (kernels until the tab closes), so a run, the
+           reader's or Nova's, survives leaving Skylab, with "Running…" on
+           the paper's card, the rail's Skylab item and the file tree.
+         - **Next:** (4) the Keep all / Revert all review at the end of an
+           Autonomous answer.
            Also: a run's chip finds its cell by number, so cells added above
            it since move where it lands; record the cell's id instead.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite

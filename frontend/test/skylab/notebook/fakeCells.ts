@@ -28,6 +28,11 @@ export function fakeCells(...sources: string[]) {
       list = at < 0 ? [...list, cell] : [...list.slice(0, at + 1), cell, ...list.slice(at + 1)]
       return cell.id
     },
+    insertFirst: (source, type = 'code') => {
+      const cell = { id: `new${++made}`, source, type }
+      list = [cell, ...list]
+      return cell.id
+    },
     remove: (cellId) => {
       list = list.filter((cell) => cell.id !== cellId)
     },

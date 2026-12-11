@@ -16,14 +16,32 @@ import { placePhrase, skylabTag, tagLabel } from '../../src/store/chats'
 import { tagKey } from '../../src/assistant/TagFilter'
 import { applyNovaEdit, askSkylab } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
+import { isBusy } from '../../src/tools/busy'
+import { forgetNotebookSessions, notebookSession } from '../../src/skylab/notebook/session'
 import { clearProposals, pendingIn, reject } from '../../src/skylab/proposals'
 import { reloadRunSettingsForTest, setRunSettings } from '../../src/skylab/runSettings'
 import { fakeCells, fakeNote } from './notebook/fakeCells'
 
 let hide: () => void = () => {}
 
+/**
+ * A notebook's `.ipynb` text with these code cells.
+ *
+ * @param sources Each cell's source.
+ * @returns The text.
+ */
+function notebookJson(...sources: string[]): string {
+  return JSON.stringify({
+    cells: sources.map((source) => ({ cell_type: 'code', source, outputs: [], metadata: {} })),
+    metadata: {},
+    nbformat: 4,
+    nbformat_minor: 5,
+  })
+}
+
 afterEach(() => {
   hide()
+  forgetNotebookSessions()
   clearProposals()
   vi.restoreAllMocks()
   localStorage.clear()
@@ -154,9 +172,22 @@ it('proposes a note’s labelled Markdown', async () => {
   expect(pendingIn('sac.md').map((proposal) => proposal.code)).toEqual(['## Critics'])
 })
 
-it('makes an Autonomous edit in the notebook at once, in order, by number', () => {
-  const fake = fakeCells('a = 1', 'print(a)')
-  hide = showFile({ path: 'RL/n.ipynb', content: () => '', cells: fake.cells })
+it('makes an Autonomous edit in the notebook at once, in order, by number, on screen or not', async () => {
+  // The notebook's session, not the view, takes Nova's edits (stage 5): this
+  // one isn't on screen at all.
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'RL/n.ipynb',
+    content: notebookJson('a = 1', 'print(a)'),
+    version: '1',
+  })
+  vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({
+    path: 'RL/n.ipynb',
+    content: '',
+    version: '2',
+  })
+  const session = notebookSession('RL/n.ipynb')
+  await session.open(() => {})
+  const sources = () => session.cells.map((cell) => cell.source)
   // Cell 2 rewritten, then an explanation added after cell 1 and code after
   // it: each number is the cell's after the edit before it.
   applyNovaEdit('RL/n.ipynb', {
@@ -172,13 +203,58 @@ it('makes an Autonomous edit in the notebook at once, in order, by number', () =
     source: '## Why',
   })
   applyNovaEdit('RL/n.ipynb', { operation: 'insert', cell: 3, cell_type: 'code', source: 'b = a' })
-  expect(fake.sources()).toEqual(['a = 1', '## Why', 'b = a', 'print(a * 2)'])
-  expect(fake.types()).toEqual(['code', 'markdown', 'code', 'code'])
+  expect(sources()).toEqual(['a = 1', '## Why', 'b = a', 'print(a * 2)'])
+  expect(session.cells.map((cell) => cell.type)).toEqual(['code', 'markdown', 'code', 'code'])
   // Never a proposal.
   expect(pendingIn('RL/n.ipynb')).toEqual([])
   // Another notebook's edit isn't made in this one.
   applyNovaEdit('RL/other.ipynb', { operation: 'write', cell: 1, cell_type: 'code', source: 'x' })
-  expect(fake.sources()[0]).toBe('a = 1')
+  expect(sources()[0]).toBe('a = 1')
+})
+
+it('puts Nova’s first cell into an empty notebook (after=0)', async () => {
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'RL/new.ipynb',
+    content: notebookJson(),
+    version: '1',
+  })
+  vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({
+    path: 'RL/new.ipynb',
+    content: '',
+    version: '2',
+  })
+  const session = notebookSession('RL/new.ipynb')
+  await session.open(() => {})
+  applyNovaEdit('RL/new.ipynb', {
+    operation: 'insert',
+    cell: 1,
+    cell_type: 'code',
+    source: 'import gym',
+  })
+  applyNovaEdit('RL/new.ipynb', {
+    operation: 'insert',
+    cell: 1,
+    cell_type: 'markdown',
+    source: '# Title',
+  })
+  expect(session.cells.map((cell) => cell.source)).toEqual(['# Title', 'import gym'])
+})
+
+it('holds the notebook running for a whole Autonomous answer, not an Accept edits one', async () => {
+  // Nothing spun while Nova searched and wrote, only while a cell ran
+  // (Patrick, at review).
+  let busyDuring = false
+  vi.spyOn(api, 'streamAskSkylab').mockImplementation(async () => {
+    busyDuring = isBusy('skylab:n.ipynb')
+  })
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  hide = showFile({ path: 'n.ipynb', content: () => '', cells: fakeCells('a = 1').cells })
+  await store.dispatch(askSkylab({ threadId: '', question: 'q', provider: 's2' }))
+  expect(busyDuring).toBe(false)
+  setRunSettings({ mode: 'autonomous' })
+  await store.dispatch(askSkylab({ threadId: '', question: 'q', provider: 's2' }))
+  expect(busyDuring).toBe(true)
+  expect(isBusy('skylab:')).toBe(false)
 })
 
 it('sends the kernel’s leave and the budget only for a notebook in Autonomous', async () => {

@@ -531,7 +531,11 @@ export const SKYLAB_TOUR: TourStep[] = [
     body:
       'A notebook mixes Python cells that run with Markdown cells for your notes, saved as an ' +
       '.ipynb that Jupyter and VS Code open too. Shift+Enter runs a cell and moves on; Run all ' +
-      'goes top to bottom and stops at an error. The first notebook sets up a Python of its own ' +
+      'goes top to bottom and stops at an error. A run keeps going when you leave the notebook: ' +
+      'a spinner beside it in the files (and on a folded folder holding it), Running… on ' +
+      'Skylab in the sidebar, and Running… on its paper’s Skylab card. Its variables stay ' +
+      'until you close the app’s tab. ' +
+      'The first notebook sets up a Python of its own ' +
       'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else. ' +
       'Broken code is underlined as you type, suggestions come from your live variables, and ' +
       'hovering a name shows its docs. Undo and Redo (the circular arrows, or Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z) ' +

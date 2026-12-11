@@ -24,6 +24,7 @@ import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
 import SkylabIcon from '../skylab/SkylabIcon'
 import { useBusy } from './busy'
 import { useOpening } from '../skylab/readerTrip'
+import { useSkylabRunning } from '../skylab/useSkylabRunning'
 import './tools.css'
 
 /** One card on the home: what it opens and how it introduces itself. */
@@ -199,6 +200,9 @@ export default function ToolCards({
   const gathering = useBusy(reviewedId ? `reviews:${reviewedId}:` : null)
   const readRef = documentRef(thread)
   const reading = useBusy(readRef ? `reader:${readRef}:` : null)
+  // A notebook in this paper's Skylab folder still running (stage 5): its
+  // session registers the run, the reader's or Nova's, under its path.
+  const notebookRunning = useSkylabRunning(reviewedId)
   const busy: Record<ToolCard['tool'], boolean> = {
     graph: building,
     knowledge: learning,
@@ -269,7 +273,7 @@ export default function ToolCards({
           {onOpenSkylab && (
             <button
               type="button"
-              className="tool-card tool-card-skylab"
+              className={`tool-card tool-card-skylab${notebookRunning ? ' is-working' : ''}`}
               data-tour="skylab-card"
               onClick={onOpenSkylab}
               title="Open Skylab at this paper’s folder"
@@ -281,7 +285,7 @@ export default function ToolCards({
                 <span className="tool-card-title">Skylab</span>
                 {/* A place link opening its paper (v9.21.0), seen from here
                     too, if the reader left Skylab meanwhile. */}
-                {opening && (
+                {opening ? (
                   <span
                     className="tool-card-status"
                     role="status"
@@ -291,6 +295,18 @@ export default function ToolCards({
                     <span className="spin" aria-hidden="true" />
                     Opening the Reader…
                   </span>
+                ) : (
+                  notebookRunning && (
+                    <span
+                      className="tool-card-status"
+                      role="status"
+                      aria-label="Skylab: a notebook is still running"
+                      title="A notebook in this paper’s folder is still running"
+                    >
+                      <span className="spin" aria-hidden="true" />
+                      Running…
+                    </span>
+                  )
                 )}
               </span>
               <span className="tool-card-blurb">

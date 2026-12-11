@@ -15,10 +15,12 @@ import transcript, { turnStarted } from '../../src/store/transcript'
 import { takeDraft } from '../../src/teacher/composerDraft'
 import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
 import * as api from '../../src/api'
+import { forgetBusy, markBusy } from '../../src/tools/busy'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  forgetBusy()
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
@@ -218,5 +220,23 @@ it('spins on Skylab while a place link opens its paper, open or folded', async (
   // Folded, in the beaker's place.
   expect(skylab().querySelector('.rail-glyph .spin')).toBeTruthy()
   act(() => setOpening(null))
+  expect(skylab().querySelector('.spin')).toBeNull()
+})
+
+it('says Running… on Skylab while a notebook runs, naming it, open or folded', async () => {
+  await setup()
+  const skylab = () => document.querySelector<HTMLElement>('.rail-skylab')!
+  let release = () => {}
+  act(() => {
+    release = markBusy('skylab:Deep RL/Playing Atari/dqn.ipynb')
+  })
+  const status = screen.getByRole('status', { name: 'Skylab: running dqn.ipynb' })
+  expect(status.textContent).toBe('Running…')
+  expect(skylab().title).toContain('Running: dqn.ipynb')
+  cleanup()
+  await setup(false)
+  // Folded, the spinner takes the beaker's place.
+  expect(skylab().querySelector('.rail-glyph .spin')).toBeTruthy()
+  act(() => release())
   expect(skylab().querySelector('.spin')).toBeNull()
 })

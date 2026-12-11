@@ -235,3 +235,35 @@ it("doesn't spin for another thread's or another paper's work", () => {
   markBusy('reviews:DQN2:')
   expect(spinning()).toEqual([])
 })
+
+it('spins the Skylab card while a notebook in this paper’s folder runs, not another paper’s', async () => {
+  // The paper each running notebook's folder belongs to (`paperOfFile`).
+  vi.spyOn(api, 'fetchSkylabPaper').mockImplementation(async (path) =>
+    path.startsWith('RL/DQN/')
+      ? { id: 'DQN', ref: '1312.5602', title: 'DQN' }
+      : { id: 'PPO', ref: 'ppo', title: 'PPO' },
+  )
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const thread = paperThread(true)
+  render(
+    <Provider store={store}>
+      <ToolCards thread={thread} onOpen={vi.fn()} onOpenSkylab={vi.fn()} />
+    </Provider>,
+  )
+  const running = () =>
+    screen.queryByRole('status', { name: 'Skylab: a notebook is still running' })
+  let release = () => {}
+  act(() => {
+    release = markBusy('skylab:RL/PPO/try.ipynb')
+  })
+  await act(async () => {})
+  expect(running()).toBeNull()
+  let ours = () => {}
+  act(() => {
+    ours = markBusy('skylab:RL/DQN/dqn.ipynb')
+  })
+  await waitFor(() => expect(running()).toBeTruthy())
+  act(() => ours())
+  await waitFor(() => expect(running()).toBeNull())
+  release()
+})

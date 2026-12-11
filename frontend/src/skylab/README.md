@@ -14,12 +14,17 @@ skylab/
                    on the right; owns the tree, the selection and the
                    actions
   FileTree.tsx   — the rows: fold, open, + note, ⋮ (new folder, rename,
-                   delete, to the system Trash)
+                   delete, to the system Trash); a spinner on a running
+                   notebook, and on a folded folder holding one (stage 5)
   NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
                    Redo, and the "changed on disk" banner
   useAutosave.ts — saving a file a moment after each change, never over an
                    edit made elsewhere; shared by notes and notebooks
-                   (v9.19.0, lifted out of NoteEditor)
+                   (v9.19.0, lifted out of NoteEditor; the `Autosaver`
+                   class since stage 5, so a notebook saves with no view)
+  useSkylabRunning.ts — the notebooks running now (the rail and the
+                   file tree), and whether one in a paper's folder is (that
+                   paper's Skylab card; stage 5)
   notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header
   paths.ts       — pure rules over workspace-relative paths
@@ -270,13 +275,15 @@ and the server is never sent leave to run.
   mode, then dropped.
 
 - **The editor lends its kernel** through `onScreen` (`SkylabFile.kernel`),
-  and `askSkylab` sends it with the mode.
+  and `askSkylab` sends it with the mode. The kernel is the notebook's
+  session's (`notebook/session`, step 2), so it lives on when the reader
+  leaves the notebook, and so does Nova's answer's run in it.
 - **A run shows as the reader's own do.** The kernel's events come back
   through Nova's answer as `cell_run` events; `showNovaRun` finds the cell by
   the number Nova ran it by (once, at `start`, so the run stays with its
-  cell) and hands each event to `SkylabCells.novaRun`, which the notebook
-  applies with the same `showRun` its Run button uses: the `[*]`, the
-  outputs streaming in.
+  cell) and hands each event to `SkylabCells.novaRun`, which the notebook's
+  session applies with the same `showRun` its Run button uses: the `[*]`,
+  the outputs streaming in, whether the notebook is on screen or not.
 - **The chat's chip** ("▶ Ran cell 7 of dqn.ipynb · error"): its
   blue outcome opens the notebook at that cell (`revealCell`). The cell
   waits there until the notebook's editor has loaded and takes it, or the
@@ -286,11 +293,26 @@ and the server is never sent leave to run.
   cells added above it since move where it lands.
 - **Nova edits as it goes** (v9.38.0). Its `write_cell` / `insert_cell`
   come back as `cell_edit` events, and `applyNovaEdit` makes each in the
-  notebook on screen at once (`SkylabCells.replace`, or `insertAfter` the
-  cell before), so it lands on the notebook's Undo like any change. Edits
+  notebook's session at once (`SkylabCells.replace`, or `insertAfter` the
+  cell before, or `insertFirst` for cell 1: Nova's `after=0`, the way into
+  an empty notebook, whose edit used to be dropped), so it lands on the notebook's Undo like any change. Edits
   arrive in order, so Nova's numbering and the notebook's agree unless the
-  reader adds or deletes cells meanwhile; an edit for a file no longer on
-  screen is dropped. The chip: "✎ Edited cell 3 of dqn.ipynb · updated".
+  reader adds or deletes cells meanwhile. Since step 2 an edit lands, and
+  saves, even after the reader has left the notebook.
+- **Runs outlive the view** (step 2). The notebook's cells, kernel, queue
+  and saving live in its session (`notebook/session`, see its README) for
+  as long as the page is open, so a run goes on when Skylab closes or
+  another file opens, the reader's or Nova's, and reopening the notebook
+  shows what streamed meanwhile. The paper's **Skylab card says
+  "Running…"** while a notebook in its folder runs (`useSkylabRunning`:
+  each `skylab:<path>` key in `tools/busy`, matched to its paper by
+  `paperOfFile`, by paper id). The card alone doesn't say which notebook,
+  or show up when the reader lands on another paper's page (Patrick, at
+  review: Skylab opened from the rail, then left onto the exploration's
+  last thread), so **the rail's Skylab item says "Running…"** while any
+  notebook runs, naming them in its tooltip, and **the file tree spins on
+  each running notebook**, and on a folded folder holding one so it can be
+  found (`useRunningNotebooks`). The chip: "✎ Edited cell 3 of dqn.ipynb · updated".
 - **Nova's hint and ⓘ tip follow the mode**, as does the Skylab tour's Nova
   step, which names Shift+Tab and ▷.
 

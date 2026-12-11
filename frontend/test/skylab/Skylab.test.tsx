@@ -16,6 +16,7 @@ import { setOpening } from '../../src/skylab/readerTrip'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
+import { forgetBusy, markBusy } from '../../src/tools/busy'
 import type { SkylabTree } from '../../src/api'
 
 vi.mock('../../src/skylab/NoteEditor', () => ({
@@ -78,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  forgetBusy()
 })
 
 it('opens at a paper’s folder, unfolded down to it, and shows where the files are', async () => {
@@ -345,4 +347,25 @@ it('keeps the new-item buttons named whether or not their words show', async () 
   await screen.findByText('~/Documents/Skylab')
   for (const name of ['+ Note', '+ Notebook', '+ Folder'])
     expect(screen.getByRole('button', { name }).title).toMatch(/^New /)
+})
+
+it('spins on a running notebook, and on a folded folder holding one', async () => {
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
+  const notes = await screen.findByRole('button', { name: /^notes$/ })
+  const spinning = (row: HTMLElement) => !!row.querySelector('.skylab-row-running')
+  expect(spinning(notes)).toBe(false)
+  // A note stands in for a notebook here: the tree goes by the run's path.
+  let release = () => {}
+  act(() => {
+    release = markBusy('skylab:Deep RL/Playing Atari/notes.md')
+  })
+  expect(spinning(notes)).toBe(true)
+  expect(notes.title).toBe('Open notes.md (running)')
+  // Unfolded, the folder leaves it to the row; folded, it spins itself.
+  const folder = inTree().getByRole('button', { name: /^Playing Atari$/ })
+  expect(spinning(folder)).toBe(false)
+  fireEvent.click(folder)
+  expect(spinning(inTree().getByRole('button', { name: /^Playing Atari$/ }))).toBe(true)
+  act(() => release())
+  expect(spinning(inTree().getByRole('button', { name: /^Playing Atari$/ }))).toBe(false)
 })

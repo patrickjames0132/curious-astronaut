@@ -293,7 +293,8 @@ def insert_cell(
     Args:
         ctx: The run context.
         after: The number of the cell it goes after (1-based); the
-            notebook's cell count puts it at the end.
+            notebook's cell count puts it at the end, and 0 puts it first
+            (the only way into an empty notebook).
         source: Its source, whole.
         markdown: True for a Markdown cell (an explanation), False for code.
 
@@ -304,8 +305,13 @@ def insert_cell(
     refused = _may_edit(deps)
     if refused:
         return refused
-    if not 1 <= after <= len(deps.notebook):
-        return f"There is no cell {after} to add after: the notebook has {len(deps.notebook)} cells."
+    # 0 is "first": without it an empty notebook refused every insert, and
+    # Nova fell back to describing the code in prose (Skylab stage 5's review).
+    if not 0 <= after <= len(deps.notebook):
+        return (
+            f"There is no cell {after} to add after: the notebook has {len(deps.notebook)} "
+            "cells (0 adds one first)."
+        )
     deps.cell_edits_left -= 1
     deps.notebook.insert(after, NotebookCell(kind="markdown" if markdown else "code", source=source))
     _edited(deps, "insert", after + 1)

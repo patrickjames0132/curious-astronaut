@@ -34,7 +34,7 @@ import { getSettings, locateSkylabFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
-import { useAppDispatch, useAppSelector } from './store'
+import { useAppDispatch, useAppSelector, useAppStore } from './store'
 import {
   activateThread,
   errorSet,
@@ -44,7 +44,8 @@ import {
   providerSet,
   switchProvider,
 } from './store/workspace'
-import { dockChatSet, threadTool } from './store/explorations'
+import { dockChatSet, threadTool, viewInFrontSet } from './store/explorations'
+import { dockChatId, isChat } from './store/chats'
 import SideBar from './shell/SideBar'
 import { useExplorations } from './shell/useExplorations'
 import './shell/shell.css'
@@ -512,6 +513,32 @@ export default function App() {
       window.removeEventListener(SKYLAB_CLOSE_EVENT, onClose)
     }
   }, [])
+
+  // Nova's panel in front of a chat shown full screen (Skylab stage 5's
+  // review, Patrick: "locked out of switching to the other chat"). Skylab
+  // doesn't change the thread underneath, so the panel follows the dock's
+  // chat while it's open (`viewInFront`), starting from the chat underneath.
+  // Closing Skylab back onto that same chat shows the one picked meanwhile;
+  // a thread or rail change that closed it keeps its own choice.
+  const skylabShown = skylab !== null
+  const store = useAppStore()
+  const underSkylab = useRef<string | null>(null)
+  useEffect(() => {
+    const record = store.getState().explorations
+    const exploration = record.byId[record.activeId]
+    const active = exploration?.threads.find((thread) => thread.id === exploration.activeThreadId)
+    if (skylabShown) {
+      underSkylab.current = active?.id ?? null
+      if (active && isChat(active)) dispatch(dockChatSet(active.id))
+      dispatch(viewInFrontSet(true))
+      return
+    }
+    dispatch(viewInFrontSet(false))
+    const picked = exploration ? dockChatId(exploration) : ''
+    if (active && isChat(active) && active.id === underSkylab.current && picked !== active.id)
+      void dispatch(activateThread(picked))
+    underSkylab.current = null
+  }, [skylabShown, dispatch, store])
 
   // Going to another exploration or thread from the rail leaves Skylab:
   // the reader asked to see that, not the notes.

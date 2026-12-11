@@ -64,15 +64,20 @@ export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>
  * The conversation on screen: the active chat, or with a paper open, the
  * dock's chat beside it. In a library source's space (v9.31.0) it's always
  * the dock's: the viewer is its view, its chats are only ever switched in
- * the dock's picker, and the thread it opened on stays the active one.
+ * the dock's picker, and the thread it opened on stays the active one. So
+ * it is while Skylab stands in front (`inFront`, Skylab stage 5's review):
+ * a chat full screen underneath stays the active thread, and the dock's
+ * picker has to be what switches the panel's chat, or it locks.
  *
  * @param record The exploration.
+ * @param inFront A full-page view stands in front of the workspace.
  * @returns The chat's id.
  */
 export function chatOnScreen(
   record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId' | 'library'>,
+  inFront = false,
 ): string {
-  if (record.library) return dockChatId(record)
+  if (record.library || inFront) return dockChatId(record)
   const active = record.threads.find((thread) => thread.id === record.activeThreadId)
   return active && isChat(active) ? active.id : dockChatId(record)
 }

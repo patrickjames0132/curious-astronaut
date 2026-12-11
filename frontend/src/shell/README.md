@@ -121,6 +121,11 @@ notes, at the top of its folder, and reads as active while Skylab is on
 screen. It sits with the app-wide items rather than under an exploration
 because Skylab belongs to no one exploration. A paper's card opens it at that
 paper's folder instead (`skylab/README.md`).
+While a notebook runs (Skylab stage 5: runs outlive the view), the item shows
+a "Running…" pill at its right end, spinner first like the paper's Skylab card, or the spinner takes the beaker's
+place when the rail is folded; its tooltip names the notebooks
+(`skylab/useSkylabRunning`'s `useRunningNotebooks`). Opening the Reader
+from a place link, the item's other status, wins while it lasts.
 
 The collapsed rail’s Explorations icon opens the same exploration tree in a
 compact modal beside the rail. The expanded sidebar shows the tree directly.

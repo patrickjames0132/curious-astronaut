@@ -67,6 +67,8 @@ export const SPRING_OPEN_MS = 600
 /** Props for {@link FileTree}. */
 interface FileTreeProps extends FileTreeActions, FileTreeDrag {
   entries: SkylabEntry[]
+  /** The notebooks running now (stage 5): each spins, as does a folded folder holding one. */
+  running: string[]
   /** Unfolded folders, by path. */
   expanded: Set<string>
   /** The selected row's path. */
@@ -148,6 +150,7 @@ export function PageGlyph() {
 interface TreeRowProps extends FileTreeActions, FileTreeDrag {
   entry: SkylabEntry
   depth: number
+  running: string[]
   expanded: Set<string>
   selected: string | null
   openNote: string | null
@@ -169,6 +172,11 @@ function TreeRow(props: TreeRowProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const isFolder = entry.kind === 'folder'
   const open = isFolder && expanded.has(entry.path)
+  // A running notebook spins (stage 5), and so does a folded folder holding
+  // one, so it can be found; an unfolded folder shows it on the row itself.
+  const running = props.running.some((path) =>
+    isFolder ? !open && path.startsWith(`${entry.path}/`) : path === entry.path,
+  )
   // Where a drop on this row lands: the folder itself, or a file's folder.
   const dropInto = isFolder ? entry.path : parentOf(entry.path)
   const springTimer = useRef<number | undefined>(undefined)
@@ -287,10 +295,12 @@ function TreeRow(props: TreeRowProps) {
             entry.kind === 'file'
               ? `${entry.name}: Skylab opens notes (.md) and notebooks (.ipynb)`
               : isFolder
-                ? `${entry.name}: click to ${open ? 'fold' : 'unfold'}`
+                ? `${entry.name}: click to ${open ? 'fold' : 'unfold'}${
+                    running ? ' (a notebook in here is running)' : ''
+                  }`
                 : props.openNote === entry.path
-                  ? `Close ${entry.name}`
-                  : `Open ${entry.name}`
+                  ? `Close ${entry.name}${running ? ' (running)' : ''}`
+                  : `Open ${entry.name}${running ? ' (running)' : ''}`
           }
         >
           {isFolder ? (
@@ -300,7 +310,11 @@ function TreeRow(props: TreeRowProps) {
               </svg>
             </span>
           ) : (
-            <span className="skylab-caret" aria-hidden="true" />
+            <span className="skylab-caret" aria-hidden="true">
+              {/* A running notebook's spinner sits left of its icon, where a
+                  folder has its caret (Patrick); a folder's goes after its name. */}
+              {running && <span className="spin skylab-row-running" title="Running" />}
+            </span>
           )}
           <span className="skylab-row-glyph">
             {isFolder ? (
@@ -312,6 +326,13 @@ function TreeRow(props: TreeRowProps) {
             )}
           </span>
           <span className="skylab-row-name">{label}</span>
+          {running && isFolder && (
+            <span
+              className="spin skylab-row-running"
+              aria-hidden="true"
+              title="A notebook in here is running"
+            />
+          )}
         </button>
         {isFolder && (
           <button
