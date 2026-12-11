@@ -23,7 +23,7 @@ import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../
 import { KEEP_CHAT_EVENT } from '../../../src/assistant/keepChatInView'
 import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
 import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
-import { forgetNotebookSessions } from '../../../src/skylab/notebook/session'
+import { existingSession, forgetNotebookSessions } from '../../../src/skylab/notebook/session'
 import { isBusy } from '../../../src/tools/busy'
 
 /**
@@ -652,4 +652,32 @@ it('undoes an accepted change of Nova’s like any other', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(editorTexts()).toEqual(['x = 1'])
   clearProposals()
+})
+
+it('ends an Autonomous answer with Keep all / Revert all, marking what Nova changed', async () => {
+  vi.spyOn(api, 'restartSkylabKernel').mockResolvedValue()
+  await open('a = 1')
+  const session = existingSession('n.ipynb')!
+  const cellId = session.cells[0].id
+  let end = () => {}
+  act(() => {
+    end = session.beginNovaAnswer()
+    session.autonomousCells.novaRun(cellId, { type: 'start' })
+    session.autonomousCells.novaRun(cellId, { type: 'done' })
+  })
+  // Nothing to review while the answer goes on.
+  expect(screen.queryByRole('group', { name: 'Nova’s changes to review' })).toBeNull()
+  act(() => end())
+  const bar = screen.getByRole('group', { name: 'Nova’s changes to review' })
+  expect(bar.textContent).toContain('Nova changed 1 cell')
+  expect(document.querySelector('.nb-cell.nova-changed')).toBeTruthy()
+  fireEvent.click(within(bar).getByRole('button', { name: 'Revert all' }))
+  expect(screen.queryByRole('group', { name: 'Nova’s changes to review' })).toBeNull()
+  expect(document.querySelector('.nova-changed')).toBeNull()
+  // Nova ran a cell: the kernel still holds it, and Restart clears it.
+  const note = screen.getByText(/The kernel still holds what Nova ran/).closest('.nb-banner')!
+  await act(async () =>
+    fireEvent.click(within(note as HTMLElement).getByRole('button', { name: 'Restart' })),
+  )
+  expect(screen.queryByText(/The kernel still holds what Nova ran/)).toBeNull()
 })

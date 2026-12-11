@@ -67,6 +67,9 @@ export interface CellProps {
   /** Its position, for its label (1-based). */
   index: number
   selected: boolean
+  /** An Autonomous answer changed it, and the reader hasn't kept or
+   *  reverted that yet (stage 5, step 4): a purple edge. */
+  novaChanged?: boolean
   /** It is running now. */
   running: boolean
   /** It is waiting in the run queue. */
@@ -286,7 +289,12 @@ export default function Cell(props: CellProps) {
 
   return (
     <section
-      className={`nb-cell nb-cell-${cell.type}${selected ? ' selected' : ''}${running ? ' running' : ''}`}
+      className={`nb-cell nb-cell-${cell.type}${selected ? ' selected' : ''}${running ? ' running' : ''}${
+        props.novaChanged ? ' nova-changed' : ''
+      }`}
+      title={
+        props.novaChanged ? 'Changed by Nova: keep or revert under the notebook’s bar' : undefined
+      }
       aria-label={`Cell ${props.index}, ${cell.type}`}
       data-cell-id={cell.id}
       onClick={props.onSelect}

@@ -90,6 +90,12 @@ spinner on Skylab's card, needed the opposite, and so did Nova's runs.
 - **A rename or a move carries the session** (`moveNotebookSessions`, from
   Skylab's `followed`; the waiting saves go first, `flushNotebookSessions`),
   kernel and all.
+- **The review of an Autonomous answer** (step 4) is the session's too:
+  `beginNovaAnswer` holds the notebook busy for the answer and hides the
+  review until it ends; `autonomousCells` records each cell's state before
+  the answer first touched it; `keepAll` forgets that, `revertAll` puts it
+  back (one Undo step) and raises `kernelAhead` when Nova had run cells.
+  See `../README.md`, "Keep all / Revert all".
 
 ## The notebooks' Python
 

@@ -70,6 +70,7 @@ import { showFile } from '../onScreen'
 import { CELL_REVEAL_EVENT, takeCellReveal } from '../revealCell'
 import { SHOW_GLOW_MS } from './CodeActions'
 import ProposalView from '../ProposalView'
+import NovaReviewBar from '../NovaReview'
 import { anchorOf, pendingIn, settleAll, useProposals } from '../proposals'
 import { askSkylab } from '../useSkylabView'
 import { keepChatInView } from '../../assistant/keepChatInView'
@@ -682,6 +683,28 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             </button>
           </div>
         )}
+        {/* Keep all / Revert all, once an Autonomous answer has ended (step 4). */}
+        <NovaReviewBar path={path} />
+        {view.kernelAhead && (
+          <div className="nb-banner" role="status">
+            <span>
+              The kernel still holds what Nova ran: its variables and imports stay until you restart
+              it.
+            </span>
+            <button type="button" onClick={() => void session.restart()}>
+              Restart
+            </button>
+            <button
+              type="button"
+              className="nb-banner-close"
+              onClick={session.dismissKernelAhead}
+              title="Dismiss"
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {pending.length > 1 && (
           <div className="proposal-bar" role="group" aria-label="Nova’s changes">
             <span>{pending.length} changes from Nova, waiting for you</span>
@@ -709,6 +732,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
                     proposal.change.kind === 'cell' && proposal.change.cellId === cell.id,
                 )}
                 selected={selected === cell.id}
+                novaChanged={view.novaChanged.includes(cell.id)}
                 running={running === cell.id}
                 queued={queued.includes(cell.id)}
                 editing={editing.has(cell.id)}

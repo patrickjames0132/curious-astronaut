@@ -130,3 +130,57 @@ it('follows a rename, its run’s key with it, and ends with the Trash', async (
   expect(isBusy('skylab:')).toBe(false)
   expect(shutdown).toHaveBeenCalledWith('k1')
 })
+
+it('reviews an Autonomous answer’s changes once it ends: Revert all puts them all back', async () => {
+  vi.mocked(api.readSkylabNote).mockResolvedValue({
+    path: 'RL/n.ipynb',
+    content: notebookJson('a = 1', 'b = 2'),
+    version: '1',
+  })
+  const session = notebookSession('RL/n.ipynb')
+  await session.open(() => {})
+  const [first, second] = session.cells
+  const end = session.beginNovaAnswer()
+  const cells = session.autonomousCells
+  cells.replace(first.id, 'a = 10')
+  const added = cells.insertAfter(second.id, 'c = 3')
+  cells.novaRun(second.id, { type: 'start' })
+  cells.novaRun(second.id, {
+    type: 'output',
+    output: { output_type: 'stream', name: 'stdout', text: 'ran\n' },
+  })
+  cells.novaRun(second.id, { type: 'done' })
+  // The review waits for the answer to end.
+  expect(session.snapshot().novaAnswering).toBe(true)
+  expect(isBusy('skylab:RL/n.ipynb')).toBe(true)
+  end()
+  expect(isBusy('skylab:RL/n.ipynb')).toBe(false)
+  expect(session.snapshot().novaChanged).toEqual([first.id, added, second.id])
+  session.revertAll()
+  expect(session.cells.map((cell) => [cell.source, cell.outputs.length])).toEqual([
+    ['a = 1', 0],
+    ['b = 2', 0],
+  ])
+  expect(session.snapshot().novaChanged).toEqual([])
+  // The kernel can't be put back: the notebook says so.
+  expect(session.snapshot().kernelAhead).toBe(true)
+  // Revert all is one step Undo takes back.
+  session.travel('undo')
+  expect(session.cells.map((cell) => cell.source)).toEqual(['a = 10', 'b = 2', 'c = 3'])
+})
+
+it('keeps an answer’s changes on Keep all, and doesn’t review accepted proposals', async () => {
+  const session = notebookSession('RL/n.ipynb')
+  await session.open(() => {})
+  const [cell] = session.cells
+  // Accepting a proposal (Accept edits) goes through novaCells: no review.
+  session.novaCells.replace(cell.id, 'accepted()')
+  expect(session.snapshot().novaChanged).toEqual([])
+  session.beginNovaAnswer()()
+  session.autonomousCells.replace(cell.id, 'nova()')
+  expect(session.snapshot().novaChanged).toEqual([cell.id])
+  session.keepAll()
+  expect(session.snapshot().novaChanged).toEqual([])
+  expect(session.cells[0].source).toBe('nova()')
+  expect(session.snapshot().kernelAhead).toBe(false)
+})

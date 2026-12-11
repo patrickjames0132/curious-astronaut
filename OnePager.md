@@ -2044,10 +2044,14 @@ than deleted so the plan doesn't get re-proposed.
            the page's life (kernels until the tab closes), so a run, the
            reader's or Nova's, survives leaving Skylab, with "Running…" on
            the paper's card, the rail's Skylab item and the file tree.
-         - **Next:** (4) the Keep all / Revert all review at the end of an
-           Autonomous answer.
-           Also: a run's chip finds its cell by number, so cells added above
-           it since move where it lands; record the cell's id instead.
+         - ✓ **(4) Keep all / Revert all shipped in v9.44.0**: an
+           Autonomous answer's changed cells (rewritten, added or run) wait
+           under one bar in the notebook and the chat, marked purple; Revert
+           all restores them as one Undo step and says the kernel still holds
+           what ran. Stage 5's planned steps are done.
+         - **Still open:** a run's chip finds its cell by number, so cells
+           added above it since move where it lands; record the cell's id
+           instead (Nova's edits number cells the same way).
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.

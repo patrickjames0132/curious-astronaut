@@ -563,7 +563,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'it, wait in the file in red and green until you Accept or Reject them, there or under ' +
       'its answer. Sections and equations it names open in the paper’s Reader. Nothing runs ' +
       'until you run it, unless you switch Nova to Autonomous (Shift+Tab in its question box, or ▷ in its bar): then it edits ' +
-      'and runs the notebook itself, within a budget you set there.',
+      'and runs the notebook itself, within a budget you set there, and when it’s done, Keep all ' +
+      'or Revert all decides what stays (the cells it changed wear a purple edge until then).',
   },
   {
     target: '[data-tour="skylab-root"]',

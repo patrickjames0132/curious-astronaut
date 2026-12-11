@@ -248,6 +248,8 @@ it('holds the notebook running for a whole Autonomous answer, not an Accept edit
     busyDuring = isBusy('skylab:n.ipynb')
   })
   const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  // The notebook's session holds the answer (its editor made it).
+  notebookSession('n.ipynb')
   hide = showFile({ path: 'n.ipynb', content: () => '', cells: fakeCells('a = 1').cells })
   await store.dispatch(askSkylab({ threadId: '', question: 'q', provider: 's2' }))
   expect(busyDuring).toBe(false)

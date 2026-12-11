@@ -33,7 +33,7 @@ const MODES: { mode: SkylabRunMode; title: string; detail: string }[] = [
     mode: 'autonomous',
     title: 'Autonomous',
     detail:
-      'Nova edits the notebook and runs cells itself, fixing what fails. Undo takes an edit back.',
+      'Nova edits the notebook and runs cells itself, fixing what fails. When it’s done, keep or revert all it changed.',
   },
 ]
 

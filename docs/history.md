@@ -4631,6 +4631,24 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5, step 4: Keep all / Revert all**
+      *(v9.44.0; Patrick, 2026-12-11)* — the review shape decision 1(a)
+      settled for Autonomous (2026-12-09): edits land as Nova works, each on
+      Undo, and the answer ends with one review.
+      - **What's reviewed:** every cell an Autonomous answer rewrote, added
+        or ran. The notebook's session keeps each one as it was before the
+        answer first touched it (`autonomousCells`); an accepted proposal
+        isn't reviewed again, since accepting it was the review.
+      - **When it shows:** once the answer ends, "Nova changed N cells ·
+        Keep all · Revert all", over the notebook's cells and under Nova's
+        chat (`skylab/NovaReview`), with a purple edge on each changed cell.
+        Answers asked before deciding join the same review.
+      - **Revert all** restores the cells, code and outputs, and removes the
+        ones Nova added, as one Undo step. The kernel can't be put back, so
+        when Nova had run cells a note says the kernel still holds what they
+        ran, with Restart: the catch the OnePager named.
+      - Held in memory with the session, so a page reload drops it.
+
 - [x] **Skylab stage 5, step 2: runs outlive the view**
       *(v9.43.0; Patrick, 2026-12-10)* — the pinned ask (2026-12-07), a
       "Running" spinner on Skylab's card, needed runs that survive leaving
