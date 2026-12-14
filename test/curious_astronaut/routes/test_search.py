@@ -53,6 +53,17 @@ def result_of(response) -> dict:
 
 
 @pytest.fixture(autouse=True)
+def _the_scout_can_run(monkeypatch):
+    """Pin the scout as runnable, so these tests reach it.
+
+    CI's config is the template's, which has no AI key (v9.45.0), and with
+    none the route takes its keyless path instead. The keyless tests below
+    override this.
+    """
+    monkeypatch.setattr(search_routes.factory, "agent_ready", lambda agent_id: True)
+
+
+@pytest.fixture(autouse=True)
 def _no_nickname(monkeypatch):
     """Default the direct search's nickname resolve to a miss.
 
@@ -694,3 +705,58 @@ def test_the_local_pass_never_resolves_a_nickname(client, monkeypatch):
         lambda name, provider="s2": pytest.fail("no model call on the free pass"),
     )
     assert client.get("/api/mentions?q=dqn&source=local").status_code == 200
+
+
+def _keyless(monkeypatch, hits=(), error=None):
+    """Take the scout's model away and stub the provider search it falls back to.
+
+    Args:
+        monkeypatch: The test's monkeypatch fixture.
+        hits: Node dicts the provider "found".
+        error: An exception the provider raises instead, if any.
+
+    Returns:
+        A dict the search's arguments are recorded into.
+    """
+    seen: dict = {}
+    monkeypatch.setattr(search_routes.factory, "agent_ready", lambda agent_id: False)
+
+    async def explode(*args, **kwargs):
+        raise AssertionError("the scout ran with no model set up")
+
+    monkeypatch.setattr(search_routes.papers, "scout", explode)
+
+    def fake_search(query, limit, year_from, year_to, provider, fields):
+        seen.update(
+            query=query, limit=limit, year_from=year_from, year_to=year_to,
+            provider=provider, fields=fields,
+        )
+        if error:
+            raise error
+        return [{"node": node} for node in hits]
+
+    monkeypatch.setattr(search_routes.traversal, "search", fake_search)
+    return seen
+
+
+def test_keyless_search_is_a_plain_provider_search_in_the_scouts_frames(client, monkeypatch):
+    """No AI model, still a search (v9.45.0): finding a paper needs no key."""
+    hit = {"id": "abc", "title": "Attention Is All You Need"}
+    seen = _keyless(monkeypatch, hits=[hit])
+    response = client.get("/api/search?q=attention&year_from=2015&year_to=2020")
+    names = [name for name, _ in frames(response)]
+    assert names == ["trace", "trace", "papers", "result", "done"]
+    body = result_of(response)
+    assert body["papers"] == [hit]
+    assert body["count"] == 1
+    assert "Settings" in body["summary"]
+    # The filters bind on the keyless path too: they go straight to the provider.
+    assert (seen["year_from"], seen["year_to"]) == (2015, 2020)
+    assert seen["query"] == "attention"
+
+
+def test_a_failing_keyless_search_ends_with_an_error_frame(client, monkeypatch):
+    _keyless(monkeypatch, error=RuntimeError("S2 is down"))
+    response = client.get("/api/search?q=attention")
+    names = [name for name, _ in frames(response)]
+    assert names[-2:] == ["error", "done"]

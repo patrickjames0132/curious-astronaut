@@ -186,3 +186,14 @@ def test_an_override_on_a_blank_vendor_is_the_same_request_time_error(monkeypatc
     monkeypatch.setattr(factory, "_MODELS", {})
     with pytest.raises(ValueError, match="google"):
         factory.model_for("probe", "google:gemini-2.5-flash")
+
+
+def test_agent_ready_follows_its_vendor_and_never_raises(monkeypatch):
+    """The no-network check keyless paths branch on (v9.45.0)."""
+    monkeypatch.setattr(config.llm, "agents", [make_entry()])
+    monkeypatch.setattr(config.llm.providers.anthropic, "api_key", "")
+    assert factory.agent_ready("probe") is False
+    monkeypatch.setattr(config.llm.providers.anthropic, "api_key", "sk-ant-real")
+    assert factory.agent_ready("probe") is True
+    # An unknown id is simply not ready, where build_model would raise.
+    assert factory.agent_ready("nope") is False

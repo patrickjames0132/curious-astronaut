@@ -171,6 +171,12 @@ at all — so they keep the chat model. Two consequences worth holding onto:
   raises a `ValueError` naming the vendors that *are* configured, rather than
   letting config validation refuse to boot — the keyless graph explorer must
   survive a machine with no LLM set up at all.
+- **`agent_ready(id)` asks the same question without raising** (v9.45.0):
+  does the entry exist, and is its vendor filled in, with no network calls.
+  Keyless paths branch on it rather than catching `build_model`'s error:
+  `/api/search` falls back to a plain provider search, `naming.paper_by_name`
+  skips the model entirely, and `/api/settings/readiness` reports it per
+  agent so the frontend can grey out what needs a model.
 
 **Nothing is built at import (since v7.14.0), and that is the whole point.**
 Until then each package ran `Agent(factory.build_model(AGENT_ID), ...)` at

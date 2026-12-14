@@ -29,7 +29,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getSettings, locateSkylabFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
@@ -90,7 +90,10 @@ import {
   CRITICISMS_TOUR,
   SKYLAB_TOUR,
   TOUR_KEYS,
+  forNova,
 } from './tour/steps'
+import SetupModal from './setup/SetupModal'
+import { SETUP_KEY, refreshReadiness, useFeatureReady } from './setup/readiness'
 import ToolCards from './tools/ToolCards'
 import Reader from './reader/Reader'
 import Criticisms from './criticisms/Criticisms'
@@ -149,6 +152,18 @@ export default function App() {
   // preference, not a per-visit one.
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
   const [showSettings, setShowSettings] = useState(false)
+  // The first-run setup (v9.45.0): opens once, before the home tour. An
+  // install that already took the home tour predates it, and is not a first
+  // run, so it isn't sprung on existing users at upgrade.
+  const [setupOpen, setSetupOpen] = useState(
+    () => !localStorage.getItem(SETUP_KEY) && !localStorage.getItem(TOUR_KEYS.home),
+  )
+  // Whether Nova can run: without an AI model her astronaut and panel stand
+  // aside beside a paper, and the landing chat searches instead (v9.45.0).
+  const nova = useFeatureReady('nova')
+  useEffect(() => {
+    void refreshReadiness()
+  }, [])
   // Skylab (v9.17.0): a full-page view over the workspace, which stays
   // mounted (hidden) underneath, so closing it lands where the reader was.
   // `at` is the folder it opens at ("" the top); `seq` makes a second click
@@ -281,15 +296,27 @@ export default function App() {
             : tool === 'reviews'
               ? 'reviews'
               : 'home'
-  const tourSteps = {
-    graph: GRAPH_TOUR,
-    cards: CARDS_TOUR,
-    knowledge: KNOWLEDGE_TOUR,
-    reader: READER_TOUR,
-    reviews: CRITICISMS_TOUR,
-    skylab: SKYLAB_TOUR,
-    home: HOME_TOUR,
-  }[tourPhase]
+  // Memoized, and it matters: Tour restarts on any new steps array (a new
+  // list is a new phase), and forNova filters into a fresh one. Unmemoized,
+  // every App render restarted the walk, and the first staged stop (the
+  // home tour's rail, which re-renders App by opening it) bounced it back
+  // to the start, so the tour never got past its 4th card.
+  const tourSteps = useMemo(
+    () =>
+      forNova(
+        {
+          graph: GRAPH_TOUR,
+          cards: CARDS_TOUR,
+          knowledge: KNOWLEDGE_TOUR,
+          reader: READER_TOUR,
+          reviews: CRITICISMS_TOUR,
+          skylab: SKYLAB_TOUR,
+          home: HOME_TOUR,
+        }[tourPhase],
+        nova,
+      ),
+    [tourPhase, nova],
+  )
   const [tourOpen, setTourOpen] = useState(false)
   const [tourStage, setTourStage] = useState<string | undefined>(undefined)
   // Whether the tour opened Nova's panel (so it closes it again on the way
@@ -303,8 +330,9 @@ export default function App() {
   const railOpenNow = useRef(railOpen)
   railOpenNow.current = railOpen
   useEffect(() => {
-    if (!localStorage.getItem(TOUR_KEYS[tourPhase])) setTourOpen(true)
-  }, [tourPhase])
+    // Held while the first-run setup is up: it leads, then the tour starts.
+    if (!setupOpen && !localStorage.getItem(TOUR_KEYS[tourPhase])) setTourOpen(true)
+  }, [tourPhase, setupOpen])
   const closeTour = useCallback(() => {
     // Done, Skip, ✕, and Esc all count as "seen" — the auto-run never nags
     // twice; a re-run is a deliberate "?" click. Whatever a step staged open
@@ -649,7 +677,9 @@ export default function App() {
           Not over the body: the graphs' detail panels are siblings of their
           canvas, and a body-anchored 🎓 sat on their ✕ and options
           (Patrick, as it did once before). */}
-      {paperThread && !assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+      {paperThread && nova && !assistantOpen && (
+        <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+      )}
       {/* Dim whatever is behind — a graph mid-re-seed, or the chat you were
           reading. The card alone was only ever legible against an empty canvas;
           over live content it has to push that content back to read at all. */}
@@ -780,11 +810,22 @@ export default function App() {
       <div className="shell-main">
         {tourOpen && <Tour steps={tourSteps} onClose={closeTour} onStage={onTourStage} />}
 
+        {setupOpen && (
+          <SetupModal
+            onClose={() => {
+              localStorage.setItem(SETUP_KEY, '1')
+              setSetupOpen(false)
+            }}
+          />
+        )}
+
         <SettingsModal
           open={showSettings}
           onClose={() => {
             setShowSettings(false)
             rebuildIfShapeChanged()
+            // A key added or cleared there turns Nova's features on or off.
+            void refreshReadiness()
           }}
         />
 
@@ -800,7 +841,9 @@ export default function App() {
                 when it's closed. */}
             {skylab && (
               <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)}>
-                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+                {nova && !assistantOpen && (
+                  <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+                )}
               </Skylab>
             )}
             {viewing && (
@@ -816,7 +859,9 @@ export default function App() {
                     setQuote({ ...passage, threadId: `source:${viewing.id}`, seq: Date.now() })
                 }}
               >
-                {!assistantOpen && <AssistantLauncher onOpen={() => setAssistantOpen(true)} />}
+                {nova && !assistantOpen && (
+                  <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+                )}
               </SourceViewer>
             )}
             {/* The overlays belong to whichever surface is up: over the canvas in
@@ -910,7 +955,9 @@ export default function App() {
             <Teacher
               key={`teacher:${epoch}`}
               landing={!paperThread && !skylab && !viewing}
-              collapsed={(paperThread || !!skylab || !!viewing) && !assistantOpen}
+              // Folded for good beside a paper while no AI model is set up:
+              // there is no Nova to talk to (v9.45.0).
+              collapsed={(paperThread || !!skylab || !!viewing) && (!assistantOpen || !nova)}
               onClose={paperThread || skylab || viewing ? () => setAssistantOpen(false) : undefined}
               skylab={!!skylab}
               source={viewing}

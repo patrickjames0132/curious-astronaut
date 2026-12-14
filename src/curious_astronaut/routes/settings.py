@@ -36,6 +36,12 @@ source of truth (hand-edits and modal edits are the same thing). Endpoints:
   ``KNOWN_MODELS`` for why neither is negotiable. Falls back to the curated
   names when a vendor can't be reached, which costs freshness and nothing
   else.
+* ``GET  /api/settings/readiness`` — what can run right now, without the
+  network: per agent, whether its vendor is filled in, and whether each data
+  provider has a key. The frontend greys out what needs a model and the
+  first-run setup decides what to say (v9.45.0). Cheap on purpose: the app
+  asks on every load and after every save, where ``/models`` would call
+  every vendor's listing API.
 * ``GET  /api/settings/embedding-models?q=`` — the embedding models the
   Library's picker offers: a curated few, each with its size, a note and the
   query prefix it wants (``services/sources/catalog.py``), and a search over
@@ -547,6 +553,31 @@ def list_embedding_models() -> ResponseReturnValue:
     return {
         "suggested": [model.to_dict() for model in catalog.SUGGESTED],
         "results": catalog.search_hub(query),
+    }
+
+
+@bp.get("/api/settings/readiness")
+def get_readiness() -> ResponseReturnValue:
+    """What can run right now, from the config alone — no network calls.
+
+    Returns:
+        ``{"agents": {"<agent id>": bool, ...}, "data": {"s2": bool,
+        "openalex": bool}}``. An agent is ready when its vendor's block is
+        filled in (``factory.agent_ready``); a data provider is ``true`` when
+        it has a key. A keyless data provider still works, only rate-limited,
+        so ``false`` there is advice, never a gate.
+    """
+    # Imported here: `routes.settings` does not otherwise touch the agent
+    # layer, and the factory pulls in every vendor's SDK.
+    from ..agents import factory
+
+    settings = config_module.config
+    return {
+        "agents": {entry.id: factory.agent_ready(entry.id) for entry in settings.llm.agents},
+        "data": {
+            "s2": bool(settings.providers.s2.api_key.strip()),
+            "openalex": bool(settings.providers.openalex.api_key.strip()),
+        },
     }
 
 

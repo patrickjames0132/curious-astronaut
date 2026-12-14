@@ -80,7 +80,9 @@ chip.
   the same for the general view's filters. `api_mentions` runs `naming.paper_by_name` behind the
   `has_exact_title_match` gate, and since the same route file's `api_search`
   does too (alongside the scout), the two paths a bare `@name` can take agree
-  on which paper a nickname means.
+  on which paper a nickname means. With no model for the summarizer,
+  `paper_by_name` returns None before calling anything (v9.45.0), uncached so
+  a key added later resolves at once.
 
 ## How it's verified
 

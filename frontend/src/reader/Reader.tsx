@@ -112,6 +112,7 @@ import { trackBusy } from '../tools/busy'
 import { loadLibrary, selectLibrary } from '../store/library'
 import { useAttachPdf } from './useAttachPdf'
 import { ZOOMS, zoomStep } from './zoom'
+import { useFeatureReady } from '../setup/readiness'
 
 /** The keys that scroll a page, when not typing (v9.21.0). */
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
@@ -691,7 +692,10 @@ export default function Reader({
   // Since v9.0.0 the lecture streams into the dock's chat, which any view's
   // question supersedes, so the button waits while that chat is answering.
   const lecturing = useAppSelector((state) => !!selectConversation(state).running.length)
-  const lectureButton = (
+  // No AI model, no Nova (v9.45.0): the lecture button and the highlight
+  // menus, all hers, stand aside, and the help says where to add one.
+  const nova = useFeatureReady('nova')
+  const lectureButton = nova ? (
     <button
       type="button"
       className="reader-lecture"
@@ -705,7 +709,7 @@ export default function Reader({
     >
       Give Lecture On Paper
     </button>
-  )
+  ) : null
   // Where the PDF sets the title on its first page, in points, found in its
   // text layer by the title's words once it's drawn: the lecture's margin
   // note sits level with it.
@@ -742,7 +746,7 @@ export default function Reader({
   }, [view, paperTitle])
   const lectureNote = useMemo<PdfMarginNote | null>(
     () =>
-      view === 'pdf' && titleTop !== null
+      nova && view === 'pdf' && titleTop !== null
         ? {
             key: 'lecture',
             page: 1,
@@ -762,7 +766,7 @@ export default function Reader({
         : null,
     // `lectureButton` follows `lecturing` and `ref`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [view, titleTop, paperTitle, lecturing, ref],
+    [nova, view, titleTop, paperTitle, lecturing, ref],
   )
   const conceptNotes = useMemo<PdfMarginNote[]>(() => {
     if (view !== 'pdf' || !course) return []
@@ -1727,15 +1731,24 @@ export default function Reader({
                 </button>
               )}
               <InfoTip label="How to use the reader" className="reader-controls-help">
-                <p>
-                  Select text, a word, a sentence or an equation, for Explain, Simplify or Chat.
-                </p>
+                {nova ? (
+                  <p>
+                    Select text, a word, a sentence or an equation, for Explain, Simplify or Chat.
+                  </p>
+                ) : (
+                  <p>
+                    Add an AI model in Settings → Agents → Model Providers, and selecting text
+                    offers Explain, Simplify or Chat with Nova.
+                  </p>
+                )}
                 {view === 'pdf' ? (
                   <>
-                    <p>
-                      Hold ⌥ (Alt) and drag to draw a box over an equation, a figure or a table, and
-                      ask about it the same way: Nova sees a picture of it.
-                    </p>
+                    {nova && (
+                      <p>
+                        Hold ⌥ (Alt) and drag to draw a box over an equation, a figure or a table,
+                        and ask about it the same way: Nova sees a picture of it.
+                      </p>
+                    )}
                     <p>− and + zoom; the percentage fits the page to the width.</p>
                     <p>
                       📎 reads your own copy of the PDF instead. Click it again to add that copy to
@@ -1743,17 +1756,19 @@ export default function Reader({
                     </p>
                   </>
                 ) : (
-                  <p>
-                    Hold ⌥ (Alt) and drag a box over equations, figures or tables to ask about them
-                    whole: Nova gets their LaTeX, and sees the figures.
-                  </p>
+                  nova && (
+                    <p>
+                      Hold ⌥ (Alt) and drag a box over equations, figures or tables to ask about
+                      them whole: Nova gets their LaTeX, and sees the figures.
+                    </p>
+                  )
                 )}
               </InfoTip>
             </div>
           </div>
         )}
       </div>
-      {selection && (
+      {nova && selection && (
         <SelectionMenu
           selection={selection}
           actions={MENU.map((item) => ({
@@ -1763,7 +1778,7 @@ export default function Reader({
           }))}
         />
       )}
-      {boxMenu && !selection && (
+      {nova && boxMenu && !selection && (
         <SelectionMenu
           selection={boxMenu}
           label="Boxed area"

@@ -22,6 +22,42 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### The home tour couldn't get past its 4th card (v9.45.0, before release)
+
+- **Symptom.** The home tour reached its 4th card and Next wouldn't move
+  on; the walk went back to the start instead.
+- **Root cause.** `App` started passing `Tour` its steps through
+  `forNova(...)`, which filters into a new array on every render, and
+  `Tour` treats a new steps array as a new tour (`setIndex(0)`). The 5th
+  card is staged (`stage: 'rail'`); staging it opens the rail, which
+  re-renders `App`, which hands `Tour` a fresh array, which restarts it.
+- **Fix.** `tourSteps` is memoized on `[tourPhase, nova]` in `App.tsx`.
+- **Lesson / guard.** A prop a child keys a reset on must keep its identity
+  between renders: wrap any derived array in `useMemo`. The comment at
+  `tourSteps` says why it's memoized, so it isn't "simplified" back.
+
+### Every fresh install thought Nova was set up (v9.45.0)
+
+- **Symptom.** On a new machine with no keys, every AI feature looked
+  available, and each one failed on a bad Anthropic key. Even the landing
+  search failed, so a keyless install couldn't open a paper.
+- **Root cause.** Two things. `config.example.json`, which a missing
+  `config.json` is created from, shipped `"api_key": "sk-ant-..."` as a
+  placeholder, and `AnthropicConfig.configured` only asked whether the key
+  was non-blank, so the placeholder counted as a key. And the landing bar's
+  search was agent-driven (the scout), with no path that didn't need a model.
+  Hidden in CI the same way: CI copies the template, so the placeholder is
+  what made the scripted test agents buildable.
+- **Fix.** The template's key is blank, and `configured` rejects the old
+  placeholder too, for installs that already copied it. Search falls back to
+  a plain provider search when the scout can't run (`agent_ready`). The test
+  suite pins its vendors in `conftest._isolate` instead of leaning on the
+  template.
+- **Lesson / guard.** A placeholder that passes the check it stands in for
+  isn't a placeholder. `test_config.py` asserts the template ships no AI key
+  and that the placeholder reads as unconfigured; `test_search.py` covers the
+  keyless search.
+
 ### Nova's chat picker was locked while Skylab stood over a chat (v9.43.0)
 
 - **Symptom.** With a chat open full screen and Skylab opened over it, Nova's

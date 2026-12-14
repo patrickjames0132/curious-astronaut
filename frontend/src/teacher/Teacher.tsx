@@ -124,6 +124,7 @@ import type { MentionChoice } from '../mentions/parse'
 import { useMentionSuggestions } from '../mentions/useMentionSuggestions'
 import { DRAFT_EVENT, draftWaiting, takeDraft } from './composerDraft'
 import ModelPicker from './ModelPicker'
+import { useFeatureReady } from '../setup/readiness'
 import Lightbox from '../figures/Lightbox'
 import ChatMessage from './transcript/ChatMessage'
 import { useConversation } from './useConversation'
@@ -466,6 +467,11 @@ export default function Teacher({
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const dispatch = useAppDispatch()
+  // No AI model set up (v9.45.0): the landing bar is a search box — every
+  // message searches the provider (`/api/search`'s keyless path) — and the
+  // pickers that steer Nova's answers stand aside. Docked, the panel is
+  // folded away for good (App.tsx), so only the landing shape needs this.
+  const nova = useFeatureReady('nova')
   // Which uploaded sources the assistant may search (the 📚 picker), shared
   // with the Knowledge Graph's assistant since v8.25.0: `useSourceScope`.
   const sources = useSourceScope()
@@ -880,6 +886,11 @@ export default function Teacher({
       // fallback. This is what the "Find papers" toggle used to do, now said
       // rather than switched to.
       void runSearch(intent.query)
+      return
+    }
+    if (!nova && landing) {
+      // Keyless, there is no one to ask: the words are a search.
+      void runSearch(typed)
       return
     }
     // Anything else: a message whose destination is genuinely unknown. `send`
@@ -1549,17 +1560,20 @@ export default function Teacher({
   // With chips waiting, the bar asks for the question they wait on: chips
   // alone send nothing (v8.29.0), and a greyed Send shouldn't be the only
   // sign of why.
-  const askPlaceholder = attachedQuote
-    ? 'Ask Nova anything about this passage…'
-    : attached.length
-      ? 'Now ask Nova about what you attached…'
-      : view
-        ? view.copy.placeholder
-        : hasGraph
-          ? 'Ask Nova about these papers or for a lecture; @ a paper or chat…'
-          : libraryItems.length > 0
-            ? 'Ask Nova about your books, PDFs or the literature; @ a paper or chat…'
-            : 'Ask Nova a research question, or @ a paper or chat…'
+  const askPlaceholder =
+    !nova && landing
+      ? 'Search for a paper by title, author or topic, or paste an arXiv link…'
+      : attachedQuote
+        ? 'Ask Nova anything about this passage…'
+        : attached.length
+          ? 'Now ask Nova about what you attached…'
+          : view
+            ? view.copy.placeholder
+            : hasGraph
+              ? 'Ask Nova about these papers or for a lecture; @ a paper or chat…'
+              : libraryItems.length > 0
+                ? 'Ask Nova about your books, PDFs or the literature; @ a paper or chat…'
+                : 'Ask Nova a research question, or @ a paper or chat…'
 
   // The one-line "Answers also draw on …" note above the ask bar, naming the
   // 📚 picker's state. It had a second half until v7.21.0 — "the lecture
@@ -2139,7 +2153,11 @@ export default function Teacher({
                 alt=""
               />
               {/* Nova introduces itself where people meet it first (v9.0.0, Patrick). */}
-              <h1 className="landing-greeting">Hi, I’m Nova! What do you want to explore?</h1>
+              <h1 className="landing-greeting">
+                {nova
+                  ? 'Hi, I’m Nova! What do you want to explore?'
+                  : 'What paper do you want to explore?'}
+              </h1>
             </>
           ) : hasGraph ? (
             <div className="teacher-hint">
@@ -2326,8 +2344,8 @@ export default function Teacher({
             so the filters are often the row's only chip. */}
         {landing && (
           <div className="ask-tools">
-            {modelPicker}
-            {sourcePicker}
+            {nova && modelPicker}
+            {nova && sourcePicker}
             {viewControl}
             {searchControls}
           </div>

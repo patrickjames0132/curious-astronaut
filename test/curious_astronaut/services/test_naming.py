@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from curious_astronaut.agents import factory
 from curious_astronaut.services.search import naming
 
 
@@ -49,6 +50,25 @@ class TestTheGate:
 
 class TestResolving:
     """`paper_by_name` — model proposes, provider verifies, cache remembers."""
+
+    @pytest.fixture(autouse=True)
+    def _a_model_is_set_up(self, monkeypatch):
+        """Pin the summarizer as ready: CI's config, copied from the
+        template, has no AI key, and these tests are about what the model
+        proposes. The keyless case has its own test."""
+        monkeypatch.setattr(factory, "agent_ready", lambda agent_id: True)
+
+    def test_with_no_model_it_resolves_nothing_and_calls_nothing(self, monkeypatch):
+        """Keyless (v9.45.0): no call that can only fail, on every `@` keystroke."""
+        monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
+
+        def explode(name):
+            raise AssertionError("the model was asked with none set up")
+
+        monkeypatch.setattr(
+            "curious_astronaut.agents.orchestrators.summarizer.title_for_paper_name", explode
+        )
+        assert naming.paper_by_name("dqn") is None
 
     def test_the_provider_verifies_what_the_model_proposed(self, monkeypatch):
         """The order matters. A model asked for a title will usually produce

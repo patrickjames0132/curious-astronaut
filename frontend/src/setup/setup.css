@@ -1,0 +1,356 @@
+/* The first-run setup (v9.45.0): a single centred card over a dimmed app,
+ * in the settings modal's tokens and button grammar. Above the settings
+ * modal (60) and the tour (70–72), since it opens before either. */
+
+.setup-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 20, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 80;
+}
+
+.setup-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(720px, 92vh);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px var(--shadow);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* One page: the header and body, which slide in together on Next and Back
+ * while the footer stays put. The modal's overflow: hidden clips the slide
+ * to the card. */
+.setup-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  animation: setup-slide-forward 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.setup-page.is-back {
+  animation-name: setup-slide-back;
+}
+
+@keyframes setup-slide-forward {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes setup-slide-back {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-page,
+  .setup-page.is-back {
+    animation: none;
+  }
+}
+
+.setup-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 28px 8px;
+}
+
+.setup-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Nova in the Nova page's top-right corner. The cut-out is transparent, so
+   it sits straight on the card. */
+.setup-nova {
+  height: 52px;
+  width: auto;
+  flex: none;
+}
+
+.setup-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.setup-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-strong);
+}
+
+.setup-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 28px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.setup-body p {
+  margin: 0 0 12px;
+}
+
+.setup-body strong {
+  color: var(--text-strong);
+}
+
+/* The "what happens without it" line: the page's one caution, set off. */
+.setup-warn {
+  padding: 10px 12px;
+  border-left: 3px solid var(--seed-ref);
+  border-radius: 0 8px 8px 0;
+  background: var(--hover);
+}
+
+/* The closing page's "add it later" lines. */
+.setup-later {
+  color: var(--muted);
+}
+
+.setup-error {
+  color: var(--reader-ink);
+}
+
+/* Where to get a key: plain blue, underlined links (opening in a new tab),
+ * rather than the accent teal, so they read as links at a glance. */
+.setup-modal {
+  --setup-link: #6aa8ff;
+}
+
+:root[data-theme='light'] .setup-modal {
+  --setup-link: #1a5fd0;
+}
+
+.setup-link {
+  color: var(--setup-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.setup-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 16px 0 0;
+}
+
+.setup-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+/* Data providers' logos, at label height. The dark theme is the default;
+   the light theme swaps in the black marks. */
+.setup-logo {
+  /* Sized by height, the width following each mark's own shape: in a fixed
+     square, Semantic Scholar's wide mark shrank to fit the width and looked
+     smaller than OpenAlex's round one. */
+  height: 16px;
+  width: auto;
+  flex: none;
+}
+
+.setup-logo.is-light {
+  display: none;
+}
+
+:root[data-theme='light'] .setup-logo.is-dark {
+  display: none;
+}
+
+:root[data-theme='light'] .setup-logo.is-light {
+  display: inline;
+}
+
+/* OpenAlex's two inputs, under its one label and one hint. */
+.setup-subfield {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.setup-subfield + .setup-subfield {
+  margin-top: 6px;
+}
+
+.setup-sublabel {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.setup-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.setup-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.setup-field .settings-secret {
+  display: flex;
+}
+
+.setup-field .settings-secret input {
+  padding-right: 32px;
+}
+
+.setup-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* The four vendors: radio cards, two by two (one column on a phone). */
+.setup-vendors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 480px) {
+  .setup-vendors {
+    grid-template-columns: 1fr;
+  }
+}
+
+.setup-vendor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.setup-vendor:hover {
+  border-color: var(--accent);
+}
+
+.setup-vendor.is-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.setup-vendor-name {
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.setup-vendor-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.setup-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.setup-footer button {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.setup-footer button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+.setup-footer button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setup-footer .setup-primary {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #fff;
+}
+
+.setup-footer .setup-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+  color: #fff;
+}
+
+/* Skip sits apart from Back/Next, on the left after the dots. */
+.setup-footer .setup-skip {
+  margin-right: auto;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+/* The closing page has no Skip to push Back/primary right, so Back does. */
+.setup-footer .setup-push {
+  margin-left: auto;
+}
+
+.setup-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.setup-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.setup-dots span.is-on {
+  background: var(--accent);
+}

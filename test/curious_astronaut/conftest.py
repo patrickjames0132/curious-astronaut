@@ -26,13 +26,20 @@ import pytest
 from pydantic_ai import models as ai_models
 
 from curious_astronaut.agents.orchestrators.researcher import config as researcher_config
-from curious_astronaut.config import config
+from curious_astronaut.config import EXAMPLE_CONFIG_PATH, Config, config
 from curious_astronaut.services.graph import surveys
 from curious_astronaut.services.sources import embeddings
 
 # Hard guard: no live LLM calls, ever. Any agent run that reaches a real model
 # raises RuntimeError instead of making a request.
 ai_models.ALLOW_MODEL_REQUESTS = False
+
+
+#: The template's agent crew: what CI runs every test on, since CI's config
+#: is a copy of the template.
+_TEMPLATE_AGENTS = Config.model_validate_json(
+    EXAMPLE_CONFIG_PATH.read_text(encoding="utf-8")
+).llm.agents
 
 
 @pytest.fixture(autouse=True)
@@ -83,6 +90,22 @@ def _isolate(monkeypatch, tmp_path):
     # build test would quietly reach the live API. A survey test opts back in
     # by patching it again (see test_surveys.py).
     monkeypatch.setattr(surveys, "lookup_review_flags", lambda node_ids: {})
+    # The AI vendors are pinned to one shape on every machine: Anthropic
+    # "configured" with a key that reaches nothing, the rest blank. Until
+    # v9.45.0 the template's "sk-ant-..." placeholder did this by accident —
+    # CI copies the template — so agents built their models and the scripted
+    # `fake_claude` ran them. The template is keyless now, and a developer's
+    # own keys mustn't decide which paths a test takes either. A keyless test
+    # blanks this key itself (see test_app.py's `_blank_every_vendor`).
+    vendors = config.llm.providers
+    monkeypatch.setattr(vendors.anthropic, "api_key", "sk-ant-test")
+    monkeypatch.setattr(vendors.openai, "api_key", "")
+    monkeypatch.setattr(vendors.openai, "base_url", "")
+    monkeypatch.setattr(vendors.google, "api_key", "")
+    monkeypatch.setattr(vendors.ollama, "base_url", "")
+    # ...and the crew on the template's models, so an agent the developer
+    # moved to another vendor doesn't land on one just blanked above.
+    monkeypatch.setattr(config.llm, "agents", [entry.model_copy() for entry in _TEMPLATE_AGENTS])
 
 
 # --- deterministic offline embeddings -----------------------------------------

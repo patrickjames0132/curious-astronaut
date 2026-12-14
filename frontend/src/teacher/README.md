@@ -406,6 +406,17 @@ is lifted. And a keyed pale blue turns into a translucent deep blue, which is
 a glow on white but a dark smudge on a dark page, so the bluish paper pixels
 are recoloured a light cyan, which reads as light on both themes.
 
+## Keyless, the landing bar searches (v9.45.0)
+
+With no AI model set up there is no one to answer, so on the landing
+surface every message that isn't an arXiv id or a resolved `@paper` goes to
+`runSearch`, and `/api/search` answers it with a plain provider search (its
+keyless path) in the scout's frame shapes. The greeting and placeholder say
+"search", and the Model and 📚 Library pickers stand aside; the paper
+filters stay, since they bind the keyless search too. Beside a paper the
+panel stays folded for good and the astronaut is gone (`App.tsx`), so only
+the landing needs this.
+
 ## Verification
 
 `test/teacher/useConversation.test.tsx` runs the real hook through a lecture and

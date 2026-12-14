@@ -46,6 +46,10 @@ export interface TourStep {
    *  its own target only exists after staging, so presence is judged by this
    *  proxy instead (e.g. the panel's own toggle button). */
   presentIf?: string
+  /** Only with Nova set up (`'nova'`), or only without (`'keyless'`): a stop
+   *  that teaches Nova goes when no AI model is configured, and its keyless
+   *  twin takes its place (v9.45.0). Applied by `forNova` in `steps.ts`. */
+  needs?: 'nova' | 'keyless'
 }
 
 /** Props for {@link Tour}. */

@@ -243,6 +243,13 @@ than deleted so the plan doesn't get re-proposed.
       **already** created from the example, so neither a fresh checkout nor an
       install needs a config step.
 
+      **Step three shipped in v9.45.0** — the guided first-run: a setup
+      modal on first launch takes the data and AI keys (or an Ollama URL),
+      every one optional, and an install with no AI model is now a working
+      app (search, the Citation Graph, the Reader, Skylab) rather than one
+      whose every feature fails (see [docs/history.md](docs/history.md)).
+      What is left is the no-Python path below.
+
       **The options, kept here in summary:** A **Docker image** is the
       obvious one (a single `docker run`, no toolchain at all) and its cost is
       the torch/CUDA question the README already documents plus image size. A

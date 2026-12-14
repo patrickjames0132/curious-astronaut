@@ -510,3 +510,25 @@ def test_embedding_models_offer_the_curated_list_and_a_search(client, monkeypatc
         "query_prefix": "",
         "downloaded": False,
     }
+
+
+def test_readiness_reports_each_agent_and_data_key_without_any_network(client, monkeypatch):
+    """The cheap probe the frontend greys features by (v9.45.0)."""
+    providers = config.llm.providers
+    for vendor_name in type(providers).model_fields:
+        vendor = getattr(providers, vendor_name)
+        for field_name, field in type(vendor).model_fields.items():
+            if field.annotation is str:
+                monkeypatch.setattr(vendor, field_name, "")
+    monkeypatch.setattr(providers.google, "api_key", "a-real-key")
+    for entry in config.llm.agents:
+        model = "google:gemini-test" if entry.id == "tutor" else "anthropic:claude-test"
+        monkeypatch.setattr(entry, "model", model)
+    monkeypatch.setattr(config.providers.s2, "api_key", "")
+    monkeypatch.setattr(config.providers.openalex, "api_key", "oa-key")
+
+    body = client.get("/api/settings/readiness").get_json()
+
+    assert body["agents"]["tutor"] is True
+    assert body["agents"]["researcher"] is False
+    assert body["data"] == {"s2": False, "openalex": True}

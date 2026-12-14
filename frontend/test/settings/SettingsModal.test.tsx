@@ -84,6 +84,8 @@ const fetchState = {
   failPutWith: null as string | null,
   lastPutBody: null as unknown,
   pickAnswer: null as string | null,
+  /** Every path a location switch was asked for, in order. */
+  locationPuts: [] as string[],
 }
 
 beforeEach(() => {
@@ -95,6 +97,7 @@ beforeEach(() => {
   fetchState.failPutWith = null
   fetchState.lastPutBody = null
   fetchState.pickAnswer = null
+  fetchState.locationPuts = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (!init?.method && String(url).endsWith('/api/settings/models')) {
       return new Response(
@@ -129,6 +132,7 @@ beforeEach(() => {
     }
     if (init?.method === 'PUT' && String(url).endsWith('/api/settings/location')) {
       fetchState.path = (JSON.parse(String(init.body)) as { path: string }).path
+      fetchState.locationPuts.push(fetchState.path)
     }
     return new Response(JSON.stringify({ path: fetchState.path, config: fetchState.config }), {
       status: 200,
@@ -304,12 +308,27 @@ describe('SettingsModal', () => {
     ).toBeUndefined()
   })
 
-  it('the 📁 button picks a file natively and switches to it', async () => {
+  it('the 📁 button picks a file natively, and switches to it only on Save', async () => {
     fetchState.pickAnswer = '/elsewhere/config.json'
     await renderOpen()
     expect(await screen.findByDisplayValue('/repo/config.json')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Browse/ }))
     expect(await screen.findByDisplayValue('/elsewhere/config.json')).toBeTruthy()
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(fetchState.locationPuts).toEqual([])
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(fetchState.locationPuts).toEqual(['/elsewhere/config.json']))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+  })
+
+  it('Discard puts a browsed path back', async () => {
+    fetchState.pickAnswer = '/elsewhere/config.json'
+    await renderOpen()
+    fireEvent.click(screen.getByRole('button', { name: /Browse/ }))
+    await screen.findByDisplayValue('/elsewhere/config.json')
+    fireEvent.click(screen.getByText('Discard'))
+    expect(await screen.findByDisplayValue('/repo/config.json')).toBeTruthy()
+    expect(fetchState.locationPuts).toEqual([])
   })
 
   it('a typed path applies on Enter', async () => {

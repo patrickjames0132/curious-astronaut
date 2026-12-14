@@ -267,3 +267,36 @@ it('spins the Skylab card while a notebook in this paper’s folder runs, not an
   await waitFor(() => expect(running()).toBeNull())
   release()
 })
+
+it('greys the cards that need an AI model, and keeps the rest open (v9.45.0)', async () => {
+  const readiness = await import('../../src/setup/readiness')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        agents: { researcher: false, lecturer: false, summarizer: false, tutor: false },
+        data: { s2: false, openalex: false },
+      }),
+    ),
+  )
+  await readiness.refreshReadiness()
+  try {
+    const { onOpen } = mount(paperThread(true))
+    const knowledge = screen.getByRole('button', { name: /Knowledge Graph/ })
+    expect(knowledge.getAttribute('aria-disabled')).toBe('true')
+    expect(knowledge.title).toContain('Settings → Agents → Model Providers')
+    fireEvent.click(knowledge)
+    fireEvent.click(screen.getByRole('button', { name: /Criticisms/ }))
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Reader/ }))
+    expect(onOpen).toHaveBeenCalledWith('reader')
+  } finally {
+    vi.unstubAllGlobals()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 500 })),
+    )
+    await readiness.refreshReadiness() // back to unknown, which reads as ready
+    vi.unstubAllGlobals()
+  }
+})

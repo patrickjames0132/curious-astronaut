@@ -27,8 +27,9 @@ from typing import Iterator
 from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
-from ..agents import streams, traversal
+from ..agents import factory, streams, traversal
 from ..agents.workers.search import papers
+from ..agents.workers.search.papers.config import AGENT_ID as SCOUT_AGENT_ID
 from ..integrations import openalex, semantic_scholar
 from ..services import search as search_service
 from ..services.graph import Provider, resolve_provider
@@ -98,6 +99,65 @@ def _lookup_frames(label: str, papers: list[dict] | None) -> list[str]:
     if papers:
         frames.append(sse("papers", {"papers": papers}))
     return frames
+
+
+#: What a keyless search says under its list: what it was, and the way to more.
+_KEYLESS_SUMMARY = (
+    "A plain keyword search of {provider}. Add an AI model in Settings → Agents → "
+    "Model Providers and Nova searches for you instead — rewording, following leads, "
+    "and recognizing nicknames like “dqn”."
+)
+
+
+def _keyless_frames(
+    query: str,
+    provider: Provider,
+    limit: int,
+    year_from: int | None,
+    year_to: int | None,
+    fields: list[str] | None,
+) -> Iterator[str]:
+    """Search with no model: one provider relevance search, as the scout's frames.
+
+    The scout is an agent, so with no AI vendor set up it can't run — and
+    finding a paper is the one thing the app must do without a key (v9.45.0).
+    This is the provider's own relevance search (``traversal.search``, the
+    same day-cached call the scout's search tool makes), streamed in the
+    scout's frame shapes so the chat renders it unchanged: one lookup chip,
+    its papers, a ``result``, ``done``. The filters bind here too — they go
+    straight to the provider. No nickname resolve: it needs a model as well.
+
+    Args:
+        query: What was typed.
+        provider: Which backend to search.
+        limit: Maximum papers.
+        year_from: Earliest publication year (inclusive), or None.
+        year_to: Latest publication year (inclusive), or None.
+        fields: The provider's own field-of-study values, or None.
+
+    Yields:
+        ``trace`` (pending, then found), ``papers``, ``result`` and ``done``
+        frames — or ``error`` and ``done`` when the provider fails.
+    """
+    label = f"Searching {_PROVIDER_NAMES.get(provider, provider)} for “{query}”"
+    yield from _lookup_frames(label, None)
+    try:
+        found = [
+            hit["node"]
+            for hit in traversal.search(query, limit, year_from, year_to, provider, fields)
+        ]
+    except Exception as exc:
+        log.exception("keyless search failed for %r", query)
+        yield sse("error", {"message": f"Search failed: {exc}"})
+        yield sse("done", {})
+        return
+    yield from _lookup_frames(label, found)
+    summary = _KEYLESS_SUMMARY.format(provider=_PROVIDER_NAMES.get(provider, provider))
+    yield sse(
+        "result",
+        {"q": query, "count": len(found), "papers": found, "summary": summary, "queries": [query]},
+    )
+    yield sse("done", {})
 
 
 def _opt_year(name: str) -> int | None:
@@ -190,6 +250,10 @@ def api_search() -> ResponseReturnValue:
     the dropdown thus lands on the same paper the dropdown would have offered
     — and usually from the cache the dropdown's own lookup just filled.
 
+    **Keyless, it is a plain provider search** (v9.45.0): with no AI vendor
+    filled in for the scout, ``_keyless_frames`` runs one relevance search in
+    the same frame shapes, so finding a paper never needs a key.
+
     Returns:
         An SSE stream: one optional ``cached`` frame up front (papers already
         in the local snapshot cache — an instant provisional list, superseded
@@ -225,6 +289,9 @@ def api_search() -> ResponseReturnValue:
         if not query:
             yield sse("result", {"q": query, "count": 0, "papers": [], "summary": "", "queries": []})
             yield sse("done", {})
+            return
+        if not factory.agent_ready(SCOUT_AGENT_ID):
+            yield from _keyless_frames(query, provider, limit, year_from, year_to, fields)
             return
         # The scout runs on the shared agent loop while this generator drains
         # its lookups from the side — hence a thread-safe queue and a

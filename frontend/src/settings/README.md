@@ -9,6 +9,12 @@ space even when a long section is scrolled. Opened from
 the header's ⚙ button (`App.tsx` holds the visibility state, like the other
 overlays).
 
+`SecretInput.tsx` is the masked API-key field (with its 👁 reveal). It moved
+out of `SettingsModal.tsx` in v9.45.0 so the first-run setup
+(`../setup/SetupModal.tsx`) can use the same field. After the modal closes,
+`App.tsx` refreshes `../setup/readiness`, so a key added here turns Nova's
+features on at once.
+
 ## Design decisions worth knowing
 
 - **The config file is the single source of truth.** The modal loads the
@@ -87,8 +93,11 @@ overlays).
   rows; the active section auto-jumps to the first hit).
 - **The Browse button is a backend picker.** A browser's file input never reveals
   absolute paths, so `POST /api/settings/pick` opens the OS chooser on the
-  server's machine (same machine in this app's model) and the modal switches
-  to whatever was picked. A missing default `config.json` is auto-created
+  server's machine (same machine in this app's model). The pick (or a typed
+  path) waits in the box with the Save / Discard bar up, like any edit: Save
+  writes any other edits to the current file first, then switches; Discard
+  puts the current path back; Enter in the box is Save. Until v9.45.0 a pick
+  switched files at once (Patrick: it should ask first). A missing default `config.json` is auto-created
   from the example server-side, so there's always a writable file.
 - **Agent knobs edit `llm.agents` extras**: a blank input shows the code
   default as a placeholder; typing writes an override into the entry's

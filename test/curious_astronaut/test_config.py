@@ -14,7 +14,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from curious_astronaut.config import PROJECT_ROOT, Config, config
+from curious_astronaut.config import EXAMPLE_CONFIG_PATH, PROJECT_ROOT, Config, config
 
 
 def example_config() -> dict:
@@ -290,3 +290,19 @@ class TestMissingAgentsFromTemplate:
             "min_images": 2,
             "image_searches": 4,
         }
+
+
+@pytest.mark.parametrize(("key", "configured"), [("", False), ("sk-ant-...", False), ("sk-ant-real", True)])
+def test_the_old_template_placeholder_is_not_an_anthropic_key(key, configured):
+    """Every install before v9.45.0 copied ``"sk-ant-..."`` from the template,
+    and counting it as a key told a fresh install Nova was set up."""
+    from curious_astronaut.config import AnthropicConfig
+
+    assert AnthropicConfig(api_key=key).configured is configured
+
+
+def test_the_template_ships_no_ai_key():
+    """A fresh install starts keyless, so its first run offers the setup."""
+    template = json.loads(EXAMPLE_CONFIG_PATH.read_text(encoding="utf-8"))
+    for block in template["llm"]["providers"].values():
+        assert all(value == "" for value in block.values())
