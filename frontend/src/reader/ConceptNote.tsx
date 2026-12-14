@@ -11,7 +11,10 @@
  * "+N more", and a chip's name ends in an ellipsis when it won't fit (its
  * tooltip has it whole). A concept two sections build on is in
  * both their notes, so a chip's card is keyed by its note too (`slot`):
- * only the chip that was clicked lights up (Patrick).
+ * only the chip that was clicked lights up (Patrick). While one of its
+ * chips' cards is open, previewed or pinned, the note's curve to its heading
+ * stays lit as it is under the pointer (`.lit`, Patrick 2026-12-14), so moving
+ * onto the card or into it doesn't put it out.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -59,10 +62,11 @@ export default function ConceptNote({
   const present = ids.filter((id) => map.nodes[id])
   const shown = expanded ? present : present.slice(0, SHOWN)
   const hidden = present.length - shown.length
+  const cardOpen = present.some((id) => card.open === chipId(slot, id))
   return (
     <aside
       ref={note}
-      className="reader-concepts"
+      className={`reader-concepts${cardOpen ? ' lit' : ''}`}
       aria-label="From your Knowledge Graph"
       data-tour="reader-notes"
     >

@@ -988,12 +988,9 @@ than deleted so the plan doesn't get re-proposed.
       colours — the fewer arbitrary hues, the shorter this page is.
       *(Patrick's ask, 2026-08-15.)*
 
-      **One gap to close now, without waiting on the rest** *(Patrick,
-      2026-12-14)*: the Citation Graph tour never says that **a node's size
-      is its citation count**. Checked 2026-12-14: "Reading the graph"
-      (`frontend/src/tour/steps.ts`) names only the colours and rings, and
-      "Relation filters" mentions a citation-count *slider*. Add a sentence
-      to "Reading the graph".
+      *Node size is now in the Citation Graph tour* (v9.46.0, Patrick,
+      2026-12-14): its first stop and "Reading the graph" both say a bigger
+      circle is a more-cited paper. The rest of this item stands.
 
 - [ ] **Balance the chat bar's clear and stop glyphs** — the send icon
       shipped as a heavier upward chevron in v8.48.1. Review the bin
@@ -1182,30 +1179,13 @@ than deleted so the plan doesn't get re-proposed.
       the home tour's "One chat, every view" stop and the Nova stops if
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
-- [ ] **Reader: keep a card's highlighted passage lit on hover and focus** —
-      when the Knowledge Graph and Criticisms cards light up passages in the
-      Reader, the highlight should stay while the passage is pointed at or
-      focused. Today it drops. *(Patrick, 2026-12-14.)*
-
 - [ ] **"The diagram above…" never shows in the Knowledge Graph's Reader
       cards** — Patrick's note, 2026-12-14. A lesson that refers to "the
       diagram above" loses it when the lesson appears as a card in the
       Reader: either the diagram itself or the passage that mentions it
       doesn't come through. Reproduce it first to see which.
 
-- [ ] **Abstract and PDF buttons on the home page's cards need a stronger
-      outline in light mode** — in light mode they barely stand out from
-      the card. Sits next to "Light-mode relation colors — darker &
-      higher-contrast" above. *(Patrick, 2026-12-14.)*
-
 ### Enhancements & tech debt
-
-- [ ] **The app jumps to the Citation Graph when a build finishes, even
-      while you're on another card** — if Patrick is busy in the Reader or
-      Criticisms while a graph loads, the view switches to the Citation Graph
-      once it arrives, out from under him. A load that finishes in the
-      background should stay there; switch views only when the reader asked
-      for that graph and is still waiting on it. *(Patrick, 2026-12-14.)*
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
       2026-10-30. The UI has said **Nova** since v9.0.0, but the code still

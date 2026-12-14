@@ -424,9 +424,12 @@ model call, a card in the Reader.
 - **Nothing without a course** (Patrick): no note, no prompt, no request.
 - **In the Knowledge Graph's colours** (Patrick): the notes and their chips
   are outlined in its gold (`--knowledge-paper-ink`), and a known concept's
-  ✓ is its known green (`--knowledge-known-ink`). The ✓ is always in the
+  ✓ is its known green (`--knowledge-known-ink`). Only the ✓: a known
+  chip keeps its gold outline, since a green-edged chip read as the
+  Criticisms notes' sage (Patrick, 2026-12-14). The ✓ is always in the
   DOM, so checking off and taking back both animate (it grows in with a
-  little overshoot, and shrinks away).
+  little overshoot, and shrinks away) inside a box a full 1em open, wide
+  enough that the bold glyph isn't clipped.
 - **Tied to their headings, never piled up** (Patrick, `useMarginNotes`).
   A curve runs from the middle of a margin note's bar to the end of its
   heading's text, barely there in grey until the note is hovered (or holds
@@ -454,7 +457,10 @@ model call, a card in the Reader.
   (redrawn when a page's text layer arrives, `PDF_TEXT_DRAWN`). Notes are
   stacked so none overlaps the one above (a narrow PDF margin piled them on
   each other), pushed down just as far as needed; the curve keeps a pushed
-  note tied to its heading. A note shows its first three concepts and
+  note tied to its heading. The curve glows gold while the note is hovered,
+  and stays lit while one of its chips' cards is open, previewed or pinned
+  (`.lit`, Patrick 2026-12-14), so moving onto the card doesn't put it out.
+  A note shows its first three concepts and
   "+N more", and a chip's name ends in an ellipsis when it won't fit, the
   tooltip holding it whole.
 - **A note's order holds through check-offs.** Chips follow the course's
@@ -527,7 +533,12 @@ pointing at **the passage itself**, only **once a card exists**, and a
   under its section's heading like the concept notes.
 - **Hover lights the passage** in the card's sage (`.reader-text-lit.
   criticism`), and the curve glows sage: the passage it means is never a
-  guess.
+  guess. Both **stay lit while the note's card is open**, previewed or
+  pinned, so the pointer can move onto the card, or focus into it, without
+  putting them out (Patrick, 2026-12-14). Each note asks by its slot, and
+  `Reader` shows the newest request (`lightCriticism`): a card closing can't
+  put out a passage another note just lit, and a pinned card's passage
+  comes back once a note hovered over it lets go.
 - **In the PDF view too.** The pins' quotes are found in the PDF's own
   words by the server (`/pdf-find`, `useCriticismPdfNotes`), so the text's
   pins serve the PDF and nothing is asked of the model twice; each note
@@ -768,7 +779,8 @@ touched and asks with the LaTeX, the caption and the figure's image, kept on
 the turn; `test/reader/textBox.test.ts` pins what a box takes (the outermost
 element, never a note).
 `test/reader/CriticismNote.test.tsx` covers a note's chips by number, its
-passage found in its section and lit on hover, its anchor registered, and
+passage found in its section and lit on hover or while its card is open,
+its anchor registered, and
 its PDF places; `test/reader/useCriticismNotes.test.ts` the pins grouped
 into notes. `test/reader/passages.test.ts` covers reading quotes out, finding them
 however the text differs, and lighting them; `test/reader/pdfPlaces.test.ts`

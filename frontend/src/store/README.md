@@ -79,8 +79,13 @@ button always lands on the paper; `GraphExplorer` clears it once it has acted.
 reader is on the graph tool (wandering the map stays on the map), otherwise
 into `openPaper`. `activateThread` and the exploration reopen in
 `shell/useExplorations.ts` rebuild a graph only for a thread on its graph
-tool. `loadGraph` itself always means "show me the graph", so it sets the
-target thread's tool to `'graph'`.
+tool. `loadGraph` means "show me the graph" only to a reader still on it:
+it sets the target thread's tool to `'graph'` when the reader was on the
+graph (or on a fresh exploration with no paper yet) both when the build
+began and when it finished. A reader who walked to another card while it
+built, or under whom a settings change rebuilt it, stays where they are
+(Patrick, 2026-12-14: the app used to jump to the Citation Graph out from
+under the Reader or Criticisms); the graph waits on its card.
 `openThread` is what the rail and the chat's "Context from" links dispatch.
 A thread that is not on screen is activated on the tool it was left on (a
 graph comes back from memory); the thread already on screen goes up to its

@@ -213,6 +213,11 @@ export const loadGraph = createAsyncThunk<
     const before = getState()
     const backend = provider ?? before.workspace.provider
     const owner = before.explorations?.byId[before.explorations.activeId]
+    // Where the reader was when the build began: the graph (or a fresh
+    // exploration with no paper yet), or one of the thread's other cards.
+    const toolAtStart = threadTool(
+      owner?.threads.find((thread) => thread.id === owner.activeThreadId),
+    )
     const known = owner?.threads.find(
       (thread) =>
         thread.identity === `${backend}:${seed}` ||
@@ -298,9 +303,15 @@ export const loadGraph = createAsyncThunk<
         dispatch(discoveryMerged(pending))
         dispatch({ type: 'transcript/pendingDiscoveriesDrained', payload: thread.id })
       }
-      // A graph load is always a request to look at the graph, so a thread
-      // resting on its cards switches to the graph tool with it.
-      dispatch(threadToolSet('graph'))
+      // A graph load asked for from the graph (or from a fresh exploration)
+      // lands there, so a thread it activates that rests on its cards
+      // switches to the graph tool with it. But a reader who went on to
+      // another card while it built, or a rebuild run while they were on one
+      // (a settings change), stays where they are (Patrick, 2026-12-14): the
+      // graph is waiting on its card.
+      const toolAtEnd = threadTool(record.threads.find((item) => item.id === record.activeThreadId))
+      if (toolAtEnd === toolAtStart && (toolAtStart === 'graph' || toolAtStart === null))
+        dispatch(threadToolSet('graph'))
     }
     return graph
   },
