@@ -321,6 +321,18 @@ than deleted so the plan doesn't get re-proposed.
       assistant answers from those papers and from your own books and PDFs,
       citing each, or lectures on how the field got where it is.
 
+- [ ] **Grey out Skylab and Library when their extras aren't installed** —
+      v9.45.0 gated Nova's UI on `useFeatureReady`, so a core install no
+      longer offers a Nova it can't run. Skylab and the Library need the same
+      treatment: Skylab needs the `lab` extra and the Library needs `sources`
+      (embeddings) and `pdf`. Today, on a core install, both open and then
+      fail. Grey them out the same way, with a tooltip naming the missing
+      extra and the one command that installs it.
+      - **Rewrite the "local embeddings unavailable" message in the same
+        change.** It should say what's missing and how to get it, in the
+        plain voice of v9.45.0's setup copy, not like an error.
+      *(Patrick, 2026-12-14.)*
+
 ### Teacher & agent reach
 
 - [ ] **The reroute-to-lecture correction should keep the framing the reader
@@ -470,6 +482,23 @@ than deleted so the plan doesn't get re-proposed.
       (2) **Images:** whether `show_figure` / `show_source_figure` (paper,
       library, web and S2 figures) are registered for the course variant. Write
       down what it can do today, then file what's missing. *(From the `todos.md` inbox, 2026-10-20.)*
+
+- [ ] **A Knowledge Graph setting: tutor new nodes as they arrive** — a
+      simple on/off switch that runs the tutor agent automatically on fresh,
+      unexplored nodes as soon as they load or appear on screen, so their
+      lessons are already written by the time the reader clicks. Patrick
+      says "finally!": this one has been wanted for a while. Things to settle
+      while building it:
+      - **Default off.** Every node costs model calls.
+      - **What "fresh" means.** Probably a node with no lesson yet, on
+        screen or just loaded.
+      - **How many run at once**, and what keyless mode does with the switch.
+        v9.45.0's `agent_ready` already greys out what can't run.
+      - Follow the settings UX preferences: the plainest row shape, a
+        tooltip rather than a caption.
+      - Update the Knowledge Graph tour's "Click on a node for its lesson"
+        stop if lessons can now be waiting.
+      *(Patrick, 2026-12-14.)*
 
 ### Citations & graph data
 
@@ -959,6 +988,13 @@ than deleted so the plan doesn't get re-proposed.
       colours — the fewer arbitrary hues, the shorter this page is.
       *(Patrick's ask, 2026-08-15.)*
 
+      **One gap to close now, without waiting on the rest** *(Patrick,
+      2026-12-14)*: the Citation Graph tour never says that **a node's size
+      is its citation count**. Checked 2026-12-14: "Reading the graph"
+      (`frontend/src/tour/steps.ts`) names only the colours and rings, and
+      "Relation filters" mentions a citation-count *slider*. Add a sentence
+      to "Reading the graph".
+
 - [ ] **Balance the chat bar's clear and stop glyphs** — the send icon
       shipped as a heavier upward chevron in v8.48.1. Review the bin
       (`.ask-clear svg`, 19px) and stop square (`.stop-glyph`, 9px) alongside
@@ -1146,7 +1182,30 @@ than deleted so the plan doesn't get re-proposed.
       the home tour's "One chat, every view" stop and the Nova stops if
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
+- [ ] **Reader: keep a card's highlighted passage lit on hover and focus** —
+      when the Knowledge Graph and Criticisms cards light up passages in the
+      Reader, the highlight should stay while the passage is pointed at or
+      focused. Today it drops. *(Patrick, 2026-12-14.)*
+
+- [ ] **"The diagram above…" never shows in the Knowledge Graph's Reader
+      cards** — Patrick's note, 2026-12-14. A lesson that refers to "the
+      diagram above" loses it when the lesson appears as a card in the
+      Reader: either the diagram itself or the passage that mentions it
+      doesn't come through. Reproduce it first to see which.
+
+- [ ] **Abstract and PDF buttons on the home page's cards need a stronger
+      outline in light mode** — in light mode they barely stand out from
+      the card. Sits next to "Light-mode relation colors — darker &
+      higher-contrast" above. *(Patrick, 2026-12-14.)*
+
 ### Enhancements & tech debt
+
+- [ ] **The app jumps to the Citation Graph when a build finishes, even
+      while you're on another card** — if Patrick is busy in the Reader or
+      Criticisms while a graph loads, the view switches to the Citation Graph
+      once it arrives, out from under him. A load that finishes in the
+      background should stay there; switch views only when the reader asked
+      for that graph and is still waiting on it. *(Patrick, 2026-12-14.)*
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
       2026-10-30. The UI has said **Nova** since v9.0.0, but the code still
@@ -2096,6 +2155,16 @@ than deleted so the plan doesn't get re-proposed.
       lines of our own UI over a borrowed engine. If marimo's sliders are
       wanted later, the way in is **alongside**: list its `.py` notebooks in
       the tree and open them in marimo, rather than replace ours.
+
+      **Ticket: flesh out and reorganize Skylab's tour** (Patrick,
+      2026-12-14). It is thin and its order needs rethinking. Specifically:
+      the tour doesn't **expand and collapse the file explorer** as the
+      reader moves through it, so stops that point into the tree aim at
+      nothing when it's folded. Open it for the stops that need it, and
+      put it back how the reader had it when the tour ends. Fold this into
+      reorganizing the whole tour, covering everything stages 1–5 added
+      (notes, notebooks and kernels, Nova's proposals, Accept edits, Keep
+      all / Revert all).
 
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
