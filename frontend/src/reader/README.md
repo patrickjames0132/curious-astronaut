@@ -652,6 +652,15 @@ Knowledge Graph it adds a concept, and the Reader has no graph to add to
   `data-passage-from` each section carries ("section 3.2, Attention", "the
   abstract", "the part on Encoder" for an unnumbered paragraph heading).
 
+## Keyless, Nova steps aside (v9.45.0)
+
+With no AI model set up (`useFeatureReady('nova')`), the Reader is still the
+whole paper: text, PDF, citations, contents, notes. What goes is Nova's:
+**Give Lecture On Paper** (both the header button and the PDF's margin
+note), and the Explain / Simplify / Chat menus over a selection or an ⌥-drag
+box. The controls' ⓘ says where to add a model instead of teaching gestures
+that would do nothing.
+
 ## The tour's Contents stop
 
 `Reader` takes the guided tour's `tourStage`, as `GraphExplorer` and

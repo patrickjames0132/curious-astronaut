@@ -293,3 +293,30 @@ export async function dropCache(): Promise<number> {
   const body = (await res.json()) as { removed: number }
   return body.removed ?? 0
 }
+
+/** What can run right now, read off the config alone (`/api/settings/readiness`). */
+export interface Readiness {
+  /** Per agent id: whether its vendor is filled in. A filled-in key that is
+   *  wrong still reads true — only a call can tell. */
+  agents: Record<string, boolean>
+  /** Per data provider: whether it has a key. Keyless still works, only
+   *  rate-limited, so false here is advice, never a gate. */
+  data: { s2: boolean; openalex: boolean }
+}
+
+/**
+ * What can run right now, with no network calls behind it — cheap enough to
+ * ask on every load and after every save.
+ *
+ * @returns The readiness, or null when the server couldn't say (callers treat
+ *   unknown as ready, so an unreachable probe never greys out a working app).
+ */
+export async function getReadiness(): Promise<Readiness | null> {
+  try {
+    const res = await fetch('/api/settings/readiness')
+    if (!res.ok) return null
+    return (await res.json()) as Readiness
+  } catch {
+    return null
+  }
+}

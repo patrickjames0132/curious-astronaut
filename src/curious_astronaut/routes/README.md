@@ -128,6 +128,14 @@ Design decisions worth knowing:
 
 Design decisions worth knowing:
 
+- **Keyless, `/api/search` is a plain provider search** (v9.45.0). The scout
+  is an agent, and finding a paper is the one thing the app must do with no
+  key. When `factory.agent_ready` says the scout can't run, `_keyless_frames`
+  makes one `traversal.search` call (day-cached, filters bound) and streams
+  it in the scout's frame shapes: a pending chip, the counted chip, `papers`,
+  a `result` whose summary says how to turn Nova on, then `done`. The chat
+  renders it unchanged. No nickname resolve on that path, since it needs a
+  model too.
 - **`/api/search` is the paper scout now** (v7.6.0) — the same worker the
   researcher sends out, with the orchestration layer skipped. It replaced
   `services.search.live_search` (query-analyst expansion → verified titles →
@@ -230,6 +238,7 @@ whether or not it names anything.
 | `PUT /api/settings/location` | repoint the app at another config file (`""` = default) |
 | `POST /api/settings/pick` | open the OS file chooser server-side, return the picked path (`{kind: "folder"}` picks a folder) |
 | `POST /api/settings/drop_cache` | empty the derived-data cache; returns `{removed}` |
+| `GET /api/settings/readiness` | config only, no network: per agent, whether its vendor is filled in (`factory.agent_ready`), and whether S2 / OpenAlex have keys. The frontend's `setup/readiness` store greys out the model-backed features by it and refreshes after every save (v9.45.0) |
 | `GET /api/settings/models` | per configured vendor, the model ids its own API lists (`KNOWN_MODELS` as the offline fallback), narrowed to chat-capable families and newest-first; plus `tiers` — each listed vendor's *advanced* and *light* pick (`_tiers`, by name rank: Sonnet/Haiku, mainline gpt-/-mini, Flash/Flash-Lite, Ollama by parameter count), which the modal's per-vendor "Use for all agents" button applies to the crew (v7.29.0) |
 | `GET /api/settings/embedding-models?q=` | the embedding model picker's list: `suggested` (the curated few, each `{id, size_mb, note, query_prefix}`) and `results` (Hugging Face's sentence-transformers embedders matching `q`, most downloaded first, `{id, downloads}`; empty offline) — `services/sources/catalog.py` (v9.39.0) |
 

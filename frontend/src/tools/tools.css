@@ -125,8 +125,8 @@
 }
 /* Individual transforms compose with the entrance animation's transform;
    its forwards fill must not pin the hover lift back at translateY(0). */
-.tool-card:hover:not(:disabled),
-.tool-card:focus-visible:not(:disabled) {
+.tool-card:hover:not(:disabled):not(.is-locked),
+.tool-card:focus-visible:not(:disabled):not(.is-locked) {
   z-index: 1;
   border-color: var(--card-accent);
   background-color: color-mix(in srgb, var(--card-accent) 10%, var(--panel));
@@ -141,7 +141,7 @@
   outline: 2px solid var(--card-accent);
   outline-offset: 4px;
 }
-.tool-card:active:not(:disabled) {
+.tool-card:active:not(:disabled):not(.is-locked) {
   translate: 0 -1px;
   scale: 1.01;
 }
@@ -149,6 +149,38 @@
   cursor: default;
   opacity: 0.62;
   box-shadow: none;
+}
+/* A card that needs an AI model, with none set up (v9.45.0): greyed out,
+   glow and lift gone, its tooltip saying where to add one. Grey by filter,
+   not opacity — the entrance animation's fill holds opacity at 1. */
+.tool-card.is-locked {
+  /* A see-through grey, not the navy panel desaturated: that went
+     near-black, and a solid grey sat too heavy (Patrick, 2026-12-13). The
+     page shows through, so the card reads as switched off rather than as a
+     different kind of card. The accent goes grey too, so the border and
+     icon follow without the filter darkening anything. */
+  --card-accent: #8e96a1;
+  background: rgba(142, 150, 161, 0.1);
+  cursor: not-allowed;
+  filter: grayscale(1);
+  box-shadow: none;
+}
+/* The contents fade too. On the children, since the card's own opacity is
+   held at 1 by the entrance animation's fill. */
+.tool-card.is-locked > * {
+  opacity: 0.55;
+}
+:root[data-theme='light'] .tool-card.is-locked {
+  --card-accent: #868d98;
+  background: rgba(120, 128, 140, 0.14);
+}
+/* On white the faded text washed out sooner than on navy: fade it less. */
+:root[data-theme='light'] .tool-card.is-locked > * {
+  opacity: 0.7;
+}
+.tool-card-needs {
+  font-size: 12px;
+  color: var(--muted);
 }
 .tool-card-head {
   display: flex;
@@ -381,11 +413,11 @@
   .tool-card-icon {
     transition: scale var(--motion-pop) var(--ease-rise);
   }
-  .tool-card:hover:not(:disabled) .tool-card-icon,
-  .tool-card:focus-visible:not(:disabled) .tool-card-icon {
+  .tool-card:hover:not(:disabled):not(.is-locked) .tool-card-icon,
+  .tool-card:focus-visible:not(:disabled):not(.is-locked) .tool-card-icon {
     scale: 1.08;
   }
-  .tool-card:active:not(:disabled) .tool-card-icon {
+  .tool-card:active:not(:disabled):not(.is-locked) .tool-card-icon {
     scale: 1.04;
   }
 
@@ -411,9 +443,9 @@
     animation: none;
     transition: none;
   }
-  .tool-card:hover:not(:disabled),
-  .tool-card:focus-visible:not(:disabled),
-  .tool-card:active:not(:disabled) {
+  .tool-card:hover:not(:disabled):not(.is-locked),
+  .tool-card:focus-visible:not(:disabled):not(.is-locked),
+  .tool-card:active:not(:disabled):not(.is-locked) {
     translate: none;
     scale: none;
   }

@@ -25,6 +25,7 @@ import SkylabIcon from '../skylab/SkylabIcon'
 import { useBusy } from './busy'
 import { useOpening } from '../skylab/readerTrip'
 import { useSkylabRunning } from '../skylab/useSkylabRunning'
+import { NEEDS_AI, featureReady, useReadiness, type Feature } from '../setup/readiness'
 import './tools.css'
 
 /** One card on the home: what it opens and how it introduces itself. */
@@ -37,6 +38,10 @@ interface ToolCard {
   icon: ReactNode
   /** Shown but not yet openable — its tool hasn't shipped. */
   soon?: boolean
+  /** The model-backed feature it is, when it can't work without one: greyed
+   *  out, with a tooltip saying how to turn it on, while no AI model is set
+   *  up (v9.45.0). */
+  needs?: Feature
 }
 
 /** A small node-and-edge mark: the citation graph.
@@ -122,6 +127,7 @@ const CARDS: ToolCard[] = [
       'A short course on what you need to know first: the ideas this paper rests on, ' +
       'broken down as far as you want to go.',
     icon: <NetworkIcon />,
+    needs: 'knowledge',
   },
   {
     tool: 'reader',
@@ -140,6 +146,7 @@ const CARDS: ToolCard[] = [
       'What the field objected to: the weaknesses later papers found, each quoted from ' +
       'the paper that raised it.',
     icon: <QuoteIcon />,
+    needs: 'reviews',
   },
 ]
 
@@ -203,6 +210,7 @@ export default function ToolCards({
   // A notebook in this paper's Skylab folder still running (stage 5): its
   // session registers the run, the reader's or Nova's, under its path.
   const notebookRunning = useSkylabRunning(reviewedId)
+  const readiness = useReadiness()
   const busy: Record<ToolCard['tool'], boolean> = {
     graph: building,
     knowledge: learning,
@@ -237,36 +245,49 @@ export default function ToolCards({
           )}
         </header>
         <div className="tool-cards" data-tour="tool-cards">
-          {CARDS.map((card) => (
-            <button
-              key={card.tool}
-              type="button"
-              className={`tool-card tool-card-${card.tool}${busy[card.tool] ? ' is-working' : ''}`}
-              disabled={card.soon}
-              onClick={() => onOpen(card.tool)}
-              title={
-                card.soon ? `${card.title} — coming soon` : `Open the ${card.title.toLowerCase()}`
-              }
-            >
-              <span className="tool-card-head">
-                <span className="tool-card-icon">{card.icon}</span>
-                <span className="tool-card-title">{card.title}</span>
-                {card.soon && <span className="tool-card-soon">Coming soon</span>}
-                {busy[card.tool] && (
-                  <span
-                    className="tool-card-status"
-                    role="status"
-                    aria-label={`${card.title}: still working`}
-                    title="Still working in the background"
-                  >
-                    <span className="spin" aria-hidden="true" />
-                    {card.working}
-                  </span>
-                )}
-              </span>
-              <span className="tool-card-blurb">{card.blurb}</span>
-            </button>
-          ))}
+          {CARDS.map((card) => {
+            // Not `disabled`: a disabled button swallows the hover its
+            // tooltip needs in some browsers, and the tooltip is the point.
+            const locked = !!card.needs && !featureReady(readiness, card.needs)
+            return (
+              <button
+                key={card.tool}
+                type="button"
+                className={`tool-card tool-card-${card.tool}${busy[card.tool] ? ' is-working' : ''}${locked ? ' is-locked' : ''}`}
+                disabled={card.soon}
+                aria-disabled={locked || undefined}
+                onClick={() => {
+                  if (!locked) onOpen(card.tool)
+                }}
+                title={
+                  card.soon
+                    ? `${card.title} — coming soon`
+                    : locked
+                      ? `${card.title}: ${NEEDS_AI}`
+                      : `Open the ${card.title.toLowerCase()}`
+                }
+              >
+                <span className="tool-card-head">
+                  <span className="tool-card-icon">{card.icon}</span>
+                  <span className="tool-card-title">{card.title}</span>
+                  {card.soon && <span className="tool-card-soon">Coming soon</span>}
+                  {busy[card.tool] && (
+                    <span
+                      className="tool-card-status"
+                      role="status"
+                      aria-label={`${card.title}: still working`}
+                      title="Still working in the background"
+                    >
+                      <span className="spin" aria-hidden="true" />
+                      {card.working}
+                    </span>
+                  )}
+                </span>
+                <span className="tool-card-blurb">{card.blurb}</span>
+                {locked && <span className="tool-card-needs">Needs an AI model</span>}
+              </button>
+            )
+          })}
           {/* Not a tool of this thread (it has no ThreadTool and leaves the
               thread where it is): the one global Skylab, opened at this
               paper's folder, made the first time this is clicked. */}

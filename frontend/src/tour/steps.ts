@@ -257,12 +257,23 @@ export const HOME_TOUR: TourStep[] = [
   },
   {
     target: '[data-tour="ask"]',
+    needs: 'nova',
     title: 'Start here',
     body:
       'One box for everything. Ask a research question and Nova goes looking — ' +
       'through the literature, and through your own uploaded sources if you have any. ' +
       'Or paste an arXiv id or URL to open that paper straight away. No graph or ' +
       'library needed to begin; just saying hello stays a conversation.',
+  },
+  {
+    target: '[data-tour="ask"]',
+    needs: 'keyless',
+    title: 'Start here',
+    body:
+      'Type a title, an author or a topic and press Enter to search Semantic Scholar or ' +
+      'OpenAlex for papers, then click one to open it. Or paste an arXiv id or URL to ' +
+      'open that paper straight away. With an AI model added in Settings → Agents → ' +
+      'Model Providers, this box also talks to Nova, who searches for you and answers questions.',
   },
   {
     // Anchored to the bar itself: `@` is typed INTO it, so there is no control
@@ -283,6 +294,7 @@ export const HOME_TOUR: TourStep[] = [
   },
   {
     target: '[data-tour="ask"]',
+    needs: 'nova',
     title: 'While Nova answers',
     body:
       'Enter sends; Shift+Enter starts a new line. While Nova is still searching, “Quick ' +
@@ -393,6 +405,15 @@ export const CARDS_TOUR: TourStep[] = [
       'folder. A paper reopens on the tool you left it on; clicking it in the ' +
       'sidebar while it is open brings you back to these cards, and so does the ↑ at the top ' +
       'of each tool. A card’s ring lights up and sweeps while its tool is still working in the background.',
+  },
+  {
+    target: '[data-tour="tool-cards"]',
+    needs: 'keyless',
+    title: 'Some cards need AI',
+    body:
+      'The Knowledge Graph and Criticisms are written by Nova, so they stay greyed out ' +
+      'until an AI model is set up: an API key, or a local Ollama server, in Settings → ' +
+      'Agents → Model Providers. The Citation Graph, the Reader and Skylab work without one.',
   },
   {
     target: NOVA_SPOT,
@@ -770,6 +791,7 @@ export const READER_TOUR: TourStep[] = [
   },
   {
     target: '[data-tour="reader-page"]',
+    needs: 'nova',
     title: 'Highlight a passage',
     body:
       'Select a word, a sentence or an equation and a small menu appears over it. ' +
@@ -779,6 +801,7 @@ export const READER_TOUR: TourStep[] = [
   },
   {
     target: '[data-tour="reader-page"]',
+    needs: 'nova',
     title: 'Box what won’t select',
     body:
       'A figure, a whole equation or a table won’t select as text, so hold ⌥ (Alt) and ' +
@@ -1177,9 +1200,9 @@ export const SETTINGS_TOUR: TourStep[] = [
     target: '[data-tour="settings-location"]',
     title: 'Which config file',
     body:
-      'The file every setting reads from and saves to. Type a path or browse with 📁 to ' +
-      'switch — handy for keeping one file per machine or per experiment. This row applies ' +
-      'immediately; it is a setting about the file, not part of it.',
+      'The file every setting reads from and saves to. Type a path or browse with 📁, then ' +
+      'Save to switch — handy for keeping one file per machine or per experiment. Discard ' +
+      'puts the current file back.',
     stage: 'general',
     presentIf: SETTINGS_NAV,
   },
@@ -1251,3 +1274,26 @@ export const SETTINGS_TOUR: TourStep[] = [
     body: 'This walk is always one click away. Close settings with the ✕ beside it.',
   },
 ]
+
+/** Selectors that spotlight Nova herself — the astronaut or the panel. */
+const NOVA_TARGETS = [NOVA_SPOT, NOVA_PRESENT]
+
+/**
+ * A tour as it should run with Nova set up or not (v9.45.0). Without an AI
+ * model, Nova's own stops drop out — every stop staged on the open panel or
+ * spotlighting it, and any marked `needs: 'nova'` — and the `'keyless'`
+ * stops that stand in for them join. With one, the keyless stops drop.
+ *
+ * @param steps The tour's full list.
+ * @param nova Whether Nova can run.
+ * @returns The stops to walk.
+ */
+export function forNova(steps: TourStep[], nova: boolean): TourStep[] {
+  return steps.filter((step) => {
+    if (step.needs === 'keyless') return !nova
+    if (nova) return true
+    return (
+      step.needs !== 'nova' && step.stage !== 'assistant' && !NOVA_TARGETS.includes(step.target)
+    )
+  })
+}

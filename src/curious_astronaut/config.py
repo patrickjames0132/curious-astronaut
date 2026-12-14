@@ -276,6 +276,11 @@ class GraphConfig(ConfigModel):
     )
 
 
+#: The Anthropic key the template carried until v9.45.0: a placeholder, never
+#: a key, and still present in every config.json copied from that template.
+_ANTHROPIC_PLACEHOLDER = "sk-ant-..."
+
+
 class AnthropicConfig(ConfigModel):
     """Credentials for the Anthropic API.
 
@@ -289,8 +294,16 @@ class AnthropicConfig(ConfigModel):
 
     @property
     def configured(self) -> bool:
-        """Whether this vendor is usable — i.e. the key was actually filled in."""
-        return bool(self.api_key.strip())
+        """Whether this vendor is usable — i.e. a real key was actually filled in.
+
+        The template shipped ``"sk-ant-..."`` here until v9.45.0, and every
+        install copies the template on first run, so that placeholder sits in
+        config files in the wild. Counting it as a key made a fresh install
+        believe Nova was set up and fail every AI call on a bad key instead
+        of saying no AI is configured (see docs/bugs.md).
+        """
+        key = self.api_key.strip()
+        return bool(key) and key != _ANTHROPIC_PLACEHOLDER
 
 
 class OpenAIConfig(ConfigModel):

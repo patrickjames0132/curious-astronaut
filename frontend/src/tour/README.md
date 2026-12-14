@@ -23,6 +23,20 @@ tour/
               the spotlight's 200vmax box-shadow, so there's exactly one hole
 ```
 
+## With and without Nova (v9.45.0)
+
+Every list goes through `forNova(steps, nova)` in `App.tsx` before it
+reaches `Tour`. With no AI model set up, Nova's own stops drop out. That
+covers every stop staged on the open panel (`stage: 'assistant'`), every
+stop spotlighting the astronaut or the panel (`NOVA_SPOT` /
+`NOVA_PRESENT`), and any marked `needs: 'nova'`, i.e. stops about Nova's
+gestures on a surface that stays (the Reader's highlight menu, the landing
+bar's "While Nova answers"). Stops marked `needs: 'keyless'` take their
+place: the landing bar's search-flavoured "Start here", and the cards'
+"Some cards need AI". With a model, the keyless stops drop. The home tour
+also waits for the first-run setup (`../setup/`) to close before it
+auto-runs.
+
 ## Six phases
 
 The app has six first-times, so the tour has six phases, each with its

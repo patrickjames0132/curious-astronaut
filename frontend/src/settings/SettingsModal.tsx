@@ -57,6 +57,7 @@ import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
+import SecretInput from './SecretInput'
 import './settings.css'
 
 /** Bounds for the band-shape inputs, mirroring the backend's own clamps. */
@@ -632,59 +633,6 @@ function ModelInput({
         </select>
       )}
     </div>
-  )
-}
-
-/**
- * An API-key input, masked like a password (Patrick, v8.16.0) so a key isn't
- * on show during a screenshare, with an eye button inside its right edge to
- * reveal it, say to check a paste. It only hides the key on screen: the draft
- * and `config.json` hold the plain value. `new-password` keeps browsers from
- * autofilling a saved login into it or offering to save the key as one.
- *
- * @param props The input's value and change handler.
- * @param props.value The key.
- * @param props.onChange Called with the edited key.
- * @returns The field and its reveal button.
- */
-function SecretInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [shown, setShown] = useState(false)
-  return (
-    <span className="settings-secret settings-wide">
-      <input
-        type={shown ? 'text' : 'password'}
-        autoComplete="new-password"
-        spellCheck={false}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      <button
-        type="button"
-        className="settings-secret-eye"
-        onClick={() => setShown((prev) => !prev)}
-        title={shown ? 'Hide the key' : 'Show the key'}
-        aria-label={shown ? 'Hide the key' : 'Show the key'}
-        aria-pressed={shown}
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
-          <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.3" />
-          {shown && (
-            <path
-              d="M2.5 13.5 13.5 2.5"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-            />
-          )}
-        </svg>
-      </button>
-    </span>
   )
 }
 
@@ -1952,8 +1900,13 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const presence = usePresence(open)
   if (!presence.present) return null
 
-  const dirty =
+  const configDirty =
     payload !== null && draft !== null && JSON.stringify(draft) !== JSON.stringify(payload.config)
+  // A browsed (or typed) config path waits for Save like any edit, rather
+  // than switching files the moment it's picked (Patrick, 2026-12-13).
+  const locationDirty =
+    payload !== null && locationDraft.trim() !== '' && locationDraft !== payload.path
+  const dirty = configDirty || locationDirty
 
   const edit: Edit = (mutate) => {
     setDraft((prev) => {
@@ -1964,8 +1917,13 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     })
   }
 
-  const save = async () => {
-    if (!draft) return
+  /**
+   * Write the draft's edits to the current file.
+   *
+   * @returns Whether it saved.
+   */
+  const saveConfig = async (): Promise<boolean> => {
+    if (!draft) return false
     setSaving(true)
     try {
       const fresh = await putSettings(draft)
@@ -1973,12 +1931,21 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
       setDraft(structuredClone(fresh.config))
       setError(null)
       setErrorFields([])
+      return true
     } catch (err) {
       setError(err instanceof SettingsError ? err.message : 'Save failed — is the server up?')
       setErrorFields(err instanceof SettingsError ? err.fields : [])
+      return false
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Save: the edits into the current file first, then the switch to a new
+   *  one, so nothing typed is lost to the file being left. */
+  const save = async () => {
+    if (configDirty && !(await saveConfig())) return
+    if (locationDirty) await switchLocation(locationDraft)
   }
 
   const switchLocation = async (path: string) => {
@@ -2001,7 +1968,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const chooseConfigFile = async () => {
     try {
       const chosen = await pickSettingsFile()
-      if (chosen) await switchLocation(chosen)
+      if (chosen) setLocationDraft(chosen)
     } catch {
       setError('Could not open the file chooser — is the server up?')
       setErrorFields([])
@@ -2267,7 +2234,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       <span>Location</span>
                       <span className="settings-hint">
                         The config file this app runs on — every setting above reads from and saves
-                        to it. Type a path and press Enter, or Browse.
+                        to it. Type a path or Browse, then Save.
                       </span>
                     </div>
                     <div className="settings-row-control settings-locationbar">
@@ -2277,9 +2244,8 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         value={locationDraft}
                         onChange={(event) => setLocationDraft(event.target.value)}
                         onKeyDown={(event) => {
-                          if (event.key === 'Enter' && locationDraft !== payload?.path) {
-                            void switchLocation(locationDraft)
-                          }
+                          // Enter is Save, as for a form.
+                          if (event.key === 'Enter' && dirty) void save()
                         }}
                       />
                       <button
@@ -2318,7 +2284,11 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                     type="button"
                     className="settings-discard"
                     disabled={saving}
-                    onClick={() => payload && setDraft(structuredClone(payload.config))}
+                    onClick={() => {
+                      if (!payload) return
+                      setDraft(structuredClone(payload.config))
+                      setLocationDraft(payload.path)
+                    }}
                   >
                     Discard
                   </button>

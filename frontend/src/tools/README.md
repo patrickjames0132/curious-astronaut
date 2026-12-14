@@ -93,6 +93,18 @@ until 5b's review: titles run long, and "up" is where the cards are. **Nothing i
 opened.** The page exists so that opening a paper costs one lookup, not a graph
 build.
 
+## Cards that need an AI model (v9.45.0)
+
+The Knowledge Graph and Criticisms are written by Nova's agents, so with no
+AI model set up they can't run. Each declares the feature it is (`needs:
+'knowledge'` / `'reviews'`, mapped to agents in `../setup/readiness.ts`), and
+while that feature isn't ready its card is **locked**: greyed by a filter
+(the entrance animation's fill pins opacity, so opacity can't do it), no
+glow or lift, a "Needs an AI model" line, and a tooltip saying where to add
+one. Locked means `aria-disabled` and a no-op click, never `disabled`: a
+disabled button can swallow the hover its tooltip needs. The Citation Graph,
+the Reader and Skylab never lock; they work keyless, just without Nova.
+
 ## A spinner on a card whose tool is still working (Patrick, 2026-11-06)
 
 Leave a tool mid-load and come back up, and its card says it's still at it

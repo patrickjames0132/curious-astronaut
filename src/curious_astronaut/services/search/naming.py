@@ -109,8 +109,15 @@ def paper_by_name(name: str, provider: Provider = "s2") -> dict | None:
     # `agents` anywhere else, and this module is the single exception — a
     # top-level import would make every consumer of the search service
     # construct an agent.
+    from ...agents import factory
     from ...agents.orchestrators import summarizer
+    from ...agents.orchestrators.summarizer.config import AGENT_ID as SUMMARIZER_ID
 
+    # No model, no resolve (v9.45.0): the call would only fail and log, on
+    # every `@` keystroke of a keyless install. Not cached — a key added
+    # later should resolve this name at once.
+    if not factory.agent_ready(SUMMARIZER_ID):
+        return None
     title = summarizer.title_for_paper_name(wanted)
     if not title:
         cache.set(key, _NO_MATCH)

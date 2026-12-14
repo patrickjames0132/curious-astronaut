@@ -31,6 +31,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   in the body, in front of the workspace,
 │                                   Nova beside it (v9.31.0)
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
+├─ first-run setup                 setup/SetupModal.tsx — data keys, Nova's
+│                                   vendor, then where to add either later;
+│                                   once, before the home tour (v9.45.0).
+│                                   setup/readiness.ts greys out what needs
+│                                   an AI model while none is set up
 ├─ guided tour overlay (?)         tour/Tour.tsx (four phases in tour/steps.ts —
 │                                   search on first launch, a paper's cards on
 │                                   the first one, graph tools on the first

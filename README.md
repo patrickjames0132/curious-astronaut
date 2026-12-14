@@ -64,8 +64,13 @@ astronaut serve
 
 Then open <http://127.0.0.1:5000>. Use `--port` to pick another port.
 
-The graph explorer works with no setup at all. To use **Nova**, add a model
-provider under **Settings ▸ Agents ▸ Model Providers**. Any of these will do:
+On first launch a short setup asks for your keys. Every one is optional, and
+you can skip it and add them later in **Settings**.
+
+Without any keys, search, the Citation Graph, the Reader and Skylab all work.
+To use **Nova** (and the Knowledge Graph and Criticisms Nova writes), add a
+model provider during setup or under **Settings ▸ Agents ▸ Model Providers**.
+Any of these will do:
 
 - **[Ollama](https://ollama.com)**: free, runs locally, nothing leaves your
   machine
@@ -74,7 +79,9 @@ provider under **Settings ▸ Agents ▸ Model Providers**. Any of these will do
   OpenRouter or LM Studio)
 
 A free [Semantic Scholar API key](https://www.semanticscholar.org/product/api)
-is optional but recommended, since the keyless rate limits are tight.
+is optional but recommended, since the keyless rate limits are tight. So is a
+free [OpenAlex key](https://openalex.org/settings/api-key), which raises
+OpenAlex's daily usage cap.
 
 New to the app? Click **?** at the bottom of the sidebar for a guided tour.
 

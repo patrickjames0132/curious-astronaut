@@ -90,6 +90,29 @@ def supports_web_search(agent_id: str) -> bool:
     return agent_entry(agent_id).provider in WEB_SEARCH_VENDORS
 
 
+def agent_ready(agent_id: str) -> bool:
+    """Whether an agent could run right now: it has an entry, on a filled-in vendor.
+
+    The cheap, no-network half of :func:`build_model`'s checks, for callers
+    that would rather take a keyless path than meet its ``ValueError`` — the
+    direct search falling back to a plain provider search, and the frontend's
+    readiness probe greying out what needs a model (v9.45.0). A key that is
+    filled in but wrong still reads as ready; only a call can tell.
+
+    Args:
+        agent_id: The agent's ``config.llm.agents`` entry id.
+
+    Returns:
+        True when the entry exists and its vendor's config block is filled in.
+    """
+    try:
+        provider_name = agent_entry(agent_id).provider
+    except LookupError:
+        return False
+    vendor = getattr(config.llm.providers, provider_name, None)
+    return bool(vendor is not None and vendor.configured)
+
+
 def build_model(agent_id: str, model: str | None = None) -> Model:
     """Build the model an agent's entry names, with explicit credentials.
 

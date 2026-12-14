@@ -12,6 +12,56 @@
 
 ### Reach & access
 
+- [x] **A first-run setup, and an app that works without an AI model**
+      *(v9.45.0; Patrick, 2026-12-13)* — step three of the first-run ticket
+      (the "guided first-run" it called small and useful either way),
+      prompted by installing Curious Astronaut on a family member's
+      workstation: no keys, and nothing to say where they go.
+      - **The setup modal** (`frontend/src/setup/`) opens once, on a fresh
+        install's first launch, before the home tour. Three pages that
+        slide: **Data Providers** (the Semantic Scholar key; OpenAlex's
+        email and key as one section, with signup and key-page links),
+        warning that keyless means rate limits and OpenAlex's daily cap;
+        **Nova** (Anthropic, OpenAI, Google or Ollama, each linking to
+        where its key is made), warning that without it the app runs with
+        reduced functionality; and a closing page saying what was set up
+        and, for anything skipped, where in Settings to add it later.
+        Skip and Esc land on that page too, so the message is always seen.
+        Saving a vendor moves Nova's crew onto its default models, the
+        same split as Apply Default Models, but only the agents on a
+        vendor that isn't working. Installs that already took the home tour
+        don't see it.
+      - **Keyless is a working app, not a broken one.** A new
+        `GET /api/settings/readiness` (built on `factory.agent_ready`, the
+        no-network half of `build_model`'s checks) says which agents could
+        run; the frontend's `useFeatureReady` hides what needs one. Without
+        a model: search, the Citation Graph, the Reader and Skylab work;
+        the Knowledge Graph and Criticisms cards are greyed out (a
+        see-through grey, faded contents) with a tooltip saying where to
+        add a key; Nova's astronaut, the Reader's lecture button and
+        highlight menu, and the graph's TL;DR are hidden; and the tours drop
+        their Nova stops for keyless twins. Closing Settings re-checks, so
+        adding a key turns it all on without a reload.
+      - **Search no longer needs an agent.** The landing bar ran the scout
+        agent for every query, so a keyless install couldn't find a paper.
+        With no model it now runs a plain keyword search of the chosen
+        provider (`routes/search._keyless_frames`), with a line saying how
+        Nova would search instead. `naming.paper_by_name` skips its
+        summarizer call the same way.
+      - **The template ships no AI key.** It shipped `"sk-ant-..."`, which
+        counted as configured, so every fresh install believed Nova was set
+        up (see [bugs.md](bugs.md)).
+      - **Settings' config-file Browse asks first.** Picking a file with
+        📁 Browse used to switch to it at once; now the path waits in the
+        box with the Save / Discard bar up, like any other edit (Enter in
+        the box is Save). Save writes any other edits to the current file
+        before switching. Found while pointing the app at a keyless config
+        to test this release.
+      - **Tests pin the vendors.** `conftest._isolate` sets one fixed
+        vendor shape and the template's crew on every machine, since CI's
+        keyless template no longer made the scripted agents buildable by
+        accident, and a developer's own keys mustn't steer tests either.
+
 - [x] **The heavy capabilities became optional extras — a 1.0 GB install is
       now 83 MB** *(v7.15.0)* — the first step of the first-run sequence scoped
       in [first-run.md](first-run.md), and the only one that is pure

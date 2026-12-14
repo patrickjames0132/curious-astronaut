@@ -65,6 +65,7 @@ import { useMarquee } from './hooks/useMarquee'
 import { usePaperLinks } from './hooks/usePaperLinks'
 import { usePinning } from './hooks/usePinning'
 import { useTimeline } from './hooks/useTimeline'
+import { useFeatureReady } from '../setup/readiness'
 import {
   CITE_SLIDER_STEPS,
   betweenLinkType,
@@ -117,6 +118,8 @@ export default function GraphExplorer({
   tourStage?: string
 }) {
   const dispatch = useAppDispatch()
+  // The detail panel's ✦ TL;DR needs the summarizer's model (v9.45.0).
+  const canSummarize = useFeatureReady('tldr')
   const { graph, discoveredNodes, discoveredEdges, layout, loading, seedRef, provider } =
     useAppSelector(selectWorkspace)
   const savedFilters = useAppSelector((state) => state.workspace.viewFilters)
@@ -1132,11 +1135,19 @@ export default function GraphExplorer({
           expansion={expansionOf(shownNode.id)}
           onExpand={(hop) => expand(shownNode.id, hop)}
           onUnexpand={(hop) => unexpand(shownNode.id, hop)}
-          onGenerateTldr={async () => {
-            // The panel's TL;DR toggle — the one gesture allowed to bill.
-            const tldr = await generateTldr(shownNode.id, shownNode.title, shownNode.abstract ?? '')
-            mergeDetail(shownNode.id, { tldr })
-          }}
+          onGenerateTldr={
+            canSummarize
+              ? async () => {
+                  // The panel's TL;DR toggle — the one gesture allowed to bill.
+                  const tldr = await generateTldr(
+                    shownNode.id,
+                    shownNode.title,
+                    shownNode.abstract ?? '',
+                  )
+                  mergeDetail(shownNode.id, { tldr })
+                }
+              : undefined
+          }
           closing={detailPanel.closing}
           onAnimationEnd={detailPanel.onAnimationEnd}
         />

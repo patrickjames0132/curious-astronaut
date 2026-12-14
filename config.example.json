@@ -67,7 +67,7 @@
   "llm": {
     "providers": {
       "anthropic": {
-        "api_key": "sk-ant-..."
+        "api_key": ""
       },
       "openai": {
         "api_key": "",
