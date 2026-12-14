@@ -34,7 +34,7 @@ import reducer, {
 } from '../../src/store/workspace'
 import type { WorkspaceState } from '../../src/store/workspace'
 import transcript from '../../src/store/transcript'
-import explorations from '../../src/store/explorations'
+import explorations, { threadToolSet } from '../../src/store/explorations'
 import { configureStore } from '@reduxjs/toolkit'
 import type { TranscriptState } from '../../src/store/transcript'
 
@@ -536,5 +536,73 @@ describe('expansionUndone', () => {
     state = reducer(state, expansionUndone({ nodeId: 'origin', hop: 'references' }))
     expect(state.discoveredNodes.map((node) => node.id)).toEqual(['newCiter'])
     expect(state.discoveredEdges).toHaveLength(1)
+  })
+})
+
+describe('loadGraph lands on the graph only for a reader still on it', () => {
+  /**
+   * Load a thread's cached graph (no fetch) and report whether the load
+   * switched the thread to its graph. The first read of the state is the
+   * build's start, later reads its end, so a reader can move in between.
+   *
+   * @param toolAtStart The thread's card when the build began.
+   * @param toolAtEnd The thread's card when it finished.
+   * @returns Whether the load set the graph tool.
+   */
+  async function landsOnGraph(
+    toolAtStart: 'graph' | 'reader',
+    toolAtEnd: 'graph' | 'reader',
+  ): Promise<boolean> {
+    const graph = makeGraph([makeNode('seed', { is_seed: true })])
+    /** The state with the thread on the given card.
+     * @param tool The card.
+     * @returns The state.
+     */
+    const stateWith = (tool: 'graph' | 'reader') => ({
+      workspace: { ...initial(), loadRequestId: requestId },
+      transcript: { activeKey: 'paper', byKey: {} } as unknown as TranscriptState,
+      explorations: {
+        activeId: 'explore',
+        byId: {
+          explore: {
+            id: 'explore',
+            title: 'Explore',
+            activeThreadId: 'paper',
+            revision: 0,
+            threads: [
+              {
+                id: 'paper',
+                title: 'Paper',
+                identity: 's2:seed',
+                tool,
+                workspace: { ...initial(), graph },
+                data: { chat: [], layout: 'timeline' as const },
+              },
+            ],
+          },
+        },
+      },
+    })
+    let requestId: string | undefined
+    let reads = 0
+    const getState = () => stateWith(reads++ === 0 ? toolAtStart : toolAtEnd)
+    const dispatch = vi.fn((action: { type: string; meta?: { requestId: string } }) => {
+      if (action.type === loadGraph.pending.type) requestId = action.meta?.requestId
+      return action
+    })
+    await loadGraph({ seed: 'seed', provider: 's2' })(dispatch, getState, undefined)
+    return dispatch.mock.calls.some(([action]) => action.type === threadToolSet.type)
+  }
+
+  it('switches a reader who stayed on the graph', async () => {
+    expect(await landsOnGraph('graph', 'graph')).toBe(true)
+  })
+
+  it('leaves a reader who moved to another card while it built', async () => {
+    expect(await landsOnGraph('graph', 'reader')).toBe(false)
+  })
+
+  it('leaves a reader a rebuild ran under, on another card', async () => {
+    expect(await landsOnGraph('reader', 'reader')).toBe(false)
   })
 })

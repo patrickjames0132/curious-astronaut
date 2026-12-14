@@ -6745,6 +6745,46 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Reader highlights that stay lit, gold known-concept chips, firmer
+      light-mode paper links, node size in the tour, and no jump to the
+      Citation Graph** *(v9.46.0, Patrick, 2026-12-14)* — the easy half of
+      nine notes filed that morning, shipped as one polish batch.
+      - **A margin note stays lit while its card is open.** Hovering a
+        Criticisms note lit its passage in sage and its curve, and a
+        Knowledge Graph note's curve to its heading glowed gold, but moving
+        the pointer onto the card the chip opened, or tabbing into a pinned
+        one, put them out. Now a note is lit while it's hovered or focused
+        *or* one of its chips' cards is open, previewed or pinned (`.lit` on
+        the note). Criticism notes ask `Reader` for their passage by slot
+        (`lightCriticism`) and the newest request shows, so one card closing
+        can't put out a passage another note just lit, and a pinned card's
+        passage comes back once a note hovered over it lets go. The tour's
+        Criticisms stop says so.
+      - **Known concepts keep their gold outline** (Patrick's add-on at
+        review): a green-edged chip read as the Criticisms notes' sage, so
+        only the ✓ is green now. And the ✓ was clipped: it grows in from
+        zero width inside `overflow: hidden`, and its open width, 0.8em, was
+        narrower than the bold glyph. It is 1em now, centred.
+      - **Abstract ↗ / PDF ↗ chips have an edge in light mode.** Light's
+        `--border` sat a hair off the white card. The shared `PaperLinks`
+        chips (card home and detail panel) take a muted-ink edge and the
+        composer's 1px shadow there, under `:where()` so the blue hover glow
+        still wins on specificity.
+      - **Node size is in the Citation Graph tour**: its first stop ("The
+        bigger a paper's circle, the more often it has been cited") and
+        "Reading the graph" (every node but the seed, whose size is fixed).
+        Until now it was explained nowhere; the rest of "Teach the visual
+        vocabulary" stays open.
+      - **A finished build no longer yanks the reader to the Citation
+        Graph.** `loadGraph` ended with an unconditional
+        `threadToolSet('graph')`, so opening the graph and walking to the
+        Reader or Criticisms while it built pulled you back when it landed,
+        and so did a settings-change rebuild run while you were on a card.
+        Now it switches only when the reader was on the graph (or on a fresh
+        exploration with no paper yet) both when the build began and when
+        it finished; otherwise the graph waits on its card.
+        `test/store/workspace.test.ts` pins all three cases.
+
 - [x] **A chat figure's chip opens its source, and a chip's blue words
       are links** *(v9.41.0, Patrick, 2026-12-09)* — the trace's "🖼 Showed
       Figure 1 of …" chip ends in a blue **source**, which goes where the

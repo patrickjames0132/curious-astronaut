@@ -682,8 +682,21 @@ export default function Reader({
     criticismNotes,
   )
   const criticismCard = useAnchoredCard(pageRef, '.reader-criticism')
-  // A hovered note's passage, lit in sage.
-  const [criticismLight, setCriticismLight] = useState<CriticismLight | null>(null)
+  // The passages criticism notes want lit, in sage, by note: a note asks
+  // while it's hovered or focused or its card is open. The newest shows, so
+  // a pinned card's passage comes back when a note hovered over it lets go,
+  // and a card closing can't put out another note's passage.
+  const [criticismLights, setCriticismLights] = useState<[string, CriticismLight][]>([])
+  const lightCriticism = useCallback(
+    (slot: string, light: CriticismLight | null) =>
+      setCriticismLights((current) => {
+        const rest = current.filter(([key]) => key !== slot)
+        if (light) return [...rest, [slot, light]]
+        return rest.length === current.length ? current : rest
+      }),
+    [],
+  )
+  const criticismLight = criticismLights.at(-1)?.[1] ?? null
   // **Give Lecture** (v8.50.0): a lecture on the whole paper, from the
   // Reader Assistant, each step lit in the paper as it's taught. By the
   // paper's title, outside the assistant (Patrick): under it in the text, and
@@ -819,12 +832,12 @@ export default function Reader({
                   quote={note.quote}
                   places={note.places}
                   card={criticismCard.controls}
-                  onLight={setCriticismLight}
+                  onLight={lightCriticism}
                 />
               ),
             }
           }),
-    [view, criticismPdfNotes, criticisms, criticismCard.controls],
+    [view, criticismPdfNotes, criticisms, criticismCard.controls, lightCriticism],
   )
   const pdfNotes = useMemo(
     () => [...(lectureNote ? [lectureNote] : []), ...conceptNotes, ...criticismMargin],
@@ -835,7 +848,7 @@ export default function Reader({
   const closeCriticism = criticismCard.close
   useLayoutEffect(() => {
     closeCriticism()
-    setCriticismLight(null)
+    setCriticismLights([])
   }, [view, ref, closeCriticism])
   // Stacked so they never overlap, each tied to its heading by a curve.
   useMarginNotes(
@@ -1474,7 +1487,7 @@ export default function Reader({
                     criticisms={criticisms}
                     quote={note.quote}
                     card={criticismCard.controls}
-                    onLight={setCriticismLight}
+                    onLight={lightCriticism}
                   />
                 ))}
                 <Blocks blocks={section.blocks} />

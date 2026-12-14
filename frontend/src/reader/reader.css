@@ -243,7 +243,8 @@
   margin-right: 8px;
 }
 .reader-criticisms.reader-concepts:hover .reader-concepts-link path,
-.reader-criticisms.reader-concepts:has(:focus-visible) .reader-concepts-link path {
+.reader-criticisms.reader-concepts:has(:focus-visible) .reader-concepts-link path,
+.reader-criticisms.reader-concepts.lit .reader-concepts-link path {
   stroke: var(--criticisms-ink);
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--criticisms-ink) 70%, transparent));
 }
@@ -317,25 +318,33 @@
 }
 /* Hover, or keyboard focus inside: not a clicked button's lingering focus,
    which kept it lit after "+N more" (Patrick). */
+/* `.lit`: one of the note's cards is open (Patrick, 2026-12-14), so the
+   curve stays lit while the pointer is on the card or focus is in it. */
 .reader-concepts:hover .reader-concepts-link path,
-.reader-concepts:has(:focus-visible) .reader-concepts-link path {
+.reader-concepts:has(:focus-visible) .reader-concepts-link path,
+.reader-concepts.lit .reader-concepts-link path {
   stroke: var(--knowledge-paper-ink);
   stroke-opacity: 0.9;
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--knowledge-paper-ink) 70%, transparent));
 }
+/* A known concept keeps the Knowledge Graph's gold outline, and only its ✓
+   is green (Patrick, 2026-12-14): a green-edged chip read as the Criticisms
+   card's sage. */
 .reader-concept.known {
-  border-color: color-mix(in srgb, var(--knowledge-known-ink) 55%, var(--border));
   color: var(--muted);
 }
 /* The ✓, in the Knowledge Graph's known green (Patrick): always in the DOM,
    so checking a concept off grows it in with a little overshoot, and taking
-   that back shrinks it away (in a chip and in the card's toggle alike). */
+   that back shrinks it away (in a chip and in the card's toggle alike).
+   Its box is a full 1em open: at 0.8em the bold glyph was wider than the
+   box, and `overflow: hidden` (there for the grow from 0) cut it off. */
 .reader-concept-check {
   display: inline-block;
   overflow: hidden;
   width: 0;
   margin-right: 0;
   color: var(--knowledge-known-ink);
+  text-align: center;
   font-weight: 700;
   opacity: 0;
   scale: 0.3;
@@ -348,8 +357,8 @@
 }
 .reader-concept.known .reader-concept-check,
 .reader-known-toggle[aria-pressed='true'] .reader-concept-check {
-  width: 0.8em;
-  margin-right: 0.25em;
+  width: 1em;
+  margin-right: 0.2em;
   opacity: 1;
   scale: 1;
 }

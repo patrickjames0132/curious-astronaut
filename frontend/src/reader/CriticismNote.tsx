@@ -9,7 +9,9 @@
  * for the knowledge graph"), and laid out with them (`useMarginNotes`), but
  * tied to its **passage**, not a heading: the reviewer quoted the words the
  * criticism is about, and the note finds them. Hovering the note lights the
- * passage, in sage.
+ * passage, in sage, and so does its card being open: the passage stays lit
+ * while the pointer is on the card or focus is in it (Patrick, 2026-12-14),
+ * as the note's curve does (`reader.css`'s `.lit`).
  *
  * In the text view the note finds its quote in its own section; in the PDF
  * view it is handed the places the server found (`useCriticismPdfNotes`).
@@ -20,7 +22,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Criticism, PdfPlace } from '../api'
 import { NOTES_CHANGED, type CardControls } from './links'
 import { findQuote, indexText } from './passages'
@@ -61,7 +63,8 @@ export function criticismOf(id: string): number {
  *        it in the note's section).
  * @param props.places Its passage in the PDF, when it's there.
  * @param props.card The criticism card's controls.
- * @param props.onLight Light its passage while hovered (null: put it out).
+ * @param props.onLight Light its passage, by the note's slot, while the note
+ *        is hovered or focused or its card is open (null: put it out).
  * @returns The note, or nothing when none of its criticisms is on the card.
  */
 export default function CriticismNote({
@@ -79,7 +82,7 @@ export default function CriticismNote({
   quote: string
   places?: PdfPlace[]
   card: CardControls
-  onLight: (light: CriticismLight | null) => void
+  onLight: (slot: string, light: CriticismLight | null) => void
 }) {
   const note = useRef<HTMLElement>(null)
   const [ranges, setRanges] = useState<Range[]>([])
@@ -116,18 +119,29 @@ export default function CriticismNote({
   }, [quote, places])
 
   const shown = numbers.filter((number) => criticisms[number - 1])
+  // Lit while the pointer is on the note, focus is in it, or one of its
+  // chips' cards is open, previewed or pinned: moving onto the card, or
+  // tabbing into it, no longer puts the passage out.
+  const [pointed, setPointed] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const cardOpen = shown.some((number) => card.open === criticismChipId(slot, number))
+  const lit = shown.length > 0 && (pointed || focused || cardOpen)
+  useEffect(() => {
+    onLight(slot, lit ? (places ? { places } : ranges.length ? { ranges } : null) : null)
+  }, [slot, lit, places, ranges, onLight])
+  // Gone (the view or the paper changed): let go of the passage.
+  useEffect(() => () => onLight(slot, null), [slot, onLight])
   if (!shown.length) return null
-  const light = () => onLight(places ? { places } : ranges.length ? { ranges } : null)
   return (
     <aside
       ref={note}
-      className="reader-concepts reader-criticisms"
+      className={`reader-concepts reader-criticisms${cardOpen ? ' lit' : ''}`}
       aria-label="From the Criticisms card"
       data-tour="reader-criticisms"
-      onPointerEnter={light}
-      onPointerLeave={() => onLight(null)}
-      onFocus={light}
-      onBlur={() => onLight(null)}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
       {/* The faint curve to the passage, drawn by useMarginNotes when the
           note sits in the margin. */}

@@ -774,7 +774,8 @@ export const READER_TOUR: TourStep[] = [
     body:
       'Once this paper’s Criticisms card has been gathered, a criticism the field raised ' +
       'about something the paper says or does is noted beside that passage, by its number. ' +
-      'Hover the note to light the passage; click a criticism for its summary and a quote ' +
+      'Hover the note to light the passage, which stays lit while a criticism’s card is ' +
+      'open; click a criticism for its summary and a quote ' +
       'from the paper that raised it. “Read in Criticisms” opens the card at it, and “Back ' +
       'to reading” there brings you back here.',
   },
@@ -894,6 +895,7 @@ export const GRAPH_TOUR: TourStep[] = [
     body:
       'The seed paper sits in gold; blue papers are the ones it cites and green the ones ' +
       'that cite it (in Force, references gather to the left and citers to the right). ' +
+      'The bigger a paper’s circle, the more often it has been cited. ' +
       'Click a paper to centre it and open its detail panel; while it’s open, everything ' +
       'it’s linked to stays lit and the rest dims, so point at a lit paper to see its ' +
       'links in turn. Click it again, or press Esc, to let go. Double-click a paper to ' +
@@ -1095,7 +1097,8 @@ export const GRAPH_TOUR: TourStep[] = [
     title: 'Reading the graph',
     body:
       'The legend names the colours: the seed in gold, references in blue, citations in ' +
-      'green. More entries appear only when they apply: the orange ring of a survey, pink ' +
+      'green. Every node but the seed is sized by how often its paper has been cited: ' +
+      'the bigger the circle, the more cited the paper. More entries appear only when they apply: the orange ring of a survey, pink ' +
       'for a paper you’ve expanded, and a dotted ring for a paper in Nova’s scope that ' +
       'your filters would otherwise hide. Point at References or Citations for what ' +
       'their edges mean.',

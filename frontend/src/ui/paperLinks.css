@@ -8,6 +8,15 @@
     border-color var(--motion-pop) var(--ease-rise),
     box-shadow var(--motion-pop) var(--ease-rise);
 }
+/* Light mode's --border is a hair off white, which the chips sat on unseen
+   (Patrick, 2026-12-14: "needs a stronger outline"). A mix of the muted ink
+   gives a grey edge that reads on a white card without turning into a box,
+   and a 1px shadow lifts them as the ask bar’s composer is lifted. `:where`
+   keeps the theme selector weightless, so the hover glow below still wins. */
+:where(:root[data-theme='light']) .paper-link {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: var(--composer-shadow);
+}
 /* A blue glowing outline under the pointer (Patrick, 2026-12-05), the tool
    cards' neon glow in miniature. */
 .paper-link:hover,
