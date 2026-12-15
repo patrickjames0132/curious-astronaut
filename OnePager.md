@@ -793,6 +793,50 @@ than deleted so the plan doesn't get re-proposed.
         today). It belongs with the Delete confirmation because it is the same
         question in the same place: "are you sure you want to lose this?"
 
+- [ ] **Keys for Skylab's file tree: Delete, Undo/Redo, Escape** — filed
+      2026-12-15, after v9.54.0 gave the tree picks (⌘/⇧-click) and ⌘C/⌘V.
+      **Comes after the confirmation ticket above**: a key that deletes
+      without asking is the slip that ticket exists to catch, so this one
+      reuses whatever it lands on rather than inventing its own.
+      - **Delete trashes the pick.** ⌫ (and ⌦) with the tree focused send
+        the picked rows to the system Trash, or the selected row when nothing
+        is picked: the same path as right-click → 🗑 Delete, through the
+        confirmation. It never fires while a rename input or the editor has
+        focus (`onTreeKey` already skips `HTMLInputElement`s). Worth deciding
+        whether a bare ⌫ is too easy to hit and ⌘⌫ (Finder's key) is the
+        safer one, or both.
+      - **Undo/Redo reverts file changes.** ⌘Z / ⌘⇧Z (Ctrl+Z / Ctrl+Y off
+        Mac) with the tree focused step back and forth through the tree's
+        own operations: new note/notebook/folder, rename, move (a whole
+        dragged pick is one step), paste (all pasted copies are one step),
+        and delete. Each step stores its inverse: a rename renames back, a
+        move moves back to the old folder, a create or paste trashes what it
+        made. Scoped to the tree, so ⌘Z in a note or a cell keeps undoing text.
+        - **Undoing a delete is the hard part.** `workspace.trash` calls
+          `send2trash`, which doesn't say where the file landed, and pulling a
+          file back out of the macOS/Windows Trash isn't portable. Likely shape:
+          Skylab moves deleted rows into its own hidden holding folder in the
+          workspace (dot-named, so the tree, `copy` and `locate` already skip
+          it), restores from there on Undo, and hands them to the system Trash
+          when the step falls off the stack or the app closes. The backend
+          gains a `restore`; ownership markers (`.skylab.json`) travel with
+          the rows, so a restored notebook keeps its paper.
+        - **If the confirmation ticket picks "undo instead of asking"** (its
+          Deleted · Undo toast), this stack is what backs the toast, so the two
+          share one implementation.
+        - The stack lives in the session, not on disk; changes made outside
+          the app (Finder, git) aren't on it, and an Undo whose target has since
+          moved or vanished says so in the header line instead of guessing.
+      - **Escape clears the highlight from anywhere in Skylab.** It works today
+        only while focus is inside the tree (`onTreeKey`); clicking into the
+        editor or the header leaves the band showing with no key to clear it.
+        Lift it so Escape clears the pick unless something nearer wants it: a
+        rename input, an open menu or the Files modal close first, one Escape
+        each, like the rail's Esc clear-all.
+      - **Help surfaces follow** in the same change: the tour's "Your files"
+        stop, the right-click menu's labels (show the shortcuts, ⌫ and ⌘Z,
+        beside Delete and an Undo entry), and `frontend/src/skylab/README.md`.
+
 - [ ] **Draw the Curious Astronaut full-figure mascot properly** — the
       **helmet mark is done and usable** (favicon, app tile, dock) and nothing
       is blocked on this. What is *not* done is the whole-body character: three
