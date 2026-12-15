@@ -508,6 +508,9 @@ export default function Sources({
                     disabled={rechunking?.id === source.id}
                     onClick={() => onRemove(source.id)}
                     aria-label={`Remove ${source.title}`}
+                    // Its figures already shown in lessons and answers are
+                    // pinned (v9.56.0), so those stay.
+                    title="Remove this source. Figures from it already shown in lessons and answers stay cached."
                   >
                     Remove
                   </button>

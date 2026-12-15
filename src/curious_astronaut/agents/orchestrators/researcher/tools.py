@@ -38,6 +38,7 @@ from ....integrations.arxiv import fulltext
 from ....services import pdf as pdf_service
 from ....services.graph import Edge, Node, Provider, surveys
 from ....services.sources import retrieval
+from ....storage import figures as pinned
 from ... import captions, events, library_figures, prompts, traversal
 from ...workers.search import papers, web
 from .config import BUDGETS
@@ -359,7 +360,8 @@ def _oa_pdf_url(node: Node, provider: Provider) -> str | None:
 
 
 def _node_figures(node: Node, provider: Provider) -> list[dict]:
-    """The paper's showable figures, as ``{"image", "caption"}`` dicts.
+    """The paper's showable figures, as ``{"image", "caption"}`` dicts
+    (a PDF float's also carry its ``token`` and ``position``, for pinning).
 
     One list, one numbering — ``_figure_list`` prints it and ``show_figure``
     indexes into it, so the number the model reads is always the figure it
@@ -405,9 +407,33 @@ def _node_figures(node: Node, provider: Provider) -> list[dict]:
         {
             "image": f"/api/pdf_figure/{token}/{position}",
             "caption": entry.get("caption") or "",
+            "token": token,
+            "position": position,
         }
         for position, entry in enumerate(mined.get("floats") or [])
     ]
+
+
+def _cited_link(figure: dict) -> str:
+    """The link a shown figure is kept under: pinned, for a mined PDF float.
+
+    A PDF float's live link names its place in the mined manifest, which a
+    re-mine can renumber, so its pixels are pinned as cited (v9.56.0,
+    ``storage/figures.py``). An ar5iv figure keeps the proxy link to arXiv's
+    own render.
+
+    Args:
+        figure: One of ``_node_figures``' dicts.
+
+    Returns:
+        Its pinned link, or its live one.
+    """
+    token, position = figure.get("token"), figure.get("position")
+    if not isinstance(token, str) or not isinstance(position, int):
+        return str(figure["image"])
+    return pinned.pinned_or(
+        lambda: pdf_service.render_figure(token, position), str(figure["image"])
+    )
 
 
 def _figure_list(node: Node, provider: Provider, index: int) -> str:
@@ -913,7 +939,7 @@ def show_figure(ctx: RunContext[ResearcherDeps], index: int, figure: int) -> str
     )
     deps.emit(
         events.Figure(
-            image=chosen["image"],
+            image=_cited_link(chosen),
             caption=caption_text,
             title=node.title,
             index=index,

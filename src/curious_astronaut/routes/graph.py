@@ -20,6 +20,7 @@ POST /api/paper/<ref>/pdf-find    -> where an answer's quotes are in the PDF
 GET /api/paper/<arxiv_id>/code     -> code & artifact links (Hugging Face Papers)
 GET /api/paper/<arxiv_id>/categories -> the paper's own arXiv category tags
 GET /api/pdf_figure/<token>/<n>    -> one mined PDF float, rendered to PNG
+GET /api/figures/<digest>          -> a figure a lesson or answer cited, pinned (v9.56.0)
 GET /api/figure_proxy?src=         -> same-origin proxy for an ar5iv image
 
 Two failure philosophies live here, on purpose: the *load-bearing* endpoints
@@ -54,6 +55,7 @@ from ..services.graph import Provider, growth, surveys
 from ..services.graph.shape import BuildShape
 from ..services.pdf import passages as pdf_passages
 from ..storage import cache
+from ..storage import figures as pinned_figures
 from .sse import sse, sse_response
 
 bp = Blueprint("graph", __name__)
@@ -958,6 +960,29 @@ def api_pdf_figure(token: str, figure_index: int) -> ResponseReturnValue:
         mimetype="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
     )
+
+
+@bp.get("/api/figures/<digest>")
+def api_pinned_figure(digest: str) -> ResponseReturnValue:
+    """Serve a figure a lesson or answer cited, as it was when cited (v9.56.0).
+
+    The link names the pixels' own SHA-256 (``storage/figures.py``), so it
+    can never come to mean another picture, and the browser may keep it for
+    good.
+
+    Args:
+        digest: The figure's SHA-256, 64 lowercase hex digits.
+
+    Returns:
+        The PNG, cacheable forever; 404 for a malformed digest or a figure
+        that isn't kept (swept, or never pinned here).
+    """
+    path = pinned_figures.path_of(digest)
+    if path is None or not path.is_file():
+        return Response(status=404)
+    response = send_file(path, mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 @bp.get("/api/figure_proxy")

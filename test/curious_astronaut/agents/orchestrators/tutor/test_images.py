@@ -580,3 +580,32 @@ def test_the_search_budget_is_the_tutors_knob(library, no_web, monkeypatch):
     monkeypatch.setitem(entry.extras, "image_searches", 2)
     deps = tutor_main._image_deps("Bellman equations", PICTURES)
     assert (deps.searches, deps.searches_left) == (2, 2)
+
+
+def test_a_placed_pdf_or_library_figure_is_pinned(monkeypatch):
+    """v9.56.0: a mined figure's live link names its place in a manifest, which
+    removing or re-mining the source breaks, so it's placed pinned; a web or
+    ar5iv image keeps its link, and a failed render keeps the live one."""
+    monkeypatch.setattr(images, "image_bytes", lambda key: (b"\x89PNG" + key.encode(), "image/png"))
+
+    def candidate(key: str, image: str) -> images.Candidate:
+        """One candidate of the given kind."""
+        return images.Candidate(key=key, origin="library", image=image, caption="", credit="Book")
+
+    library = images._cited_link(candidate("library:s1:3", "/api/sources/s1/figure/3"))
+    assert library.startswith("/api/figures/")
+    assert images._cited_link(candidate("pdf:tok:0", "/api/pdf_figure/tok/0")).startswith(
+        "/api/figures/"
+    )
+    assert images._cited_link(candidate("web:h", "/api/web_image/h")) == "/api/web_image/h"
+    assert images._cited_link(candidate("ar5iv:u", "/api/figure_proxy?src=u")) == (
+        "/api/figure_proxy?src=u"
+    )
+
+    def gone(key: str) -> tuple[bytes, str]:
+        raise ValueError("source removed")
+
+    monkeypatch.setattr(images, "image_bytes", gone)
+    assert images._cited_link(candidate("library:s1:3", "/api/sources/s1/figure/3")) == (
+        "/api/sources/s1/figure/3"
+    )

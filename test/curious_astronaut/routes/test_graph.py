@@ -751,3 +751,19 @@ def test_the_readers_pdf_routes_serve_a_library_source(client, monkeypatch, tmp_
     served = client.get("/api/paper/source:abc123/pdf")
     assert served.status_code == 200 and served.data.startswith(b"%PDF")
     assert client.get("/api/paper/source:nope/pdf").status_code == 404
+
+
+def test_a_pinned_figure_is_served_for_good(client):
+    """v9.56.0: a cited figure's pinned link serves its PNG, cacheable forever,
+    and nothing that isn't a pinned figure's digest reaches a file."""
+    from curious_astronaut.storage import figures
+
+    link = figures.pin(b"\x89PNG\r\n\x1a\npinned")
+    response = client.get(link)
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+    assert response.data == b"\x89PNG\r\n\x1a\npinned"
+    assert "immutable" in response.headers["Cache-Control"]
+    response.close()
+    assert client.get("/api/figures/" + "0" * 64).status_code == 404
+    assert client.get("/api/figures/not-a-digest").status_code == 404

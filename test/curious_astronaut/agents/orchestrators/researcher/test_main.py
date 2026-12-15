@@ -1361,3 +1361,17 @@ def test_the_web_pages_reach_the_chip_and_the_grounding_line(monkeypatch):
     traces = [event for event in out if isinstance(event, events.WebSearchTrace) and event.ok]
     assert all(trace.pages == [found] for trace in traces if not trace.pending)
     assert provenance_of(out).pages == [found]
+
+
+def test_a_shown_pdf_float_is_pinned_and_an_ar5iv_figure_is_not(monkeypatch):
+    """v9.56.0: a PDF float's live link names its place in the mined manifest,
+    which a re-mine can renumber, so the answer keeps its pixels instead."""
+    from curious_astronaut.agents.orchestrators.researcher import tools
+
+    monkeypatch.setattr(
+        tools.pdf_service, "render_figure", lambda token, index: b"\x89PNG" + token.encode()
+    )
+    floated = {"image": "/api/pdf_figure/tok/2", "caption": "", "token": "tok", "position": 2}
+    assert tools._cited_link(floated).startswith("/api/figures/")
+    ar5iv = {"image": "/api/figure_proxy?src=x", "caption": ""}
+    assert tools._cited_link(ar5iv) == "/api/figure_proxy?src=x"

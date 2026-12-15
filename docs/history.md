@@ -3088,6 +3088,52 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **Pin the figures a lesson or answer cites, so they outlive their
+      source** *(v9.56.0, shipped 2026-12-15)* — filed 2026-12-14 (Patrick), from the Knowledge Graph's
+      Reader cards. A figure link is the figure's *place in a list*:
+      `/api/sources/<id>/figure/<n>` (and `/api/pdf_figure/<token>/<n>` for a
+      paper's PDF). Removing a book from the Library, or removing and adding
+      it again (a new random id: `ingest.py`'s `uuid4`), breaks every saved
+      lesson's and answer's figure from it. On 2026-12-14 both library
+      sources cited in Patrick's sessions were dead. A source that is never
+      removed isn't safe either: its figure manifest is re-mined every 30
+      days, and better heuristics can renumber it, which would show the
+      **wrong** figure without any error.
+      - **The fix: snapshot what's cited.** When a lesson or answer places a
+        figure, render it once and store it content-addressed
+        (`data/figures/<sha256>.png`, so one figure cited twice is stored
+        once), and serve the link from there. One to three images per
+        lesson, not a book's worth.
+      - **A carve-out from `docs/pdf-mining.md`, which settles that pixels
+        are never stored server-side.** Its argument is against *eager*
+        caching (every mined figure, used or not, frozen at today's dpi), and
+        it still holds; this stores only what was cited, as it was cited.
+        Write the carve-out into the doc in the same change.
+      - **Costs to settle while building:** a cleanup sweep for figures
+        nothing references any more; the Library's Remove warning (in the
+        delete-confirmation ticket under UI & rendering polish) saying that
+        cited figures stay; pinned figures keep the dpi they were rendered at.
+      - **Considered and set aside:** *stable addresses* (a figure by page
+        and caption label, not position), which can't bring back a deleted
+        source and fail on uncaptioned figures; and *content-hashed source
+        ids*, which only help a byte-identical re-add and could make a
+        renumbered figure *look* fine.
+      - **Old links can't be pinned after the fact.** v9.47.0's `FigCard`
+        fallback (a caption, and a line saying the source is gone) stays
+        for those.
+      - **As shipped (v9.56.0):** `storage/figures.py` keeps the PNG of
+        every library or paper-PDF figure a lesson (`show_image`) or answer
+        (`show_figure`, `show_source_figure`) places, in
+        `data/figures/<sha256>.png`, served from `/api/figures/<sha256>`
+        (cacheable forever). ar5iv and web images keep their links; a
+        figure that can't be pinned keeps its live one. The sweep
+        (`sweep_unreferenced`) runs once per server start on a background
+        thread, keeping anything a saved exploration or a cached lesson
+        links and anything younger than a day. The carve-out is
+        `docs/pdf-mining.md`'s "Pinned figures". The Library's Remove
+        button now says cited figures "stay cached" (Patrick's wording);
+        the delete-confirmation ticket carries the same line.
+
 - [x] **Mention a chat in another space, both ways** *(v9.32.0;
       Patrick, 2026-12-07)*: stage 2b of the "Read any PDF or web page,
       not only arXiv" plan. Until now `@thread[…]` reached only the open
