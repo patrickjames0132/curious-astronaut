@@ -334,10 +334,10 @@ button.skylab-crumb:focus-visible {
   inset: 0;
   z-index: 30;
 }
+/* Fixed, placed by its row (FileTree) under the button it opened from, so
+   neither the Files modal nor the panel, both scrolling, clips it. */
 .skylab-menu {
-  position: absolute;
-  top: 100%;
-  right: 4px;
+  position: fixed;
   z-index: 31;
   display: flex;
   flex-direction: column;
@@ -349,6 +349,9 @@ button.skylab-crumb:focus-visible {
   box-shadow: 0 10px 28px var(--shadow);
 }
 .skylab-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 7px 10px;
   border: none;
   border-radius: 6px;
@@ -362,6 +365,12 @@ button.skylab-crumb:focus-visible {
 .skylab-menu button:hover,
 .skylab-menu button:focus-visible {
   background: var(--hover);
+}
+.skylab-menu button svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
 }
 .skylab-menu button.danger {
   color: #d9705c;
