@@ -2094,9 +2094,9 @@ than deleted so the plan doesn't get re-proposed.
            under one bar in the notebook and the chat, marked purple; Revert
            all restores them as one Undo step and says the kernel still holds
            what ran. Stage 5's planned steps are done.
-         - **Still open:** a run's chip finds its cell by number, so cells
-           added above it since move where it lands; record the cell's id
-           instead (Nova's edits number cells the same way).
+         - ✓ **Cells by id shipped in v9.52.1**: Nova's edits, runs and
+           chips find cells by their nbformat id, so cells the reader adds
+           or deletes meanwhile don't move where they land.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.

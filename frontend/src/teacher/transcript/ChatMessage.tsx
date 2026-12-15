@@ -128,7 +128,7 @@ function TraceLine({
               onClick={(event) => {
                 // The bubble itself re-lights this answer's papers; this isn't that.
                 event.stopPropagation()
-                requestCellReveal(file, cell)
+                requestCellReveal(file, cell, trace.cell_id)
               }}
             >
               {word}
@@ -164,7 +164,7 @@ function TraceLine({
                 onClick={(event) => {
                   // The bubble itself re-lights this answer's papers; this isn't that.
                   event.stopPropagation()
-                  requestCellReveal(file, cell)
+                  requestCellReveal(file, cell, trace.cell_id)
                 }}
               >
                 {outcome}

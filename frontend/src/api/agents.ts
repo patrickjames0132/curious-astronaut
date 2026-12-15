@@ -87,6 +87,9 @@ export type SkylabRunMode = 'ask' | 'autonomous'
  *  first. `cell` is 1-based, as the notebook was numbered for the model. */
 export interface CellRunEvent {
   cell: number
+  /** The cell's nbformat id, which the notebook finds it by; the number only
+   *  when it's empty. */
+  cell_id?: string
   event: CellEvent | { type: 'start' }
 }
 
@@ -96,6 +99,10 @@ export interface CellRunEvent {
 export interface CellEditEvent {
   operation: 'write' | 'insert'
   cell: number
+  /** The cell written or added, by its nbformat id (a new cell takes it). */
+  cell_id?: string
+  /** An insert's place: the id of the cell it follows, "" for first. */
+  after_id?: string | null
   cell_type: 'code' | 'markdown'
   source: string
 }
@@ -628,6 +635,9 @@ export interface TraceEvent {
   file?: string
   /** The cell it ran, 1-based as numbered for the model — run. */
   cell?: number
+  /** The cell's nbformat id — run and edit: the chip opens the notebook at
+   *  it wherever it has moved (absent on older saves, which use `cell`). */
+  cell_id?: string
   /** It ran and raised, or was stopped at its time limit — run. */
   failed?: boolean
   /** A cell's source written, or a cell added — edit (Skylab stage 5). */

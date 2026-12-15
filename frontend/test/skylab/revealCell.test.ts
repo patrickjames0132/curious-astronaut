@@ -25,6 +25,11 @@ it('opens Skylab at the notebook and leaves the cell for its editor to take, onc
   expect(revealed).toHaveBeenCalledOnce()
   // Another notebook's editor doesn't take it; this one does, once.
   expect(takeCellReveal('RL/other.ipynb')).toBeNull()
-  expect(takeCellReveal('RL/dqn.ipynb')).toBe(7)
+  expect(takeCellReveal('RL/dqn.ipynb')).toEqual({ number: 7 })
   expect(takeCellReveal('RL/dqn.ipynb')).toBeNull()
+})
+
+it('carries the cell’s id when the chip has one', () => {
+  requestCellReveal('RL/dqn.ipynb', 7, 'c42')
+  expect(takeCellReveal('RL/dqn.ipynb')).toEqual({ id: 'c42', number: 7 })
 })

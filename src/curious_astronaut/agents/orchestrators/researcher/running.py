@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import re
 import time
+import uuid
 from typing import Any, Literal
 
 from pydantic_ai import RunContext
@@ -177,22 +178,26 @@ def run_cell(ctx: RunContext[ResearcherDeps], cell: int) -> str:
             failed: It ran and raised, or was stopped.
             pending: It's running now.
         """
-        deps.emit(events.RunTrace(ok=ok, file=deps.notebook_path, cell=cell, failed=failed, pending=pending))
+        deps.emit(
+            events.RunTrace(
+                ok=ok, file=deps.notebook_path, cell=cell, cell_id=target.id, failed=failed, pending=pending
+            )
+        )
 
     chip(pending=True)
-    deps.emit(events.CellRun(cell=cell, event={"type": "start"}))
+    deps.emit(events.CellRun(cell=cell, cell_id=target.id, event={"type": "start"}))
     outputs: list[dict[str, Any]] = []
     try:
         cell_id = kernels.pool.execute(deps.kernel, source)
         stream = kernels.pool.stream(deps.kernel, cell_id)
     except kernels.NoSuchKernel as error:
-        deps.emit(events.CellRun(cell=cell, event={"type": "gone"}))
+        deps.emit(events.CellRun(cell=cell, cell_id=target.id, event={"type": "gone"}))
         chip(ok=False)
         return f"Cell {cell} couldn't run: {error}"
     interrupted = False
     for event in stream:
         if event["type"] != "ping":
-            deps.emit(events.CellRun(cell=cell, event=event))
+            deps.emit(events.CellRun(cell=cell, cell_id=target.id, event=event))
         if event["type"] == "output":
             outputs.append(event["output"])
         elif event["type"] == "clear":
@@ -225,15 +230,26 @@ def _edited(deps: ResearcherDeps, operation: Literal["write", "insert"], cell: i
         cell: The cell's number after the edit.
     """
     made = deps.notebook[cell - 1]
+    # By id, so it lands right even if the reader added or deleted cells
+    # meanwhile; an insert names the cell it follows ("" for first). A
+    # preceding cell with no id gives None, so the number decides: "" would
+    # read as "first".
+    after: str | None = None
+    if operation == "insert":
+        after = (deps.notebook[cell - 2].id or None) if cell > 1 else ""
     deps.emit(
         events.CellEdit(
             operation=operation,
             cell=cell,
+            cell_id=made.id,
+            after_id=after,
             cell_type=made.kind,
             source=made.source,
         )
     )
-    deps.emit(events.EditTrace(ok=True, file=deps.notebook_path, cell=cell, operation=operation))
+    deps.emit(
+        events.EditTrace(ok=True, file=deps.notebook_path, cell=cell, cell_id=made.id, operation=operation)
+    )
 
 
 def _may_edit(deps: ResearcherDeps) -> str | None:
@@ -277,7 +293,7 @@ def write_cell(ctx: RunContext[ResearcherDeps], cell: int, source: str) -> str:
         return f"There is no cell {cell}: the notebook has {len(deps.notebook)} cells."
     deps.cell_edits_left -= 1
     old = deps.notebook[cell - 1]
-    deps.notebook[cell - 1] = NotebookCell(kind=old.kind, source=source, runs=old.runs)
+    deps.notebook[cell - 1] = NotebookCell(kind=old.kind, source=source, runs=old.runs, id=old.id)
     _edited(deps, "write", cell)
     return f"Wrote cell {cell}."
 
@@ -313,6 +329,9 @@ def insert_cell(
             "cells (0 adds one first)."
         )
     deps.cell_edits_left -= 1
-    deps.notebook.insert(after, NotebookCell(kind="markdown" if markdown else "code", source=source))
+    deps.notebook.insert(
+        after,
+        NotebookCell(kind="markdown" if markdown else "code", source=source, id=uuid.uuid4().hex[:16]),
+    )
     _edited(deps, "insert", after + 1)
     return f"Added cell {after + 1}; the cells after it moved down one."

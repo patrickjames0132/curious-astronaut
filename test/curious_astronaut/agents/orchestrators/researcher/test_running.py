@@ -382,3 +382,46 @@ def test_the_readers_budget_reaches_the_tools(monkeypatch):
 def test_a_bigger_run_budget_allows_more_edits():
     assert running.edits_for(RunBudget(runs=40)) == 120
     assert running.edits_for(RunBudget(runs=5)) == running.CELL_EDITS
+
+
+def test_events_and_chips_carry_cell_ids(monkeypatch):
+    # The notebook finds cells by id, so cells the reader adds or deletes
+    # during an answer don't move where Nova's edits and runs land.
+    pool = FakePool([{"type": "done"}])
+    monkeypatch.setattr(running.kernels, "pool", pool)
+    cells = [
+        NotebookCell(kind="code", source="a = 1", id="first"),
+        NotebookCell(kind="code", source="b = 2", id="second"),
+    ]
+    model = scripted(
+        [("write_cell", ['{"cell": 2, "source": "b = 3"}'])],
+        [("insert_cell", ['{"after": 1, "source": "c = 4"}'])],
+        [("run_cell", ['{"cell": 2}'])],
+        [final("Done.", [], kind="conversational")],
+    )
+    with researcher.agent.override(model=model):
+        out = list(ask(model, monkeypatch, kernel="k1", notebook=cells, notebook_path="RL/dqn.ipynb"))
+    write, insert = [event for event in out if isinstance(event, events.CellEdit)]
+    assert (write.cell_id, write.after_id) == ("second", None)
+    # A new cell gets a fresh id, follows "first" by id, and its run uses it.
+    assert insert.after_id == "first"
+    assert insert.cell_id and insert.cell_id not in {"first", "second"}
+    runs = {event.cell_id for event in out if isinstance(event, events.CellRun)}
+    assert runs == {insert.cell_id}
+    chips = [event.cell_id for event in out if isinstance(event, (events.EditTrace, events.RunTrace))]
+    assert chips[:2] == ["second", insert.cell_id]
+    assert set(chips[2:]) == {insert.cell_id}
+
+
+def test_an_insert_after_a_cell_without_an_id_goes_by_number(monkeypatch):
+    # A notebook that sent no ids: the insert's after_id is None, not "",
+    # which the notebook would read as "first".
+    cells = [NotebookCell(kind="code", source="a = 1"), NotebookCell(kind="code", source="b = 2")]
+    model = scripted(
+        [("insert_cell", ['{"after": 2, "source": "c = 3"}'])],
+        [final("Done.", [], kind="conversational")],
+    )
+    with researcher.agent.override(model=model):
+        out = list(ask(model, monkeypatch, kernel="k1", notebook=cells, notebook_path="RL/dqn.ipynb"))
+    (insert,) = [event for event in out if isinstance(event, events.CellEdit)]
+    assert (insert.cell, insert.after_id) == (3, None)

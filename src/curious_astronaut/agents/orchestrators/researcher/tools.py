@@ -59,11 +59,16 @@ class NotebookCell:
         runs: How many times Nova has run it this answer, against the
             budget's attempts per cell; a rewrite (``running.write_cell``)
             keeps the count.
+        id: Its nbformat cell id, as the notebook sent it (a cell Nova adds
+            gets a fresh one). Events and chips carry it, so the notebook
+            finds the cell even after the reader adds or deletes cells
+            around it; the numbers are only the model's view.
     """
 
     kind: Literal["code", "markdown"]
     source: str
     runs: int = 0
+    id: str = ""
 
 
 @dataclass(frozen=True)

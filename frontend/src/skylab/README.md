@@ -292,8 +292,16 @@ and the server is never sent leave to run.
   waits there until the notebook's editor has loaded and takes it, or the
   editor already showing the file hears the window event; it's selected,
   scrolled to the middle and lit a moment (`nb-cell-shown`). The chip
-  keeps the path and number, so a saved turn's still works; a number, so
-  cells added above it since move where it lands.
+  keeps the path, the number and (since v9.52.1) the cell's id, so a saved
+  turn's still works and lands on its cell wherever it has moved; a chip
+  saved before the ids goes by the number.
+- **Cells by id** (v9.52.1). Nova's events carry each cell's nbformat id
+  (`cell_id`, and an insert's `after_id`), and `showNovaRun` /
+  `applyNovaEdit` find cells by it, so cells the reader adds or deletes
+  during an answer don't move where Nova's edits and runs land. A cell
+  Nova adds takes the id the server made (`insertAfter`/`insertFirst`'s
+  `id`, unless taken), so its later runs find it. The number is the
+  fallback, for a notebook that sent no ids.
 - **Nova edits as it goes** (v9.38.0). Its `write_cell` / `insert_cell`
   come back as `cell_edit` events, and `applyNovaEdit` makes each in the
   notebook's session at once (`SkylabCells.replace`, or `insertAfter` the

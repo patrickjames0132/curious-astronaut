@@ -215,9 +215,12 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   useEffect(() => {
     if (!loaded_) return
     const reveal = () => {
-      const number = takeCellReveal(path)
-      if (number === null) return
-      const cellId = session.cells[number - 1]?.id
+      const asked = takeCellReveal(path)
+      if (asked === null) return
+      // By id, wherever the cell has moved; by number for an older chip.
+      const cellId =
+        session.cells.find((cell) => cell.id === asked.id)?.id ??
+        session.cells[asked.number - 1]?.id
       if (!cellId) return
       setSelected(cellId)
       requestAnimationFrame(() => {
