@@ -6823,6 +6823,21 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's tree loses its new-item row; the run mode's ▷ fits its bar**
+      *(v9.53.0, Patrick, 2026-12-15)*
+      - **No + Note / + Notebook / + Folder row** above the file tree:
+        things are made from a folder's **+** menu (v9.52.0) and the empty
+        page's + New Note / + New Notebook. The row's container query (its
+        words dropped when the panel was narrow) and the panel's
+        `container-type` went with it, as did its tour stop; the "Your
+        files" stop now says what a note and a notebook are. Known gap: a
+        folder at the very top of Skylab can no longer be made in the app.
+      - **The run mode's ▷** in Nova's question box sat on the text
+        baseline, reading low, and filled only 10 by 13 of its 24 box,
+        reading small beside the model's network glyph. It's `display:
+        block` now, like that glyph (`.run-glyph`), and a larger triangle,
+        a touch right of centre where a triangle looks centred.
+
 - [x] **Skylab's row menus: + makes things, and both float**
       *(v9.52.0, Patrick, 2026-12-15)* — two polish items on the file tree.
       - **A folder's + is the "new" menu**: *New note*, *New notebook*,
