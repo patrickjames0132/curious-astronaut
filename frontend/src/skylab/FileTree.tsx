@@ -209,6 +209,8 @@ function TreeRow(props: TreeRowProps) {
   const onRenameKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') commit()
     if (event.key === 'Escape') {
+      // Not the files modal's Escape either: that would close it mid-rename.
+      event.preventDefault()
       event.stopPropagation()
       setDraft(label)
       setEditing(false)

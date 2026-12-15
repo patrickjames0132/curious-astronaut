@@ -424,8 +424,18 @@ The backend's `move` refuses a name already taken in the destination.
 edge, as with the app's other side panels: `ui/useResizablePanel` with
 `side: 'left'`, 200–560px, and at most 45% of the window, the width
 remembered. **«** at its foot folds it to a 34px strip with a **purple
-folder** at its top, *File Explorer*, and **»** at its foot, either
-opening it again (v9.21.0, Patrick: redundant, and both wanted). Dragging well past
+folder** at its top, *File Explorer*, and **»** at its foot, which opens it
+again. **The folder opens the tree in a modal beside the strip** (Patrick,
+2026-12-15; until then it unfolded the panel too), as the folded app rail's
+speech bubble opens the explorations: the same native `<dialog>` and frame
+(`.explorations-dialog` in `shell/shell.css`), placed by the folder's own
+position. One tree is mounted at a time: it moves into the modal while
+that's open, so the rename that greets a new note happens in the tree on
+screen. Files nest deeper than explorations, so in the modal the names keep
+their full length and the tree **scrolls sideways** as well as down, under a
+header that stays put. Opening a note or notebook from it closes it; a
+folder only unfolds. Escape closes it, except mid-rename, where it abandons
+the rename. Dragging well past
 the floor folds it too, and dragging the strip outward reopens it, as the
 app's left rail does. « sits at the open panel's right end, by the edge it
 folds toward. It opens at

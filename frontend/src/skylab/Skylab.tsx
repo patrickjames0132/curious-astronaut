@@ -17,7 +17,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   createSkylabFolder,
   createSkylabNote,
@@ -153,6 +153,18 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
   const editor = useRef<NoteEditorHandle>(null)
   // The notebooks still running (stage 5), for the tree's spinners.
   const runningNotebooks = useRunningNotebooks()
+  // Folded, the strip's folder opens the tree in a modal beside it, as the
+  // folded rail's speech bubble opens the explorations (Patrick, 2026-12-15).
+  // One tree at a time: it moves into the modal while that's open, so a
+  // rename or a new note's rename happens in the tree on screen.
+  const filesDialog = useRef<HTMLDialogElement>(null)
+  const filesDialogId = useId()
+  const [filesDialogAt, setFilesDialogAt] = useState<{ left: number; top: number } | null>(null)
+  const filesDialogOpen = filesDialogAt !== null
+  // The tree unfolding (the tour's stop, say) takes it back to the panel.
+  useEffect(() => {
+    if (treeShown && filesDialog.current?.open) filesDialog.current.close()
+  }, [treeShown])
 
   /** Read the tree again from disk; the reader may have changed it in Finder. */
   const reload = useCallback(async () => {
@@ -348,6 +360,94 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
       if (isWithin(selected, entry.path)) setSelected(parentOf(entry.path) || null)
     })
 
+  // The tree itself, in the panel or, folded, in the modal. Empty space in
+  // it is the top level: drop there to move something out of every folder.
+  const treeView = (
+    <div
+      className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
+      onDragOver={(event) => {
+        if (!dragging) return
+        if (!canDrop('')) {
+          setDropTarget(null)
+          return
+        }
+        event.preventDefault()
+        setDropTarget('')
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDropTarget(null)
+        }
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        const from = dragging
+        endDrag()
+        if (from && canDrop('')) void move(from, '')
+      }}
+    >
+      {tree && entries.length === 0 && (
+        <p className="skylab-tree-empty">
+          Nothing here yet. Start a note, or open a paper’s Skylab card to get its folder.
+        </p>
+      )}
+      <FileTree
+        entries={entries}
+        running={runningNotebooks}
+        expanded={expanded}
+        selected={selected}
+        renaming={renaming}
+        onRenameStarted={() => setRenaming(null)}
+        onToggle={(path) =>
+          setExpanded((prev) => {
+            const next = new Set(prev)
+            if (next.has(path)) next.delete(path)
+            else next.add(path)
+            return next
+          })
+        }
+        openNote={openNote}
+        dragging={dragging}
+        dropTarget={dropTarget}
+        canDrop={canDrop}
+        onDragStart={setDragging}
+        onDragEnd={endDrag}
+        onDragTarget={setDropTarget}
+        onDrop={(folder) => {
+          const from = dragging
+          endDrag()
+          if (from) void move(from, folder)
+        }}
+        onSelect={(entry) => {
+          // A folder closes the open note, back to its "+ New Note"
+          // page; the open note clicked again closes too, selecting
+          // its folder (Patrick: the editor was a dead end).
+          const opens = entry.kind === 'note' || entry.kind === 'notebook'
+          // From the modal, a file opened (or closed) is where you were
+          // going: the modal gets out of its way. A folder only unfolds.
+          if (opens && filesDialog.current?.open) filesDialog.current.close()
+          if (opens && entry.path === openNote) {
+            setOpenNote(null)
+            setSelected(parentOf(entry.path) || null)
+            return
+          }
+          setSelected(entry.path)
+          setOpenNote(opens ? entry.path : null)
+        }}
+        onNewNote={(parent) => void newNote(parent)}
+        onNewNotebook={(parent) => void newNotebook(parent)}
+        onNewFolder={(parent) => void newFolder(parent)}
+        onRename={(entry, name) => void rename(entry, name)}
+        onTrash={(entry) => void trash(entry)}
+      />
+      {tree?.truncated && (
+        <p className="skylab-tree-empty">
+          The folder holds more than Skylab lists; the rest is still on disk.
+        </p>
+      )}
+    </div>
+  )
+
   return (
     <section className="skylab" data-tour="skylab" aria-label="Skylab">
       <header className="skylab-head">
@@ -427,15 +527,23 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
           data-tour={treeShown ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
-          {/* Folded, the strip's way back to the files (Patrick): a purple
-              folder at its top, as well as the » at its foot. */}
+          {/* Folded, the strip's purple folder opens the files in a modal
+              beside it (Patrick, 2026-12-15), as the folded rail's bubble
+              opens the explorations; » at its foot unfolds the panel. */}
           {!treeShown && (
             <button
               type="button"
-              className="skylab-side-reopen"
-              onClick={() => foldTree(true)}
+              className={`skylab-side-reopen${filesDialogOpen ? ' active' : ''}`}
+              onClick={(event) => {
+                const place = event.currentTarget.getBoundingClientRect()
+                setFilesDialogAt({ left: place.right + 6, top: place.top })
+                filesDialog.current?.showModal()
+              }}
               title="File Explorer"
               aria-label="File Explorer"
+              aria-haspopup="dialog"
+              aria-expanded={filesDialogOpen}
+              aria-controls={filesDialogId}
             >
               <FolderGlyph open={false} />
             </button>
@@ -483,89 +591,42 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
                 <span className="skylab-tool-label">Folder</span>
               </button>
             </div>
-            {/* Empty space in the tree is the top level: drop there to move
-              something out of every folder. */}
-            <div
-              className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
-              onDragOver={(event) => {
-                if (!dragging) return
-                if (!canDrop('')) {
-                  setDropTarget(null)
-                  return
-                }
-                event.preventDefault()
-                setDropTarget('')
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  setDropTarget(null)
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                const from = dragging
-                endDrag()
-                if (from && canDrop('')) void move(from, '')
-              }}
-            >
-              {tree && entries.length === 0 && (
-                <p className="skylab-tree-empty">
-                  Nothing here yet. Start a note, or open a paper’s Skylab card to get its folder.
-                </p>
-              )}
-              <FileTree
-                entries={entries}
-                running={runningNotebooks}
-                expanded={expanded}
-                selected={selected}
-                renaming={renaming}
-                onRenameStarted={() => setRenaming(null)}
-                onToggle={(path) =>
-                  setExpanded((prev) => {
-                    const next = new Set(prev)
-                    if (next.has(path)) next.delete(path)
-                    else next.add(path)
-                    return next
-                  })
-                }
-                openNote={openNote}
-                dragging={dragging}
-                dropTarget={dropTarget}
-                canDrop={canDrop}
-                onDragStart={setDragging}
-                onDragEnd={endDrag}
-                onDragTarget={setDropTarget}
-                onDrop={(folder) => {
-                  const from = dragging
-                  endDrag()
-                  if (from) void move(from, folder)
-                }}
-                onSelect={(entry) => {
-                  // A folder closes the open note, back to its "+ New Note"
-                  // page; the open note clicked again closes too, selecting
-                  // its folder (Patrick: the editor was a dead end).
-                  const opens = entry.kind === 'note' || entry.kind === 'notebook'
-                  if (opens && entry.path === openNote) {
-                    setOpenNote(null)
-                    setSelected(parentOf(entry.path) || null)
-                    return
-                  }
-                  setSelected(entry.path)
-                  setOpenNote(opens ? entry.path : null)
-                }}
-                onNewNote={(parent) => void newNote(parent)}
-                onNewNotebook={(parent) => void newNotebook(parent)}
-                onNewFolder={(parent) => void newFolder(parent)}
-                onRename={(entry, name) => void rename(entry, name)}
-                onTrash={(entry) => void trash(entry)}
-              />
-              {tree?.truncated && (
-                <p className="skylab-tree-empty">
-                  The folder holds more than Skylab lists; the rest is still on disk.
-                </p>
-              )}
-            </div>
+            {!filesDialogOpen && treeView}
           </div>
+          <dialog
+            ref={filesDialog}
+            id={filesDialogId}
+            className="explorations-dialog skylab-files-dialog"
+            style={
+              filesDialogAt
+                ? {
+                    left: `max(8px, min(${filesDialogAt.left}px, calc(100vw - 374px)))`,
+                    top: `${filesDialogAt.top}px`,
+                    maxHeight: `calc(100dvh - ${filesDialogAt.top + 16}px)`,
+                  }
+                : undefined
+            }
+            aria-label="File Explorer"
+            onClose={() => setFilesDialogAt(null)}
+            onKeyDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) filesDialog.current?.close()
+            }}
+          >
+            <div className="explorations-dialog-content">
+              <div className="explorations-dialog-header">
+                <p className="rail-heading">Files</p>
+                <button
+                  type="button"
+                  aria-label="Close the files"
+                  onClick={() => filesDialog.current?.close()}
+                >
+                  ×
+                </button>
+              </div>
+              {filesDialogOpen && treeView}
+            </div>
+          </dialog>
           <div className="skylab-side-foot">
             <button
               type="button"

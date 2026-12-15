@@ -965,3 +965,37 @@ button.skylab-crumb:focus-visible {
     animation: none;
   }
 }
+
+/* Folded, the strip's folder opens the files in a modal (Patrick,
+   2026-12-15): the explorations modal's frame (`shell.css`), placed beside
+   the folder by Skylab. Files nest deeper than explorations ever do, so the
+   names keep their full length and the tree scrolls sideways as well as
+   down; the header stays put while it does. */
+.skylab-files-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.skylab-files-dialog .explorations-dialog-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 6px;
+}
+.skylab-files-dialog .skylab-tree {
+  overflow: auto;
+  padding: 0 0 8px;
+}
+/* Every row as wide as the widest, so a hover or a selection is one band. */
+.skylab-files-dialog .skylab-tree-list {
+  width: max-content;
+  min-width: 100%;
+}
+.skylab-files-dialog .skylab-row-name {
+  overflow: visible;
+  text-overflow: clip;
+}
+.skylab-side-reopen.active {
+  background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
+}

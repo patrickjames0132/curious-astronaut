@@ -336,10 +336,54 @@ it('folds the file tree with «, leaving » and a File Explorer folder to open i
   expect(screen.getByRole('button', { name: 'Show the files' })).toBeTruthy()
   const folder = screen.getByRole('button', { name: 'File Explorer' })
   expect(folder.title).toBe('File Explorer')
-  fireEvent.click(folder)
+  fireEvent.click(screen.getByRole('button', { name: 'Show the files' }))
   expect(panel().className).not.toContain('folded')
   expect(localStorage.getItem('ca.skylabTreeOpen')).toBe('1')
   expect(screen.queryByRole('button', { name: 'File Explorer' })).toBeNull()
+})
+
+it('opens the folded tree in a modal from the strip’s folder, closing it on a note', async () => {
+  localStorage.setItem('ca.skylabTreeOpen', '0')
+  // jsdom has <dialog> but not its modal methods: open and close by hand.
+  const showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  })
+  const close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  })
+  Object.assign(HTMLDialogElement.prototype, { showModal, close })
+  try {
+    render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
+    await screen.findByText('~/Documents/Skylab')
+    const panel = screen.getByRole('navigation', { name: 'Skylab files' })
+    const folder = screen.getByRole('button', { name: 'File Explorer' })
+    expect(folder.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(folder)
+    expect(showModal).toHaveBeenCalled()
+    const dialog = document.querySelector<HTMLDialogElement>('dialog.skylab-files-dialog')!
+    // The tree moved into the modal; the panel stays folded.
+    expect(dialog.querySelector('.skylab-tree')).toBeTruthy()
+    expect(panel.querySelector('.skylab-side-inner .skylab-tree')).toBeNull()
+    expect(panel.className).toContain('folded')
+    expect(folder.getAttribute('aria-expanded')).toBe('true')
+
+    // A folder only unfolds; the modal stays.
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Deep RL$/ }))
+    expect(dialog.hasAttribute('open')).toBe(true)
+    // A note opens and the modal gets out of the way, the tree back in the panel.
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Playing Atari$/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^notes$/ }))
+    expect(dialog.hasAttribute('open')).toBe(false)
+    expect(panel.querySelector('.skylab-side-inner .skylab-tree')).toBeTruthy()
+    expect(folder.getAttribute('aria-expanded')).toBe('false')
+  } finally {
+    // Back to jsdom's own dialog, which has neither.
+    for (const method of ['showModal', 'close'] as const)
+      delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>)[method]
+    localStorage.removeItem('ca.skylabTreeOpen')
+  }
 })
 
 it('keeps the new-item buttons named whether or not their words show', async () => {
