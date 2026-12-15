@@ -88,8 +88,8 @@ export interface CanvasLink {
 
 /**
  * A node's fill (v8.17.0, Patrick). A known item is **green**. A concept is
- * **grey** until it has been explored (its lesson opened, or broken down) and
- * **violet** after; the paper is always gold. Outlines follow the citation
+ * **grey** until it has been explored (its lesson opened or written, or
+ * broken down) and **violet** after; the paper is always gold. Outlines follow the citation
  * graph and are the views' business: black on every node, the canvas's hard
  * ink on the open one, the selection blue on picked ones. Until
  * v8.17.0 an opened item was grey and a known one grey with a ✓, and a
@@ -106,8 +106,11 @@ export function nodeLook(map: KnowledgeMap, node: KnowledgeNode): { color: strin
       color: map.known.includes(node.id) ? KNOWLEDGE_COLOR.known : KNOWLEDGE_COLOR.synthesis,
     }
   // A lesson waiting to be rewritten after a "Break it down again" reads as
-  // new again, whatever its breakdown, until it is opened (v8.23.0, Patrick).
-  const explored = (!!node.visited || !!node.expanded) && !node.freshLesson
+  // new again, whatever its breakdown, until it is opened (v8.23.0, Patrick)
+  // or written. A written lesson counts as explored (v9.50.0, Patrick): with
+  // lessons written as items arrive, an item stayed grey with its lesson
+  // ready, and the colour no longer said which lessons were there.
+  const explored = (!!node.visited || !!node.expanded || !!node.lesson) && !node.freshLesson
   const base =
     node.id === map.rootId
       ? KNOWLEDGE_COLOR.root

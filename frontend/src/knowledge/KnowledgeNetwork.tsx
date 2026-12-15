@@ -99,6 +99,8 @@ import {
   withoutItems,
 } from './model'
 import { useLessons } from './useLessons'
+import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
+import { useFeatureReady } from '../setup/readiness'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
@@ -577,6 +579,29 @@ export default function KnowledgeNetwork({
     if (map && openId && openId !== tourOpened.current) write(map, openId)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on open, not on every map edit
   }, [openId, openHasLesson, write])
+  // Write lessons as items arrive (v9.50.0, Settings → Graphs → Knowledge
+  // Graph): with the switch on, fresh items' lessons start without a click,
+  // a few at a time (the reader's count, 2 by default) in teaching order
+  // (`autoTutor.ts`), and the next start as each lands. Not while the tour holds the stage, nor without a model.
+  // `tried` keeps a failed lesson from being asked for again on its own; it
+  // starts over when the switch is turned on again or the course changes.
+  const autoTutor = useAutoTutor()
+  const autoAtOnce = useAutoTutorAtOnce()
+  const tutorReady = useFeatureReady('knowledge')
+  const autoTried = useRef<{ threadId: string; ids: Set<string> }>({ threadId, ids: new Set() })
+  if (autoTried.current.threadId !== threadId) autoTried.current = { threadId, ids: new Set() }
+  useEffect(() => {
+    if (!autoTutor) autoTried.current.ids = new Set()
+  }, [autoTutor])
+  useEffect(() => {
+    if (!map || !autoTutor || !tutorReady || tourHolds) return
+    for (const nodeId of nextToWrite(map, writing, autoTried.current.ids, autoAtOnce)) {
+      autoTried.current.ids.add(nodeId)
+      write(map, nodeId)
+    }
+    // `drafts` changes as a lesson starts, streams and lands: the room under
+    // the cap is looked at again each time.
+  }, [map, autoTutor, autoAtOnce, tutorReady, tourHolds, writing, write, drafts])
   // An open lesson whose "How it fits in" section was written for other
   // items than need it now gets that section rewritten (v8.23.0), on open or
   // when a breakdown or deletion changes what needs it.

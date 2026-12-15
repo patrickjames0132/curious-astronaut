@@ -52,6 +52,14 @@ import {
 } from '../api'
 import { STRATEGIES, UNITS, fitSize, sizeLimit, withUnit } from '../library/chunking'
 import { DEFAULT_SHAPE, setBuildShape, useBuildShape } from '../graph/buildShape'
+import {
+  AT_ONCE_MAX,
+  AUTO_AT_ONCE,
+  setAutoTutor,
+  setAutoTutorAtOnce,
+  useAutoTutor,
+  useAutoTutorAtOnce,
+} from '../knowledge/autoTutor'
 import { usePresence } from '../ui/usePresence'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
@@ -109,11 +117,7 @@ const SECTIONS = [
     // greyed out — the structure is in place for when it does.
     pages: [
       { id: 'citation', label: 'Citation Graph' },
-      {
-        id: 'knowledge',
-        label: 'Knowledge Graph',
-        disabled: 'The Knowledge Graph has no settings yet.',
-      },
+      { id: 'knowledge', label: 'Knowledge Graph' },
     ],
   },
   {
@@ -802,6 +806,59 @@ function AdaptiveToggle() {
   )
 }
 
+/**
+ * The Knowledge Graph's "write lessons as items arrive" switch: a browser
+ * setting (`knowledge/autoTutor.ts`), like the graph's automatic sizing.
+ *
+ * @returns The switch.
+ */
+function AutoTutorToggle() {
+  const on = useAutoTutor()
+  return <Switch checked={on} label="Write lessons as items arrive" onChange={setAutoTutor} />
+}
+
+/**
+ * How many lessons the switch writes at once: whole, 1 to `AT_ONCE_MAX`,
+ * greyed out while the switch is off (as the band numbers are while sizing
+ * is automatic: the value still says what turning it on would do).
+ *
+ * @returns The number input.
+ */
+function AutoTutorAtOnce() {
+  const on = useAutoTutor()
+  const count = useAutoTutorAtOnce()
+  return (
+    <input
+      type="number"
+      min={1}
+      max={AT_ONCE_MAX}
+      step={1}
+      disabled={!on}
+      aria-label="Lessons at once"
+      value={count}
+      onChange={(event) => {
+        const parsed = Number(event.target.value)
+        // Cleared or not a number: keep the count until a real one is typed.
+        if (event.target.value === '' || Number.isNaN(parsed)) return
+        setAutoTutorAtOnce(parsed)
+      }}
+    />
+  )
+}
+
+/**
+ * Why a settings page is greyed out, when it is: a page with nothing on it
+ * yet carries a `disabled` reason, shown as its tooltip. None does today
+ * (the Knowledge Graph's was the last, until v9.50.0), so it's read without
+ * leaning on the list's literal type.
+ *
+ * @param sub The page.
+ * @returns The reason, or undefined for a page that opens.
+ */
+function pageDisabled(sub: object): string | undefined {
+  return 'disabled' in sub && typeof sub.disabled === 'string' ? sub.disabled : undefined
+}
+
 /** The three typed sub-blocks of `config.sources`. */
 type SourcesGroup = 'embedding' | 'chunking' | 'retrieval'
 
@@ -1134,6 +1191,24 @@ const ROW_DEFS: RowDef[] = [
     label: 'Papers per year',
     hint: 'Top-N most-cited papers each one-year query keeps. Capped at 200 — a single provider query can return no more.',
     control: () => <BandNumber field="nodesPerBand" min={1} max={MAX_PER_BAND} />,
+  },
+  {
+    // The Knowledge Graph's first setting (v9.50.0, Patrick: "finally!").
+    key: 'knowledge-auto-tutor',
+    section: 'graph',
+    page: 'knowledge',
+    tour: 'settings-auto-tutor',
+    label: 'Write lessons as items arrive',
+    hint: 'On, the tutor writes the lesson of every new item on the course as soon as it appears, in teaching order, so it’s ready when you click. Items you’ve checked off as known are skipped. Each lesson is a call to your model, so it’s off by default. Kept in this browser, not the config file.',
+    control: () => <AutoTutorToggle />,
+  },
+  {
+    key: 'knowledge-auto-tutor-at-once',
+    section: 'graph',
+    page: 'knowledge',
+    label: 'Lessons at once',
+    hint: `How many lessons the switch above writes at the same time, 1 to ${AT_ONCE_MAX} (${AUTO_AT_ONCE} by default). Higher fills a big breakdown sooner; each lesson also searches papers and the web for its images, so a keyless Semantic Scholar or a local model may slow down or refuse past a few. Only used while the switch is on.`,
+    control: () => <AutoTutorAtOnce />,
   },
   {
     key: 's2-key',
@@ -2062,10 +2137,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                           key={sub.id}
                           className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
                           onClick={() => setPage(sub.id)}
-                          // A page with nothing on it yet (the Knowledge Graph)
+                          // A page with nothing on it yet (none today)
                           // is shown greyed out, with the reason as its tooltip.
-                          disabled={'disabled' in sub}
-                          title={'disabled' in sub ? sub.disabled : undefined}
+                          disabled={!!pageDisabled(sub)}
+                          title={pageDisabled(sub)}
                         >
                           {sub.label}
                         </button>
@@ -2215,8 +2290,8 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         type="button"
                         className="settings-landing-link"
                         onClick={() => setPage(sub.id)}
-                        disabled={'disabled' in sub}
-                        title={'disabled' in sub ? sub.disabled : undefined}
+                        disabled={!!pageDisabled(sub)}
+                        title={pageDisabled(sub)}
                       >
                         {sub.label}
                       </button>

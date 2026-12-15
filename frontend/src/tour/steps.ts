@@ -641,8 +641,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'The paper sits in gold, every violet node is a ' +
       'concept it needs, and arrows point from an item to what it needs (a concept two ' +
       'items both need is one node with two arrows into it). Click a node to open its ' +
-      'lesson in a panel beside the graph; click it again, or press Esc, to close it. ' +
-      'While it’s open its links stay lit: point at a lit node to see its links in turn. ' +
+      'lesson in a panel beside the graph; click it again, or press Esc, to close it ' +
+      '(Settings → Graphs → Knowledge Graph can have each new item’s lesson written before ' +
+      'you click). While it’s open its links stay lit: point at a lit node to see its links in turn. ' +
       'Double-click a node to break it down into what it needs, as deep as you like.',
   },
   {
@@ -691,7 +692,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     title: 'Reading the graph',
     body:
       'The legend names it all: the paper, concepts, the “depends on” arrow, and a ' +
-      'concept’s states — grey and new until you open or break it down, then violet, and ' +
+      'concept’s states — grey and new until its lesson is written or you break it down, ' +
+      'then violet, and ' +
       'green once you know it. Zoomed out, only the paper and the item you have open ' +
       'are named; zoom in to name them all, or point at any node for its name.',
   },
@@ -1254,6 +1256,17 @@ export const SETTINGS_TOUR: TourStep[] = [
       'set the band shape yourself. These live in this browser, not the file, and apply as ' +
       'you change them — the current graph rebuilds when you close settings.',
     stage: 'graph/citation',
+    presentIf: SETTINGS_NAV,
+  },
+  {
+    target: '[data-tour="settings-auto-tutor"]',
+    title: 'Lessons, ready when you are',
+    body:
+      'On, the Knowledge Graph’s tutor writes each new item’s lesson as soon as the item ' +
+      'appears, so a click opens it finished; Lessons at once says how many it writes ' +
+      'together (2 to start, up to 12). Each lesson is a call to your model, so it starts ' +
+      'off. Like the graph size, it lives in this browser.',
+    stage: 'graph/knowledge',
     presentIf: SETTINGS_NAV,
   },
   {

@@ -4,8 +4,9 @@
  * Description:
  * The knowledge graph's legend, bottom-left like the citation graph's (and on
  * its `.legend` styles): the paper and a concept, the one kind of edge, and a
- * concept's states (v8.17.0): known (green) and new (grey, never opened or
- * broken down; it turns violet once you do). Outlines follow the citation
+ * concept's states (v8.17.0): known (green) and new (grey, no lesson yet and
+ * not broken down; it turns violet once its lesson is written, v9.50.0, or
+ * it's broken down). Outlines follow the citation
  * graph and need no entry. A synthesis (v8.23.0) gets its entry once the course
  * has one, and the pyramid (v8.42.0) adds the faded "skipped" state.
  *
@@ -51,7 +52,7 @@ export default function KnowledgeLegend({
         <i style={{ background: KNOWLEDGE_COLOR.known }} />
         <span className="knowledge-legend-label">Known</span>
       </span>
-      <span title="Not opened or broken down yet: it turns violet once you do">
+      <span title="No lesson yet, and not broken down: it turns violet once its lesson is written or it's broken down">
         <i style={{ background: KNOWLEDGE_COLOR.fresh }} />
         <span className="knowledge-legend-label">New</span>
       </span>

@@ -599,6 +599,11 @@ describe('deleting and bringing back', () => {
     expect(nodeLook(again, again.nodes['q learning']).color).toBe(KNOWLEDGE_COLOR.fresh)
     const known = { ...again, known: ['mdps'] }
     expect(nodeLook(known, known.nodes.mdps).color).toBe(KNOWLEDGE_COLOR.known)
+    // A lesson written without a click (v9.50.0, written as items arrive)
+    // turns it violet, never opened or not: the colour says it's there.
+    const written = { ...again.nodes.mdps, lesson: 'Ready.', freshLesson: undefined }
+    expect(written.visited).toBeFalsy()
+    expect(nodeLook(again, written).color).toBe(KNOWLEDGE_COLOR.concept)
   })
 })
 
