@@ -161,3 +161,27 @@ def scan(prefix: str) -> list[tuple[str, Any, float]]:
         except (ValueError, TypeError):
             continue
     return out
+
+
+def texts_mentioning(needle: str) -> list[str]:
+    """Every stored value whose JSON text contains a literal string, raw.
+
+    For the pinned-figure sweep (``storage/figures.py``): a cached lesson
+    links its figures, and the sweep must find them without parsing every
+    row. Expired rows are included; a lesson past its TTL can still be read.
+
+    Args:
+        needle: The literal text to look for (LIKE wildcards are escaped).
+
+    Returns:
+        The matching values' JSON text.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT value FROM cache WHERE value LIKE ? ESCAPE '\\'", (like,)
+        ).fetchall()
+    return [row["value"] for row in rows]

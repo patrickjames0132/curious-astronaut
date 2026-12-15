@@ -360,13 +360,18 @@ and that they aren't a citation graph. No graph is built for it (Patrick,
   the full read prints it and `show_figure` indexes into it, so numbering
   can't drift between the two; for PDF-mined papers the list includes
   tables and algorithm boxes, and image URLs point at
-  `/api/pdf_figure/<token>/<n>` instead of the ar5iv proxy.
+  `/api/pdf_figure/<token>/<n>` instead of the ar5iv proxy. **A shown PDF
+  float is pinned** (v9.56.0, `_cited_link`, `storage/figures.py`): the
+  answer keeps `/api/figures/<sha256>`, the picture as shown, since a
+  re-mine can renumber the manifest. An ar5iv figure keeps its proxy link.
 - **`show_source_figure` is the library twin of `show_figure`** —
   page-addressed as well as list-addressed: passages cite `[Sn, p.N]`,
   so the tool takes `(source, page, figure)` — `source` being the `[Sn]`
   number, resolved to a real id by `deps.source_id` — and picks from the figure
   manifest mined off the source's stored PDF (`services/sources/figures.py`);
-  the attached image serves from `/api/sources/<id>/figure/<n>` and its
+  the attached image is pinned as cited (v9.56.0: `/api/figures/<sha256>`,
+  so removing or re-adding the book can't break or swap it; the live
+  `/api/sources/<id>/figure/<n>` only if pinning fails) and its
   `Figure` event carries `index=None` (no numbered paper) and, since
   v9.35.0, a `link` to the source's PDF at that page, which the chat's
   figure card opens in the library's viewer (a paper's figure links the

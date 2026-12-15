@@ -28,6 +28,7 @@ down.
 | `GET /api/paper/<ref>/code` | Hugging Face code & artifact links |
 | `GET /api/paper/<ref>/categories` | the paper's own arXiv category tags |
 | `GET /api/pdf_figure/<token>/<n>` | one mined PDF float, rendered to PNG |
+| `GET /api/figures/<digest>` | a figure a lesson or answer cited, pinned as it was (`storage/figures.py`, v9.56.0): cacheable forever, since the link is its pixels' SHA-256; only a 64-hex digest reaches a file |
 | `GET /api/figure_proxy?src=` | same-origin relay for ar5iv images |
 
 Design decisions worth knowing:

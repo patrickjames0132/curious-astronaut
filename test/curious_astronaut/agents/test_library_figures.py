@@ -209,3 +209,27 @@ def test_a_repeat_reuses_the_marker_and_still_reads_clearly(monkeypatch):
 
     assert "already shown" in message and "<<FIG 1>>" in message
     assert traces(deps)[-1].label == "figure 1 on p.5"
+
+
+def test_an_attached_figure_is_pinned_as_cited(monkeypatch):
+    """v9.56.0: the figure is kept as it was shown, so removing or re-adding the
+    book later can't break the answer's image or swap in another one."""
+    monkeypatch.setattr(
+        library_figures.source_figures,
+        "resolve_page_figure",
+        lambda source_id, page, figure: (
+            {"title": "Feynman", "manifest_index": 4, "entry": {"caption": "Figure 3-2. Slits."}},
+            "",
+        ),
+    )
+    monkeypatch.setattr(
+        library_figures.source_figures,
+        "render_source_figure",
+        lambda source_id, index: b"\x89PNG" + f"{source_id}:{index}".encode(),
+    )
+    deps = FakeDeps()
+    library_figures.attach_source_figure(deps, "s1", page=42, figure=1)
+    (figure,) = [event for event in deps.emitted if isinstance(event, events.Figure)]
+    assert figure.image.startswith("/api/figures/")
+    # The credit still opens the book at its page while the book is there.
+    assert figure.link == "/api/sources/s1/pdf#page=42"

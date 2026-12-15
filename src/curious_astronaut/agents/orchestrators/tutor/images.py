@@ -84,6 +84,7 @@ from ....services import pdf as pdf_service
 from ....services import sources
 from ....services.graph import Provider
 from ....storage import cache
+from ....storage import figures as pinned
 from ... import captions, streams
 from ...workers.search import web as web_scout
 
@@ -896,6 +897,26 @@ def find_images(ctx: RunContext[LessonDeps], what: str, lead: bool = False) -> T
     )
 
 
+def _cited_link(candidate: Candidate) -> str:
+    """The link a placed image is kept under: pinned, for a mined PDF figure.
+
+    A library or paper-PDF figure's live link names its place in a manifest,
+    which removing or re-mining its source breaks or renumbers, so its pixels
+    are pinned as placed (v9.56.0, ``storage/figures.py``). A web image is
+    never stored, only its address (the module's note); an ar5iv one keeps
+    the proxy link to arXiv's own stable render.
+
+    Args:
+        candidate: The image being placed.
+
+    Returns:
+        Its pinned link, or its live one.
+    """
+    if candidate.key.partition(":")[0] not in ("pdf", "library"):
+        return candidate.image
+    return pinned.pinned_or(lambda: image_bytes(candidate.key)[0], candidate.image)
+
+
 def show_image(
     ctx: RunContext[LessonDeps], number: int, description: str = "", lead: bool = False
 ) -> str:
@@ -943,7 +964,7 @@ def show_image(
         deps.lead_slot = slot
     placed = LessonImage(
         slot=slot,
-        image=candidate.image,
+        image=_cited_link(candidate),
         caption=caption if captioned else "",
         label=label or ("Image" if candidate.origin == "web" else None),
         title=f"{candidate.credit}{page}",

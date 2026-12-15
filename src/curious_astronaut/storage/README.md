@@ -66,6 +66,23 @@ list backed by it would work all afternoon and then quietly empty overnight.
   asked for, so nothing is re-downloaded or lost. An older release run on
   the same data dir afterwards wouldn't find them.
 
+- **`figures.py`** — **pinned figures** (v9.56.0): the PNG of every mined
+  PDF figure (a library book's or a paper's) that a lesson or an answer
+  *cites*, in `data_dir/figures/<sha256>.png` and served from
+  `/api/figures/<sha256>`. A mined figure's live link names its place in a
+  manifest (`/api/sources/<id>/figure/<n>`, `/api/pdf_figure/<token>/<n>`),
+  which removing or re-adding the source breaks and re-mining can renumber,
+  showing the **wrong** picture silently; a pinned one is the picture as
+  cited. Content-addressed, so a figure cited twice is stored once and a
+  link can never mean another picture; written atomically. `pinned_or`
+  keeps the live link when pinning fails, so a placement never fails over
+  it. **`sweep_unreferenced`** deletes files that no saved exploration
+  (`sessions.texts_mentioning`) and no cached lesson
+  (`cache.texts_mentioning`) links, sparing any younger than a day, which a
+  lesson still being written may be about to save; `app.main` runs it once
+  per server start, on a background thread. A carve-out from
+  `docs/pdf-mining.md`'s "pixels are never stored": see its *Pinned figures*.
+
 ## Design decisions worth knowing
 
 - **An exploration stores the conversation, not the graph** (Patrick,

@@ -114,8 +114,10 @@ tutor's description), which read as a figure that was only words (Patrick,
 2026-12-14). Now the image's `error` swaps it for a line saying why
 (`missingReason`: a library figure's source is gone; anything else just
 couldn't load) above the caption, which still leads to the source.
-Keeping cited figures alive is the Backlog's "Pin the figures a lesson or
-answer cites".
+Since v9.56.0 a cited library or paper-PDF figure is **pinned** server-side
+(`storage/figures.py`): new lessons and answers link `/api/figures/<sha256>`,
+which outlives its source, so the fallback is for links saved before then
+(and for a figure that couldn't be pinned).
 
 ## `Lightbox` — design decisions worth knowing
 
