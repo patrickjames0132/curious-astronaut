@@ -28,6 +28,7 @@ import { propose } from './proposals'
 import { EarlierChats, PendingBar } from './NovaAsides'
 import { usePaperPlaces } from './openPaperRef'
 import { existingSession } from './notebook/session'
+import type { SkylabCells } from './onScreen'
 import { fileOnScreen, useFileOnScreen } from './onScreen'
 import RunModePicker from './RunModePicker'
 import { runSettings, setRunSettings, useRunSettings } from './runSettings'
@@ -110,7 +111,9 @@ export function showNovaRun(path: string, run: CellRunEvent, running: Map<number
   const cells = existingSession(path)?.autonomousCells
   if (!cells) return
   if (run.event.type === 'start') {
-    const cellId = cells.idAt(run.cell)
+    // By id, so a cell the reader moved since still gets its run; by the
+    // number only for a notebook that sent no ids.
+    const cellId = byId(cells, run.cell_id) ?? cells.idAt(run.cell)
     if (!cellId) return
     running.set(run.cell, cellId)
   }
@@ -131,16 +134,30 @@ export function applyNovaEdit(path: string, edit: CellEditEvent): void {
   const cells = existingSession(path)?.autonomousCells
   if (!cells) return
   if (edit.operation === 'write') {
-    const cellId = cells.idAt(edit.cell)
+    const cellId = byId(cells, edit.cell_id) ?? cells.idAt(edit.cell)
     if (cellId) cells.replace(cellId, edit.source)
-  } else if (edit.cell === 1) {
-    // First: Nova's after=0, which is how an empty notebook gets its first
-    // cell (there's no cell 0 to add after; the edit used to be dropped).
-    cells.insertFirst(edit.source, edit.cell_type)
-  } else {
-    const afterId = cells.idAt(edit.cell - 1)
-    if (afterId) cells.insertAfter(afterId, edit.source, edit.cell_type)
+    return
   }
+  // An insert lands after the cell it follows, by id, and takes the id the
+  // server gave it, so Nova's later runs and edits of it find it.
+  const id = edit.cell_id || undefined
+  const afterId =
+    edit.after_id === '' ? null : (byId(cells, edit.after_id) ?? cells.idAt(edit.cell - 1))
+  if (afterId === null || (afterId === undefined && edit.cell === 1)) {
+    // First: Nova's after=0, the way into an empty notebook.
+    cells.insertFirst(edit.source, edit.cell_type, id)
+  } else if (afterId) cells.insertAfter(afterId, edit.source, edit.cell_type, id)
+}
+
+/**
+ * A cell by its id, if the notebook still has it.
+ *
+ * @param cells The notebook's cells.
+ * @param cellId The id an event carries, if any.
+ * @returns The id, or undefined when absent or gone.
+ */
+function byId(cells: SkylabCells, cellId: string | null | undefined): string | undefined {
+  return cellId && cells.source(cellId) !== undefined ? cellId : undefined
 }
 
 /**
@@ -250,7 +267,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           : 'Open a note or notebook to ask Nova about it',
         tip:
           'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
-          'it’s in. On an error, Fix with Nova asks why the cell failed. ' +
+          'it’s in. Highlight a passage, a line of code or an output for Explain, Simplify or ' +
+          'Chat. On an error, Fix with Nova asks why the cell failed. ' +
           (autonomous
             ? 'In Autonomous it edits and runs the notebook itself, within the budget set ' +
               'under ▷; when it’s done, Keep all or Revert all decides what stays (Undo takes one edit back). '

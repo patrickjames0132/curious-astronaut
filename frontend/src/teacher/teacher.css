@@ -2320,8 +2320,10 @@ button.chat-tag:hover {
 .model-pop-default {
   color: var(--muted);
 }
-/* The glyph sits on the text baseline by default and read low beside 📚. */
-.model-glyph {
+/* The glyph sits on the text baseline by default and read low beside 📚;
+   so did the run mode's ▷ beside it (Patrick, 2026-12-15). */
+.model-glyph,
+.run-glyph {
   display: block;
 }
 

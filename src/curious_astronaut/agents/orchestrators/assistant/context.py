@@ -575,6 +575,7 @@ def skylab_kernel(view: dict) -> tuple[str | None, list[NotebookCell]]:
         NotebookCell(
             kind="code" if cell.get("cell_type") == "code" else "markdown",
             source=_text_of(cell.get("source")),
+            id=cell["id"] if isinstance(cell.get("id"), str) else "",
         )
         for cell in cells
         if isinstance(cell, dict)

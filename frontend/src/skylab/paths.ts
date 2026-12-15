@@ -104,3 +104,20 @@ export function movedPath(path: string, from: string, to: string): string {
   if (path === from) return to
   return path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path
 }
+
+/**
+ * The rows on screen, top to bottom: every entry, and a folder's children
+ * only while it's unfolded. A ⇧-click picks a run of these (v9.54.0).
+ *
+ * @param entries The tree.
+ * @param expanded The unfolded folders, by path.
+ * @returns Their paths, in order.
+ */
+export function visibleRows(entries: SkylabEntry[], expanded: Set<string>): string[] {
+  return entries.flatMap((entry) => [
+    entry.path,
+    ...(entry.kind === 'folder' && expanded.has(entry.path) && entry.children
+      ? visibleRows(entry.children, expanded)
+      : []),
+  ])
+}

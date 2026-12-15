@@ -201,16 +201,11 @@ button.skylab-crumb:focus-visible {
   border-right: 1px solid var(--border);
   background: var(--panel);
 }
-.skylab-side-actions {
-  display: flex;
-  gap: 8px;
-  padding: 10px 12px;
-}
 .skylab-tree {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 6px 16px;
+  padding: 10px 6px 16px;
 }
 .skylab-tree-list {
   margin: 0;
@@ -236,6 +231,26 @@ button.skylab-crumb:focus-visible {
 .skylab-row.selected {
   background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
 }
+/* Picked with ⌘ or ⇧ (v9.54.0): one solid band per run, as VS Code's
+   explorer draws it (Patrick): rows next to each other on screen join, square
+   where they meet and rounded only at the run's ends, and it spans the
+   tree's whole width. No focus ring inside it: Chrome lights one on the
+   clicked row once ⌘ has been pressed, and it cut the band in two. */
+.skylab-row.picked,
+.skylab-row.picked:hover {
+  background: color-mix(in srgb, var(--skylab-ink) 26%, transparent);
+}
+.skylab-row.picked.joins-above {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.skylab-row.picked.joins-below {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.skylab-row.picked .skylab-row-open:focus-visible {
+  outline: none;
+}
 .skylab-row.selected .skylab-row-name {
   color: var(--text-strong);
 }
@@ -254,7 +269,7 @@ button.skylab-crumb:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-.skylab-row-open:disabled {
+.skylab-row-open[aria-disabled='true'] {
   cursor: default;
   opacity: 0.55;
 }
@@ -334,10 +349,10 @@ button.skylab-crumb:focus-visible {
   inset: 0;
   z-index: 30;
 }
+/* Fixed, placed by its row (FileTree) under the button it opened from, so
+   neither the Files modal nor the panel, both scrolling, clips it. */
 .skylab-menu {
-  position: absolute;
-  top: 100%;
-  right: 4px;
+  position: fixed;
   z-index: 31;
   display: flex;
   flex-direction: column;
@@ -349,6 +364,9 @@ button.skylab-crumb:focus-visible {
   box-shadow: 0 10px 28px var(--shadow);
 }
 .skylab-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 7px 10px;
   border: none;
   border-radius: 6px;
@@ -362,6 +380,17 @@ button.skylab-crumb:focus-visible {
 .skylab-menu button:hover,
 .skylab-menu button:focus-visible {
   background: var(--hover);
+}
+.skylab-menu button svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.skylab-menu button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  background: transparent;
 }
 .skylab-menu button.danger {
   color: #d9705c;
@@ -581,8 +610,6 @@ button.skylab-crumb:focus-visible {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  container-type: inline-size;
-  container-name: skylab-side;
   transition: opacity var(--motion-panel, 280ms) var(--ease-rise, ease);
 }
 .skylab-side.folded .skylab-side-inner {
@@ -645,43 +672,6 @@ button.skylab-crumb:focus-visible {
   background: var(--hover);
   color: var(--skylab-ink);
 }
-/* The new-item buttons: + and an icon always, the word while there's room.
-   The words go below 290px of panel: the three measure about 282px with
-   the row's padding (Patrick's screenshot, v9.41.0), so 330px (v9.20.1,
-   after "+ Folder" clipped at 300px) left a wide empty gap before they
-   folded (Patrick: let the edge come closer). Belt and braces: the
-   buttons may also shrink, their words trimming to "…", so nothing is ever
-   cut off at the panel's edge. */
-.skylab-side-actions {
-  flex-wrap: nowrap;
-  gap: 6px;
-  min-width: 0;
-}
-.skylab-side-actions .skylab-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  flex: 0 1 auto;
-  padding: 4px 8px;
-  white-space: nowrap;
-}
-.skylab-side-actions .skylab-tool svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.skylab-side-actions .skylab-tool-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@container skylab-side (max-width: 290px) {
-  .skylab-side-actions .skylab-tool-label {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .skylab-side,
   .skylab-side-inner,

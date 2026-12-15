@@ -13,8 +13,10 @@ skylab/
   Skylab.tsx     — the view: header, file tree on the left, the open note
                    on the right; owns the tree, the selection and the
                    actions
-  FileTree.tsx   — the rows: fold, open, + note, ⋮ (new folder, rename,
-                   delete, to the system Trash); a spinner on a running
+  FileTree.tsx   — the rows: fold, open, ⌘/⇧-click picks, a folder's +
+                   (new note, notebook, folder), ⋮ (rename, delete to the
+                   system Trash), a right-click's copy, paste, delete (for
+                   the pick), all floating free of the tree; a spinner on a running
                    notebook, and on a folded folder holding one (stage 5)
   NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
                    Redo, and the "changed on disk" banner
@@ -44,6 +46,8 @@ skylab/
                    math, Reader links, web links in a new tab
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
+  highlight.ts   — what a highlight in the file says and where it's from,
+                   for the highlight menu (v9.55.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
   revealCell.ts  — opening a notebook at one of its cells, from a run's
                    chip in the chat (v9.36.0)
@@ -291,8 +295,16 @@ and the server is never sent leave to run.
   waits there until the notebook's editor has loaded and takes it, or the
   editor already showing the file hears the window event; it's selected,
   scrolled to the middle and lit a moment (`nb-cell-shown`). The chip
-  keeps the path and number, so a saved turn's still works; a number, so
-  cells added above it since move where it lands.
+  keeps the path, the number and (since v9.52.1) the cell's id, so a saved
+  turn's still works and lands on its cell wherever it has moved; a chip
+  saved before the ids goes by the number.
+- **Cells by id** (v9.52.1). Nova's events carry each cell's nbformat id
+  (`cell_id`, and an insert's `after_id`), and `showNovaRun` /
+  `applyNovaEdit` find cells by it, so cells the reader adds or deletes
+  during an answer don't move where Nova's edits and runs land. A cell
+  Nova adds takes the id the server made (`insertAfter`/`insertFirst`'s
+  `id`, unless taken), so its later runs find it. The number is the
+  fallback, for a notebook that sent no ids.
 - **Nova edits as it goes** (v9.38.0). Its `write_cell` / `insert_cell`
   come back as `cell_edit` events, and `applyNovaEdit` makes each in the
   notebook's session at once (`SkylabCells.replace`, or `insertAfter` the
@@ -397,7 +409,9 @@ its folder (Patrick, v9.17.1: the editor was a dead end). The page's button
 says just **+ New Note**; the folder it goes in is its tooltip, since a
 paper's title made the button run the width of the page. A note shows without its `.md`. Other files are listed but greyed out,
 because stage 1 opens notes only. Selecting a folder, or a note inside it,
-makes it **where + Note and + Folder put things** (`targetFolder`). A new note
+makes it **where the page's + New Note and + New Notebook put things**
+(`targetFolder`); a folder's own **+** makes a note, notebook or folder
+inside it. A new note
 or folder opens straight into a rename, so it gets a real name. The note
 editor doesn't steal the focus from that rename.
 
@@ -420,6 +434,42 @@ folder and a folder going inside itself, so neither ever lights. As with a
 rename, the open note follows its file, and a save still waiting goes first.
 The backend's `move` refuses a name already taken in the destination.
 
+**Pick several rows with ⌘ or ⇧** (v9.54.0, Patrick). ⌘-click (Ctrl
+elsewhere), with or without ⇧, adds a row to the pick or drops it, and the
+row a plain click had selected joins the first one, as in Finder. ⇧-click
+picks the run of rows **on screen** from the last row clicked to this one
+(`visibleRows` in `paths.ts`: a folded folder's children aren't on screen,
+so they aren't picked). Neither opens, closes or folds anything; a plain
+click drops the pick, and so do Escape in the tree and any rename or move,
+since a pick names paths. **Picked rows draw as one band per run**, as VS
+Code's explorer does (Patrick): `FileTree` marks each picked row whose
+neighbour on screen is picked too (`joins-above`, `joins-below`), and those
+edges go square, so a run is one rounded block across the tree's width. No
+focus ring inside it: Chrome lights one on the clicked row once ⌘ has been
+pressed, which cut the band in two.
+
+**A right-click opens Copy, Paste and Delete** at the pointer (Patrick),
+acting on the whole pick when the row is part of one, else on the row; Paste
+is there but unavailable until something is copied. **⋮ stays the row's
+own**, Rename and Delete for that row alone. **⌘C and ⌘V** do the same from
+the keyboard while focus is in the tree (never in a rename's box): ⌘C copies
+the pick, or the selected row; ⌘V pastes into the folder of the row last
+clicked. A row inside a picked folder goes with the folder, never twice
+(`groupOf`). Copy keeps the paths in Skylab (not the system clipboard) until
+the next Copy, so one copy can be pasted more than once. **Paste** lands in
+the row's folder, or the folder itself for a folder's row, through the
+backend's `copy`, which numbers a taken name rather than refusing it. Delete
+trashes each, the open note and any notebook session among them closing
+first, as for one.
+
+**Dragging a picked row carries the whole pick** (`dragGroup`): they all dim
+while carried, `canDrop` refuses a folder inside any of them (or one that
+already holds them all), and the drop moves each that isn't already there.
+
+Files Skylab can't open (a `.pt`, a log, an image) are greyed and do nothing
+on a plain click, but they're `aria-disabled` rather than `disabled`, so ⌘
+and ⇧ can still pick them.
+
 **The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
 edge, as with the app's other side panels: `ui/useResizablePanel` with
 `side: 'left'`, 200–560px, and at most 45% of the window, the width
@@ -435,7 +485,13 @@ screen. Files nest deeper than explorations, so in the modal the names keep
 their full length and the tree **scrolls sideways** as well as down, under a
 header that stays put. Opening a note or notebook from it closes it; a
 folder only unfolds. Escape closes it, except mid-rename, where it abandons
-the rename. Dragging well past
+the rename. **A row's menus float above it** (v9.52.0, Patrick): a
+folder's **+** offers *New note*, *New notebook* and *New folder* inside it,
+and **⋮** keeps *Rename* and *Delete*. Both are `position: fixed`, placed
+under the button they opened from (above it when the window has no room
+below), as the explorations' row menus are, so neither the modal nor the
+panel, both scrolling, clips them; a scroll that moves the row, or a
+resize, closes them. Dragging well past
 the floor folds it too, and dragging the strip outward reopens it, as the
 app's left rail does. « sits at the open panel's right end, by the edge it
 folds toward. It opens at
@@ -446,14 +502,10 @@ eases between open and its strip, with the docked panels' timing
 width (`.skylab-side-inner`), so they're clipped away rather than reflowed
 mid-motion, and they fade as they go (`inert` while folded). There's no
 animation mid-drag, so the edge tracks the pointer, and none under reduced
-motion. The new-item buttons are **+ and an icon** (the tree's own page,
-notebook and folder) with the word beside them, and the words drop away
-below 290px of panel (a container query), so a narrow panel never wraps "+"
-over "Note" (the bug that started this). The cutoff was 300px until "+ Folder"
-was clipped just above it, then 330px, which left a wide gap before the words
-went; since v9.41.0 it's 290px, a little over the 282px they measure (Patrick). The buttons may also shrink, their words trimming
-to "…", so nothing is cut off at the edge if a font runs wider than the
-cutoff assumes.
+motion. **The panel has no row of new-item buttons** above the tree any
+more (v9.53.0, Patrick): the + Note / + Notebook / + Folder row went, with
+the container query that dropped its words when narrow and its tour stop.
+Things are made from a folder's **+** and the empty page's buttons.
 
 The tree is re-read after every change and **whenever the window regains
 focus**, so notes made or moved in Finder show up on return. A refusal from
@@ -492,13 +544,37 @@ the server (a name taken, a note gone) shows in the header.
   the save can't land under the old path and resurrect it, and `discard()`
   before trashing it, for the same reason.
 
+### The highlight menu (v9.55.0)
+
+Highlight anything in the open file, a note's source or preview, a cell's
+code or rendered Markdown, an output, and the shared `selection/` pill
+offers **Explain · Simplify · Chat**, as in the Reader (Patrick). Explain
+and Simplify ask Nova about the file at once (`askSkylab`, so the question
+carries the file and is tagged with it, like any asked in Skylab); Chat
+attaches the passage to Nova's bar. App hands Skylab `onAssistant` only
+while Nova is set up, and the menu is absent without it. The quote is
+keyed `'skylab'` in App's `quote` state, so it shows over the bar while
+Skylab is up and not beside a paper.
+
+Two readings worth knowing (`highlight.ts`):
+
+- **Text in an editor is read from CodeMirror**, not the page. A CodeMirror
+  line is a `<div>`, so the browser's reading of a range runs lines together
+  and only sees the lines on screen; the editor's own selection is the text
+  as written, indentation and all. Elsewhere it is the shared reading
+  (formulas as LaTeX).
+- **Where it's from names the cell**, by `Cell`'s `data-cell-number`:
+  "cell 3 of “q.ipynb”", "the output of cell 3 of …", or the file's name
+  in a note, so the question reads on its own later.
+
 ## Help surfaces
 
 `tour/steps.ts` has a **SKYLAB_TOUR**, auto-run on the first open under
 `TOUR_KEYS.skylab`. Reorganized in v9.49.0 (Patrick: thin, out of order, and
 pointing at a folded tree) to run in the order the work does: what Skylab
-is and its two ways in; the files (the folder on disk, the tree, the row of
-+ Note / + Notebook / + Folder, lit whole since the stop names all three);
+is and its two ways in; the files (the folder on disk, then the tree, whose
+stop also says what a note and a notebook are, since v9.53.0 dropped the
+stop on the + Note / + Notebook / + Folder row along with the row);
 writing a note; running a notebook; then Nova (what it reads, Chat with
 Nova, the docked panel's stops every tool tour shares) and, last, the
 run-mode switch, whose button names its mode as the menu does, "Accept
@@ -507,7 +583,8 @@ App hands the tour's stage to Skylab as `tourStage`, and a folded tree shows
 while it's set (`treeShown`), without touching the remembered choice, so
 the tree folds again once the walk moves on. The home tour has
 a rail stop for the beaker, and the cards tour and the Help stop name the
-card. The tooltips on the rail item, the card, the header's folder path and
+card. The note stop and Nova's tip in Skylab mention the highlight menu
+(v9.55.0). The tooltips on the rail item, the card, the header's folder path and
 the row controls describe what each does.
 
 ## Verified by
@@ -515,7 +592,9 @@ the row controls describe what each does.
 `test/skylab/`: `paths.test.ts` covers the pure rules. `Skylab.test.tsx` (the
 editor stubbed) covers opening at a paper's folder, opening notes but not
 other files, a new note in the selected folder, Delete, a rename
-carrying the open note, a refusal in the header, and closing.
+carrying the open note, a refusal in the header, closing, and the highlight
+menu's Explain and Chat (and its absence without Nova). `highlight.test.ts`
+covers a highlight's reading in a real CodeMirror and where it's from.
 `NoteEditor.test.tsx` runs real CodeMirror in jsdom: loading and the KaTeX
 preview, the delayed save naming the read time, the conflict banner's two
 answers, the save on the way out, a note that's gone, and Undo and Redo.

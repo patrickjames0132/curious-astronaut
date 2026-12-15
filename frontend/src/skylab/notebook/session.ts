@@ -621,6 +621,17 @@ export class NotebookSession {
     if (select) this.select(select)
   }
 
+  /**
+   * Whether an id is free for a new cell (Nova's, made by the server): a
+   * clash would make two cells answer to it.
+   *
+   * @param id The id.
+   * @returns True when no cell has it.
+   */
+  private freeId(id: string): boolean {
+    return !this.cells.some((cell) => cell.id === id)
+  }
+
   /** The cells as Nova's answers change them (`onScreen`'s `SkylabCells`). */
   readonly novaCells: SkylabCells = {
     source: (cellId) => this.cells.find((cell) => cell.id === cellId)?.source,
@@ -631,16 +642,16 @@ export class NotebookSession {
         (all) => all.map((cell) => (cell.id === cellId ? { ...cell, source } : cell)),
         cellId,
       ),
-    insertAfter: (cellId, source, type = 'code') => {
-      const made = { ...newCell(type), source }
+    insertAfter: (cellId, source, type = 'code', id) => {
+      const made = { ...newCell(type), source, ...(id && this.freeId(id) && { id }) }
       this.commit((all) => {
         const at = cellId === null ? -1 : all.findIndex((cell) => cell.id === cellId)
         return at < 0 ? [...all, made] : [...all.slice(0, at + 1), made, ...all.slice(at + 1)]
       }, made.id)
       return made.id
     },
-    insertFirst: (source, type = 'code') => {
-      const made = { ...newCell(type), source }
+    insertFirst: (source, type = 'code', id) => {
+      const made = { ...newCell(type), source, ...(id && this.freeId(id) && { id }) }
       this.commit((all) => [made, ...all], made.id)
       return made.id
     },
@@ -694,13 +705,13 @@ export class NotebookSession {
       this.touched(cellId)
       this.novaCells.replace(cellId, source)
     },
-    insertAfter: (cellId, source, type) => {
-      const made = this.novaCells.insertAfter(cellId, source, type)
+    insertAfter: (cellId, source, type, id) => {
+      const made = this.novaCells.insertAfter(cellId, source, type, id)
       this.touched(made, true)
       return made
     },
-    insertFirst: (source, type) => {
-      const made = this.novaCells.insertFirst(source, type)
+    insertFirst: (source, type, id) => {
+      const made = this.novaCells.insertFirst(source, type, id)
       this.touched(made, true)
       return made
     },

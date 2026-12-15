@@ -4786,6 +4786,25 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### Saved sessions & workspaces
 
+- [x] **Skylab stage 5: cells by id**
+      *(v9.52.1; Patrick, 2026-12-15)* — the gap stage 5 left open: Nova's
+      edits, runs and chips named cells by number, so a cell the reader
+      added or deleted while Nova worked moved where its work landed.
+      - **Every cell Nova sees carries its nbformat id**
+        (`NotebookCell.id`, from `context.skylab_kernel`); one Nova adds
+        gets a fresh id from the server, which the notebook gives the new
+        cell (unless taken) so Nova's later runs of it find it.
+      - **`CellRun`, `CellEdit` and both chips carry `cell_id`**, an insert
+        also `after_id` (the cell it follows, "" for first). The notebook
+        (`showNovaRun`, `applyNovaEdit`, `revealCell`) finds cells by id and
+        falls back to the number only when there's none: a notebook that
+        sent no ids, or a chip saved before this.
+      - The model still numbers cells in its own copy; the numbers are only
+        its view.
+      - **Caught at handoff:** an insert after a cell with no id sent
+        `after_id = ""`, which reads as "first"; it now sends none, so the
+        number decides.
+
 - [x] **Skylab stage 5, step 4: Keep all / Revert all**
       *(v9.44.0; Patrick, 2026-12-11)* — the review shape decision 1(a)
       settled for Autonomous (2026-12-09): edits land as Nova works, each on
@@ -6849,6 +6868,78 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **Skylab's highlight menu: Explain · Simplify · Chat**
+      *(v9.55.0, Patrick, 2026-12-15)*
+      - Highlight anything in the open note or notebook (a note's source or
+        preview, a cell's code or rendered Markdown, an output) and the
+        shared `selection/` pill offers the Reader's three actions. Explain
+        and Simplify ask Nova about the file at once through `askSkylab`, so
+        the question is tagged with the file; Chat attaches the passage to
+        Nova's bar (App's `quote`, keyed `'skylab'`). Hidden while Nova isn't
+        set up: App passes `onAssistant` only then.
+      - **Code is read from CodeMirror**, not the page (`skylab/highlight.ts`):
+        a CodeMirror line is a `<div>`, so the browser's reading of a range
+        runs lines together; the editor's selection keeps lines and
+        indentation.
+      - **The question names where**: "cell 3 of “q.ipynb”", "the output of
+        cell 3 of …" (`Cell`'s new `data-cell-number`), or the note's name.
+      - The tour's note stop and Nova's tip in Skylab mention it.
+
+- [x] **Skylab's tree picks several files: copy, paste, delete, drag**
+      *(v9.54.0, Patrick, 2026-12-15)*
+      - **⌘-click** (or ⌘⇧, Ctrl elsewhere) adds or drops a row; **⇧-click**
+        picks the run on screen from the last row clicked (`visibleRows`).
+        Neither opens or folds anything; a plain click, Escape, or a
+        rename or move drops the pick. Files Skylab can't open (`.pt`,
+        logs) are `aria-disabled` now rather than `disabled`, so they can
+        be picked.
+      - **One band per run**, as VS Code's explorer draws it: picked rows
+        next to each other join (`joins-above`/`joins-below`), rounded only
+        at the run's ends, with no focus ring cutting it.
+      - **Right-click → Copy, Paste, Delete** at the pointer, for the pick
+        the row is in, else the row; **⋮ stays the row's own** (Rename,
+        Delete). **⌘C / ⌘V** in the tree too. A row inside a picked folder
+        goes with it, never twice. Copy is Skylab's own clipboard, kept
+        until the next Copy.
+      - **Dragging a picked row moves the whole pick.**
+      - **Backend: `workspace.copy` + `POST /api/skylab/copy`** — a file or
+        folder into a folder, numbered when the name is taken (`notes
+        2.md`). Hidden files stay behind, so a copied paper folder never
+        becomes a second home for its paper (`locate` finds folders by
+        marker); copied notebooks are stamped with the paper they had.
+      - Tour's "Your files" stop and both Skylab READMEs updated; covered
+        in `test_workspace.py`, `test_skylab.py`, `Skylab.test.tsx`,
+        `paths.test.ts`.
+
+- [x] **Skylab's tree loses its new-item row; the run mode's ▷ fits its bar**
+      *(v9.53.0, Patrick, 2026-12-15)*
+      - **No + Note / + Notebook / + Folder row** above the file tree:
+        things are made from a folder's **+** menu (v9.52.0) and the empty
+        page's + New Note / + New Notebook. The row's container query (its
+        words dropped when the panel was narrow) and the panel's
+        `container-type` went with it, as did its tour stop; the "Your
+        files" stop now says what a note and a notebook are. Known gap: a
+        folder at the very top of Skylab can no longer be made in the app.
+      - **The run mode's ▷** in Nova's question box sat on the text
+        baseline, reading low, and filled only 10 by 13 of its 24 box,
+        reading small beside the model's network glyph. It's `display:
+        block` now, like that glyph (`.run-glyph`), and a larger triangle,
+        a touch right of centre where a triangle looks centred.
+
+- [x] **Skylab's row menus: + makes things, and both float**
+      *(v9.52.0, Patrick, 2026-12-15)* — two polish items on the file tree.
+      - **A folder's + is the "new" menu**: *New note*, *New notebook*,
+        *New folder*, each with the tree's own glyph. It used to make a note
+        at once, while "New folder inside" and "New notebook inside" sat in
+        ⋮, which now keeps only *Rename* and *Delete*.
+      - **The menus float above the Files modal and the panel** instead of
+        being clipped inside them (the modal and the tree both scroll). As
+        with the explorations' row menus, they're `position: fixed`, placed
+        under the button they opened from (above it when there's no room
+        below), and a scroll that moves the row, or a resize, closes them.
+      - Tour's "Your files" stop and `skylab/README.md` updated; pinned in
+        `test/skylab/Skylab.test.tsx`.
 
 - [x] **Skylab's folded file tree opens in a modal**
       *(v9.51.0, Patrick, 2026-12-15)* — folded, the strip's purple *File

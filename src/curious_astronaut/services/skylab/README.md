@@ -9,7 +9,7 @@ its **compute layer**, the kernels that run its notebooks.
 ```
 skylab/
   workspace.py   — containment, the tree, notes and notebooks (read/write
-                   with a conflict check), new/rename/move/trash, and the
+                   with a conflict check), new/rename/move/copy/trash, and the
                    folders explorations and papers own
   environment.py — the notebooks' own Python, built by uv on first use
   kernels.py     — one kernel per open notebook, through jupyter_client;
@@ -114,6 +114,24 @@ folder into another folder under the same name. It refuses the root, a folder
 going into itself or one of its own subfolders, and a name already taken at
 the destination (`AlreadyExists`, a 409). Moving something into the folder it
 is already in does nothing.
+
+## Copying
+
+`copy(path, folder)` (v9.54.0, the tree's Copy then Paste) copies a file or
+a whole folder into a folder. Unlike a move it never refuses a taken name:
+the copy is **numbered** (`notes 2.md`, `Box 2`), so pasting where the
+original sits makes a second one beside it, and pasting twice makes two. It
+refuses the root and a folder copied into itself or one of its subfolders.
+
+**Hidden files stay behind**, the ownership markers among them. A copied
+paper folder is therefore the reader's plain folder, never a second home for
+the paper: `locate` searches the whole tree by marker, and two folders
+claiming one paper would leave it choosing between them. What a notebook in
+the copy would lose with the marker it keeps another way: **each copied
+notebook is stamped with the paper it had where it was copied from**
+(`_carry_paper`, as a move does), while the original is left as it was. A
+note goes by the folder it lands in, as a moved one does. Chats asked beside
+the original stay with the original.
 
 ## Deleting
 
@@ -270,7 +288,7 @@ points `skylab_dir` at the test's temp dir, so no test can touch the real
 `~/Documents/Skylab`. The system Trash is stubbed. The tests cover
 containment (including a symlink out), the tree's order and truncation, the
 note round trip and its conflict, atomic saves, numbering, `clean_name`,
-rename, trash, and `locate` surviving a Finder rename and never taking over
+rename, copy (numbering, refusals, a copied paper folder), trash, and `locate` surviving a Finder rename and never taking over
 another folder. `test/curious_astronaut/routes/test_skylab.py` covers the
 HTTP surface and each refusal's status code.
 

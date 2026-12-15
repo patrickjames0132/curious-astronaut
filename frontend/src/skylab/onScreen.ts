@@ -31,12 +31,18 @@ export interface SkylabCells {
   idAt: (number: number) => string | undefined
   /** Replace a cell's source. */
   replace: (cellId: string, source: string) => void
-  /** Add a cell after one (or at the end, for null), code unless said;
-   *  returns its id. */
-  insertAfter: (cellId: string | null, source: string, type?: 'code' | 'markdown') => string
+  /** Add a cell after one (or at the end, for null), code unless said, with
+   *  the id given (Nova's, so later events find it) or a fresh one; returns
+   *  its id. */
+  insertAfter: (
+    cellId: string | null,
+    source: string,
+    type?: 'code' | 'markdown',
+    id?: string,
+  ) => string
   /** Add a cell first, code unless said (Nova's `after=0`, the way into an
    *  empty notebook); returns its id. */
-  insertFirst: (source: string, type?: 'code' | 'markdown') => string
+  insertFirst: (source: string, type?: 'code' | 'markdown', id?: string) => string
   /** Remove a cell (an inserted cell's Undo). */
   remove: (cellId: string) => void
   /** Show one step of a run Nova made in the kernel (Skylab stage 5): the

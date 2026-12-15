@@ -391,6 +391,9 @@ class CellRun(BaseModel):
     type: Literal["cell_run"] = "cell_run"
     #: The cell, 1-based, as the notebook was numbered for the model.
     cell: int
+    #: Its nbformat id, which the notebook finds it by (the number only when
+    #: it's empty: a notebook that sent no ids).
+    cell_id: str = ""
     event: dict
 
 
@@ -406,6 +409,12 @@ class CellEdit(BaseModel):
     type: Literal["cell_edit"] = "cell_edit"
     operation: Literal["write", "insert"]
     cell: int
+    #: The cell written or added, by its nbformat id (a new cell's is made
+    #: by the server, and the notebook gives the cell that id).
+    cell_id: str = ""
+    #: An insert's place: the id of the cell it follows, "" for first; None
+    #: for a write.
+    after_id: str | None = None
     cell_type: Literal["code", "markdown"]
     source: str
 
@@ -565,6 +574,9 @@ class RunTrace(BaseModel):
     file: str
     #: The cell, 1-based, as the notebook was numbered for the model.
     cell: int
+    #: Its nbformat id: the chip opens the notebook at it, wherever it has
+    #: moved since ("" on chats saved before, which go by the number).
+    cell_id: str = ""
     #: It ran and raised (or was stopped at its time limit).
     failed: bool = False
     pending: bool = False
@@ -586,6 +598,8 @@ class EditTrace(BaseModel):
     file: str
     #: The cell's number after the edit.
     cell: int
+    #: Its nbformat id, as a run chip's.
+    cell_id: str = ""
     operation: Literal["write", "insert"]
 
 

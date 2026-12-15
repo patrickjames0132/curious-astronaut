@@ -17,10 +17,19 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import {
   createSkylabFolder,
   createSkylabNote,
+  copySkylabEntry,
   createSkylabNotebook,
   fetchSkylabTree,
   moveSkylabEntry,
@@ -33,9 +42,15 @@ import { useOpening, useSkylabStatus } from './readerTrip'
 import { EarlierChatsBanner } from './NovaAsides'
 import SkylabCrumbs from './SkylabCrumbs'
 import { moveProposals } from './proposals'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import type { PassageQuote } from '../assistant/askAssistant'
+import { readerMessage } from '../reader/askReader'
+import SelectionMenu from '../selection/SelectionMenu'
+import { useTextSelection } from '../selection/useTextSelection'
+import { skylabPassageFrom, skylabSelectionText } from './highlight'
+import { askSkylab } from './useSkylabView'
 import { skylabPathMoved } from '../store/explorations'
-import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
+import FileTree, { FolderGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
 import NotebookEditor from './notebook/NotebookEditor'
@@ -46,8 +61,24 @@ import {
 } from './notebook/session'
 import SkylabIcon from './SkylabIcon'
 import { useRunningNotebooks } from './useSkylabRunning'
-import { findEntry, isWithin, lineage, movedPath, parentOf, rowName, targetFolder } from './paths'
+import {
+  findEntry,
+  isWithin,
+  lineage,
+  movedPath,
+  parentOf,
+  rowName,
+  targetFolder,
+  visibleRows,
+} from './paths'
 import './skylab.css'
+
+/** The highlight menu: what each button does, and says (as the Reader's). */
+const MENU = [
+  { action: 'explain', label: 'Explain', title: 'Ask Nova to explain this passage' },
+  { action: 'simplify', label: 'Simplify', title: 'Ask Nova to say this in plain words' },
+  { action: 'chat', label: 'Chat', title: 'Start a chat with Nova about this passage' },
+] as const
 
 /** localStorage key remembering whether the rendered preview shows. */
 const PREVIEW_KEY = 'ca.skylabPreview'
@@ -70,6 +101,10 @@ interface SkylabProps {
   /** The guided tour's stage, while it runs: `'skylab-tree'` shows a folded
    *  file tree for the stops inside it (v9.49.0). */
   tourStage?: string
+  /** Open Nova's panel, with a highlight's passage attached to its bar
+   *  (Chat); absent while Nova isn't set up, which hides the highlight
+   *  menu (v9.55.0). */
+  onAssistant?: (quote?: PassageQuote) => void
 }
 
 /**
@@ -104,8 +139,16 @@ function previewRemembered(): boolean {
  * @param props Component props (see {@link SkylabProps}).
  * @returns The view.
  */
-export default function Skylab({ at, atSeq, onClose, children, tourStage }: SkylabProps) {
+export default function Skylab({
+  at,
+  atSeq,
+  onClose,
+  children,
+  tourStage,
+  onAssistant,
+}: SkylabProps) {
   const dispatch = useAppDispatch()
+  const provider = useAppSelector((state) => state.workspace.provider)
   const opening = useOpening()
   const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
@@ -133,7 +176,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
       // storage blocked: the choice lasts for this visit only
     }
   }
-  // 340px by default, so the new-item buttons show their words at first.
+  // 340px by default.
   const treePanel = useResizablePanel(TREE_WIDTH_KEY, 340, {
     min: 200,
     max: 560,
@@ -149,8 +192,47 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
   })
   // A row being dragged, and the folder a drop would land in ("" the top).
   const [dragging, setDragging] = useState<string | null>(null)
+  // What the drag carries: the row, or the whole pick when it's one of it.
+  const [dragGroup, setDragGroup] = useState<string[]>([])
+  // Rows picked with ⌘ or ⇧ (v9.54.0, Patrick), and the row a ⇧-click's run
+  // starts from: the last one clicked. What Copy took, for Paste; it stays
+  // copied until the next Copy, so it can be pasted again.
+  const [picked, setPicked] = useState<string[]>([])
+  const pickAnchor = useRef<string | null>(null)
+  const [clipboard, setClipboard] = useState<string[]>([])
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const editor = useRef<NoteEditorHandle>(null)
+  // The highlight menu (v9.55.0, Patrick): Explain, Simplify or Chat over
+  // anything highlighted in the open note or notebook, as in the Reader: its
+  // source, its preview, a cell, an output. Explain and Simplify ask Nova
+  // about the file at once; Chat attaches the passage to Nova's bar.
+  const fileArea = useRef<HTMLDivElement>(null)
+  const { selection, clear: clearSelection } = useTextSelection(
+    fileArea,
+    !!onAssistant && !!openNote,
+    skylabSelectionText,
+  )
+  /**
+   * Act on a highlight's button.
+   *
+   * @param action The menu's button.
+   * @param passage What the highlight says.
+   */
+  const pickPassage = (action: (typeof MENU)[number]['action'], passage: string) => {
+    const live = window.getSelection()
+    const range = live?.rangeCount ? live.getRangeAt(0) : null
+    const path = openNote ?? ''
+    const from = range ? skylabPassageFrom(range, path) : `“${path.split('/').pop()}”`
+    clearSelection()
+    if (action === 'chat') {
+      onAssistant?.({ text: passage, from })
+      return
+    }
+    onAssistant?.()
+    void dispatch(
+      askSkylab({ threadId: '', question: readerMessage(action, passage, from), provider }),
+    )
+  }
   // The notebooks still running (stage 5), for the tree's spinners.
   const runningNotebooks = useRunningNotebooks()
   // Folded, the strip's folder opens the tree in a modal beside it, as the
@@ -282,6 +364,8 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
    */
   const followed = (from: string, to: string) => {
     if (from === to) return
+    // A pick names old paths: start it again rather than act on the wrong rows.
+    setPicked([])
     dispatch(skylabPathMoved({ from, to }))
     moveProposals(from, to)
     moveNotebookSessions(from, to)
@@ -306,36 +390,44 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
     })
 
   /**
-   * Move a row into a folder (a drag dropped); whatever was under it, the
-   * open note included, follows, as with a rename.
+   * Move rows into a folder (a drag dropped: one row, or a pick); whatever
+   * was under them, the open note included, follows, as with a rename.
    *
-   * @param from The row's path.
+   * @param froms The rows' paths.
    * @param folder The folder it goes into ("" the top).
    * @returns Once it's moved and the tree re-read.
    */
-  const move = (from: string, folder: string) =>
+  const move = (froms: string[], folder: string) =>
     act(async () => {
-      if (isWithin(openNote, from)) await editor.current?.flush()
-      await flushNotebookSessions(from)
-      const { path } = await moveSkylabEntry(from, folder)
-      followed(from, path)
-      setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
-      setOpenNote((prev) => (prev ? movedPath(prev, from, path) : prev))
-      setExpanded(
-        (prev) =>
-          new Set([...[...prev].map((item) => movedPath(item, from, path)), ...lineage(folder)]),
-      )
+      // A picked group dragged together (v9.54.0): each that isn't already
+      // there goes, in turn.
+      for (const from of froms) {
+        if (parentOf(from) === folder) continue
+        if (isWithin(openNote, from)) await editor.current?.flush()
+        await flushNotebookSessions(from)
+        const { path } = await moveSkylabEntry(from, folder)
+        followed(from, path)
+        setSelected((prev) => (prev ? movedPath(prev, from, path) : prev))
+        setOpenNote((prev) => (prev ? movedPath(prev, from, path) : prev))
+        setExpanded(
+          (prev) =>
+            new Set([...[...prev].map((item) => movedPath(item, from, path)), ...lineage(folder)]),
+        )
+      }
     })
 
   /**
-   * Whether the row being dragged may go into a folder: not where it already
-   * is, and never a folder into itself.
+   * Whether what's being dragged (a row, or the pick it's part of) may go
+   * into a folder: never a folder into itself, and not when every one of
+   * them is already there.
    *
    * @param folder The folder ("" the top).
    * @returns True when a drop there would move something.
    */
   const canDrop = (folder: string) =>
-    dragging !== null && folder !== parentOf(dragging) && !isWithin(folder, dragging)
+    dragging !== null &&
+    dragGroup.every((path) => !isWithin(folder, path)) &&
+    dragGroup.some((path) => parentOf(path) !== folder)
 
   /** The drag is over, dropped or not. */
   const endDrag = () => {
@@ -347,17 +439,119 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
    * Delete a row: the backend sends it to the system Trash.
    *
    * @param entry The row.
+   * @param asGroup Delete the pick it's part of, if it's in one (a right-click).
    * @returns Once it's in the Trash and the tree re-read.
    */
-  const trash = (entry: SkylabEntry) =>
+  const trash = (entry: SkylabEntry, asGroup = false) =>
     act(async () => {
-      const hadNote = isWithin(openNote, entry.path)
-      if (hadNote) editor.current?.discard()
-      // A notebook's run, kernel and waiting saves end with it (stage 5).
-      closeNotebookSessions(entry.path)
-      await trashSkylabEntry(entry.path)
-      if (hadNote) setOpenNote(null)
-      if (isWithin(selected, entry.path)) setSelected(parentOf(entry.path) || null)
+      // A right-click on one of several picked rows: they all go (v9.54.0).
+      const paths = asGroup ? groupOf(entry.path) : [entry.path]
+      for (const path of paths) {
+        const hadNote = isWithin(openNote, path)
+        if (hadNote) editor.current?.discard()
+        // A notebook's run, kernel and waiting saves end with it (stage 5).
+        closeNotebookSessions(path)
+        await trashSkylabEntry(path)
+        if (hadNote) setOpenNote(null)
+        if (isWithin(selected, path)) setSelected(parentOf(path) || null)
+      }
+      setPicked([])
+    })
+
+  /**
+   * What a row's right-click acts on: the picked rows when it's one of them, else the
+   * row alone. A row inside a picked folder goes with the folder, so it's
+   * left out rather than copied or deleted twice.
+   *
+   * @param path The row whose ⋮ was used.
+   * @returns The paths, outermost only.
+   */
+  const groupOf = (path: string) => {
+    if (!picked.includes(path) || picked.length < 2) return [path]
+    return picked.filter((each) => !picked.some((other) => other !== each && isWithin(each, other)))
+  }
+
+  /**
+   * ⌘-click adds or drops one row; ⇧-click picks every row on screen from the
+   * last one clicked to this one. The row selected before the first ⌘-click
+   * is part of the pick, as in Finder.
+   *
+   * @param entry The row clicked.
+   * @param how Which.
+   */
+  const pick = (entry: SkylabEntry, how: 'toggle' | 'range') => {
+    const anchor = pickAnchor.current ?? selected
+    if (how === 'range' && anchor) {
+      const rows = visibleRows(entries, expanded)
+      const from = rows.indexOf(anchor)
+      const to = rows.indexOf(entry.path)
+      if (from >= 0 && to >= 0) {
+        setPicked(rows.slice(Math.min(from, to), Math.max(from, to) + 1))
+        return
+      }
+    }
+    pickAnchor.current = entry.path
+    setPicked((prev) => {
+      const base = prev.length === 0 && selected && selected !== entry.path ? [selected] : prev
+      return base.includes(entry.path)
+        ? base.filter((path) => path !== entry.path)
+        : [...base, entry.path]
+    })
+  }
+
+  /**
+   * The rows a keyboard Copy takes: the pick, else the selected row.
+   *
+   * @returns Their paths, outermost only.
+   */
+  const keyboardRows = () => {
+    if (picked.length > 0) return groupOf(picked[0])
+    return selected ? [selected] : []
+  }
+
+  /**
+   * The tree's keys, while focus is in it (a row, in the panel or the Files
+   * modal), never in a rename's box: ⌘C copies the pick or the selected row,
+   * ⌘V pastes into the folder of the row last clicked (the folder itself for
+   * a folder), Ctrl elsewhere (v9.54.0, Patrick). Escape drops a pick before
+   * it closes anything around the tree.
+   *
+   * @param event The key.
+   */
+  const onTreeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLInputElement) return
+    if (event.key === 'Escape' && picked.length > 0) {
+      event.preventDefault()
+      event.stopPropagation()
+      setPicked([])
+      return
+    }
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+    const key = event.key.toLowerCase()
+    if (key === 'c') {
+      const rows = keyboardRows()
+      if (rows.length === 0) return
+      event.preventDefault()
+      setClipboard(rows)
+    } else if (key === 'v' && clipboard.length > 0) {
+      event.preventDefault()
+      const at = pickAnchor.current ?? selected
+      const entry = at ? findEntry(entries, at) : undefined
+      void paste(entry ? (entry.kind === 'folder' ? entry.path : parentOf(entry.path)) : '')
+    }
+  }
+
+  /**
+   * Paste what was copied into a folder: copies, numbered where a name is
+   * taken, so pasting twice makes two.
+   *
+   * @param folder Where ("" the top).
+   * @returns Once they're made and the tree re-read.
+   */
+  const paste = (folder: string) =>
+    act(async () => {
+      for (const path of clipboard) await copySkylabEntry(path, folder)
+      if (folder) setExpanded((prev) => new Set([...prev, ...lineage(folder), folder]))
     })
 
   // The tree itself, in the panel or, folded, in the modal. Empty space in
@@ -365,6 +559,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
   const treeView = (
     <div
       className={`skylab-tree${dropTarget === '' ? ' drop-target' : ''}`}
+      onKeyDown={onTreeKey}
       onDragOver={(event) => {
         if (!dragging) return
         if (!canDrop('')) {
@@ -383,7 +578,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
         event.preventDefault()
         const from = dragging
         endDrag()
-        if (from && canDrop('')) void move(from, '')
+        if (from && canDrop('')) void move(dragGroup, '')
       }}
     >
       {tree && entries.length === 0 && (
@@ -397,6 +592,11 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
         expanded={expanded}
         selected={selected}
         renaming={renaming}
+        picked={new Set(picked)}
+        canPaste={clipboard.length > 0}
+        onPick={pick}
+        onCopy={(entry) => setClipboard(groupOf(entry.path))}
+        onPaste={(folder) => void paste(folder)}
         onRenameStarted={() => setRenaming(null)}
         onToggle={(path) =>
           setExpanded((prev) => {
@@ -410,15 +610,21 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
         dragging={dragging}
         dropTarget={dropTarget}
         canDrop={canDrop}
-        onDragStart={setDragging}
+        onDragStart={(path) => {
+          setDragging(path)
+          setDragGroup(groupOf(path))
+        }}
         onDragEnd={endDrag}
         onDragTarget={setDropTarget}
         onDrop={(folder) => {
           const from = dragging
           endDrag()
-          if (from) void move(from, folder)
+          if (from) void move(dragGroup, folder)
         }}
         onSelect={(entry) => {
+          // A plain click drops any pick, and starts a ⇧-click's run here.
+          setPicked([])
+          pickAnchor.current = entry.path
           // A folder closes the open note, back to its "+ New Note"
           // page; the open note clicked again closes too, selecting
           // its folder (Patrick: the editor was a dead end).
@@ -438,7 +644,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
         onNewNotebook={(parent) => void newNotebook(parent)}
         onNewFolder={(parent) => void newFolder(parent)}
         onRename={(entry, name) => void rename(entry, name)}
-        onTrash={(entry) => void trash(entry)}
+        onTrash={(entry, asGroup) => void trash(entry, asGroup)}
       />
       {tree?.truncated && (
         <p className="skylab-tree-empty">
@@ -554,43 +760,6 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
             inert={!treeShown}
             aria-hidden={!treeShown}
           >
-            {/* + and an icon always; the word too while the panel is wide
-              enough, so nothing wraps (Patrick: "+" over "Note" when narrow). */}
-            <div className="skylab-side-actions" data-tour="skylab-new">
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newNote(folder)}
-                title={`New note in ${folderName}`}
-                aria-label="+ Note"
-              >
-                <span aria-hidden="true">+</span>
-                <PageGlyph />
-                <span className="skylab-tool-label">Note</span>
-              </button>
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newNotebook(folder)}
-                title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
-                aria-label="+ Notebook"
-              >
-                <span aria-hidden="true">+</span>
-                <NotebookGlyph />
-                <span className="skylab-tool-label">Notebook</span>
-              </button>
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newFolder(folder)}
-                title={`New folder in ${folderName}`}
-                aria-label="+ Folder"
-              >
-                <span aria-hidden="true">+</span>
-                <FolderGlyph open={false} />
-                <span className="skylab-tool-label">Folder</span>
-              </button>
-            </div>
             {!filesDialogOpen && treeView}
           </div>
           <dialog
@@ -650,7 +819,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
             aria-hidden="true"
           />
         </nav>
-        <div className="skylab-main" data-tour="skylab-note">
+        <div className="skylab-main" data-tour="skylab-note" ref={fileArea}>
           {children}
           {/* Where this file's earlier chats with Nova are, when they're in
               another exploration (v9.21.0), as in Nova's panel. */}
@@ -706,6 +875,16 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
           )}
         </div>
       </div>
+      {onAssistant && selection && (
+        <SelectionMenu
+          selection={selection}
+          actions={MENU.map((item) => ({
+            label: item.label,
+            title: item.title,
+            onPick: (passage) => pickPassage(item.action, passage),
+          }))}
+        />
+      )}
     </section>
   )
 }

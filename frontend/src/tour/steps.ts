@@ -538,7 +538,7 @@ const SKYLAB_PRESENT = '[data-tour="skylab"]'
 
 /**
  * Skylab (v9.17.0; reorganized v9.49.0): what it is, its files (the folder
- * on disk, the tree, making things), writing a note, running a notebook,
+ * on disk, the tree), writing a note, running a notebook,
  * then Nova in it: what Nova sees, the docked panel's own stops, and last
  * the run-mode switch (Patrick: at the very end). The tree's stops stage `'skylab-tree'`, which
  * shows a folded tree only while they're on screen (Patrick, 2026-12-14).
@@ -569,20 +569,15 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Each exploration has a folder, and each paper you opened Skylab from has one inside ' +
       'it. Click a note to open it, and click it again (or a folder) to close it. Drag a note ' +
       'or folder onto a folder to move it there, or onto empty space for the top; hold over a ' +
-      'closed folder to open it. ⋮ on a row renames or deletes it, and deleting sends it to ' +
-      'your system Trash, so it can still be put back. Drag the panel’s edge to resize it; ' +
+      'closed folder to open it. A folder’s + makes a note, notebook or folder inside it: a ' +
+      'note is Markdown, and a notebook mixes Python cells that run with Markdown cells, ' +
+      'saved as an .ipynb that Jupyter and VS Code open too. ⋮ on a row renames or deletes ' +
+      'it, and deleting sends it to your system Trash, so it can still be put back. ' +
+      '⌘-click picks several rows and ⇧-click a run of them; drag them to move them ' +
+      'together, or right-click to copy, paste or delete them (⌘C and ⌘V work too). ' +
+      'Drag the panel’s edge to resize it; ' +
       '« at its foot folds it away and » brings it back; folded, the folder at its top ' +
       'opens the files in a window beside it.',
-  },
-  {
-    target: '[data-tour="skylab-new"]',
-    stage: 'skylab-tree',
-    presentIf: SKYLAB_PRESENT,
-    title: 'Make a note, a notebook or a folder',
-    body:
-      '+ Note, + Notebook and + Folder make a new one in the folder you have selected (the ' +
-      'top when none is). A note is Markdown; a notebook mixes Python cells that run with ' +
-      'Markdown cells, saved as an .ipynb that Jupyter and VS Code open too.',
   },
   {
     target: '[data-tour="skylab-note"]',
@@ -591,7 +586,9 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Notes are Markdown, with $x^2$ for inline math and $$…$$ for a display equation, ' +
       'rendered beside you as you type (Preview hides it). They save on their own a moment ' +
       'after you stop. If a note changes in another editor while it is open here, Skylab ' +
-      'asks which version to keep rather than overwriting it.',
+      'asks which version to keep rather than overwriting it. Highlight anything in a note ' +
+      'or notebook, its text, a line of code or an output, for Explain, Simplify or Chat ' +
+      'with Nova.',
   },
   {
     target: '[data-tour="skylab-note"]',
