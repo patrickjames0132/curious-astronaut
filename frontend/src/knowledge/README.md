@@ -20,6 +20,7 @@ knowledge/
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
+  autoTutor.ts          — "Write lessons as items arrive": the switch, and what to write next
   model.ts              — the graph and the pure rules over it (no React, no store)
   assistant/            — the course assistant, docked beside the course (v8.25.0)
   knowledge.css
@@ -417,8 +418,9 @@ appears.
   deep.
 - **Colours:** gold for the paper, violet for a concept. **States**
   (`nodeLook`, v8.17.0): **green** once known, and a concept is **grey**
-  until it has been explored (its lesson opened, or broken down), violet
-  after, and grey again while its lesson waits to be rewritten after a
+  until it has been explored (its lesson opened or written, or broken down),
+  violet after (a written lesson counts since v9.50.0, Patrick: with lessons
+  written as items arrive, violet is how you see which are ready), and grey again while its lesson waits to be rewritten after a
   "Break it down again" (`freshLesson`, v8.23.0, Patrick), even when the
   tutor landed on the same breakdown, until it is opened. **Outlines follow the citation graph**, on the node's own edge: a
   thin black line on every node (`--node-outline`), the canvas's hard ink on
@@ -543,6 +545,27 @@ the node. Moving on never aborts it (`useLessons`), and
 in-flight lessons are tracked at module level, so remounting the tool doesn't
 start the same lesson twice. The paper's own lesson is grounded in its
 abstract.
+
+**Or as soon as the item arrives** (v9.50.0, Patrick: "finally!", the
+Knowledge Graph's first setting). With Settings → Graphs → Knowledge Graph →
+*Write lessons as items arrive* on, `KnowledgeNetwork` starts the lessons of
+fresh items itself (`autoTutor.ts`'s `nextToWrite`): no lesson, never
+opened, not checked off as known, in `courseOrder` so what's needed first is
+written first, and only a few at a time, so a breakdown of a dozen items
+doesn't hit a provider's rate limit or queue the lesson the reader opens
+behind them. How many is the reader's own number (*Lessons at once*, 1 to
+`AT_ONCE_MAX` = 12, kept in this browser too): **2 by default**
+(`AUTO_AT_ONCE`), a guess on the safe side rather than a measured value,
+since each lesson also searches papers (a keyless Semantic Scholar throttles
+hard) and the web for its images, and a local model on one GPU gains nothing
+from more (Patrick: a number to play with). The next start as each lands. It goes through the
+same `write` as a click, so the graph marks the item busy and the lesson is
+kept the same way. Off by default, since every lesson is a model call; it
+waits while the tour holds the stage and when the tutor has no model. A
+lesson that fails isn't asked for again on its own (`tried`, cleared when the
+switch is turned on again), or a lasting failure would loop. The switch is
+kept in this browser, not the config file: it only decides *when* the
+frontend asks. `test/knowledge/autoTutor.test.ts`.
 
 **"How it fits in" has its own card** (v8.23.0, Patrick). Every lesson ends
 with a section under that exact heading on how its subject serves each item

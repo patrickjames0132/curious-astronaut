@@ -672,19 +672,32 @@ describe('SettingsModal', () => {
     expect((fetchState.lastPutBody as { config: AppConfig }).config.sources.chunking.size).toBe(450)
   })
 
-  it('Graphs splits into Citation Graph and a greyed-out Knowledge Graph', async () => {
+  it('Graphs splits into Citation Graph and Knowledge Graph, each with its own settings', async () => {
     await renderOpen()
     fireEvent.click(screen.getByText('Graphs'))
-    // The landing page: both pages offered, the Knowledge Graph inert.
-    const [knowledgeNav, knowledgeLink] = screen.getAllByText('Knowledge Graph')
-    for (const knowledge of [knowledgeNav, knowledgeLink]) {
-      expect(knowledge.closest('button')?.disabled).toBe(true)
-      expect(knowledge.closest('button')?.title).toBe('The Knowledge Graph has no settings yet.')
-    }
+    // The landing page: both pages offered, both open (the Knowledge Graph
+    // was greyed out, with no settings, until v9.50.0).
+    for (const knowledge of screen.getAllByText('Knowledge Graph'))
+      expect(knowledge.closest('button')?.disabled).toBe(false)
     expect(screen.queryByLabelText('Size graphs automatically')).toBeNull()
     openSubPage('Citation Graph')
     expect(screen.getByLabelText('Size graphs automatically')).toBeTruthy()
     expect(screen.getByText('Papers per year')).toBeTruthy()
+    openSubPage('Knowledge Graph')
+    const autoTutor = screen.getByLabelText('Write lessons as items arrive') as HTMLInputElement
+    // Off by default: every lesson is a model call.
+    expect(autoTutor.checked).toBe(false)
+    // Its count waits, greyed out, until the switch is on.
+    const atOnce = screen.getByLabelText('Lessons at once') as HTMLInputElement
+    expect(atOnce.disabled).toBe(true)
+    expect(atOnce.value).toBe('2')
+    fireEvent.click(autoTutor)
+    expect(atOnce.disabled).toBe(false)
+    fireEvent.change(atOnce, { target: { value: '30' } })
+    expect(atOnce.value).toBe('12')
+    // Put back, for the tests after this one: both live in this browser.
+    fireEvent.change(atOnce, { target: { value: '2' } })
+    fireEvent.click(autoTutor)
   })
 
   it('the ? runs the settings tour, which walks the nav for its stops', async () => {

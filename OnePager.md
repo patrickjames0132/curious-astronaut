@@ -471,23 +471,6 @@ than deleted so the plan doesn't get re-proposed.
       library, web and S2 figures) are registered for the course variant. Write
       down what it can do today, then file what's missing. *(From the `todos.md` inbox, 2026-10-20.)*
 
-- [ ] **A Knowledge Graph setting: tutor new nodes as they arrive** — a
-      simple on/off switch that runs the tutor agent automatically on fresh,
-      unexplored nodes as soon as they load or appear on screen, so their
-      lessons are already written by the time the reader clicks. Patrick
-      says "finally!": this one has been wanted for a while. Things to settle
-      while building it:
-      - **Default off.** Every node costs model calls.
-      - **What "fresh" means.** Probably a node with no lesson yet, on
-        screen or just loaded.
-      - **How many run at once**, and what keyless mode does with the switch.
-        v9.45.0's `agent_ready` already greys out what can't run.
-      - Follow the settings UX preferences: the plainest row shape, a
-        tooltip rather than a caption.
-      - Update the Knowledge Graph tour's "Click on a node for its lesson"
-        stop if lessons can now be waiting.
-      *(Patrick, 2026-12-14.)*
-
 ### Citations & graph data
 
 - [ ] **Data providers without a citation graph (arXiv, Unpaywall, …)** —
