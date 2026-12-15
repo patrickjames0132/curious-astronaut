@@ -571,3 +571,74 @@ it('shows a folded tree for the tour’s stops inside it, and folds it again aft
   expect(localStorage.getItem('ca.skylabTreeOpen')).toBe('0')
   localStorage.removeItem('ca.skylabTreeOpen')
 })
+
+/**
+ * Highlight a phrase in the (stubbed) note editor and release, until the
+ * highlight menu shows (v9.55.0).
+ *
+ * @param phrase The words to highlight.
+ */
+async function highlightInNote(phrase: string) {
+  // jsdom lays nothing out; the pill only needs a box to sit by.
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect(100, 200, 80, 16)
+  const element = screen.getByTestId('editor')
+  const textNode = element.firstChild!
+  const start = textNode.textContent!.indexOf(phrase)
+  const range = document.createRange()
+  range.setStart(textNode, start)
+  range.setEnd(textNode, start + phrase.length)
+  const selection = window.getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+  await waitFor(() => {
+    fireEvent.mouseUp(element)
+    expect(screen.getByRole('toolbar', { name: 'Highlighted text' })).toBeTruthy()
+  })
+}
+
+it('offers Explain, Simplify and Chat over a highlight in the open note', async () => {
+  const opened = vi.fn()
+  const { showFile } = await import('../../src/skylab/onScreen')
+  const hide = showFile({ path: 'Deep RL/Playing Atari/notes.md', content: () => '# Notes' })
+  const ask = vi.spyOn(api, 'streamAskSkylab').mockResolvedValue()
+  render(
+    inStore(
+      <Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} onAssistant={opened} />,
+    ),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  await highlightInNote('Playing Atari')
+  const menu = screen.getByRole('toolbar', { name: 'Highlighted text' })
+  expect(
+    within(menu)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Explain', 'Simplify', 'Chat'])
+  fireEvent.mouseDown(within(menu).getByRole('button', { name: 'Explain' }))
+  await waitFor(() => expect(ask).toHaveBeenCalled())
+  expect(ask.mock.calls[0][0].question).toBe(
+    'Explain this passage from “notes.md”:\n\n“Playing Atari”',
+  )
+  expect(opened).toHaveBeenCalledWith()
+  expect(screen.queryByRole('toolbar', { name: 'Highlighted text' })).toBeNull()
+
+  await highlightInNote('Deep RL')
+  fireEvent.mouseDown(screen.getByRole('button', { name: 'Chat' }))
+  expect(opened).toHaveBeenLastCalledWith({ text: 'Deep RL', from: '“notes.md”' })
+  expect(ask).toHaveBeenCalledTimes(1)
+  hide()
+})
+
+it('offers no highlight menu while Nova isn’t set up', async () => {
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect(100, 200, 80, 16)
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  const element = screen.getByTestId('editor')
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  window.getSelection()!.removeAllRanges()
+  window.getSelection()!.addRange(range)
+  fireEvent.mouseUp(element)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  expect(screen.queryByRole('toolbar', { name: 'Highlighted text' })).toBeNull()
+})

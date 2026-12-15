@@ -42,7 +42,13 @@ import { useOpening, useSkylabStatus } from './readerTrip'
 import { EarlierChatsBanner } from './NovaAsides'
 import SkylabCrumbs from './SkylabCrumbs'
 import { moveProposals } from './proposals'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import type { PassageQuote } from '../assistant/askAssistant'
+import { readerMessage } from '../reader/askReader'
+import SelectionMenu from '../selection/SelectionMenu'
+import { useTextSelection } from '../selection/useTextSelection'
+import { skylabPassageFrom, skylabSelectionText } from './highlight'
+import { askSkylab } from './useSkylabView'
 import { skylabPathMoved } from '../store/explorations'
 import FileTree, { FolderGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
@@ -67,6 +73,13 @@ import {
 } from './paths'
 import './skylab.css'
 
+/** The highlight menu: what each button does, and says (as the Reader's). */
+const MENU = [
+  { action: 'explain', label: 'Explain', title: 'Ask Nova to explain this passage' },
+  { action: 'simplify', label: 'Simplify', title: 'Ask Nova to say this in plain words' },
+  { action: 'chat', label: 'Chat', title: 'Start a chat with Nova about this passage' },
+] as const
+
 /** localStorage key remembering whether the rendered preview shows. */
 const PREVIEW_KEY = 'ca.skylabPreview'
 /** localStorage keys for the file tree's panel: its width, and whether it's open (v9.20.1). */
@@ -88,6 +101,10 @@ interface SkylabProps {
   /** The guided tour's stage, while it runs: `'skylab-tree'` shows a folded
    *  file tree for the stops inside it (v9.49.0). */
   tourStage?: string
+  /** Open Nova's panel, with a highlight's passage attached to its bar
+   *  (Chat); absent while Nova isn't set up, which hides the highlight
+   *  menu (v9.55.0). */
+  onAssistant?: (quote?: PassageQuote) => void
 }
 
 /**
@@ -122,8 +139,16 @@ function previewRemembered(): boolean {
  * @param props Component props (see {@link SkylabProps}).
  * @returns The view.
  */
-export default function Skylab({ at, atSeq, onClose, children, tourStage }: SkylabProps) {
+export default function Skylab({
+  at,
+  atSeq,
+  onClose,
+  children,
+  tourStage,
+  onAssistant,
+}: SkylabProps) {
   const dispatch = useAppDispatch()
+  const provider = useAppSelector((state) => state.workspace.provider)
   const opening = useOpening()
   const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
@@ -177,6 +202,37 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
   const [clipboard, setClipboard] = useState<string[]>([])
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const editor = useRef<NoteEditorHandle>(null)
+  // The highlight menu (v9.55.0, Patrick): Explain, Simplify or Chat over
+  // anything highlighted in the open note or notebook, as in the Reader: its
+  // source, its preview, a cell, an output. Explain and Simplify ask Nova
+  // about the file at once; Chat attaches the passage to Nova's bar.
+  const fileArea = useRef<HTMLDivElement>(null)
+  const { selection, clear: clearSelection } = useTextSelection(
+    fileArea,
+    !!onAssistant && !!openNote,
+    skylabSelectionText,
+  )
+  /**
+   * Act on a highlight's button.
+   *
+   * @param action The menu's button.
+   * @param passage What the highlight says.
+   */
+  const pickPassage = (action: (typeof MENU)[number]['action'], passage: string) => {
+    const live = window.getSelection()
+    const range = live?.rangeCount ? live.getRangeAt(0) : null
+    const path = openNote ?? ''
+    const from = range ? skylabPassageFrom(range, path) : `“${path.split('/').pop()}”`
+    clearSelection()
+    if (action === 'chat') {
+      onAssistant?.({ text: passage, from })
+      return
+    }
+    onAssistant?.()
+    void dispatch(
+      askSkylab({ threadId: '', question: readerMessage(action, passage, from), provider }),
+    )
+  }
   // The notebooks still running (stage 5), for the tree's spinners.
   const runningNotebooks = useRunningNotebooks()
   // Folded, the strip's folder opens the tree in a modal beside it, as the
@@ -763,7 +819,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
             aria-hidden="true"
           />
         </nav>
-        <div className="skylab-main" data-tour="skylab-note">
+        <div className="skylab-main" data-tour="skylab-note" ref={fileArea}>
           {children}
           {/* Where this file's earlier chats with Nova are, when they're in
               another exploration (v9.21.0), as in Nova's panel. */}
@@ -819,6 +875,16 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
           )}
         </div>
       </div>
+      {onAssistant && selection && (
+        <SelectionMenu
+          selection={selection}
+          actions={MENU.map((item) => ({
+            label: item.label,
+            title: item.title,
+            onPick: (passage) => pickPassage(item.action, passage),
+          }))}
+        />
+      )}
     </section>
   )
 }

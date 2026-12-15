@@ -46,6 +46,8 @@ skylab/
                    math, Reader links, web links in a new tab
   useSkylabView.ts — what Skylab lends Nova, askSkylab and proposeAnswer
                    (v9.21.0)
+  highlight.ts   — what a highlight in the file says and where it's from,
+                   for the highlight menu (v9.55.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
   revealCell.ts  — opening a notebook at one of its cells, from a run's
                    chip in the chat (v9.36.0)
@@ -542,6 +544,29 @@ the server (a name taken, a note gone) shows in the header.
   the save can't land under the old path and resurrect it, and `discard()`
   before trashing it, for the same reason.
 
+### The highlight menu (v9.55.0)
+
+Highlight anything in the open file, a note's source or preview, a cell's
+code or rendered Markdown, an output, and the shared `selection/` pill
+offers **Explain · Simplify · Chat**, as in the Reader (Patrick). Explain
+and Simplify ask Nova about the file at once (`askSkylab`, so the question
+carries the file and is tagged with it, like any asked in Skylab); Chat
+attaches the passage to Nova's bar. App hands Skylab `onAssistant` only
+while Nova is set up, and the menu is absent without it. The quote is
+keyed `'skylab'` in App's `quote` state, so it shows over the bar while
+Skylab is up and not beside a paper.
+
+Two readings worth knowing (`highlight.ts`):
+
+- **Text in an editor is read from CodeMirror**, not the page. A CodeMirror
+  line is a `<div>`, so the browser's reading of a range runs lines together
+  and only sees the lines on screen; the editor's own selection is the text
+  as written, indentation and all. Elsewhere it is the shared reading
+  (formulas as LaTeX).
+- **Where it's from names the cell**, by `Cell`'s `data-cell-number`:
+  "cell 3 of “q.ipynb”", "the output of cell 3 of …", or the file's name
+  in a note, so the question reads on its own later.
+
 ## Help surfaces
 
 `tour/steps.ts` has a **SKYLAB_TOUR**, auto-run on the first open under
@@ -558,7 +583,8 @@ App hands the tour's stage to Skylab as `tourStage`, and a folded tree shows
 while it's set (`treeShown`), without touching the remembered choice, so
 the tree folds again once the walk moves on. The home tour has
 a rail stop for the beaker, and the cards tour and the Help stop name the
-card. The tooltips on the rail item, the card, the header's folder path and
+card. The note stop and Nova's tip in Skylab mention the highlight menu
+(v9.55.0). The tooltips on the rail item, the card, the header's folder path and
 the row controls describe what each does.
 
 ## Verified by
@@ -566,7 +592,9 @@ the row controls describe what each does.
 `test/skylab/`: `paths.test.ts` covers the pure rules. `Skylab.test.tsx` (the
 editor stubbed) covers opening at a paper's folder, opening notes but not
 other files, a new note in the selected folder, Delete, a rename
-carrying the open note, a refusal in the header, and closing.
+carrying the open note, a refusal in the header, closing, and the highlight
+menu's Explain and Chat (and its absence without Nova). `highlight.test.ts`
+covers a highlight's reading in a real CodeMirror and where it's from.
 `NoteEditor.test.tsx` runs real CodeMirror in jsdom: loading and the KaTeX
 preview, the delayed save naming the read time, the conflict banner's two
 answers, the save on the way out, a note that's gone, and Undo and Redo.

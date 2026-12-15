@@ -6823,6 +6823,23 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's highlight menu: Explain · Simplify · Chat**
+      *(v9.55.0, Patrick, 2026-12-15)*
+      - Highlight anything in the open note or notebook (a note's source or
+        preview, a cell's code or rendered Markdown, an output) and the
+        shared `selection/` pill offers the Reader's three actions. Explain
+        and Simplify ask Nova about the file at once through `askSkylab`, so
+        the question is tagged with the file; Chat attaches the passage to
+        Nova's bar (App's `quote`, keyed `'skylab'`). Hidden while Nova isn't
+        set up: App passes `onAssistant` only then.
+      - **Code is read from CodeMirror**, not the page (`skylab/highlight.ts`):
+        a CodeMirror line is a `<div>`, so the browser's reading of a range
+        runs lines together; the editor's selection keeps lines and
+        indentation.
+      - **The question names where**: "cell 3 of “q.ipynb”", "the output of
+        cell 3 of …" (`Cell`'s new `data-cell-number`), or the note's name.
+      - The tour's note stop and Nova's tip in Skylab mention it.
+
 - [x] **Skylab's tree picks several files: copy, paste, delete, drag**
       *(v9.54.0, Patrick, 2026-12-15)*
       - **⌘-click** (or ⌘⇧, Ctrl elsewhere) adds or drops a row; **⇧-click**

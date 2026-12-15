@@ -297,6 +297,7 @@ export default function Cell(props: CellProps) {
       }
       aria-label={`Cell ${props.index}, ${cell.type}`}
       data-cell-id={cell.id}
+      data-cell-number={props.index}
       onClick={props.onSelect}
     >
       <div className="nb-gutter">
