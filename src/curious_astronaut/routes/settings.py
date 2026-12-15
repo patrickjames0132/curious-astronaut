@@ -77,6 +77,7 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from .. import config as config_module
+from .. import optional
 from ..config import EXAMPLE_CONFIG_PATH, Chunking, Config
 from ..services.sources import catalog
 from ..storage import cache
@@ -562,10 +563,13 @@ def get_readiness() -> ResponseReturnValue:
 
     Returns:
         ``{"agents": {"<agent id>": bool, ...}, "data": {"s2": bool,
-        "openalex": bool}}``. An agent is ready when its vendor's block is
-        filled in (``factory.agent_ready``); a data provider is ``true`` when
-        it has a key. A keyless data provider still works, only rate-limited,
-        so ``false`` there is advice, never a gate.
+        "openalex": bool}, "extras": {"<extra>": bool, ...}}``. An agent is
+        ready when its vendor's block is filled in (``factory.agent_ready``);
+        a data provider is ``true`` when it has a key. A keyless data provider
+        still works, only rate-limited, so ``false`` there is advice, never a
+        gate. ``extras`` says which optional extras are installed
+        (``optional.available``: a ``find_spec``, so torch is never loaded to
+        answer); the Library greys out without ``sources`` (v9.48.0).
     """
     # Imported here: `routes.settings` does not otherwise touch the agent
     # layer, and the factory pulls in every vendor's SDK.
@@ -578,6 +582,7 @@ def get_readiness() -> ResponseReturnValue:
             "s2": bool(settings.providers.s2.api_key.strip()),
             "openalex": bool(settings.providers.openalex.api_key.strip()),
         },
+        "extras": {extra: optional.available(extra) for extra in optional.EXTRAS},
     }
 
 

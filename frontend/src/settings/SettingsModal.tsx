@@ -1629,7 +1629,7 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'general',
     label: 'Semantic search',
-    hint: 'The master switch for searching your library by meaning. Off, uploads are still stored and searched by exact words only, and the local embedding model is never loaded — the way to run a lean install with no torch. Applies live.',
+    hint: 'The master switch for searching your library by meaning. Off, the local embedding model is never loaded and nothing new can be added; what’s already in your library is searched by exact words only. Applies live.',
     tour: 'settings-sources-enabled',
     control: (draft, edit) => (
       <Switch

@@ -86,6 +86,17 @@ never polled. The probe is config-only on the server, with no network calls.
 check says yes, so a configured app never flashes grey on load. A key that
 is filled in but wrong still reads as ready: only a call can tell.
 
+**Installed extras too (v9.48.0).** The probe also says which optional
+extras are installed (`extras`, from the server's `optional.available`, a
+`find_spec` that never loads torch). `extraReady` / `useExtraReady` read it,
+unknown again reading as installed, and `needsExtra` writes the tooltip: what
+needs the add-on and the command that installs it, by its published name. One
+surface steps aside on it today: the rail's 📚 **Library**, without
+`sources`, since nothing can be added or searched there (`aria-disabled` and
+`.is-locked`, not `disabled`, so its tooltip still shows). Skylab does not:
+its notes need no extra, and a notebook without `lab` already says inline that
+code can't run (Patrick: keep it as it is).
+
 The tours follow the same switch: `tour/steps.ts`'s `forNova` drops Nova's
 stops keyless and adds their keyless twins (see `../tour/README.md`).
 

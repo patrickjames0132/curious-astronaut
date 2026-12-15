@@ -321,18 +321,6 @@ than deleted so the plan doesn't get re-proposed.
       assistant answers from those papers and from your own books and PDFs,
       citing each, or lectures on how the field got where it is.
 
-- [ ] **Grey out Skylab and Library when their extras aren't installed** —
-      v9.45.0 gated Nova's UI on `useFeatureReady`, so a core install no
-      longer offers a Nova it can't run. Skylab and the Library need the same
-      treatment: Skylab needs the `lab` extra and the Library needs `sources`
-      (embeddings) and `pdf`. Today, on a core install, both open and then
-      fail. Grey them out the same way, with a tooltip naming the missing
-      extra and the one command that installs it.
-      - **Rewrite the "local embeddings unavailable" message in the same
-        change.** It should say what's missing and how to get it, in the
-        plain voice of v9.45.0's setup copy, not like an error.
-      *(Patrick, 2026-12-14.)*
-
 ### Teacher & agent reach
 
 - [ ] **The reroute-to-lecture correction should keep the framing the reader

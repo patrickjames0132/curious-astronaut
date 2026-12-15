@@ -4,7 +4,9 @@
  * Description:
  * Whether Nova can run: one module store over `/api/settings/readiness`,
  * read by everything that offers a model-backed feature so it can step
- * aside on a keyless install (v9.45.0). Fetched once on load and again after
+ * aside on a keyless install (v9.45.0). Since v9.48.0 it also says which
+ * optional extras are installed, so the Library can step aside on an
+ * install without `sources` (`useExtraReady`). Fetched once on load and again after
  * every settings save (`refreshReadiness`), never polled.
  *
  * **Unknown reads as ready.** Until the probe answers — or if it can't — every
@@ -87,6 +89,42 @@ export function useReadiness(): Readiness | null {
  */
 export function useFeatureReady(feature: Feature): boolean {
   return featureReady(useReadiness(), feature)
+}
+
+/** An optional extra, as `pyproject.toml` names it. */
+export type Extra = 'sources' | 'pdf' | 'corpus' | 'lab'
+
+/**
+ * Whether an optional extra is installed.
+ *
+ * @param readiness The probe's answer, or null for unknown.
+ * @param extra The extra.
+ * @returns False only when the probe says it's missing: unknown reads as
+ *   installed, as unknown reads as ready for a model.
+ */
+export function extraReady(readiness: Readiness | null, extra: Extra): boolean {
+  return readiness?.extras?.[extra] !== false
+}
+
+/**
+ * Whether an optional extra is installed, re-rendering when that changes.
+ *
+ * @param extra The extra.
+ * @returns True when it is (or while unknown).
+ */
+export function useExtraReady(extra: Extra): boolean {
+  return extraReady(useReadiness(), extra)
+}
+
+/**
+ * The tooltip on anything greyed out for want of an extra: what to run.
+ *
+ * @param extra The extra.
+ * @param what What it gives, in the reader's words.
+ * @returns The tooltip.
+ */
+export function needsExtra(extra: Extra, what: string): string {
+  return `${what} needs the “${extra}” add-on, which this install doesn’t have. Add it with pip install 'curious-astronaut[${extra}]' (or uv sync --extra ${extra} in a checkout), then restart the app.`
 }
 
 /** The tooltip on anything greyed out for want of a model. */

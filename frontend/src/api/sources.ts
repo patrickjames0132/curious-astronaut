@@ -54,10 +54,18 @@ export interface AttachedPaper {
   title: string
 }
 
+/** Why the library can't take sources: the `sources` extra isn't installed,
+ *  semantic search is off in Settings, the embedding model didn't load, or
+ *  sqlite-vec didn't. */
+export type LibraryUnavailable = 'extra' | 'disabled' | 'model' | 'vec'
+
 /** The `/api/sources` list response. */
 export interface SourcesResponse {
   /** Local embeddings + sqlite-vec loaded — false disables the whole feature. */
   available: boolean
+  /** Why not (v9.48.0), so the Library can say what to do; null when
+   *  available, absent from an older server. */
+  unavailable?: LibraryUnavailable | null
   sources: Source[]
   /** The spec new uploads are cut with (Settings › Library › Chunking). */
   default_chunking: ChunkSpec | null

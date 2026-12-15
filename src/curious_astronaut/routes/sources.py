@@ -54,10 +54,12 @@ def api_sources_list() -> Response:
     """List the user's uploaded sources.
 
     Returns:
-        JSON ``{available, sources, default_chunking, max_tokens, embedding}``.
-        ``available`` reports whether local embeddings + sqlite-vec loaded (so
-        the UI can explain a disabled state); an availability-check failure
-        degrades to False rather than erroring. ``default_chunking`` is the
+        JSON ``{available, unavailable, sources, default_chunking, max_tokens,
+        embedding}``. ``available`` reports whether local embeddings +
+        sqlite-vec loaded, and ``unavailable`` why not (``unavailable_reason``:
+        ``extra``, ``disabled``, ``model`` or ``vec``; None when available), so
+        the Library can say what to do (v9.48.0). An availability-check
+        failure degrades to False (reason ``model``) rather than erroring. ``default_chunking`` is the
         spec new uploads are cut with — what the Library's re-chunk form
         starts from for a source that has none recorded. ``max_tokens`` is
         how many tokens of a passage the embedding model reads (254 for
@@ -70,14 +72,16 @@ def api_sources_list() -> Response:
     max_tokens = None
     embedding = None
     try:
-        available = sources_service.available()
+        reason = sources_service.unavailable_reason()
+        available = reason is None
         max_tokens = sources_service.max_tokens() if available else None
         embedding = sources_service.embedding_status()
     except Exception:
         current_app.logger.exception("sources availability check failed")
-        available = False
+        available, reason = False, "model"
     return jsonify({
         "available": available,
+        "unavailable": reason,
         "sources": sources_service.list_sources(),
         "default_chunking": sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": max_tokens,

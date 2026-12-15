@@ -302,6 +302,9 @@ export interface Readiness {
   /** Per data provider: whether it has a key. Keyless still works, only
    *  rate-limited, so false here is advice, never a gate. */
   data: { s2: boolean; openalex: boolean }
+  /** Per optional extra (`sources`, `pdf`, `corpus`, `lab`): whether it is
+   *  installed (v9.48.0). Absent from a server older than that. */
+  extras?: Record<string, boolean>
 }
 
 /**

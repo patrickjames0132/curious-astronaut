@@ -1256,8 +1256,9 @@ export const SETTINGS_TOUR: TourStep[] = [
     title: 'Your library',
     body:
       'Uploaded PDFs and fetched pages are embedded and searched on this machine — no ' +
-      'API, nothing leaves the computer. This switch is the gate: off, the library is ' +
-      'still stored and searched by exact words, and the local model is never loaded.',
+      'API, nothing leaves the computer. This switch is the gate: off, the local model is ' +
+      'never loaded and nothing new can be added; what’s already here is searched by exact ' +
+      'words.',
     stage: 'sources/general',
     presentIf: SETTINGS_NAV,
   },

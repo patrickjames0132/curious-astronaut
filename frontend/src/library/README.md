@@ -122,7 +122,13 @@ modal's Open).
 - **The availability warning** renders off the list response's `available`
   flag — the UI explains a disabled semantic search instead of failing
   mysteriously. (Ingestion genuinely requires embeddings; chat retrieval
-  degrades without them.)
+  degrades without them.) Since v9.48.0 it says **why**, from the response's
+  `unavailable` (`UnavailableNote`): the `sources` add-on isn't installed (the
+  command to add it), semantic search is off in Settings (where), the
+  embedding model didn't load (which one, and the log), or sqlite-vec didn't.
+  Until then it asked "Is the embedding model able to load?" whatever the
+  cause. Without the add-on the rail's 📚 is greyed out anyway
+  (`setup/readiness`'s `useExtraReady`), so the modal can't be opened.
 - Upload/ingest progress state is modal-local (`useState` where it's used),
   but **the source list lives in the store's `library` slice**: every
   mutation here (upload, URL ingest, delete) re-loads it through
