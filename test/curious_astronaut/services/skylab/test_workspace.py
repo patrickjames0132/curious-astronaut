@@ -388,3 +388,49 @@ def test_moving_takes_the_paper_into_older_notebooks_first():
     assert json.loads(workspace.read_note(moved).content)["cells"][0]["source"] == "x = 1"
     folder = workspace.move(f"{atari}/drafts", "")
     assert workspace.paper_of(f"{folder}/deep.ipynb")["id"] == "p1"
+
+
+def test_copy_a_file_or_folder_numbered_beside_the_original():
+    """v9.54.0: Copy then Paste. Pasted where it already is, the copy is
+    numbered; a folder comes whole; the original stays."""
+    workspace.write_note("a.md", "hello", None)
+    workspace.create_folder("", "Box")
+    assert workspace.copy("a.md", "") == "a 2.md"
+    assert workspace.copy("a.md", "Box") == "Box/a.md"
+    assert workspace.read_note("a.md").content == "hello"
+    assert workspace.read_note("Box/a.md").content == "hello"
+    workspace.create_folder("Box", "Inner")
+    assert workspace.copy("Box", "") == "Box 2"
+    assert workspace.read_note("Box 2/a.md").content == "hello"
+    assert (workspace.root() / "Box 2" / "Inner").is_dir()
+
+
+def test_copy_refuses_a_folder_into_itself_the_root_and_what_is_gone():
+    workspace.create_folder("", "Outer")
+    workspace.create_folder("Outer", "Inner")
+    with pytest.raises(workspace.SkylabError):
+        workspace.copy("Outer", "Outer")
+    with pytest.raises(workspace.SkylabError):
+        workspace.copy("Outer", "Outer/Inner")
+    with pytest.raises(workspace.SkylabError):
+        workspace.copy("", "Outer")
+    with pytest.raises(workspace.NotFound):
+        workspace.copy("gone.md", "")
+    with pytest.raises(workspace.NotFound):
+        workspace.copy("Outer", "Nowhere")
+
+
+def test_a_copied_paper_folder_is_a_plain_folder_whose_notebooks_keep_the_paper():
+    """The marker stays behind, so the paper still has one folder; a notebook
+    in the copy, made before notebooks carried their paper, takes it along."""
+    import json
+
+    atari = workspace.locate("exp-1", "RL", "p1", "Playing Atari")
+    notebook = workspace.root() / atari / "old.ipynb"
+    notebook.write_text(json.dumps({"cells": [], "metadata": {}}), encoding="utf-8")
+    copied = workspace.copy(atari, "")
+    assert not (workspace.root() / copied / workspace.MARKER).exists()
+    assert workspace.locate("exp-1", "RL", "p1", "Playing Atari") == atari
+    assert workspace.paper_of(f"{copied}/old.ipynb")["id"] == "p1"
+    # The original is untouched: it still goes by its folder.
+    assert "curious_astronaut" not in json.loads(notebook.read_text(encoding="utf-8"))["metadata"]

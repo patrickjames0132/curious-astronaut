@@ -11,6 +11,7 @@ PUT  /api/skylab/note     -> save a note; 409 if it changed on disk
 POST /api/skylab/notes    -> start a new note in a folder
 POST /api/skylab/folders  -> make a folder
 POST /api/skylab/rename   -> rename a file or folder where it sits
+POST /api/skylab/copy     -> copy a file or folder into a folder (v9.54.0)
 POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
 POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
@@ -236,6 +237,31 @@ def api_skylab_move() -> ResponseReturnValue:
         return jsonify({"path": moved})
     except SkylabError as error:
         return _refusal(error)
+
+
+@bp.post("/api/skylab/copy")
+def api_skylab_copy() -> ResponseReturnValue:
+    """Copy a file or folder into a folder (v9.54.0), numbered if the name is
+    taken there.
+
+    Body:
+        ``{path, to}``: what to copy, and the folder the copy goes into ("" is
+        the top).
+
+    Returns:
+        JSON ``{path}``, the copy's path; 400 for a folder copied inside itself,
+        404 when it, or the folder, is gone.
+    """
+    payload = _body()
+    path, destination = _text(payload, "path"), _text(payload, "to")
+    if not path or destination is None:
+        return jsonify({"error": "path and to are required"}), 400
+    try:
+        return jsonify({"path": workspace.copy(path, destination)})
+    except SkylabError as error:
+        return _refusal(error)
+    except OSError:
+        return jsonify({"error": "The copy couldn't be made on disk."}), 500
 
 
 @bp.post("/api/skylab/trash")

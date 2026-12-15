@@ -13,6 +13,7 @@ import {
   parentOf,
   rowName,
   targetFolder,
+  visibleRows,
 } from '../../src/skylab/paths'
 
 const TREE: SkylabEntry[] = [
@@ -65,4 +66,33 @@ describe('paths', () => {
     expect(isWithin('RLX', 'RL')).toBe(false)
     expect(isWithin(null, 'RL')).toBe(false)
   })
+})
+
+it('lists the rows on screen in order, a folded folder hiding its children', () => {
+  const tree = [
+    {
+      name: 'A',
+      path: 'A',
+      kind: 'folder' as const,
+      children: [
+        {
+          name: 'B',
+          path: 'A/B',
+          kind: 'folder' as const,
+          children: [{ name: 'c.md', path: 'A/B/c.md', kind: 'note' as const }],
+        },
+        { name: 'd.md', path: 'A/d.md', kind: 'note' as const },
+      ],
+    },
+    { name: 'e.md', path: 'e.md', kind: 'note' as const },
+  ]
+  expect(visibleRows(tree, new Set(['A']))).toEqual(['A', 'A/B', 'A/d.md', 'e.md'])
+  expect(visibleRows(tree, new Set(['A', 'A/B']))).toEqual([
+    'A',
+    'A/B',
+    'A/B/c.md',
+    'A/d.md',
+    'e.md',
+  ])
+  expect(visibleRows(tree, new Set())).toEqual(['A', 'e.md'])
 })
