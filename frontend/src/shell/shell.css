@@ -95,6 +95,19 @@
   background: var(--hover, rgba(127, 127, 127, 0.16));
   color: var(--text-strong);
 }
+/* Switched off for want of an optional extra (the Library without
+   `sources`, v9.48.0): faded like a locked tool card, its tooltip saying
+   what to install. */
+.rail-item.is-locked {
+  cursor: not-allowed;
+}
+.rail-item.is-locked:hover {
+  background: transparent;
+}
+.rail-item.is-locked > * {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
 /* The glyph column is fixed-width so icons stay on one vertical line whether
    the rail is open or closed — collapsing then reads as the labels leaving,
    not as the whole rail shifting. */

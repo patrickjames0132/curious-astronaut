@@ -186,3 +186,36 @@ it('cancels a running re-embed without calling it a failure', async () => {
   // The notice stays, so it can be started again.
   expect(screen.getByRole('button', { name: 'Re-embed 4,695 passages' })).toBeTruthy()
 })
+
+it('names the missing add-on and how to install it', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: false,
+    unavailable: 'extra',
+    sources: [BOOK],
+  } as never)
+  await mount()
+  expect(screen.getByText(/pip install 'curious-astronaut\[sources\]'/)).toBeTruthy()
+  expect(screen.queryByText(/embedding model/)).toBeNull()
+})
+
+it('points at the Settings switch when semantic search is off', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: false,
+    unavailable: 'disabled',
+    sources: [BOOK],
+  } as never)
+  await mount()
+  expect(screen.getByText(/Semantic search is off/)).toBeTruthy()
+})
+
+it('blames the model when it didn’t load, naming it', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: false,
+    unavailable: 'model',
+    sources: [BOOK],
+    embedding: { model: null, dim: null, current: 'all-MiniLM-L6-v2', stale: false, passages: 0 },
+  } as never)
+  await mount()
+  expect(screen.getByText('all-MiniLM-L6-v2')).toBeTruthy()
+  expect(screen.getByText(/didn’t load/)).toBeTruthy()
+})

@@ -83,7 +83,7 @@ def require(module_name: str, extra: str) -> ModuleType:
         raise MissingExtra(
             f"This install doesn't include {capability}. "
             f"Add it with:  uv sync --extra {extra}  "
-            f"(or, from a published build:  pip install 'atlas[{extra}]')"
+            f"(or, from a published build:  pip install 'curious-astronaut[{extra}]')"
         ) from error
 
 

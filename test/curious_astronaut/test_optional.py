@@ -53,6 +53,8 @@ def test_a_missing_extra_names_the_capability_and_the_command(monkeypatch):
     message = str(caught.value)
     assert "figures" in message  # what they lost, in their words not ours
     assert "uv sync --extra pdf" in message  # and the exact command
+    # The published name, not the retired `atlas` one it said until v9.48.0.
+    assert "pip install 'curious-astronaut[pdf]'" in message
 
 
 def test_an_undeclared_extra_is_a_loud_mistake():

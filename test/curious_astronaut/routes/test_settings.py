@@ -532,3 +532,12 @@ def test_readiness_reports_each_agent_and_data_key_without_any_network(client, m
     assert body["agents"]["tutor"] is True
     assert body["agents"]["researcher"] is False
     assert body["data"] == {"s2": False, "openalex": True}
+
+
+def test_readiness_reports_which_extras_are_installed(client, monkeypatch):
+    """The Library greys out without the ``sources`` extra (v9.48.0)."""
+    from curious_astronaut import optional
+
+    monkeypatch.setattr(optional, "available", lambda extra: extra != "sources")
+    body = client.get("/api/settings/readiness").get_json()
+    assert body["extras"] == {"sources": False, "pdf": True, "corpus": True, "lab": True}

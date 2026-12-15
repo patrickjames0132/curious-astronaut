@@ -35,6 +35,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from ... import optional
 from ...config import config
 from ...storage import pdfs
 from . import embeddings
@@ -472,6 +473,29 @@ def embedding_status() -> dict:
         }
 
 
+def unavailable_reason() -> str | None:
+    """Say why the library can't take sources, so the Library can say what to do.
+
+    Checked cheapest first, so an install without the extra never loads (or
+    tries to load) the embedding model. Note a later step may be slow: it
+    triggers the lazy embedding-model load.
+
+    Returns:
+        None when the library is fully usable; else ``"extra"`` (the
+        ``sources`` extra isn't installed), ``"disabled"`` (semantic search
+        is switched off in Settings), ``"model"`` (the embedding model failed
+        to load) or ``"vec"`` (sqlite-vec didn't load).
+    """
+    if not optional.available("sources"):
+        return "extra"
+    if not config.sources.semantic_enabled:
+        return "disabled"
+    if not embeddings.available():
+        return "model"
+    with connect():
+        return None if HAS_VEC else "vec"
+
+
 def available() -> bool:
     """Report whether the source library is fully usable.
 
@@ -479,10 +503,7 @@ def available() -> bool:
         True when both the embedding model and sqlite-vec load. Note the first
         call may be slow — it triggers the lazy embedding-model load.
     """
-    if not embeddings.available():
-        return False
-    with connect():
-        return bool(HAS_VEC)
+    return unavailable_reason() is None
 
 
 def _source_row(row: sqlite3.Row) -> dict:

@@ -33,6 +33,7 @@ import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
+import { needsExtra, useExtraReady } from '../setup/readiness'
 import type { Provider, SavedSessionMeta } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
@@ -273,6 +274,7 @@ export default function SideBar({
   const opening = useOpening()
   // The notebooks still running (Skylab stage 5), for the Skylab item.
   const runningNotebooks = useRunningNotebooks()
+  const libraryReady = useExtraReady('sources')
   const explorationsDialog = useRef<HTMLDialogElement>(null)
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
@@ -506,10 +508,21 @@ export default function SideBar({
         </button>
         <button
           type="button"
-          className="rail-item"
+          className={`rail-item${libraryReady ? '' : ' is-locked'}`}
           data-tour="library-btn"
-          onClick={onOpenLibrary}
-          title="Your library — books, PDFs, and pages Nova can search"
+          // Without the `sources` extra nothing can be added or searched
+          // (v9.48.0): greyed, saying what to install, as a model-backed
+          // tool card is without a model. `aria-disabled`, not `disabled`, so
+          // the tooltip still shows on hover.
+          aria-disabled={!libraryReady || undefined}
+          onClick={() => {
+            if (libraryReady) onOpenLibrary()
+          }}
+          title={
+            libraryReady
+              ? 'Your library — books, PDFs, and pages Nova can search'
+              : needsExtra('sources', 'Your library')
+          }
         >
           <span className="rail-glyph" aria-hidden="true">
             📚

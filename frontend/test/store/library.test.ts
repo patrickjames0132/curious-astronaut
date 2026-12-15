@@ -42,6 +42,7 @@ describe('library slice', () => {
     const state = reducer(undefined, { type: 'noop' })
     expect(state).toEqual({
       available: true,
+      unavailable: null,
       sources: [],
       defaultChunking: null,
       maxTokens: null,
@@ -75,6 +76,7 @@ describe('library slice', () => {
     )
     expect(state).toEqual({
       available: true,
+      unavailable: null,
       sources: [A_SOURCE],
       defaultChunking: DEFAULT_CHUNKING,
       maxTokens: 254,
@@ -101,6 +103,28 @@ describe('library slice', () => {
       ),
     )
     expect(state.available).toBe(false)
+    // No reason given (a failed fetch, or a server older than v9.48.0): the
+    // Library's message falls back to the model's.
+    expect(state.unavailable).toBe('model')
     expect(state.loaded).toBe(true)
+  })
+
+  it('keeps why the library is unavailable', () => {
+    const state = reducer(
+      undefined,
+      loadLibrary.fulfilled(
+        {
+          available: false,
+          unavailable: 'extra',
+          sources: [],
+          default_chunking: null,
+          max_tokens: null,
+          embedding: null,
+        },
+        'req-1',
+        undefined,
+      ),
+    )
+    expect(state.unavailable).toBe('extra')
   })
 })

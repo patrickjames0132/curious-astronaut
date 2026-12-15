@@ -20,12 +20,20 @@
 
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { RootState } from './index'
-import { listSources, type ChunkSpec, type EmbeddingStatus, type Source } from '../api'
+import {
+  listSources,
+  type ChunkSpec,
+  type EmbeddingStatus,
+  type LibraryUnavailable,
+  type Source,
+} from '../api'
 
 /** The library slice's state. */
 export interface LibraryState {
   /** Local embeddings + sqlite-vec loaded — false disables the whole feature. */
   available: boolean
+  /** Why it isn't (v9.48.0): what the Library's message says to do. */
+  unavailable: LibraryUnavailable | null
   /** The uploaded sources, as of the last {@link loadLibrary}. */
   sources: Source[]
   /** The spec new uploads are cut with — what a re-chunk form starts from. */
@@ -44,6 +52,7 @@ export interface LibraryState {
 
 const initialState: LibraryState = {
   available: true,
+  unavailable: null,
   sources: [],
   defaultChunking: null,
   maxTokens: null,
@@ -68,6 +77,9 @@ const library = createSlice({
       })
       .addCase(loadLibrary.fulfilled, (state, action) => {
         state.available = action.payload.available
+        state.unavailable = action.payload.available
+          ? null
+          : (action.payload.unavailable ?? 'model')
         state.sources = action.payload.sources
         state.defaultChunking = action.payload.default_chunking
         state.maxTokens = action.payload.max_tokens ?? null

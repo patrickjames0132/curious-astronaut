@@ -373,7 +373,13 @@ Nothing here is a hard dependency; the subsystem narrows instead of crashing:
 
 Ingestion requires the embedder + sqlite-vec (there's nothing to store a vector
 in otherwise), and raises `SourceError` with a clear message when they're
-missing. `available()` reports the full-capability state up front.
+missing. `available()` reports the full-capability state up front, and
+`unavailable_reason()` (v9.48.0) says which piece is missing, cheapest check
+first so a lean install never tries to load the model: `extra` (the `sources`
+extra isn't installed), `disabled` (`config.sources.semantic_enabled` is off),
+`model` (the embedder failed to load) or `vec` (sqlite-vec didn't). `GET
+/api/sources` passes it on as `unavailable`, and the Library says what to do
+about each.
 
 ## Design decisions worth knowing
 

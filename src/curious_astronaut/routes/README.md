@@ -238,7 +238,7 @@ whether or not it names anything.
 | `PUT /api/settings/location` | repoint the app at another config file (`""` = default) |
 | `POST /api/settings/pick` | open the OS file chooser server-side, return the picked path (`{kind: "folder"}` picks a folder) |
 | `POST /api/settings/drop_cache` | empty the derived-data cache; returns `{removed}` |
-| `GET /api/settings/readiness` | config only, no network: per agent, whether its vendor is filled in (`factory.agent_ready`), and whether S2 / OpenAlex have keys. The frontend's `setup/readiness` store greys out the model-backed features by it and refreshes after every save (v9.45.0) |
+| `GET /api/settings/readiness` | config only, no network: per agent, whether its vendor is filled in (`factory.agent_ready`), and whether S2 / OpenAlex have keys; since v9.48.0 also which optional extras are installed (`optional.available`). The frontend's `setup/readiness` store greys out the model-backed features by it (and the Library without `sources`) and refreshes after every save (v9.45.0) |
 | `GET /api/settings/models` | per configured vendor, the model ids its own API lists (`KNOWN_MODELS` as the offline fallback), narrowed to chat-capable families and newest-first; plus `tiers` — each listed vendor's *advanced* and *light* pick (`_tiers`, by name rank: Sonnet/Haiku, mainline gpt-/-mini, Flash/Flash-Lite, Ollama by parameter count), which the modal's per-vendor "Use for all agents" button applies to the crew (v7.29.0) |
 | `GET /api/settings/embedding-models?q=` | the embedding model picker's list: `suggested` (the curated few, each `{id, size_mb, note, query_prefix}`) and `results` (Hugging Face's sentence-transformers embedders matching `q`, most downloaded first, `{id, downloads}`; empty offline) — `services/sources/catalog.py` (v9.39.0) |
 
@@ -386,7 +386,7 @@ failure is a canned 500 with details in the log.
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/sources` | list the library + the `available` flag, the `default_chunking` spec, `max_tokens` — the embedding model's token budget per passage, the cap on a size in tokens (v9.34.0) — and `embedding`: which model filled the library, the configured one, and whether it's stale (v9.37.0) |
+| `GET /api/sources` | list the library + the `available` flag and why not (`unavailable`: `extra` / `disabled` / `model` / `vec`, v9.48.0), the `default_chunking` spec, `max_tokens` — the embedding model's token budget per passage, the cap on a size in tokens (v9.34.0) — and `embedding`: which model filled the library, the configured one, and whether it's stale (v9.37.0) |
 | `POST /api/sources/reembed` | re-embed every stored passage with the configured model after it changed, streaming SSE progress; `done` carries the new embedding status (v9.37.0) |
 | `POST /api/sources/reembed/cancel` | stop a running re-embed before its next batch; nothing is written until every vector is made, so the library stays as it was, and the re-embed's stream ends with an `error` frame saying so (v9.39.0) |
 | `POST /api/sources/<id>/rechunk` | cut a source again with a `{strategy, unit, size, overlap}` spec (unset fields from the default), replacing its passages in place, streaming SSE progress; 400 for an invalid spec, 404 for an unknown source (v9.34.0) |

@@ -32,13 +32,14 @@ RECORD = {"id": "src01", "title": "Deep Learning", "kind": "pdf", "pages": 800}
 
 
 def test_list_reports_availability_and_degrades(client, monkeypatch):
-    monkeypatch.setattr(sources_routes.sources_service, "available", lambda: True)
+    monkeypatch.setattr(sources_routes.sources_service, "unavailable_reason", lambda: None)
     monkeypatch.setattr(sources_routes.sources_service, "list_sources", lambda: [RECORD])
     monkeypatch.setattr(sources_routes.sources_service, "max_tokens", lambda: 254)
     status = {"model": "m", "dim": 384, "current": "m", "stale": False, "passages": 3}
     monkeypatch.setattr(sources_routes.sources_service, "embedding_status", lambda: status)
     assert client.get("/api/sources").json == {
         "available": True,
+        "unavailable": None,
         "sources": [RECORD],
         "default_chunking": sources_routes.sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": 254,
@@ -48,10 +49,11 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
     def boom():
         raise RuntimeError("torch exploded")
 
-    monkeypatch.setattr(sources_routes.sources_service, "available", boom)
+    monkeypatch.setattr(sources_routes.sources_service, "unavailable_reason", boom)
     response = client.get("/api/sources")
     assert response.status_code == 200
     assert response.json["available"] is False  # degrade, don't error
+    assert response.json["unavailable"] == "model"
     assert response.json["max_tokens"] is None  # no model, no token budget to report
     assert response.json["embedding"] is None
 
@@ -238,3 +240,14 @@ def test_source_pdf_route_serves_only_a_stored_source(client, monkeypatch, tmp_p
     assert client.get("/api/sources/..config/pdf").status_code == 404
     stored.unlink()
     assert client.get("/api/sources/book/pdf").status_code == 404  # no stored file
+
+
+def test_list_says_why_the_library_is_unavailable(client, monkeypatch):
+    """The Library names the cause and its fix (v9.48.0), so the route says which."""
+    monkeypatch.setattr(sources_routes.sources_service, "unavailable_reason", lambda: "extra")
+    monkeypatch.setattr(sources_routes.sources_service, "list_sources", lambda: [])
+    monkeypatch.setattr(sources_routes.sources_service, "embedding_status", lambda: None)
+    body = client.get("/api/sources").json
+    assert body["available"] is False
+    assert body["unavailable"] == "extra"
+    assert body["max_tokens"] is None

@@ -62,6 +62,7 @@ from .store import (
     embedding_status,
     get_source,
     list_sources,
+    unavailable_reason,
 )
 
 __all__ = [
@@ -74,6 +75,7 @@ __all__ = [
     "attached_source",
     "cancel_reembed",
     "available",
+    "unavailable_reason",
     "delete_source",
     "embedding_status",
     "get_source",
