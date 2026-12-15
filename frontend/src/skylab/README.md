@@ -13,9 +13,10 @@ skylab/
   Skylab.tsx     — the view: header, file tree on the left, the open note
                    on the right; owns the tree, the selection and the
                    actions
-  FileTree.tsx   — the rows: fold, open, a folder's + (new note, notebook,
-                   folder), ⋮ (rename, delete, to the system Trash), both
-                   menus floating free of the tree; a spinner on a running
+  FileTree.tsx   — the rows: fold, open, ⌘/⇧-click picks, a folder's +
+                   (new note, notebook, folder), ⋮ (rename, delete to the
+                   system Trash), a right-click's copy, paste, delete (for
+                   the pick), all floating free of the tree; a spinner on a running
                    notebook, and on a folded folder holding one (stage 5)
   NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
                    Redo, and the "changed on disk" banner
@@ -430,6 +431,42 @@ drag's state (`dragging`, `dropTarget`), and `canDrop` refuses a row's own
 folder and a folder going inside itself, so neither ever lights. As with a
 rename, the open note follows its file, and a save still waiting goes first.
 The backend's `move` refuses a name already taken in the destination.
+
+**Pick several rows with ⌘ or ⇧** (v9.54.0, Patrick). ⌘-click (Ctrl
+elsewhere), with or without ⇧, adds a row to the pick or drops it, and the
+row a plain click had selected joins the first one, as in Finder. ⇧-click
+picks the run of rows **on screen** from the last row clicked to this one
+(`visibleRows` in `paths.ts`: a folded folder's children aren't on screen,
+so they aren't picked). Neither opens, closes or folds anything; a plain
+click drops the pick, and so do Escape in the tree and any rename or move,
+since a pick names paths. **Picked rows draw as one band per run**, as VS
+Code's explorer does (Patrick): `FileTree` marks each picked row whose
+neighbour on screen is picked too (`joins-above`, `joins-below`), and those
+edges go square, so a run is one rounded block across the tree's width. No
+focus ring inside it: Chrome lights one on the clicked row once ⌘ has been
+pressed, which cut the band in two.
+
+**A right-click opens Copy, Paste and Delete** at the pointer (Patrick),
+acting on the whole pick when the row is part of one, else on the row; Paste
+is there but unavailable until something is copied. **⋮ stays the row's
+own**, Rename and Delete for that row alone. **⌘C and ⌘V** do the same from
+the keyboard while focus is in the tree (never in a rename's box): ⌘C copies
+the pick, or the selected row; ⌘V pastes into the folder of the row last
+clicked. A row inside a picked folder goes with the folder, never twice
+(`groupOf`). Copy keeps the paths in Skylab (not the system clipboard) until
+the next Copy, so one copy can be pasted more than once. **Paste** lands in
+the row's folder, or the folder itself for a folder's row, through the
+backend's `copy`, which numbers a taken name rather than refusing it. Delete
+trashes each, the open note and any notebook session among them closing
+first, as for one.
+
+**Dragging a picked row carries the whole pick** (`dragGroup`): they all dim
+while carried, `canDrop` refuses a folder inside any of them (or one that
+already holds them all), and the drop moves each that isn't already there.
+
+Files Skylab can't open (a `.pt`, a log, an image) are greyed and do nothing
+on a plain click, but they're `aria-disabled` rather than `disabled`, so ⌘
+and ⇧ can still pick them.
 
 **The tree's panel resizes and folds** (v9.20.1, Patrick). Drag its right
 edge, as with the app's other side panels: `ui/useResizablePanel` with

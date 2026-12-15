@@ -571,9 +571,11 @@ export const SKYLAB_TOUR: TourStep[] = [
       'or folder onto a folder to move it there, or onto empty space for the top; hold over a ' +
       'closed folder to open it. A folder’s + makes a note, notebook or folder inside it: a ' +
       'note is Markdown, and a notebook mixes Python cells that run with Markdown cells, ' +
-      'saved as an .ipynb that Jupyter and VS Code open too. ⋮ on ' +
-      'a row renames or deletes it, and deleting sends it to ' +
-      'your system Trash, so it can still be put back. Drag the panel’s edge to resize it; ' +
+      'saved as an .ipynb that Jupyter and VS Code open too. ⋮ on a row renames or deletes ' +
+      'it, and deleting sends it to your system Trash, so it can still be put back. ' +
+      '⌘-click picks several rows and ⇧-click a run of them; drag them to move them ' +
+      'together, or right-click to copy, paste or delete them (⌘C and ⌘V work too). ' +
+      'Drag the panel’s edge to resize it; ' +
       '« at its foot folds it away and » brings it back; folded, the folder at its top ' +
       'opens the files in a window beside it.',
   },

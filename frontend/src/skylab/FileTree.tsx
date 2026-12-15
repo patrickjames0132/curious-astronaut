@@ -6,7 +6,9 @@
  * first. A folder's caret folds it; a note opens in the editor; any other
  * file is listed but can't open yet (stage 1 is notes only). A folder's +
  * offers a new note, notebook or folder inside it; each row's ⋮ renames it
- * in place or deletes it, as the rail's rows do. Both menus float (fixed),
+ * in place or deletes it. ⌘-click and ⇧-click pick several rows (v9.54.0),
+ * and a right-click offers Copy, Paste and Delete, for the pick it's part
+ * of, or the row alone. Both menus float (fixed),
  * so the Files modal or the panel never clips them. Delete sends it
  * to the system Trash, never a delete for good: the files are the reader's.
  * It asks nothing first, like the rail's Delete; a confirmation for both is
@@ -25,9 +27,10 @@ import {
   type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
 } from 'react'
 import type { SkylabEntry } from '../api'
-import { parentOf, rowName } from './paths'
+import { parentOf, rowName, visibleRows } from './paths'
 
 /** What the tree asks its owner to do. */
 export interface FileTreeActions {
@@ -43,8 +46,15 @@ export interface FileTreeActions {
   onNewFolder: (folder: string) => void
   /** Rename a row. */
   onRename: (entry: SkylabEntry, name: string) => void
-  /** Delete a row (to the system Trash). */
-  onTrash: (entry: SkylabEntry) => void
+  /** Delete a row (to the system Trash); with `asGroup`, the picked rows
+   *  it's one of. */
+  onTrash: (entry: SkylabEntry, asGroup?: boolean) => void
+  /** Pick rows (v9.54.0): ⌘-click (or ⌘⇧) adds or drops one, ⇧-click a run. */
+  onPick: (entry: SkylabEntry, how: 'toggle' | 'range') => void
+  /** Copy a row, or the picked rows it's one of. */
+  onCopy: (entry: SkylabEntry) => void
+  /** Paste what was copied into a folder. */
+  onPaste: (folder: string) => void
 }
 
 /** Dragging rows onto folders (v9.18.0): the drag's state lives in Skylab. */
@@ -86,6 +96,10 @@ interface FileTreeProps extends FileTreeActions, FileTreeDrag {
   renaming: string | null
   /** The rename above has started. */
   onRenameStarted: () => void
+  /** The rows picked with ⌘ or ⇧, by path. */
+  picked: Set<string>
+  /** Something is copied, so Paste is offered. */
+  canPaste: boolean
 }
 
 /**
@@ -163,6 +177,11 @@ interface TreeRowProps extends FileTreeActions, FileTreeDrag {
   openNote: string | null
   renaming: string | null
   onRenameStarted: () => void
+  picked: Set<string>
+  canPaste: boolean
+  /** Per picked row: whether the rows just above and below it on screen are
+   *  picked too, so a run draws as one band. */
+  joins: Map<string, { above: boolean; below: boolean }>
 }
 
 /**
@@ -175,7 +194,11 @@ function TreeRow(props: TreeRowProps) {
   const { entry, depth, expanded, selected, renaming, onRenameStarted } = props
   // Which of the row's two menus is open: a folder's + (what to make in it)
   // or ⋮ (rename, delete).
-  const [menuOpen, setMenuOpen] = useState<'add' | 'more' | null>(null)
+  // Which of the row's menus is open: a folder's + (what to make in it), ⋮
+  // (the row's own: rename, delete), or a right-click's (v9.54.0, Patrick:
+  // copy, paste, delete, for the pick it's part of) at the pointer.
+  const [menuOpen, setMenuOpen] = useState<'add' | 'more' | 'context' | null>(null)
+  const pointer = useRef({ pointerX: 0, pointerY: 0 })
   const addRef = useRef<HTMLButtonElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -195,7 +218,12 @@ function TreeRow(props: TreeRowProps) {
     isFolder ? !open && path.startsWith(`${entry.path}/`) : path === entry.path,
   )
   // Where a drop on this row lands: the folder itself, or a file's folder.
+  // Paste lands there too.
   const dropInto = isFolder ? entry.path : parentOf(entry.path)
+  // One of several picked rows: its right-click acts on them all.
+  const picked = props.picked.has(entry.path)
+  const inGroup = picked && props.picked.size > 1
+  const join = props.joins.get(entry.path)
   const springTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(springTimer.current), [])
 
@@ -211,15 +239,27 @@ function TreeRow(props: TreeRowProps) {
     if (editing) inputRef.current?.select()
   }, [editing])
 
-  // Under the button it opened from, right edges lined up; above it when the
-  // window has no room below for the whole menu.
+  // Under the button it opened from, right edges lined up, or at the
+  // pointer for a right-click; above when the window has no room below for
+  // the whole menu, and leftward when there's none to the right.
   useLayoutEffect(() => {
-    const anchor = (menuOpen === 'add' ? addRef : moreRef).current
     const menuBox = menuRef.current
-    if (!menuOpen || !anchor || !menuBox) {
+    if (!menuOpen || !menuBox) {
       setPlacement(null)
       return
     }
+    if (menuOpen === 'context') {
+      const { pointerX, pointerY } = pointer.current
+      const fitsBelow = pointerY + menuBox.offsetHeight + MENU_MARGIN <= window.innerHeight
+      const fitsRight = pointerX + menuBox.offsetWidth + MENU_MARGIN <= window.innerWidth
+      setPlacement({
+        ...(fitsBelow ? { top: pointerY } : { bottom: window.innerHeight - pointerY }),
+        ...(fitsRight ? { left: pointerX } : { right: window.innerWidth - pointerX }),
+      })
+      return
+    }
+    const anchor = (menuOpen === 'add' ? addRef : moreRef).current
+    if (!anchor) return
     const anchorRect = anchor.getBoundingClientRect()
     const right = window.innerWidth - anchorRect.right
     const fitsBelow = anchorRect.bottom + menuBox.offsetHeight + MENU_MARGIN <= window.innerHeight
@@ -309,6 +349,44 @@ function TreeRow(props: TreeRowProps) {
     if (props.canDrop(dropInto)) props.onDrop(dropInto)
   }
 
+  /**
+   * ⇧ held down would select the page's text between two clicks; not here.
+   *
+   * @param event The press.
+   */
+  const onRowMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.shiftKey) event.preventDefault()
+  }
+  /**
+   * ⌘-click (Ctrl elsewhere), with or without ⇧, adds or drops one row;
+   * ⇧-click picks the run from the last row clicked (v9.54.0). Neither opens
+   * or folds anything. A plain click folds a folder, opens a note, and does
+   * nothing on a file Skylab can't open.
+   *
+   * @param event The click.
+   */
+  const onRowClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      props.onPick(entry, event.metaKey || event.ctrlKey ? 'toggle' : 'range')
+      return
+    }
+    if (entry.kind === 'file') return
+    if (isFolder) props.onToggle(entry.path)
+    props.onSelect(entry)
+  }
+
+  /**
+   * A right-click opens Copy, Paste and Delete at the pointer, for the pick
+   * when the row is in one, else the row (v9.54.0, Patrick).
+   *
+   * @param event The right-click.
+   */
+  const onRowContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    pointer.current = { pointerX: event.clientX, pointerY: event.clientY }
+    setMenuOpen('context')
+  }
+
   let row
   if (editing) {
     row = (
@@ -328,8 +406,15 @@ function TreeRow(props: TreeRowProps) {
     row = (
       <div
         className={`skylab-row skylab-row-${entry.kind}${selected === entry.path ? ' selected' : ''}${
+          picked ? ' picked' : ''
+        }${join?.above ? ' joins-above' : ''}${join?.below ? ' joins-below' : ''}${
           isFolder && props.dropTarget === entry.path ? ' drop-target' : ''
-        }${props.dragging === entry.path ? ' dragging' : ''}`}
+        }${
+          props.dragging === entry.path ||
+          (picked && props.dragging !== null && props.picked.has(props.dragging))
+            ? ' dragging'
+            : ''
+        }`}
         style={indent}
         draggable
         onDragStart={onDragStart}
@@ -337,16 +422,17 @@ function TreeRow(props: TreeRowProps) {
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
+        onContextMenu={onRowContextMenu}
       >
+        {/* Not `disabled` for a file Skylab can't open: it still takes ⌘
+            and ⇧, to be copied or deleted with others (v9.54.0). */}
         <button
           type="button"
           className="skylab-row-open"
-          disabled={entry.kind === 'file'}
+          aria-disabled={entry.kind === 'file' || undefined}
           aria-expanded={isFolder ? open : undefined}
-          onClick={() => {
-            if (isFolder) props.onToggle(entry.path)
-            props.onSelect(entry)
-          }}
+          onMouseDown={onRowMouseDown}
+          onClick={onRowClick}
           title={
             entry.kind === 'file'
               ? `${entry.name}: Skylab opens notes (.md) and notebooks (.ipynb)`
@@ -457,6 +543,47 @@ function TreeRow(props: TreeRowProps) {
                     <FolderGlyph open={false} /> New folder
                   </button>
                 </>
+              ) : menuOpen === 'context' ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onCopy(entry)
+                    }}
+                  >
+                    ⧉ Copy{inGroup ? ` ${props.picked.size} items` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!props.canPaste}
+                    title={
+                      props.canPaste
+                        ? `Paste into ${dropInto ? (dropInto.split('/').pop() ?? dropInto) : 'Skylab'}`
+                        : 'Copy something first'
+                    }
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onPaste(dropInto)
+                    }}
+                  >
+                    📋 Paste
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    title="Moves it to the system Trash, so it can still be put back"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onTrash(entry, true)
+                    }}
+                  >
+                    🗑 Delete{inGroup ? ` ${props.picked.size} items` : ''}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -517,10 +644,23 @@ function TreeRow(props: TreeRowProps) {
  * @returns The tree.
  */
 export default function FileTree(props: FileTreeProps) {
+  // Picked rows next to each other on screen join into one band, rounded
+  // only at its ends (Patrick, after VS Code's explorer).
+  const joins = new Map<string, { above: boolean; below: boolean }>()
+  if (props.picked.size > 0) {
+    const rows = visibleRows(props.entries, props.expanded)
+    rows.forEach((path, index) => {
+      if (!props.picked.has(path)) return
+      joins.set(path, {
+        above: index > 0 && props.picked.has(rows[index - 1]),
+        below: index < rows.length - 1 && props.picked.has(rows[index + 1]),
+      })
+    })
+  }
   return (
     <ul className="skylab-tree-list" aria-label="Skylab files">
       {props.entries.map((entry) => (
-        <TreeRow {...props} key={entry.path} entry={entry} depth={0} />
+        <TreeRow {...props} joins={joins} key={entry.path} entry={entry} depth={0} />
       ))}
     </ul>
   )

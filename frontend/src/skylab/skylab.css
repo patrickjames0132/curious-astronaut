@@ -231,6 +231,26 @@ button.skylab-crumb:focus-visible {
 .skylab-row.selected {
   background: color-mix(in srgb, var(--skylab-ink) 14%, transparent);
 }
+/* Picked with ⌘ or ⇧ (v9.54.0): one solid band per run, as VS Code's
+   explorer draws it (Patrick): rows next to each other on screen join, square
+   where they meet and rounded only at the run's ends, and it spans the
+   tree's whole width. No focus ring inside it: Chrome lights one on the
+   clicked row once ⌘ has been pressed, and it cut the band in two. */
+.skylab-row.picked,
+.skylab-row.picked:hover {
+  background: color-mix(in srgb, var(--skylab-ink) 26%, transparent);
+}
+.skylab-row.picked.joins-above {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.skylab-row.picked.joins-below {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.skylab-row.picked .skylab-row-open:focus-visible {
+  outline: none;
+}
 .skylab-row.selected .skylab-row-name {
   color: var(--text-strong);
 }
@@ -249,7 +269,7 @@ button.skylab-crumb:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-.skylab-row-open:disabled {
+.skylab-row-open[aria-disabled='true'] {
   cursor: default;
   opacity: 0.55;
 }
@@ -366,6 +386,11 @@ button.skylab-crumb:focus-visible {
   height: 14px;
   flex-shrink: 0;
   color: var(--muted);
+}
+.skylab-menu button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  background: transparent;
 }
 .skylab-menu button.danger {
   color: #d9705c;

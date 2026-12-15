@@ -182,6 +182,18 @@ export function moveSkylabEntry(path: string, to: string): Promise<{ path: strin
 }
 
 /**
+ * Copy a file or folder into a folder (v9.54.0), numbered if its name is
+ * taken there.
+ *
+ * @param path What to copy.
+ * @param to The folder the copy goes into ("" for the top).
+ * @returns The copy's path.
+ */
+export function copySkylabEntry(path: string, to: string): Promise<{ path: string }> {
+  return call('/api/skylab/copy', { method: 'POST', body: { path, to } })
+}
+
+/**
  * Move a file or folder to the system Trash.
  *
  * @param path What to throw away.

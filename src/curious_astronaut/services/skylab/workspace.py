@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -545,6 +546,58 @@ def move(relative: str, folder: str) -> str:
     # Notebooks leaving their paper's folder take the paper with them.
     _carry_papers_under(path)
     path.rename(target)
+    return relative_to_root(target)
+
+
+def copy(relative: str, folder: str) -> str:
+    """Copy a file or folder into a folder (v9.54.0): the tree's Copy, then
+    Paste.
+
+    The copy keeps the name, numbered when it's taken (``notes 2.md``), so
+    pasting where the original sits makes a second one beside it. **Hidden
+    files are left behind**, the ownership markers among them: a copied
+    paper folder is the reader's plain folder, never a second home for the
+    paper (:func:`locate` searches the whole tree by marker). Notebooks in
+    the copy keep the paper they had where they were copied from, as a moved
+    one does; notes go by where they land.
+
+    Args:
+        relative: What to copy.
+        folder: The folder the copy goes into ("" is the top).
+
+    Returns:
+        The copy's workspace-relative path.
+
+    Raises:
+        SkylabError: It's the root itself, or a folder copied inside itself.
+        NotFound: Nothing is there, or the destination isn't a folder.
+    """
+    path = resolve(relative)
+    if path == root():
+        raise SkylabError("The Skylab folder itself can't be copied here.")
+    if not path.exists():
+        raise NotFound("That isn't there any more.")
+    destination = _folder_or_root(folder)
+    if path.is_dir() and (destination == path or destination.is_relative_to(path)):
+        raise SkylabError("A folder can't be copied inside itself.")
+    if path.is_file():
+        target = _free_name(destination, path.stem, path.suffix)
+        shutil.copy2(path, target)
+        copied = [(path, target)]
+    else:
+        target = _free_name(destination, path.name)
+        shutil.copytree(path, target, ignore=shutil.ignore_patterns(".*"))
+        copied = [
+            (path / each.relative_to(target), each)
+            for each in target.rglob(f"*{NOTEBOOK_SUFFIX}")
+            if each.is_file()
+        ]
+    for original, duplicate in copied:
+        if duplicate.suffix.lower() != NOTEBOOK_SUFFIX:
+            continue
+        paper = _paper_above(original.parent)
+        if paper:
+            _carry_paper(duplicate, paper)
     return relative_to_root(target)
 
 
