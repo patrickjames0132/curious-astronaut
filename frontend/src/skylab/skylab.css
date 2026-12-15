@@ -201,16 +201,11 @@ button.skylab-crumb:focus-visible {
   border-right: 1px solid var(--border);
   background: var(--panel);
 }
-.skylab-side-actions {
-  display: flex;
-  gap: 8px;
-  padding: 10px 12px;
-}
 .skylab-tree {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 6px 16px;
+  padding: 10px 6px 16px;
 }
 .skylab-tree-list {
   margin: 0;
@@ -590,8 +585,6 @@ button.skylab-crumb:focus-visible {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  container-type: inline-size;
-  container-name: skylab-side;
   transition: opacity var(--motion-panel, 280ms) var(--ease-rise, ease);
 }
 .skylab-side.folded .skylab-side-inner {
@@ -654,43 +647,6 @@ button.skylab-crumb:focus-visible {
   background: var(--hover);
   color: var(--skylab-ink);
 }
-/* The new-item buttons: + and an icon always, the word while there's room.
-   The words go below 290px of panel: the three measure about 282px with
-   the row's padding (Patrick's screenshot, v9.41.0), so 330px (v9.20.1,
-   after "+ Folder" clipped at 300px) left a wide empty gap before they
-   folded (Patrick: let the edge come closer). Belt and braces: the
-   buttons may also shrink, their words trimming to "…", so nothing is ever
-   cut off at the panel's edge. */
-.skylab-side-actions {
-  flex-wrap: nowrap;
-  gap: 6px;
-  min-width: 0;
-}
-.skylab-side-actions .skylab-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  flex: 0 1 auto;
-  padding: 4px 8px;
-  white-space: nowrap;
-}
-.skylab-side-actions .skylab-tool svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.skylab-side-actions .skylab-tool-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@container skylab-side (max-width: 290px) {
-  .skylab-side-actions .skylab-tool-label {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .skylab-side,
   .skylab-side-inner,

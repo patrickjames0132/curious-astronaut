@@ -109,15 +109,24 @@ function BudgetField({
 
 /**
  * The switch's icon: a play triangle, outlined, in `currentColor` like the
- * bar's other glyphs.
+ * bar's other glyphs. It fills its box as the model's network does (it was
+ * 10 by 13 of 24, reading small beside it), and sits a little right of
+ * centre, where a triangle looks centred: its bulk is on its flat side.
  *
  * @returns The glyph.
  */
 function RunGlyph() {
   return (
-    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false">
+    <svg
+      className="run-glyph"
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path
-        d="M8 5.5v13l10.5-6.5z"
+        d="M7 4.5v15L19.5 12z"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

@@ -155,7 +155,7 @@ it('starts a note in the selected folder and names it first', async () => {
   })
   render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
-  fireEvent.click(screen.getByRole('button', { name: '+ Note' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ New Note' }))
   await waitFor(() => expect(create).toHaveBeenCalledWith('Deep RL/Playing Atari'))
   expect(screen.getByTestId('editor').textContent).toBe('Deep RL/Playing Atari/Untitled.md')
 })
@@ -302,7 +302,8 @@ it('shows a refusal in the header', async () => {
   )
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
-  fireEvent.click(screen.getByRole('button', { name: '+ Folder' }))
+  fireEvent.click(inTree().getByRole('button', { name: 'New in Deep RL' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'New folder' }))
   expect((await screen.findByRole('alert')).textContent).toMatch(/isn’t there/)
 })
 
@@ -415,11 +416,11 @@ it('offers what to make from a folder’s +, and only rename and delete from ⋮
   notebook.mockRestore()
 })
 
-it('keeps the new-item buttons named whether or not their words show', async () => {
+it('has no row of new-item buttons above the tree', async () => {
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')
   for (const name of ['+ Note', '+ Notebook', '+ Folder'])
-    expect(screen.getByRole('button', { name }).title).toMatch(/^New /)
+    expect(screen.queryByRole('button', { name })).toBeNull()
 })
 
 it('spins on a running notebook, and on a folded folder holding one', async () => {

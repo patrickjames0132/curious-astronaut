@@ -406,7 +406,9 @@ its folder (Patrick, v9.17.1: the editor was a dead end). The page's button
 says just **+ New Note**; the folder it goes in is its tooltip, since a
 paper's title made the button run the width of the page. A note shows without its `.md`. Other files are listed but greyed out,
 because stage 1 opens notes only. Selecting a folder, or a note inside it,
-makes it **where + Note and + Folder put things** (`targetFolder`). A new note
+makes it **where the page's + New Note and + New Notebook put things**
+(`targetFolder`); a folder's own **+** makes a note, notebook or folder
+inside it. A new note
 or folder opens straight into a rename, so it gets a real name. The note
 editor doesn't steal the focus from that rename.
 
@@ -461,14 +463,10 @@ eases between open and its strip, with the docked panels' timing
 width (`.skylab-side-inner`), so they're clipped away rather than reflowed
 mid-motion, and they fade as they go (`inert` while folded). There's no
 animation mid-drag, so the edge tracks the pointer, and none under reduced
-motion. The new-item buttons are **+ and an icon** (the tree's own page,
-notebook and folder) with the word beside them, and the words drop away
-below 290px of panel (a container query), so a narrow panel never wraps "+"
-over "Note" (the bug that started this). The cutoff was 300px until "+ Folder"
-was clipped just above it, then 330px, which left a wide gap before the words
-went; since v9.41.0 it's 290px, a little over the 282px they measure (Patrick). The buttons may also shrink, their words trimming
-to "…", so nothing is cut off at the edge if a font runs wider than the
-cutoff assumes.
+motion. **The panel has no row of new-item buttons** above the tree any
+more (v9.53.0, Patrick): the + Note / + Notebook / + Folder row went, with
+the container query that dropped its words when narrow and its tour stop.
+Things are made from a folder's **+** and the empty page's buttons.
 
 The tree is re-read after every change and **whenever the window regains
 focus**, so notes made or moved in Finder show up on return. A refusal from
@@ -512,8 +510,9 @@ the server (a name taken, a note gone) shows in the header.
 `tour/steps.ts` has a **SKYLAB_TOUR**, auto-run on the first open under
 `TOUR_KEYS.skylab`. Reorganized in v9.49.0 (Patrick: thin, out of order, and
 pointing at a folded tree) to run in the order the work does: what Skylab
-is and its two ways in; the files (the folder on disk, the tree, the row of
-+ Note / + Notebook / + Folder, lit whole since the stop names all three);
+is and its two ways in; the files (the folder on disk, then the tree, whose
+stop also says what a note and a notebook are, since v9.53.0 dropped the
+stop on the + Note / + Notebook / + Folder row along with the row);
 writing a note; running a notebook; then Nova (what it reads, Chat with
 Nova, the docked panel's stops every tool tour shares) and, last, the
 run-mode switch, whose button names its mode as the menu does, "Accept

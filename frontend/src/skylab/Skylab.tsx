@@ -35,7 +35,7 @@ import SkylabCrumbs from './SkylabCrumbs'
 import { moveProposals } from './proposals'
 import { useAppDispatch } from '../store'
 import { skylabPathMoved } from '../store/explorations'
-import FileTree, { FolderGlyph, NotebookGlyph, PageGlyph } from './FileTree'
+import FileTree, { FolderGlyph } from './FileTree'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import NoteEditor, { type NoteEditorHandle } from './NoteEditor'
 import NotebookEditor from './notebook/NotebookEditor'
@@ -133,7 +133,7 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
       // storage blocked: the choice lasts for this visit only
     }
   }
-  // 340px by default, so the new-item buttons show their words at first.
+  // 340px by default.
   const treePanel = useResizablePanel(TREE_WIDTH_KEY, 340, {
     min: 200,
     max: 560,
@@ -554,43 +554,6 @@ export default function Skylab({ at, atSeq, onClose, children, tourStage }: Skyl
             inert={!treeShown}
             aria-hidden={!treeShown}
           >
-            {/* + and an icon always; the word too while the panel is wide
-              enough, so nothing wraps (Patrick: "+" over "Note" when narrow). */}
-            <div className="skylab-side-actions" data-tour="skylab-new">
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newNote(folder)}
-                title={`New note in ${folderName}`}
-                aria-label="+ Note"
-              >
-                <span aria-hidden="true">+</span>
-                <PageGlyph />
-                <span className="skylab-tool-label">Note</span>
-              </button>
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newNotebook(folder)}
-                title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
-                aria-label="+ Notebook"
-              >
-                <span aria-hidden="true">+</span>
-                <NotebookGlyph />
-                <span className="skylab-tool-label">Notebook</span>
-              </button>
-              <button
-                type="button"
-                className="skylab-tool"
-                onClick={() => void newFolder(folder)}
-                title={`New folder in ${folderName}`}
-                aria-label="+ Folder"
-              >
-                <span aria-hidden="true">+</span>
-                <FolderGlyph open={false} />
-                <span className="skylab-tool-label">Folder</span>
-              </button>
-            </div>
             {!filesDialogOpen && treeView}
           </div>
           <dialog
