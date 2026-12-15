@@ -6,7 +6,10 @@
  * stays in the paper (Patrick): why the course needs the concept, a
  * check-off that is the course's own (the Knowledge Graph shows it too),
  * the opening of its lesson when one is written, and a way to the whole
- * lesson in the Knowledge Graph. Placed and timed like the citation card
+ * lesson in the Knowledge Graph. The opening comes with the images the
+ * lesson draws above it, its lead image first, as the Knowledge Graph's
+ * panel does: an opening that says "the diagram above" used to point at
+ * nothing (Patrick, 2026-12-14). Placed and timed like the citation card
  * (`useAnchoredCard`), and styled with it.
  *
  * Authors:
@@ -14,31 +17,45 @@
  */
 
 import type { CSSProperties } from 'react'
-import {
-  lessonText,
-  routeWhy,
-  splitLesson,
-  withoutImageMarks,
-  type KnowledgeMap,
-} from '../knowledge/model'
+import type { AnswerFigure } from '../api'
+import FigCard from '../figures/FigCard'
+import { splitAnswer, splitLead } from '../figures/split'
+import { lessonText, routeWhy, splitLesson, type KnowledgeMap } from '../knowledge/model'
 import MathText from '../notation/MathText'
 import AnswerMarkdown from '../teacher/transcript/AnswerMarkdown'
 import type { CardPlacement } from './CitationCard'
 
 /**
- * A lesson's first paragraph of prose, for a taste of it.
+ * A lesson's first paragraph of prose, for a taste of it, with the images
+ * the lesson shows above that paragraph: its lead image (which opens the
+ * lesson wherever the tutor put its marker, `splitLead`), then any whose
+ * `<<FIG n>>` comes before it. Every lesson with a lead image opens on it,
+ * so its first paragraph often says "the diagram above".
  *
  * @param lesson The lesson's Markdown.
- * @returns The first paragraph that isn't a heading, or ''.
+ * @param images The lesson's images.
+ * @returns The first paragraph that isn't a heading (or ''), and the images
+ *          above it.
  */
-function lessonOpening(lesson: string): string {
-  const body = withoutImageMarks(splitLesson(lesson).body)
-  return (
-    body
+export function lessonOpening(
+  lesson: string,
+  images?: AnswerFigure[],
+): { opening: string; above: AnswerFigure[] } {
+  const { lead, rest } = splitLead(images)
+  const { parts } = splitAnswer(splitLesson(lesson).body, rest)
+  const above = lead ? [lead] : []
+  for (const part of parts) {
+    if (typeof part !== 'string') {
+      above.push(part)
+      continue
+    }
+    const opening = part
       .split(/\n\s*\n/)
       .map((paragraph) => paragraph.trim())
-      .find((paragraph) => paragraph && !paragraph.startsWith('#')) ?? ''
-  )
+      .find((paragraph) => paragraph && !paragraph.startsWith('#'))
+    if (opening) return { opening, above }
+  }
+  return { opening: '', above: [] }
 }
 
 /**
@@ -52,6 +69,7 @@ function lessonOpening(lesson: string): string {
  * @param props.onToggleKnown Check it off as known, or take that back.
  * @param props.onOpen Open it in the Knowledge Graph.
  * @param props.onClose Close it.
+ * @param props.onEnlarge Open one of its images in the Reader's lightbox.
  * @param props.onPointerEnter Keep a preview open while the pointer is on it.
  * @param props.onPointerLeave Let a preview close.
  * @returns The card, or nothing when the concept has left the course.
@@ -64,6 +82,7 @@ export default function ConceptCard({
   onToggleKnown,
   onOpen,
   onClose,
+  onEnlarge,
   onPointerEnter,
   onPointerLeave,
 }: {
@@ -74,6 +93,7 @@ export default function ConceptCard({
   onToggleKnown: () => void
   onOpen: () => void
   onClose: () => void
+  onEnlarge: (figure: AnswerFigure) => void
   onPointerEnter: () => void
   onPointerLeave: () => void
 }) {
@@ -82,7 +102,9 @@ export default function ConceptCard({
   const known = map.known.includes(id)
   const why = routeWhy(map, id)
   const lesson = lessonText(node)
-  const opening = lesson ? lessonOpening(lesson) : ''
+  const { opening, above } = lesson
+    ? lessonOpening(lesson, node.images)
+    : { opening: '', above: [] }
   const style: CSSProperties = { top: placement.top, left: placement.left }
   return (
     <div
@@ -114,6 +136,11 @@ export default function ConceptCard({
       )}
       {opening && (
         <div className="reader-concept-card-lesson">
+          {above.map((figure, index) => (
+            <div key={figure.slot ?? index} className="reader-concept-card-figure">
+              <FigCard figure={figure} onEnlarge={onEnlarge} />
+            </div>
+          ))}
           <AnswerMarkdown text={opening} />
         </div>
       )}

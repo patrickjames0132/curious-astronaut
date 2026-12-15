@@ -1631,6 +1631,7 @@ export default function Reader({
                 void dispatch(openTool('knowledge'))
               }}
               onClose={closeConcept}
+              onEnlarge={setEnlarged}
               onPointerEnter={conceptCard.keep}
               onPointerLeave={conceptCard.release}
             />

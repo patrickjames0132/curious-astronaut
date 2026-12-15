@@ -1179,12 +1179,6 @@ than deleted so the plan doesn't get re-proposed.
       the home tour's "One chat, every view" stop and the Nova stops if
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
-- [ ] **"The diagram above…" never shows in the Knowledge Graph's Reader
-      cards** — Patrick's note, 2026-12-14. A lesson that refers to "the
-      diagram above" loses it when the lesson appears as a card in the
-      Reader: either the diagram itself or the passage that mentions it
-      doesn't come through. Reproduce it first to see which.
-
 ### Enhancements & tech debt
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
@@ -1566,7 +1560,41 @@ than deleted so the plan doesn't get re-proposed.
       loads and runs every model in use (memory and latency), and each upload
       asks which model. Worth it only for a genuinely mixed library where
       different models suit different documents; measure before building.
-- [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
+- [ ] **Pin the figures a lesson or answer cites, so they outlive their
+      source** — filed 2026-12-14 (Patrick), from the Knowledge Graph's
+      Reader cards. A figure link is the figure's *place in a list*:
+      `/api/sources/<id>/figure/<n>` (and `/api/pdf_figure/<token>/<n>` for a
+      paper's PDF). Removing a book from the Library, or removing and adding
+      it again (a new random id: `ingest.py`'s `uuid4`), breaks every saved
+      lesson's and answer's figure from it. On 2026-12-14 both library
+      sources cited in Patrick's sessions were dead. A source that is never
+      removed isn't safe either: its figure manifest is re-mined every 30
+      days, and better heuristics can renumber it, which would show the
+      **wrong** figure without any error.
+      - **The fix: snapshot what's cited.** When a lesson or answer places a
+        figure, render it once and store it content-addressed
+        (`data/figures/<sha256>.png`, so one figure cited twice is stored
+        once), and serve the link from there. One to three images per
+        lesson, not a book's worth.
+      - **A carve-out from `docs/pdf-mining.md`, which settles that pixels
+        are never stored server-side.** Its argument is against *eager*
+        caching (every mined figure, used or not, frozen at today's dpi), and
+        it still holds; this stores only what was cited, as it was cited.
+        Write the carve-out into the doc in the same change.
+      - **Costs to settle while building:** a cleanup sweep for figures
+        nothing references any more; the Library's Remove warning (in the
+        delete-confirmation ticket under UI & rendering polish) saying that
+        cited figures stay; pinned figures keep the dpi they were rendered at.
+      - **Considered and set aside:** *stable addresses* (a figure by page
+        and caption label, not position), which can't bring back a deleted
+        source and fail on uncaptioned figures; and *content-hashed source
+        ids*, which only help a byte-identical re-add and could make a
+        renumbered figure *look* fine.
+      - **Old links can't be pinned after the fact.** v9.47.0's `FigCard`
+        fallback (a caption, and a line saying the source is gone) stays
+        for those.
+
+ — scanned PDFs have no text layer,
       so they embed to nothing and can't be retrieved or cited. OCR was
       **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation
       under "Teacher & agent reach"); this reopens the question. Start from why
