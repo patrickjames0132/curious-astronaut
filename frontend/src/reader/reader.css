@@ -533,6 +533,15 @@
 .reader-concept-card-lesson p {
   margin: 0;
 }
+/* The images the lesson shows above its opening (Patrick, 2026-12-14),
+   kept short so the card stays a card: the lightbox has them whole. */
+.reader-concept-card-figure {
+  margin: 0 0 8px;
+}
+.reader-concept-card-figure img {
+  max-height: 160px;
+  object-fit: contain;
+}
 .reader-cite-card-actions button[aria-pressed='true'] {
   color: var(--knowledge-known-ink);
 }

@@ -6,7 +6,8 @@
  * A figure card's way back to its source (v9.35.0): the label and the
  * credit both lead there, a library PDF in the library's own viewer at the
  * figure's page, a paper's in its Reader when this exploration has a
- * thread for it (v9.41.0), anything else in a new tab.
+ * thread for it (v9.41.0), anything else in a new tab. And an image that
+ * won't load keeps its caption, with a line saying why (v9.47.0).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -17,7 +18,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
-import FigCard from '../../src/figures/FigCard'
+import FigCard, { missingReason } from '../../src/figures/FigCard'
 import { figureTarget, libraryPlace, paperThread } from '../../src/figures/openFigure'
 import { store as appStore, type RootState } from '../../src/store'
 import explorations from '../../src/store/explorations'
@@ -168,5 +169,17 @@ describe('FigCard', () => {
   it('stays plain text without a link (a turn saved before them)', () => {
     mount(<FigCard figure={FIGURE} onEnlarge={vi.fn()} />)
     expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('keeps the caption and says why when the image won’t load', () => {
+    mount(<FigCard figure={FIGURE} onEnlarge={vi.fn()} />)
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText(/its source isn’t in your Library any more/)).toBeTruthy()
+    expect(screen.getByText('Figure 1.1')).toBeTruthy()
+  })
+
+  it('says only that it couldn’t load when the image isn’t a library figure', () => {
+    expect(missingReason('/api/pdf_figure/token/3')).toBe('This image couldn’t be loaded.')
   })
 })

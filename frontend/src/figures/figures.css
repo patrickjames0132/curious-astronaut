@@ -24,6 +24,18 @@
   width: 100%;
   height: auto;
 }
+/* An image that wouldn't load (v9.47.0): its caption stays, under a line
+   saying why, on the panel's own colour, not the white an image sits on. */
+.chat-fig.missing {
+  background: var(--panel);
+}
+.chat-fig-missing {
+  margin: 0;
+  padding: 8px 9px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+}
 .chat-fig-cap {
   padding: 6px 9px;
   font-size: 11px;

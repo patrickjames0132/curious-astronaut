@@ -6745,6 +6745,42 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **"The diagram above…" shows its diagram in the Reader's concept
+      cards, and a figure that won't load keeps its caption** *(v9.47.0,
+      Patrick, 2026-12-14)* — a Knowledge Graph note's card in the Reader
+      showed its lesson's first paragraph, and that paragraph often said
+      "the diagram above" about nothing.
+      - **Why.** Every lesson with a lead image opens on it (all eight saved
+        lessons that mention a diagram, figure or image "above"), and the
+        Knowledge Graph's panel draws it first, but the card stripped the
+        `<<FIG n>>` marks out and showed text alone. Now `lessonOpening`
+        returns the opening with the images the lesson shows above it: the
+        lead image first (`splitLead`), then any whose marker comes before
+        the paragraph (`splitAnswer`). They're drawn with `FigCard`, kept 160px
+        tall, and open in the Reader's lightbox.
+        `test/reader/ConceptCard.test.ts`.
+      - **Then the image itself was broken**, in the panel too: both library
+        sources Patrick's lessons cited were dead. *Reinforcement Learning:
+        An Introduction* had been removed and added again on 2026-12-09, and
+        a source gets a new random id each time, so
+        `/api/sources/<old id>/figure/<n>` 404s; the browser drew its
+        broken-image icon and the alt text, the tutor's description. Two
+        fixes shipped:
+        - **`FigCard` keeps the caption when the image won't load**, under a
+          line saying why (`missingReason`: a library figure's source is no
+          longer in the Library; anything else just couldn't load). Every
+          place figures show gets it: the cards, the lesson panel, chat.
+        - **A one-off repair of Patrick's `sessions.db`**: 17 references to
+          the book's old id in 2 sessions moved to its new one, after all six
+          figures cited were checked against the re-added book's manifest
+          (same figure, same page). The other dead source isn't in the
+          Library any more, so it keeps the fallback.
+      - **Filed, not built:** "Pin the figures a lesson or answer cites"
+        (Backlog, Enhancements & tech debt). A snapshot of each cited
+        figure, a carve-out from `docs/pdf-mining.md`'s rule that pixels are
+        never stored. Weighed against stable figure addresses and
+        content-hashed source ids, both set aside there.
+
 - [x] **Reader highlights that stay lit, gold known-concept chips, firmer
       light-mode paper links, node size in the tour, and no jump to the
       Citation Graph** *(v9.46.0, Patrick, 2026-12-14)* — the easy half of

@@ -11,10 +11,16 @@
  * a paper's figure in its Reader when the paper has a thread here
  * (v9.41.0, `FigureLink`).
  *
+ * An image that won't load leaves its caption standing, with a line saying
+ * why in place of the browser's broken-image icon and alt text (v9.47.0).
+ * The usual cause is a library source removed, or removed and added again
+ * under a new id, after a saved lesson or answer pointed at its figure.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { useState } from 'react'
 import type { AnswerFigure } from '../api'
 import MathText from '../notation/MathText'
 import FigureLink from './FigureLink'
@@ -40,6 +46,16 @@ export default function FigCard({
   // The float's own designation when its caption carried one ("Figure
   // 12.4"); else number attachments in answer order.
   const label = figure.label ?? `Figure ${figure.slot ?? figure.figure ?? 1}`
+  // Keyed by the image, so a card handed another figure tries it afresh.
+  const [failed, setFailed] = useState<string | null>(null)
+  if (failed === figure.image) {
+    return (
+      <figure className="chat-fig missing">
+        <p className="chat-fig-missing">{missingReason(figure.image)}</p>
+        {caption()}
+      </figure>
+    )
+  }
   return (
     <figure className="chat-fig">
       <button
@@ -53,8 +69,20 @@ export default function FigCard({
           src={figure.image}
           alt={figure.description || figure.caption || 'Figure'}
           loading="lazy"
+          onError={() => setFailed(figure.image)}
         />
       </button>
+      {caption()}
+    </figure>
+  )
+
+  /**
+   * The caption line, shared by a figure that loaded and one that didn't.
+   *
+   * @returns The caption.
+   */
+  function caption() {
+    return (
       <figcaption className="chat-fig-cap">
         {figure.description && (
           <span className="chat-fig-desc">
@@ -99,6 +127,19 @@ export default function FigCard({
           </>
         ) : null}
       </figcaption>
-    </figure>
-  )
+    )
+  }
+}
+
+/**
+ * Why a figure's image is missing, as far as its address tells: a library
+ * source's figure is gone when the source is, and that's the usual case.
+ *
+ * @param image The image's address.
+ * @returns A sentence for the reader.
+ */
+export function missingReason(image: string): string {
+  return image.startsWith('/api/sources/')
+    ? 'This image is no longer available: its source isn’t in your Library any more.'
+    : 'This image couldn’t be loaded.'
 }

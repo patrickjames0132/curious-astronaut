@@ -476,7 +476,12 @@ model call, a card in the Reader.
   under the heading.
 - **A concept's card** (`ConceptCard`, timed and placed like the citation
   card): why the course needs it (`routeWhy`), the first paragraph of its
-  lesson when one is written, **Mark as known** (the course's own
+  lesson when one is written, with the images the lesson shows above that
+  paragraph (`lessonOpening`: the lead image first, as the Knowledge
+  Graph's panel opens with it, then any whose `<<FIG n>>` comes before
+  it; kept 160px tall, a click opens the Reader's lightbox). Every lesson
+  with a lead image opens on it, so its first paragraph often says "the
+  diagram above", which pointed at nothing until v9.47.0. **Mark as known** (the course's own
   check-off, `knowledgeKnownToggled`: the Knowledge Graph shows it too), and
   **Read lesson in Knowledge Graph** (named for where it goes, since "Builds
   on" alone doesn't say whose notes these are) or **Open in Knowledge
@@ -757,7 +762,8 @@ out) and its jumps, a citation's card (pinned, previewed on hover, matched
 or not, its actions and its jump to the reference), the Knowledge Graph
 notes (placed beside their sections in course order, none and no request
 without a course) and a concept's card (its lesson's opening, the
-check-off, the way to the lesson), the criticism notes (asked for the
+check-off, the way to the lesson; `test/reader/ConceptCard.test.ts` the
+images above the opening), the criticism notes (asked for the
 thread's paper, beside the passage's section, none without a card, in the
 PDF only where the server finds the passage) and a criticism's card (its
 summary and quote, Read in Criticisms setting the way back and the

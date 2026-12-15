@@ -104,6 +104,19 @@ same `FigureLink` is the **"source" word on the figure's trace chip**
 different places. Verified by `test/figures/FigCard.test.tsx` (and the
 chip by `test/teacher/transcript/ChatMessage.test.tsx`).
 
+**An image that won't load keeps its caption (v9.47.0).** Figure links are
+not durable: a library figure is addressed by its source's id and its place
+in the source's figure list (`/api/sources/<id>/figure/<n>`), so a source
+removed from the Library, or removed and added again under a new id, leaves
+every saved lesson and answer that showed its figures pointing at a 404.
+Until then the browser drew its broken-image icon and the alt text (the
+tutor's description), which read as a figure that was only words (Patrick,
+2026-12-14). Now the image's `error` swaps it for a line saying why
+(`missingReason`: a library figure's source is gone; anything else just
+couldn't load) above the caption, which still leads to the source.
+Keeping cited figures alive is the Backlog's "Pin the figures a lesson or
+answer cites".
+
 ## `Lightbox` — design decisions worth knowing
 
 - **One prop shape serves very different callers.** `AnswerFigure`
