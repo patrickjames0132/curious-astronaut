@@ -6804,6 +6804,27 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's folded file tree opens in a modal**
+      *(v9.51.0, Patrick, 2026-12-15)* — folded, the strip's purple *File
+      Explorer* folder unfolded the panel, doing what » at its foot already
+      did. It now opens the tree in a modal beside the strip, as the folded
+      app rail's speech bubble opens the explorations: the same native
+      `<dialog>` and frame (`.explorations-dialog`), placed by the folder's
+      own position and titled **Files**.
+      - **One tree, moved, not copied.** While the modal is open the tree
+        renders there instead of in the folded panel, so the rename that
+        greets a new note happens in the tree on screen.
+      - **It scrolls sideways.** Files nest deeper than explorations, so in
+        the modal names keep their full length (no ellipsis), every row is as
+        wide as the widest, and the tree scrolls both ways under a header
+        that stays put.
+      - **Opening a note or notebook closes it**; a folder only unfolds.
+        Escape closes it, except mid-rename, where it abandons the rename
+        (the rename input now `preventDefault`s its Escape).
+      - The tour's "Your files" stop and `skylab/README.md` say so; pinned in
+        `test/skylab/Skylab.test.tsx` (jsdom's `<dialog>` lacks
+        `showModal`/`close`, so the test supplies them).
+
 - [x] **Skylab's tour, reorganized, and a file tree that opens for it**
       *(v9.49.0, Patrick, 2026-12-14)* — the tour was thin, out of order, and
       its stops inside the file tree pointed at nothing when the tree was

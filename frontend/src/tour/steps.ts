@@ -571,7 +571,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'or folder onto a folder to move it there, or onto empty space for the top; hold over a ' +
       'closed folder to open it. ⋮ on a row renames or deletes it, and deleting sends it to ' +
       'your system Trash, so it can still be put back. Drag the panel’s edge to resize it; ' +
-      '« at its foot folds it away, and » or the folder at its top brings it back.',
+      '« at its foot folds it away and » brings it back; folded, the folder at its top ' +
+      'opens the files in a window beside it.',
   },
   {
     target: '[data-tour="skylab-new"]',
