@@ -532,37 +532,56 @@ export const CRITICISMS_TOUR: TourStep[] = [
  * The knowledge network: the graph (click, double-click), the legend, the
  * course controls, the find bar, and the lesson panel.
  */
-/** Skylab (v9.17.0): the tree, the note, and where the files really are. */
+/** Where Skylab's tree stops stage the file tree, and judge presence by:
+ *  the tree only exists unfolded, so a staged stop is judged by Skylab. */
+const SKYLAB_PRESENT = '[data-tour="skylab"]'
+
+/**
+ * Skylab (v9.17.0; reorganized v9.49.0): what it is, its files (the folder
+ * on disk, the tree, making things), writing a note, running a notebook,
+ * then Nova in it: what Nova sees, the docked panel's own stops, and last
+ * the run-mode switch (Patrick: at the very end). The tree's stops stage `'skylab-tree'`, which
+ * shows a folded tree only while they're on screen (Patrick, 2026-12-14).
+ */
 export const SKYLAB_TOUR: TourStep[] = [
   {
-    target: '[data-tour="skylab-tree"]',
-    title: 'Your notes, as files',
+    target: SKYLAB_PRESENT,
+    title: 'Skylab, your notes and code',
     body:
-      'Everything here is a plain file in a folder on this machine. Each exploration has a ' +
-      'folder, and each paper you opened Skylab from has one inside it; make your own ' +
-      'anywhere with + Folder. Click a note to open it, and click it again (or a folder) to ' +
-      'close it. Drag a note or folder onto a folder to move it there, or onto empty space ' +
-      'for the top; hold over a closed folder to open it. ⋮ on a row renames or deletes it. ' +
-      'Drag the panel’s edge to resize it; « at its foot folds it away, and » or the folder at its top brings it back. ' +
-      'Deleting sends it to your system Trash, so it can still be put back.',
+      'Skylab is one place for your notes and Python notebooks, kept as plain files in a ' +
+      'folder on this machine. The sidebar’s beaker opens it at the top; a paper’s Skylab ' +
+      'card opens it at that paper’s folder. ✕ at the top right puts you back where you were.',
   },
   {
-    target: '[data-tour="skylab-new-notebook"]',
-    title: 'Notebooks that run Python',
+    target: '[data-tour="skylab-root"]',
+    title: 'Where the files are',
     body:
-      'A notebook mixes Python cells that run with Markdown cells for your notes, saved as an ' +
-      '.ipynb that Jupyter and VS Code open too. Shift+Enter runs a cell and moves on; Run all ' +
-      'goes top to bottom and stops at an error. A run keeps going when you leave the notebook: ' +
-      'a spinner beside it in the files (and on a folded folder holding it), Running… on ' +
-      'Skylab in the sidebar, and Running… on its paper’s Skylab card. Its variables stay ' +
-      'until you close the app’s tab. ' +
-      'The first notebook sets up a Python of its own ' +
-      'with numpy, matplotlib and pandas (about a minute, once); %pip install adds anything else. ' +
-      'Broken code is underlined as you type, suggestions come from your live variables, and ' +
-      'hovering a name shows its docs. Undo and Redo (the circular arrows, or Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z) ' +
-      'take back the last change anywhere in the notebook, a deleted cell included. ' +
-      'Open in… hands the notebook to VS Code or PyCharm for ' +
-      'heavy debugging.',
+      'The path above the page shows where you are; its first part is the folder on disk. ' +
+      'Open it in Finder or any editor: notes added or moved there show up when you come ' +
+      'back to the app. Settings → Skylab changes where it is.',
+  },
+  {
+    target: '[data-tour="skylab-tree"]',
+    stage: 'skylab-tree',
+    presentIf: SKYLAB_PRESENT,
+    title: 'Your files',
+    body:
+      'Each exploration has a folder, and each paper you opened Skylab from has one inside ' +
+      'it. Click a note to open it, and click it again (or a folder) to close it. Drag a note ' +
+      'or folder onto a folder to move it there, or onto empty space for the top; hold over a ' +
+      'closed folder to open it. ⋮ on a row renames or deletes it, and deleting sends it to ' +
+      'your system Trash, so it can still be put back. Drag the panel’s edge to resize it; ' +
+      '« at its foot folds it away, and » or the folder at its top brings it back.',
+  },
+  {
+    target: '[data-tour="skylab-new"]',
+    stage: 'skylab-tree',
+    presentIf: SKYLAB_PRESENT,
+    title: 'Make a note, a notebook or a folder',
+    body:
+      '+ Note, + Notebook and + Folder make a new one in the folder you have selected (the ' +
+      'top when none is). A note is Markdown; a notebook mixes Python cells that run with ' +
+      'Markdown cells, saved as an .ipynb that Jupyter and VS Code open too.',
   },
   {
     target: '[data-tour="skylab-note"]',
@@ -574,25 +593,43 @@ export const SKYLAB_TOUR: TourStep[] = [
       'asks which version to keep rather than overwriting it.',
   },
   {
+    target: '[data-tour="skylab-note"]',
+    title: 'Run a notebook',
+    body:
+      'Shift+Enter runs a cell and moves on; Run all goes top to bottom and stops at an ' +
+      'error. The first notebook sets up a Python of its own with numpy, matplotlib and ' +
+      'pandas (about a minute, once); %pip install adds anything else. A run keeps going ' +
+      'when you leave the notebook: a spinner beside it in the files, Running… on Skylab in ' +
+      'the sidebar and on its paper’s Skylab card. Its variables stay until you close the ' +
+      'app’s tab. Broken code is underlined as you type, suggestions come from your live ' +
+      'variables, and hovering a name shows its docs. Undo and Redo (the circular arrows, or ' +
+      'Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z) take back the last change anywhere in the notebook, ' +
+      'a deleted cell included. Open in… hands it to VS Code or PyCharm for heavy debugging.',
+  },
+  {
     target: NOVA_SPOT,
     presentIf: NOVA_PRESENT,
     title: 'Nova, beside your notebook',
     body:
       'Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
       'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
-      'Fix with Nova asks for you. The changes it writes, code and the Markdown that explains ' +
-      'it, wait in the file in red and green until you Accept or Reject them, there or under ' +
-      'its answer. Sections and equations it names open in the paper’s Reader. Nothing runs ' +
-      'until you run it, unless you switch Nova to Autonomous (Shift+Tab in its question box, or ▷ in its bar): then it edits ' +
-      'and runs the notebook itself, within a budget you set there, and when it’s done, Keep all ' +
-      'or Revert all decides what stays (the cells it changed wear a purple edge until then).',
+      'Fix with Nova asks for you. Sections and equations it names open in the paper’s Reader.',
   },
+  CHAT_WITH_NOVA,
+  ...NOVA_PANEL_STOPS,
   {
-    target: '[data-tour="skylab-root"]',
-    title: 'Where the files are',
+    target: '[data-tour="skylab-run-mode"]',
+    stage: 'assistant',
+    presentIf: NOVA_PRESENT,
+    title: 'Execution Modes',
     body:
-      'This is the folder on disk. Open it in Finder or any editor; notes added or moved ' +
-      'there show up when you come back to the app. Settings → General changes where it is.',
+      'In a notebook, this switch says how far Nova goes. Accept edits (the default): the ' +
+      'changes it writes, code and the Markdown that explains it, wait in the file in red ' +
+      'and green until you Accept or Reject them, there or under its answer, and nothing ' +
+      'runs until you run it. Autonomous: Nova edits and runs the notebook itself, within a ' +
+      'budget you set here, and when it’s done, Keep all or Revert all decides what stays ' +
+      '(the cells it changed wear a purple edge until then). Shift+Tab in the question box ' +
+      'switches too.',
   },
 ]
 

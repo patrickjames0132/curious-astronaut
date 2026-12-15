@@ -329,8 +329,9 @@ and the server is never sent leave to run.
   notebook runs, naming them in its tooltip, and **the file tree spins on
   each running notebook**, and on a folded folder holding one so it can be
   found (`useRunningNotebooks`). The chip: "✎ Edited cell 3 of dqn.ipynb · updated".
-- **Nova's hint and ⓘ tip follow the mode**, as does the Skylab tour's Nova
-  step, which names Shift+Tab and ▷.
+- **Nova's hint and ⓘ tip follow the mode**, and the Skylab tour has a stop
+  on the switch itself ("Execution Modes", since v9.49.0), which names both
+  modes and Shift+Tab.
 
 ## Rare cases worth remembering (v9.21.0)
 
@@ -483,8 +484,18 @@ the server (a name taken, a note gone) shows in the header.
 
 ## Help surfaces
 
-`tour/steps.ts` has a **SKYLAB_TOUR** (the tree, the note, where the files
-are), auto-run on the first open under `TOUR_KEYS.skylab`. The home tour has
+`tour/steps.ts` has a **SKYLAB_TOUR**, auto-run on the first open under
+`TOUR_KEYS.skylab`. Reorganized in v9.49.0 (Patrick: thin, out of order, and
+pointing at a folded tree) to run in the order the work does: what Skylab
+is and its two ways in; the files (the folder on disk, the tree, the row of
++ Note / + Notebook / + Folder, lit whole since the stop names all three);
+writing a note; running a notebook; then Nova (what it reads, Chat with
+Nova, the docked panel's stops every tool tour shares) and, last, the
+run-mode switch, whose button names its mode as the menu does, "Accept
+edits" or "Autonomous" (it said "Ask" until v9.49.0). The tree's two stops stage `'skylab-tree'`:
+App hands the tour's stage to Skylab as `tourStage`, and a folded tree shows
+while it's set (`treeShown`), without touching the remembered choice, so
+the tree folds again once the walk moves on. The home tour has
 a rail stop for the beaker, and the cards tour and the Help stop name the
 card. The tooltips on the rail item, the card, the header's folder path and
 the row controls describe what each does.

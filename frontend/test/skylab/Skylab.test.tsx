@@ -369,3 +369,20 @@ it('spins on a running notebook, and on a folded folder holding one', async () =
   act(() => release())
   expect(spinning(inTree().getByRole('button', { name: /^Playing Atari$/ }))).toBe(false)
 })
+
+it('shows a folded tree for the tour’s stops inside it, and folds it again after', async () => {
+  localStorage.setItem('ca.skylabTreeOpen', '0')
+  const view = (tourStage?: string) =>
+    inStore(<Skylab at="" atSeq={1} onClose={() => {}} tourStage={tourStage} />)
+  const { rerender } = render(view())
+  await screen.findByText('~/Documents/Skylab')
+  const tree = () => document.querySelector('[data-tour="skylab-tree"]')
+  expect(tree()).toBeNull()
+  rerender(view('skylab-tree'))
+  expect(tree()).not.toBeNull()
+  // The walk moves on: the reader's own choice comes back, never overwritten.
+  rerender(view('assistant'))
+  expect(tree()).toBeNull()
+  expect(localStorage.getItem('ca.skylabTreeOpen')).toBe('0')
+  localStorage.removeItem('ca.skylabTreeOpen')
+})

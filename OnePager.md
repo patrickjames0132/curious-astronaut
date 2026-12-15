@@ -2152,15 +2152,15 @@ than deleted so the plan doesn't get re-proposed.
       wanted later, the way in is **alongside**: list its `.py` notebooks in
       the tree and open them in marimo, rather than replace ours.
 
-      **Ticket: flesh out and reorganize Skylab's tour** (Patrick,
-      2026-12-14). It is thin and its order needs rethinking. Specifically:
-      the tour doesn't **expand and collapse the file explorer** as the
-      reader moves through it, so stops that point into the tree aim at
-      nothing when it's folded. Open it for the stops that need it, and
-      put it back how the reader had it when the tour ends. Fold this into
-      reorganizing the whole tour, covering everything stages 1–5 added
-      (notes, notebooks and kernels, Nova's proposals, Accept edits, Keep
-      all / Revert all).
+      **Ticket: Execution Mode beyond notebooks** (Patrick, 2026-12-14).
+      The run-mode switch (Accept edits / Autonomous, stage 5) only appears
+      for a notebook today. Extend it to Markdown notes and other files, so
+      Nova can edit them directly in Autonomous, not only propose changes for
+      you to accept. Its popover is already titled "Execution Mode" rather
+      than "Nova in notebooks" (v9.49.0), ready for that. To settle: what
+      Autonomous means where nothing runs (a note has no cells to execute,
+      so the budget's "cell runs" and "tries per cell" don't apply), and
+      whether Keep all / Revert all carries over as is.
 
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the

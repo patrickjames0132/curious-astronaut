@@ -60,8 +60,10 @@ card has), the ↑ back)
 auto-runs on the first paper read, since v8.37.0; **CRITICISMS_TOUR** (the
 Criticisms card: where its critiques come from, the numbered criticisms and
 their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **SKYLAB_TOUR**
-(the tree, notebooks since v9.19.0, the note, where the files are on disk) auto-runs the first time Skylab
-opens, since v9.17.0. `App.tsx`
+(what Skylab is; the folder on disk, the tree and making things; a note; a
+notebook run; then Nova, the docked panel's stops and, last, its run-mode switch,
+reorganized in v9.49.0, its tree stops staging `'skylab-tree'` so a folded
+tree shows for them) auto-runs the first time Skylab opens, since v9.17.0. `App.tsx`
 picks the list by which of the seven is on screen (Skylab first, since it
 covers the rest) —
 the same "?" click tours whatever the user is actually looking at. Swapping the `steps` prop mid-run restarts the walk from the new list's
@@ -276,7 +278,7 @@ tour.
 **Nova's panel is shared stops.** `NOVA_PANEL_STOPS` (the turns, the
 exploration and chat pickers, the chat's ⋮, the "Showing:" filter, the chat bar, and the bar's model and 📚
 buttons) is spread into the cards tour and every tool tour (Citation
-Graph, Knowledge Graph, Reader, Criticisms) after its own Nova stop, staged `'assistant'`. The
+Graph, Knowledge Graph, Reader, Criticisms, and Skylab since v9.49.0) after its own Nova stop, staged `'assistant'`. The
 filter and the 📚 only render when they apply, so they carry no
 `presentIf` and drop out quietly when absent. The anchors are
 `assistant-turns` (`teacher/Teacher`'s scroller), `dock-exploration`

@@ -840,7 +840,12 @@ export default function App() {
                 beside it as beside any view, its astronaut over the note
                 when it's closed. */}
             {skylab && (
-              <Skylab at={skylab.at} atSeq={skylab.seq} onClose={() => setSkylab(null)}>
+              <Skylab
+                at={skylab.at}
+                atSeq={skylab.seq}
+                onClose={() => setSkylab(null)}
+                tourStage={tourOpen ? tourStage : undefined}
+              >
                 {nova && !assistantOpen && (
                   <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
                 )}
