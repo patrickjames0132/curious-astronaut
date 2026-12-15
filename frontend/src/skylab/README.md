@@ -13,8 +13,9 @@ skylab/
   Skylab.tsx     — the view: header, file tree on the left, the open note
                    on the right; owns the tree, the selection and the
                    actions
-  FileTree.tsx   — the rows: fold, open, + note, ⋮ (new folder, rename,
-                   delete, to the system Trash); a spinner on a running
+  FileTree.tsx   — the rows: fold, open, a folder's + (new note, notebook,
+                   folder), ⋮ (rename, delete, to the system Trash), both
+                   menus floating free of the tree; a spinner on a running
                    notebook, and on a folded folder holding one (stage 5)
   NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
                    Redo, and the "changed on disk" banner
@@ -435,7 +436,13 @@ screen. Files nest deeper than explorations, so in the modal the names keep
 their full length and the tree **scrolls sideways** as well as down, under a
 header that stays put. Opening a note or notebook from it closes it; a
 folder only unfolds. Escape closes it, except mid-rename, where it abandons
-the rename. Dragging well past
+the rename. **A row's menus float above it** (v9.52.0, Patrick): a
+folder's **+** offers *New note*, *New notebook* and *New folder* inside it,
+and **⋮** keeps *Rename* and *Delete*. Both are `position: fixed`, placed
+under the button they opened from (above it when the window has no room
+below), as the explorations' row menus are, so neither the modal nor the
+panel, both scrolling, clips them; a scroll that moves the row, or a
+resize, closes them. Dragging well past
 the floor folds it too, and dragging the strip outward reopens it, as the
 app's left rail does. « sits at the open panel's right end, by the edge it
 folds toward. It opens at

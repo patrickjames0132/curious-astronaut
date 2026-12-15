@@ -4,8 +4,10 @@
  * Description:
  * Skylab's file tree: the workspace's folders, notes and other files, folders
  * first. A folder's caret folds it; a note opens in the editor; any other
- * file is listed but can't open yet (stage 1 is notes only). Each row's ⋮
- * renames it in place or deletes it, as the rail's rows do. Delete sends it
+ * file is listed but can't open yet (stage 1 is notes only). A folder's +
+ * offers a new note, notebook or folder inside it; each row's ⋮ renames it
+ * in place or deletes it, as the rail's rows do. Both menus float (fixed),
+ * so the Files modal or the panel never clips them. Delete sends it
  * to the system Trash, never a delete for good: the files are the reader's.
  * It asks nothing first, like the rail's Delete; a confirmation for both is
  * a OnePager ticket.
@@ -16,9 +18,11 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
 } from 'react'
@@ -60,6 +64,9 @@ export interface FileTreeDrag {
   /** Dropped into a folder. */
   onDrop: (folder: string) => void
 }
+
+/** The least room, in px, a row's menu keeps from the window's bottom edge. */
+const MENU_MARGIN = 8
 
 /** How long a closed folder must be dragged over before it springs open, in ms. */
 export const SPRING_OPEN_MS = 600
@@ -166,7 +173,17 @@ interface TreeRowProps extends FileTreeActions, FileTreeDrag {
  */
 function TreeRow(props: TreeRowProps) {
   const { entry, depth, expanded, selected, renaming, onRenameStarted } = props
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Which of the row's two menus is open: a folder's + (what to make in it)
+  // or ⋮ (rename, delete).
+  const [menuOpen, setMenuOpen] = useState<'add' | 'more' | null>(null)
+  const addRef = useRef<HTMLButtonElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // Where the open menu sits on screen. It's `position: fixed`, as the
+  // explorations' row menus are, so nothing that scrolls can clip it: the
+  // Files modal and the tree's panel both do (Patrick, 2026-12-15: a menu
+  // cut off inside the modal). Hidden until measured, before the first paint.
+  const [placement, setPlacement] = useState<CSSProperties | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(rowName(entry))
   const inputRef = useRef<HTMLInputElement>(null)
@@ -193,6 +210,43 @@ function TreeRow(props: TreeRowProps) {
   useEffect(() => {
     if (editing) inputRef.current?.select()
   }, [editing])
+
+  // Under the button it opened from, right edges lined up; above it when the
+  // window has no room below for the whole menu.
+  useLayoutEffect(() => {
+    const anchor = (menuOpen === 'add' ? addRef : moreRef).current
+    const menuBox = menuRef.current
+    if (!menuOpen || !anchor || !menuBox) {
+      setPlacement(null)
+      return
+    }
+    const anchorRect = anchor.getBoundingClientRect()
+    const right = window.innerWidth - anchorRect.right
+    const fitsBelow = anchorRect.bottom + menuBox.offsetHeight + MENU_MARGIN <= window.innerHeight
+    setPlacement(
+      fitsBelow
+        ? { top: anchorRect.bottom + 2, right }
+        : { bottom: window.innerHeight - anchorRect.top + 2, right },
+    )
+  }, [menuOpen])
+
+  // Fixed, it doesn't ride along when its list scrolls or the window resizes,
+  // so either closes it rather than leave it floating off its row. Only a
+  // scroll that moves the row counts.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = () => setMenuOpen(null)
+    const closeIfRowMoves = (event: Event) => {
+      const anchor = moreRef.current
+      if (anchor && event.target instanceof Node && event.target.contains(anchor)) close()
+    }
+    window.addEventListener('scroll', closeIfRowMoves, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', closeIfRowMoves, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [menuOpen])
 
   // Commit the edited name, unless it's blank or unchanged.
   const commit = () => {
@@ -338,75 +392,98 @@ function TreeRow(props: TreeRowProps) {
         </button>
         {isFolder && (
           <button
+            ref={addRef}
             type="button"
             className="skylab-row-add"
-            onClick={() => props.onNewNote(entry.path)}
-            title={`New note in ${entry.name}`}
-            aria-label={`New note in ${entry.name}`}
+            onClick={() => setMenuOpen((prev) => (prev === 'add' ? null : 'add'))}
+            title={`New note, notebook or folder in ${entry.name}`}
+            aria-label={`New in ${entry.name}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen === 'add'}
           >
             +
           </button>
         )}
         <button
+          ref={moreRef}
           type="button"
           className="skylab-row-more"
-          onClick={() => setMenuOpen((prev) => !prev)}
+          onClick={() => setMenuOpen((prev) => (prev === 'more' ? null : 'more'))}
           aria-label={`Options for ${entry.name}`}
-          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen === 'more'}
         >
           ⋮
         </button>
         {menuOpen && (
           <>
-            <div className="skylab-menu-scrim" onClick={() => setMenuOpen(false)} />
-            <div className="skylab-menu" role="menu">
-              {isFolder && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    props.onNewFolder(entry.path)
-                  }}
-                >
-                  ＋ New folder inside
-                </button>
+            <div className="skylab-menu-scrim" onClick={() => setMenuOpen(null)} />
+            <div
+              ref={menuRef}
+              className="skylab-menu"
+              role="menu"
+              style={placement ?? { visibility: 'hidden' }}
+            >
+              {menuOpen === 'add' ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onNewNote(entry.path)
+                    }}
+                  >
+                    <PageGlyph /> New note
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onNewNotebook(entry.path)
+                    }}
+                  >
+                    <NotebookGlyph /> New notebook
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onNewFolder(entry.path)
+                    }}
+                  >
+                    <FolderGlyph open={false} /> New folder
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      setDraft(label)
+                      setEditing(true)
+                    }}
+                  >
+                    ✎ Rename
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    title="Moves it to the system Trash, so it can still be put back"
+                    onClick={() => {
+                      setMenuOpen(null)
+                      props.onTrash(entry)
+                    }}
+                  >
+                    🗑 Delete
+                  </button>
+                </>
               )}
-              {isFolder && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    props.onNewNotebook(entry.path)
-                  }}
-                >
-                  ＋ New notebook inside
-                </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  setDraft(label)
-                  setEditing(true)
-                }}
-              >
-                ✎ Rename
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="danger"
-                title="Moves it to the system Trash, so it can still be put back"
-                onClick={() => {
-                  setMenuOpen(false)
-                  props.onTrash(entry)
-                }}
-              >
-                🗑 Delete
-              </button>
             </div>
           </>
         )}

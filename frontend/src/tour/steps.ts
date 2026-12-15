@@ -569,7 +569,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Each exploration has a folder, and each paper you opened Skylab from has one inside ' +
       'it. Click a note to open it, and click it again (or a folder) to close it. Drag a note ' +
       'or folder onto a folder to move it there, or onto empty space for the top; hold over a ' +
-      'closed folder to open it. ⋮ on a row renames or deletes it, and deleting sends it to ' +
+      'closed folder to open it. A folder’s + makes a note, notebook or folder inside it; ⋮ on ' +
+      'a row renames or deletes it, and deleting sends it to ' +
       'your system Trash, so it can still be put back. Drag the panel’s edge to resize it; ' +
       '« at its foot folds it away and » brings it back; folded, the folder at its top ' +
       'opens the files in a window beside it.',

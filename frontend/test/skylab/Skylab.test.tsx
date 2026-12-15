@@ -386,6 +386,35 @@ it('opens the folded tree in a modal from the strip’s folder, closing it on a 
   }
 })
 
+it('offers what to make from a folder’s +, and only rename and delete from ⋮', async () => {
+  const notebook = vi.spyOn(api, 'createSkylabNotebook').mockResolvedValue({
+    path: 'Deep RL/Untitled.ipynb',
+  } as Awaited<ReturnType<typeof api.createSkylabNotebook>>)
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
+  await screen.findByText('~/Documents/Skylab')
+
+  fireEvent.click(inTree().getByRole('button', { name: 'Options for Deep RL' }))
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+    '✎ Rename',
+    '🗑 Delete',
+  ])
+  // One menu at a time: + swaps ⋮'s for its own.
+  const add = inTree().getByRole('button', { name: 'New in Deep RL' })
+  fireEvent.click(add)
+  expect(add.getAttribute('aria-expanded')).toBe('true')
+  // Placed by measuring (fixed, so nothing scrolling clips it), not hidden.
+  expect(screen.getByRole('menu').style.visibility).not.toBe('hidden')
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+    'New note',
+    'New notebook',
+    'New folder',
+  ])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'New notebook' }))
+  await waitFor(() => expect(notebook).toHaveBeenCalledWith('Deep RL'))
+  expect(screen.queryByRole('menu')).toBeNull()
+  notebook.mockRestore()
+})
+
 it('keeps the new-item buttons named whether or not their words show', async () => {
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   await screen.findByText('~/Documents/Skylab')

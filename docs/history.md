@@ -6804,6 +6804,20 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Skylab's row menus: + makes things, and both float**
+      *(v9.52.0, Patrick, 2026-12-15)* — two polish items on the file tree.
+      - **A folder's + is the "new" menu**: *New note*, *New notebook*,
+        *New folder*, each with the tree's own glyph. It used to make a note
+        at once, while "New folder inside" and "New notebook inside" sat in
+        ⋮, which now keeps only *Rename* and *Delete*.
+      - **The menus float above the Files modal and the panel** instead of
+        being clipped inside them (the modal and the tree both scroll). As
+        with the explorations' row menus, they're `position: fixed`, placed
+        under the button they opened from (above it when there's no room
+        below), and a scroll that moves the row, or a resize, closes them.
+      - Tour's "Your files" stop and `skylab/README.md` updated; pinned in
+        `test/skylab/Skylab.test.tsx`.
+
 - [x] **Skylab's folded file tree opens in a modal**
       *(v9.51.0, Patrick, 2026-12-15)* — folded, the strip's purple *File
       Explorer* folder unfolded the panel, doing what » at its foot already
