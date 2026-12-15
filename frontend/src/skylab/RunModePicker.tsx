@@ -162,7 +162,9 @@ export default function RunModePicker({
         <span className="scope-btn-icon">
           <RunGlyph />
         </span>
-        <span className="scope-btn-label">{autonomous ? 'Autonomous' : 'Ask'}</span>
+        {/* The mode's own name, as the menu and the tooltip give it (Patrick,
+            2026-12-14: "Ask" here read as a third mode). */}
+        <span className="scope-btn-label">{autonomous ? 'Autonomous' : 'Accept edits'}</span>
       </button>
       {popover.present && (
         <div
@@ -170,7 +172,9 @@ export default function RunModePicker({
           onAnimationEnd={popover.onAnimationEnd}
         >
           <div className="scope-pop-head">
-            <span>Nova in notebooks</span>
+            {/* Named for what it sets, not where (Patrick, 2026-12-14): notebooks
+                only today, Markdown and other files later (Backlog). */}
+            <span>Execution Mode</span>
             <span className="scope-pop-actions">
               <button
                 type="button"

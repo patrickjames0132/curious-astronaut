@@ -67,6 +67,9 @@ interface SkylabProps {
   onClose: () => void
   /** Floated over the note area: Nova's astronaut, while Nova is closed. */
   children?: ReactNode
+  /** The guided tour's stage, while it runs: `'skylab-tree'` shows a folded
+   *  file tree for the stops inside it (v9.49.0). */
+  tourStage?: string
 }
 
 /**
@@ -101,7 +104,7 @@ function previewRemembered(): boolean {
  * @param props Component props (see {@link SkylabProps}).
  * @returns The view.
  */
-export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
+export default function Skylab({ at, atSeq, onClose, children, tourStage }: SkylabProps) {
   const dispatch = useAppDispatch()
   const opening = useOpening()
   const skylabStatus = useSkylabStatus()
@@ -117,6 +120,11 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
   // drag well past its floor) to a strip whose File Explorer folder opens it again, as does a
   // drag outward from the strip. Both are remembered.
   const [treeOpen, setTreeOpen] = useState(treeOpenRemembered)
+  // The tour's stops inside the tree show it while they're on screen
+  // (Patrick, 2026-12-14: a folded tree left them pointing at nothing),
+  // without touching the reader's own choice: when the walk moves on, a tree
+  // they had folded folds again, and nothing is remembered.
+  const treeShown = treeOpen || tourStage === 'skylab-tree'
   const foldTree = (open: boolean) => {
     setTreeOpen(open)
     try {
@@ -132,11 +140,11 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
     maxFraction: 0.45,
     side: 'left',
     fold: {
-      collapsed: !treeOpen,
+      collapsed: !treeShown,
       collapsedWidth: TREE_FOLDED_WIDTH,
       closeAt: 140,
       openAt: 120,
-      onToggle: () => foldTree(!treeOpen),
+      onToggle: () => foldTree(!treeShown),
     },
   })
   // A row being dragged, and the folder a drop would land in ("" the top).
@@ -413,15 +421,15 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
             they fade as they go. No animation mid-drag: the edge tracks the
             pointer. */}
         <nav
-          className={`skylab-side${treeOpen ? '' : ' folded'}${treePanel.dragging ? ' dragging' : ''}`}
-          style={{ width: treeOpen ? treePanel.width : TREE_FOLDED_WIDTH }}
+          className={`skylab-side${treeShown ? '' : ' folded'}${treePanel.dragging ? ' dragging' : ''}`}
+          style={{ width: treeShown ? treePanel.width : TREE_FOLDED_WIDTH }}
           // Folded, the tour's files stop finds nothing and is skipped.
-          data-tour={treeOpen ? 'skylab-tree' : undefined}
+          data-tour={treeShown ? 'skylab-tree' : undefined}
           aria-label="Skylab files"
         >
           {/* Folded, the strip's way back to the files (Patrick): a purple
               folder at its top, as well as the » at its foot. */}
-          {!treeOpen && (
+          {!treeShown && (
             <button
               type="button"
               className="skylab-side-reopen"
@@ -435,12 +443,12 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
           <div
             className="skylab-side-inner"
             style={{ width: treePanel.width }}
-            inert={!treeOpen}
-            aria-hidden={!treeOpen}
+            inert={!treeShown}
+            aria-hidden={!treeShown}
           >
             {/* + and an icon always; the word too while the panel is wide
               enough, so nothing wraps (Patrick: "+" over "Note" when narrow). */}
-            <div className="skylab-side-actions">
+            <div className="skylab-side-actions" data-tour="skylab-new">
               <button
                 type="button"
                 className="skylab-tool"
@@ -455,7 +463,6 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
               <button
                 type="button"
                 className="skylab-tool"
-                data-tour="skylab-new-notebook"
                 onClick={() => void newNotebook(folder)}
                 title={`New notebook in ${folderName}: Python cells that run, beside Markdown`}
                 aria-label="+ Notebook"
@@ -563,19 +570,19 @@ export default function Skylab({ at, atSeq, onClose, children }: SkylabProps) {
             <button
               type="button"
               className="skylab-fold"
-              onClick={() => foldTree(!treeOpen)}
-              title={treeOpen ? 'Hide the files' : 'Show the files'}
-              aria-label={treeOpen ? 'Hide the files' : 'Show the files'}
-              aria-expanded={treeOpen}
+              onClick={() => foldTree(!treeShown)}
+              title={treeShown ? 'Hide the files' : 'Show the files'}
+              aria-label={treeShown ? 'Hide the files' : 'Show the files'}
+              aria-expanded={treeShown}
             >
-              {treeOpen ? '«' : '»'}
+              {treeShown ? '«' : '»'}
             </button>
           </div>
           <div
             className="skylab-side-handle"
             onPointerDown={treePanel.onHandlePointerDown}
             title={
-              treeOpen
+              treeShown
                 ? 'Drag to resize the files; drag it narrow to fold them away'
                 : 'Drag to open the files'
             }
