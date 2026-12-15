@@ -20,6 +20,7 @@ selection/
 | A finished Knowledge Graph lesson | Explain · Expand · Chat |
 | The Reader | Explain · Simplify · Chat |
 | Nova's answers, in the chat (v9.35.0) | Explain · Simplify · Chat |
+| Skylab's open note or notebook (v9.55.0) | Explain · Simplify · Chat |
 
 In the chat, the menu comes up over **Nova's answers only** (Patrick: your
 own turns are what you wrote), which `teacher/Teacher`'s `readText` decides

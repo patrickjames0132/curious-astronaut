@@ -267,7 +267,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
           : 'Open a note or notebook to ask Nova about it',
         tip:
           'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
-          'it’s in. On an error, Fix with Nova asks why the cell failed. ' +
+          'it’s in. Highlight a passage, a line of code or an output for Explain, Simplify or ' +
+          'Chat. On an error, Fix with Nova asks why the cell failed. ' +
           (autonomous
             ? 'In Autonomous it edits and runs the notebook itself, within the budget set ' +
               'under ▷; when it’s done, Keep all or Revert all decides what stays (Undo takes one edit back). '

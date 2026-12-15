@@ -586,7 +586,9 @@ export const SKYLAB_TOUR: TourStep[] = [
       'Notes are Markdown, with $x^2$ for inline math and $$…$$ for a display equation, ' +
       'rendered beside you as you type (Preview hides it). They save on their own a moment ' +
       'after you stop. If a note changes in another editor while it is open here, Skylab ' +
-      'asks which version to keep rather than overwriting it.',
+      'asks which version to keep rather than overwriting it. Highlight anything in a note ' +
+      'or notebook, its text, a line of code or an output, for Explain, Simplify or Chat ' +
+      'with Nova.',
   },
   {
     target: '[data-tour="skylab-note"]',

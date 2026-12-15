@@ -845,6 +845,14 @@ export default function App() {
                 atSeq={skylab.seq}
                 onClose={() => setSkylab(null)}
                 tourStage={tourOpen ? tourStage : undefined}
+                onAssistant={
+                  nova
+                    ? (passage) => {
+                        setAssistantOpen(true)
+                        if (passage) setQuote({ ...passage, threadId: 'skylab', seq: Date.now() })
+                      }
+                    : undefined
+                }
               >
                 {nova && !assistantOpen && (
                   <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
@@ -971,7 +979,8 @@ export default function App() {
               floating={floating}
               onFloatChange={setFloating}
               quote={
-                quote?.threadId === (viewing ? `source:${viewing.id}` : activeThread?.id)
+                quote?.threadId ===
+                (skylab ? 'skylab' : viewing ? `source:${viewing.id}` : activeThread?.id)
                   ? quote
                   : null
               }
