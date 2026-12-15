@@ -209,7 +209,7 @@ def test_skylab_kernel_only_in_the_autonomous_mode_and_while_it_runs(monkeypatch
 
     monkeypatch.setattr(context.kernels.pool, "is_running", lambda kernel: kernel == "k1")
     content = _notebook(
-        {"cell_type": "markdown", "source": "# Notes"},
+        {"cell_type": "markdown", "source": "# Notes", "id": "intro"},
         {"cell_type": "code", "source": ["x = 1\n", "print(x)"]},
     )
     view = {"file": "n.ipynb", "content": content, "kernel": "k1", "run_mode": "autonomous"}
@@ -217,7 +217,11 @@ def test_skylab_kernel_only_in_the_autonomous_mode_and_while_it_runs(monkeypatch
 
     assert context.skylab_kernel(view) == (
         "k1",
-        [NotebookCell(kind="markdown", source="# Notes"), NotebookCell(kind="code", source="x = 1\nprint(x)")],
+        # Each cell's id comes along, which Nova's events carry (none: "").
+        [
+            NotebookCell(kind="markdown", source="# Notes", id="intro"),
+            NotebookCell(kind="code", source="x = 1\nprint(x)"),
+        ],
     )
     assert context.skylab_kernel({**view, "run_mode": "ask"}) == (None, [])
     assert context.skylab_kernel({**view, "kernel": "gone"}) == (None, [])

@@ -14,7 +14,7 @@ import transcript from '../../src/store/transcript'
 import explorations from '../../src/store/explorations'
 import { placePhrase, skylabTag, tagLabel } from '../../src/store/chats'
 import { tagKey } from '../../src/assistant/TagFilter'
-import { applyNovaEdit, askSkylab } from '../../src/skylab/useSkylabView'
+import { applyNovaEdit, askSkylab, showNovaRun } from '../../src/skylab/useSkylabView'
 import { showFile } from '../../src/skylab/onScreen'
 import { isBusy } from '../../src/tools/busy'
 import { forgetNotebookSessions, notebookSession } from '../../src/skylab/notebook/session'
@@ -210,6 +210,48 @@ it('makes an Autonomous edit in the notebook at once, in order, by number, on sc
   // Another notebook's edit isn't made in this one.
   applyNovaEdit('RL/other.ipynb', { operation: 'write', cell: 1, cell_type: 'code', source: 'x' })
   expect(sources()[0]).toBe('a = 1')
+})
+
+it('lands Nova’s edits and runs by id, though the reader added cells meanwhile', async () => {
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'RL/n.ipynb',
+    content: notebookJson('a = 1', 'b = 2'),
+    version: '1',
+  })
+  vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({
+    path: 'RL/n.ipynb',
+    content: '',
+    version: '2',
+  })
+  const session = notebookSession('RL/n.ipynb')
+  await session.open(() => {})
+  const [first, second] = session.cells.map((cell) => cell.id)
+  // The reader adds a cell at the top: Nova's numbers are now one off.
+  session.novaCells.insertFirst('# mine')
+  applyNovaEdit('RL/n.ipynb', {
+    operation: 'write',
+    cell: 2,
+    cell_id: second,
+    cell_type: 'code',
+    source: 'b = 3',
+  })
+  applyNovaEdit('RL/n.ipynb', {
+    operation: 'insert',
+    cell: 2,
+    cell_id: 'nova1',
+    after_id: first,
+    cell_type: 'code',
+    source: 'c = 4',
+  })
+  expect(session.cells.map((cell) => [cell.id === 'nova1', cell.source])).toEqual([
+    [false, '# mine'],
+    [false, 'a = 1'],
+    [true, 'c = 4'],
+    [false, 'b = 3'],
+  ])
+  // A run of the new cell finds it by the id the server gave it.
+  showNovaRun('RL/n.ipynb', { cell: 2, cell_id: 'nova1', event: { type: 'start' } }, new Map())
+  expect(session.snapshot().running).toBe('nova1')
 })
 
 it('puts Nova’s first cell into an empty notebook (after=0)', async () => {

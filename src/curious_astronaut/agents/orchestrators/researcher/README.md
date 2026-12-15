@@ -84,7 +84,8 @@ stage 5's review `0` was refused, so an empty notebook refused every insert
 and Nova fell back to describing the code in prose. Both are gated like
 `run_cell` (only with a kernel), edit the deps' copy first, then emit:
 
-- **`CellEdit`** (`operation`, `cell`, `cell_type`, `source`): the frontend
+- **`CellEdit`** (`operation`, `cell`, `cell_id`, `after_id`, `cell_type`,
+  `source`): the frontend
   applies it to the notebook's session at once, on screen or not, on its Undo
   (`useSkylabView.applyNovaEdit`). Edits go out in order, so the numbering
   the model sees and the notebook's agree; an insert moves every later cell
@@ -98,9 +99,14 @@ and Nova fell back to describing the code in prose. Both are gated like
   instructions, unchanged) and `_SKYLAB_RUNNING` (Autonomous: use the tools,
   no fenced code, an explanation cell before each code cell, run and fix a
   failing cell a few times before saying what's wrong).
-- **Known gap:** cells are referred to by number, so the reader inserting or
-  deleting cells while Nova works makes the two drift. Referring by cell id
-  fixes it, along with the chips.
+- **Cells by id** (v9.52.1, closing the gap the numbers left). The model
+  still numbers cells, in its own copy; every `NotebookCell` also carries
+  the nbformat id the notebook sent (`context.skylab_kernel`), and a cell
+  Nova adds gets a fresh one. `CellRun`, `CellEdit` (with `after_id` for an
+  insert, "" for first) and both chips carry `cell_id`, so the notebook
+  lands each on the right cell though the reader added or deleted cells
+  meanwhile. An empty id (a notebook that sent none) falls back to the
+  number.
 
 **The look-before-you-answer guard doesn't apply in Skylab**
 (`ResearcherDeps.demand_sources`, off when there's a `workspace`). The notebook
