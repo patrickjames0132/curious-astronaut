@@ -1612,15 +1612,43 @@ than deleted so the plan doesn't get re-proposed.
       loads and runs every model in use (memory and latency), and each upload
       asks which model. Worth it only for a genuinely mixed library where
       different models suit different documents; measure before building.
-- [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
-      so they embed to nothing and can't be retrieved or cited. OCR was
-      **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation
-      under "Teacher & agent reach"); this reopens the question. Start from why
-      it was dropped (check the 2026-07-16 history/commits), then weigh
-      options (Tesseract via PyMuPDF's OCR hook, a multimodal model) against
-      how many library sources actually lack a text layer. Any OCR engine
-      would be one more optional extra behind `curious_astronaut.optional.require`.
-      Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the `todos.md` inbox, 2026-11-29.)*
+- [ ] **Find library figures with a vision model** — *(reframed 2026-12-15
+      from "Revisit OCR for library embeddings": what's wanted is better
+      figure screenshots, not text out of scans.)* Today's figures come from
+      the geometric miner in `services/pdf/floats.py`: find a caption block
+      matching `CAPTION_RE` ("Figure 3:"), take the image placements and
+      vector-drawing clusters right next to it, grow that box by chaining in
+      nearby pieces, and save only the box; `render_float` screenshots it
+      (`get_pixmap(clip=…)`) on demand. It misses whatever it can't anchor —
+      uncaptioned inline diagrams, captions in forms the regex doesn't know,
+      figures drawn as text — and can crop wrong when pieces chain in or out.
+      **The idea:** render a page to an image and have a vision model (Claude)
+      say where its figures are — box, kind, label, caption — captioned or
+      not. **Keep the geometric miner as the fallback, behind a setting**
+      (vision vs. the free layout rules) for anyone watching token costs, and
+      fall back to it automatically when there's no AI key (the v9.45.0
+      keyless pattern).
+      - **Spike first: box accuracy.** A vision model's coordinates are
+        approximate. Measure them against the PDF's own geometry; likely
+        shape is a hybrid — the model says *which* figures and roughly
+        *where*, and the box snaps to the PyMuPDF image/drawing rects it
+        overlaps.
+      - **Cost shape.** Per page, not per book: a 550-page textbook at upload
+        is real money. Prefer finding figures lazily, per page, when a figure
+        on that page is first asked for, and cache the manifest as today.
+      - **Weigh a local layout model too** (a document-layout detector run on
+        the page image, as an optional extra behind
+        `curious_astronaut.optional.require`): free and private, but one more
+        heavy dependency.
+      - **Absorbs** the "Render page region" fallback ticket and probably the
+        Feynman Vol. 3 investigation (both under "Teacher & agent reach").
+      - **Same model, later wins:** describing a figure so its content becomes
+        searchable, and transcribing scanned pages (the original OCR ask,
+        parked: no library source here lacks a text layer — two books, 25
+        text-less pages of 943, measured December 2026; the pip-only RapidOCR
+        removed the old Tesseract objection if it's ever wanted).
+      Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the
+      `todos.md` inbox, 2026-11-29; reframed 2026-12-15.)*
 - [ ] **Remove the developer's name from the source code** — code
       comments across the backend and frontend credit design calls inline,
       as "(Patrick, 2026-11-30: …)" or "(v9.15.0, Patrick)": about 1,250
