@@ -43,7 +43,12 @@ app honest about what it can do.
 
 **Pictures.** The Nova page shows Nova in its top-right corner
 (`public/nova-icon.webp`, cut out of Patrick's painting onto a transparent
-background). The data providers' labels carry their logos
+background), and the data providers' page the rail's data-source cylinder
+in the same corner and slot, a little smaller, in the rail's colour
+(`ui/DatabaseGlyph.tsx`, v9.57.0, Patrick). Each AI provider's box on
+the Nova page carries its mark in its own top-right corner
+(`VendorMark.tsx`): Simple Icons' CC0 shapes, inline in the text colour, so
+one copy serves both themes. The data providers' labels carry their logos
 (`public/logos/`), a white mark on the dark theme and a black one on the
 light. Both images render and CSS shows the one that fits, so a theme
 switch needs no re-render.

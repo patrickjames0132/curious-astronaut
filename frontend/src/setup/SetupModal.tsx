@@ -22,6 +22,8 @@ import {
   type AppConfig,
 } from '../api/settings'
 import SecretInput from '../settings/SecretInput'
+import DatabaseGlyph from '../ui/DatabaseGlyph'
+import VendorMark from './VendorMark'
 import { refreshReadiness } from './readiness'
 import './setup.css'
 
@@ -287,8 +289,9 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
               </p>
               <h2 id="setup-title">{titles[page]}</h2>
             </div>
-            {/* Nova in the corner of Nova's own page. Decorative, so no alt
-                text. */}
+            {/* The data providers' page carries the rail's data-source
+                cylinder in its corner, and Nova's page Nova. Decorative. */}
+            {page === 0 && <DatabaseGlyph className="setup-db" />}
             {page === 1 && <img className="setup-nova" src="/nova-icon.webp" alt="" />}
           </header>
 
@@ -370,6 +373,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                         setCredential(entry.id === 'ollama' ? OLLAMA_DEFAULT : '')
                       }}
                     >
+                      <VendorMark vendor={entry.id} />
                       <span className="setup-vendor-name">{entry.label}</span>
                       <span className="setup-vendor-note">{entry.note}</span>
                     </button>
