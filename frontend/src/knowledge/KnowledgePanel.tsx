@@ -15,8 +15,9 @@
  * broken down, but it can be checked off as known, like a concept. Docked right of the canvas, like the
  * citation graph's detail panel, and resizable the same way. Since v8.25.0 a
  * passage highlighted in a finished lesson opens a small menu
- * (`SelectionMenu`): Explain asks the course's assistant about it, Expand
- * adds the idea it names to the graph, as something this item needs.
+ * (`SelectionMenu`): Explain asks the course's assistant about it (and
+ * Simplify, since v9.58.0, for it in plain words), Expand adds the idea it
+ * names to the graph, as something this item needs.
  * Since v8.26.0 the header carries the Known toggle and a ⋮ menu of the
  * occasional actions (rewrite the lesson; unhide what was hidden, break
  * it down again; hide, delete permanently), leaving the footer one row: what just happened,
@@ -49,6 +50,7 @@ import {
 import SelectionMenu from '../selection/SelectionMenu'
 import { useTextSelection } from '../selection/useTextSelection'
 import type { LessonDraft } from './useLessons'
+import type { LessonAsk } from './assistant/askCourse'
 
 /**
  * Where a lesson's Expand has got to (v8.25.0), shown above the lesson:
@@ -396,7 +398,7 @@ function StepLine({
  * @param props.onDelete Delete the item for good (any but the paper).
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
  * @param props.onEnlarge Show one of its lesson's images full-screen.
- * @param props.onExplain Ask the course's assistant about a highlighted passage.
+ * @param props.onAsk Ask the course's assistant to explain or simplify a highlighted passage.
  * @param props.onChat Attach a highlighted passage to the course assistant's bar.
  * @param props.onExpandPhrase Add the idea a highlighted passage names to the
  *   graph, as something the item needs.
@@ -424,7 +426,7 @@ export default function KnowledgePanel({
   onDelete,
   onHover,
   onEnlarge,
-  onExplain,
+  onAsk,
   onChat,
   onExpandPhrase,
   phrase,
@@ -449,7 +451,7 @@ export default function KnowledgePanel({
   onDelete: (nodeId: string) => void
   onHover?: (nodeId: string | null) => void
   onEnlarge: (figure: AnswerFigure) => void
-  onExplain: (text: string) => void
+  onAsk: (action: LessonAsk, text: string) => void
   onChat: (text: string) => void
   onExpandPhrase: (text: string) => void
   phrase?: PhraseNote | null
@@ -885,7 +887,15 @@ export default function KnowledgePanel({
                 title: 'Ask Nova to explain this, without adding anything to the graph',
                 onPick: (passage) => {
                   clearSelection()
-                  onExplain(passage)
+                  onAsk('explain', passage)
+                },
+              },
+              {
+                label: 'Simplify',
+                title: 'Ask Nova to say this in plain words',
+                onPick: (passage) => {
+                  clearSelection()
+                  onAsk('simplify', passage)
                 },
               },
               {

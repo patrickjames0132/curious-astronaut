@@ -5,8 +5,8 @@ assistant): since v9.0.0 not a panel of its own but the one assistant
 (`teacher/Teacher`) docked beside a thread's course, which this folder lends
 its words and asking (`useCourseView`, `assistant/views`), talking in the
 dock's chat (`store/chats`). Ask what a concept means, how two connect, or what to study next; a
-lesson's **Explain** (a highlighted passage, `../SelectionMenu.tsx`) asks
-here too, and its **Chat** (v8.26.0) attaches the passage to the bar as a
+lesson's **Explain** and **Simplify** (a highlighted passage,
+`../../selection/SelectionMenu.tsx`) ask here too, and its **Chat** (v8.26.0) attaches the passage to the bar as a
 quote card for a question of the reader's own (`quotedMessage`; the card
 is `.course-quote` in `teacher/teacher.css`).
 
@@ -44,8 +44,8 @@ one panel as the course uses it.
   per tool (Patrick, 2026-10-09) and this one kept the thread's Knowledge
   Graph chat (`<threadId>:knowledge`, `ThreadRecord.courseChat`); the
   OnePager's "One assistant" reversed it on purpose.
-- **A thunk, not a hook.** Two places ask: the composer, and Explain in the
-  lesson panel, which may fire while the assistant is still closed (it opens
+- **A thunk, not a hook.** Two places ask: the composer, and Explain or
+  Simplify in the lesson panel, which may fire while the assistant is still closed (it opens
   through the shell's `onAssistant`). Both dispatch `askCourse`, and the
   stream addresses its chat by key, so leaving the course or the thread
   never stops or misroutes an answer, as in `teacher/useConversation`.
@@ -78,7 +78,7 @@ one panel as the course uses it.
 
 `test/knowledge/assistant/context.test.ts` (order, links, check-offs,
 lessons, the outline), `test/knowledge/KnowledgeNetwork.test.tsx` (Explain
-from a highlighted passage reaching this chat with the course, the graph
+and Simplify from a highlighted passage reaching this chat with the course, the graph
 untouched; Chat attaching it to the bar, focused, let go by Backspace, and
 sent with the reader's question), `test/teacher/history.test.ts` (the per-chat sibling index and a
 mentioned course chat's outline), `test/store/threads.test.ts` (the chat

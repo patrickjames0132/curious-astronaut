@@ -92,7 +92,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │  ├─ lesson panel (on click)   knowledge/KnowledgePanel.tsx
    │  │  ├─ lesson images          figures/FigCard.tsx (shared, v8.24.0)
    │  │  └─ highlight menu         selection/SelectionMenu.tsx (shared:
-   │  │                              Explain · Expand · Chat here, v8.25.0)
+   │  │                              Explain · Simplify · Expand · Chat
+   │  │                              here, v8.25.0; Simplify v9.58.0)
    │  └─ image lightbox            figures/Lightbox.tsx
    ├─ the assistant, docked        teacher/Teacher.tsx — one panel beside
    │                                 every view of a paper (v9.0.0), right or

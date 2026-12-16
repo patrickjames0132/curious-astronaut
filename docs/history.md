@@ -6878,6 +6878,16 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Simplify in the Knowledge Graph lesson's highlight menu**
+      *(v9.58.0, Patrick, 2026-12-15)* — the lesson's pill reads **Explain ·
+      Simplify · Expand · Chat**, giving lessons the plain-words question the
+      Reader, Nova's answers and Skylab already had. Simplify sits beside
+      Explain (both ask Nova), Chat stays last. It asks the course assistant
+      "Simplify, in plain words, this passage from the lesson on *X*", worded
+      as the Reader's (`lessonMessage` in `knowledge/assistant/askCourse.ts`
+      picks the verb, replacing `explainMessage`), and like Explain leaves
+      the graph untouched. The tour's lesson stop mentions it.
+
 - [x] **Darker chip edges in light mode, and the Library's upload status
       anchored right** *(v9.57.3, Patrick, 2026-12-15)*
       - **The chips** (Model, Library, Paper filters, Execution Mode) take
