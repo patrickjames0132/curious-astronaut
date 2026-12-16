@@ -251,8 +251,14 @@ enough to ship.
   `key` resolves only to an ar5iv image, a PDF token this server minted, a
   library source, or a web image a search registered under an opaque
   handle (`web_image_url`); `image_bytes` refuses anything else. A web
-  image is never stored, only its address, as `docs/pdf-mining.md` settles
-  for PDFs' images.
+  image is never stored, only its address.
+- **A placed library or paper-PDF figure is pinned** (v9.56.0,
+  `_cited_link`): `show_image` keeps its pixels in `storage/figures.py` and
+  the lesson links `/api/figures/<sha256>`, because the live link names a
+  place in a manifest that removing, re-adding or re-mining the source
+  breaks or renumbers. Only what's placed, never the candidates; a web
+  image and an ar5iv one keep their links, and a figure that can't be
+  pinned keeps its live one.
 
 The candidate gathering is adapted from `feature/visuals`' `figures.py`,
 which built and reviewed it on 2026-10-16.

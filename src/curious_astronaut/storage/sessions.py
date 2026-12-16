@@ -720,3 +720,23 @@ def move_skylab_paths(old: str, new: str) -> int:
                 )
                 changed += 1
     return changed
+
+
+def texts_mentioning(needle: str) -> list[str]:
+    """Every saved exploration's JSON text that contains a literal string.
+
+    For the pinned-figure sweep (``storage/figures.py``): a saved lesson or
+    answer links its pinned figures, and the sweep keeps every one linked.
+
+    Args:
+        needle: The literal text to look for (LIKE wildcards are escaped).
+
+    Returns:
+        The matching rows' ``data`` text.
+    """
+    like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT data FROM saved_sessions WHERE data LIKE ? ESCAPE '\\'", (like,)
+        ).fetchall()
+    return [row["data"] for row in rows]

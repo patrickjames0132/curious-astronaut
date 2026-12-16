@@ -4,8 +4,8 @@
  * Description:
  * The menu over a highlighted passage (v8.25.0): a small pill, after
  * SpatialRead's (Patrick's reference). Each tool brings its own actions: a
- * Knowledge Graph lesson offers Explain · Expand · Chat, the Reader
- * (v8.38.0) Explain · Simplify · Chat. Moved here from `knowledge/` when the
+ * Knowledge Graph lesson offers Explain · Simplify · Expand · Chat
+ * (Simplify since v9.58.0), the Reader (v8.38.0) Explain · Simplify · Chat. Moved here from `knowledge/` when the
  * Reader became its second user.
  *
  * The pill sits where `useTextSelection` puts it, in fixed coordinates. Its

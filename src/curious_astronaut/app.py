@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import threading
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, send_from_directory
@@ -25,6 +26,7 @@ from flask_cors import CORS
 
 from .config import CHECKOUT_ROOT, config
 from .routes import register_blueprints
+from .storage import figures
 
 # Where the built React app lives, which differs by how this package is running.
 # Installed from a wheel it is bundled *inside* the package as `_frontend/`
@@ -120,6 +122,14 @@ def create_app() -> Flask:
     return app
 
 
+def _sweep_pinned_figures() -> None:
+    """Run the pinned-figure sweep, logging instead of raising: it's housekeeping."""
+    try:
+        figures.sweep_unreferenced()
+    except Exception:
+        logging.getLogger(__name__).warning("pinned-figure sweep failed", exc_info=True)
+
+
 def main(host: str | None = None, port: int | None = None) -> None:
     """Run the Flask dev server (the `serve` CLI command lands here).
 
@@ -137,7 +147,11 @@ def main(host: str | None = None, port: int | None = None) -> None:
     Returns:
         None (blocks until the server exits).
     """
-    create_app().run(
+    app = create_app()
+    # Drop pinned figures nothing links any more (storage/figures.py), off
+    # the request path: it reads every saved exploration that links one.
+    threading.Thread(target=_sweep_pinned_figures, name="figure-sweep", daemon=True).start()
+    app.run(
         host=config.server.host if host is None else host,
         port=config.server.port if port is None else port,
         debug=config.server.debug,

@@ -86,14 +86,26 @@ export function quotedMessage(question: string, quote: LessonQuote): string {
   return quotedPassage(question, { text: quote.text, from: lessonSource(quote.lesson) })
 }
 
+/** What each of a lesson's highlight-menu questions asks for (Simplify
+ *  since v9.58.0, worded as the Reader's). */
+const VERBS = {
+  explain: 'Explain',
+  simplify: 'Simplify, in plain words,',
+} as const
+
+/** A lesson's highlight-menu action that asks Nova about the passage. */
+export type LessonAsk = keyof typeof VERBS
+
 /**
- * The message a lesson's **Explain** sends: the passage, and the lesson it
- * is from, so the transcript reads on its own later.
+ * The message a lesson's **Explain** or **Simplify** sends: the request,
+ * the passage, and the lesson it is from, so the transcript reads on its
+ * own later.
  *
+ * @param action Which action.
  * @param passage The highlighted text.
  * @param lesson The title of the lesson it is in.
  * @returns The message (plain text: a user turn renders no Markdown).
  */
-export function explainMessage(passage: string, lesson: string): string {
-  return passageMessage('Explain', passage, lessonSource(lesson))
+export function lessonMessage(action: LessonAsk, passage: string, lesson: string): string {
+  return passageMessage(VERBS[action], passage, lessonSource(lesson))
 }

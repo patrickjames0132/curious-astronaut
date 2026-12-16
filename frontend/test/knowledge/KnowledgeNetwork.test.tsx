@@ -1015,41 +1015,47 @@ it('chats about a highlighted passage: attached to the bar, sent with the questi
   expect(screen.queryByRole('group', { name: 'Attached passage' })).toBeNull()
 })
 
-it('explains a highlighted passage in the course assistant without touching the graph', async () => {
-  const ask = vi.spyOn(api, 'streamAskCourse').mockImplementation(async (_body, handlers) => {
-    handlers.onToken('It is the update.')
-  })
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
-  const record = newExploration('saved')
-  record.threads.push({ ...structuredClone(THREAD), knowledge: openLessonCourse() })
-  record.activeThreadId = THREAD.id
-  store.dispatch(explorationOpened(record))
-  const opened = vi.fn()
-  /** As App renders it. */
-  function Harness() {
-    const thread = useSelector((state: ReturnType<typeof store.getState>) =>
-      state.explorations.byId.saved.threads.find((item) => item.id === THREAD.id),
-    )!
-    return <KnowledgeNetwork thread={thread} onAssistant={opened} />
-  }
-  render(
-    <Provider store={store}>
-      <Harness />
-    </Provider>,
-  )
-  const before = store.getState().explorations.byId.saved.threads[1].knowledge!.edges.length
-  await highlight('Bellman backup')
-  fireEvent.mouseDown(screen.getByRole('button', { name: 'Explain' }))
-  expect(opened).toHaveBeenCalled()
-  await waitFor(() =>
-    expect(selectConversation(store.getState()).chat.map((turn) => turn.text)).toEqual([
-      'Explain this passage from the lesson on Q-learning:\n\n“Bellman backup”',
-      'It is the update.',
-    ]),
-  )
-  expect(ask.mock.calls[0][0].course.open).toBe('Q-learning')
-  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.edges.length).toBe(before)
-})
+it.each([
+  ['Explain', 'Explain'],
+  ['Simplify', 'Simplify, in plain words,'],
+])(
+  '%s asks the course assistant about a highlighted passage without touching the graph',
+  async (action, verb) => {
+    const ask = vi.spyOn(api, 'streamAskCourse').mockImplementation(async (_body, handlers) => {
+      handlers.onToken('It is the update.')
+    })
+    const store = configureStore({ reducer: { workspace, transcript, explorations } })
+    const record = newExploration('saved')
+    record.threads.push({ ...structuredClone(THREAD), knowledge: openLessonCourse() })
+    record.activeThreadId = THREAD.id
+    store.dispatch(explorationOpened(record))
+    const opened = vi.fn()
+    /** As App renders it. */
+    function Harness() {
+      const thread = useSelector((state: ReturnType<typeof store.getState>) =>
+        state.explorations.byId.saved.threads.find((item) => item.id === THREAD.id),
+      )!
+      return <KnowledgeNetwork thread={thread} onAssistant={opened} />
+    }
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>,
+    )
+    const before = store.getState().explorations.byId.saved.threads[1].knowledge!.edges.length
+    await highlight('Bellman backup')
+    fireEvent.mouseDown(screen.getByRole('button', { name: action }))
+    expect(opened).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(selectConversation(store.getState()).chat.map((turn) => turn.text)).toEqual([
+        `${verb} this passage from the lesson on Q-learning:\n\n“Bellman backup”`,
+        'It is the update.',
+      ]),
+    )
+    expect(ask.mock.calls[0][0].course.open).toBe('Q-learning')
+    expect(store.getState().explorations.byId.saved.threads[1].knowledge!.edges.length).toBe(before)
+  },
+)
 
 it('switches to the pyramid, whose legend adds Skipped, and remembers it', async () => {
   let course = createMap({ id: 'DQN', title: 'Playing Atari' })

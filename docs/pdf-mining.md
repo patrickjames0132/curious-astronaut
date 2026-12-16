@@ -104,9 +104,49 @@ resolution. While the PDF is on disk, "make every figure 2× sharper for the
 lightbox" is a one-line config change; had we stored only 150-dpi PNGs and
 deleted the sources, it would be a re-download of every paper.
 
+## Pinned figures: what a lesson or answer cites (v9.56.0)
+
+One exception, and only one, stores pixels server-side: a figure that a
+lesson or an answer **places** is rendered once more and kept in
+`data_dir/figures/<sha256>.png` (`storage/figures.py`), and the lesson or
+answer links that instead of the figure route.
+
+Why the rule above doesn't cover it: the rule argues against *eager*
+caching, every mined figure, used or not, frozen at today's dpi, moving the
+largest artifact into an uncapped store for almost no gain. A cited figure
+is a different thing. Its live link names a **place in a manifest**
+(`/api/sources/<id>/figure/<n>`, `/api/pdf_figure/<token>/<n>`), so:
+
+- removing a book from the Library, or removing and adding it again (a new
+  random id), breaks every saved lesson's and answer's figure from it; on
+  2026-12-14 both library sources cited in Patrick's sessions were dead;
+- re-mining a manifest (every 30 days, and whenever the heuristics improve)
+  can **renumber** it, and the old link then shows the *wrong* figure with
+  no error at all.
+
+What a saved lesson cites is part of the lesson, so it is kept as it was.
+The costs stay small and bounded: one to three images a lesson, stored once
+however often they're cited (content-addressed), and **swept** once no saved
+exploration or cached lesson links them (`sweep_unreferenced`, at server
+start, sparing anything younger than a day). Everything else is unchanged:
+the routes still render on demand, candidates the tutor looks at and doesn't
+place are never stored, and web images are still never stored at all.
+
+The trade accepted: a pinned figure keeps the dpi it was rendered at. A later
+`render_dpi` change sharpens new citations, not old ones.
+
+Considered and set aside: **stable addresses** (a figure by page and caption
+label, not position), which can't bring back a deleted source and fail on
+uncaptioned figures; and **content-hashed source ids**, which only help a
+byte-identical re-add and could make a renumbered figure look fine. Links
+saved before v9.56.0 can't be pinned after the fact; the figure card's
+fallback (its caption, and a line saying the source is gone) covers those.
+
 ## Summary
 
 The PDF is the only *source*; text, manifest, and pixels are all cheap
 *derivatives*. So: source in the LRU-capped file store, small derivatives
 memoized in SQLite with a freshness TTL, pixels recomputed on demand — because
 they are simultaneously the biggest artifact and the cheapest to recompute.
+The one exception is a figure a lesson or answer cites, pinned as cited
+(above), because a citation has to keep meaning the same picture.

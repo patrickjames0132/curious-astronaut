@@ -31,6 +31,7 @@ import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
+import DatabaseGlyph from '../ui/DatabaseGlyph'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
 import { needsExtra, useExtraReady } from '../setup/readiness'
@@ -91,40 +92,6 @@ interface ProviderPickerProps {
   disabled: boolean
   /** The rail is expanded, so the entry shows its label like every other. */
   labelled: boolean
-}
-
-/**
- * The data-source glyph: a database cylinder — two ellipses and the sides
- * between them.
- *
- * @returns The inline SVG, sized by the `.rail-glyph` it sits in.
- */
-function DatabaseGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" focusable="false">
-      <ellipse
-        cx="8"
-        cy="3.9"
-        rx="5.2"
-        ry="2.1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
-      <path
-        d="M2.8 3.9v8.2c0 1.16 2.33 2.1 5.2 2.1s5.2-.94 5.2-2.1V3.9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
-      <path
-        d="M2.8 8c0 1.16 2.33 2.1 5.2 2.1s5.2-.94 5.2-2.1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
-    </svg>
-  )
 }
 
 /**

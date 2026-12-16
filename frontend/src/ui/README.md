@@ -25,6 +25,9 @@ ui/
                          family on a 12-unit grid, for `.btn-marked` buttons
   UploadGlyph.tsx      — an arrow rising out of a tray, the Reader's
                          Upload PDF (v9.27.0)
+  DatabaseGlyph.tsx    — the data-source cylinder, shared by the rail's
+                         data-source picker and the first-run setup's
+                         data-providers page (v9.57.0)
   SlidersGlyph.tsx     — the folded-controls icon, shared by the citation
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button

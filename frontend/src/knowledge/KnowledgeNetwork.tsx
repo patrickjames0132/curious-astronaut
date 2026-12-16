@@ -14,9 +14,9 @@
  * (v8.20.0): it dims every item whose name doesn't match, and "select"
  * (or Enter) adds the matches to the check-off selection.
  *
- * Since v8.25.0 a passage highlighted in a lesson can be explained by the
- * course's assistant (`assistant/`, docked by the shell) or expanded into a
- * concept the lesson's item needs.
+ * Since v8.25.0 a passage highlighted in a lesson can be explained (or,
+ * since v9.58.0, simplified) by the course's assistant (`assistant/`,
+ * docked by the shell) or expanded into a concept the lesson's item needs.
  *
  * Since v8.42.0 a third view, the **pyramid**, stacks the course in rows
  * (foundations at the bottom, the paper on top) and fades what the reader's
@@ -77,7 +77,7 @@ import KnowledgeControls, {
 import KnowledgeGraph, { type KnowledgeEngine } from './KnowledgeGraph'
 import KnowledgeLegend from './KnowledgeLegend'
 import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
-import { askCourse, explainMessage, type LessonQuote } from './assistant/askCourse'
+import { askCourse, lessonMessage, type LessonAsk, type LessonQuote } from './assistant/askCourse'
 import {
   courseOrder,
   SYNTHESIS_PREFIX,
@@ -394,15 +394,16 @@ export default function KnowledgeNetwork({
     [dispatch, provider, threadId],
   )
 
-  // A lesson's Explain (v8.25.0): the course's assistant opens and answers
-  // about the passage. Nothing is added to the graph.
-  const explain = useCallback(
-    (nodeId: string, passage: string) => {
+  // A lesson's Explain (v8.25.0) or Simplify (v9.58.0): the course's
+  // assistant opens and answers about the passage. Nothing is added to the
+  // graph.
+  const ask = useCallback(
+    (nodeId: string, action: LessonAsk, passage: string) => {
       const node = mapRef.current?.nodes[nodeId]
       if (!node) return
       onAssistant?.()
       void dispatch(
-        askCourse({ threadId, question: explainMessage(passage, node.title), provider }),
+        askCourse({ threadId, question: lessonMessage(action, passage, node.title), provider }),
       )
     },
     [dispatch, onAssistant, provider, threadId],
@@ -887,7 +888,7 @@ export default function KnowledgeNetwork({
           onDelete={forgetItem}
           onHover={threeD ? undefined : setPointedId}
           onEnlarge={setEnlarged}
-          onExplain={(passage) => explain(shownId, passage)}
+          onAsk={(action, passage) => ask(shownId, action, passage)}
           onChat={(passage) => chat(shownId, passage)}
           onExpandPhrase={(passage) => expandPassage(shownId, passage)}
           phrase={phrase}

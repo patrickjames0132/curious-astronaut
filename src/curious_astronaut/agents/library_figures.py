@@ -23,6 +23,7 @@ from typing import Protocol
 
 from ..services.sources import figures as source_figures
 from ..services.sources import store as source_store
+from ..storage import figures as pinned
 from . import captions, events
 
 log = logging.getLogger(__name__)
@@ -152,7 +153,14 @@ def attach_source_figure(deps: FigureDeps, source_id: str, page: int, figure: in
     )
     deps.emit(
         events.Figure(
-            image=f"/api/sources/{source_id}/figure/{resolution['manifest_index']}",
+            # Pinned as cited (v9.56.0): the live link names a place in the
+            # source's manifest, which removing or re-mining the book breaks.
+            image=pinned.pinned_or(
+                lambda: source_figures.render_source_figure(
+                    source_id, resolution["manifest_index"]
+                ),
+                f"/api/sources/{source_id}/figure/{resolution['manifest_index']}",
+            ),
             caption=caption_text,
             title=title,
             index=None,

@@ -1,14 +1,19 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.8.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.58.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
-> for honest all-history landmarks), the AI teacher (four relation-scoped
-> lectures + an agentic researcher with graph- and library-reach, on any of
-> four LLM vendors including keyless local Ollama), the local semantic
-> library, saved sessions & workspaces, and an in-app settings modal — with
-> light/dark theming and per-request graph sizing (adaptive or user-tuned).
+> for honest all-history landmarks), the Knowledge Graph's prerequisite
+> course, the Reader (a paper's PDF with citations that resolve to real
+> papers), and **Nova**, the one assistant behind every view (lectures,
+> grounded Q&A, and an agentic researcher with graph- and library-reach, on
+> any of four LLM vendors including keyless local Ollama). Around them: the
+> local semantic library, **Skylab** (notes and Python notebooks on disk,
+> which Nova can edit and run), saved sessions & workspaces, a first-run
+> setup that leaves a working app even with no AI model, and an in-app
+> settings modal — with light/dark theming and per-request graph sizing
+> (adaptive or user-tuned).
 >
 > This file holds the product vision and the working roadmap — the **Backlog**
 > below is the open work. The full shipped history (every item's story +
@@ -82,6 +87,26 @@ paid tiers ~$10/mo). **MyLens's** own site now advertises an MCP inbound
 route, which a rival disputes, so it is still unverified. No product
 combining a citation graph, a prerequisite model and a tutor turned up; the
 nearest is SciSpace Copilot, a reading tutor with no graph.)*
+
+*(Re-swept 2026-12-15, at v9.58.0, after Nova, Skylab and keyless
+first-run shipped. Mostly third-party sources again; still no product
+combining a citation graph, a prerequisite model and a tutor. **Connected
+Papers / Litmaps / ResearchRabbit**: nothing new found; still visualizers.
+**Asta** launched Theorizer (2026-11-19, open-sourced) and AstaBrief, an 8B
+open-weights model behind its Fast mode (2026-10); still no graph UI.
+**NotebookLM / Gemini Notebook** reportedly moved to Gemini 3.5 and added
+cloud code execution and autonomous source-finding (blogs only, no official
+note found), so its sandbox now brushes against Skylab's, but it is still
+grounded in uploads, not citation structure. **Elicit**'s Research Agent now
+monitors for new evidence on a schedule. **Google Scholar Labs** and
+**SpatialRead**: nothing found since the last sweep. The new pattern is
+**reach through other people's assistants**: **Scite** added a
+citation-graph tool to its MCP server (agents walk references back and
+citers forward, edges tagged supporting / contrasting / mentioning),
+**Undermind** advertises connections for external agents such as Claude and
+ChatGPT, and **alphaXiv** shipped a Claude Skill for structured paper
+overviews. That bears on discoverability, a threat this section names as
+real, not on uniqueness.)*
 
 We **leave the storage to the ecosystem** (Semantic Scholar / OpenAlex / arXiv)
 and connect dynamically — no mandatory local corpus, just a thin cache of the AI
@@ -781,7 +806,9 @@ than deleted so the plan doesn't get re-proposed.
       - **The Library modal's Remove too** (Patrick, 2026-12-05). Since a
         library source owns its own space of chats (the "Read any PDF"
         ticket's stage 2), removing a source deletes those chats with it,
-        so its warning should say so.
+        so its warning should say so. It can also say that figures from it
+        already shown in lessons and answers **stay cached** (pinned since v9.56.0;
+        the Remove button's tooltip says so today).
       - **An overwrite prompt in the same design** (Patrick, at v9.18.0's
         review). Dragging a file or folder in Skylab onto a folder that already
         holds something by that name is refused today, with a line in the
@@ -1575,41 +1602,7 @@ than deleted so the plan doesn't get re-proposed.
       loads and runs every model in use (memory and latency), and each upload
       asks which model. Worth it only for a genuinely mixed library where
       different models suit different documents; measure before building.
-- [ ] **Pin the figures a lesson or answer cites, so they outlive their
-      source** — filed 2026-12-14 (Patrick), from the Knowledge Graph's
-      Reader cards. A figure link is the figure's *place in a list*:
-      `/api/sources/<id>/figure/<n>` (and `/api/pdf_figure/<token>/<n>` for a
-      paper's PDF). Removing a book from the Library, or removing and adding
-      it again (a new random id: `ingest.py`'s `uuid4`), breaks every saved
-      lesson's and answer's figure from it. On 2026-12-14 both library
-      sources cited in Patrick's sessions were dead. A source that is never
-      removed isn't safe either: its figure manifest is re-mined every 30
-      days, and better heuristics can renumber it, which would show the
-      **wrong** figure without any error.
-      - **The fix: snapshot what's cited.** When a lesson or answer places a
-        figure, render it once and store it content-addressed
-        (`data/figures/<sha256>.png`, so one figure cited twice is stored
-        once), and serve the link from there. One to three images per
-        lesson, not a book's worth.
-      - **A carve-out from `docs/pdf-mining.md`, which settles that pixels
-        are never stored server-side.** Its argument is against *eager*
-        caching (every mined figure, used or not, frozen at today's dpi), and
-        it still holds; this stores only what was cited, as it was cited.
-        Write the carve-out into the doc in the same change.
-      - **Costs to settle while building:** a cleanup sweep for figures
-        nothing references any more; the Library's Remove warning (in the
-        delete-confirmation ticket under UI & rendering polish) saying that
-        cited figures stay; pinned figures keep the dpi they were rendered at.
-      - **Considered and set aside:** *stable addresses* (a figure by page
-        and caption label, not position), which can't bring back a deleted
-        source and fail on uncaptioned figures; and *content-hashed source
-        ids*, which only help a byte-identical re-add and could make a
-        renumbered figure *look* fine.
-      - **Old links can't be pinned after the fact.** v9.47.0's `FigCard`
-        fallback (a caption, and a line saying the source is gone) stays
-        for those.
-
- — scanned PDFs have no text layer,
+- [ ] **Revisit OCR for library embeddings** — scanned PDFs have no text layer,
       so they embed to nothing and can't be retrieved or cited. OCR was
       **deliberately dropped 2026-07-16** (see the Feynman Vol. 3 investigation
       under "Teacher & agent reach"); this reopens the question. Start from why

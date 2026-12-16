@@ -665,12 +665,14 @@ branch, the way the assistant shows figures in its answers.
   lesson. A lesson written before images keeps none, and gets them only if
   it is written again.
 
-## A highlighted passage: Explain and Expand (v8.25.0)
+## A highlighted passage: Explain, Simplify and Expand (v8.25.0)
 
 Select a word or passage in a **finished** lesson and a small pill appears
 over it (`SelectionMenu`, after SpatialRead's, which Patrick pointed at):
-**Explain | Expand | Chat**, words rather than icons so the pill reads at
-a glance, and Chat last so the first two kept their places. The pill and its
+**Explain | Simplify | Expand | Chat**, words rather than icons so the pill
+reads at a glance, and Chat last so the others kept their places. Simplify
+(v9.58.0) sits beside Explain, the other question, in the order the Reader
+uses. The pill and its
 hook live in `../selection/` since v8.38.0, when the Reader took them up with
 its own actions. `useTextSelection` (`useLessonSelection` until then) is the
 frontend's first reader of a text selection: it opens the pill when the
@@ -684,6 +686,9 @@ closes it when the selection collapses or leaves the lesson.
   the shell opens the panel (`onAssistant`) and `askCourse` sends "Explain
   this passage from the lesson on *X*: “…”", with the whole course, the open
   lesson whole, as context. **Nothing is added to the graph.**
+- **Simplify** (v9.58.0) is Explain asking for plain words instead,
+  "Simplify, in plain words, this passage…", worded as the Reader's
+  (`lessonMessage` picks the verb, as `readerMessage` does there).
 - **Expand** asks the tutor to name the one concept the passage is about
   (`POST /api/knowledge/phrase`, `tutor.name_phrase`, cached), then hangs it
   under the lesson's item with `withPrerequisite`, which uses the same
@@ -778,7 +783,7 @@ without its markers, and a quick response stopping the slow run and writing
 the lesson at once, the menu's rewrite of a finished lesson past the cache, and
 the status line unfolding into every step so far, and a highlighted
 passage: Expand adding its concept under the lesson's item (and the note
-opening it), Explain asking the course assistant with the graph untouched,
+opening it), Explain and Simplify asking the course assistant with the graph untouched,
 and Chat attaching the passage to the assistant's bar and sending it with
 the question.
 `model.test.ts` covers `withPrerequisite`: a new concept, an existing one

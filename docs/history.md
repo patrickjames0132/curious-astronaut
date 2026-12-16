@@ -3088,6 +3088,61 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **No "No sources yet." under sources on their way in** *(v9.57.4,
+      Patrick, 2026-12-15)* — an empty library said "No sources yet." right
+      under the rows of PDFs it was embedding. It's hidden while anything is
+      arriving (`arriving` in `Sources.tsx`): a file reading or embedding, one
+      added but not yet in the reloaded list (hiding on `uploading` alone
+      flashed it in that gap), or a web page being ingested. Failed files
+      don't count, so a library whose uploads all failed still says it's
+      empty. `test/library/Sources.test.tsx`.
+
+- [x] **Pin the figures a lesson or answer cites, so they outlive their
+      source** *(v9.56.0, shipped 2026-12-15)* — filed 2026-12-14 (Patrick), from the Knowledge Graph's
+      Reader cards. A figure link is the figure's *place in a list*:
+      `/api/sources/<id>/figure/<n>` (and `/api/pdf_figure/<token>/<n>` for a
+      paper's PDF). Removing a book from the Library, or removing and adding
+      it again (a new random id: `ingest.py`'s `uuid4`), breaks every saved
+      lesson's and answer's figure from it. On 2026-12-14 both library
+      sources cited in Patrick's sessions were dead. A source that is never
+      removed isn't safe either: its figure manifest is re-mined every 30
+      days, and better heuristics can renumber it, which would show the
+      **wrong** figure without any error.
+      - **The fix: snapshot what's cited.** When a lesson or answer places a
+        figure, render it once and store it content-addressed
+        (`data/figures/<sha256>.png`, so one figure cited twice is stored
+        once), and serve the link from there. One to three images per
+        lesson, not a book's worth.
+      - **A carve-out from `docs/pdf-mining.md`, which settles that pixels
+        are never stored server-side.** Its argument is against *eager*
+        caching (every mined figure, used or not, frozen at today's dpi), and
+        it still holds; this stores only what was cited, as it was cited.
+        Write the carve-out into the doc in the same change.
+      - **Costs to settle while building:** a cleanup sweep for figures
+        nothing references any more; the Library's Remove warning (in the
+        delete-confirmation ticket under UI & rendering polish) saying that
+        cited figures stay; pinned figures keep the dpi they were rendered at.
+      - **Considered and set aside:** *stable addresses* (a figure by page
+        and caption label, not position), which can't bring back a deleted
+        source and fail on uncaptioned figures; and *content-hashed source
+        ids*, which only help a byte-identical re-add and could make a
+        renumbered figure *look* fine.
+      - **Old links can't be pinned after the fact.** v9.47.0's `FigCard`
+        fallback (a caption, and a line saying the source is gone) stays
+        for those.
+      - **As shipped (v9.56.0):** `storage/figures.py` keeps the PNG of
+        every library or paper-PDF figure a lesson (`show_image`) or answer
+        (`show_figure`, `show_source_figure`) places, in
+        `data/figures/<sha256>.png`, served from `/api/figures/<sha256>`
+        (cacheable forever). ar5iv and web images keep their links; a
+        figure that can't be pinned keeps its live one. The sweep
+        (`sweep_unreferenced`) runs once per server start on a background
+        thread, keeping anything a saved exploration or a cached lesson
+        links and anything younger than a day. The carve-out is
+        `docs/pdf-mining.md`'s "Pinned figures". The Library's Remove
+        button now says cited figures "stay cached" (Patrick's wording);
+        the delete-confirmation ticket carries the same line.
+
 - [x] **Mention a chat in another space, both ways** *(v9.32.0;
       Patrick, 2026-12-07)*: stage 2b of the "Read any PDF or web page,
       not only arXiv" plan. Until now `@thread[…]` reached only the open
@@ -6822,6 +6877,54 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **Simplify in the Knowledge Graph lesson's highlight menu**
+      *(v9.58.0, Patrick, 2026-12-15)* — the lesson's pill reads **Explain ·
+      Simplify · Expand · Chat**, giving lessons the plain-words question the
+      Reader, Nova's answers and Skylab already had. Simplify sits beside
+      Explain (both ask Nova), Chat stays last. It asks the course assistant
+      "Simplify, in plain words, this passage from the lesson on *X*", worded
+      as the Reader's (`lessonMessage` in `knowledge/assistant/askCourse.ts`
+      picks the verb, replacing `explainMessage`), and like Explain leaves
+      the graph untouched. The tour's lesson stop mentions it.
+
+- [x] **Darker chip edges in light mode, and the Library's upload status
+      anchored right** *(v9.57.3, Patrick, 2026-12-15)*
+      - **The chips** (Model, Library, Paper filters, Execution Mode) take
+        the Abstract/PDF buttons' light-mode edge: a `--muted` border at
+        45% and `--composer-shadow`, under `:where(:root[data-theme='light'])`
+        so hover, `.on` and the docked bar's borderless circles still win.
+        Renaming their titles and tooltips was considered and dropped
+        (Patrick: the current ones are fine).
+      - **The upload rows' status** ("embedding N%" and its spinner) sat
+        mid-row at a different place on each: the progress bar still said
+        `grid-column: 1 / -1` from a grid the flex row no longer was, so it
+        sat at zero width as a third item and `space-between` centred the
+        status. The bar now takes its own line (`flex-basis: 100%`), the
+        status anchors right, and the bar shows again.
+
+- [x] **The setup's AI page says what's optional plainly** *(v9.57.1,
+      Patrick, 2026-12-15)* — "This is optional. Without it, the app runs
+      with reduced functionality…" became "Without an AI provider, the app
+      runs with reduced functionality…": the sentence names what's missing
+      instead of pointing back at "it".
+
+- [x] **The first-run setup's pictures: a database in the data providers'
+      corner, and each AI provider's mark in its box** *(v9.57.0, Patrick,
+      2026-12-15)* — page one now carries the rail's data-source cylinder in
+      the header's top-right corner, as page two carries Nova.
+      - **The cylinder** is the rail's own drawing, moved to
+        `ui/DatabaseGlyph.tsx` so the two share it, and drawn in the rail's
+        colour (`--text`). Patrick, at review: a bit smaller than Nova's 52px
+        box (it's a 44px box, about 29 by 34 drawn, beside Nova's figure at
+        about 41 by 50), and centred where Nova is: 4px above and below to
+        keep Nova's 52px height, no side margin, so both sit about 22px from
+        the right edge.
+      - **The provider marks** (Anthropic, OpenAI, Gemini for Google,
+        Ollama) sit in each box's top-right corner at 18px
+        (`setup/VendorMark.tsx`): Simple Icons' shapes (v16.41.0, CC0 icon
+        data; the marks stay their owners' trademarks, used to name each
+        provider), inline in `currentColor` so one copy serves both themes.
 
 - [x] **Skylab's highlight menu: Explain · Simplify · Chat**
       *(v9.55.0, Patrick, 2026-12-15)*
