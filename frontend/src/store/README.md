@@ -223,7 +223,15 @@ records. Each thread reuses `SessionData`: its chat, graph reference, discoverie
 layout, filters and selected ids. Parked simulation state is omitted. The graph
 is rebuilt from its reference on a cold reopen, while agent discoveries are
 stored because no provider rebuild could reproduce them. A failed rebuild must
-not erase the only saved reference.
+not erase the only saved reference, and a chat this sitting never loaded saves
+the turns it was saved with, never an empty chat.
+
+Thread ids are saved, so the chat the store boots with gets a fresh key per
+page load (`FIRST_CHAT_KEY`, in `explorations.ts`; `transcript.ts` boots its
+conversation under it). Until v9.59.1 that key was the fixed word `'initial'`:
+an exploration started in the boot chat saved it, and when reopened after a
+reload the new boot conversation already held the key, so the saved turns were
+never loaded and the next autosave wrote over them.
 
 A legacy save becomes one exploration. Assistant graph stamps determine the
 thread by seed + provider (falling back to the save's provider); the preceding

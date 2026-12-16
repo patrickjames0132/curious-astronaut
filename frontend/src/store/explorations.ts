@@ -276,10 +276,21 @@ export const threadActivated = createAction<{
   outgoing: WorkspaceState
   requestId?: string
 }>('explorations/threadActivated')
+/**
+ * The key of the chat the store starts with, before any exploration opens:
+ * the first exploration's General chat, and its conversation in
+ * `store/transcript`. Minted per page load, never a fixed word. Thread ids
+ * are saved, so a fixed boot key was saved too, by whichever exploration
+ * started in that chat; reopened after a reload, its turns met the new boot
+ * conversation already holding the key and were never seeded, and the next
+ * autosave wrote that empty conversation over them (v9.59.1).
+ */
+export const FIRST_CHAT_KEY = nanoid()
+
 const first = newExploration()
-first.threads[0].id = 'initial'
-first.activeThreadId = 'initial'
-first.chatId = 'initial'
+first.threads[0].id = FIRST_CHAT_KEY
+first.activeThreadId = FIRST_CHAT_KEY
+first.chatId = FIRST_CHAT_KEY
 const initialState: ExplorationsState = { activeId: first.id, byId: { [first.id]: first } }
 const slice = createSlice({
   name: 'explorations',

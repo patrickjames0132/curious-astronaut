@@ -13,7 +13,7 @@ import workspace, {
   visibleNodesSet,
 } from '../../src/store/workspace'
 import transcript, { selectConversation } from '../../src/store/transcript'
-import explorations from '../../src/store/explorations'
+import explorations, { FIRST_CHAT_KEY } from '../../src/store/explorations'
 import highlight, { highlightSet, selectMarkedUnlit } from '../../src/store/highlight'
 import library from '../../src/store/library'
 import { useConversation } from '../../src/teacher/useConversation'
@@ -514,7 +514,7 @@ describe('beside a paper, the dock’s chat (v9.0.0)', () => {
     })
     // The reader goes back to the chat before the answer finds a paper.
     await act(async () => {
-      await store.dispatch(activateThread('initial'))
+      await store.dispatch(activateThread(FIRST_CHAT_KEY))
     })
     await act(async () => {
       discover?.()
@@ -522,7 +522,7 @@ describe('beside a paper, the dock’s chat (v9.0.0)', () => {
     expect(
       store.getState().transcript.byKey[paper].pendingDiscoveries.nodes.map((node) => node.id),
     ).toEqual(['found'])
-    expect(store.getState().transcript.byKey.initial.chat.at(-1)?.text).toBe('Done.')
+    expect(store.getState().transcript.byKey[FIRST_CHAT_KEY].chat.at(-1)?.text).toBe('Done.')
   })
 })
 

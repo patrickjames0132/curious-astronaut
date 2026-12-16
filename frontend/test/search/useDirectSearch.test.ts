@@ -18,6 +18,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UnknownAction } from '@reduxjs/toolkit'
 import { conversationHistory } from '../../src/teacher/history'
+import { FIRST_CHAT_KEY } from '../../src/store/explorations'
 import transcriptReducer from '../../src/store/transcript'
 import type { TranscriptState } from '../../src/store/transcript'
 
@@ -72,7 +73,7 @@ describe('useDirectSearch', () => {
       'transcript/paperRefsSet',
       'transcript/turnCompleted',
     ])
-    const chat = replay().byKey.initial.chat
+    const chat = replay().byKey[FIRST_CHAT_KEY].chat
     expect(chat.at(-1)?.unfinished).toBe(false)
     // The whole point: the exchange is in the history the next question —
     // in this thread, or via `@thread[…]` from another — carries.
@@ -91,6 +92,6 @@ describe('useDirectSearch', () => {
     })
     expect(dispatched.map((action) => action.type)).not.toContain('transcript/turnCompleted')
     expect(onError).toHaveBeenCalledWith('boom')
-    expect(conversationHistory(replay().byKey.initial.chat)).toEqual([])
+    expect(conversationHistory(replay().byKey[FIRST_CHAT_KEY].chat)).toEqual([])
   })
 })

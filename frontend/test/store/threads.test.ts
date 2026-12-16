@@ -22,6 +22,7 @@ import * as api from '../../src/api'
 import transcript, { selectChatKey, tokenAppended, turnStarted } from '../../src/store/transcript'
 import explorations, {
   awaitsTitle,
+  FIRST_CHAT_KEY,
   legacyTitled,
   explorationOpened,
   newExploration,
@@ -684,5 +685,63 @@ describe('restoring a save from before the graphRefs rename', () => {
       lectures: {},
     })
     expect(chat[0].graphRefs).toEqual({ '1': 'node-new' })
+  })
+})
+
+describe('reopening a save after a reload (v9.59.1)', () => {
+  // The first exploration's chat used to have the fixed id 'initial', the
+  // same key the boot conversation sat under. Saved and reopened after a
+  // reload, its turns were never seeded (the key was taken), and the next
+  // autosave wrote the boot conversation's empty chat over them.
+  const turns: ChatMsg[] = [
+    { role: 'user', text: 'Why did the SDE cost less?' },
+    { role: 'assistant', text: 'Its mean reversion.' },
+  ]
+
+  /** A save whose one chat has the given id and two turns. */
+  function saveWithChat(chatId: string): SavedSession {
+    return {
+      id: 'saved',
+      name: 'Inventory',
+      data: {
+        layout: 'force',
+        chat: [],
+        exploration: {
+          version: 1,
+          activeThreadId: chatId,
+          chatId,
+          threads: [
+            {
+              id: chatId,
+              title: 'Stochastic Inventory Control and Forecasting',
+              identity: null,
+              data: { layout: 'force', provider: 's2', chat: turns },
+            },
+          ],
+        },
+      },
+    } as unknown as SavedSession
+  }
+
+  it('the boot chat has a fresh key, not a word a save can hold', () => {
+    expect(FIRST_CHAT_KEY).not.toBe('initial')
+    const state = makeStore().getState()
+    expect(state.transcript.activeKey).toBe(FIRST_CHAT_KEY)
+    expect(state.explorations.byId[state.explorations.activeId].chatId).toBe(FIRST_CHAT_KEY)
+  })
+
+  it("a save made by an older build, its chat keyed 'initial', keeps its turns", () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(migrateExploration(saveWithChat('initial'))))
+    const state = store.getState()
+    const body = explorationBody(state, state.explorations.byId.saved)
+    expect(body.exploration?.threads[0].data.chat).toEqual(turns)
+  })
+
+  it('a chat this sitting never seeded saves the turns it was saved with', () => {
+    const state = makeStore().getState()
+    const record = migrateExploration(saveWithChat('elsewhere'))
+    const body = explorationBody(state, record)
+    expect(body.exploration?.threads[0].data.chat).toEqual(turns)
   })
 })

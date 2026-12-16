@@ -22,6 +22,32 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### A reopened exploration's first chat lost its turns on the next save (v9.59.1)
+
+- **Symptom.** A saved exploration came back with its first chat empty: the
+  thread's title and Nova's summary were there (`summarizedThrough: 2`), but
+  `data.chat` was `[]`. Found 2026-12-16 on "Stochastic Inventory Control
+  and Forecasting"; the turns were unrecoverable.
+- **Root cause.** The store boots with one exploration whose chat had the
+  fixed id `'initial'`, and `transcript` booted its conversation under the
+  same key. Thread ids are saved, so an exploration started in that boot
+  chat was saved with a chat keyed `'initial'`. After a reload the new boot
+  conversation held `byKey.initial` (empty); reopening the save ran
+  `seedThread`, whose `??=` won't overwrite a key that's already there, so
+  the saved turns were never loaded, and the next autosave wrote the empty
+  boot chat over them. `buildSaveBody` reading a missing conversation as
+  `[]` was a second way to the same loss.
+- **Fix.** The boot key is `FIRST_CHAT_KEY`, a `nanoid()` minted per page
+  load in `store/explorations.ts` and shared by `store/transcript.ts`, so
+  no save can hold it. Old saves keyed `'initial'` now load normally.
+  `explorationBody` keeps a thread's saved turns when this sitting holds no
+  conversation for it.
+- **Lesson / guard.** An id that gets persisted must never be a constant
+  the next session reuses. Regression tests in `test/store/threads.test.ts`
+  ("reopening a save after a reload") cover the old `'initial'` save, the
+  never-seeded chat, and the fresh boot key; the store README explains why
+  the boot key is random.
+
 ### Skylab's "Open in…" menu opened at the window's edge, then not at all (v9.57.2)
 
 - **Symptom.** In a notebook, "Open in…" opened its menu at the far left of

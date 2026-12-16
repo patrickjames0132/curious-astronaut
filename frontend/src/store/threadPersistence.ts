@@ -141,6 +141,10 @@ export function explorationBody(
           thread.title,
         )
       : { ...thread.data, chat: conversation?.chat ?? thread.data.chat }
+    // A thread this sitting never seeded keeps the turns it was saved with:
+    // `buildSaveBody` reads an absent conversation as an empty chat, and
+    // writing that would erase them (v9.59.1).
+    if (!conversation) data = { ...data, chat: thread.data.chat }
     // A failed rebuild must never erase the only saved seed reference.
     if (!data.graph_ref && thread.data.graph_ref)
       data = { ...data, graph_ref: thread.data.graph_ref }
