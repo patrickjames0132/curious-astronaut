@@ -3109,6 +3109,36 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **Nova beside the library's viewer reaches every exploration's
+      chats** *(v9.63.0, Patrick, 2026-12-16)*: stage 2c of the library
+      plan. Patrick: *"I was wrong by not allowing Nova in the Viewer to
+      have access to all the Exploration chats."* From v9.31.0 the viewer
+      *was* the source's space on screen (`App` showed it while the active
+      exploration was a space), so Nova beside a book could talk only in the
+      book's own chats, and the dock dropped its exploration breadcrumb.
+      - **The viewer is the shell's own state now**, as Skylab is, standing
+        in front of any exploration (`viewInFront`, so the dock follows its
+        own chat over a full-screen one).
+      - **Opening a source leaves Nova where it is** (Patrick's pick, over
+        always starting in the book's space).
+      - **The dock's breadcrumb is back beside the viewer, with one more
+        row**: the book's own space pinned first, as 📚 and its title
+        (`DockExplorationPicker`'s `pinned`), a hairline, then the rail's
+        explorations and ＋ New exploration. Moving between them keeps the
+        viewer up (`App`'s `dockMove`); the space still never joins the rail.
+      - **Anything else that moves the exploration or thread closes the
+        viewer**, as it closes Skylab: the rail, or a paper an answer opens.
+        A link to a place already behind it closes it explicitly
+        (`requestViewerClose`): a question's tag (found at Patrick's browser
+        test, *"it doesn't exit the viewer"*), and a figure's or a place's
+        paper.
+      - **✕ or Esc lands where Nova is** (Patrick's pick): the exploration
+        it was moved to, or from the book's own space, back where that was
+        entered from (`closeSpace`).
+      - A question asked from the viewer into an exploration's chat carries
+        the book's tag there, so the chat says which book it was asked
+        beside. The viewer's tip and two tour cards teach the new menu.
+
 - [x] **The grounding line's sources list their cited pages and light
       their passages** *(v9.62.0, Patrick, 2026-12-16)*
       - Until now "grounded in … 1 source" folded open to the source's title

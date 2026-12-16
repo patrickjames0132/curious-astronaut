@@ -11,6 +11,13 @@
  * ＋ New exploration to the landing chat. Deleting or renaming one stays in
  * the rail's ⋮ menu; the 🗑 beside the breadcrumb deletes the chat only.
  *
+ * **Beside the library's viewer it lists one more** (v9.63.0, Patrick):
+ * the source on screen's own space, pinned first as 📚 and its title, over
+ * the rail's explorations. Nova can talk in the book's own chats or in any
+ * exploration's, the viewer staying on screen either way; the space never
+ * joins the rail. Until then the viewer's dock named its chat alone, and
+ * Nova there could reach only the book's chats.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -30,6 +37,16 @@ export interface DockExplorations {
   onOpen: (id: string) => void
   /** Start a new exploration, as the rail's ＋ does. */
   onNew: () => void
+  /** The source on screen's own space (v9.63.0), pinned first beside the
+   *  library's viewer. */
+  pinned?: {
+    /** The source's title. */
+    label: string
+    /** Nova is in it now. */
+    active: boolean
+    /** Move Nova into it. */
+    onOpen: () => void
+  }
 }
 
 /**
@@ -44,13 +61,15 @@ export default function DockExplorationPicker({
 }: {
   explorations: DockExplorations
 }) {
-  const { sessions, activeId, onOpen, onNew } = explorations
+  const { sessions, activeId, onOpen, onNew, pinned } = explorations
   // A new exploration isn't in the saved list until its first save; its own
   // record still has a title, so it can head the breadcrumb (and the menu).
   const recordTitle = useAppSelector((state) => state.explorations.byId[activeId]?.title)
   const saved = sessions.find((session) => session.id === activeId)
-  const label = saved?.name || recordTitle || 'New exploration'
-  const rows = saved ? sessions : [{ id: activeId, name: label }, ...sessions]
+  const inPinned = !!pinned?.active
+  const label = inPinned ? `📚 ${pinned.label}` : saved?.name || recordTitle || 'New exploration'
+  // The pinned space is its own row, never one of the explorations'.
+  const rows = saved || inPinned ? sessions : [{ id: activeId, name: label }, ...sessions]
 
   const [open, setOpen] = useState(false)
   const popover = usePresence(open)
@@ -107,12 +126,34 @@ export default function DockExplorationPicker({
               </button>
             </span>
           </div>
+          {pinned && (
+            <>
+              <label className="scope-item teacher-exploration-pinned">
+                <input
+                  type="radio"
+                  name="dock-exploration"
+                  checked={inPinned}
+                  onChange={() => {
+                    setOpen(false)
+                    pinned.onOpen()
+                  }}
+                />
+                <span
+                  className="scope-item-title"
+                  title={`${pinned.label}: this source’s own chats, kept with it`}
+                >
+                  📚 {pinned.label}
+                </span>
+              </label>
+              <div className="teacher-exploration-divider" role="separator" />
+            </>
+          )}
           {rows.map((row) => (
             <label key={row.id} className="scope-item">
               <input
                 type="radio"
                 name="dock-exploration"
-                checked={row.id === activeId}
+                checked={!inPinned && row.id === activeId}
                 onChange={() => {
                   setOpen(false)
                   onOpen(row.id)

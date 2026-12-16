@@ -42,3 +42,17 @@ export function requestSourceOpen(sourceId: string, page?: number, passages?: st
     new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages } }),
   )
 }
+
+/** The event the shell listens for to close the viewer (v9.63.0). */
+export const VIEWER_CLOSE_EVENT = 'curious-astronaut:viewer-close'
+
+/**
+ * Ask the shell to close the library's viewer: a link going somewhere behind
+ * it (a question's tag, a figure's or a place's paper). The shell closes it
+ * on its own when the thread or tool changes, but not when the place is
+ * already the one behind the viewer, now that the viewer stands in front of
+ * any exploration (Patrick: the tag "doesn't exit the viewer").
+ */
+export function requestViewerClose(): void {
+  window.dispatchEvent(new Event(VIEWER_CLOSE_EVENT))
+}

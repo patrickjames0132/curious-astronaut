@@ -17,6 +17,7 @@ import type { AppDispatch, RootState } from '../store'
 import { activateThread, openTool } from '../store/workspace'
 import { requestReaderJump } from '../reader/paperRefs'
 import { requestSkylabClose } from '../skylab/openRequest'
+import { requestViewerClose } from '../library/viewerRequest'
 
 /** A link to a library source's PDF, at a page: what the backend gives a
  *  library figure (`/api/sources/<id>/pdf#page=<n>`). */
@@ -92,8 +93,10 @@ export function openFigureInReader(threadId: string, paperId: string, target: st
   return async (dispatch: AppDispatch): Promise<void> => {
     await dispatch(activateThread(threadId))
     await dispatch(openTool('reader'))
-    // A figure in Nova's dock over Skylab: the Reader is behind it.
+    // A figure in Nova's dock over Skylab or the library's viewer: the
+    // Reader is behind it.
     requestSkylabClose()
+    requestViewerClose()
     // Left once the Reader shows, since a hidden one can't measure where it is.
     await nextFrame()
     if (target) requestReaderJump(paperId, target)

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.62.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.63.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2271,8 +2271,8 @@ than deleted so the plan doesn't get re-proposed.
       opens a full-window viewer with Nova docked beside it, and each
       source has its own space: an exploration the rail doesn't show,
       holding its chats, deleted with the source. A `[Sn, p.N]` citation
-      opens the viewer at the page. Lighting the cited chunk there is left
-      for later. The full story is in [docs/history.md](docs/history.md).
+      opens the viewer at the page, lighting the passages it cites since
+      v9.61.0. The full story is in [docs/history.md](docs/history.md).
 
       **Stage 2b ✓, shipped in v9.32.0**: `@` reaches every space's
       chats, both ways. Other spaces' chats follow this one's in the picker,
@@ -2280,6 +2280,13 @@ than deleted so the plan doesn't get re-proposed.
       `Space › Chat`; Nova reads a mentioned chat's turns from memory or
       its last save, and its chip opens the chat where it lives. The full
       story is in [docs/history.md](docs/history.md).
+
+      **Stage 2c ✓, shipped in v9.63.0**: Nova beside the viewer reaches
+      every exploration's chats. The viewer stands in front of any
+      exploration, as Skylab does, and the dock's exploration menu heads
+      the rail's list with the book's own space, 📚, the book staying open
+      whichever is picked. The full story is in
+      [docs/history.md](docs/history.md).
 
       **Stage 3: URL sources (blog posts). 📌 Pinned 2026-12-07**
       (Patrick: "I think web pages can just stay embedded for now"). They

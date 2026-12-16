@@ -124,7 +124,9 @@ const NOVA_PANEL_STOPS: TourStep[] = [
     body:
       'Under the title, the first name is the exploration you’re in. Click it to ' +
       'switch to another one, or ＋ New exploration to start fresh, without opening ' +
-      'the sidebar. Rename or delete explorations from the sidebar’s ⋮ menu.',
+      'the sidebar. Beside a library book, its own chats head the list, marked 📚, ' +
+      'and the book stays open whichever you pick. Rename or delete explorations ' +
+      'from the sidebar’s ⋮ menu.',
   },
   {
     target: '[data-tour="dock-chat"]',
@@ -382,7 +384,8 @@ export const HOME_TOUR: TourStep[] = [
       'or paste a URL. Everything is processed on this machine, so your books never ' +
       'leave it. Nova can search it, cite passages by page, and pull figures out of your ' +
       'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
-      'read it here, with Nova beside it: each source keeps its own chats.',
+      'read it here, with Nova beside it: each source keeps its own chats, and Nova ' +
+      'can bring in any exploration’s chats while you read.',
   },
   {
     target: '[data-tour="settings-btn"]',

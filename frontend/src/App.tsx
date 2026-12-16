@@ -66,7 +66,7 @@ import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SourceViewer from './library/SourceViewer'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from './library/viewerRequest'
+import { SOURCE_OPEN_EVENT, VIEWER_CLOSE_EVENT, type SourceOpen } from './library/viewerRequest'
 import { sourceRef } from './library/useSourceView'
 import { passagesLit } from './store/highlight'
 import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
@@ -467,18 +467,54 @@ export default function App() {
     }
   }
 
-  // The library's viewer (v9.31.0): a source's PDF, shown while its space
-  // (its chats, `store/explorations`'s `LibrarySpace`) is the active
-  // exploration. Opened by the Library modal's Open and a question's tag;
-  // the source is looked up fresh, so one deleted since opens nothing.
-  // Skylab stands in front of it, as in front of any view.
+  // The library's viewer (v9.31.0): a source's PDF. Opened by the Library
+  // modal's Open, a question's tag and a citation; the source is looked up
+  // fresh, so one deleted since opens nothing. Skylab stands in front of it,
+  // as in front of any view.
+  //
+  // **Its own state since v9.63.0** (Patrick), like Skylab's: until then it
+  // was shown *because* the source's space (its chats, `LibrarySpace`) was
+  // the active exploration, so Nova beside it could only talk in the book's
+  // chats. Now opening a source leaves Nova where it is (Patrick's pick),
+  // and the dock's exploration menu offers the book's space, pinned as 📚,
+  // over every exploration on the rail; moving between them there keeps
+  // the viewer up (`dockMove`). Closing it lands where Nova is, or, from
+  // the book's own space, back where that was entered from (`closeSpace`).
+  const store = useAppStore()
   const spaceSourceId = useAppSelector(
     (state) => state.explorations.byId[state.explorations.activeId]?.library?.sourceId,
   )
+  const [viewerSourceId, setViewerSourceId] = useState<string | null>(null)
   const librarySources = useAppSelector((state) => state.library.sources)
-  const viewing: Source | null = spaceSourceId
-    ? (librarySources.find((each) => each.id === spaceSourceId && each.kind === 'pdf') ?? null)
+  const viewing: Source | null = viewerSourceId
+    ? (librarySources.find((each) => each.id === viewerSourceId && each.kind === 'pdf') ?? null)
     : null
+  // Set while the dock's exploration menu moves Nova to another exploration
+  // beside the viewer: the move it causes mustn't close the viewer, as a
+  // move from the rail does (below).
+  const dockMove = useRef(false)
+  /**
+   * Move Nova to another exploration from the dock, keeping the viewer up.
+   *
+   * @param move The move: open an exploration, a new one, or a space.
+   * @param target The exploration it goes to, when known: none to move to
+   *               when it is already the active one.
+   */
+  const moveBesideViewer = (move: () => unknown, target?: string) => {
+    if (target !== undefined && target === store.getState().explorations.activeId) return
+    dockMove.current = true
+    void Promise.resolve(move()).catch(() => {
+      dockMove.current = false
+    })
+  }
+  /** Close the viewer: Nova stays where it is, unless that's the book's own
+   *  space, which goes back to where it was entered from. */
+  const closeViewer = () => {
+    setViewerSourceId(null)
+    setViewerJump(null)
+    const state = store.getState()
+    if (state.explorations.byId[state.explorations.activeId]?.library) void closeSpace()
+  }
   // A citation's page to go to: smoothly when the viewer already shows its
   // source, else once the PDF has opened.
   const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
@@ -491,12 +527,13 @@ export default function App() {
           const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
           if (!source) return
           setSkylab(null)
-          await openSpace(source)
+          // Nova stays in the chat it was in (v9.63.0, Patrick).
+          setViewerSourceId(source.id)
           // No page: none to replay when the viewer mounts again later.
           setViewerJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
-          // A search's passages, lit as an answer's quotes are (v9.61.0):
-          // after the open, which starts the space unlit. The page jump lands
-          // first; the light glides on to the passage once it's found.
+          // A search's passages, lit as an answer's quotes are (v9.61.0).
+          // The page jump lands first; the light glides on to the passage
+          // once it's found.
           if (passages?.length)
             dispatch(
               passagesLit({
@@ -514,7 +551,17 @@ export default function App() {
     }
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
-  }, [dispatch, openSpace])
+  }, [dispatch])
+  // A link going somewhere behind the viewer closes it (v9.63.0): a
+  // question's tag, a figure's or a place's paper. Nova stays where it is.
+  useEffect(() => {
+    const onClose = () => {
+      setViewerSourceId(null)
+      setViewerJump(null)
+    }
+    window.addEventListener(VIEWER_CLOSE_EVENT, onClose)
+    return () => window.removeEventListener(VIEWER_CLOSE_EVENT, onClose)
+  }, [])
 
   // A chat a question carried from another space (v9.32.0): go there, its
   // exploration's chat full screen, or its source's viewer with the chat in
@@ -530,8 +577,15 @@ export default function App() {
           .then(async ({ sources }) => {
             const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
             if (!source) return
-            await openSpace(source)
+            setViewerSourceId(source.id)
             setViewerJump(null)
+            // Into the book's own space, the viewer staying up through it.
+            const state = store.getState()
+            if (
+              state.explorations.byId[state.explorations.activeId]?.library?.sourceId !== sourceId
+            )
+              dockMove.current = true
+            await openSpace(source)
             dispatch(dockChatSet(chatId))
           })
           .catch(() => {})
@@ -541,7 +595,7 @@ export default function App() {
     }
     window.addEventListener(CHAT_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(CHAT_OPEN_EVENT, onOpen)
-  }, [dispatch, openSpace, openExploration])
+  }, [dispatch, openSpace, openExploration, store])
 
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {
@@ -565,14 +619,16 @@ export default function App() {
   // chat while it's open (`viewInFront`), starting from the chat underneath.
   // Closing Skylab back onto that same chat shows the one picked meanwhile;
   // a thread or rail change that closed it keeps its own choice.
+  // The library's viewer does the same since v9.63.0: it changes no thread
+  // either, now that it is no longer its own exploration.
   const skylabShown = skylab !== null
-  const store = useAppStore()
+  const inFront = skylabShown || viewerSourceId !== null
   const underSkylab = useRef<string | null>(null)
   useEffect(() => {
     const record = store.getState().explorations
     const exploration = record.byId[record.activeId]
     const active = exploration?.threads.find((thread) => thread.id === exploration.activeThreadId)
-    if (skylabShown) {
+    if (inFront) {
       underSkylab.current = active?.id ?? null
       if (active && isChat(active)) dispatch(dockChatSet(active.id))
       dispatch(viewInFrontSet(true))
@@ -583,7 +639,7 @@ export default function App() {
     if (active && isChat(active) && active.id === underSkylab.current && picked !== active.id)
       void dispatch(activateThread(picked))
     underSkylab.current = null
-  }, [skylabShown, dispatch, store])
+  }, [inFront, dispatch, store])
 
   // Going to another exploration or thread from the rail leaves Skylab:
   // the reader asked to see that, not the notes.
@@ -604,6 +660,26 @@ export default function App() {
     const arrived = following !== null && following.exploration === openSessionId
     if (following) setFollowing(null)
     if (skylab && !arrived && !returning.current) setSkylab(null)
+  }
+
+  // Going to another exploration or thread leaves the viewer too (v9.63.0),
+  // as it leaves Skylab: from the rail, or a paper an answer opens. Except
+  // the moves the dock's exploration menu makes beside it (`dockMove`),
+  // which only change where Nova talks.
+  const viewerExploration = useAppSelector((state) => state.explorations.activeId)
+  const viewerThread = `${activeThread?.id}:${activeThread ? threadTool(activeThread) : ''}`
+  const [viewerBase, setViewerBase] = useState({
+    exploration: viewerExploration,
+    thread: viewerThread,
+  })
+  if (viewerBase.exploration !== viewerExploration || viewerBase.thread !== viewerThread) {
+    const moved = viewerBase.exploration !== viewerExploration
+    setViewerBase({ exploration: viewerExploration, thread: viewerThread })
+    if (moved && dockMove.current) dockMove.current = false
+    else if (viewerSourceId !== null) {
+      setViewerSourceId(null)
+      setViewerJump(null)
+    }
   }
 
   // A place link in a file of another exploration's folder opens that
@@ -846,7 +922,18 @@ export default function App() {
           }}
         />
 
-        <Sources open={showLibrary} onClose={() => setShowLibrary(false)} onRemoving={dropSpace} />
+        <Sources
+          open={showLibrary}
+          onClose={() => setShowLibrary(false)}
+          onRemoving={(sourceId) => {
+            // A removed source's viewer goes with it, then its space.
+            if (viewerSourceId === sourceId) {
+              setViewerSourceId(null)
+              setViewerJump(null)
+            }
+            return dropSpace(sourceId)
+          }}
+        />
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
@@ -882,7 +969,7 @@ export default function App() {
                 provider={provider}
                 hidden={!!skylab}
                 goTo={viewerJump}
-                onClose={() => void closeSpace()}
+                onClose={closeViewer}
                 onAssistant={(passage) => {
                   setAssistantOpen(true)
                   if (passage)
@@ -1002,21 +1089,39 @@ export default function App() {
                   : null
               }
               onQuoteClear={() => setQuote(null)}
-              // A library source's space isn't an exploration to switch from
-              // (v9.31.0): the viewer's header names its source.
+              // Beside the library's viewer (v9.63.0), the book's own space
+              // heads the menu and a move there keeps the viewer up. A space
+              // with no viewer in front (never expected) offers no menu.
               explorations={
-                spaceSourceId
-                  ? undefined
-                  : {
+                viewing
+                  ? {
                       sessions,
-                      activeId: openSessionId,
-                      // As the rail's rows and its ＋ do (SideBar below).
-                      onOpen: (id) => void openExploration(id),
+                      activeId,
+                      onOpen: (id) => moveBesideViewer(() => openExploration(id), id),
                       onNew: () => {
                         setSkylab(null)
-                        goHome()
+                        moveBesideViewer(goHome)
+                      },
+                      pinned: {
+                        label: viewing.title,
+                        active: spaceSourceId === viewing.id,
+                        onOpen: () =>
+                          spaceSourceId === viewing.id ||
+                          moveBesideViewer(() => openSpace(viewing)),
                       },
                     }
+                  : spaceSourceId
+                    ? undefined
+                    : {
+                        sessions,
+                        activeId: openSessionId,
+                        // As the rail's rows and its ＋ do (SideBar below).
+                        onOpen: (id) => void openExploration(id),
+                        onNew: () => {
+                          setSkylab(null)
+                          goHome()
+                        },
+                      }
               }
             />
             {/* In General the chat is the middle: enlarged figures cover it,
