@@ -312,6 +312,16 @@ than deleted so the plan doesn't get re-proposed.
       recorded walkthrough that costs nothing to serve. The recording is
       probably the honest answer. *(Filed 2026-08-16.)*
 
+      One more thing a hosted instance would unlock: a **remote MCP
+      connector**, so Claude and ChatGPT users could call the graph,
+      landmarks and Knowledge Graph from their own assistant, on their own
+      subscription — the reach route Scite, Undermind and alphaXiv took
+      (see the 2026-12-15 sweep under Vision). Not worth building on its
+      own: ChatGPT and Claude's web/mobile apps take only remote
+      connectors, and a local one reaches only people who already ran
+      `pip install`, who can just run `astronaut serve`. *(Noted
+      2026-12-16.)*
+
 - [ ] **Say what the app is on the home page** — the landing surface is the
       astronaut picture, "What do you want to explore?" and the composer.
       That's inviting if you already know what Curious Astronaut does, and
