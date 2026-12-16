@@ -38,7 +38,7 @@ whichever exploration happens to be open. A **space** is an exploration
 marked with its source (`store/explorations`'s `LibrarySpace`), never
 listed in the rail: the server keeps it off the list (`saved_sessions`'s
 `source_id`). It holds several chats like any exploration, and is made on
-the first Open and saved with its first question.
+the first time Nova moves into it and saved with its first question.
 
 **The bottom bar is the Reader's capsule**: zoom, then behind the same thin
 line the page in view, `12 / 340`. Typing a page and pressing Enter goes
@@ -51,7 +51,7 @@ in whichever exploration it was cited: `requestSourceOpen(id, page)`, which
 scrolls smoothly; into a PDF still opening it goes straight there.
 Since v9.61.0 the ask can carry passages too (`requestSourceOpen(id, page,
 passages)`: a search chip's passage, or the passages a citation's turn found
-on its page), which `App` lights once the space is open, through
+on its page), which `App` lights once the viewer is open, through
 `store/highlight`'s `passagesLit` as quotes, so the viewer finds them in the
 PDF and glides on to the first, in the Reader's red, as it lights an
 answer's quotes. Esc or a new highlight lets them go.
@@ -59,18 +59,43 @@ answer's quotes. Esc or a new highlight lets them go.
 **No tags in a space** (Patrick): every question there is about its
 source, so `useTurnTags` shows none. Questions are still stamped with the
 source (`libraryTag`), which costs nothing and keeps them self-describing.
+Asked from the viewer into an exploration's chat, the same stamp shows as
+the tag it is anywhere else, so the chat says which book it was asked
+beside, and a click on it opens the book again.
 
-**The viewer is the space on screen.** Open makes the source's space the
-active exploration (`shell/useExplorations`'s `openSpace`: the one in
-memory, else its save, `GET /api/sessions/library/<id>`, else a new one),
-and `App` shows the viewer while the active exploration is a space. So
-Nova's dock, its chat picker and ＋, `@` mentions and autosave work there
-unchanged; the dock drops its exploration breadcrumb, since the viewer's
-header names the source. ✕ or Esc goes back to the exploration it was
-opened from (`closeSpace`); the rail goes anywhere else. Skylab stands in
-front of the viewer, which stays mounted behind it. **Removing a source
-removes its space**: `dropSpace` leaves it and settles its pending saves
-first, then the server deletes both.
+**The viewer stands in front of any exploration** (v9.63.0, Patrick: *"I
+was wrong by not allowing Nova in the Viewer to have access to all the
+Exploration chats"*). From v9.31.0 the viewer *was* the source's space on
+screen: Open made the space the active exploration, and `App` showed the
+viewer while it was one, so Nova beside a book could reach the book's chats
+alone. Now the viewer is `App`'s own state, as Skylab is, and:
+
+- **Opening a source leaves Nova where it is** (Patrick's pick): in the
+  exploration chat it was in, the viewer in front (`viewInFront`, so the
+  dock follows its own chat over a full-screen one, as beside Skylab).
+- **The dock's breadcrumb offers both** (`assistant/DockExplorationPicker`'s
+  `pinned`): the book's own space first, as 📚 and its title, then the
+  rail's explorations and ＋ New exploration. Moving between them there
+  keeps the viewer up (`App`'s `dockMove`); the book's space is opened by
+  `shell/useExplorations`'s `openSpace` (the one in memory, else its save,
+  `GET /api/sessions/library/<id>`, else a new one) and never joins the
+  rail. A chat of the space opened from elsewhere (a mention) goes into the
+  space, the viewer up.
+- **Anything else that moves the exploration or thread closes it**, as it
+  closes Skylab: the rail, or a paper an answer opens as a thread. A link
+  to a place that may already be behind it closes it explicitly
+  (`requestViewerClose`), since that changes nothing to watch: a question's
+  tag (`store/workspace`'s `openTag`, Patrick: it "doesn't exit the
+  viewer"), and a figure's or a place's paper, which close Skylab the same
+  way (`requestSkylabClose`).
+- **✕ or Esc lands where Nova is** (Patrick's pick): in the exploration it
+  was moved to, or, from the book's own space, back where the space was
+  entered from (`closeSpace`).
+
+Skylab stands in front of the viewer, which stays mounted behind it.
+**Removing a source removes its space**, closing its viewer first:
+`dropSpace` leaves the space and settles its pending saves, then the server
+deletes both.
 
 **The Reader's PDF view without the paper.** The source is read through the
 Reader's own routes as `source:<id>` (`/api/paper/source:<id>/pdf`,

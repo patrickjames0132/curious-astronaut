@@ -657,6 +657,12 @@
 .teacher-chat-new:hover {
   color: var(--text-strong);
 }
+/* Beside the library's viewer, the source's own space heads the exploration
+   menu (v9.63.0), a hairline between it and the rail's explorations. */
+.teacher-exploration-divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
 /* The 📚 chip arriving with the first library source and leaving with the
    last (SourcePicker). Two layers, two jobs. The OUTER makes room: its slot
    slides open from nothing, so the chips beside it glide aside (`Fold`'s
