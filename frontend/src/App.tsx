@@ -67,6 +67,8 @@ import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
 import Sources from './library/Sources'
 import SourceViewer from './library/SourceViewer'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from './library/viewerRequest'
+import { sourceRef } from './library/useSourceView'
+import { passagesLit } from './store/highlight'
 import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
 import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
@@ -482,7 +484,7 @@ export default function App() {
   const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page } = (event as CustomEvent<SourceOpen>).detail
+      const { sourceId, page, passages } = (event as CustomEvent<SourceOpen>).detail
       void dispatch(loadLibrary())
         .unwrap()
         .then(async ({ sources }) => {
@@ -492,6 +494,21 @@ export default function App() {
           await openSpace(source)
           // No page: none to replay when the viewer mounts again later.
           setViewerJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
+          // A search's passages, lit as an answer's quotes are (v9.61.0):
+          // after the open, which starts the space unlit. The page jump lands
+          // first; the light glides on to the passage once it's found.
+          if (passages?.length)
+            dispatch(
+              passagesLit({
+                threadId: sourceRef(sourceId),
+                answer: null,
+                passage: null,
+                places: [],
+                labels: [],
+                quotes: passages,
+                scroll: true,
+              }),
+            )
         })
         .catch(() => {})
     }
