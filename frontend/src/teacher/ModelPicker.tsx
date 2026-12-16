@@ -21,6 +21,12 @@
  * reload. A vendor whose models couldn't be listed (offline, a bad key)
  * shows nothing to pick, as in Settings.
  *
+ * **A spinner while it fetches** (Patrick, 2026-12-16): listing a vendor's
+ * models takes a second, so the first open shows the spinner beside
+ * "Loading models…" in place of the list, and every later open, which
+ * refetches behind the list it already has, shows it beside the header until
+ * the fresh list lands.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -169,6 +175,8 @@ export default function ModelPicker({
   const dispatch = useAppDispatch()
   const picked = useAppSelector((state) => state.transcript.byKey[conversationKey]?.model)
   const [choices, setChoices] = useState<Choices | null>(null)
+  // A fetch in flight: the spinner's cue (the first one and every refetch).
+  const [loading, setLoading] = useState(false)
   const popover = usePresence(open)
   const popRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -221,11 +229,17 @@ export default function ModelPicker({
   useEffect(() => {
     if (!open) return
     let live = true
-    void loadChoices().then((loaded) => {
-      if (live) setChoices(loaded)
-    })
+    setLoading(true)
+    void loadChoices()
+      .then((loaded) => {
+        if (live) setChoices(loaded)
+      })
+      .finally(() => {
+        if (live) setLoading(false)
+      })
     return () => {
       live = false
+      setLoading(false)
     }
   }, [open])
 
@@ -266,7 +280,14 @@ export default function ModelPicker({
           onAnimationEnd={popover.onAnimationEnd}
         >
           <div className="scope-pop-head">
-            <span>Answer with</span>
+            <span className="model-pop-title">
+              Answer with
+              {/* Refreshing a list already shown: the first load's spinner
+                  is in the footer, where the list will go. */}
+              {loading && choices !== null && (
+                <span className="spin" role="status" aria-label="Refreshing the models" />
+              )}
+            </span>
             <span className="scope-pop-actions">
               <button
                 type="button"
@@ -318,10 +339,15 @@ export default function ModelPicker({
               (Patrick, v8.33.0) to give the list its room; the trigger's
               tooltip says it. */}
           {!vendors?.length && (
-            <div className="scope-hint">
-              {choices === null
-                ? 'Loading models…'
-                : 'No models to list. Set up a model provider in Settings → Agents.'}
+            <div className="scope-hint model-pop-hint">
+              {choices === null ? (
+                <>
+                  <span className="spin" aria-hidden="true" />
+                  <span role="status">Loading models…</span>
+                </>
+              ) : (
+                'No models to list. Set up a model provider in Settings → Agents.'
+              )}
             </div>
           )}
         </div>
