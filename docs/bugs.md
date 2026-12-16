@@ -22,6 +22,26 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### Skylab's "Open in…" menu opened at the window's edge, then not at all (v9.57.2)
+
+- **Symptom.** In a notebook, "Open in…" opened its menu at the far left of
+  the window, over the file tree, nowhere near its button. The first fix made
+  it vanish.
+- **Root cause.** v9.52.0 made the shared `.skylab-menu` `position: fixed`,
+  so the file tree's row menus could float out of their scrolling panels;
+  those rows set `top`/`left` from their buttons' rects. The notebook's menu
+  reuses the class but sets no such placement, so its `left: 0` became the
+  window's left edge. The first fix gave `.nb-open-menu` `position: absolute`
+  and `top: calc(100% + 4px)`, but at equal specificity the later
+  stylesheet wins, and `skylab.css` loads after `notebook.css`: the menu
+  stayed fixed, and `top: 100%` now meant the bottom of the window.
+- **Fix.** `.skylab-menu.nb-open-menu` (both classes) is absolute under its
+  relative `.nb-open`, as before v9.52.0.
+- **Lesson / guard.** Changing a shared class's positioning moves every user
+  of it: grep for the class first (here, two). And an override of a rule in
+  another stylesheet can't lean on load order: give it the specificity to
+  win anywhere. The comment at `.skylab-menu.nb-open-menu` says both.
+
 ### The home tour couldn't get past its 4th card (v9.45.0, before release)
 
 - **Symptom.** The home tour reached its 4th card and Next wouldn't move

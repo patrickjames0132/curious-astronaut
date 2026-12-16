@@ -368,7 +368,17 @@
 .nb-open {
   position: relative;
 }
-.nb-open-menu {
+/* Under its own button. The shared .skylab-menu is fixed since v9.52.0,
+   placed by the file tree's rows from their buttons' rects; this one has
+   no such placement, so with fixed its left: 0 meant the window's left edge
+   (the menu opened at the far left of the screen). Absolute, inside the
+   relative .nb-open, puts it back where it was before (v9.57.2). Both
+   classes in the selector: skylab.css loads after this file, so a lone
+   .nb-open-menu lost to .skylab-menu's fixed, and its top: 100% then put
+   the menu below the bottom of the window. */
+.skylab-menu.nb-open-menu {
+  position: absolute;
+  top: calc(100% + 4px);
   right: auto;
   left: 0;
 }
