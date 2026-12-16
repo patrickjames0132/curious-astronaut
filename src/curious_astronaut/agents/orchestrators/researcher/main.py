@@ -957,6 +957,7 @@ def answer(
     # What the grounding line's counts are counting, for it to fold open to.
     numbered = {node.id: (position, node) for position, node in enumerate(deps.nodes, start=1)}
     cited_sources = prompts.source_refs(deps.sources, final.text)
+    pages_cited = prompts.cited_pages(final.text)
     yield events.Provenance(
         kind=final.kind,
         had_library=deps.has_sources,
@@ -974,8 +975,12 @@ def answer(
             for node_id in cited
             if node_id in numbered
         ],
+        # With the pages the prose cites of each (v9.62.0), which the
+        # frontend lights by the passages the turn's searches found there.
         sources=[
-            events.FoundSource(source=int(index), title=ref["title"])
+            events.FoundSource(
+                source=int(index), title=ref["title"], pages=pages_cited.get(int(index), [])
+            )
             for index, ref in cited_sources.items()
         ],
         pages=list(deps.web_pages),

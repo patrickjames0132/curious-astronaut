@@ -3109,6 +3109,22 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **The grounding line's sources list their cited pages and light
+      their passages** *(v9.62.0, Patrick, 2026-12-16)*
+      - Until now "grounded in … 1 source" folded open to the source's title
+        alone, opening at its first page: provenance didn't record which
+        pages the answer cited. The backend now reads them off the finished
+        prose's `[Sn, p.N]` markers (`prompts.cited_pages`, into the cited
+        `FoundSource.pages`).
+      - The frontend gives each cited page a row carrying the passages the
+        turn's searches found there (`withCitedPassages` over
+        `passagesBySource`), lit in red in the viewer as the chip's rows
+        are. A cited page none of them sat on is a row of its page alone,
+        opening there unlit.
+      - A passage two searches both returned is listed (and lit) once.
+      - A source cited without a page, and saves from before, list the
+        title alone.
+
 - [x] **A source search's passages, listed one by one and lit in red in
       the viewer** *(v9.61.0, Patrick, 2026-12-16)*
       - **The chip lists each passage** under its source's title: the page,
@@ -3131,8 +3147,7 @@ now lives in the parent exploration; switching graphs resumes its own transcript
         the two library textbooks (Sutton & Barto, Boyd & Vandenberghe)
         were found in their PDFs, every one on its own page, since chunks
         are the PDF's own words.
-      - Not done: the grounding line's cited sources still open at their
-        first page; provenance doesn't record which pages were cited.
+      - The grounding line's cited sources followed in v9.62.0 (below).
 
 - [x] **No "No sources yet." under sources on their way in** *(v9.57.4,
       Patrick, 2026-12-15)* — an empty library said "No sources yet." right

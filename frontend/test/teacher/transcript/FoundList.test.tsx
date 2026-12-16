@@ -8,7 +8,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FoundSource, TraceEvent } from '../../../src/api'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
-import { FoundList, passagesBySource } from '../../../src/teacher/transcript/FoundList'
+import {
+  FoundList,
+  passagesBySource,
+  withCitedPassages,
+} from '../../../src/teacher/transcript/FoundList'
 
 afterEach(cleanup)
 
@@ -75,5 +79,37 @@ describe('a source search’s passages', () => {
       '1': [...(BOOK.hits ?? []), { page: 88, text: 'More.' }],
     })
     expect(passagesBySource(undefined)).toEqual({})
+  })
+
+  it('lists a passage two searches both found once', () => {
+    const search: TraceEvent = { action: 'search_sources', ok: true, sources: [BOOK] }
+    expect(passagesBySource([search, search])['1']).toEqual(BOOK.hits)
+  })
+})
+
+describe('the grounding line’s cited sources (v9.62.0)', () => {
+  const cited: FoundSource = { source: 1, title: BOOK.title, passages: 0, pages: [36, 99] }
+
+  it('carry each cited page’s passages, or the page alone when none sat on it', () => {
+    expect(withCitedPassages([cited], { '1': BOOK.hits ?? [] })[0].hits).toEqual([
+      { page: 36, text: 'The Bellman\nequation   for v.' },
+      { page: 99, text: '' },
+    ])
+    // Cited without a page, or saved before the pages came: as it was.
+    const bare = { source: 1, title: BOOK.title }
+    expect(withCitedPassages([bare], { '1': BOOK.hits ?? [] })[0]).toBe(bare)
+  })
+
+  it('open a page-alone row at its page, with nothing to light', () => {
+    const [enriched] = withCitedPassages([cited], {})
+    render(<FoundList open sources={[enriched]} actions={{ sourceRefs: REFS }} />)
+    const opened = vi.fn()
+    window.addEventListener(SOURCE_OPEN_EVENT, opened)
+    fireEvent.click(screen.getByRole('link', { name: 'p.99' }))
+    window.removeEventListener(SOURCE_OPEN_EVENT, opened)
+    expect((opened.mock.calls[0][0] as CustomEvent<SourceOpen>).detail).toEqual({
+      sourceId: 'src-rl',
+      page: 99,
+    })
   })
 })

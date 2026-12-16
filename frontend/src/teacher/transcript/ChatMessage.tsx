@@ -25,7 +25,7 @@ import FigureLink from '../../figures/FigureLink'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
 import AnswerMarkdown from './AnswerMarkdown'
-import { FoundList, FoundToggle, passagesBySource } from './FoundList'
+import { FoundList, FoundToggle, passagesBySource, withCitedPassages } from './FoundList'
 import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
 import { provenanceLine } from './provenance'
@@ -1004,7 +1004,7 @@ export default function ChatMessage({
             <FoundList
               open={groundingOpen}
               papers={papers}
-              sources={sources}
+              sources={withCitedPassages(sources, sourcePassages)}
               pages={pages}
               actions={found}
             />

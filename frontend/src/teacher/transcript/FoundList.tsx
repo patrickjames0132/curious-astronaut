@@ -20,6 +20,11 @@
  * title still opens the source at its first passage's page. Saves from
  * before the passages travelled list the title alone, as they did.
  *
+ * **The grounding line's sources list the pages the answer cites**
+ * (v9.62.0, Patrick): one row per cited page, carrying the passages the
+ * turn's searches found there (`withCitedPassages`), lit the same way; a
+ * cited page none of them sat on is a row of its page alone, opening there.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -151,10 +156,40 @@ export function passagesBySource(trace: TraceEvent[] | undefined): Record<string
     for (const found of step.sources ?? []) {
       if (found.source == null || !found.hits?.length) continue
       const key = String(found.source)
-      bySource[key] = [...(bySource[key] ?? []), ...found.hits]
+      const known = bySource[key] ?? []
+      // Two searches can return the same passage: it's listed once.
+      const fresh = found.hits.filter(
+        (hit) => !known.some((seen) => seen.page === hit.page && seen.text === hit.text),
+      )
+      bySource[key] = [...known, ...fresh]
     }
   }
   return bySource
+}
+
+/**
+ * The grounding line's cited sources with the passages behind their cited
+ * pages (v9.62.0): each page's passages from the turn's searches, or the
+ * page alone (empty text) when none of them sat on it. A source cited with
+ * no page, or a save from before the pages came along, is left as it is.
+ *
+ * @param sources The cited sources, each with the pages the answer cites.
+ * @param bySource The turn's passages by source (`passagesBySource`).
+ * @returns The sources, each with its `hits` to list.
+ */
+export function withCitedPassages(
+  sources: FoundSource[],
+  bySource: Record<string, FoundPassage[]>,
+): FoundSource[] {
+  return sources.map((found) => {
+    if (!found.pages?.length || found.source == null) return found
+    const known = bySource[String(found.source)] ?? []
+    const hits = found.pages.flatMap((page) => {
+      const there = known.filter((passage) => passage.page === page)
+      return there.length ? there : [{ page, text: '' }]
+    })
+    return { ...found, hits }
+  })
 }
 
 /** How much of a passage its row shows before the ellipsis, and its tooltip. */
@@ -179,10 +214,11 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 function PassageRow({ passage, sourceRef }: { passage: FoundPassage; sourceRef?: SourceRef }) {
   const words = oneLine(passage.text)
   const page = passage.page ?? undefined
+  // No words: a cited page none of the turn's passages sat on, its page alone.
   const label = (
     <>
       {page ? <span className="found-passage-page">p.{page}</span> : null}
-      <span className="found-passage-text">“{words}”</span>
+      {words ? <span className="found-passage-text">“{words}”</span> : null}
     </>
   )
   const href = sourceRef?.pdf
@@ -202,12 +238,18 @@ function PassageRow({ passage, sourceRef }: { passage: FoundPassage; sourceRef?:
         href={href}
         target="_blank"
         rel="noreferrer"
-        title={sourceRef.pdf ? `Show this passage${page ? ` on page ${page}` : ''}:\n${tip}` : tip}
+        title={
+          !words
+            ? `Open ${sourceRef.title}${page ? ` at page ${page}` : ''}`
+            : sourceRef.pdf
+              ? `Show this passage${page ? ` on page ${page}` : ''}:\n${tip}`
+              : tip
+        }
         onClick={(event) => {
           event.stopPropagation()
           if (!sourceRef.pdf || event.metaKey || event.ctrlKey || event.shiftKey) return
           event.preventDefault()
-          requestSourceOpen(sourceRef.source_id, page, [passage.text])
+          requestSourceOpen(sourceRef.source_id, page, words ? [passage.text] : undefined)
         }}
       >
         {label}

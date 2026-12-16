@@ -177,6 +177,15 @@ transcript/
     on its own page, since the chunks are the PDF's own words. The title's
     line keeps its count but drops its pages, which the rows now say. Saves
     from before carry no `hits` and list the title alone.
+  - **The grounding line's sources list their cited pages** (v9.62.0,
+    Patrick): the backend reads the pages off the answer's `[Sn, p.N]`
+    markers (`prompts.cited_pages`, into `FoundSource.pages`), and
+    `withCitedPassages` gives each cited page a row carrying the passages
+    the turn's searches found there (`passagesBySource`, which lists a
+    passage two searches both found once), lit the same way. A cited page
+    none of them sat on is a row of its page alone, opening there unlit. A
+    source cited without a page, and saves from before, list the title
+    alone.
   - **The grounding line's web pages are every page found,** not the cited
     ones: web pages are counted, never cited (see `provenance`).
   - **Older saves keep their plain counts.** A turn saved before the lists
