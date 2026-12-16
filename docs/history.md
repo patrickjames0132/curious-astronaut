@@ -6869,6 +6869,21 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Darker chip edges in light mode, and the Library's upload status
+      anchored right** *(v9.57.3, Patrick, 2026-12-15)*
+      - **The chips** (Model, Library, Paper filters, Execution Mode) take
+        the Abstract/PDF buttons' light-mode edge: a `--muted` border at
+        45% and `--composer-shadow`, under `:where(:root[data-theme='light'])`
+        so hover, `.on` and the docked bar's borderless circles still win.
+        Renaming their titles and tooltips was considered and dropped
+        (Patrick: the current ones are fine).
+      - **The upload rows' status** ("embedding N%" and its spinner) sat
+        mid-row at a different place on each: the progress bar still said
+        `grid-column: 1 / -1` from a grid the flex row no longer was, so it
+        sat at zero width as a third item and `space-between` centred the
+        status. The bar now takes its own line (`flex-basis: 100%`), the
+        status anchors right, and the bar shows again.
+
 - [x] **The setup's AI page says what's optional plainly** *(v9.57.1,
       Patrick, 2026-12-15)* — "This is optional. Without it, the app runs
       with reduced functionality…" became "Without an AI provider, the app
