@@ -4,6 +4,7 @@
  * Description: The Library modal's Open (v9.31.0) — a PDF attached to a paper opens that paper's
  *   Reader, any other PDF the library's viewer, a web page a new tab — and the attached tag.
  *   And (v9.37.0) the notice for a library embedded by another model, and its Re-embed.
+ *   And (v9.57.4) no "No sources yet." under files still on their way in.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -218,4 +219,24 @@ it('blames the model when it didn’t load, naming it', async () => {
   await mount()
   expect(screen.getByText('all-MiniLM-L6-v2')).toBeTruthy()
   expect(screen.getByText(/didn’t load/)).toBeTruthy()
+})
+
+it('says "No sources yet." only while nothing is on its way in', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
+  // An upload that never finishes: the row stays "embedding".
+  vi.spyOn(api, 'uploadSource').mockReturnValue(new Promise(() => {}))
+  const store = configureStore({
+    reducer: { workspace, transcript, highlight, library, explorations },
+  })
+  const { container } = render(
+    <Provider store={store}>
+      <Sources open onClose={vi.fn()} />
+    </Provider>,
+  )
+  await screen.findByText('No sources yet.')
+  const input = container.querySelector('input[type="file"]') as HTMLInputElement
+  const book = new File(['%PDF'], 'bv_cvxbook.pdf', { type: 'application/pdf' })
+  fireEvent.change(input, { target: { files: [book] } })
+  await screen.findByText('bv_cvxbook.pdf')
+  expect(screen.queryByText('No sources yet.')).toBeNull()
 })

@@ -3088,6 +3088,15 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **No "No sources yet." under sources on their way in** *(v9.57.4,
+      Patrick, 2026-12-15)* — an empty library said "No sources yet." right
+      under the rows of PDFs it was embedding. It's hidden while anything is
+      arriving (`arriving` in `Sources.tsx`): a file reading or embedding, one
+      added but not yet in the reloaded list (hiding on `uploading` alone
+      flashed it in that gap), or a web page being ingested. Failed files
+      don't count, so a library whose uploads all failed still says it's
+      empty. `test/library/Sources.test.tsx`.
+
 - [x] **Pin the figures a lesson or answer cites, so they outlive their
       source** *(v9.56.0, shipped 2026-12-15)* — filed 2026-12-14 (Patrick), from the Knowledge Graph's
       Reader cards. A figure link is the figure's *place in a list*:
