@@ -237,7 +237,11 @@ agents is the one that killed the orchestrator. Each place earns its keep:
    instruction the model can't follow burns a step being refused.
 3. **The web scout** is asked to *name things* — the system, chip or lab as
    the page spells it, and the paper's own title where a page gives one. It
-   can't join what it never carried across.
+   can't join what it never carried across. Since v9.60.0 it is also kept
+   off papers' own pages (arXiv, OpenReview, publishers): any it still
+   returns come back as **paper leads**, titles appended to the web tool's
+   result by `tools._paper_leads` with the same `searches_left` gate as the
+   hand-off, never as web links to cite.
 4. **The paper scout** is told a need may name a thing rather than a topic,
    and that the paper is titled after the *result*, not the product
    ("Quantum error correction below the surface code threshold", not

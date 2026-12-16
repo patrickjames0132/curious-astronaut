@@ -819,6 +819,39 @@ _WEB_HANDOFF = (
 )
 
 
+def _paper_leads(titles: list[str], can_search: bool) -> str:
+    """The papers the web search turned up, as leads rather than citations.
+
+    The scout sets a paper's own page (arXiv, OpenReview, a publisher) aside
+    instead of reporting it as a web source (v9.60.0): as a link it is a
+    worse copy of the paper academic search returns, with a graph node and a
+    reader behind it. Its title is still worth having, so it comes back here.
+
+    Args:
+        titles: The scout's ``paper_leads``.
+        can_search: Whether a paper search is left to spend. Without one the
+            leads are listed but find_papers isn't offered: an instruction the
+            model can't follow only burns a step to be refused (see
+            ``_WEB_HANDOFF``'s gate).
+
+    Returns:
+        A paragraph to append to the tool's result, or "" when there are none.
+    """
+    if not titles:
+        return ""
+    listed = "\n".join(f'- "{title}"' for title in titles)
+    action = (
+        "if one matters and isn't already in your papers, find it with "
+        "find_papers and cite its [n]"
+        if can_search
+        else "cite one only if it is already in your papers, by its [n]"
+    )
+    return (
+        "\n\nPapers the search turned up (their pages are not web sources, "
+        f"so don't link them; {action}):\n{listed}"
+    )
+
+
 async def search_web(ctx: RunContext[ResearcherDeps], need: str) -> str:
     """Send a scout to search the open web — announcements, release notes,
     project pages, documentation, benchmarks. Use it for anything where the
@@ -861,19 +894,21 @@ async def search_web(ctx: RunContext[ResearcherDeps], need: str) -> str:
     # without it a disappointing answer can't be pinned on the scout or on the
     # researcher without re-running the search (v9.16.0).
     log.info(
-        "search_web need=%r pages=%d summary=%r urls=%r",
+        "search_web need=%r pages=%d summary=%r urls=%r paper_leads=%r",
         need,
         len(findings.sources),
         findings.summary,
         [source.url for source in findings.sources],
+        findings.paper_leads,
     )
     deps.emit(events.WebSearchTrace(ok=True, need=need, found=len(findings.sources), pages=pages))
+    leads = _paper_leads(findings.paper_leads, can_search=deps.searches_left > 0)
     if not findings.sources:
-        return f"Web scout found nothing usable. Scout's note: {findings.summary}"
+        return f"Web scout found nothing usable. Scout's note: {findings.summary}{leads}"
     listed = "\n".join(f"- [{src.title}]({src.url}) — {src.note}" for src in findings.sources)
     result = (
         f"Web scout on \"{need}\":\n{findings.summary}\n\nPages (cite these as "
-        f"markdown links):\n{listed}"
+        f"markdown links):\n{listed}{leads}"
     )
     # Only when there is a search left to spend it on: an instruction the model
     # cannot follow is worse than none — it burns a step to be refused, and

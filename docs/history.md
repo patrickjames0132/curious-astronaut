@@ -1124,6 +1124,27 @@
 
 ### AI teacher & lectures
 
+- [x] **Web search finds pages about papers, not the papers themselves**
+      *(v9.60.0, Patrick, 2026-12-16)*. An answer's WEB list had been
+      showing arXiv abstracts and OpenReview pages that were already in its
+      PAPERS list. Patrick: the web is for blogs, wiki pages and articles,
+      since S2/OpenAlex already cover papers.
+      - **The scout's prompt** now says papers aren't its job. It looks for
+        pages *about* the work, and when a page points at a paper it names
+        the paper's exact title instead of linking its page.
+      - **A filter catches what it returns anyway** (`_split_papers`). A
+        page on a paper host (arXiv, OpenReview, proceedings, publishers'
+        article pages, PubMed, S2, doi.org, Hugging Face papers…, matched
+        with parent domains) leaves the web sources. nature.com and
+        science.org stay off the list because they also run journalism.
+      - **The paper isn't lost.** Its title reaches the researcher as a
+        lead ("Papers the search turned up"), to look up with `find_papers`
+        and cite by `[n]`. That offer is made only while a paper search is
+        left, the same gate as the web hand-off.
+      - **Why a filter and not `blocked_domains`:** Google, the default
+        scout's vendor, has no domain filter, so one post-search path covers
+        every vendor.
+
 - [x] **Write lessons as items arrive: the Knowledge Graph's first
       setting** *(v9.50.0, Patrick, 2026-12-14: "finally!")* — a switch that
       has the tutor write the lessons of fresh items without a click, so a
