@@ -117,6 +117,12 @@ export default function Sources({
   const fileRef = useRef<HTMLInputElement>(null)
 
   const uploading = uploads.some((upload) => upload.status === 'ingesting')
+  // A source is on its way: a file still reading or embedding, one added
+  // but not yet in the reloaded list, or a web page being ingested. The
+  // empty list's "No sources yet." would contradict the rows above it
+  // (Patrick, 2026-12-15). A failed file isn't on its way, so failures
+  // alone still let it show.
+  const arriving = !!busy || uploads.some((upload) => upload.status !== 'error')
   // A stale library takes nothing new until it's re-embedded: its vectors and
   // the new passages' would come from two models (the backend refuses too).
   const stale = !!embedding?.stale
@@ -456,7 +462,7 @@ export default function Sources({
           {loading && items.length === 0 ? (
             <div className="sources-empty">Loading…</div>
           ) : items.length === 0 ? (
-            <div className="sources-empty">No sources yet.</div>
+            !arriving && <div className="sources-empty">No sources yet.</div>
           ) : (
             items.map((source) => (
               <div key={source.id} className="source-row">
