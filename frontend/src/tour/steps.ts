@@ -746,9 +746,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'from your library, the paper or the web, each credited and described (click one to ' +
       'enlarge it). While it’s written, a line says what Nova is doing, and “Quick ' +
       'response” skips the pictures to have it now. Select a word or passage in a finished ' +
-      'lesson for a small menu: “Explain” asks Nova about it, “Expand” adds the idea it ' +
-      'names as a new concept this item needs, and “Chat” opens Nova with the passage ' +
-      'attached to its bar.',
+      'lesson for a small menu: “Explain” asks Nova about it, “Simplify” asks for it in ' +
+      'plain words, “Expand” adds the idea it names as a new concept this item needs, and ' +
+      '“Chat” opens Nova with the passage attached to its bar.',
   },
   {
     target: '[data-tour="lesson-foot"]',

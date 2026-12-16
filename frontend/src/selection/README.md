@@ -17,7 +17,7 @@ selection/
 
 | Where | Actions |
 | --- | --- |
-| A finished Knowledge Graph lesson | Explain · Expand · Chat |
+| A finished Knowledge Graph lesson | Explain · Simplify · Expand · Chat |
 | The Reader | Explain · Simplify · Chat |
 | Nova's answers, in the chat (v9.35.0) | Explain · Simplify · Chat |
 | Skylab's open note or notebook (v9.55.0) | Explain · Simplify · Chat |
@@ -65,8 +65,8 @@ ideas spun off the paper would give it one (Patrick, 2026-10-24).
 
 ## Verified by
 
-`test/knowledge/KnowledgeNetwork.test.tsx` (a lesson's Explain, Expand and
-Chat), `test/reader/Reader.test.tsx` (the Reader's three, and a formula read
+`test/knowledge/KnowledgeNetwork.test.tsx` (a lesson's Explain, Simplify,
+Expand and Chat), `test/reader/Reader.test.tsx` (the Reader's three, and a formula read
 back as LaTeX), `test/teacher/Teacher.test.tsx` (an answer's Explain and
 Chat, and no menu over the reader's own question) and `test/selection/formulas.test.ts` (whole formulas,
 parts of one, and a range ending mid-formula).
