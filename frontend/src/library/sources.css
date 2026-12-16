@@ -117,6 +117,16 @@
   background: var(--bg);
   font-size: 12.5px;
 }
+/* The bar takes a line of its own under the name and status (2026-12-15).
+   It said grid-column: 1 / -1, from a grid this row no longer is; in the
+   flex row it sat at zero width as a third item, so space-between pushed
+   the status to wherever the name's length left the middle, a different
+   place on every row, and the bar itself never showed. With its own line,
+   the status anchors right on every row (Patrick). */
+.upload-row > .upload-bar {
+  flex-basis: 100%;
+  margin-top: 2px;
+}
 .upload-row.done {
   opacity: 0.7;
 }
@@ -291,7 +301,6 @@
 
 /* Determinate embedding-progress bar (fed by the ingest SSE stream). */
 .upload-bar {
-  grid-column: 1 / -1;
   height: 4px;
   margin-top: 4px;
   border-radius: 2px;

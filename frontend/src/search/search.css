@@ -31,6 +31,14 @@
   cursor: pointer;
   white-space: nowrap;
 }
+/* A darker edge in light mode, as the Abstract/PDF buttons and the scope
+   chips beside it have (Patrick, 2026-12-15). :where keeps it at
+   .bar-toggle's weight, so hover and .on still win;
+   it comes after .bar-toggle, which it would otherwise lose to. */
+:where(:root[data-theme='light']) .bar-toggle {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: var(--composer-shadow);
+}
 .bar-toggle:hover {
   border-color: var(--accent);
   color: var(--text-strong);

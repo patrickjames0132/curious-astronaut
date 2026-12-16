@@ -768,6 +768,14 @@
   cursor: pointer;
   white-space: nowrap;
 }
+/* A darker edge in light mode, as the Abstract/PDF buttons have (Patrick,
+   2026-12-15): on the light page the --border line all but vanished. The
+   :where keeps this at .scope-btn's own weight, so hover, .on and the
+   docked bar's borderless circle (.teacher-ask) still win. */
+:where(:root[data-theme='light']) .scope-btn {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: var(--composer-shadow);
+}
 .scope-btn:hover {
   border-color: var(--accent);
   color: var(--text-strong);
@@ -1828,6 +1836,7 @@
   padding: 0;
   border-radius: 50%;
   border-color: transparent;
+  box-shadow: none;
   background: transparent;
   color: var(--muted);
 }
