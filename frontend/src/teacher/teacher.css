@@ -2420,6 +2420,26 @@ button.chat-tag:hover {
 .model-pop-default {
   color: var(--muted);
 }
+/* The fetch's spinner: beside the header's title while a refetch runs,
+   and before "Loading models…" on the first open. */
+.model-pop-title,
+.model-pop-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.model-pop-hint {
+  display: flex;
+}
+/* Sized to the 11px text beside it, as the tool cards' status pill does:
+   the shared 12px spinner stood taller than the capitals and read as off
+   centre (Patrick, 2026-12-16). */
+.model-pop-title .spin,
+.model-pop-hint .spin {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+}
 /* The glyph sits on the text baseline by default and read low beside 📚;
    so did the run mode's ▷ beside it (Patrick, 2026-12-15). */
 .model-glyph,

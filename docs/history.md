@@ -6899,6 +6899,22 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The chat bar's Model picker spins while it lists the models**
+      *(v9.60.1, Patrick, 2026-12-16)*
+      - Listing takes a second (`GET /api/settings/models` asks each
+        configured vendor live, uncached, on every open, so a key added in
+        Settings shows without a reload), and the popover said nothing
+        but a plain "Loading models…" on the first open and nothing at all
+        on later ones, which refetch behind the old list.
+      - Now the shared `.spin` sits beside "Loading models…" where the list
+        will go on the first open, and beside the "Answer with" header while
+        a later open refetches. Sized to the 11px text (10px, a 1.5px
+        border, like the tool cards' status pill): the default 12px stood
+        taller than the capitals and read as off centre.
+      - Considered and passed on (Patrick): caching the listing server-side,
+        keyed by each vendor's credentials, and asking the vendors in
+        parallel, which would make a reopen near-instant.
+
 - [x] **Every question in Nova's chat is editable; an edit can be asked from
       the current page** *(v9.59.0, Patrick, 2026-12-15)*
       - **The ✎ on every question**, not only what was typed: a lecture's
