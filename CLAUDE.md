@@ -109,7 +109,11 @@ For each feature, follow this cycle:
    split — **move the shipped item's entry out of `OnePager.md`'s Backlog and
    into `docs/history.md`'s matching theme section**, ticked `[x]` and keeping
    its full story + version tag (history entries stay verbatim; the Backlog
-   only ever holds open work). If a **notable bug** was found & fixed along the
+   only ever holds open work). **Bump the version in `OnePager.md`'s
+   `Status:` line** to the release you're tagging, and refresh its summary
+   if the release adds a headline feature. Sessions ship minutes apart from
+   other worktrees, so it goes stale fast if only some releases touch it
+   (it sat at v9.8.1 through v9.58.0). If a **notable bug** was found & fixed along the
    way — non-obvious root cause, surprising repro, a lesson worth keeping — add
    an entry to **`docs/bugs.md`** (newest-first; see its
    header for the format). It has two halves: **Ours** (we wrote it, we fixed
