@@ -1,14 +1,19 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.8.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.58.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
-> for honest all-history landmarks), the AI teacher (four relation-scoped
-> lectures + an agentic researcher with graph- and library-reach, on any of
-> four LLM vendors including keyless local Ollama), the local semantic
-> library, saved sessions & workspaces, and an in-app settings modal — with
-> light/dark theming and per-request graph sizing (adaptive or user-tuned).
+> for honest all-history landmarks), the Knowledge Graph's prerequisite
+> course, the Reader (a paper's PDF with citations that resolve to real
+> papers), and **Nova**, the one assistant behind every view (lectures,
+> grounded Q&A, and an agentic researcher with graph- and library-reach, on
+> any of four LLM vendors including keyless local Ollama). Around them: the
+> local semantic library, **Skylab** (notes and Python notebooks on disk,
+> which Nova can edit and run), saved sessions & workspaces, a first-run
+> setup that leaves a working app even with no AI model, and an in-app
+> settings modal — with light/dark theming and per-request graph sizing
+> (adaptive or user-tuned).
 >
 > This file holds the product vision and the working roadmap — the **Backlog**
 > below is the open work. The full shipped history (every item's story +
