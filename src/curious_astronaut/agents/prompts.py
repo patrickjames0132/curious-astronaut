@@ -332,6 +332,30 @@ def format_passages(hits: list[dict], sources: Sequence[dict]) -> str:
 _SOURCE_MARKER = re.compile(r"\[S(\d+)(?:,?\s*p\.\s*(\d+))?\]", re.IGNORECASE)
 
 
+def cited_pages(text: str) -> dict[int, list[int]]:
+    """The pages an answer cites of each library source, off its markers.
+
+    ``source_refs`` stays page-free on purpose (see there); this is the
+    grounding line's half (v9.62.0): which pages of each cited source the
+    finished prose points at, so its list can name them and light their
+    passages.
+
+    Args:
+        text: The finished prose.
+
+    Returns:
+        ``{3: [12, 243], ...}`` by the marker's index, each page once and
+        ascending; a source cited only without a page maps to ``[]``.
+    """
+    pages: dict[int, list[int]] = {}
+    for match in _SOURCE_MARKER.finditer(text):
+        cited = pages.setdefault(int(match.group(1)), [])
+        page = int(match.group(2)) if match.group(2) else None
+        if page and page not in cited:
+            cited.append(page)
+    return {index: sorted(cited) for index, cited in pages.items()}
+
+
 def source_refs(sources: Sequence[dict], text: str) -> dict[str, dict]:
     """Map the ``[Sn]`` markers in prose back to the sources they name.
 

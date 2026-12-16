@@ -1394,7 +1394,10 @@ def test_a_source_search_names_its_sources_grouped(monkeypatch):
             ],
         )
     ]
-    assert provenance_of(out).sources == [events.FoundSource(source=1, title="My Textbook")]
+    # The grounding line's source names the page the answer cited (v9.62.0).
+    assert provenance_of(out).sources == [
+        events.FoundSource(source=1, title="My Textbook", pages=[12])
+    ]
 
 
 def test_a_paper_search_names_the_papers_it_numbered(monkeypatch):

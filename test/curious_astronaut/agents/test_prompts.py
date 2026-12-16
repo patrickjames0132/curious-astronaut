@@ -338,3 +338,11 @@ def test_the_date_is_read_on_every_run_not_at_import(monkeypatch):
 
     assert "2031-01-02" in instructions_on(date(2031, 1, 2))
     assert "2031-01-03" in instructions_on(date(2031, 1, 3))
+
+
+def test_cited_pages_reads_each_sources_pages_off_its_markers():
+    """The grounding line's pages (v9.62.0): each page once, ascending, by
+    source; a source cited without a page still counts, with none."""
+    text = "Per [S2, p.88] and [S1, p.40], again [S2,p.36]; see [S2, p.88] and [S3]."
+    assert prompts.cited_pages(text) == {2: [36, 88], 1: [40], 3: []}
+    assert prompts.cited_pages("No markers.") == {}
