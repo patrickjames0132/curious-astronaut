@@ -76,6 +76,21 @@ path (`arxiv.org/abs/2403.XXXX`), and collapses repeats. Both placeholders
 reached the researcher on 2026-12-01 as sources for a Riemann proof that
 doesn't exist.
 
+The web worker also **doesn't return papers** (since v9.60.0). The papers
+worker owns them, through S2/OpenAlex, where a hit comes with a graph node, a
+reader and a citation count; the same paper as a web link is a worse copy of
+it, and on 2026-12-16 the WEB list of an answer was two arXiv abstracts and
+an OpenReview page already in its PAPERS list. The scout's prompt steers it
+to pages *about* the work (blogs, wikis, lecture notes, project pages, news),
+and `_split_papers` catches what it returns anyway: a page on a paper host
+(`_PAPER_HOSTS`, matched on the host and its parent domains, plus a few paths
+such as `huggingface.co/papers/`) leaves `sources` and its title goes into
+`WebReport.paper_leads`, which the researcher gets as names to look up with
+`find_papers`. Publishers that also run journalism (nature.com, science.org)
+are deliberately not on the list. The filter runs after the search rather
+than as the provider's `blocked_domains`, because Google, the default
+scout's vendor, has no such option; one code path covers every vendor.
+
 ## The workers don't talk to each other — the orchestrator joins them
 
 Worth stating, because the obvious reading of "one source each" is that the

@@ -101,17 +101,20 @@ def stub_scout(monkeypatch, found=None, summary="nothing new"):
     monkeypatch.setattr(researcher.tools.papers, "scout", fake_scout)
 
 
-def stub_web(monkeypatch, sources=(), summary="nothing on the web"):
+def stub_web(monkeypatch, sources=(), summary="nothing on the web", paper_leads=()):
     """Swap the web scout for a fixed result.
 
     Args:
         monkeypatch: The test's monkeypatch fixture.
         sources: WebSource models the scout "found".
         summary: The scout's own note.
+        paper_leads: Titles of paper pages the scout set aside.
     """
 
     async def fake_scout(need):
-        return web_worker.WebFindings(summary=summary, sources=list(sources))
+        return web_worker.WebReport(
+            summary=summary, sources=list(sources), paper_leads=list(paper_leads)
+        )
 
     monkeypatch.setattr(researcher.tools.web, "scout", fake_scout)
 
@@ -1084,6 +1087,58 @@ def test_without_paper_search_the_web_hands_nothing_off(monkeypatch):
     )
     run(model, monkeypatch, paper_search=False)
     assert "find_papers" not in tool_return(seen, 1)
+
+
+def test_paper_pages_come_back_as_leads_for_find_papers(monkeypatch):
+    """v9.60.0: a paper's own page is not a web source. Its title reaches the
+    researcher as a lead for the paper search, never as a link to cite."""
+    monkeypatch.setitem(researcher_config.BUDGETS, "web_searches", 2)
+    stub_web(monkeypatch, sources=[WEB_PAGE], paper_leads=["Conformalized Quantile Regression"])
+    seen: dict = {}
+    model = scripted(
+        [("search_web", ['{"need": "conformal prediction for decisions"}'])],
+        [final("Answering.", [])],
+        seen=seen,
+    )
+    run(model, monkeypatch)
+    result = tool_return(seen, 1)
+    assert '- "Conformalized Quantile Regression"' in result
+    assert "don't link them" in result
+    assert "find it with find_papers" in result
+
+
+def test_leads_alone_still_reach_the_researcher(monkeypatch):
+    """Every page the scout found was a paper: no web sources, but the names
+    are still worth passing on."""
+    monkeypatch.setitem(researcher_config.BUDGETS, "web_searches", 2)
+    stub_web(monkeypatch, summary="Only papers.", paper_leads=["Smart Predict, then Optimize"])
+    seen: dict = {}
+    model = scripted(
+        [("search_web", ['{"need": "predict then optimize"}'])],
+        [final("Answering.", [])],
+        seen=seen,
+    )
+    run(model, monkeypatch)
+    result = tool_return(seen, 1)
+    assert "found nothing usable" in result
+    assert '- "Smart Predict, then Optimize"' in result
+
+
+def test_leads_offer_no_find_papers_without_a_search_left(monkeypatch):
+    """The same gate as the hand-off: no instruction the model can't follow."""
+    monkeypatch.setitem(researcher_config.BUDGETS, "web_searches", 2)
+    monkeypatch.setitem(researcher_config.BUDGETS, "searches", 0)
+    stub_web(monkeypatch, sources=[WEB_PAGE], paper_leads=["Conformalized Quantile Regression"])
+    seen: dict = {}
+    model = scripted(
+        [("search_web", ['{"need": "conformal prediction"}'])],
+        [final("Answering.", [])],
+        seen=seen,
+    )
+    run(model, monkeypatch)
+    result = tool_return(seen, 1)
+    assert '- "Conformalized Quantile Regression"' in result
+    assert "find_papers" not in result
 
 
 def test_a_quick_response_has_no_tools_and_answers_anyway(monkeypatch):

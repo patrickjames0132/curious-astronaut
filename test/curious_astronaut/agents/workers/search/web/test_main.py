@@ -192,3 +192,77 @@ def test_scout_drops_placeholders_and_repeats(monkeypatch):
     assert [(source.url, source.note) for source in findings.sources] == [
         ("https://openai.com/index/navier-stokes-solution/", "claim")
     ]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://arxiv.org/abs/1905.03222",
+        "https://export.arxiv.org/pdf/1710.08005",
+        "https://www.arxiv.org/abs/1905.03222",
+        "https://openreview.net/forum?id=abc",
+        "https://proceedings.neurips.cc/paper/2019/hash/x",
+        "https://dl.acm.org/doi/10.1145/123",
+        "https://pubsonline.informs.org/doi/10.1287/mnsc.2020.3922",
+        "https://doi.org/10.1287/mnsc.2020.3922",
+        "https://www.semanticscholar.org/paper/abc",
+        "https://huggingface.co/papers/2401.00001",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC123/",
+    ],
+)
+def test_paper_pages_are_recognised(url):
+    """v9.60.0: academic search already covers these, so as web sources they
+    are a worse copy of a paper the researcher can get properly."""
+    assert web._is_paper_page(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://en.wikipedia.org/wiki/Conformal_prediction",
+        "https://huggingface.co/blog/conformal",
+        "https://www.nature.com/articles/d41586-026-00001-1",
+        "https://openai.com/index/navier-stokes-solution/",
+        "https://notarxiv.org/abs/1",
+        "https://www.ncbi.nlm.nih.gov/books/NBK1/",
+        "https://distill.pub/2020/attention/",
+    ],
+)
+def test_pages_about_work_are_not_paper_pages(url):
+    """Blogs, wikis and news stay web sources, including a general host's
+    non-paper paths and a host that merely ends in a paper host's name."""
+    assert not web._is_paper_page(url)
+
+
+def test_scout_sets_paper_pages_aside_as_leads(monkeypatch):
+    """2026-12-16: two arXiv abstracts and an OpenReview page came back as
+    the WEB list, every one already in the answer's PAPERS list."""
+    blog = {"title": "A blog", "url": "https://blog.example.org.uk/cqr", "note": "explainer"}
+    arxiv = {"title": "Conformalized Quantile Regression", "url": "https://arxiv.org/abs/1905.03222", "note": "paper"}
+    pdf = {**arxiv, "url": "https://arxiv.org/pdf/1905.03222"}
+    review = {"title": "Utility-Directed Conformal Prediction", "url": "https://openreview.net/forum?id=x", "note": "paper"}
+
+    class Result:
+        output = web.WebFindings.model_validate(
+            {"summary": "s", "sources": [arxiv, blog, pdf, review]}
+        )
+
+    async def fake_run(need, **kwargs):
+        return Result()
+
+    monkeypatch.setattr(web.factory, "supports_web_search", lambda agent_id: True)
+    monkeypatch.setattr(web.factory, "model_for", lambda agent_id: "stub-model")
+    monkeypatch.setattr(web.agent, "run", fake_run)
+
+    report = asyncio.run(web.scout("conformal prediction for decisions"))
+    assert [source.url for source in report.sources] == ["https://blog.example.org.uk/cqr"]
+    assert report.paper_leads == [
+        "Conformalized Quantile Regression",
+        "Utility-Directed Conformal Prediction",
+    ]
+
+
+def test_paper_leads_are_not_part_of_what_the_model_returns():
+    """The model's schema stays ``WebFindings``: the leads are ``scout``'s own
+    bookkeeping, and a field the model could fill would invite it to."""
+    assert "paper_leads" not in web.WebFindings.model_json_schema()["properties"]

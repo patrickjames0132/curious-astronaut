@@ -77,6 +77,19 @@ class WebFindings(BaseModel):
     sources: list[WebSource]
 
 
+class WebReport(WebFindings):
+    """What ``scout`` hands back: the findings, with paper pages set apart.
+
+    Not the model's output schema (that is ``WebFindings``): ``paper_leads``
+    is filled by ``scout`` itself, from the paper pages it took out of
+    ``sources`` (v9.60.0).
+    """
+
+    #: Titles of the papers whose own pages the search returned. Academic
+    #: search finds these properly, so they are leads for it, not citations.
+    paper_leads: list[str] = []
+
+
 # No model at construction: it is passed per run by `factory.model_for`, so a
 # blank config can't stop the app booting and a settings edit needs no restart.
 # `NativeOutput`, not the default tool output (v9.16.0): the provider's
@@ -184,7 +197,106 @@ def _real_sources(sources: list[WebSource]) -> list[WebSource]:
     return kept
 
 
-async def scout(need: str) -> WebFindings:
+#: Hosts that serve papers themselves: preprint servers, review sites,
+#: proceedings, publishers' article pages and paper indexes. A hit on one is
+#: a paper the academic search already covers (S2/OpenAlex), with a graph
+#: node, a reader and a citation count behind it, so as a web citation it is
+#: a worse copy of a result the researcher can get properly. Matched on the
+#: host and every parent domain, so ``export.arxiv.org`` counts as arXiv.
+#: Publishers that also run news and blogs (nature.com, science.org) are
+#: left off: their journalism is exactly what the web is for.
+_PAPER_HOSTS = frozenset(
+    {
+        "arxiv.org",
+        "alphaxiv.org",
+        "biorxiv.org",
+        "medrxiv.org",
+        "chemrxiv.org",
+        "ssrn.com",
+        "openreview.net",
+        "aclanthology.org",
+        "proceedings.neurips.cc",
+        "papers.nips.cc",
+        "neurips.cc",
+        "proceedings.mlr.press",
+        "jmlr.org",
+        "openaccess.thecvf.com",
+        "ojs.aaai.org",
+        "ijcai.org",
+        "dl.acm.org",
+        "ieeexplore.ieee.org",
+        "link.springer.com",
+        "sciencedirect.com",
+        "onlinelibrary.wiley.com",
+        "tandfonline.com",
+        "pubsonline.informs.org",
+        "academic.oup.com",
+        "journals.aps.org",
+        "iopscience.iop.org",
+        "pubmed.ncbi.nlm.nih.gov",
+        "pmc.ncbi.nlm.nih.gov",
+        "europepmc.org",
+        "semanticscholar.org",
+        "openalex.org",
+        "doi.org",
+        "researchgate.net",
+        "scholar.google.com",
+        "paperswithcode.com",
+    }
+)
+
+#: Paper pages that live under a path on a general host.
+_PAPER_PATHS = (("huggingface.co", "/papers/"), ("ncbi.nlm.nih.gov", "/pmc/"))
+
+
+def _is_paper_page(url: str) -> bool:
+    """Whether a URL is a paper's own page rather than a page about one.
+
+    Args:
+        url: A real URL (``_is_real_url``).
+
+    Returns:
+        True when its host, or a parent domain of it, is in ``_PAPER_HOSTS``,
+        or its host and path match one of ``_PAPER_PATHS``.
+    """
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").lower().removeprefix("www.")
+    labels = host.split(".")
+    if any(".".join(labels[index:]) in _PAPER_HOSTS for index in range(len(labels) - 1)):
+        return True
+    return any(
+        host == path_host and parts.path.startswith(prefix) for path_host, prefix in _PAPER_PATHS
+    )
+
+
+def _split_papers(sources: list[WebSource]) -> tuple[list[WebSource], list[str]]:
+    """Set paper pages apart from the pages the web is for.
+
+    Seen 2026-12-16: asked about decision-focused conformal prediction, the
+    scout came back with two arXiv abstracts and an OpenReview page, every
+    one of them a paper the researcher's academic search had already put in
+    the answer's PAPERS list. The prompt steers it off papers; this is the
+    guard for when it doesn't listen, and it keeps what the hit was worth,
+    the paper's name, as a lead.
+
+    Args:
+        sources: Real, de-duplicated sources (``_real_sources``).
+
+    Returns:
+        The non-paper pages, in order, and the titles of the paper pages,
+        each title once.
+    """
+    pages: list[WebSource] = []
+    leads: list[str] = []
+    for source in sources:
+        if not _is_paper_page(source.url):
+            pages.append(source)
+        elif (title := source.title.strip()) and title not in leads:
+            leads.append(title)
+    return pages, leads
+
+
+async def scout(need: str) -> WebReport:
     """Search the web for a stated need and report what it established.
 
     Args:
@@ -192,8 +304,9 @@ async def scout(need: str) -> WebFindings:
             the scout writes those.
 
     Returns:
-        A ``WebFindings``. Sources without a real URL (``_is_real_url``)
-        are dropped. On any failure it comes back empty with the reason as
+        A ``WebReport``. Sources without a real URL (``_is_real_url``)
+        are dropped, and a paper's own page (``_is_paper_page``) becomes a
+        title in ``paper_leads`` instead of a source. On any failure it comes back empty with the reason as
         its summary: a broken web
         search must cost the answer its web grounding, never the answer. A
         vendor with no provider-side search returns empty the same way, and
@@ -202,7 +315,7 @@ async def scout(need: str) -> WebFindings:
     if not factory.supports_web_search(AGENT_ID):
         vendor = factory.agent_entry(AGENT_ID).provider
         log.info("web scout disabled: %r has no provider-side web search", vendor)
-        return WebFindings(
+        return WebReport(
             summary=(
                 f"Web search is unavailable — the {vendor} model this runs on has no "
                 "web search. The answer is grounded in the other sources only."
@@ -227,9 +340,9 @@ async def scout(need: str) -> WebFindings:
         )
     except Exception as exc:
         log.warning("web scout failed for %r: %s", need, exc, exc_info=True)
-        return WebFindings(summary=f"Web search failed: {exc}", sources=[])
+        return WebReport(summary=f"Web search failed: {exc}", sources=[])
     findings = result.output
-    return WebFindings(
-        summary=findings.summary.strip(),
-        sources=_real_sources(findings.sources),
-    )
+    pages, leads = _split_papers(_real_sources(findings.sources))
+    if leads:
+        log.info("web scout: %d paper page(s) set aside as leads: %r", len(leads), leads)
+    return WebReport(summary=findings.summary.strip(), sources=pages, paper_leads=leads)

@@ -9,6 +9,6 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from .main import WebFindings, WebSource, agent, scout
+from .main import WebFindings, WebReport, WebSource, agent, scout
 
-__all__ = ["WebFindings", "WebSource", "agent", "scout"]
+__all__ = ["WebFindings", "WebReport", "WebSource", "agent", "scout"]
