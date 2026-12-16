@@ -1676,6 +1676,38 @@
 .found-meta {
   color: var(--muted);
 }
+/* A source search's passages (v9.61.0), one row each under the source's
+   title, past its 📚: the page, then the passage's opening words cut to one
+   line. A click opens the viewer with the passage lit. */
+.found-list .found-passages {
+  margin: 1px 0 2px 1.6em;
+}
+.found-passage {
+  display: flex;
+  min-width: 0;
+  padding: 1px 0;
+}
+.found-passage > .found-link {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.found-passage-page {
+  flex: none;
+  min-width: 3.4em;
+  color: var(--accent);
+}
+.found-passage-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.found-passage > .found-link:hover .found-passage-text,
+.found-passage > .found-link:focus-visible .found-passage-text {
+  color: var(--text);
+}
 
 /* A quiet line above the ask bar spelling out what the answers will draw on —
    played lectures, scoped sources, a hand-picked selection. Docked only: there

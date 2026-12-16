@@ -558,6 +558,15 @@ export interface FoundPaper {
 }
 
 /** A library source a step searched into, or an answer cited (v9.33.0). */
+/** One passage a source search returned (v9.61.0): listed under its
+ *  source in the chip, and lit in the viewer by its words. */
+export interface FoundPassage {
+  /** The 1-based page it sits on; null for a source without pages. */
+  page?: number | null
+  /** The chunk retrieval returned, word for word. */
+  text: string
+}
+
 export interface FoundSource {
   /** The `[Sn]` index, resolved through the turn's `sourceRefs` to open it;
    *  null when the source isn't on the numbered library. */
@@ -567,6 +576,9 @@ export interface FoundSource {
   passages?: number
   /** The pages those passages sit on, ascending. */
   pages?: number[]
+  /** The passages themselves, in page order (v9.61.0); absent on a cited
+   *  source and on saves from before. */
+  hits?: FoundPassage[]
 }
 
 /** A web page the web scout came back with (v9.33.0). */

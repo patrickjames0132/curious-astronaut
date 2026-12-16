@@ -269,12 +269,29 @@ class FoundPaper(BaseModel):
     url: str = ""
 
 
+class FoundPassage(BaseModel):
+    """One passage a source search returned, for its chip to list and light.
+
+    The text is the chunk retrieval returned, word for word: the library's
+    viewer finds it in the PDF by those words (``/pdf-find``) and lights it
+    there, as it lights an answer's quotes (v9.61.0).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The 1-based page it sits on; None for a source with no pages (a web page).
+    page: int | None = None
+    text: str
+
+
 class FoundSource(BaseModel):
     """One library source a step searched into, or an answer cited.
 
     Passages are grouped by source rather than listed one by one: five
     passages from the same book are one source read at five pages, and the
-    list should say that rather than repeat the title five times.
+    list should say that rather than repeat the title five times. Since
+    v9.61.0 the passages themselves come along too (``hits``), listed under
+    the title, each opening the viewer with it lit (Patrick).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -288,6 +305,9 @@ class FoundSource(BaseModel):
     passages: int = 0
     #: The pages those passages sit on, ascending and distinct.
     pages: list[int] = []
+    #: The passages themselves, in page order (best-ranked first within a
+    #: page): empty on a cited source, and on turns saved before v9.61.0.
+    hits: list[FoundPassage] = []
 
 
 class FoundPage(BaseModel):

@@ -3109,6 +3109,31 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **A source search's passages, listed one by one and lit in red in
+      the viewer** *(v9.61.0, Patrick, 2026-12-16)*
+      - **The chip lists each passage** under its source's title: the page,
+        then the passage's opening words on one line (more in the tooltip).
+        Until now "6 passages" folded open to one link, the title with its
+        pages, which opened the book at the first of them. The title's line
+        keeps its count and drops the pages the rows now give.
+      - **A passage opens the viewer with it lit**, in the Reader's red
+        (`--reader-ink`), gliding on to it. Its words travel with the open
+        (`requestSourceOpen(id, page, passages)`) and `App` lights them as
+        quotes (`passagesLit`), which the viewer finds in the PDF through
+        `/pdf-find`, as it finds an answer's quotes. Esc lets them go.
+      - **An answer's `[Sn, p.N]` lights what it cites too** (Patrick): the
+        passages the turn's source searches found on that page of that
+        source (`passagesBySource`). A page none of them sat on just opens.
+      - **The backend sends the passages** (`FoundSource.hits`, each a
+        `FoundPassage` page and text, in page order). Saves from before
+        carry none and list the title alone.
+      - **Measured before building:** 60 of 60 sampled chunks of each of
+        the two library textbooks (Sutton & Barto, Boyd & Vandenberghe)
+        were found in their PDFs, every one on its own page, since chunks
+        are the PDF's own words.
+      - Not done: the grounding line's cited sources still open at their
+        first page; provenance doesn't record which pages were cited.
+
 - [x] **No "No sources yet." under sources on their way in** *(v9.57.4,
       Patrick, 2026-12-15)* — an empty library said "No sources yet." right
       under the rows of PDFs it was embedding. It's hidden while anything is
