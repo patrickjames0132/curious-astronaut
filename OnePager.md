@@ -83,6 +83,26 @@ route, which a rival disputes, so it is still unverified. No product
 combining a citation graph, a prerequisite model and a tutor turned up; the
 nearest is SciSpace Copilot, a reading tutor with no graph.)*
 
+*(Re-swept 2026-12-15, at v9.58.0, after Nova, Skylab and keyless
+first-run shipped. Mostly third-party sources again; still no product
+combining a citation graph, a prerequisite model and a tutor. **Connected
+Papers / Litmaps / ResearchRabbit**: nothing new found; still visualizers.
+**Asta** launched Theorizer (2026-11-19, open-sourced) and AstaBrief, an 8B
+open-weights model behind its Fast mode (2026-10); still no graph UI.
+**NotebookLM / Gemini Notebook** reportedly moved to Gemini 3.5 and added
+cloud code execution and autonomous source-finding (blogs only, no official
+note found), so its sandbox now brushes against Skylab's, but it is still
+grounded in uploads, not citation structure. **Elicit**'s Research Agent now
+monitors for new evidence on a schedule. **Google Scholar Labs** and
+**SpatialRead**: nothing found since the last sweep. The new pattern is
+**reach through other people's assistants**: **Scite** added a
+citation-graph tool to its MCP server (agents walk references back and
+citers forward, edges tagged supporting / contrasting / mentioning),
+**Undermind** advertises connections for external agents such as Claude and
+ChatGPT, and **alphaXiv** shipped a Claude Skill for structured paper
+overviews. That bears on discoverability, a threat this section names as
+real, not on uniqueness.)*
+
 We **leave the storage to the ecosystem** (Semantic Scholar / OpenAlex / arXiv)
 and connect dynamically — no mandatory local corpus, just a thin cache of the AI
 artifacts we generate. (One deliberate exception since v5.4.0: an **optional**
