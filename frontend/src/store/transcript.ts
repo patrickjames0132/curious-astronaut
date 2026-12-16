@@ -174,7 +174,7 @@ export interface TurnExtras {
   placedFrom?: TurnTag | 'general'
   /** A direct paper search's query rather than a question. */
   searched?: boolean
-  /** Typed in the bar, with no passage attached: editable. */
+  /** Typed in the bar, with no passage attached (`ChatMsg.typed`). */
   typed?: boolean
 }
 

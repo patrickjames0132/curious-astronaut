@@ -75,6 +75,24 @@ const MODEL_PICKER_BODY =
   'providers list. A dot on it means this chat has its own pick; “Settings default” ' +
   'goes back to the one Settings → Agents sets for the Researcher.'
 
+/**
+ * Where a question is asked, and what an edit does with it (v9.59.0): one
+ * card for every shape of Nova's chat, full screen, docked or popped out
+ * (Patrick: without it the tags' rules are invisible). The panel's stops
+ * and the home tour's each carry it.
+ */
+const TAGS_BODY =
+  'The tag on a question is where you asked it: General, or a paper and its tool, ' +
+  'like “Attention › Reader”. Nova answers from there, so a question beside the ' +
+  'Reader is about that paper, and one in Skylab about that note. Click a tag to go ' +
+  'back. If Nova decides a question belongs to another paper, it asks it there and ' +
+  'the tag says so; “Ask from … instead” puts it back. The ✎ on any question edits ' +
+  'it and sends it again, and everything after it goes. An edit keeps the tag: it is ' +
+  'asked again where it was first asked, whatever you have open now. Editing from ' +
+  'somewhere else? Switch on “Chat from current page” in the edit box to ask it about what’s in ' +
+  'front of you; it takes this place’s tag, and a highlighted passage it quoted is ' +
+  'left out.'
+
 /** Nova open: the first of its panel stops, in the cards tour and every tool tour. */
 const CHAT_WITH_NOVA: TourStep = {
   target: '[data-tour="assistant-panel"]',
@@ -135,12 +153,17 @@ const NOVA_PANEL_STOPS: TourStep[] = [
     presentIf: NOVA_PRESENT,
     title: 'The conversation',
     body:
-      'Each question sits over Nova’s reply. The tag on a question says where you asked ' +
-      'it: General, or a paper and its tool. Open “steps” on a reply to see what Nova ' +
+      'Each question sits over Nova’s reply. Open “steps” on a reply to see what Nova ' +
       'searched and read; a count like “6 new” or “grounded in …” opens to list the ' +
       'papers, sources and web pages behind it. The clock says how long it took. While Nova is still ' +
-      'searching, “Quick response” beside “Working” answers now, from what it has. ' +
-      'The ✎ on a question edits it and sends it again, replacing everything after it.',
+      'searching, “Quick response” beside “Working” answers now, from what it has.',
+  },
+  {
+    target: '[data-tour="assistant-turns"]',
+    stage: 'assistant',
+    presentIf: NOVA_PRESENT,
+    title: 'Tags, and editing a question',
+    body: TAGS_BODY,
   },
   {
     target: '[data-tour="chat-filter"]',
@@ -300,8 +323,13 @@ export const HOME_TOUR: TourStep[] = [
       'Enter sends; Shift+Enter starts a new line. While Nova is still searching, “Quick ' +
       'response” beside “Working” stops the search and answers now, from what it has. A ' +
       'clock at the top right of each answer runs while it’s on its way, then says how ' +
-      'long it took. The ✎ on any question you typed edits it and sends it again; ' +
-      'everything after it goes, and the chat picks up from there.',
+      'long it took.',
+  },
+  {
+    target: '[data-tour="assistant-turns"]',
+    needs: 'nova',
+    title: 'Tags, and editing a question',
+    body: TAGS_BODY,
   },
   {
     target: '[data-tour="model-picker"]',

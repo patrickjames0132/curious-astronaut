@@ -315,7 +315,8 @@ describe('where a message is about (stage 4b)', () => {
     expect(asked?.tag?.tool).toBe('across')
     expect(asked?.placedFrom).toBe('general')
     expect(asked?.typed).toBe(true)
-    expect(screen.getAllByRole('button', { name: 'Edit question' })).toHaveLength(1)
+    // Both questions: the earlier one too, though not stamped typed (v9.59.0).
+    expect(screen.getAllByRole('button', { name: 'Edit question' })).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Playing Atari › Reader' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /instead/ })).toBeNull()
   })

@@ -91,6 +91,7 @@ import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTag
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
 import { highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
+import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import { threadTool } from '../store/explorations'
@@ -831,7 +832,7 @@ export default function Teacher({
             figures: passage?.figures,
             labels: passage?.labels,
             // Typed, unless a highlight's passage came with it: a quoted
-            // question isn't the reader's typing, so it isn't editable.
+            // question isn't only the reader's typing.
             typed: !passage,
           }),
         )
@@ -973,7 +974,7 @@ export default function Teacher({
         sourceIds: scopeArg,
         placedFrom: screenTag ?? 'general',
         // Only the bar's typed messages are placed (a quoted passage never
-        // is), so a placed question stays editable like one asked here.
+        // is).
         typed: true,
       }),
     )
@@ -1033,23 +1034,45 @@ export default function Teacher({
    * (`stopChat`), so the stopped run ends as superseded and never marks the
    * new turn failed.
    *
-   * **Only what the reader typed** (Patrick): a question marked `typed`,
-   * never a button's predetermined message or one quoting a passage, so an
-   * edit never has a passage's places to keep or lose. **Asked where it was
+   * **Every question** (Patrick, 2026-12-15): what the reader typed, and
+   * what a button wrote for them too (a lecture's request, Explain,
+   * Simplify, a quoted passage, Fix with Nova). Until v9.59.0 only `typed`
+   * ones were, on the thought that a button's words were Nova's
+   * boilerplate; editing them is creative freedom, and the chat reads the
+   * same everywhere. An edit is the reader's own words, so it is sent
+   * stamped `typed`, the way the bar would send it: a lecture's request
+   * edited into a question is answered as one, and the other way round.
+   * A highlight's passage keeps its places in the paper (what its answer
+   * lights) while the quoted words are unchanged, and drops them once the
+   * quote itself is edited. **Asked where it was
    * asked**, not placed again: the reader already said where it goes. One
    * asked here goes through the path the bar would take; one asked beside
    * another view, or across papers, goes there (`askAt`), as a placed
    * question does, and keeps where it was typed (`placedFrom`). Its `@`
    * attachments ride along, and a direct search searches again.
    *
+   * **Chat from current page** (v9.59.0, Patrick): edited away from where it was
+   * asked, the box offers to ask it beside the view on screen; it then goes
+   * the way the bar would send it here and takes this view's tag, without
+   * a quoted passage's places (they point into the other paper).
+   *
    * @param index The question's turn.
    * @param body The edited words, without the attachments' line.
+   * @param askHere Ask it where the reader is, not where it was asked.
    */
-  const editQuestion = (index: number, body: string) => {
+  const editQuestion = (index: number, body: string, askHere = false) => {
     const question = chat[index]
     if (question?.role !== 'user') return
     const text = withBody(question.text, body)
-    const here = owns(index + 1)
+    const moved = askHere && !owns(index + 1)
+    const here = owns(index + 1) || askHere
+    // The highlight it quotes, still as quoted: its places, boxes and labels
+    // still say where in the paper it is.
+    const quoted = questionPassage(question.text)
+    const passage =
+      !moved && quoted !== null && quoted === questionPassage(text)
+        ? { places: question.places, figures: question.boxedFigures, labels: question.labels }
+        : {}
     stopAsk()
     stopChat(activeKey)
     dispatch(turnsDroppedFrom(index, activeKey))
@@ -1075,6 +1098,7 @@ export default function Teacher({
           question: text,
           provider,
           sourceIds: scopeArg,
+          ...passage,
           typed: true,
           placedFrom: question.placedFrom,
         }),
@@ -1082,14 +1106,13 @@ export default function Teacher({
       return
     }
     if (view) {
-      // Typed, so it carries no passage (no places, boxes or labels) to keep:
-      // what its answer lights is read off its words, as for any question.
       void dispatch(
         view.ask({
           threadId: view.thread?.id ?? '',
           question: text,
           provider: viewProvider,
           sourceIds: scopeArg,
+          ...passage,
           typed: true,
         }),
       )
@@ -1105,22 +1128,23 @@ export default function Teacher({
     const mentioned = graphPapers.filter((paper) => titles.has(paper.title))
     void send(text, scopeArg, activeOptions, mentioned, true)
   }
-  // Any question the reader typed (`ChatMsg.typed`: never a button's message
-  // or a quoted passage) is editable, wherever it was asked; not while a
-  // search runs or a message is being placed, when the latest exchange is
-  // not yet the one on screen. A placed question counts as typed: only the
-  // bar's typed messages are placed, and until 2026-10-30 placing dropped
-  // the stamp, so a saved one has `placedFrom` alone to show for it.
+  // Every question is editable (v9.59.0: a button's too, not only what was
+  // typed), wherever it was asked; not while a search runs or a message is
+  // being placed, when the latest exchange is not yet the one on screen.
   // A Skylab question (v9.21.0) is editable only beside its own file: asked
   // again from anywhere else (`askAt`), it would have no note or notebook.
   const editable = (message: ChatMsg, index: number) =>
     message.role === 'user' &&
-    (message.typed || !!message.placedFrom) &&
     !searching &&
     !placing &&
     !((message.tag?.tool === 'skylab' || message.tag?.tool === 'library') && !owns(index + 1))
-      ? (body: string) => editQuestion(index, body)
+      ? (body: string, askHere: boolean) => editQuestion(index, body, askHere)
       : undefined
+  // Where the reader is, for a question asked somewhere else: its edit box
+  // offers to ask it here instead (v9.59.0). Not where nothing can be asked
+  // yet (a view still loading, Skylab with no file open).
+  const editHere = (index: number) =>
+    chat[index]?.role === 'user' && !owns(index + 1) && (!view || view.available)
 
   // A lecture placed on this view from another (`placeOrHere`) is asked once
   // the view is ready to be taught over: its graph built, its paper loaded.
@@ -1881,6 +1905,7 @@ export default function Teacher({
               onEnlarge={setLightbox}
               askInstead={placedInstead(message, index)}
               onEdit={editable(message, index)}
+              editHere={editHere(index)}
               turn={index}
               {...elsewhere(message, index)}
             />
@@ -1963,6 +1988,7 @@ export default function Teacher({
         }
         askInstead={placedInstead(message, index)}
         onEdit={editable(message, index)}
+        editHere={editHere(index)}
         turn={index}
         {...elsewhere(message, index)}
       />

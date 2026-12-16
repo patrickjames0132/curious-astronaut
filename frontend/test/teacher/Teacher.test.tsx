@@ -43,6 +43,7 @@ import transcriptReducer, {
 } from '../../src/store/transcript'
 import workspaceReducer from '../../src/store/workspace'
 import { paperTag } from '../../src/store/chats'
+import type { TurnTag } from '../../src/api/sessions'
 import type { ThreadRecord } from '../../src/store/explorations'
 import type { AssistantView } from '../../src/assistant/views'
 
@@ -834,29 +835,101 @@ describe('editing a question', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('offers nothing on a predetermined message, which was never typed', () => {
-    // A lecture button's, an Explain's: none of them is marked typed.
+  it('offers it on a predetermined message too, and sends the edit as typed', () => {
+    // A lecture button's, an Explain's (v9.59.0, Patrick): editable like any
+    // question, and the edit is the reader's own words.
     turns = [turnStarted('Give a lecture on this paper')]
-    render(<Teacher landing />)
-    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    resend('Give a lecture on its related work')
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0][0]).toBe('Give a lecture on its related work')
+    expect(send.mock.calls[0][4]).toBe(true)
   })
 
-  it('beside the Reader, offers nothing on a question quoting a passage', () => {
+  /**
+   * A question beside the Reader quoting a highlighted passage, with where
+   * the passage sits in the PDF.
+   *
+   * @param tag The Reader's tag.
+   * @returns The turn.
+   */
+  const quoting = (tag: TurnTag) =>
+    turnStarted(
+      'About this passage from §3:\n\n“the encoder”\n\nwhat is it?',
+      undefined,
+      undefined,
+      false,
+      { tag, places: [{ page: 3, rects: [] }] as never, labels: ['(1)'] },
+    )
+
+  it('beside the Reader, keeps a quoted passage’s places while the quote is unchanged', () => {
+    const { ask, tag } = besideReader()
+    turns = [quoting(tag)]
+    render(<Teacher />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    const field = screen.getByRole('textbox', { name: 'Edit your question' })
+    fireEvent.change(field, {
+      target: { value: 'About this passage from §3:\n\n“the encoder”\n\nwhy two of them?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
+    expect(ask.mock.calls[0]).toEqual([
+      expect.objectContaining({ places: [{ page: 3, rects: [] }], labels: ['(1)'], typed: true }),
+    ])
+  })
+
+  it('beside the Reader, drops a quoted passage’s places once the quote is edited', () => {
+    const { ask, tag } = besideReader()
+    turns = [quoting(tag)]
+    render(<Teacher />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    const field = screen.getByRole('textbox', { name: 'Edit your question' })
+    fireEvent.change(field, {
+      target: { value: 'About this passage from §3:\n\n“the decoder”\n\nwhat is it?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
+    const [request] = ask.mock.calls[0] as unknown as [Record<string, unknown>]
+    expect(request.places).toBeUndefined()
+    expect(request.labels).toBeUndefined()
+  })
+
+  it('offers Chat from current page only on a question asked somewhere else', () => {
     const { tag } = besideReader()
+    turns = [typed('what is the encoder?', { tag }), typed('what is attention?')]
+    render(<Teacher />)
+    const edits = screen.getAllByRole('button', { name: 'Edit question' })
+    fireEvent.click(edits[0])
+    expect(screen.queryByRole('checkbox', { name: 'Chat from current page' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit question' })[1])
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Chat from current page',
+    }) as HTMLInputElement
+    // Off by default: the tag stays unless the reader says otherwise.
+    expect(toggle.checked).toBe(false)
+    expect((toggle.closest('.chat-edit-here') as HTMLElement).title).toContain(
+      'Chat with Nova from the current page.',
+    )
+  })
+
+  it('with Chat from current page, asks the edit beside the view on screen, its passage left out', () => {
+    const { ask } = besideReader()
+    // Asked in General, quoting an answer's passage.
     turns = [
       turnStarted(
-        'About this passage from §3:\n\n“the encoder”\n\nwhat is it?',
+        'About this passage from Nova’s answer:\n\n“the encoder”\n\nwhat is it?',
         undefined,
         undefined,
         false,
-        {
-          tag,
-          places: [{ page: 3, rects: [] }] as never,
-        },
+        { places: [{ page: 3, rects: [] }] as never },
       ),
     ]
     render(<Teacher />)
-    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chat from current page' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
+    expect(ask).toHaveBeenCalledTimes(1)
+    const [request] = ask.mock.calls[0] as unknown as [Record<string, unknown>]
+    expect(request.typed).toBe(true)
+    expect(request.places).toBeUndefined()
   })
 
   it('beside the Reader, asks a typed question again there, typed', () => {
