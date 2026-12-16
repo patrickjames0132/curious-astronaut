@@ -6878,6 +6878,33 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Every question in Nova's chat is editable; an edit can be asked from
+      the current page** *(v9.59.0, Patrick, 2026-12-15)*
+      - **The ✎ on every question**, not only what was typed: a lecture's
+        request, Explain, Simplify, a quoted passage, Fix with Nova. The
+        old rule (only `ChatMsg.typed` turns) assumed a button's words were
+        Nova's boilerplate; Patrick chose creative freedom and one
+        consistent chat. An edit goes the bar's way, stamped `typed`, so the
+        router decides again (a lecture request edited into a question is
+        answered as one). `typed` stays as a record, no longer a gate.
+      - **A quoted passage keeps its places** (what its answer lights in the
+        paper) while the quoted words are unchanged, and drops them once the
+        quote is edited (`questionPassage` on old and new text).
+      - **The tag stays** on an edit: asked again where it was first asked.
+        Edited elsewhere, the box offers **Chat from current page** (a
+        compact `ui/Switch`, off each time; Patrick's label and tooltip):
+        on, the edit is asked beside the view on screen and takes its tag,
+        without a quoted passage's places. Skylab and Library questions stay
+        editable only beside their own file or source.
+      - **A narrow chat** gives the row way in steps instead of wrapping (a
+        container query on `.chat-edit`): the switch's words take an
+        ellipsis, then Cancel and Resend become ✕ and the send arrow, then
+        the switch stands alone on its tooltip.
+      - **A tour card for every shape of the chat**, "Tags, and editing a
+        question" (`TAGS_BODY`): full screen in the home tour, docked or
+        popped out in every tool's panel stops. Patrick: without it the tag
+        rules would be invisible.
+
 - [x] **Simplify in the Knowledge Graph lesson's highlight menu**
       *(v9.58.0, Patrick, 2026-12-15)* — the lesson's pill reads **Explain ·
       Simplify · Expand · Chat**, giving lessons the plain-words question the
