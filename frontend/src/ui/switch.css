@@ -1,5 +1,6 @@
 /* The on/off switch (Switch.tsx) — the settings modal's boolean rows and the
-   knowledge panel's "I know this".
+   knowledge panel's "I know this", and (v9.59.0, compact) Chat from current page in
+   the chat's edit box (`teacher.css`).
    A real checkbox stays in the markup (keyboard + screen readers get the
    native control); it's visually hidden and the track/knob are drawn from it,
    so :checked and :focus-visible both drive the painted state. */

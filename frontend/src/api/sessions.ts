@@ -90,10 +90,11 @@ export interface ChatMsg {
    */
   searched?: boolean
   /**
-   * The reader typed it, in the bar, with no passage attached: the one kind
-   * of question the ✎ edits. A button's message (a lecture, Explain, a
-   * passage quoted from a highlight) is never marked, so it can't be.
-   * User turns only.
+   * The reader typed it, in the bar, with no passage attached (or edited
+   * it with ✎). A button's message (a lecture, Explain, a passage quoted
+   * from a highlight) is never marked. Until v9.59.0 this was the one kind
+   * of question the ✎ edits; now every question is, and the stamp only
+   * records where the words came from. User turns only.
    */
   typed?: boolean
   /** Answer requested via Quick response; available before its first token. */

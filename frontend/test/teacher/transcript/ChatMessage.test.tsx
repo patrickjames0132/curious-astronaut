@@ -629,7 +629,7 @@ describe('editing a question', () => {
     expect(field.getAttribute('spellcheck')).toBe('true')
     fireEvent.change(field, { target: { value: 'what is attention?' } })
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(onEdit).toHaveBeenCalledWith('what is attention?')
+    expect(onEdit).toHaveBeenCalledWith('what is attention?', false)
     expect(screen.queryByRole('textbox', { name: 'Edit your question' })).toBeNull()
   })
 

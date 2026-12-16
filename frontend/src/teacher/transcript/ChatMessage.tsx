@@ -36,6 +36,15 @@ import QuickResponse from '../../ui/QuickResponse'
 import AttachedChips from '../../mentions/AttachedChips'
 import { splitAttached } from '../../mentions/attachments'
 import ResponseTimer from '../ResponseTimer'
+import Switch from '../../ui/Switch'
+import SendGlyph from '../../ui/SendGlyph'
+
+/** The edit box's switch to ask an edit where the reader is (v9.59.0), and
+ *  its tooltip (Patrick's words). */
+const EDIT_HERE_LABEL = 'Chat from current page'
+const EDIT_HERE_HINT =
+  'Chat with Nova from the current page. Otherwise, Nova will respond to your chat as if ' +
+  'it’s on the original page the conversation began.'
 
 /**
  * Why a failed search never turned anything up, in plain words — "the budget
@@ -448,6 +457,7 @@ export default function ChatMessage({
   onTagOpen,
   askInstead,
   onEdit,
+  editHere,
   turn,
   // Defaults open: a caller that forgets to manage this shows the lecture
   // rather than silently hiding it, which is the right way round to fail.
@@ -498,9 +508,12 @@ export default function ChatMessage({
    *  where it was typed instead, named by `label`, `hint` its tooltip. */
   askInstead?: { label: string; hint: string; onAsk: () => void }
   /** Edit this question and send it again, the chat cut at it (undefined:
-   *  not editable — only a question the reader typed is). Given the edited
-   *  words. */
-  onEdit?: (body: string) => void
+   *  not editable now). Given the edited words, and whether to ask it here,
+   *  where the reader is, rather than where it was asked (`editHere`). */
+  onEdit?: (body: string, askHere: boolean) => void
+  /** The reader is somewhere other than where this question was asked
+   *  (v9.59.0): the edit box offers **Chat from current page**. */
+  editHere?: boolean
   /** Its index in the chat, so the panel can find it again however the chat
    *  is filtered (`data-turn`). */
   turn?: number
@@ -522,12 +535,15 @@ export default function ChatMessage({
     message.role === 'user' ? splitAttached(message.text) : { attached: [], body: message.text }
   // Editing the question in place: the draft while it is open, null shut.
   const [draft, setDraft] = useState<string | null>(null)
+  // Ask the edit here instead of where it was asked: off each time the box
+  // opens, so the tag stays unless the reader says otherwise.
+  const [askHere, setAskHere] = useState(false)
   const editing = draft !== null && !!onEdit
   const resend = () => {
     const edited = draft?.trim()
     if (!edited || !onEdit) return
     setDraft(null)
-    onEdit(edited)
+    onEdit(edited, !!editHere && askHere)
   }
   // Focused once, as it opens, with the caret at the end ready to fix the
   // typo — never again per render, or a streaming answer would pull focus
@@ -839,16 +855,38 @@ export default function ChatMessage({
             aria-label="Edit your question"
           />
           <div className="chat-edit-actions">
-            <button type="button" className="chat-retry" onClick={() => setDraft(null)}>
-              Cancel
+            {editHere && (
+              <span className="chat-edit-here" title={EDIT_HERE_HINT}>
+                <Switch checked={askHere} label={EDIT_HERE_LABEL} onChange={setAskHere}>
+                  {EDIT_HERE_LABEL}
+                </Switch>
+              </span>
+            )}
+            {/* Each button carries its word and an icon; a narrow chat shows
+                the icon alone (teacher.css), named by its aria-label. */}
+            <button
+              type="button"
+              className="chat-retry chat-edit-button"
+              onClick={() => setDraft(null)}
+              title="Put the question back as it was"
+              aria-label="Cancel"
+            >
+              <span className="chat-edit-word">Cancel</span>
+              <span className="chat-edit-icon" aria-hidden="true">
+                ✕
+              </span>
             </button>
             <button
               type="submit"
-              className="chat-retry chat-resend"
+              className="chat-retry chat-resend chat-edit-button"
               disabled={!draft?.trim()}
               title="Send the edited question in place of this one and its answer"
+              aria-label="Resend"
             >
-              Resend
+              <span className="chat-edit-word">Resend</span>
+              <span className="chat-edit-icon">
+                <SendGlyph />
+              </span>
             </button>
           </div>
         </form>
@@ -919,6 +957,7 @@ export default function ChatMessage({
           className="chat-edit-open"
           onClick={(event) => {
             event.stopPropagation()
+            setAskHere(false)
             setDraft(body)
           }}
           title="Edit this question and send it again (replaces its answer)"

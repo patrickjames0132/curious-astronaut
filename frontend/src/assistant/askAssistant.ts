@@ -119,8 +119,8 @@ export interface AssistantQuestion {
   /** Where it was typed, when the router placed it elsewhere (v9.0.0,
    *  stage 4b): kept on the user turn, for its correction. */
   placedFrom?: TurnTag | 'general'
-  /** Typed in the bar, with no passage attached: kept on the user turn,
-   *  which makes it editable (`ChatMsg.typed`). */
+  /** Typed in the bar, with no passage attached: kept on the user turn
+   *  (`ChatMsg.typed`). */
   typed?: boolean
 }
 

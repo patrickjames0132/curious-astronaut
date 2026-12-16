@@ -161,17 +161,34 @@ editable). It is asked where it was asked, not placed again: the view on
 screen asks its own questions as the bar would, and one asked beside
 another view, or across papers, goes there (`askAt`), keeping where it was
 typed. Lecture folds chosen on the dropped turns are forgotten, or they'd
-land on whichever turns take their indices. **Only what the reader typed**
-(Patrick): the bar stamps what it sends `ChatMsg.typed` — never a passage
-quoted from a highlight, and never a button's predetermined message (a
-lecture, Explain, Simplify), which go out unstamped and so can't be edited.
-The stamp is positive on purpose: a new button is uneditable without anyone
-remembering to opt it out. A retry, ⚡ Quick response or reroute of a typed
-question carries the stamp along. A working answer is stopped first,
+land on whichever turns take their indices. **Every question, a button's
+too** (Patrick, v9.59.0): until then only what the reader typed
+(`ChatMsg.typed`) was editable, on the thought that a lecture's request or
+an Explain was Nova's boilerplate; editing them is creative freedom, and the
+chat reads the same everywhere. The bar still stamps what it types
+`ChatMsg.typed` (never a quoted passage or a button's message), and an
+edit goes out stamped, but the stamp no longer gates the ✎. An edited
+lecture request goes the bar's way, so the router decides again: still a
+lecture, or now a question (and the other way round). A highlight's
+passage keeps its places, boxes and labels while the quoted words are
+unchanged (`questionPassage` on the old and new text), and drops them once
+the quote is edited. **The tag stays** (Patrick, v9.59.0): an edit is
+asked where it was first asked, since the answer was grounded there and most
+edits fix wording, not place. Edited away from that place, the box offers
+**Chat from current page** (`ChatMessage`'s `editHere`, a compact
+`ui/Switch`, off each time the box opens; Patrick named it and wrote its
+tooltip). In a narrow chat the edit box's row gives way in steps rather
+than wrapping (a container query on `.chat-edit`): the switch's words take
+an ellipsis, then Cancel and Resend become ✕ and the send arrow, then the
+switch stands alone on its tooltip: ticked, it goes the bar's way here and
+takes this view's tag, a quoted passage's places left out because they
+point into the other paper. Not offered where nothing can be asked yet (a
+view still loading). The tour explains tags and edits in one card, **Tags,
+and editing a question**, in every shape of the chat (`tour/steps.ts`'s
+`TAGS_BODY`). A working answer is stopped first,
 and released from the chat's in-flight slot (`stopChat`) so its run ends as
 superseded and never marks the new turn failed. The question goes the way
-the bar would send it, minus the placing: a view's own ask (typed, so with
-no passage places to keep), the paper an id names, a search again for a
+the bar would send it, minus the placing: a view's own ask, the paper an id names, a search again for a
 direct search (`ChatMsg.searched`), else `send`, with its `@` chips kept
 (`withBody`) and docked paper chips found on the graph again by title.
 Both bars, and the edit box, use the browser's own spellcheck (`spellCheck`,

@@ -2029,9 +2029,100 @@ button.chat-tag {
 }
 .chat-edit-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 6px;
   margin-top: 6px;
+}
+/* Chat from current page (v9.59.0): the shared Switch, compact to sit on
+   the edit box's button row, its words lit while it's on. A flex box of its
+   own, centred on the row: as an inline span it sat on the text baseline,
+   a little above the buttons' middle (Patrick). */
+.chat-edit-here {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+  margin-right: auto;
+  font-size: 13px;
+  line-height: 1;
+}
+/* A narrow chat (Patrick, at review: the row wrapped into a stack of
+   letters) gives way in steps: the switch's words shorten with an
+   ellipsis, then the buttons become icons, then the words go and the
+   switch stands alone, its tooltip saying what it does. Nothing wraps. */
+.chat-edit {
+  container-type: inline-size;
+}
+.chat-edit-here .switch {
+  min-width: 0;
+}
+.chat-edit-here .switch-track,
+.chat-edit-button {
+  flex-shrink: 0;
+}
+.chat-edit-here .switch-label {
+  min-width: 0;
+  /* Tall enough for descenders: the ellipsis's overflow clips at the line
+     box, and at line-height 1 it cut the bottoms off "p" and "g" (Patrick). */
+  line-height: 1.35;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-edit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.chat-edit-icon {
+  display: none;
+}
+.chat-edit-icon svg {
+  width: 13px;
+  height: 13px;
+}
+@container (max-width: 300px) {
+  .chat-edit-word {
+    display: none;
+  }
+  .chat-edit-icon {
+    display: inline-flex;
+  }
+  .chat-edit-button {
+    width: 28px;
+    height: 24px;
+    padding: 0;
+  }
+}
+@container (max-width: 190px) {
+  .chat-edit-here .switch-label {
+    display: none;
+  }
+}
+.chat-edit-here .switch {
+  gap: 7px;
+}
+.chat-edit-here .switch-track {
+  width: 28px;
+  height: 16px;
+}
+.chat-edit-here .switch-knob {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+}
+.chat-edit-here .switch input:checked + .switch-track .switch-knob {
+  transform: translateX(12px);
+}
+.chat-edit-here .switch-label {
+  color: var(--text-dim, var(--text));
+  transition: color 120ms ease;
+}
+.chat-edit-here .switch input:checked ~ .switch-label {
+  color: var(--accent);
 }
 .chat-resend:disabled {
   opacity: 0.5;

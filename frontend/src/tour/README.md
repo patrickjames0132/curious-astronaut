@@ -285,7 +285,12 @@ filter and the 📚 only render when they apply, so they carry no
 (`assistant/DockExplorationPicker`, v9.24.0), `dock-chat` and
 `dock-chat-options` (`assistant/DockChatPicker`, the ⋮ that was the 🗑 until v9.31.0), `chat-filter`
 (`assistant/TagFilter`), and the bar's existing `ask`, `source-scope` and
-`model-picker`. The home tour's 📚 and model stops share their wording.
+`model-picker`. The home tour's 📚 and model stops share their wording,
+and so does **Tags, and editing a question** (`TAGS_BODY`, v9.59.0): what a
+question's tag means, that an edit keeps it, and **Chat from current page**. It
+is one card in every shape of the chat, full screen (the home tour, on
+`assistant-turns`) and docked or popped out (the panel's stops), because
+Patrick judged the tag rules confusing without it.
 
 **Nova's presence is its panel, not the astronaut.** Beside a paper the panel
 is always mounted, open or folded, so Nova's stops gate on `assistant-panel`
