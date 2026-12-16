@@ -6869,6 +6869,12 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The setup's AI page says what's optional plainly** *(v9.57.1,
+      Patrick, 2026-12-15)* — "This is optional. Without it, the app runs
+      with reduced functionality…" became "Without an AI provider, the app
+      runs with reduced functionality…": the sentence names what's missing
+      instead of pointing back at "it".
+
 - [x] **The first-run setup's pictures: a database in the data providers'
       corner, and each AI provider's mark in its box** *(v9.57.0, Patrick,
       2026-12-15)* — page one now carries the rail's data-source cylinder in

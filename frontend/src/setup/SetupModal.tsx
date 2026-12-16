@@ -355,8 +355,8 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                   provider or Ollama running on this computer.
                 </p>
                 <p className="setup-warn">
-                  This is optional. Without it, the app runs with reduced functionality: the search
-                  bar, Citation Graph, Reader and Skylab all work, but Nova, the Knowledge Graph and
+                  Without an AI provider, the app runs with reduced functionality: the search bar,
+                  Citation Graph, Reader and Skylab all work, but Nova, the Knowledge Graph and
                   Criticisms stay off.
                 </p>
                 <div className="setup-vendors" role="radiogroup" aria-label="AI provider">
