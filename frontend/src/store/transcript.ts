@@ -57,6 +57,7 @@ import type {
 import { chatOnScreen } from './chats'
 import {
   explorationOpened,
+  FIRST_CHAT_KEY,
   generalChatAdded,
   threadActivated,
   type ExplorationsState,
@@ -136,11 +137,9 @@ export function emptyConversation(): Conversation {
  */
 export const newConversationKey = (): string => nanoid()
 
-const FIRST_KEY = 'initial'
-
 const initialState: TranscriptState = {
-  byKey: { [FIRST_KEY]: emptyConversation() },
-  activeKey: FIRST_KEY,
+  byKey: { [FIRST_CHAT_KEY]: emptyConversation() },
+  activeKey: FIRST_CHAT_KEY,
 }
 
 /** A stable empty conversation, for selectors reading a key that has gone. */

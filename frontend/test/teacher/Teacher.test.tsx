@@ -1,4 +1,4 @@
-import explorationsReducer from '../../src/store/explorations'
+import explorationsReducer, { FIRST_CHAT_KEY } from '../../src/store/explorations'
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
@@ -716,7 +716,7 @@ describe('Enter in the composer, with the @ dropdown open', () => {
 
 describe('a draft from the rail (v8.31.0)', () => {
   // The store's chat before any thread opens (`transcript.ts`'s first key).
-  const CHAT = 'initial'
+  const CHAT = FIRST_CHAT_KEY
 
   it('the General chat takes the Papers ＋ draft, @ typed and ready', async () => {
     requestDraft('@', CHAT)
