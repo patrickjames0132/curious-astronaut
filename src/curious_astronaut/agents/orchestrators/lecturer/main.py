@@ -389,7 +389,7 @@ def streamed_beats(
     whatever the partial view hadn't. Shared by the graph lecture and the
     guided read (v8.50.0).
 
-    **Gemini writes the beats as text** (v9.71.0, see docs/bugs.md): its
+    **Gemini writes the beats as text** (v9.72.0, see docs/bugs.md): its
     function calls arrive whole, never as argument deltas, so through the
     output tool every beat landed at once when the lecture ended. On Gemini
     the run asks for native structured output instead — the same

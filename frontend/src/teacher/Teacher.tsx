@@ -1002,7 +1002,7 @@ export default function Teacher({
     const typedAt = question?.placedFrom
     if (!question || !typedAt) return
     const target = typedAt === 'general' ? undefined : typedAt
-    // Its answer still coming (v9.71.0): stopped, and the exchange goes, as
+    // Its answer still coming (v9.72.0): stopped, and the exchange goes, as
     // an edited question's does, so it is asked again rather than twice.
     if (answering(index)) {
       stopAsk()

@@ -161,7 +161,7 @@ say what to take quickly and what to slow down on. Served by
   JSON server-side unless `anthropic_eager_input_streaming` is set (every
   structured output IS a tool call). Both are required for beats to
   actually stream.
-- **Gemini writes its beats as text** (v9.71.0). A third burst, found the
+- **Gemini writes its beats as text** (v9.72.0). A third burst, found the
   same way: Gemini never streams a function call's arguments — each arrives
   whole — so through the output tool every beat landed at the end. On a
   `GoogleModel` (`_writes_beats_as_text`) the run overrides `output_type`

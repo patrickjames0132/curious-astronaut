@@ -1077,7 +1077,7 @@ export function useConversation() {
    * re-asks the same question there. The corrected turn is *appended* rather
    * than replacing the original — the reader may well want both, and a
    * transcript that rewrites itself is worse than one that grows. Taken while
-   * the turn is still being written (v9.71.0), it stops and *replaces* it:
+   * the turn is still being written (v9.72.0), it stops and *replaces* it:
    * there is no answer yet to want both of.
    *
    * @param index The assistant turn whose route is being corrected.

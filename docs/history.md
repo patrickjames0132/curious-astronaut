@@ -7099,7 +7099,7 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 ### UI & rendering polish
 
 - [x] **Switch an answer or ask it elsewhere at any time, and lectures that
-      stream on Gemini** *(v9.71.0, 2026-12-17)* — "Answered as a… · …
+      stream on Gemini** *(v9.72.0, 2026-12-17)* — "Answered as a… · …
       instead" and "Ask from … instead" waited for the answer to finish before
       they appeared (Patrick: clickable as soon as possible, interrupting and
       restarting).

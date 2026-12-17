@@ -631,11 +631,11 @@ export default function ChatMessage({
         // Which assistant answered, and the offer of the other. This line is
         // what makes routing by model acceptable at all: a misroute costs one
         // click rather than a wrong answer the reader has to notice and work
-        // around. It stays on a correction (v9.71.0), so the reader can
+        // around. It stays on a correction (v9.72.0), so the reader can
         // switch back and forth; it is absent only where no choice between
         // the two was made.
         <div className="chat-routed">
-          {/* Present tense while it is still being written (v9.71.0): the
+          {/* Present tense while it is still being written (v9.72.0): the
               offer shows the moment the route is known. */}
           <span>
             {writing ? 'Answering' : 'Answered'} as a{' '}

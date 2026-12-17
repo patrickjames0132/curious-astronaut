@@ -2704,7 +2704,7 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
-### Gemini lectures arrived all at once, not beat by beat (v9.71.0)
+### Gemini lectures arrived all at once, not beat by beat (v9.72.0)
 
 - **Symptom.** On Gemini (`google:gemini-flash-latest` as the lecturer), a
   lecture showed nothing until it was finished, then every beat at once

@@ -30,7 +30,7 @@ a time. Before a question goes out, `placeOrHere` asks where it is about
 mean; placed elsewhere, or across several papers (stage 4c), it is asked
 there (`assistant/askAt`), and its bubble offers "Ask from … instead"
 (`askInstead`), from the moment the question is placed: clicked while its
-answer is still coming (v9.71.0), that answer stops and the exchange goes
+answer is still coming (v9.72.0), that answer stops and the exchange goes
 (`turnsDroppedFrom`, as an edited question's does), so the question is asked
 again where it was typed rather than twice.
 A paper holds no conversation of its own, so
@@ -70,13 +70,13 @@ their turn (`turnRouted`) only when the router chose them, so *"Answered as a
 question · Answer as a lecture instead"* is the mirror of *"Answered as a lecture ·
 Answer as a question instead"* (the answer side's stamp was missing until v7.27.0). A
 retry or a graph-free question carries no stamp and so no offer — those were
-never a choice a model made. **A correction is stamped too** (v9.71.0,
+never a choice a model made. **A correction is stamped too** (v9.72.0,
 Patrick: "at any point I should be able to switch"): switched to a question,
 it reads *"Answering as a question · Answer as a lecture instead"*, and the
 reader can flip between the two as often as they like (until then it went
 unstamped, to avoid ping-pong — which turned out to be what was wanted).
 **The offer shows the moment
-the route is known** (v9.71.0, Patrick: it used to wait for the answer to
+the route is known** (v9.72.0, Patrick: it used to wait for the answer to
 finish), reading *"Answering as a…"* while the turn is still written; taken
 then, `reroute` stops the run and drops the exchange, as ⚡ Quick response
 does, and asks the other way, so it **replaces** a half-written turn where it
