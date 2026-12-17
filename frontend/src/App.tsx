@@ -420,6 +420,7 @@ export default function App() {
     resummarize: resummarizeSessionRow,
     remove: removeSessionRow,
     working: workingSessionIds,
+    libraryAnswering,
     openSpace,
     closeSpace,
     dropSpace,
@@ -926,6 +927,7 @@ export default function App() {
         sessions={sessions}
         openSessionId={openSessionId}
         workingSessionIds={workingSessionIds}
+        libraryAnswering={libraryAnswering}
         onOpenSession={(id) => {
           void openExploration(id)
         }}

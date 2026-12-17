@@ -7056,6 +7056,45 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The rail's working marks: a bubbling beaker, a sparkling telescope,
+      the Library's rising letters** *(v9.69.0, 2026-12-17)* — the folded
+      rail said "still working" with a plain spinner in the beaker's place,
+      and said nothing at all for an exploration still answering or a
+      library embedding (Patrick: no spinners there; marks that light up,
+      like the chat bar's sweeping ring).
+      - **Skylab:** folded, while a notebook runs or a place link opens the
+        Reader, the beaker *bubbles* (`SkylabIcon`'s `bubbling`): three
+        near-white bubbles rise from the bottom, drift in to clear the neck
+        and fade out of the mouth, while the beaker's glow breathes on the
+        same 1.8s beat. The bubbles alone were barely noticeable at 16px;
+        the glow and the brighter, larger bubbles are what made it read.
+      - **Explorations:** folded, while any exploration's answer is still
+        coming (the rows' three dots, which folding hides), three gold
+        sparkles in the helmet's `--seed-ref` twinkle about the 🔭
+        (`shell/TelescopeSparkles.tsx`), fading in, flaring and fading out a
+        third of a cycle apart, each nudged by eye to sit close to the emoji.
+      - **Library:** a pill like Skylab's "Running…", "Embedding…" while a
+        source embeds (upload, URL, re-chunk or re-embed: `Sources` holds
+        `LIBRARY_EMBEDDING_BUSY` in the busy registry, so it shows with the
+        modal closed) or "Answering…" while Nova answers in a source's own
+        chats; folded, a, ∑, π and ƒ rise out of the 📚 and fade
+        (`shell/LibraryLetters.tsx`), in a new warm parchment
+        `--library-ink`.
+      - **Tried and dropped along the way:** a glowing dot running round each
+        icon's outline at constant speed (a near-zero dash on a
+        `pathLength`-normalised track). Kept for neither: the beaker's dot
+        gave way to the bubbles, and the telescope was a hand-drawn stand-in
+        for 🔭, since an emoji is the font's drawing, with no outline of
+        ours to trace. Orbiting the real emoji came next, then the sparkles.
+      - **Fixed in passing:** a library space's running answer counted as an
+        exploration's, setting the 🔭 sparkling for an answer no rail row
+        showed (spaces are never listed). `useExplorations` now splits it out
+        as `libraryAnswering`, for the Library item.
+      - **Reduced motion:** each holds still, lit — the bubbles in the
+        liquid, the sparkles and letters in place, the beaker at full glow.
+      - **Help in the same change:** the tour's Library step, the shell,
+        Skylab and library READMEs.
+
 - [x] **Remove the Knowledge Graph's 3D view** *(v9.68.0, 2026-12-17)* —
       it served no purpose (Patrick). Added "just for kicks" in v8.14.0, it
       had become a third view nobody used, with its own workarounds.
