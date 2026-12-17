@@ -268,6 +268,41 @@ describe('where a message is about (stage 4b)', () => {
     expect(place).toHaveBeenCalledOnce()
   })
 
+  it('offers Ask from … instead while the placed answer is still coming, and restarts there', async () => {
+    // Patrick, 2026-12-17: seen at once, and a click stops the placed answer
+    // and asks it where it was typed, rather than twice.
+    const store = chatWithPaper()
+    vi.spyOn(api, 'routePlace').mockResolvedValue({ place: 'paper', paper: 1, tool: 'reader' })
+    vi.spyOn(api, 'routeReaderMessage').mockResolvedValue({ target: 'answer' })
+    let aborted = false
+    vi.spyOn(api, 'streamAskReader').mockImplementation(async (_body, handlers) => {
+      handlers.onToken('Section 2 sa')
+      await new Promise<void>((resolve) =>
+        handlers.signal?.addEventListener('abort', () => {
+          aborted = true
+          resolve()
+        }),
+      )
+    })
+    const general = vi
+      .spyOn(api, 'streamAskSources')
+      .mockImplementation(async (_body, handlers) => {
+        handlers.onToken('From the chat.')
+      })
+    ask('What does the Atari paper say about replay?')
+    await screen.findByText('Section 2 sa')
+    // Still being written, and already offered.
+    const instead = screen.getByRole('button', { name: 'Ask from General instead' })
+    fireEvent.click(instead)
+    await screen.findByText('From the chat.')
+    expect(aborted).toBe(true)
+    expect(general).toHaveBeenCalledOnce()
+    // Asked once: the placed exchange went, the general one took its place.
+    const chat = selectConversation(store.getState()).chat
+    expect(chat.filter((turn) => turn.role === 'user')).toHaveLength(1)
+    expect(screen.queryByText('Section 2 sa')).toBeNull()
+  })
+
   it('shows the question and Nova thinking the moment it is sent, before routing ends', async () => {
     // The router's round trip used to leave the chat blank after Enter
     // (Patrick, 2026-10-30): a stand-in shows at once, then gives way.

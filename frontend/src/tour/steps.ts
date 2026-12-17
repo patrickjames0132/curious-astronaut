@@ -86,7 +86,9 @@ const TAGS_BODY =
   'like “Attention › Reader”. Nova answers from there, so a question beside the ' +
   'Reader is about that paper, and one in Skylab about that note. Click a tag to go ' +
   'back. If Nova decides a question belongs to another paper, it asks it there and ' +
-  'the tag says so; “Ask from … instead” puts it back. The ✎ on any question edits ' +
+  'the tag says so; “Ask from … instead” puts it back, even before it has answered. ' +
+  'Likewise “Answer as a question instead” and “Answer as a lecture instead” switch an answer the moment ' +
+  'Nova picks one. The ✎ on any question edits ' +
   'it and sends it again, and everything after it goes. An edit keeps the tag: it is ' +
   'asked again where it was first asked, whatever you have open now. Editing from ' +
   'somewhere else? Switch on “Chat from current page” in the edit box to ask it about what’s in ' +

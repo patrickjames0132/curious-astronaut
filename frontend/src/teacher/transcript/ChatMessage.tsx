@@ -613,6 +613,8 @@ export default function ChatMessage({
   const lectureHeader =
     message.role === 'assistant' && (message.routedTo === 'lecture' || beats.length > 0)
   const quickHeader = message.role === 'assistant' && !!message.quickResponse
+  // Still being written, by whichever engine is writing it.
+  const writing = !!message.unfinished && !message.failed
   const metadata = (
     <>
       {(() => {
@@ -629,11 +631,15 @@ export default function ChatMessage({
         // Which assistant answered, and the offer of the other. This line is
         // what makes routing by model acceptable at all: a misroute costs one
         // click rather than a wrong answer the reader has to notice and work
-        // around. It is absent when the reader chose the destination
-        // themselves, because there is then nothing to second-guess.
+        // around. It stays on a correction (v9.72.0), so the reader can
+        // switch back and forth; it is absent only where no choice between
+        // the two was made.
         <div className="chat-routed">
+          {/* Present tense while it is still being written (v9.72.0): the
+              offer shows the moment the route is known. */}
           <span>
-            {message.routedTo === 'lecture' ? 'Answered as a lecture' : 'Answered as a question'}
+            {writing ? 'Answering' : 'Answered'} as a{' '}
+            {message.routedTo === 'lecture' ? 'lecture' : 'question'}
           </span>
           {onReroute && (
             <button
@@ -643,13 +649,15 @@ export default function ChatMessage({
                 event.stopPropagation()
                 onReroute()
               }}
-              title={
+              title={`${writing ? 'Stop, and ' : ''}${
                 message.routedTo === 'lecture'
-                  ? 'Ask this as a question instead'
-                  : 'Ask for a lecture on this instead'
-              }
+                  ? 'ask this as a question instead'
+                  : 'ask for a lecture on this instead'
+              }`.replace(/^a/, 'A')}
             >
-              {message.routedTo === 'lecture' ? 'Answer it instead' : 'Lecture on it instead'}
+              {message.routedTo === 'lecture'
+                ? 'Answer as a question instead'
+                : 'Answer as a lecture instead'}
             </button>
           )}
         </div>

@@ -48,9 +48,10 @@ lecturer.lecture(seed, nodes, target, framing)       main.py
        plain otherwise
      + (solo) the subject's full text, figures, and library passages
   2  streams.drive(agent, ...) — the shared sync event bridge
-  3  the output tool's args JSON is partial-parsed as it grows; a beat is
-     emitted the moment the model starts the next one — narration begins
-     before the lecture ends
+  3  the output tool's args JSON (on Gemini, the native structured output's
+     streamed text) is partial-parsed as it grows; a beat is emitted the
+     moment the model starts the next one — narration begins before the
+     lecture ends
   4  each LectureBeat -> events.Beat, indices mapped to node ids
      (prompts.idx_to_id); the beat's inline [n] markers resolved to a
      graph_refs map (prompts.graph_refs_from_text) for clickable citations;
@@ -160,6 +161,14 @@ say what to take quickly and what to slow down on. Served by
   JSON server-side unless `anthropic_eager_input_streaming` is set (every
   structured output IS a tool call). Both are required for beats to
   actually stream.
+- **Gemini writes its beats as text** (v9.72.0). A third burst, found the
+  same way: Gemini never streams a function call's arguments — each arrives
+  whole — so through the output tool every beat landed at the end. On a
+  `GoogleModel` (`_writes_beats_as_text`) the run overrides `output_type`
+  with `NativeOutput(list[beat])`, the same `{"response": [...]}` JSON as
+  streamed text, and the same partial parse reads it. Every other vendor
+  keeps the output tool, the most dependable way to the exact shape
+  (`docs/bugs.md`, Upstream).
 - **The `extras` knobs** (the researcher's budget pattern — unknown extras
   keys fail at import):
   - `min_beats` / `max_beats` — how many beats a lecture asks for (default
