@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.64.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.65.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2268,7 +2268,9 @@ than deleted so the plan doesn't get re-proposed.
       exploration, as Skylab does, and the dock's exploration menu heads
       the rail's list with the book's own space, 📚, the book staying open
       whichever is picked. The full story is in
-      [docs/history.md](docs/history.md).
+      [docs/history.md](docs/history.md). **Since v9.65.0** that menu has
+      two sections, 📚 Library (every source's space) over 🔭 Explorations,
+      offered everywhere, a book picked there opening in the viewer.
 
       **Stage 3: URL sources (blog posts). 📌 Pinned 2026-12-07**
       (Patrick: "I think web pages can just stay embedded for now"). They

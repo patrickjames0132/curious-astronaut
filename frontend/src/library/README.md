@@ -70,12 +70,19 @@ screen: Open made the space the active exploration, and `App` showed the
 viewer while it was one, so Nova beside a book could reach the book's chats
 alone. Now the viewer is `App`'s own state, as Skylab is, and:
 
-- **Opening a source leaves Nova where it is** (Patrick's pick): in the
-  exploration chat it was in, the viewer in front (`viewInFront`, so the
-  dock follows its own chat over a full-screen one, as beside Skylab).
+- **A citation opening a source leaves Nova where it is** (Patrick's pick):
+  in the exploration chat it was in, the viewer in front (`viewInFront`, so
+  the dock follows its own chat over a full-screen one, as beside Skylab).
+  The Library modal's Open takes Nova into the source's own chats instead
+  (v9.65.0, Patrick: it had landed in an untitled exploration): its
+  `requestSourceSpaceOpen` carries `intoSpace`.
 - **The dock's breadcrumb offers both** (`assistant/DockExplorationPicker`'s
-  `pinned`): the book's own space first, as 📚 and its title, then the
-  rail's explorations and ＋ New exploration. Moving between them there
+  `library`): since v9.65.0 (Patrick) a 📚 Library section of every
+  source's own space, over an Explorations section of the rail's, one
+  scroll with sticky headers, and ＋ New exploration below it (only
+  explorations are made there). Picking a source, from anywhere, opens it
+  in the viewer with Nova in its chats (`App`'s `openBook`); v9.63.0 had
+  listed just the source on screen, pinned, and only beside the viewer. Moving between them there
   keeps the viewer up (`App`'s `dockMove`); the book's space is opened by
   `shell/useExplorations`'s `openSpace` (the one in memory, else its save,
   `GET /api/sessions/library/<id>`, else a new one) and never joins the

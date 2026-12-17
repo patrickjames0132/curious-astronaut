@@ -183,6 +183,22 @@
   letter-spacing: 0.05em;
   color: var(--muted);
 }
+/* A heading with its section's mark (🔭, v9.65.0): laid out as a rail item
+   is, the mark in the glyph column at the glyphs' size, so it stands under
+   ✎ and its word lines up with "New Exploration". */
+.rail-heading-glyph {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The folded rail's 🔭 stands where the open rail's heading had it, so the
+   mark doesn't hop as the rail folds (v9.65.0, Patrick). Open, the heading's
+   glyph is the rail's gap, the scroller's top padding and the heading's top
+   margin below New Exploration; folded, the button's is the top group's gap
+   and its own padding. The margin makes up the difference. */
+.rail-explorations-btn {
+  margin-top: calc(4px + 6px + 6px - 2px - 7px);
+}
 .rail-empty {
   margin: 4px 8px;
   font-size: 12px;

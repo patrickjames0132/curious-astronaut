@@ -657,11 +657,48 @@
 .teacher-chat-new:hover {
   color: var(--text-strong);
 }
-/* Beside the library's viewer, the source's own space heads the exploration
-   menu (v9.63.0), a hairline between it and the rail's explorations. */
-.teacher-exploration-divider {
-  margin: 4px 0;
+/* The exploration menu's two sections (v9.65.0): the library's sources over
+   the explorations, one scroll for both, each header sticking at the top
+   while its section passes under it. The pop itself doesn't scroll: the ✕
+   stays put top-right over the headers, and ＋ New exploration stays below. */
+.teacher-exploration-pop {
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, 60vh);
+  overflow: hidden;
+  padding-top: 0;
+}
+.teacher-exploration-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.teacher-exploration-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 10px;
+  padding-right: 28px;
+  background: var(--panel);
+}
+.teacher-exploration-scroll section + section .teacher-exploration-head {
   border-top: 1px solid var(--border);
+}
+.teacher-exploration-scroll section + section {
+  margin-top: 10px;
+}
+.teacher-exploration-scroll section + section .teacher-exploration-head {
+  padding-top: 14px;
+}
+.teacher-exploration-close {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 2;
+}
+.teacher-chat-pop .teacher-chat-new {
+  flex-shrink: 0;
 }
 /* The 📚 chip arriving with the first library source and leaving with the
    last (SourcePicker). Two layers, two jobs. The OUTER makes room: its slot

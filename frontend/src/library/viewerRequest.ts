@@ -28,6 +28,9 @@ export interface SourceOpen {
   page?: number
   /** Passages to light, word for word (a search's chunks), if any. */
   passages?: string[]
+  /** Take Nova into the source's own chats too (v9.65.0): the Library
+   *  modal's Open. A citation leaves Nova where it is. */
+  intoSpace?: boolean
 }
 
 /**
@@ -40,6 +43,19 @@ export interface SourceOpen {
 export function requestSourceOpen(sourceId: string, page?: number, passages?: string[]): void {
   window.dispatchEvent(
     new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages } }),
+  )
+}
+
+/**
+ * Ask the shell to open a source in the viewer with Nova in its own chats
+ * (v9.65.0, Patrick): the Library modal's Open, which once left Nova in
+ * whatever exploration was on screen, an untitled one as often as not.
+ *
+ * @param sourceId The source's id.
+ */
+export function requestSourceSpaceOpen(sourceId: string): void {
+  window.dispatchEvent(
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, intoSpace: true } }),
   )
 }
 
