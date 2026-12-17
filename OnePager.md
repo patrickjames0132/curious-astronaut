@@ -530,18 +530,24 @@ than deleted so the plan doesn't get re-proposed.
       the Phase 5 "later stage" **challenger agent** that asks probe
       questions to learn what the reader knows, instead of trusting
       check-offs alone. *(Patrick, 2026-12-17.)*
-- [ ] **The pyramid as the way the course reads** — order the concepts from
-      the most foundational at the bottom to the most complex at the top.
-      The Pyramid view shipped in v8.42.0 and is still in the code (course
-      controls → View → Pyramid, `knowledge/pyramid.ts`); what "bring it
-      back" should change is to be settled with Patrick first. *(Patrick,
-      2026-12-17.)*
 - [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
       new shape: a rectangular card with the lesson's lead image and a short
       summary of the lesson. *(Patrick, 2026-12-17.)*
 - [ ] **Remove the 3D view** — it serves no purpose today. Goes with it: `KnowledgeGraph3D.tsx`, the 3D option in the
       course controls, and every help surface that mentions it (tour steps,
       tooltips, the READMEs). *(Patrick, 2026-12-17.)*
+
+- [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
+      is thinking it over (2026-12-17).* Order the concepts from the most
+      foundational at the bottom to the most complex at the top. The Pyramid
+      view (v8.42.0, course controls → View → Pyramid, `knowledge/pyramid.ts`)
+      started that way, rows by height above the foundations, but its browser
+      round added a second pass that **raises every item to just under the
+      lowest item that needs it**, so a concept with no prerequisites can now
+      sit high up beside the one thing that uses it: a tree shaped by the
+      graph, not a ranking by how foundational a concept is. The two are not
+      equivalent. Decide which the pyramid should show (or whether both, as a
+      choice) before changing anything. *(Patrick, 2026-12-17.)*
 
 ### Citations & graph data
 
