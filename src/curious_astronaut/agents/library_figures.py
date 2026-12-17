@@ -168,8 +168,9 @@ def attach_source_figure(deps: FigureDeps, source_id: str, page: int, figure: in
             figure=figure,
             slot=slot,
             label=label,
-            # The frontend opens this in the library's viewer at the page.
-            link=f"/api/sources/{source_id}/pdf#page={page}",
+            # The frontend opens this in the library's viewer at the page,
+            # with the figure's box lit (v9.67.0).
+            link=source_figures.figure_link(source_id, resolution["page"], resolution["entry"]),
         )
     )
     # Echo what was actually attached: the caption is the model's only way

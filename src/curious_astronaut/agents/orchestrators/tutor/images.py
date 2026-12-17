@@ -475,7 +475,7 @@ def _library_candidates(what: str) -> list[Candidate]:
                     caption=entry.get("caption") or entry.get("description") or "",
                     credit=passage.get("source_title") or "Your library",
                     page=page,
-                    link=f"/api/sources/{source_id}/pdf#page={page}",
+                    link=sources.figure_link(source_id, page, entry),
                 )
             )
     return candidates

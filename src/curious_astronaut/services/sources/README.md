@@ -77,7 +77,7 @@ Dependencies flow one way (no cycles): `store`→`embeddings`;
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
 get_source_figures/render_source_figure/page_figures/figures_near/
-render_page_figure/figure_url/available/SourceError`, …), so callers use
+render_page_figure/figure_url/figure_link/available/SourceError`, …), so callers use
 `sources.search(...)` without reaching into submodules.
 
 ## Stored PDFs & figures (v5.28.0)
@@ -135,6 +135,10 @@ race (`INSERT OR IGNORE`).
 That's what `show_source_figure` and the tutor's library images use. The old
 whole-book index, `/api/sources/<id>/figure/<n>`, still serves layout figures
 for links made before v9.64.0 (cited figures are pinned anyway).
+A figure's **credit link** (`figure_link`, v9.67.0) is the source's PDF at
+its page with its box after it — `/api/sources/<id>/pdf#page=<p>&box=x0,y0,x1,y1`
+in PDF points — so the frontend opens the library's viewer with the figure
+lit; a browser's PDF viewer reads the page and ignores the box.
 
 **Falling back.** Vision runs only when `vision_ready()`: the setting says
 vision *and* the figure finder's vendor is configured (`factory.agent_ready`).

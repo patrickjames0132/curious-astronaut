@@ -4,7 +4,8 @@
  * Description:
  * A link to where a figure came from (v9.35.0, moved out of `FigCard` in
  * v9.41.0 when the figure's trace chip became its second user): the
- * library's viewer at the page for a library figure, the paper's Reader at
+ * library's viewer at the page for a library figure, with the figure's box
+ * lit there (v9.67.0), the paper's Reader at
  * the figure when this exploration has a thread for the paper, else the
  * link in a new tab (`openFigure`). ⌘/Ctrl/Shift-click always takes the
  * link itself.
@@ -16,7 +17,13 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { requestSourceOpen } from '../library/viewerRequest'
 import { useAppDispatch, useAppStore } from '../store'
-import { figureTarget, libraryPlace, openFigureInReader, paperThread } from './openFigure'
+import {
+  figureLabel,
+  figureTarget,
+  libraryPlace,
+  openFigureInReader,
+  paperThread,
+} from './openFigure'
 
 /**
  * A figure's link.
@@ -54,13 +61,15 @@ export default function FigureLink({
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
     if (place) {
       event.preventDefault()
-      requestSourceOpen(place.sourceId, place.page)
+      requestSourceOpen(place.sourceId, place.page, undefined, place.box)
       return
     }
     const thread = reader()
     if (!thread) return
     event.preventDefault()
-    void dispatch(openFigureInReader(thread.threadId, thread.paperId, figureTarget(label)))
+    void dispatch(
+      openFigureInReader(thread.threadId, thread.paperId, figureTarget(label), figureLabel(label)),
+    )
   }
   return (
     <a

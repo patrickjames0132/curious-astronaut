@@ -15,27 +15,34 @@
 
 import type { AppDispatch, RootState } from '../store'
 import { activateThread, openTool } from '../store/workspace'
+import { passagesLit } from '../store/highlight'
 import { requestReaderJump } from '../reader/paperRefs'
 import { requestSkylabClose } from '../skylab/openRequest'
 import { requestViewerClose } from '../library/viewerRequest'
 
-/** A link to a library source's PDF, at a page: what the backend gives a
- *  library figure (`/api/sources/<id>/pdf#page=<n>`). */
-const LIBRARY_PDF = /^\/api\/sources\/([^/]+)\/pdf(?:#page=(\d+))?$/
+/** A link to a library source's PDF, at a page and, since v9.67.0, the
+ *  figure's box there: what the backend gives a library figure
+ *  (`/api/sources/<id>/pdf#page=<n>&box=<x0>,<y0>,<x1>,<y1>`, in PDF points
+ *  from the page's top left). */
+const LIBRARY_PDF =
+  /^\/api\/sources\/([^/]+)\/pdf(?:#page=(\d+)(?:&box=([\d.]+),([\d.]+),([\d.]+),([\d.]+))?)?$/
 
 /**
- * The source a library-PDF link names, and its page, or null for any other
- * link (a paper's page, a web page).
+ * The source a library-PDF link names, its page and the figure's box there,
+ * or null for any other link (a paper's page, a web page).
  *
  * @param link The figure's link.
- * @returns The source's id and page, or null.
+ * @returns The source's id, page and box, or null.
  */
-export function libraryPlace(link: string): { sourceId: string; page?: number } | null {
+export function libraryPlace(
+  link: string,
+): { sourceId: string; page?: number; box?: number[] } | null {
   const match = LIBRARY_PDF.exec(link)
   if (!match) return null
   return {
     sourceId: decodeURIComponent(match[1]),
     page: match[2] ? Number(match[2]) : undefined,
+    box: match[3] ? match.slice(3, 7).map(Number) : undefined,
   }
 }
 
@@ -51,6 +58,23 @@ export function figureTarget(label: string | null | undefined): string | null {
   if (!match) return null
   const word = match[1].toLowerCase().startsWith('fig') ? 'figure' : match[1].toLowerCase()
   return `${word}:${match[2]}`
+}
+
+/**
+ * A float's label as the Reader lights labels (v9.67.0): "Fig. 12.4" →
+ * "Figure 12.4", "table 2" → "Table 2" — the forms the Reader finds in
+ * a paper's text and its PDF (`textBox.labelElements`, `usePdfPassages`).
+ *
+ * @param label The float's designation, if it had one.
+ * @returns The label to light, or null when it names no number.
+ */
+export function figureLabel(label: string | null | undefined): string | null {
+  const match = /^(figure|fig\.?|table|algorithm)\s*(\d+(?:\.\d+)*)/i.exec(label?.trim() ?? '')
+  if (!match) return null
+  const word = match[1].toLowerCase().startsWith('fig')
+    ? 'Figure'
+    : match[1][0].toUpperCase() + match[1].slice(1).toLowerCase()
+  return `${word} ${match[2]}`
 }
 
 /**
@@ -82,14 +106,21 @@ function nextFrame(): Promise<void> {
 }
 
 /**
- * Open a paper's thread on its Reader, at a figure.
+ * Open a paper's thread on its Reader, at a figure, and light the figure
+ * there (v9.67.0) as the Reader lights a float an answer covers.
  *
  * @param threadId The paper's thread in this exploration.
  * @param paperId The id the Reader knows the paper by.
  * @param target Where (`figure:3`), or null for the paper's start.
+ * @param label The figure's label to light ("Figure 3"), if it has one.
  * @returns The thunk; it settles once the Reader is showing.
  */
-export function openFigureInReader(threadId: string, paperId: string, target: string | null) {
+export function openFigureInReader(
+  threadId: string,
+  paperId: string,
+  target: string | null,
+  label: string | null = null,
+) {
   return async (dispatch: AppDispatch): Promise<void> => {
     await dispatch(activateThread(threadId))
     await dispatch(openTool('reader'))
@@ -100,5 +131,17 @@ export function openFigureInReader(threadId: string, paperId: string, target: st
     // Left once the Reader shows, since a hidden one can't measure where it is.
     await nextFrame()
     if (target) requestReaderJump(paperId, target)
+    if (label)
+      dispatch(
+        passagesLit({
+          threadId,
+          answer: null,
+          passage: null,
+          places: [],
+          labels: [label],
+          quotes: [],
+          scroll: false, // the jump above already goes there
+        }),
+      )
   }
 }

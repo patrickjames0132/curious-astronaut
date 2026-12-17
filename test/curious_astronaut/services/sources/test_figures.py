@@ -312,3 +312,12 @@ def test_start_book_scan_runs_in_the_background_once(vision):
 def test_start_book_scan_needs_vision():
     _store_book("bk15", pages=1)
     assert figures.start_book_scan("bk15") is False
+
+
+
+def test_a_figure_link_carries_its_box():
+    """v9.67.0: the credit's link names the figure's box after its page, for
+    the library's viewer to light; no region, no box."""
+    link = figures.figure_link("s1", 86, {"region": [72, 100.25, 540, 380.04]})
+    assert link == "/api/sources/s1/pdf#page=86&box=72.0,100.2,540.0,380.0"
+    assert figures.figure_link("s1", 3, {"caption": "x"}) == "/api/sources/s1/pdf#page=3"
