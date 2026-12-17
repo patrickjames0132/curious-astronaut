@@ -22,7 +22,8 @@ each question tagged with where it was asked (`ChatMsg.tag`, shown by
 asked here (`owns`): only those it retries, answers quickly or re-routes,
 since a turn asked beside another view needs that view's context. A turn
 from another view links there instead (stage 4a, `elsewhere`): clicking it,
-a `[n]`, a quote or a beat goes to that view and lights it. Once a chat
+a `[n]`, a quote or a beat goes to that view and lights it (a course's
+concepts too, since v9.71.0, and a lesson it read opens there). Once a chat
 spans places, `assistant/TagFilter`'s menu over the transcript shows one at
 a time. Before a question goes out, `placeOrHere` asks where it is about
 (stage 4b, `api.routePlace`) when the exploration has another paper it could

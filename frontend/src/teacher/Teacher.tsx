@@ -89,12 +89,12 @@ import DockChatPicker from '../assistant/DockChatPicker'
 import type { DockExplorations } from '../assistant/DockExplorationPicker'
 import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTags'
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
-import { highlightSet, passagesLit } from '../store/highlight'
+import { conceptsLit, highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
-import { threadTool } from '../store/explorations'
+import { knowledgeOpened, threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
@@ -1733,8 +1733,8 @@ export default function Teacher({
   // The conversation's turns, rendered identically wherever they land — in
   // the Q&A section beside a graph, or as the whole panel without one.
   // **A turn asked beside another view links there** (v9.0.0, stage 4a). What
-  // it would light (its graph's papers, its passages in the Reader) is in
-  // that view, so clicking the answer, a `[n]`, a quote or a beat goes there
+  // it would light (its graph's papers, its passages in the Reader, since
+  // v9.71.0 its course's concepts) is in that view, so clicking the answer, a `[n]`, a quote or a beat goes there
   // first, keeping the turn in view (`anchorTurn`), then lights it. The
   // navigation's own resets have happened by then: the highlight clears on
   // a thread switch and a graph load (`store/highlight`).
@@ -1799,6 +1799,25 @@ export default function Teacher({
                 }),
               )
           : undefined,
+        onBeatStep: undefined,
+      }
+    }
+    if (tag.tool === 'knowledge') {
+      // A course answer (v9.71.0): its concepts light in gold there, and a
+      // lesson it read (its step, its grounding line) opens there.
+      const concepts = message.concepts ?? []
+      return {
+        active: false,
+        activeBeat: null,
+        onActivate: concepts.length
+          ? () =>
+              goLight(index, tag, () =>
+                dispatch(conceptsLit({ threadId: tag.threadId, answer: index, ids: concepts })),
+              )
+          : undefined,
+        onConcept: (nodeId: string) =>
+          goLight(index, tag, () => dispatch(knowledgeOpened({ threadId: tag.threadId, nodeId }))),
+        onBeatClick: undefined,
         onBeatStep: undefined,
       }
     }
@@ -1903,6 +1922,7 @@ export default function Teacher({
                   : undefined
               }
               onQuote={lights ? passages?.onQuote : undefined}
+              onConcept={lights ? view.openConcept : undefined}
               activeBeat={
                 lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
               }

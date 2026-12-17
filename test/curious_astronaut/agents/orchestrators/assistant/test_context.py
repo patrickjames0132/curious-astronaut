@@ -14,6 +14,7 @@ from __future__ import annotations
 from curious_astronaut.agents.orchestrators.assistant.context import (
     concept_names,
     course_context,
+    course_items,
     resumed_history,
     sibling_context,
 )
@@ -23,10 +24,12 @@ COURSE = {
     "paper": "Playing Atari",
     "open": "Q-learning",
     "items": [
-        {"title": "Playing Atari", "kind": "paper",
+        {"id": "root", "title": "Playing Atari", "kind": "paper",
          "needs": [{"title": "Q-learning", "why": "DQN learns Q."}]},
-        {"title": "Q-learning", "kind": "concept", "lesson": "Q-learning learns values."},
-        {"title": "MDPs", "kind": "concept", "known": True, "lesson": "An MDP is" + " x" * 2000},
+        {"id": "q learning", "title": "Q-learning", "kind": "concept",
+         "lesson": "Q-learning learns values."},
+        {"id": "mdps", "title": "MDPs", "kind": "concept", "known": True,
+         "lesson": "An MDP is" + " x" * 2000},
     ],
 }
 
@@ -90,6 +93,55 @@ def test_a_course_from_another_chat_is_its_outline_alone():
     assert "- MDPs (concept) [checked off as known]" in outline
     assert "LESSON" not in outline
     assert course_context("not a course") == ""
+
+
+def test_the_course_nova_reads_is_numbered_with_only_the_open_lesson_whole():
+    """v9.71.0: items carry [Cn] handles and a mark where a lesson is written;
+    the open lesson is shown whole, and the others only through read_lesson."""
+    block = course_context(COURSE)
+    assert "- [C1] Playing Atari (paper)" in block
+    assert "- [C2] Q-learning (concept) [lesson written]" in block
+    assert "- [C3] MDPs (concept) [checked off as known] [lesson written]" in block
+    assert "THE LESSON THE STUDENT HAS OPEN: Q-learning [C2]\nQ-learning learns values." in block
+    # The other lessons no longer ride along on every question.
+    assert "An MDP is" not in block
+
+
+def test_selected_items_scope_the_answer_with_their_lessons_whole():
+    """v9.71.0: the student's selection is Nova's scope, as on the Citation
+    Graph: marked in the outline, its lessons carried whole under a ceiling
+    of their own, the open one not twice."""
+    picked = {**COURSE, "items": [
+        {**item, "chosen": True} if item["id"] in ("q learning", "mdps") else item
+        for item in COURSE["items"]
+    ]}
+    block = course_context(picked)
+    assert "- [C3] MDPs (concept) [checked off as known] [selected by the student]" in block
+    assert "THE STUDENT SELECTED 2 OF THE COURSE'S ITEMS ON THE GRAPH" in block
+    assert "## MDPs [C3]\nAn MDP is" in block
+    assert "## Q-learning [C2]\n(the open lesson, shown above)" in block
+    items = course_items(picked)
+    assert [(item.id, item.chosen, item.open) for item in items] == [
+        ("root", False, False), ("q learning", True, True), ("mdps", True, False)
+    ]
+    # Without a selection, no scope.
+    assert "SELECTED" not in course_context(COURSE)
+
+
+def test_course_items_number_as_the_outline_does():
+    items = course_items(COURSE)
+    assert [(item.number, item.id, item.title) for item in items] == [
+        (1, "root", "Playing Atari"),
+        (2, "q learning", "Q-learning"),
+        (3, "mdps", "MDPs"),
+    ]
+    assert items[1].lesson == "Q-learning learns values."
+    assert items[0].lesson == ""
+    # An item without an id can't be read or lit, but keeps its number, so
+    # [C3] still means the third line.
+    no_id = {"items": [{"title": "A"}, {"id": "b", "title": "B"}]}
+    assert [(item.number, item.id) for item in course_items(no_id)] == [(2, "b")]
+    assert course_items("not a course") == []
 
 
 def test_concept_names_are_checked_and_capped():

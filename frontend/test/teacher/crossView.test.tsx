@@ -18,8 +18,10 @@ import { Provider } from 'react-redux'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { ChatMsg, GraphResponse } from '../../src/api'
+import { createMap, withChildren } from '../../src/knowledge/model'
 import explorations, {
   explorationOpened,
+  knowledgeStarted,
   newExploration,
   type ExplorationRecord,
   type ThreadRecord,
@@ -117,6 +119,52 @@ describe('a chat that crosses views', () => {
     const record = store.getState().explorations.byId.x
     expect(record.activeThreadId).toBe('paper')
     expect(record.threads.find((thread) => thread.id === 'paper')?.tool).toBe('graph')
+  })
+
+  it('links a course answer to its course, lighting its concepts or opening a lesson (v9.71.0)', async () => {
+    const course = { threadId: 'paper', title: 'Attention', tool: 'knowledge' as const }
+    const store = mount([
+      ...CHAT.slice(0, 2),
+      { role: 'user', text: 'What does attention need?', tag: course },
+      {
+        role: 'assistant',
+        text: 'Softmax, mostly.',
+        concepts: ['softmax'],
+        provenance: {
+          kind: 'answered',
+          had_library: false,
+          searches: 0,
+          passages: 0,
+          paper_searches: 0,
+          cited_sources: 0,
+          cited_papers: 0,
+          lessons: [{ id: 'softmax', title: 'Softmax' }],
+        },
+      },
+    ])
+    const map = withChildren(createMap({ id: 'paper', title: 'Attention' }), 'attention', [
+      { name: 'Softmax', why: 'It weighs the keys.' },
+    ])
+    store.dispatch(knowledgeStarted({ threadId: 'paper', map }))
+    fireEvent.click(screen.getByText('Softmax, mostly.').closest('.chat') as HTMLElement)
+    await waitFor(() =>
+      expect(store.getState().highlight.concepts).toEqual({
+        threadId: 'paper',
+        answer: 3,
+        ids: ['softmax'],
+      }),
+    )
+    const record = () => store.getState().explorations.byId.x
+    expect(record().activeThreadId).toBe('paper')
+    expect(record().threads.find((thread) => thread.id === 'paper')?.tool).toBe('knowledge')
+    // The grounding line's lesson opens it there.
+    fireEvent.click(screen.getByRole('button', { name: /grounded in 1 course lesson/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Softmax' }))
+    await waitFor(() =>
+      expect(record().threads.find((thread) => thread.id === 'paper')?.knowledge?.openId).toBe(
+        'softmax',
+      ),
+    )
   })
 
   it('keeps a lecture folded across the remount a view switch causes', () => {

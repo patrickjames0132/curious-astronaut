@@ -31,6 +31,7 @@ import {
   quotedMessage as quotedPassage,
   type AssistantQuestion,
 } from '../../assistant/askAssistant'
+import { courseSelection } from '../courseSelection'
 import { isCurrentMap } from '../model'
 import { courseContext } from './context'
 
@@ -48,7 +49,11 @@ export function askCourse(request: CourseQuestion) {
   return askAssistant('knowledge', request, (thread) => {
     const map = thread.knowledge
     if (!isCurrentMap(map)) return null
-    return (body, handlers) => streamAskCourse({ ...body, course: courseContext(map) }, handlers)
+    // The concepts picked on the course when the question is asked are its
+    // scope (v9.71.0), as the Citation Graph's selection is.
+    const chosen = courseSelection(thread.id)
+    return (body, handlers) =>
+      streamAskCourse({ ...body, course: courseContext(map, chosen) }, handlers)
   })
 }
 

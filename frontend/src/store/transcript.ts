@@ -613,6 +613,22 @@ const transcriptSlice = createSlice({
       prepare: keyed<string[]>(),
     },
     /**
+     * The Knowledge Graph's concepts the answer drew on (v9.71.0) land on
+     * the turn, for a click to light them again.
+     *
+     * @param state  The slice state (mutated via immer).
+     * @param action Carries the concept ids, and the conversation in `meta`.
+     */
+    conceptsSet: {
+      reducer(state, action: PayloadAction<string[], string, Keyed>) {
+        const conversation = target(state, action.meta.key)
+        if (!conversation) return
+        const msg = lastMsg(conversation)
+        if (msg) msg.concepts = action.payload
+      },
+      prepare: keyed<string[]>(),
+    },
+    /**
      * Attach the resolved `[n]` → node-id map once the answer finishes
      * streaming (see `useConversation.ask`). Written to the last turn, like the
      * other per-answer fields.
@@ -833,6 +849,7 @@ export const {
   figureAdded,
   retrieveSet,
   citedSet,
+  conceptsSet,
   graphRefsSet,
   sourceRefsSet,
   chatBeatAdded,

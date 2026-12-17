@@ -44,7 +44,9 @@ What `run` reads off `request["view"]`; everything else (`question`,
   node shapes; force-graph baggage is dropped, a missing core field is a
   400), and for a lecture `framing?` (`summary` | `history`; anything else
   is `summary`) and `bridge?` (a node: the bridge lecture).
-- **`knowledge`**: `course`, as `context.course_context` reads it.
+- **`knowledge`**: `course`, as `context.course_context` reads it: each
+  item's `id` (v9.71.0) numbers it `[Cn]` for `read_lesson`, which reads
+  the items `context.course_items` parses from the same field.
 - **`reader`**: `paper` (arXiv id or provider id), `section?` (a section id,
   or `page:<n>` in the PDF view), `title?`, `places?` (a PDF highlight),
   `figures?` (boxed figures' image sources), and for a guided read

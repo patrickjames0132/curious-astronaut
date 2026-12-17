@@ -48,6 +48,7 @@ import {
   chatBeatAdded,
   chatCleared,
   citedSet,
+  conceptsSet,
   conversationEnsured,
   figureAdded,
   paperRefsSet,
@@ -253,7 +254,10 @@ export function streamAnswer(
           },
           onTrace: (trace) => dispatch(traceAdded(trace, key)),
           onDiscovery: graph.onDiscovery,
-          onCited: (ids) => dispatch(citedSet(ids, key)),
+          onCited: (ids, concepts) => {
+            dispatch(citedSet(ids, key))
+            if (concepts.length) dispatch(conceptsSet(concepts, key))
+          },
           onFigure: (figure) => dispatch(figureAdded(figure, key)),
           onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
           onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),

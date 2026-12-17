@@ -262,6 +262,10 @@ since v8.45.0 it also holds the Reader's lit passages (`passages`: the
 thread, the answer, the passage its question was asked about, that
 passage's places in the PDF and its labels (v8.48.0), the answer's quotes, and a counter of requests
 to go to them), set by the Reader Assistant and shown by the Reader.
+Since v9.71.0 it also holds the Knowledge Graph's lit concepts
+(`concepts`: the thread, the answer, the course node ids it drew on), kept
+apart from `ids` so the two graphs never dim each other's nodes; the chat's
+clear puts them out too.
 Since v9.12.0 `markedUnlit` says a lecture beat with no papers is the
 panel's marked one (a Back / Next step onto the closing synthesis): nothing
 glows, but the graph's Esc treats it as lit and clears it. Any

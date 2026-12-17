@@ -158,6 +158,12 @@ transcript/
     the library's viewer, the paper's Reader when it has a thread here, else
     its page); a read chip's "full text" / "summary" opens the paper as its
     `[n]` would (`ReadTrace.paper`/`url`). Saves from before keep them plain.
+    Since v9.71.0 a lesson chip ("🎓 Read the lesson on …", the Knowledge
+    Graph's `read_lesson`) ends in "lesson", which opens it in the course
+    (`FoundActions.onConcept`, given only on the course's own answers).
+    The grounding line lists the lessons read too (`Provenance.lessons`,
+    under "Course lessons" when other kinds are listed), each opening the
+    same way.
   - **An item opens what its marker would.** A paper is spotlit when the turn
     was asked over a graph (`message.graph` set) and seeded as a thread of its
     own when it wasn't — with the backend the chip recorded, since a paper id
