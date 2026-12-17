@@ -24,7 +24,9 @@ Each source is extracted to text blocks, cut into passages by a **chunking
 strategy** (below — page-aware for PDFs so a hit can cite an exact page), **embedded locally** (no API, no key — the
 text never leaves the machine, which matters for copyrighted books), and stored
 in a dedicated SQLite database with a vector index. Search is **hybrid** — see
-below.
+below. The one part of the Library that can call a model is **finding
+figures** with the vision finder (v9.64.0, below), which shows the AI model
+the pages it scans — the same model Nova reads passages with.
 
 ## Ingestion progress
 
@@ -47,7 +49,8 @@ chunking.py    — blocks → passages, by strategy (Block, ChunkSpec, chunk_blo
 ingest.py      — chunk → embed → store  (add_source, ingest_pdf, ingest_url,
                  rechunk_source)
 retrieval.py   — the hybrid search  (search, + the two rankers and RRF)
-figures.py     — the figure manifest mined from a stored PDF + PNG renders
+figures.py     — a stored PDF's figures, by the layout miner or the vision
+                 finder, addressed by page + PNG renders
 catalog.py     — which embedding models Settings offers: a curated few, and a
                  Hugging Face search (v9.39.0)
 ```
@@ -55,11 +58,13 @@ catalog.py     — which embedding models Settings offers: a curated few, and a
 Dependencies flow one way (no cycles): `store`→`embeddings`;
 `chunking`→`embeddings`+`errors`; `extract`→`chunking`+`errors` +
 `arxiv.html_to_text`; `ingest`→`store`+`extract`+`chunking`+`embeddings`;
-`retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`;
+`retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`
+(and, lazily, the `figure_finder` agent);
 `catalog` stands alone (used by `routes/settings`, not re-exported). `__init__`
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
-get_source_figures/render_source_figure/available/SourceError`), so callers use
+get_source_figures/render_source_figure/page_figures/figures_near/
+render_page_figure/figure_url/available/SourceError`, …), so callers use
 `sources.search(...)` without reaching into submodules.
 
 ## Stored PDFs & figures (v5.28.0)
@@ -79,6 +84,59 @@ v9.56.0 (`storage/figures.py`), so an answer's figure outlives the source's
 removal; the tutor's lessons pin theirs the same way. URL sources and uploads
 from before v5.28.0 have no stored file and report "no figures", never an
 error.
+
+## Finding figures: layout or vision (v9.64.0)
+
+Two **finders**, chosen on Settings → Library → Figures
+(`config.sources.figures`):
+
+- **Layout rules** — the caption-anchored miner above. Free and local, but it
+  only finds what it can anchor (a caption block `CAPTION_RE` recognises), and
+  it grows each box from the drawings next to the caption, which in a book
+  like Sutton & Barto's swallows grey example panels and paragraphs of body
+  text. Uncaptioned inline diagrams, tables set as text and algorithm boxes
+  are invisible to it.
+- **Vision model** (the default when a model can run) — each page is rendered
+  and shown to the `figure_finder` agent (`agents/orchestrators/figure_finder`),
+  which boxes every figure, diagram, chart, table, algorithm and code listing,
+  captioned or not. `services/pdf/ink.py` turns its pixel boxes into PDF
+  points, drops boxes nested in bigger ones (an inset plot), and **shrinks
+  each box to the ink inside it** — text, drawings and images mostly within
+  it, so axis labels stay and the panel around an example doesn't pull the box
+  out. The miner plays no part.
+
+**When pages are scanned** (`scan`): `lazy` (the default) scans a page the
+first time a figure on it is asked for, together with `neighbor_pages` on
+each side, in parallel — figures are often set a page after the text about
+them, and a figureless page's miss message lists the neighbours' figures.
+`upload` scans the whole book in a background thread after a PDF is added
+(`start_book_scan` → `scan_book`, eight pages at a time; the Library row shows
+`figure_scans` progress, and a scan stops if the book is removed). Either way
+each scanned page is kept in the library database (`page_figures`, deleted
+with its source) **for good** — a page is never rescanned, so its numbering
+can't change under a link already handed out; the first scan of a page wins a
+race (`INSERT OR IGNORE`).
+
+**Addressing.** A figure is *page and position on the page*:
+`/api/sources/<id>/page/<p>/figure/<k>` (`figure_url`), from either finder.
+That's what `show_source_figure` and the tutor's library images use. The old
+whole-book index, `/api/sources/<id>/figure/<n>`, still serves layout figures
+for links made before v9.64.0 (cited figures are pinned anyway).
+
+**Falling back.** Vision runs only when `vision_ready()`: the setting says
+vision *and* the figure finder's vendor is configured (`factory.agent_ready`).
+Otherwise — and for any page whose scan failed (a model that can't read
+images, a network error), which is left unscanned so a later request retries —
+the layout miner answers for that page.
+
+**Measured, 2026-12-15.** On 15 pages of two library books, Haiku 5.5, Sonnet
+5.5 and Opus 5.5 found the same elements (every uncaptioned diagram and
+algorithm box the miner missed, none of its false "figures" from body text)
+at about $0.001, $0.013 and $0.026 a page, 1–5 s each; Haiku is the default.
+Snapping a model's box to `cluster_drawings` was tried and rejected — it
+dropped text labels and latched onto background panels. Pages are rendered at
+Claude's standard-tier size (1568 px, 1568 visual tokens), so no Claude model
+resizes them and pixel coordinates map straight back.
 
 ## A PDF attached to a paper (v9.27.0, legacy since v9.30.0)
 
@@ -426,7 +484,10 @@ about each.
 `test_embeddings.py` — device resolution (`auto` → sentence-transformers'
 own pick; explicit strings passed through) and the degradation ladder, with a
 fake `sentence_transformers` injected into `sys.modules` so no torch loads.
-`test_extract.py` — `extract_pdf` against **real in-memory PDFs** built with
+`test_figures.py` — the layout manifest, page-addressed figures, and the vision
+finder with a scripted model: lazy scans with neighbours, kept pages, a box
+shrunk to its ink, a failed scan falling back to layout, whole-book scans and
+their background runner. `test_extract.py` — `extract_pdf` against **real in-memory PDFs** built with
 pymupdf (the scanned/image-only rejection, and outline headings found past a
 running header and a one-page-early outline entry). `test_chunking.py` — the
 contracts every strategy shares (no overflow, no lost or cut words, whole-piece

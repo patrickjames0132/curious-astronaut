@@ -44,6 +44,7 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
         "default_chunking": sources_routes.sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": 254,
         "embedding": status,
+        "figure_scans": {},
     }
 
     def boom():
@@ -84,6 +85,39 @@ def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeyp
     assert seen["path"].endswith(".pdf")
     assert seen["existed_during_ingest"] is True
     assert not os.path.exists(seen["path"])  # temp file removed afterwards
+
+
+
+def test_a_pdf_upload_starts_a_whole_book_figure_scan_only_when_set(client, monkeypatch):
+    """Settings → Library → Figures → "Whole book, after upload" (v9.64.0)."""
+    from curious_astronaut.config import config
+
+    started: list[str] = []
+    monkeypatch.setattr(sources_routes.sources_service, "ingest_pdf", lambda path, title=None, on_progress=None: RECORD)
+    monkeypatch.setattr(sources_routes.sources_service, "start_book_scan", started.append)
+
+    def upload():
+        return frames(
+            client.post(
+                "/api/sources",
+                data={"file": (io.BytesIO(b"%PDF-1.4 fake"), "book.pdf")},
+                content_type="multipart/form-data",
+            )
+        )
+
+    assert upload() == [("done", RECORD)]
+    assert started == []  # lazy, the default
+    monkeypatch.setattr(config.sources.figures, "scan", "upload")
+    assert upload() == [("done", RECORD)]
+    assert started == [RECORD["id"]]
+
+
+def test_list_reports_running_figure_scans(client, monkeypatch):
+    monkeypatch.setattr(sources_routes.sources_service, "list_sources", lambda: [])
+    monkeypatch.setattr(
+        sources_routes.sources_service, "running_scans", lambda: {"s1": {"done": 8, "total": 40}}
+    )
+    assert client.get("/api/sources").json["figure_scans"] == {"s1": {"done": 8, "total": 40}}
 
 
 def test_url_ingestion_and_the_no_input_400(client, monkeypatch):
@@ -251,3 +285,26 @@ def test_list_says_why_the_library_is_unavailable(client, monkeypatch):
     assert body["available"] is False
     assert body["unavailable"] == "extra"
     assert body["max_tokens"] is None
+
+
+
+def test_page_figure_route_serves_png_and_404s(client, monkeypatch):
+    """The page-addressed figure route (v9.64.0): PNG on success; 404 (never
+    500) for an unknown source, page or figure."""
+    seen = []
+
+    def render(source_id, page, number):
+        seen.append((source_id, page, number))
+        return b"\x89PNG fake"
+
+    monkeypatch.setattr(sources_routes.sources_service, "render_page_figure", render)
+    response = client.get("/api/sources/src1/page/86/figure/2")
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+    assert seen == [("src1", 86, 2)]
+
+    def refuse(source_id, page, number):
+        raise sources_routes.sources_service.SourceError("no such figure")
+
+    monkeypatch.setattr(sources_routes.sources_service, "render_page_figure", refuse)
+    assert client.get("/api/sources/ghost/page/1/figure/1").status_code == 404

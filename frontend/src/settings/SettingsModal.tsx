@@ -46,6 +46,7 @@ import {
   SettingsError,
   type SettingsFieldError,
   type AppConfig,
+  type FigureSettings,
   type ChunkingStrategy,
   type ChunkingUnit,
   type SettingsPayload,
@@ -144,12 +145,13 @@ const SECTIONS = [
     icon: '📚',
     label: 'Library',
     blurb:
-      'Your library — uploaded PDFs and fetched web pages — made searchable on this machine: how the text is cut into passages, the local model that embeds them, and how many passages a search hands Nova. Nothing here calls an API; the text never leaves the computer.',
+      'Your library — uploaded PDFs and fetched web pages — made searchable on this machine: how the text is cut into passages, the local model that embeds them, how many passages a search hands Nova, and how figures are found in your PDFs. Searching never calls an API; finding figures with a vision model shows it the pages it scans.',
     pages: [
       { id: 'general', label: 'General' },
       { id: 'embedding', label: 'Embedding' },
       { id: 'chunking', label: 'Chunking' },
       { id: 'retrieval', label: 'Retrieval' },
+      { id: 'figures', label: 'Figures' },
     ],
   },
   {
@@ -735,7 +737,7 @@ function VendorApply({
   const why = !configured
     ? `Enter ${vendor === 'ollama' ? 'the server URL' : 'an API key'} above, then Save, to pick its models.`
     : tier
-      ? `${tier.advanced} for the lecturer, researcher and tutor; ${tier.light} for the summarizer and scouts.`
+      ? `${tier.advanced} for the lecturer, researcher and tutor; ${tier.light} for the summarizer, scouts and figure finder.`
       : models.vendors.includes(vendor)
         ? 'No models listed — is the key valid and the server reachable?'
         : 'Save the key first, then reopen Settings to pick its models.'
@@ -860,7 +862,7 @@ function pageDisabled(sub: object): string | undefined {
 }
 
 /** The three typed sub-blocks of `config.sources`. */
-type SourcesGroup = 'embedding' | 'chunking' | 'retrieval'
+type SourcesGroup = 'embedding' | 'chunking' | 'retrieval' | 'figures'
 
 /**
  * A text field on one of `config.sources`' sub-blocks.
@@ -979,6 +981,7 @@ function SourcesNumber({
   group,
   field,
   min,
+  max,
 }: {
   draft: AppConfig
   edit: Edit
@@ -986,12 +989,15 @@ function SourcesNumber({
   field: string
   /** 1 for a `PositiveInt` field, 0 for `NonNegativeInt`. */
   min: number
+  /** The field's upper bound, when it has one. */
+  max?: number
 }) {
   const block = draft.sources[group] as unknown as Record<string, number>
   return (
     <NumberInput
       value={block[field] ?? ''}
       min={min}
+      max={max}
       onChange={(value) => {
         if (value === '') return
         edit((next) => {
@@ -1803,6 +1809,73 @@ const ROW_DEFS: RowDef[] = [
     hint: "How much of a passage's end is repeated at the start of the next, in the unit above, so a sentence straddling a boundary stays findable from either side. Whole words, sentences or paragraphs are carried, never part of one. Must be smaller than the passage size.",
     control: (draft, edit) => (
       <SourcesNumber draft={draft} edit={edit} group="chunking" field="overlap" min={0} />
+    ),
+  },
+  {
+    key: 'figures-finder',
+    section: 'sources',
+    page: 'figures',
+    label: 'Find figures with',
+    hint: 'How figures are found in your PDFs, for Nova and lessons to show. A vision model looks at each page like a reader and boxes every figure, diagram, table and algorithm, captioned or not, trimmed tight to the figure itself; it shows the model the pages it scans and costs a little per page (about $0.001 with Haiku). Layout rules are free and local, but find only captioned figures and can take in nearby text. Without a working model, layout rules are used.',
+    control: (draft, edit) => (
+      <select
+        value={draft.sources.figures.finder}
+        onChange={(event) =>
+          edit((next) => {
+            next.sources.figures.finder = event.target.value as FigureSettings['finder']
+          })
+        }
+      >
+        <option value="vision">Vision model</option>
+        <option value="layout">Layout rules</option>
+      </select>
+    ),
+  },
+  {
+    key: 'figures-model',
+    section: 'sources',
+    page: 'figures',
+    label: 'Model',
+    hint: 'The model that looks at pages, when figures are found with a vision model. It must be able to read images. Haiku is as good at this as the bigger models and costs far less.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="figure_finder" models={models} />
+    ),
+  },
+  {
+    key: 'figures-scan',
+    section: 'sources',
+    page: 'figures',
+    label: 'When to scan',
+    hint: 'Page by page scans a page the first time a figure on it is asked for, so you pay only for pages that are used; the first figure from a page takes a few seconds. Whole book scans every page in the background after a PDF is added (a 500-page book is about $0.50 with Haiku), for books added from now on. Pages already scanned are kept either way.',
+    control: (draft, edit) => (
+      <select
+        value={draft.sources.figures.scan}
+        onChange={(event) =>
+          edit((next) => {
+            next.sources.figures.scan = event.target.value as FigureSettings['scan']
+          })
+        }
+      >
+        <option value="lazy">Page by page, when needed</option>
+        <option value="upload">Whole book, after upload</option>
+      </select>
+    ),
+  },
+  {
+    key: 'figures-neighbor-pages',
+    section: 'sources',
+    page: 'figures',
+    label: 'Pages around',
+    hint: 'Pages scanned on each side of the one asked for (0–5), at the same time. A figure is often set a page after the text about it, and Nova is shown the figures on these pages when the one it asked for has none.',
+    control: (draft, edit) => (
+      <SourcesNumber
+        draft={draft}
+        edit={edit}
+        group="figures"
+        field="neighbor_pages"
+        min={0}
+        max={5}
+      />
     ),
   },
   {

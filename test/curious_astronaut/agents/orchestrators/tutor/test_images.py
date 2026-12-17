@@ -82,7 +82,19 @@ def library(monkeypatch):
         ]
     }
     monkeypatch.setattr(images.sources, "search", search)
-    monkeypatch.setattr(images.sources, "get_source_figures", lambda source_id: manifest)
+
+    def figures_near(source_id, page, reach):
+        # The layout finder's shape: (page, position on the page, entry).
+        on_page: dict[int, list] = {}
+        for entry in manifest["floats"]:
+            on_page.setdefault(entry["page"], []).append(entry)
+        return [
+            (near, number, entry)
+            for near in range(page - reach, page + reach + 1)
+            for number, entry in enumerate(on_page.get(near, []), start=1)
+        ]
+
+    monkeypatch.setattr(images.sources, "figures_near", figures_near)
     return searched
 
 
@@ -114,8 +126,8 @@ def test_library_figures_near_the_matching_passage(library):
     found = images._library_candidates("a backup diagram for the Bellman optimality equation")
     # The page's own figure first, then its neighbour; the table and the far
     # figure are left out.
-    assert [candidate.key for candidate in found] == ["library:sutton:3", "library:sutton:0"]
-    assert found[0].image == "/api/sources/sutton/figure/3"
+    assert [candidate.key for candidate in found] == ["library:sutton:86:2", "library:sutton:87:1"]
+    assert found[0].image == "/api/sources/sutton/page/86/figure/2"
     assert (found[0].credit, found[0].page) == ("Sutton & Barto", 86)
     assert found[0].link == "/api/sources/sutton/pdf#page=86"
     assert library == ["a backup diagram for the Bellman optimality equation"]
@@ -218,9 +230,13 @@ def test_a_key_only_reads_what_it_may(monkeypatch):
     monkeypatch.setattr(images.arxiv, "fetch_image", lambda url: (b"gif", "image/gif"))
     monkeypatch.setattr(images.pdf_service, "render_figure", lambda token, index: b"png")
     monkeypatch.setattr(images.sources, "render_source_figure", lambda source, index: b"lib")
+    monkeypatch.setattr(
+        images.sources, "render_page_figure", lambda source, page, number: b"page-lib"
+    )
     assert images.image_bytes(f"ar5iv:{AR5IV}") == (b"gif", "image/gif")
     assert images.image_bytes("pdf:tok:0") == (b"png", "image/png")
-    assert images.image_bytes("library:sutton:3") == (b"lib", "image/png")
+    assert images.image_bytes("library:sutton:3") == (b"lib", "image/png")  # before v9.64.0
+    assert images.image_bytes("library:sutton:86:2") == (b"page-lib", "image/png")
     for unsafe in (
         "ar5iv:http://169.254.169.254/latest",
         "https://example.com/x.png",

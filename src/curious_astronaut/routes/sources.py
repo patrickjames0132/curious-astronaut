@@ -9,7 +9,8 @@ POST /api/sources/<id>/rechunk -> cut a source again another way, streaming prog
 POST /api/sources/reembed -> re-embed the whole library with the configured model
 POST /api/sources/reembed/cancel -> stop a running re-embed (nothing changes)
 DEL  /api/sources/<id>  -> remove a source from the library
-GET  /api/sources/<id>/figure/<n> -> one mined source figure, rendered to PNG
+GET  /api/sources/<id>/page/<p>/figure/<k> -> figure k on page p, rendered to PNG
+GET  /api/sources/<id>/figure/<n> -> entry n of the layout manifest (links before v9.64.0)
 
 Ingestion streams SSE: ``progress`` frames (``{done, total}`` chunks
 embedded — embedding is where the time goes) and then ``done`` (the stored
@@ -36,7 +37,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
-from ..config import Chunking
+from ..config import Chunking, config
 from ..services import sources as sources_service
 from ..services.sources import store as sources_store
 from ..storage import sessions as sessions_store
@@ -67,7 +68,9 @@ def api_sources_list() -> Response:
         isn't loaded. Free here: the availability check already loaded it.
         ``embedding`` is ``store.embedding_status`` — which model filled the
         library, the configured one, and whether it needs re-embedding — or
-        None when that check fails.
+        None when that check fails. ``figure_scans`` maps a source id to
+        ``{done, total}`` pages while its whole-book figure scan runs
+        (``scan: "upload"``, v9.64.0).
     """
     max_tokens = None
     embedding = None
@@ -86,6 +89,7 @@ def api_sources_list() -> Response:
         "default_chunking": sources_service.ChunkSpec.from_config().to_dict(),
         "max_tokens": max_tokens,
         "embedding": embedding,
+        "figure_scans": sources_service.running_scans(),
     })
 
 
@@ -185,12 +189,16 @@ def api_sources_add() -> ResponseReturnValue:
 
         def ingest_upload(on_progress: sources_service.ProgressFn) -> dict:
             try:
-                return sources_service.ingest_pdf(tmp_path, title=title, on_progress=on_progress)
+                record = sources_service.ingest_pdf(tmp_path, title=title, on_progress=on_progress)
             finally:
                 try:
                     os.remove(tmp_path)
                 except OSError:
                     pass
+            # Settings → Library → Figures → "Whole book at upload" (v9.64.0).
+            if config.sources.figures.scan == "upload":
+                sources_service.start_book_scan(record["id"])
+            return record
 
         return sse_response(_ingest_stream(ingest_upload))
 
@@ -244,6 +252,37 @@ def api_sources_rechunk(source_id: str) -> ResponseReturnValue:
                 source_id, spec, on_progress=on_progress
             )
         )
+    )
+
+
+@bp.get("/api/sources/<source_id>/page/<int:page>/figure/<int:number>")
+def api_source_page_figure(source_id: str, page: int, number: int) -> ResponseReturnValue:
+    """Serve figure ``number`` on ``page`` of a source, rendered to PNG.
+
+    The address figures have had since v9.64.0, from either finder
+    (``services/sources/figures.py``). Under vision, an unscanned page is
+    scanned first, so the first request for a page can take a few seconds.
+
+    Args:
+        source_id: The source's id.
+        page: The 1-based page.
+        number: The figure's 1-based position on the page.
+
+    Returns:
+        PNG bytes with a day-long cache header; 404 for an unknown source,
+        page or figure, or a source with no stored PDF.
+    """
+    try:
+        payload = sources_service.render_page_figure(source_id, page, number)
+    except Exception:
+        log.warning(
+            "source figure render failed for %s p.%d #%d", source_id, page, number, exc_info=True
+        )
+        return Response(status=404)
+    return Response(
+        payload,
+        mimetype="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 

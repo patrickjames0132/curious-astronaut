@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS library_meta (
     key   TEXT PRIMARY KEY,                  -- 'embedding_model' | 'embedding_dim'
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS page_figures (
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    page      INTEGER NOT NULL,              -- 1-based
+    finder    TEXT NOT NULL,                 -- the model that scanned it, e.g. 'anthropic:claude-haiku-5-5'
+    entries   TEXT NOT NULL,                 -- JSON list of figure entries
+    PRIMARY KEY (source_id, page)
+);
 """
 
 # Columns added after the table first shipped, as ``(name, type)``: a library
@@ -653,3 +660,75 @@ def delete_source(source_id: str) -> bool:
     except OSError:  # the rows are gone either way; a stray file is harmless
         log.warning("couldn't remove stored PDF for %s", source_id, exc_info=True)
     return cursor.rowcount > 0
+
+
+# --- figures found per page by the vision finder (v9.64.0) ----------------------
+# One row per scanned page, deleted with its source (ON DELETE CASCADE). Kept
+# here, not in the TTL'd ``cache`` table, because a page's figures are
+# addressed by position on the page (``/page/<p>/figure/<k>``): rescanning
+# could renumber them, so a page is scanned once and kept.
+
+
+def get_page_figures(source_id: str, page: int) -> list[dict] | None:
+    """The figures found on one page, if the page has been scanned.
+
+    Args:
+        source_id: The source's id.
+        page: The 1-based page.
+
+    Returns:
+        The page's figure entries (possibly empty), or None when the page has
+        never been scanned.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT entries FROM page_figures WHERE source_id = ? AND page = ?",
+            (source_id, page),
+        ).fetchone()
+    return None if row is None else list(json.loads(row["entries"]))
+
+
+def set_page_figures(source_id: str, page: int, finder: str, entries: list[dict]) -> None:
+    """Record the figures found on one page, keeping the first scan if raced.
+
+    Two requests can scan the same page at once (a figure asked for while the
+    upload scan runs); the first to finish wins, so a page's numbering never
+    changes under a link already handed out.
+
+    Args:
+        source_id: The source's id.
+        page: The 1-based page.
+        finder: The model that scanned it.
+        entries: The page's figure entries.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO page_figures (source_id, page, finder, entries) "
+            "VALUES (?, ?, ?, ?)",
+            (source_id, page, finder, json.dumps(entries)),
+        )
+
+
+def scanned_pages(source_id: str) -> int:
+    """How many of a source's pages the vision finder has scanned.
+
+    Args:
+        source_id: The source's id.
+
+    Returns:
+        The number of scanned pages.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM page_figures WHERE source_id = ?", (source_id,)
+        ).fetchone()
+    return int(row[0])

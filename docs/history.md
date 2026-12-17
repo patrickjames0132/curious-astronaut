@@ -3109,6 +3109,42 @@ now lives in the parent exploration; switching graphs resumes its own transcript
 
 ### Bring-your-own sources
 
+- [x] **Find library figures with a vision model** *(v9.64.0, 2026-12-16)* —
+      reframed 2026-12-15 from "Revisit OCR for library embeddings": what was
+      wanted was better figure screenshots, not text out of scans. The
+      caption-anchored miner (`services/pdf/floats.py`) only finds what it can
+      anchor and grows each box from nearby drawings, so in Sutton & Barto it
+      swallowed grey example panels and paragraphs of body text, mined "Figure
+      2.2 compares…" body text as a figure, and never saw the uncaptioned
+      backup diagrams. Now a page is rendered and shown to a new one-shot
+      agent, **`figure_finder`** (`agents/orchestrators/figure_finder`), which
+      boxes every figure, diagram, chart, table, algorithm and code listing,
+      captioned or not; `services/pdf/ink.py` converts its pixel boxes to PDF
+      points, drops nested boxes and **shrinks each box to the ink inside it**.
+      - **Spike (2026-12-15, $0.60 total):** Haiku 5.5, Sonnet 5.5 and Opus 5.5
+        found the same elements on 15 pages of two books, at about $0.001,
+        $0.013 and $0.026 a page — Haiku is the default. Snapping a box to
+        `cluster_drawings` (the ticket's guessed hybrid) was rejected: it lost
+        text labels and grabbed background panels. Shrink-to-ink won.
+      - **All tunable, on a new Settings › Library › Figures page**
+        (`config.sources.figures`): finder (vision / layout rules), when to
+        scan (`lazy` page by page — the default — or the whole book after
+        upload, with progress on the Library row), pages scanned around a
+        requested one (0–5, default 2), and the figure finder's model.
+      - **Layout stays as the fallback**: chosen in Settings, when no model
+        can run (the v9.45.0 keyless pattern), or for a page whose scan failed
+        (retried next time).
+      - **Scanned pages are kept for good** (`page_figures` in the library
+        database, first scan wins), and figures are now addressed by page and
+        position: `/api/sources/<id>/page/<p>/figure/<k>`. The old manifest
+        address still serves layout figures for older links.
+      - **Privacy changed:** the Library's "nothing leaves the machine" holds
+        for search and embedding, but the vision finder shows the model the
+        pages it scans; the Settings blurb and docs say so.
+      - **Absorbed** the "Render page region" fallback ticket (uncaptioned
+        inline diagrams, filed 2026-07-19): the vision finder boxes them
+        directly. The Feynman Vol. 3 investigation stays open, untried.
+      *(From the `todos.md` inbox, 2026-11-29; reframed 2026-12-15.)*
 - [x] **Nova beside the library's viewer reaches every exploration's
       chats** *(v9.63.0, Patrick, 2026-12-16)*: stage 2c of the library
       plan. Patrick: *"I was wrong by not allowing Nova in the Viewer to

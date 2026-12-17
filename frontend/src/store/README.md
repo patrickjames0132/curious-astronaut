@@ -255,7 +255,8 @@ session all fall back to. It stays a separate file because `workspace.ts`,
 `explorations.ts` and `threadPersistence.ts` import one another, and a
 constant in any one of them would sit inside that cycle.
 
-`library.ts` loads uploaded sources once and refreshes after source operations.
+`library.ts` loads uploaded sources once and refreshes after source operations
+(and, since v9.64.0, keeps `figureScans`: running whole-book figure scans).
 `highlight.ts` contains serializable paper ids and clears on navigation;
 since v8.45.0 it also holds the Reader's lit passages (`passages`: the
 thread, the answer, the passage its question was asked about, that

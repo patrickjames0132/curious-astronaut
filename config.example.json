@@ -42,6 +42,11 @@
       "hybrid": true,
       "rrf_k": 60,
       "chat_k": 8
+    },
+    "figures": {
+      "finder": "vision",
+      "scan": "lazy",
+      "neighbor_pages": 2
     }
   },
   "pdf": {
@@ -136,6 +141,11 @@
           "min_images": 2,
           "image_searches": 4
         }
+      },
+      {
+        "id": "figure_finder",
+        "model": "anthropic:claude-haiku-5-5",
+        "extras": {}
       }
     ]
   },

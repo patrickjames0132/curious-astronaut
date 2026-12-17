@@ -196,6 +196,14 @@ modal's Open).
   library clears the state (the next upload makes the table for the new
   model).
 
+- **A whole-book figure scan** (v9.64.0): with Settings › Library › Figures
+  set to scan the whole book after upload, the server scans a new PDF's pages
+  for figures in the background. While it runs, the list response's
+  `figure_scans` gives its `{done, total}` pages (kept in the `library` slice
+  as `figureScans`), the row adds "finding figures, N of M pages", and the
+  open modal reloads the list every 3 s until no scan is left — the only
+  polling here, and only while there's something to watch.
+
 ## Who uses it / verified
 
 Rendered by the shell behind the header's 📚 toggle. `tsc` strict +

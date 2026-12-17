@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.63.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.64.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -391,24 +391,11 @@ than deleted so the plan doesn't get re-proposed.
       don't search"* and nothing expresses that — with a library in scope the
       guard would override an explicit instruction.
       *(Filed 2026-08-06; scope-trimmed 2026-08-08.)*
-- [ ] **"Render page region" fallback for uncaptioned inline diagrams** — the
-      v5.28.0 figure miner is caption-anchored, so a diagram with no caption
-      (Sutton & Barto's inline backup diagrams; pseudo-code "figures" in very
-      old PDFs) has nothing to anchor on and correctly reports "not
-      extractable" — the one honest gap left after the Sarsa(λ) fixes. A
-      fallback could let the agent show such a diagram anyway by rendering a
-      *page region* rather than a manifest entry: e.g. a
-      `show_source_page(source_id, page)` tool (whole page, or the page's
-      largest drawing neighborhood via the existing cluster machinery), traded
-      against the risk of shipping half a page of body text as an "image".
-      Needs a crop heuristic that doesn't reintroduce the mislabeling problem
-      the caption echo just fixed — the tool result must say exactly what's
-      being shown ("page 87 of X", not a figure designation). *(Filed
-      2026-07-19, out of the v5.28.0 browser tests.)*
 - [ ] **Investigate: no figures extractable from the Feynman Lectures Vol. 3** —
       the library figure miner comes up empty on *Quantum Mechanics* (Vol. 3),
       so the librarian can't show anything from it. Unknown yet whether this is
-      the known caption-anchoring gap (the ticket above — a book whose figures
+      the known caption-anchoring gap (first try the vision finder, v9.64.0,
+      which doesn't need captions — a book whose figures
       are captioned in a form `CAPTION_RE` doesn't match, e.g. "Fig. 3–2" with
       an en-dash, or captions set as running text rather than their own block),
       a text-layer problem (the volume may be a scan, or have figures drawn as
@@ -1612,43 +1599,6 @@ than deleted so the plan doesn't get re-proposed.
       loads and runs every model in use (memory and latency), and each upload
       asks which model. Worth it only for a genuinely mixed library where
       different models suit different documents; measure before building.
-- [ ] **Find library figures with a vision model** — *(reframed 2026-12-15
-      from "Revisit OCR for library embeddings": what's wanted is better
-      figure screenshots, not text out of scans.)* Today's figures come from
-      the geometric miner in `services/pdf/floats.py`: find a caption block
-      matching `CAPTION_RE` ("Figure 3:"), take the image placements and
-      vector-drawing clusters right next to it, grow that box by chaining in
-      nearby pieces, and save only the box; `render_float` screenshots it
-      (`get_pixmap(clip=…)`) on demand. It misses whatever it can't anchor —
-      uncaptioned inline diagrams, captions in forms the regex doesn't know,
-      figures drawn as text — and can crop wrong when pieces chain in or out.
-      **The idea:** render a page to an image and have a vision model (Claude)
-      say where its figures are — box, kind, label, caption — captioned or
-      not. **Keep the geometric miner as the fallback, behind a setting**
-      (vision vs. the free layout rules) for anyone watching token costs, and
-      fall back to it automatically when there's no AI key (the v9.45.0
-      keyless pattern).
-      - **Spike first: box accuracy.** A vision model's coordinates are
-        approximate. Measure them against the PDF's own geometry; likely
-        shape is a hybrid — the model says *which* figures and roughly
-        *where*, and the box snaps to the PyMuPDF image/drawing rects it
-        overlaps.
-      - **Cost shape.** Per page, not per book: a 550-page textbook at upload
-        is real money. Prefer finding figures lazily, per page, when a figure
-        on that page is first asked for, and cache the manifest as today.
-      - **Weigh a local layout model too** (a document-layout detector run on
-        the page image, as an optional extra behind
-        `curious_astronaut.optional.require`): free and private, but one more
-        heavy dependency.
-      - **Absorbs** the "Render page region" fallback ticket and probably the
-        Feynman Vol. 3 investigation (both under "Teacher & agent reach").
-      - **Same model, later wins:** describing a figure so its content becomes
-        searchable, and transcribing scanned pages (the original OCR ask,
-        parked: no library source here lacks a text layer — two books, 25
-        text-less pages of 943, measured December 2026; the pip-only RapidOCR
-        removed the old Tesseract objection if it's ever wanted).
-      Read [docs/pdf-mining.md](docs/pdf-mining.md) first. *(From the
-      `todos.md` inbox, 2026-11-29; reframed 2026-12-15.)*
 - [ ] **Remove the developer's name from the source code** — code
       comments across the backend and frontend credit design calls inline,
       as "(Patrick, 2026-11-30: …)" or "(v9.15.0, Patrick)": about 1,250

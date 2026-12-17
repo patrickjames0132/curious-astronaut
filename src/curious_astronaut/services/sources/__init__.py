@@ -43,7 +43,18 @@ from __future__ import annotations
 from .chunking import Block, ChunkSpec
 from .embeddings import max_tokens
 from .errors import SourceError
-from .figures import get_source_figures, render_source_figure
+from .figures import (
+    figure_url,
+    figures_near,
+    get_source_figures,
+    page_figures,
+    render_page_figure,
+    render_source_figure,
+    running_scans,
+    scan_book,
+    start_book_scan,
+    vision_ready,
+)
 from .ingest import (
     ProgressFn,
     ReembedCancelled,
@@ -79,6 +90,8 @@ __all__ = [
     "delete_source",
     "embedding_status",
     "get_source",
+    "figure_url",
+    "figures_near",
     "get_source_figures",
     "ingest_pdf",
     "ingest_url",
@@ -86,6 +99,12 @@ __all__ = [
     "max_tokens",
     "rechunk_source",
     "reembed_library",
+    "page_figures",
+    "render_page_figure",
     "render_source_figure",
+    "running_scans",
+    "scan_book",
+    "start_book_scan",
+    "vision_ready",
     "search",
 ]

@@ -174,6 +174,30 @@ def test_an_old_embedding_dim_still_loads():
     assert not hasattr(embedding, "dim")
 
 
+def test_a_config_from_before_figure_settings_still_loads():
+    """v9.64.0 added ``sources.figures`` and the ``figure_finder`` agent; a
+    config.json without either loads with the defaults instead of failing."""
+    cfg = example_config()
+    del cfg["sources"]["figures"]
+    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "figure_finder"]
+    loaded = Config.model_validate(cfg)
+    figures = loaded.sources.figures
+    assert (figures.finder, figures.scan, figures.neighbor_pages) == ("vision", "lazy", 2)
+    (finder,) = [agent for agent in loaded.llm.agents if agent.id == "figure_finder"]
+    assert finder.model == "anthropic:claude-haiku-5-5"
+
+
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [("finder", "ocr"), ("scan", "never"), ("neighbor_pages", -1), ("neighbor_pages", 6)],
+)
+def test_figure_settings_are_checked(field, bad_value):
+    cfg = example_config()
+    cfg["sources"]["figures"][field] = bad_value
+    with pytest.raises(ValidationError, match=field):
+        Config.model_validate(cfg)
+
+
 def test_missing_user_chosen_config_file_errors(tmp_path):
     """A sidecar-named file that doesn't exist is an error (only the DEFAULT
     config.json is auto-created from the example — see load_settings)."""

@@ -1314,7 +1314,8 @@ export const SETTINGS_TOUR: TourStep[] = [
     body:
       'Model Providers holds the credentials for each vendor Curious Astronaut can reach — Google ' +
       'and a local Ollama cost nothing. Under each one, "Apply Default Models" puts the ' +
-      'lecturer and researcher on its advanced model and the summarizer and scouts on its ' +
+      'lecturer and researcher on its advanced model and the summarizer, scouts and figure ' +
+      'finder on its ' +
       'light one in one click, and takes you to Agent Settings to see it — the quick way ' +
       'onto a free tier, or off a vendor that is rate-limiting you.',
     stage: 'agents/providers',
@@ -1347,7 +1348,8 @@ export const SETTINGS_TOUR: TourStep[] = [
     body:
       'Retrieval sets how many passages Nova gets per search of your library. ' +
       'Embedding picks the local model and device; Chunking decides how the text is cut ' +
-      'into passages — change the model and the library needs re-ingesting.',
+      'into passages — change the model and the library needs re-ingesting. Figures ' +
+      'chooses how the pictures in your PDFs are found: by a vision model, or free layout rules.',
     stage: 'sources/retrieval',
     presentIf: SETTINGS_NAV,
   },
