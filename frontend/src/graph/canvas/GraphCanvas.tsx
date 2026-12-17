@@ -27,6 +27,8 @@ import {
   DIM_EDGE,
   EDGE_COLOR,
   SELECTION_RING,
+  ANSWER_GLOW,
+  ANSWER_RING,
   SURVEY_COLOR,
   UNKNOWN_EDGE,
   dimColor,
@@ -201,7 +203,7 @@ export default function GraphCanvas({
         if (isLit && !dim) {
           ctx.beginPath()
           ctx.arc(node.x, node.y, radius + 5, 0, 2 * Math.PI)
-          ctx.fillStyle = 'rgba(255,209,102,0.22)'
+          ctx.fillStyle = ANSWER_GLOW
           ctx.fill()
         }
         ctx.beginPath()
@@ -232,7 +234,7 @@ export default function GraphCanvas({
         ctx.stroke()
         if (isLit && !dim) {
           ctx.lineWidth = 2 / globalScale
-          ctx.strokeStyle = '#ffd166'
+          ctx.strokeStyle = ANSWER_RING
           ctx.stroke()
         }
         if (isPinned && !dim) {

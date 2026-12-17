@@ -86,7 +86,7 @@ describe('asking where the router placed it', () => {
       expect(body.nodes.map((item) => item.id)).toEqual(['atari', 'dqn'])
       handlers.onDiscovery?.({ nodes: [{ ...node('nfq'), idx: 3 } as GraphNode], edges: [] })
       handlers.onToken('It built on [2] and [3].')
-      handlers.onCited(['dqn'])
+      handlers.onCited(['dqn'], [])
     })
     const tag = { threadId: 'atari', title: 'Playing Atari', tool: 'graph' as const }
     await store.dispatch(askAt(tag, QUESTION))

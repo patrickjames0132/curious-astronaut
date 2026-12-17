@@ -1124,6 +1124,48 @@
 
 ### AI teacher & lectures
 
+- [x] **Nova reads the course: its lessons, its nodes, and the gold they
+      light** *(v9.71.0, Patrick, 2026-12-17)* — the Knowledge Graph's first
+      two Backlog tickets, built together: "What Nova knows of the
+      Knowledge Graph" and "Light up the nodes Nova is talking about".
+      **What Nova saw before:** the course as a title-only outline with no
+      ids, the open lesson whole and the first 1,200 characters of every
+      other. An answer lit nothing on the graph.
+      - **The outline is numbered** (`[C1]`, `[C2]`…, marked "lesson
+        written"), and a new tool, **`read_lesson(concept=N)`**, reads one
+        whole. The prompt tells Nova to reuse the lessons before writing its
+        own explanation, and to list the items it drew on in `concepts`
+        (never `[Cn]` in prose). The first read of a lesson costs a step;
+        rereading is free. The tool is offered only beside a course, and not
+        to a quick answer. The other lessons' openings left the prompt.
+      - **A chip per lesson read**: "🎓 Read the lesson on *title*", whose
+        link opens the lesson; one not written yet says so.
+      - **Lessons ground the answer** (Patrick: "Lessons needs to show up in
+        the grounding"). The line says "grounded in 2 course lessons",
+        joined with sources, papers and pages, and folds open to a "Course
+        lessons" list whose rows open each lesson. The open lesson is in the
+        prompt whole, so it counts when the answer lists it.
+      - **What an answer drew on lights in gold**, as on the Citation Graph:
+        a glow and a ring, drawn together with the open item, until Esc;
+        clicking the answer lights them again. The colours moved into
+        `graph/theme.ts` (`ANSWER_GLOW`, `ANSWER_RING`) so the two graphs
+        share them. The course's glow is 3 wide, not the Citation Graph's 5:
+        its nodes are smaller and shown closer, so 5 read as a bigger halo
+        (Patrick). Blue rings stay the reader's selection.
+      - **The selection is Nova's scope** (Patrick: let the reader pick the
+        nodes Nova must ground in). While concepts are picked, a question
+        sends them `chosen`. The server marks them in the outline and
+        carries their lessons whole, under a 60k ceiling of their own, with
+        the instruction to answer from them. They count as read up front: a
+        chip each, grounding, gold. The bar says "Asking about your 2
+        selected concepts, from their lessons". The selection stays
+        `KnowledgeNetwork`'s state, mirrored to `knowledge/courseSelection.ts`.
+      - **A course answer clicked from another view goes there**, as graph
+        and Reader answers already did (`elsewhere`): its course opens with
+        its concepts lit, and its lessons open from its step or grounding.
+      - The paper's own figures stay out of reach in course answers (no
+        numbered paper), filed as its own ticket.
+
 - [x] **Web search finds pages about papers, not the papers themselves**
       *(v9.60.0, Patrick, 2026-12-16)*. An answer's WEB list had been
       showing arXiv abstracts and OpenReview pages that were already in its
@@ -7055,6 +7097,76 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **Nova thinking, on the launcher** *(v9.70.0, 2026-12-17)* — closing
+      the chat mid-answer left nothing saying Nova was still at it: the
+      floating astronaut sat smiling as if idle (Patrick).
+      - **The painting:** while an answer is still coming anywhere (an
+        exploration's chat or a source's: `App`'s `novaThinking`), the
+        launcher is Patrick's thinking Nova (`public/nova-thinking.webp`, the
+        ⁰₀° face), cut as the margin paintings are (paper flood-filled to
+        transparent, the edge pulled in) and scaled to the still's own box, so
+        rest and thinking swap without a jump.
+      - **The star across his forehead:** Patrick painted five frames, rest
+        plus the star on each of the constellation's four points, and asked
+        whether they'd need interpolating. They didn't: the rest frame is the
+        picture, the points were measured by differencing each frame against
+        it, and the star is drawn over it — a round-capped near-zero dash on
+        that path, `pathLength`-normalised, so it glides at a constant speed,
+        fading in at the first point and out past the last.
+      - **Hovered, he turns and bobs as at rest:** first just a 23° turn to
+        stand him up, then the whole choreography. With one painting rather
+        than a sheet, the launcher's own frame loop moves the picture:
+        `launcherFrames.ts`'s `THINKING_POSES` gives each of the sheet's 76
+        frames a turn about (99, 100) and a shift, measured by finding the
+        constellation in every frame and comparing its ends with frame 0's.
+        The turned painting sits on the standing frame almost exactly, and
+        every hover rule (the rest between bobs, finishing the drop when let
+        go, unwinding a half-made turn) holds for free. A turn can't swing
+        his body round to face us as the painted frames do; at 96px it reads.
+      - **Reduced motion:** still, the star lit mid-constellation.
+      - **Help in the same change:** the "Meet Nova" tour step and the
+        assistant README. The full-size frames stay out of the repo, as the
+        other source paintings do.
+
+- [x] **The rail's working marks: a bubbling beaker, a sparkling telescope,
+      the Library's rising letters** *(v9.69.0, 2026-12-17)* — the folded
+      rail said "still working" with a plain spinner in the beaker's place,
+      and said nothing at all for an exploration still answering or a
+      library embedding (Patrick: no spinners there; marks that light up,
+      like the chat bar's sweeping ring).
+      - **Skylab:** folded, while a notebook runs or a place link opens the
+        Reader, the beaker *bubbles* (`SkylabIcon`'s `bubbling`): three
+        near-white bubbles rise from the bottom, drift in to clear the neck
+        and fade out of the mouth, while the beaker's glow breathes on the
+        same 1.8s beat. The bubbles alone were barely noticeable at 16px;
+        the glow and the brighter, larger bubbles are what made it read.
+      - **Explorations:** folded, while any exploration's answer is still
+        coming (the rows' three dots, which folding hides), three gold
+        sparkles in the helmet's `--seed-ref` twinkle about the 🔭
+        (`shell/TelescopeSparkles.tsx`), fading in, flaring and fading out a
+        third of a cycle apart, each nudged by eye to sit close to the emoji.
+      - **Library:** a pill like Skylab's "Running…", "Embedding…" while a
+        source embeds (upload, URL, re-chunk or re-embed: `Sources` holds
+        `LIBRARY_EMBEDDING_BUSY` in the busy registry, so it shows with the
+        modal closed) or "Answering…" while Nova answers in a source's own
+        chats; folded, a, ∑, π and ƒ rise out of the 📚 and fade
+        (`shell/LibraryLetters.tsx`), in a new warm parchment
+        `--library-ink`.
+      - **Tried and dropped along the way:** a glowing dot running round each
+        icon's outline at constant speed (a near-zero dash on a
+        `pathLength`-normalised track). Kept for neither: the beaker's dot
+        gave way to the bubbles, and the telescope was a hand-drawn stand-in
+        for 🔭, since an emoji is the font's drawing, with no outline of
+        ours to trace. Orbiting the real emoji came next, then the sparkles.
+      - **Fixed in passing:** a library space's running answer counted as an
+        exploration's, setting the 🔭 sparkling for an answer no rail row
+        showed (spaces are never listed). `useExplorations` now splits it out
+        as `libraryAnswering`, for the Library item.
+      - **Reduced motion:** each holds still, lit — the bubbles in the
+        liquid, the sparkles and letters in place, the beaker at full glow.
+      - **Help in the same change:** the tour's Library step, the shell,
+        Skylab and library READMEs.
 
 - [x] **Remove the Knowledge Graph's 3D view** *(v9.68.0, 2026-12-17)* —
       it served no purpose (Patrick). Added "just for kicks" in v8.14.0, it

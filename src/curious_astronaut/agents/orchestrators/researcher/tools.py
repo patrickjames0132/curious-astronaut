@@ -73,6 +73,34 @@ class NotebookCell:
 
 
 @dataclass(frozen=True)
+class CourseItem:
+    """One item of the Knowledge Graph's course, as Nova reads it (v9.71.0).
+
+    The outline numbers the items ``[C1]``, ``[C2]``, … in teaching order;
+    ``read_lesson`` takes that number and the answer names its concepts by
+    it, so the model never sees a node id, as with ``[n]`` papers.
+
+    Attributes:
+        number: Its ``[Cn]`` number, 1-based.
+        id: The course node's id, which the graph lights.
+        title: Its name.
+        lesson: Its lesson as written so far, image markers removed; ''
+            when none is written yet.
+        chosen: The student picked it on the graph: the answer is grounded
+            in its lesson, which the prompt carries whole.
+        open: Its lesson is the one the student has open, which the prompt
+            carries whole too.
+    """
+
+    number: int
+    id: str
+    title: str
+    lesson: str = ""
+    chosen: bool = False
+    open: bool = False
+
+
+@dataclass(frozen=True)
 class RunBudget:
     """How much running one Autonomous answer may do (Skylab stage 5).
 
@@ -188,6 +216,13 @@ class ResearcherDeps:
     #: then as Nova's own edits (``running.write_cell`` / ``insert_cell``)
     #: change them, so a cell it just wrote is what runs.
     notebook: list[NotebookCell] = field(default_factory=list)
+    #: The Knowledge Graph's course, numbered (v9.71.0): what ``read_lesson``
+    #: reads and the answer's ``concepts`` index into. Empty off the course,
+    #: and then ``read_lesson`` isn't offered.
+    course: list[CourseItem] = field(default_factory=list)
+    #: The course items whose lessons Nova read this answer, by node id, in
+    #: the order read: they light on the graph with the concepts it names.
+    lessons_read: list[str] = field(default_factory=list)
     #: How many more cell edits Nova may make this answer.
     cell_edits_left: int = 0
     #: How many more cells Nova may run this answer.
@@ -1026,6 +1061,46 @@ def show_source_figure(
     # Everything past the step charge — resolution, dedupe, slot, events —
     # lives in agents/library_figures.py.
     return library_figures.attach_source_figure(deps, source_id, page, figure)
+
+
+#: The most of one lesson ``read_lesson`` returns: a lesson runs to a few
+#: thousand characters, so this only stops a pathological one.
+LESSON_CHARS = 20000
+
+
+def read_lesson(ctx: RunContext[ResearcherDeps], concept: int) -> str:
+    """Read the whole lesson the course has written on one of its items.
+    Start here when a question is about a concept whose lesson is written:
+    reuse what it teaches, and add your own knowledge or a search only where
+    it falls short.
+
+    Args:
+        ctx: The run context carrying the researcher's deps (framework-injected).
+        concept: The item's number in the course outline, the ``3`` of ``[C3]``.
+
+    Returns:
+        The lesson, or a message saying it isn't written yet or the number is
+        wrong.
+    """
+    deps = ctx.deps
+    item = next((entry for entry in deps.course if entry.number == concept), None)
+    if item is None:
+        deps.emit(events.LessonTrace(ok=False, concept=None, title=None))
+        return f"No [C{concept}] in the course — check the numbered outline."
+    if not item.lesson:
+        deps.emit(events.LessonTrace(ok=False, concept=item.id, title=item.title))
+        return (
+            f"The lesson on {item.title} [C{concept}] isn't written yet. Answer from "
+            "the outline and your own knowledge."
+        )
+    # Reading one twice is free: the text is already in front of the model.
+    if item.id not in deps.lessons_read:
+        if not _spend_step(deps):
+            deps.emit(events.LessonTrace(ok=False, concept=item.id, title=item.title))
+            return STEPS_EXHAUSTED
+        deps.lessons_read.append(item.id)
+    deps.emit(events.LessonTrace(ok=True, concept=item.id, title=item.title))
+    return f"THE LESSON ON {item.title} [C{concept}]:\n\n{item.lesson[:LESSON_CHARS]}"
 
 
 def _passage_sources(hits: list[dict], sources: Sequence[dict]) -> list[events.FoundSource]:

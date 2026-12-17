@@ -685,7 +685,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'Shift-click nodes, or hold Alt and drag a box around them, to pick several. Then ' +
       '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
       'combine, taught just before what they build toward; “✓ I know these” checks them ' +
-      'all off; and Delete hides them, with whatever only they needed. A node with part ' +
+      'all off; and Delete hides them, with whatever only they needed. While they’re ' +
+      'picked, Nova grounds its answers in their lessons. A node with part ' +
       'of its breakdown hidden wears a red count: double-click it to bring them back.',
   },
   {
@@ -781,7 +782,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'response” skips the pictures to have it now. Select a word or passage in a finished ' +
       'lesson for a small menu: “Explain” asks Nova about it, “Simplify” asks for it in ' +
       'plain words, “Expand” adds the idea it names as a new concept this item needs, and ' +
-      '“Chat” opens Nova with the passage attached to its bar.',
+      '“Chat” opens Nova with the passage attached to its bar. The concepts Nova’s answer ' +
+      'draws on light up on the graph; click the answer to light them again.',
   },
   {
     target: '[data-tour="lesson-foot"]',

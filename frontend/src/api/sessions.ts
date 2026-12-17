@@ -123,6 +123,10 @@ export interface ChatMsg {
   labels?: string[]
   /** Ids of the papers this answer cited (assistant turns only). */
   cited?: string[]
+  /** The Knowledge Graph's concepts it drew on, by node id (v9.71.0;
+   *  assistant turns asked beside a course only): clicking the answer
+   *  lights them again. */
+  concepts?: string[]
   /**
    * Map from an inline `[n]` reference marker (the key, stringified) to the
    * node id it points at — the position `n` had in the numbered grounding list

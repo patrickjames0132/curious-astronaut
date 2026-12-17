@@ -14,13 +14,15 @@ import KnowledgeNetwork from '../../src/knowledge/KnowledgeNetwork'
 import Teacher from '../../src/teacher/Teacher'
 import { lessonSource } from '../../src/knowledge/assistant/askCourse'
 import type { PassageQuote } from '../../src/assistant/askAssistant'
-import highlightReducer from '../../src/store/highlight'
+import highlightReducer, { conceptsLit } from '../../src/store/highlight'
+import { requestLessonOpen } from '../../src/knowledge/openLesson'
 import library from '../../src/store/library'
 import type { KnowledgeGraphProps } from '../../src/knowledge/KnowledgeGraph'
 import workspace from '../../src/store/workspace'
 import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
+  knowledgeOpened,
   newExploration,
   type ThreadRecord,
 } from '../../src/store/explorations'
@@ -107,7 +109,9 @@ const THREAD: ThreadRecord = {
  * @returns The store.
  */
 function mount(knowledge?: unknown) {
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const store = configureStore({
+    reducer: { workspace, transcript, explorations, highlight: highlightReducer },
+  })
   const record = newExploration('saved')
   record.threads.push({
     ...structuredClone(THREAD),
@@ -766,6 +770,57 @@ it('rewrites a finished lesson from the ⋮ menu, past the cache', async () => {
   expect(course().nodes['q learning'].freshLesson).toBeUndefined()
 })
 
+it('lights the concepts a Nova answer drew on beside the open item, until Esc', async () => {
+  vi.spyOn(api, 'expandKnowledge')
+    .mockResolvedValueOnce(ROOT_CHILDREN)
+    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+  vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => handlers.onDone())
+  const store = mount()
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('expand: Q-learning'))
+  await screen.findByText('node: Bellman equations')
+  const isLit = (title: string) => !!screen.queryByText(`select: ${title} (lit)`)
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  expect(isLit('Bellman equations')).toBe(true)
+
+  // Another thread's answer lights nothing here.
+  act(() => {
+    store.dispatch(conceptsLit({ threadId: 'other', answer: 1, ids: ['td learning'] }))
+  })
+  expect(isLit('TD learning')).toBe(false)
+
+  // This course's: what it drew on and the open item, over the open item's
+  // own neighbourhood. An id the course no longer holds is skipped.
+  act(() => {
+    store.dispatch(conceptsLit({ threadId: 'dqn', answer: 1, ids: ['td learning', 'gone'] }))
+  })
+  expect([
+    isLit('TD learning'),
+    isLit('Q-learning'),
+    isLit('Bellman equations'),
+    isLit('Playing Atari'),
+  ]).toEqual([true, true, false, false])
+
+  // Esc puts them out first, and the open item's focus comes back.
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(store.getState().highlight.concepts).toBeNull()
+  expect([isLit('TD learning'), isLit('Bellman equations')]).toEqual([false, true])
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.openId).toBe('q learning')
+})
+
+it('opens the lesson a Nova step asks for, in its own thread only', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => handlers.onDone())
+  const store = mount()
+  await screen.findByText('node: TD learning')
+  const openId = () => store.getState().explorations.byId.saved.threads[1].knowledge!.openId
+  const before = openId()
+  act(() => requestLessonOpen('other', 'td learning'))
+  expect(openId()).toBe(before)
+  act(() => requestLessonOpen('dqn', 'td learning'))
+  expect(openId()).toBe('td learning')
+})
+
 it('focuses like the citation graph: the open item holds, a lit neighbour hovers', async () => {
   vi.spyOn(api, 'expandKnowledge')
     .mockResolvedValueOnce(ROOT_CHILDREN)
@@ -983,6 +1038,132 @@ it('chats about a highlighted passage: attached to the bar, sent with the questi
     ]),
   )
   expect(screen.queryByRole('group', { name: 'Attached passage' })).toBeNull()
+})
+
+it('an answer lights the concepts it drew on, and its lesson step opens the lesson (v9.71.0)', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: false, sources: [] })
+  const ask = vi.spyOn(api, 'streamAskCourse').mockImplementation(async (_body, handlers) => {
+    handlers.onTrace?.({ action: 'lesson', ok: true, concept: 'td learning', title: 'TD learning' })
+    handlers.onToken('It bootstraps from its own estimates.')
+    handlers.onCited([], ['td learning'])
+    handlers.onProvenance?.({
+      kind: 'answered',
+      had_library: false,
+      searches: 0,
+      passages: 0,
+      paper_searches: 0,
+      cited_sources: 0,
+      cited_papers: 0,
+      lessons: [{ id: 'td learning', title: 'TD learning' }],
+    })
+  })
+  const store = configureStore({
+    reducer: { workspace, transcript, explorations, library, highlight: highlightReducer },
+  })
+  const record = newExploration('saved')
+  record.threads.push({ ...structuredClone(THREAD), knowledge: openLessonCourse() })
+  record.activeThreadId = THREAD.id
+  store.dispatch(explorationOpened(record))
+  /** The course and the assistant side by side, as App has them. */
+  function Harness() {
+    const thread = useSelector((state: ReturnType<typeof store.getState>) =>
+      state.explorations.byId.saved.threads.find((item) => item.id === THREAD.id),
+    )!
+    return (
+      <>
+        <KnowledgeNetwork thread={thread} />
+        <Teacher />
+      </>
+    )
+  }
+  render(
+    <Provider store={store}>
+      <Harness />
+    </Provider>,
+  )
+  const bar = screen.getByRole('textbox', { name: 'Ask Nova a question' })
+  fireEvent.change(bar, { target: { value: 'How does TD learning work?' } })
+  fireEvent.keyDown(bar, { key: 'Enter' })
+  // The course goes with its ids, for read_lesson and the answer to name.
+  await waitFor(() => expect(ask).toHaveBeenCalledOnce())
+  expect(ask.mock.calls[0][0].course.items.map((item) => item.id)).toContain('td learning')
+
+  // Finished, it lights what it drew on, beside the open lesson.
+  const isLit = (title: string) => !!screen.queryByText(`select: ${title} (lit)`)
+  await waitFor(() => expect(isLit('TD learning')).toBe(true))
+  expect(store.getState().highlight.concepts).toEqual({
+    threadId: 'dqn',
+    answer: 1,
+    ids: ['td learning'],
+  })
+  expect(selectConversation(store.getState()).chat[1].concepts).toEqual(['td learning'])
+
+  // A click on the answer puts them out, and another lights them again.
+  const answer = screen.getByText('It bootstraps from its own estimates.').closest('.chat')!
+  fireEvent.click(answer)
+  expect(store.getState().highlight.concepts).toBeNull()
+  fireEvent.click(answer)
+  expect(store.getState().highlight.concepts?.ids).toEqual(['td learning'])
+
+  // The step names the lesson read, and its link opens it here.
+  fireEvent.click(screen.getByRole('button', { name: /1 step/ }))
+  expect(screen.getByText(/Read the lesson on/).textContent).toContain('TD learning')
+  fireEvent.click(screen.getByRole('button', { name: 'lesson' }))
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.openId).toBe('td learning')
+
+  // The grounding line counts it, and folds open to name it.
+  act(() => {
+    store.dispatch(knowledgeOpened({ threadId: 'dqn', nodeId: 'q learning' }))
+  })
+  fireEvent.click(screen.getByRole('button', { name: /grounded in 1 course lesson/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'TD learning' }))
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.openId).toBe('td learning')
+})
+
+it('asks over the picked concepts: the selection is Nova’s scope (v9.71.0)', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: false, sources: [] })
+  const ask = vi.spyOn(api, 'streamAskCourse').mockImplementation(async (_body, handlers) => {
+    handlers.onToken('From their lessons.')
+  })
+  const store = configureStore({
+    reducer: { workspace, transcript, explorations, library, highlight: highlightReducer },
+  })
+  const record = newExploration('saved')
+  record.threads.push({ ...structuredClone(THREAD), knowledge: openLessonCourse() })
+  record.activeThreadId = THREAD.id
+  store.dispatch(explorationOpened(record))
+  /** The course and the assistant side by side, as App has them. */
+  function Harness() {
+    const thread = useSelector((state: ReturnType<typeof store.getState>) =>
+      state.explorations.byId.saved.threads.find((item) => item.id === THREAD.id),
+    )!
+    return (
+      <>
+        <KnowledgeNetwork thread={thread} />
+        <Teacher />
+      </>
+    )
+  }
+  render(
+    <Provider store={store}>
+      <Harness />
+    </Provider>,
+  )
+  expect(screen.getByText('Asking about the course on DQN')).toBeTruthy()
+  fireEvent.click(screen.getByText(/^select: TD learning/))
+  fireEvent.click(screen.getByText(/^select: Q-learning/))
+  expect(screen.getByText('Asking about your 2 selected concepts, from their lessons')).toBeTruthy()
+  const bar = screen.getByRole('textbox', { name: 'Ask Nova a question' })
+  fireEvent.change(bar, { target: { value: 'How do these relate?' } })
+  fireEvent.keyDown(bar, { key: 'Enter' })
+  await waitFor(() => expect(ask).toHaveBeenCalledOnce())
+  const chosen = ask.mock.calls[0][0].course.items
+    .filter((item) => item.chosen)
+    .map((item) => item.id)
+  expect(chosen.sort()).toEqual(['q learning', 'td learning'])
+  // Dropping the selection drops the scope.
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.getByText('Asking about the course on DQN')).toBeTruthy()
 })
 
 it.each([

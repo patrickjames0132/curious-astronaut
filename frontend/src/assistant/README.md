@@ -146,10 +146,11 @@ reads and which tools it gets.
   tag goes nowhere, since the chat is already there.
 - **An answer from another view links there** (stage 4a, `teacher/Teacher`'s
   `elsewhere`). What it lights is in that view: a graph's papers, a Reader's
-  passages. So clicking the answer, a `[n]`, a quote or a beat goes there
-  first, keeps the turn in view, then lights it, through the same highlight
-  the view would have set itself (`store/highlight`; `reader/askReader`'s
-  `answerLight` and `beatLight`).
+  passages, and since v9.71.0 a course's concepts. So clicking the answer, a
+  `[n]`, a quote or a beat goes there first, keeps the turn in view, then
+  lights it, through the same highlight the view would have set itself
+  (`store/highlight`; `reader/askReader`'s `answerLight` and `beatLight`). A
+  course answer's lesson (its step, its grounding line) opens there too.
 - **The router decides where a question is about** (stage 4b). Before a
   question goes out, `teacher/Teacher` asks `api.routePlace` whether it is
   about the view it was typed in, no view, or another of the exploration's
@@ -355,10 +356,11 @@ view's context.
 
 A view may lend `passages` (`AnswerPassages`): told when an answer is
 clicked, and when one of its quotes is, and which answer is lit; the
-Reader's view watches for an answer finishing itself. Only the Reader's
-view has them, to light the paper's words an answer is about
-(`reader/README.md`); without them answers stay unclickable, as the
-Knowledge Graph's are.
+Reader's view watches for an answer finishing itself. The Reader's view
+lights the paper's words an answer is about (`reader/README.md`), the
+library viewer's its source's, and since v9.71.0 the course's the concepts
+an answer drew on (`knowledge/assistant/useAnswerConcepts`, with no quotes:
+`onQuote` is optional). Without them answers stay unclickable.
 
 A passage highlighted in the Reader's PDF view carries **places** too
 (`PassageQuote.places`, `AssistantQuestion.places`): where it sits on the

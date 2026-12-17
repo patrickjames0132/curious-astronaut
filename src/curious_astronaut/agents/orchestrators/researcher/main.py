@@ -46,11 +46,13 @@ from ... import events, factory, prompts, streams
 from .config import AGENT_ID, BUDGETS, SKILLS, SYSTEM_PROMPT
 from .running import edits_for, insert_cell, run_cell, write_cell
 from .tools import (
+    CourseItem,
     NotebookCell,
     ResearcherDeps,
     RunBudget,
     expand_node,
     find_papers,
+    read_lesson,
     read_paper,
     search_sources,
     search_web,
@@ -82,6 +84,9 @@ class Answer(BaseModel):
     kind: Literal["conversational", "answered"]
     text: str
     cited: list[int]
+    #: The course items the answer is about, by their ``[Cn]`` numbers
+    #: (v9.71.0): the Knowledge Graph lights them. Empty off the course.
+    concepts: list[int] = []
 
 
 async def _unless_quick(
@@ -139,6 +144,17 @@ async def _if_kernel(
 
 
 _run_cell_tool: Tool[ResearcherDeps] = Tool(run_cell, prepare=_if_kernel, sequential=True)
+
+
+# Reading a lesson rides its own (v9.71.0): only beside a course.
+async def _if_course(
+    ctx: RunContext[ResearcherDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    """Offer read_lesson only when the question comes with a course."""
+    return tool_def if ctx.deps.course and not ctx.deps.quick else None
+
+
+_read_lesson_tool: Tool[ResearcherDeps] = Tool(read_lesson, prepare=_if_course, sequential=True)
 # Editing the notebook rides the same gate (v9.36.0): Autonomous only.
 _write_cell_tool: Tool[ResearcherDeps] = Tool(write_cell, prepare=_if_kernel, sequential=True)
 _insert_cell_tool: Tool[ResearcherDeps] = Tool(insert_cell, prepare=_if_kernel, sequential=True)
@@ -229,6 +245,7 @@ agent: Agent[ResearcherDeps, Answer] = Agent(
         _show_figure_tool,
         _search_sources_tool,
         _show_source_figure_tool,
+        _read_lesson_tool,
         _run_cell_tool,
         _write_cell_tool,
         _insert_cell_tool,
@@ -641,14 +658,23 @@ def _prompt(
         context = (
             "The student is taking a short course on the ideas a research "
             "paper rests on, drawn as a graph of concepts, and is asking you, "
-            "the course's assistant. The course is below: what each concept "
-            "needs and why, what they have checked off as known, and the "
-            "lessons written so far. Answer as their tutor, in the course's "
-            "terms: name its concepts and lessons, say where an idea sits in "
-            "it, and tie the answer back to the paper. A question about the "
-            "course itself (explain a passage, how two concepts relate, what "
-            "to study next) is answered from the course and your own "
-            "knowledge; search when the question reaches beyond it. "
+            "the course's assistant. The course is below, its items numbered "
+            "[C1], [C2], …: what each concept needs and why, what they have "
+            "checked off as known, and which have a lesson written (the one "
+            "they have open is shown whole). Answer as their tutor, in the "
+            "course's terms: name its concepts and lessons, say where an idea "
+            "sits in it, and tie the answer back to the paper. **Reuse the "
+            "lessons before writing your own explanation**: when a question "
+            "is about a concept whose lesson is written and not shown, read "
+            "it with read_lesson(concept=N) first, build on what it teaches "
+            "rather than repeating it, and add your own knowledge or a search "
+            "only where the lesson falls short. A question about the course "
+            "itself (explain a passage, how two concepts relate, what to "
+            "study next) is answered from the course, its lessons and your "
+            "own knowledge; search when the question reaches beyond it. List "
+            "the course items your answer is about in `concepts`, by their "
+            "numbers (3 for [C3]): the student's graph lights them. Don't "
+            "write the [Cn] numbers in your prose; name the concepts. "
             + (
                 "There is no citation graph, so there are no numbered papers yet; "
                 "find_papers can find some and they'll be numbered as they "
@@ -696,6 +722,26 @@ def _prompt(
     return f"{context}\n\nQuestion: {question}"
 
 
+def _concepts(deps: ResearcherDeps, named: list[int]) -> list[str]:
+    """The course items an answer draws on, for the graph to light (v9.71.0).
+
+    Args:
+        deps: The run's deps: the numbered course and the lessons read.
+        named: The ``[Cn]`` numbers the answer listed; a number the course
+            doesn't have is dropped.
+
+    Returns:
+        Course node ids: the lessons read first, then the items named.
+    """
+    by_number = {item.number: item.id for item in deps.course}
+    lit = list(deps.lessons_read)
+    for number in named:
+        node_id = by_number.get(number)
+        if node_id and node_id not in lit:
+            lit.append(node_id)
+    return lit
+
+
 def answer(
     question: str,
     seed: Node | None = None,
@@ -705,6 +751,7 @@ def answer(
     source_ids: list[str] | None = None,
     provider: Provider = "s2",
     course: str = "",
+    course_items: list[CourseItem] | None = None,
     reading: str = "",
     year_from: int | None = None,
     year_to: int | None = None,
@@ -741,6 +788,9 @@ def answer(
             the agent stays in the same backend (and id space) as the graph.
         course: The Knowledge Graph's course as prompt text (v8.25.0), when
             the course's assistant is asking; '' otherwise. Graph-free only.
+        course_items: That course's items, numbered as its text numbers
+            them (v9.71.0), for ``read_lesson`` and the answer's
+            ``concepts``; None off the course.
         reading: The paper open in the Reader as prompt text (v8.38.0), when
             the Reader's assistant is asking; '' otherwise. Graph-free only.
         year_from: Earliest publication year the reader has restricted paper
@@ -837,8 +887,16 @@ def answer(
         run_budget=budget,
         run_deadline=time.monotonic() + 60 * budget.minutes if kernel else 0.0,
         demand_sources=not workspace,
+        course=list(course_items or []),
     )
 
+    # The lessons the student picked on the course (v9.71.0) are in the
+    # prompt whole: read, for the chips, the grounding and what lights.
+    for item in deps.course:
+        if item.chosen:
+            if item.lesson and item.id not in deps.lessons_read:
+                deps.lessons_read.append(item.id)
+            yield events.LessonTrace(ok=bool(item.lesson), concept=item.id, title=item.title)
     # The numbered library, resolved up front (the map is page-free) so every
     # [Sn, p.N] marker renders as a real title the moment it streams in.
     if library:
@@ -926,12 +984,18 @@ def answer(
     remainder = final.text[len(emitted) :]
     if remainder:
         yield events.Token(text=remainder)
+    # The open lesson is in the prompt whole, so it is never read with the
+    # tool: it grounds the answer when the answer says it's about it (v9.71.0).
+    for item in deps.course:
+        if item.open and item.lesson and item.number in final.concepts:
+            if item.id not in deps.lessons_read:
+                deps.lessons_read.append(item.id)
     # The papers it actually read, plus any it named — reads first, order kept.
     cited = list(deps.cited_ids)
     for node_id in prompts.idx_to_id(deps.nodes, final.cited):
         if node_id not in cited:
             cited.append(node_id)
-    yield events.Cited(node_ids=cited)
+    yield events.Cited(node_ids=cited, concepts=_concepts(deps, final.concepts))
     # The papers the prose actually names, resolved to title + URL. With a
     # graph the frontend resolves [n] itself and this is redundant; with none
     # it's the only thing standing between the reader and a dead marker.
@@ -966,6 +1030,12 @@ def answer(
         paper_searches=deps.paper_searches_run,
         web_searches=deps.web_searches_run,
         web_pages=deps.web_pages_found,
+        lessons=[
+            events.FoundLesson(id=item.id, title=item.title)
+            for node_id in deps.lessons_read
+            for item in deps.course
+            if item.id == node_id
+        ],
         # Counted off the finished prose, not claimed: which [Sn] markers the
         # answer actually kept, and which papers it cites.
         cited_sources=len(cited_sources),

@@ -442,12 +442,14 @@ COURSE = {
     "paper": "Playing Atari",
     "open": "Q-learning",
     "items": [
-        {"title": "Playing Atari", "kind": "paper",
+        {"id": "root", "title": "Playing Atari", "kind": "paper",
          "needs": [{"title": "Q-learning", "why": "DQN learns Q."}]},
-        {"title": "Q-learning", "kind": "concept", "lesson": "Q-learning learns values."},
-        {"title": "MDPs", "kind": "concept", "known": True, "lesson": "An MDP is" + " x" * 2000},
-        {"title": "Value learning", "kind": "synthesis", "members": ["Q-learning", "MDPs"],
-         "toward": "Playing Atari"},
+        {"id": "q learning", "title": "Q-learning", "kind": "concept",
+         "lesson": "Q-learning learns values."},
+        {"id": "mdps", "title": "MDPs", "kind": "concept", "known": True,
+         "lesson": "An MDP is" + " x" * 2000},
+        {"id": "synthesis:value learning", "title": "Value learning", "kind": "synthesis",
+         "members": ["Q-learning", "MDPs"], "toward": "Playing Atari"},
     ],
 }
 
@@ -473,12 +475,18 @@ def test_the_knowledge_view_runs_the_researcher_over_the_course(client, monkeypa
     assert seen["history"] == history
     assert seen["paper_search"] is False  # v8.28.0: no paper search over a course
     course = seen["course"]
-    assert "- MDPs (concept) [checked off as known]" in course
+    assert "- [C3] MDPs (concept) [checked off as known] [lesson written]" in course
     assert "needs Q-learning: DQN learns Q." in course
     assert "combines Q-learning, MDPs toward Playing Atari" in course
-    assert "THE LESSON THE STUDENT HAS OPEN: Q-learning\nQ-learning learns values." in course
-    # Other lessons are excerpts.
-    assert "## MDPs" in course and len(course) < 3000
+    assert "THE LESSON THE STUDENT HAS OPEN: Q-learning [C2]\nQ-learning learns values." in course
+    # Other lessons stay out of the prompt: Nova reads them with read_lesson
+    # (v9.71.0), from the items handed over beside it.
+    assert "An MDP is" not in course
+    items = seen["course_items"]
+    assert [(item.number, item.id) for item in items] == [
+        (1, "root"), (2, "q learning"), (3, "mdps"), (4, "synthesis:value learning")
+    ]
+    assert items[2].lesson.startswith("An MDP is")
 
 
 def test_the_knowledge_view_needs_a_question_and_a_course(client, monkeypatch):
