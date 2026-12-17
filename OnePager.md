@@ -506,6 +506,13 @@ than deleted so the plan doesn't get re-proposed.
       - **Images:** whether `show_figure` / `show_source_figure` (paper,
         library, web and S2 figures) are registered for the course variant.
       *(From the `todos.md` inbox, 2026-10-20; widened 2026-12-17.)*
+- [ ] **The course paper's own figures, in Nova's answers** — in the
+      Knowledge Graph, Nova can show library figures but not the paper's
+      own: `show_figure` needs a numbered paper, and the `knowledge` view
+      runs with `paper_search=False` and no graph, so the course's paper has
+      no number. Number it (as the Reader's view does with its paper, or a
+      one-paper list) so `show_figure` and `read_paper` reach it. Found while
+      answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
 - [ ] **Light up the nodes Nova is talking about** — as the Citation Graph
       does, the Knowledge Graph should highlight a node when Nova draws on
       its lesson, whether Nova chose to on a user's request or the user
