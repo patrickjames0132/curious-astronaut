@@ -154,9 +154,22 @@ modal's Open).
 - **Parallel uploads, capped at 3** (`runPool`, an in-file single-consumer
   helper per the hybrid rule), with per-file progress rows: successes drop
   out once they land in the library list below; **failures linger with
-  their messages** — the backend's user-facing `SourceError` text
+  their messages** until closed with their ✕ (v9.66.0) — the backend's user-facing `SourceError` text
   ("no extractable text — is it scanned?") surfacing exactly where the
   user needs it.
+- **Cancel an arriving file** (v9.66.0): each upload is sent with its own
+  id (`newIngestId` — not `crypto.randomUUID`, missing over plain http on
+  another machine), and its row's **Cancel** posts that id to the server,
+  which stops it before its next batch of passages. Nothing is written until
+  every passage is embedded, so a cancelled file leaves nothing behind; its
+  row goes when its stream says so. A file still waiting its turn in the
+  pool never goes up at all. A cancel that lands once the write has begun is
+  too late: the stream ends in `done`, and the row **stays, saying it was
+  added** (`note`, closed with its ✕), so the UI never claims a cancel that
+  didn't happen. Cancel is a ✕ (tooltip "Cancel…") at the status text's
+  size, not `.link-btn`'s 14px: the word crowded the row. The same ✕ closes
+  a row that stays, which is why a failure reads "failed", not "✕ failed". A
+  pasted URL's ingest has the same Cancel.
 - **The availability warning** renders off the list response's `available`
   flag — the UI explains a disabled semantic search instead of failing
   mysteriously. (Ingestion genuinely requires embeddings; chat retrieval

@@ -383,3 +383,74 @@ def test_a_cancelled_re_embed_leaves_the_library_as_it_was(monkeypatch, stub_emb
     # The next re-embed isn't cancelled by the last one's flag.
     monkeypatch.setattr(embeddings, "embed_texts", embed)
     assert sources.reembed_library()["stale"] is False
+
+
+# --- cancelling an ingest (v9.66.0) -------------------------------------------
+
+
+def _many_blocks() -> list:
+    """Enough passages for several embedding batches."""
+    return [sources.Block(1, f"Passage number {index} about optimizers.") for index in range(80)]
+
+
+_SMALL = sources.ChunkSpec("paragraph", "characters", 60, 0)
+
+
+def test_a_cancelled_ingest_adds_nothing(monkeypatch, stub_embeddings):
+    """Cancel during the first batch: it stops before the second, and no
+    source, passage or vector is written."""
+    from curious_astronaut.services.sources import store
+
+    should_stop = sources.track_ingest("up1")
+    embed = embeddings.embed_texts
+    batches: list[int] = []
+
+    def embed_then_cancel(texts, **kw):
+        batches.append(len(texts))
+        assert sources.cancel_ingest("up1") is True  # the user clicks Cancel
+        return embed(texts, **kw)
+
+    monkeypatch.setattr(embeddings, "embed_texts", embed_then_cancel)
+    with pytest.raises(sources.IngestCancelled, match="nothing was added"):
+        sources.add_source("Book", "pdf", None, _many_blocks(), spec=_SMALL, should_stop=should_stop)
+    sources.untrack_ingest("up1")
+    assert len(batches) == 1
+    assert sources.list_sources() == []
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 0
+
+
+def test_a_cancel_after_embedding_still_stops_before_the_write(stub_embeddings):
+    """The last check sits just before the transaction."""
+    calls = iter([False, False, True])  # two batches embed; the write is refused
+
+    with pytest.raises(sources.IngestCancelled):
+        sources.add_source(
+            "Book", "pdf", None, _many_blocks(), spec=_SMALL, should_stop=lambda: next(calls)
+        )
+    assert sources.list_sources() == []
+
+
+def test_a_cancelled_pdf_keeps_no_file(tmp_path, stub_embeddings):
+    from curious_astronaut.services.sources import store
+
+    pdf = tmp_path / "book.pdf"
+    make_pdf(pdf, ["Some indexable text about optimizers."])
+    with pytest.raises(sources.IngestCancelled):
+        sources.ingest_pdf(pdf, should_stop=lambda: True)
+    assert sources.list_sources() == []
+    assert not any(store.pdf_path("x").parent.glob("*.pdf"))
+
+
+def test_ingests_are_cancelled_one_by_one(stub_embeddings):
+    """Several files arrive at once: cancelling one leaves the others, and an
+    id nobody is ingesting reports that it wasn't running."""
+    first, second = sources.track_ingest("a"), sources.track_ingest("b")
+    assert sources.cancel_ingest("a") is True
+    assert (first(), second()) == (True, False)
+    record = sources.add_source("Kept", "pdf", None, [sources.Block(1, "real text")], should_stop=second)
+    assert record["title"] == "Kept"
+    sources.untrack_ingest("a")
+    sources.untrack_ingest("b")
+    assert sources.cancel_ingest("a") is False
+    assert sources.cancel_ingest("never") is False

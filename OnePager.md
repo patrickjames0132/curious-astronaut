@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.65.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.66.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1631,21 +1631,6 @@ than deleted so the plan doesn't get re-proposed.
       goes in commits and `docs/history.md`, not comments), and consider a
       grep-based pre-commit hook so it can't creep back.
       *(Patrick, 2026-12-01.)*
-
-- [ ] **Cancel a PDF upload while it embeds** — once a file is in, the
-      Library row shows progress and nothing stops it: a 500-page book
-      added by mistake (or with the wrong chunking) means minutes of
-      embedding before it can be removed. Add a **Cancel** on an arriving
-      row, shaped like the re-embed's (v9.39.0: `cancel_reembed` sets a
-      `threading.Event` the batch loop checks, and the stream ends with an
-      `error` frame the UI doesn't show as a failure). Things to settle:
-      cancel is **per upload** (several files can arrive at once, unlike the
-      one library-wide re-embed), so it needs an id the row knows before the
-      `done` frame; a cancelled ingest must leave **nothing** behind — no
-      `sources` row, passages, FTS rows, stored PDF or (with whole-book
-      scanning, v9.64.0) a figure scan starting; and a cancel landing after
-      the final commit is too late, so it must say so rather than claim it
-      worked. *(From the developer, 2026-12-16.)*
 
 ### Larger phases
 

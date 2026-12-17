@@ -15,8 +15,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  cancelIngest,
   deleteSource,
   ingestUrl,
+  newIngestId,
   cancelReembed,
   rechunkSource,
   reembedLibrary,
@@ -35,8 +37,21 @@ import './sources.css'
 
 /** One file in an in-flight upload batch, tracked for per-file progress.
  * `pct` is embedding progress 0–1 (undefined until the first progress frame —
- * extraction/chunking happens before the bar starts moving). */
-type Upload = { name: string; status: 'ingesting' | 'done' | 'error'; error?: string; pct?: number }
+ * extraction/chunking happens before the bar starts moving). A cancelled file
+ * leaves the list; one that finished before the cancel could stop it stays,
+ * saying so, like a failure does. */
+type Upload = {
+  name: string
+  status: 'ingesting' | 'done' | 'error'
+  error?: string
+  pct?: number
+  /** The id it's sent with, to cancel it by (v9.66.0). */
+  id: string
+  /** Cancel was clicked; it goes once its stream says it stopped. */
+  cancelling?: boolean
+  /** Said under a row that stays: a cancel that came too late. */
+  note?: string
+}
 
 /**
  * Run `worker` over `items` with at most `limit` in flight at once.
@@ -115,6 +130,10 @@ export default function Sources({
   const [reembedError, setReembedError] = useState<string | null>(null)
   // Cancel was clicked: the stream's closing error is expected, not a failure.
   const cancelledRef = useRef(false)
+  // Uploads (by id) and the URL ingest whose Cancel was clicked (v9.66.0).
+  const cancelledUploads = useRef(new Set<string>())
+  const busyId = useRef<string | null>(null)
+  const [busyCancelling, setBusyCancelling] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const uploading = uploads.some((upload) => upload.status === 'ingesting')
@@ -123,7 +142,8 @@ export default function Sources({
   // empty list's "No sources yet." would contradict the rows above it
   // (Patrick, 2026-12-15). A failed file isn't on its way, so failures
   // alone still let it show.
-  const arriving = !!busy || uploads.some((upload) => upload.status !== 'error')
+  const arriving =
+    !!busy || uploads.some((upload) => upload.status !== 'error' && !upload.cancelling)
   // A stale library takes nothing new until it's re-embedded: its vectors and
   // the new passages' would come from two models (the backend refuses too).
   const stale = !!embedding?.stale
@@ -173,37 +193,58 @@ export default function Sources({
       )
       if (!pdfs.length || uploading) return
       setError(null)
-      setUploads(pdfs.map((file) => ({ name: file.name, status: 'ingesting' })))
+      const ids = pdfs.map(() => newIngestId())
+      cancelledUploads.current = new Set()
+      setUploads(
+        pdfs.map((file, index) => ({ name: file.name, status: 'ingesting', id: ids[index] })),
+      )
+      const update = (id: string, change: Partial<Upload>) =>
+        setUploads((prev) =>
+          prev.map((upload) => (upload.id === id ? { ...upload, ...change } : upload)),
+        )
+      const drop = (id: string) => setUploads((prev) => prev.filter((upload) => upload.id !== id))
       await runPool(pdfs, 3, async (file, index) => {
+        const id = ids[index]
+        // Cancelled while it waited its turn: it never goes up.
+        if (cancelledUploads.current.has(id)) return drop(id)
         try {
-          await uploadSource(file, undefined, (progress) =>
-            setUploads((prev) =>
-              prev.map((upload, position) =>
-                position === index
-                  ? { ...upload, pct: progress.total ? progress.done / progress.total : 0 }
-                  : upload,
-              ),
-            ),
+          await uploadSource(
+            file,
+            undefined,
+            (progress) => update(id, { pct: progress.total ? progress.done / progress.total : 0 }),
+            id,
           )
-          setUploads((prev) =>
-            prev.map((upload, position) =>
-              position === index ? { ...upload, status: 'done' } : upload,
-            ),
+          // A cancel that came too late: it's in, and the row says so.
+          update(
+            id,
+            cancelledUploads.current.has(id)
+              ? {
+                  status: 'done',
+                  cancelling: false,
+                  note: 'It finished before it could stop, so it was added. Remove it below if you don’t want it.',
+                }
+              : { status: 'done' },
           )
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          setUploads((prev) =>
-            prev.map((upload, position) =>
-              position === index ? { ...upload, status: 'error', error: msg } : upload,
-            ),
-          )
+          if (cancelledUploads.current.has(id)) return drop(id)
+          update(id, { status: 'error', error: err instanceof Error ? err.message : String(err) })
         }
       })
       await refresh()
-      setUploads((prev) => prev.filter((upload) => upload.status === 'error'))
+      setUploads((prev) => prev.filter((upload) => upload.status === 'error' || upload.note))
     },
     [refresh, uploading],
   )
+
+  // Stop one file of the batch (v9.66.0): one waiting its turn never goes up;
+  // one on its way stops before its next batch of passages, leaving nothing.
+  const onCancelUpload = useCallback((id: string) => {
+    cancelledUploads.current.add(id)
+    setUploads((prev) =>
+      prev.map((upload) => (upload.id === id ? { ...upload, cancelling: true } : upload)),
+    )
+    void cancelIngest(id)
+  }, [])
 
   const onPick = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -232,17 +273,27 @@ export default function Sources({
       setError(null)
       setBusy(trimmedUrl)
       setBusyPct(null)
+      const id = newIngestId()
+      busyId.current = id
+      setBusyCancelling(false)
       try {
-        await ingestUrl(trimmedUrl, undefined, (progress) =>
-          setBusyPct(progress.total ? progress.done / progress.total : 0),
+        await ingestUrl(
+          trimmedUrl,
+          undefined,
+          (progress) => setBusyPct(progress.total ? progress.done / progress.total : 0),
+          id,
         )
         setUrl('')
+        // Cancel was clicked, but it came too late: say so.
+        if (busyId.current === null) setError('It finished before it could stop, so it was added.')
         await refresh()
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        if (busyId.current !== null) setError(err instanceof Error ? err.message : String(err))
       } finally {
+        busyId.current = null
         setBusy(null)
         setBusyPct(null)
+        setBusyCancelling(false)
       }
     },
     [url, locked, refresh],
@@ -420,23 +471,47 @@ export default function Sources({
 
         {uploads.length > 0 && (
           <div className="upload-list">
-            {uploads.map((upload, index) => (
-              <div key={index} className={`upload-row ${upload.status}`}>
+            {uploads.map((upload) => (
+              <div key={upload.id} className={`upload-row ${upload.status}`}>
                 <span className="upload-name" title={upload.name}>
                   {upload.name}
                 </span>
                 <span className="upload-status">
-                  {upload.status === 'ingesting' ? (
+                  {upload.status === 'ingesting' && upload.cancelling ? (
+                    <span className="upload-cancelling">cancelling…</span>
+                  ) : upload.status === 'ingesting' ? (
                     <>
                       <span className="spin" />{' '}
                       {upload.pct != null
                         ? `embedding ${Math.round(upload.pct * 100)}%`
                         : 'reading…'}
+                      <button
+                        type="button"
+                        className="link-btn upload-dismiss"
+                        aria-label={`Cancel ${upload.name}`}
+                        title="Cancel. Nothing is saved until every passage is embedded, so a cancelled file leaves nothing behind."
+                        onClick={() => onCancelUpload(upload.id)}
+                      >
+                        ✕
+                      </button>
                     </>
                   ) : upload.status === 'done' ? (
                     '✓ added'
                   ) : (
-                    '✕ failed'
+                    'failed'
+                  )}
+                  {(upload.status === 'error' || upload.note) && (
+                    <button
+                      type="button"
+                      className="link-btn upload-dismiss"
+                      aria-label={`Dismiss ${upload.name}`}
+                      title="Dismiss"
+                      onClick={() =>
+                        setUploads((prev) => prev.filter((other) => other.id !== upload.id))
+                      }
+                    >
+                      ✕
+                    </button>
                   )}
                 </span>
                 {upload.status === 'ingesting' && (
@@ -450,6 +525,7 @@ export default function Sources({
                 {upload.status === 'error' && upload.error && (
                   <div className="upload-err">{upload.error}</div>
                 )}
+                {upload.note && <div className="upload-note">{upload.note}</div>}
               </div>
             ))}
           </div>
@@ -458,7 +534,26 @@ export default function Sources({
         {busy && (
           <div className="sources-busy">
             Ingesting <b>{busy}</b>… <span className="spin" />{' '}
-            {busyPct != null && `${Math.round(busyPct * 100)}%`}
+            {busyPct != null && `${Math.round(busyPct * 100)}%`}{' '}
+            {busyCancelling ? (
+              <span className="upload-cancelling">cancelling…</span>
+            ) : (
+              <button
+                type="button"
+                className="link-btn upload-dismiss"
+                aria-label="Cancel"
+                title="Cancel. Nothing is saved until every passage is embedded, so it leaves nothing behind."
+                onClick={() => {
+                  const id = busyId.current
+                  if (!id) return
+                  busyId.current = null // marks it cancelled for the handler
+                  setBusyCancelling(true)
+                  void cancelIngest(id)
+                }}
+              >
+                ✕
+              </button>
+            )}
             <div className="upload-bar">
               <div
                 className="upload-bar-fill"

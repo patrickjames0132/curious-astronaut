@@ -56,14 +56,19 @@ from .figures import (
     vision_ready,
 )
 from .ingest import (
+    IngestCancelled,
     ProgressFn,
     ReembedCancelled,
+    StopFn,
     add_source,
+    cancel_ingest,
     cancel_reembed,
     ingest_pdf,
     ingest_url,
     rechunk_source,
     reembed_library,
+    track_ingest,
+    untrack_ingest,
 )
 from .retrieval import search
 from .store import (
@@ -80,11 +85,16 @@ __all__ = [
     "Block",
     "ChunkSpec",
     "ProgressFn",
+    "IngestCancelled",
     "ReembedCancelled",
+    "StopFn",
     "SourceError",
     "add_source",
     "attached_source",
+    "cancel_ingest",
     "cancel_reembed",
+    "track_ingest",
+    "untrack_ingest",
     "available",
     "unavailable_reason",
     "delete_source",

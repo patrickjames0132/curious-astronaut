@@ -37,6 +37,19 @@ internally anyway; this only sets how often a progress UI updates).
 Embedding is where ingestion's time goes, so it's what a progress bar
 should measure. The sources route bridges the callback into SSE frames.
 
+**Cancelling (v9.66.0).** They also take a `should_stop()` check, asked
+before every embedding batch and once more just before the write. The
+route gets it from `track_ingest(id)` — the client's own id for the
+upload, registered while the request is handled so an early cancel can't
+miss it — and `cancel_ingest(id)` flips it. True raises `IngestCancelled`
+("Cancelled — nothing was added."). Because every vector is made before
+the single write transaction, a cancelled ingest leaves no source, passage,
+vector or kept PDF, and no whole-book figure scan starts. Reading the PDF
+itself isn't interrupted; the check runs once it's read. A cancel arriving
+after the last check is too late, and the ingest completes — its stream's
+`done` is what tells the client. One flag per ingest, unlike the one
+library-wide re-embed flag, since several files arrive at once.
+
 ## How it's structured
 
 ```
@@ -498,6 +511,8 @@ re-chunking (PDF and URL, plus the no-stored-file refusal), and one model per
 library (the table made from the first ingest's model, a model change going
 stale — keyword search, uploads and re-chunks refused — re-embedding at a new
 width, an emptied library taking the new model, a pre-record library adopted),
+and cancelled ingests (stopped between batches or just before the write,
+leaving no source, passage or file; one cancelled while others go on),
 on the `stub_embeddings` hash embedder
 (no torch) with real sqlite-vec. `test_retrieval.py` — the FTS5 query sanitizer
 and RRF fusion as pure functions, plus the lexical path and FTS-purge-on-delete
