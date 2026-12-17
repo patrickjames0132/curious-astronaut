@@ -388,7 +388,8 @@ export const HOME_TOUR: TourStep[] = [
       'Nova can search it, cite passages by page, and pull figures out of your ' +
       'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
       'read it here, with Nova beside it: each source keeps its own chats, and Nova ' +
-      'can bring in any exploration’s chats while you read.',
+      'can bring in any exploration’s chats while you read. While a source embeds, or ' +
+      'Nova answers about one, the Library says so here.',
   },
   {
     target: '[data-tour="settings-btn"]',

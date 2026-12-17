@@ -154,6 +154,11 @@ modal's Open).
   the URL busy row) renders a determinate bar + percent. Before the first
   progress frame the row reads "reading…" — extraction/chunking happens
   before the bar starts moving.
+- **Embedding shows on the rail** (Patrick, 2026-12-17): while anything
+  embeds — an upload, a URL, a re-chunk, a re-embed — the modal holds
+  `LIBRARY_EMBEDDING_BUSY` in the busy registry (`tools/busy.ts`), so the
+  rail's Library item says so with the modal closed (it stays mounted when
+  closed, so its state outlives it). See `shell/README.md`.
 - **Parallel uploads, capped at 3** (`runPool`, an in-file single-consumer
   helper per the hybrid rule), with per-file progress rows: successes drop
   out once they land in the library list below; **failures linger with

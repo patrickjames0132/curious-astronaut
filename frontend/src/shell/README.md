@@ -122,13 +122,31 @@ screen. It sits with the app-wide items rather than under an exploration
 because Skylab belongs to no one exploration. A paper's card opens it at that
 paper's folder instead (`skylab/README.md`).
 While a notebook runs (Skylab stage 5: runs outlive the view), the item shows
-a "Running…" pill at its right end, spinner first like the paper's Skylab card, or the spinner takes the beaker's
-place when the rail is folded; its tooltip names the notebooks
+a "Running…" pill at its right end, spinner first like the paper's Skylab card; folded, the
+beaker bubbles, three bubbles rising up the neck and out of the mouth
+(`SkylabIcon`'s `bubbling`); its tooltip names the notebooks
 (`skylab/useSkylabRunning`'s `useRunningNotebooks`). Opening the Reader
 from a place link, the item's other status, wins while it lasts.
 
+**Library** (📚) shows the library at work the same way (Patrick,
+2026-12-17): while a source embeds (the modal's `LIBRARY_EMBEDDING_BUSY` in
+the busy registry) an "Embedding…" pill, or while Nova answers in a source's
+own chats an "Answering…" one, in warm parchment (`--library-ink`); folded,
+small letters and symbols rise out of the 📚, glowing, and fade
+(`LibraryLetters.tsx`). Embedding wins when both are true. A space's answer
+is counted here and *not* in the explorations' `working`
+(`useExplorations` splits `libraryAnswering` out), because spaces are never
+listed: before, it set the folded 🔭 sparkling for an answer no row showed.
+
 The collapsed rail’s Explorations icon opens the same exploration tree in a
-compact modal beside the rail. The expanded sidebar shows the tree directly.
+compact modal beside the rail. While any exploration's answer is still coming
+(the rows' three dots, which folding hides), three gold sparkles twinkle
+about the 🔭 (`TelescopeSparkles.tsx`, Patrick, 2026-12-17, the sibling of
+Skylab's bubbling beaker): each fades in from nothing as it grows and turns,
+twinkles at its brightest with a glow, and fades away, a third of a cycle
+apart. The emoji itself is untouched — it is the font's drawing, with nothing
+of ours to animate — and the sparkles are an SVG laid over it, in the helmet's
+gold (`--seed-ref`). Under reduced motion all three hold still, lit. The expanded sidebar shows the tree directly.
 The modal shares expansion state and row controls with the full sidebar. The native dialog contains keyboard focus, closes with
 Escape, its close button or a click outside, and restores focus to the launcher.
 Opening another exploration loads its children just as the sidebar does.
