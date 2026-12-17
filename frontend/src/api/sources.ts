@@ -174,17 +174,21 @@ export async function ingestResult<Done = Source>(
  * @param file       The PDF file.
  * @param title      Optional display title (defaults to the filename server-side).
  * @param onProgress Called per embedding batch with `{done, total}` chunks.
+ * @param ingestId   An id to cancel it by ({@link cancelIngest}), if wanted.
  * @returns The stored source record.
- * @throws With the server's error message when ingestion fails.
+ * @throws With the server's error message when ingestion fails — or, once
+ *   cancelled, with "Cancelled — nothing was added."
  */
 export async function uploadSource(
   file: File,
   title?: string,
   onProgress?: (progress: IngestProgress) => void,
+  ingestId?: string,
 ): Promise<Source> {
   const form = new FormData()
   form.append('file', file)
   if (title) form.append('title', title)
+  if (ingestId) form.append('ingest_id', ingestId)
   return ingestResult(await fetch('/api/sources', { method: 'POST', body: form }), onProgress)
 }
 
@@ -194,6 +198,7 @@ export async function uploadSource(
  * @param url        The page or PDF URL.
  * @param title      Optional display title (defaults to the page title server-side).
  * @param onProgress Called per embedding batch with `{done, total}` chunks.
+ * @param ingestId   An id to cancel it by ({@link cancelIngest}), if wanted.
  * @returns The stored source record.
  * @throws With the server's error message when ingestion fails.
  */
@@ -201,15 +206,46 @@ export async function ingestUrl(
   url: string,
   title?: string,
   onProgress?: (progress: IngestProgress) => void,
+  ingestId?: string,
 ): Promise<Source> {
   return ingestResult(
     await fetch('/api/sources', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, title }),
+      body: JSON.stringify({ url, title, ingest_id: ingestId }),
     }),
     onProgress,
   )
+}
+
+/**
+ * A fresh id to send an ingest with, so it can be cancelled. Not
+ * `crypto.randomUUID`, which a page served over plain http on another
+ * machine doesn't have.
+ *
+ * @returns An id of letters and digits, as the server accepts.
+ */
+export function newIngestId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+}
+
+/**
+ * Stop an ingest sent with this id before its next embedding batch (v9.66.0).
+ * Nothing is written until every passage is embedded, so a stopped ingest
+ * adds nothing, and its own stream then ends in an error saying so. A cancel
+ * that comes too late leaves the stream to end in `done` as usual — the
+ * stream, not this call, is the word on what happened.
+ *
+ * Never throws — a failed request just lets the ingest finish.
+ *
+ * @param ingestId The id the ingest was sent with.
+ */
+export async function cancelIngest(ingestId: string): Promise<void> {
+  try {
+    await fetch(`/api/sources/ingest/${encodeURIComponent(ingestId)}/cancel`, { method: 'POST' })
+  } catch {
+    // The ingest finishes instead.
+  }
 }
 
 /**

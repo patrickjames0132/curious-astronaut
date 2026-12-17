@@ -10,6 +10,12 @@ existing source through it again with a different chunking spec, in place.
 ``reembed_library`` gives every passage a vector from the configured model,
 after the model changes.
 
+An ingest can be **cancelled** while it reads or embeds (v9.66.0): the
+caller registers it under an id (``track_ingest``), ``cancel_ingest`` flags
+it, and the pipeline stops before its next embedding batch — or just before
+its one write — raising ``IngestCancelled``. Nothing is written until every
+vector is made, so a cancelled ingest leaves no trace.
+
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
@@ -61,6 +67,72 @@ def cancel_reembed() -> None:
     _reembed_cancelled.set()
 
 
+class IngestCancelled(SourceError):
+    """An ingest stopped by ``cancel_ingest`` — nothing was added."""
+
+    def __init__(self) -> None:
+        """Say so in the words the Library shows."""
+        super().__init__("Cancelled — nothing was added.")
+
+
+StopFn = Callable[[], bool]
+"""Asked between steps: True once the ingest should stop."""
+
+# Ingests that can be cancelled, by the id their caller chose: several files
+# can arrive at once, so each has its own flag (unlike the one re-embed).
+_ingests: dict[str, threading.Event] = {}
+_ingests_lock = threading.Lock()
+
+
+def track_ingest(ingest_id: str) -> StopFn:
+    """Register an ingest so ``cancel_ingest`` can stop it.
+
+    Call before the ingest starts and ``untrack_ingest`` after it ends,
+    however it ends.
+
+    Args:
+        ingest_id: The id the caller will cancel it by.
+
+    Returns:
+        The ingest's ``should_stop`` check.
+    """
+    flag = threading.Event()
+    with _ingests_lock:
+        _ingests[ingest_id] = flag
+    return flag.is_set
+
+
+def untrack_ingest(ingest_id: str) -> None:
+    """Forget an ingest once it has ended.
+
+    Args:
+        ingest_id: The id it was tracked by.
+    """
+    with _ingests_lock:
+        _ingests.pop(ingest_id, None)
+
+
+def cancel_ingest(ingest_id: str) -> bool:
+    """Ask a running ingest to stop.
+
+    It stops before its next embedding batch, or before its write; a cancel
+    arriving once the write has begun is too late, and the ingest completes
+    (its stream then ends in ``done``, which is how the caller learns it).
+
+    Args:
+        ingest_id: The id it was tracked by.
+
+    Returns:
+        Whether an ingest by that id was running.
+    """
+    with _ingests_lock:
+        flag = _ingests.get(ingest_id)
+    if flag is None:
+        return False
+    flag.set()
+    return True
+
+
 def add_source(
     title: str,
     kind: str,
@@ -69,6 +141,7 @@ def add_source(
     pages: int | None = None,
     on_progress: ProgressFn | None = None,
     spec: ChunkSpec | None = None,
+    should_stop: StopFn | None = None,
 ) -> dict:
     """Chunk, embed, and store a source's text.
 
@@ -82,18 +155,26 @@ def add_source(
             embedding batch (see ``ProgressFn``).
         spec: How to chunk it; None (the default) uses the library default
             from ``config.sources.chunking``.
+        should_stop: Optional check, asked before each embedding batch and
+            before the write; True stops the ingest (see ``track_ingest``).
 
     Returns:
         The stored source record (see ``store.get_source``).
 
     Raises:
+        IngestCancelled: When ``should_stop`` said so; nothing was written.
         SourceError: When the embedding model or sqlite-vec is unavailable,
             embedding fails, or chunking produced no text to index.
         sqlite3.Error: On database failures.
     """
-    rows, vectors, applied = _chunk_and_embed(blocks, spec or ChunkSpec.from_config(), on_progress)
+    rows, vectors, applied = _chunk_and_embed(
+        blocks, spec or ChunkSpec.from_config(), on_progress, should_stop
+    )
     source_id = uuid4().hex
     with store.connect() as conn:
+        # The last chance: once the transaction below commits, it's in.
+        if should_stop and should_stop():
+            raise IngestCancelled()
         if not store.HAS_VEC:
             raise SourceError("sqlite-vec unavailable — cannot store embeddings.")
         store.prepare_vectors(conn, len(vectors[0]))
@@ -169,7 +250,10 @@ def rechunk_source(
 
 
 def _chunk_and_embed(
-    blocks: Sequence[Block], spec: ChunkSpec, on_progress: ProgressFn | None
+    blocks: Sequence[Block],
+    spec: ChunkSpec,
+    on_progress: ProgressFn | None,
+    should_stop: StopFn | None = None,
 ) -> tuple[list[tuple[int | None, str]], list[list[float]], ChunkSpec]:
     """Chunk a source's blocks and embed every passage.
 
@@ -177,6 +261,7 @@ def _chunk_and_embed(
         blocks: The source's text.
         spec: How to chunk it.
         on_progress: Optional ``(done, total)`` callback (see ``ProgressFn``).
+        should_stop: Optional check, asked before each embedding batch.
 
     Returns:
         ``(rows, vectors, applied_spec)`` — ``[(page, text)]`` passages, one
@@ -184,6 +269,7 @@ def _chunk_and_embed(
         ``chunking.chunk_blocks``).
 
     Raises:
+        IngestCancelled: When ``should_stop`` said so.
         SourceError: When the embedding model is unavailable, the library was
             embedded by another model (re-embed it first), embedding fails,
             or chunking produced no text to index.
@@ -201,6 +287,9 @@ def _chunk_and_embed(
         on_progress(0, total)
     vectors: list[list[float]] = []
     for start in range(0, total, _EMBED_BATCH):
+        if should_stop and should_stop():
+            log.info("Ingest cancelled at %d of %d passages", len(vectors), total)
+            raise IngestCancelled()
         batch = embeddings.embed_texts(texts[start : start + _EMBED_BATCH])
         if batch is None:
             raise SourceError("Embedding failed — cannot ingest sources.")
@@ -241,6 +330,7 @@ def ingest_pdf(
     path: str | Path,
     title: str | None = None,
     on_progress: ProgressFn | None = None,
+    should_stop: StopFn | None = None,
 ) -> dict:
     """Ingest a PDF file into the source library.
 
@@ -249,6 +339,8 @@ def ingest_pdf(
         title: Display title; defaults to the filename stem.
         on_progress: Optional callback fired per embedded batch (see
             ``add_source``) — drives the UI's live ingestion progress.
+        should_stop: Optional cancel check (see ``add_source``). Reading
+            the PDF isn't interrupted; the check runs once it's read.
 
     Returns:
         The stored source record.
@@ -266,6 +358,7 @@ def ingest_pdf(
         blocks,
         pages=total,
         on_progress=on_progress,
+        should_stop=should_stop,
     )
     # Keep the original file beside the indexed text (best-effort — the
     # ingest itself already succeeded): it's what figures are mined from
@@ -279,7 +372,10 @@ def ingest_pdf(
 
 
 def ingest_url(
-    url: str, title: str | None = None, on_progress: ProgressFn | None = None
+    url: str,
+    title: str | None = None,
+    on_progress: ProgressFn | None = None,
+    should_stop: StopFn | None = None,
 ) -> dict:
     """Fetch a web page and ingest its readable text as a single source.
 
@@ -288,6 +384,7 @@ def ingest_url(
         title: Display title; defaults to the page's own ``<title>``, then the URL.
         on_progress: Optional callback fired per embedded batch (see
             ``add_source``) — drives the UI's live ingestion progress.
+        should_stop: Optional cancel check (see ``add_source``).
 
     Returns:
         The stored source record.
@@ -300,6 +397,7 @@ def ingest_url(
     return add_source(
         title or page_title or url, "url", url, blocks_from_text(None, text),
         on_progress=on_progress,
+        should_stop=should_stop,
     )
 
 

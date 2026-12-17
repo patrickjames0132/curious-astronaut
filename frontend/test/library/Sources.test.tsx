@@ -6,6 +6,7 @@
  *   And (v9.37.0) the notice for a library embedded by another model, and its Re-embed.
  *   And (v9.57.4) no "No sources yet." under files still on their way in.
  *   And (v9.64.0) a whole-book figure scan's progress on its row, kept moving while it runs.
+ *   And (v9.66.0) Cancel on an arriving file: it goes, or says it came too late.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -267,4 +268,75 @@ it('shows a whole-book figure scan on its row and keeps reloading until it ends'
   } finally {
     vi.useRealTimers()
   }
+})
+
+/**
+ * Drop PDFs into an open, empty Library.
+ *
+ * @param names The files' names.
+ */
+async function dropFiles(names: string[]) {
+  vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
+  const store = configureStore({
+    reducer: { workspace, transcript, highlight, library, explorations },
+  })
+  const { container } = render(
+    <Provider store={store}>
+      <Sources open onClose={vi.fn()} />
+    </Provider>,
+  )
+  await screen.findByText('No sources yet.')
+  const input = container.querySelector('input[type="file"]') as HTMLInputElement
+  const files = names.map((name) => new File(['%PDF'], name, { type: 'application/pdf' }))
+  fireEvent.change(input, { target: { files } })
+  await screen.findByText(names[0])
+}
+
+it('cancels one arriving file by its id; the others go on', async () => {
+  const cancel = vi.spyOn(api, 'cancelIngest').mockResolvedValue()
+  const rejects: Record<string, (error: Error) => void> = {}
+  const upload = vi.spyOn(api, 'uploadSource').mockImplementation(
+    (file) =>
+      new Promise((_resolve, reject) => {
+        rejects[file.name] = reject
+      }),
+  )
+  await dropFiles(['big.pdf', 'small.pdf'])
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel big.pdf' }))
+  expect(await screen.findByText('cancelling…')).toBeTruthy()
+  const bigId = upload.mock.calls.find((call) => call[0].name === 'big.pdf')?.[3]
+  expect(bigId).toMatch(/^[a-z0-9]+$/)
+  expect(cancel).toHaveBeenCalledWith(bigId)
+  // Its stream ends in the server's "cancelled": the row goes, no failure shown.
+  rejects['big.pdf'](new Error('Cancelled — nothing was added.'))
+  await waitFor(() => expect(screen.queryByText('big.pdf')).toBeNull())
+  expect(screen.queryByText(/failed/)).toBeNull()
+  expect(screen.getByText('small.pdf')).toBeTruthy()
+})
+
+it('a file cancelled while it waits its turn never goes up', async () => {
+  vi.spyOn(api, 'cancelIngest').mockResolvedValue()
+  const upload = vi.spyOn(api, 'uploadSource').mockReturnValue(new Promise(() => {}))
+  // Three go up at once; the fourth waits.
+  await dropFiles(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf'])
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel d.pdf' }))
+  expect(upload.mock.calls.map((call) => call[0].name)).toEqual(['a.pdf', 'b.pdf', 'c.pdf'])
+})
+
+it('says so when a cancel came too late and the file went in', async () => {
+  vi.spyOn(api, 'cancelIngest').mockResolvedValue()
+  let finish: (source: Source) => void = () => {}
+  vi.spyOn(api, 'uploadSource').mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  await dropFiles(['late.pdf'])
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel late.pdf' }))
+  finish(BOOK)
+  expect(await screen.findByText(/finished before it could stop/)).toBeTruthy()
+  expect(screen.getByText('late.pdf')).toBeTruthy()
+  // It stays until closed.
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss late.pdf' }))
+  expect(screen.queryByText('late.pdf')).toBeNull()
 })

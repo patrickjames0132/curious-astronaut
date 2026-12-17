@@ -15,6 +15,8 @@ import io
 import json
 import os
 
+import pytest
+
 from curious_astronaut.routes import sources as sources_routes
 from curious_astronaut.services.sources import SourceError
 
@@ -62,7 +64,7 @@ def test_list_reports_availability_and_degrades(client, monkeypatch):
 def test_pdf_upload_streams_progress_from_a_cleaned_up_temp_file(client, monkeypatch):
     seen = {}
 
-    def fake_ingest_pdf(path, title=None, on_progress=None):
+    def fake_ingest_pdf(path, title=None, on_progress=None, should_stop=None):
         seen["path"], seen["title"] = str(path), title
         seen["existed_during_ingest"] = os.path.exists(path)
         if on_progress:
@@ -93,7 +95,7 @@ def test_a_pdf_upload_starts_a_whole_book_figure_scan_only_when_set(client, monk
     from curious_astronaut.config import config
 
     started: list[str] = []
-    monkeypatch.setattr(sources_routes.sources_service, "ingest_pdf", lambda path, title=None, on_progress=None: RECORD)
+    monkeypatch.setattr(sources_routes.sources_service, "ingest_pdf", lambda path, title=None, on_progress=None, should_stop=None: RECORD)
     monkeypatch.setattr(sources_routes.sources_service, "start_book_scan", started.append)
 
     def upload():
@@ -123,7 +125,7 @@ def test_list_reports_running_figure_scans(client, monkeypatch):
 def test_url_ingestion_and_the_no_input_400(client, monkeypatch):
     seen = {}
 
-    def fake_ingest_url(url, title=None, on_progress=None):
+    def fake_ingest_url(url, title=None, on_progress=None, should_stop=None):
         seen["url"], seen["title"] = url, title
         return RECORD
 
@@ -195,7 +197,7 @@ def test_rechunk_rejects_a_bad_spec_and_an_unknown_source(client, monkeypatch):
 
 
 def test_two_tier_error_contract(client, monkeypatch):
-    def scanned(url, title=None, on_progress=None):
+    def scanned(url, title=None, on_progress=None, should_stop=None):
         raise SourceError("This PDF has no extractable text — is it scanned?")
 
     monkeypatch.setattr(sources_routes.sources_service, "ingest_url", scanned)
@@ -203,7 +205,7 @@ def test_two_tier_error_contract(client, monkeypatch):
     assert kind == "error"
     assert "is it scanned?" in data["message"]  # user-facing by design
 
-    def unexpected(url, title=None, on_progress=None):
+    def unexpected(url, title=None, on_progress=None, should_stop=None):
         raise RuntimeError("sqlite disk I/O error at /private/path")
 
     monkeypatch.setattr(sources_routes.sources_service, "ingest_url", unexpected)
@@ -308,3 +310,53 @@ def test_page_figure_route_serves_png_and_404s(client, monkeypatch):
 
     monkeypatch.setattr(sources_routes.sources_service, "render_page_figure", refuse)
     assert client.get("/api/sources/ghost/page/1/figure/1").status_code == 404
+
+
+
+def test_an_upload_with_an_ingest_id_can_be_cancelled(client, monkeypatch):
+    """v9.66.0: the id is registered before the stream starts, the cancel
+    flips that ingest's check, the stream ends in an error saying nothing was
+    added, and the id is forgotten afterwards."""
+    from curious_astronaut.config import config
+
+    started: list[str] = []
+    monkeypatch.setattr(sources_routes.sources_service, "start_book_scan", started.append)
+    monkeypatch.setattr(config.sources.figures, "scan", "upload")
+
+    def fake_ingest_pdf(path, title=None, on_progress=None, should_stop=None):
+        assert should_stop is not None and should_stop() is False
+        assert client.post("/api/sources/ingest/up-1/cancel").json == {"cancelled": True}
+        assert should_stop() is True
+        raise sources_routes.sources_service.IngestCancelled()
+
+    monkeypatch.setattr(sources_routes.sources_service, "ingest_pdf", fake_ingest_pdf)
+    response = client.post(
+        "/api/sources",
+        data={"file": (io.BytesIO(b"%PDF-1.4 fake"), "book.pdf"), "ingest_id": "up-1"},
+        content_type="multipart/form-data",
+    )
+    assert frames(response) == [("error", {"message": "Cancelled — nothing was added."})]
+    assert started == []  # no figure scan for a book that never went in
+    assert client.post("/api/sources/ingest/up-1/cancel").json == {"cancelled": False}
+
+
+def test_a_url_ingest_takes_an_ingest_id_too(client, monkeypatch):
+    seen = {}
+
+    def fake_ingest_url(url, title=None, on_progress=None, should_stop=None):
+        seen["stop"] = should_stop
+        return RECORD
+
+    monkeypatch.setattr(sources_routes.sources_service, "ingest_url", fake_ingest_url)
+    response = client.post("/api/sources", json={"url": "https://example.org", "ingest_id": "u_2"})
+    assert frames(response) == [("done", RECORD)]
+    assert callable(seen["stop"])
+    # Without an id there is nothing to cancel by.
+    client.post("/api/sources", json={"url": "https://example.org"})
+    assert seen["stop"] is None
+
+
+@pytest.mark.parametrize("bad", ["../etc", "x" * 65, "a b", 7])
+def test_a_malformed_ingest_id_is_refused(client, bad):
+    response = client.post("/api/sources", json={"url": "https://example.org", "ingest_id": bad})
+    assert response.status_code == 400

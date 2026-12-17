@@ -5,6 +5,7 @@ Bring-your-own sources routes: the user's local semantic library.
 
 GET  /api/sources       -> list the user's local semantic library
 POST /api/sources       -> ingest a PDF upload or a {url}, streaming progress
+POST /api/sources/ingest/<id>/cancel -> stop that ingest (nothing is added)
 POST /api/sources/<id>/rechunk -> cut a source again another way, streaming progress
 POST /api/sources/reembed -> re-embed the whole library with the configured model
 POST /api/sources/reembed/cancel -> stop a running re-embed (nothing changes)
@@ -19,6 +20,11 @@ text is written for users by the ingestion layer ("no extractable text — is
 it scanned?") and goes to the client verbatim; anything unexpected is a
 canned message with details in the log only.
 
+An ingest sent with an ``ingest_id`` (v9.66.0) can be stopped by it: the
+id is registered before the stream starts, so a cancel can't miss an ingest
+that's already reading, and a cancelled one ends with an ``error`` frame
+saying nothing was added.
+
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
@@ -28,6 +34,7 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import re
 import tempfile
 import threading
 from pathlib import Path
@@ -159,6 +166,57 @@ def _ingest_stream(work: Callable[[sources_service.ProgressFn], dict]) -> Iterat
             return
 
 
+# An ingest id is chosen by the client; kept to a safe, bounded shape.
+_INGEST_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _tracked(
+    ingest_id: str | None,
+    work: Callable[[sources_service.ProgressFn, sources_service.StopFn | None], dict],
+) -> Callable[[sources_service.ProgressFn], dict]:
+    """Bind an ingest to its cancel flag, if the client gave it an id.
+
+    The flag is registered now, while the request is handled — not when the
+    stream's worker starts — so a cancel sent as soon as the upload is in
+    finds it. It's dropped however the ingest ends.
+
+    Args:
+        ingest_id: The client's id for this ingest, or None (no cancel).
+        work: Runs the ingest, given its progress callback and stop check.
+
+    Returns:
+        The ingest as ``_ingest_stream`` runs it.
+    """
+    if not ingest_id:
+        return lambda on_progress: work(on_progress, None)
+    should_stop = sources_service.track_ingest(ingest_id)
+
+    def run(on_progress: sources_service.ProgressFn) -> dict:
+        try:
+            return work(on_progress, should_stop)
+        finally:
+            sources_service.untrack_ingest(ingest_id)
+
+    return run
+
+
+@bp.post("/api/sources/ingest/<ingest_id>/cancel")
+def api_sources_ingest_cancel(ingest_id: str) -> Response:
+    """Stop an ingest before its next embedding batch.
+
+    Nothing is written until every passage is embedded, so a stopped ingest
+    adds nothing; its stream ends with an ``error`` frame saying so. Too late
+    once the write has begun: the stream then ends in ``done`` as usual.
+
+    Args:
+        ingest_id: The id the ingest was sent with.
+
+    Returns:
+        JSON ``{cancelled: bool}`` — whether an ingest by that id was running.
+    """
+    return jsonify({"cancelled": sources_service.cancel_ingest(ingest_id)})
+
+
 @bp.post("/api/sources")
 def api_sources_add() -> ResponseReturnValue:
     """Ingest a source into the library, streaming embedding progress.
@@ -167,17 +225,24 @@ def api_sources_add() -> ResponseReturnValue:
         Either a multipart PDF upload (field ``file``, optional ``title``
         form field) or a JSON body ``{"url": ..., "title"?: ...}``. (A PDF
         for a paper's Reader goes to ``/api/attachments`` instead, v9.30.0.)
+        Either may carry an ``ingest_id`` (letters, digits, ``-``, ``_``; up
+        to 64) to cancel it by, through ``/api/sources/ingest/<id>/cancel``.
 
     Returns:
         An SSE stream: ``progress`` frames (``{done, total}`` chunks
         embedded), then ``done`` carrying the stored source record — or
         ``error`` (``{message}``; a ``SourceError``'s text verbatim, else
-        canned). HTTP 400 (JSON) when neither a file nor a url was sent.
+        canned). HTTP 400 (JSON) when neither a file nor a url was sent,
+        or the ``ingest_id`` isn't one.
     """
     # Everything request-scoped happens HERE — the stream generator runs
     # after the request context is gone, so the upload must already be on
     # disk and the URL already parsed.
     upload = request.files.get("file")
+    payload = {} if upload else (request.get_json(silent=True) or {})
+    ingest_id = (request.form.get("ingest_id") if upload else payload.get("ingest_id")) or None
+    if ingest_id is not None and not (isinstance(ingest_id, str) and _INGEST_ID.match(ingest_id)):
+        return jsonify({"error": "ingest_id must be 1-64 letters, digits, - or _"}), 400
     if upload and upload.filename:
         title = (request.form.get("title") or "").strip() or Path(upload.filename).stem
         suffix = Path(upload.filename).suffix or ".pdf"
@@ -187,9 +252,14 @@ def api_sources_add() -> ResponseReturnValue:
         os.close(fd)
         upload.save(tmp_path)
 
-        def ingest_upload(on_progress: sources_service.ProgressFn) -> dict:
+        def ingest_upload(
+            on_progress: sources_service.ProgressFn,
+            should_stop: sources_service.StopFn | None,
+        ) -> dict:
             try:
-                record = sources_service.ingest_pdf(tmp_path, title=title, on_progress=on_progress)
+                record = sources_service.ingest_pdf(
+                    tmp_path, title=title, on_progress=on_progress, should_stop=should_stop
+                )
             finally:
                 try:
                     os.remove(tmp_path)
@@ -200,17 +270,19 @@ def api_sources_add() -> ResponseReturnValue:
                 sources_service.start_book_scan(record["id"])
             return record
 
-        return sse_response(_ingest_stream(ingest_upload))
+        return sse_response(_ingest_stream(_tracked(ingest_id, ingest_upload)))
 
-    payload = request.get_json(silent=True) or {}
     url = (payload.get("url") or "").strip()
     url_title = (payload.get("title") or "").strip() or None
     if not url:
         return jsonify({"error": "provide a PDF file or a url"}), 400
     return sse_response(
         _ingest_stream(
-            lambda on_progress: sources_service.ingest_url(
-                url, title=url_title, on_progress=on_progress
+            _tracked(
+                ingest_id,
+                lambda on_progress, should_stop: sources_service.ingest_url(
+                    url, title=url_title, on_progress=on_progress, should_stop=should_stop
+                ),
             )
         )
     )

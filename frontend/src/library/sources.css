@@ -158,6 +158,29 @@
   color: #f78ca0;
   font-size: 11.5px;
 }
+/* A cancel that came too late (v9.66.0): not a failure, but worth reading. */
+.upload-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+/* An arriving row's Cancel (v9.66.0) reads as part of its status line:
+   `.link-btn`'s 14px and the button's own padding made it the loudest thing
+   in the row. */
+.upload-status .link-btn,
+.sources-busy .link-btn {
+  padding: 0;
+  font-size: inherit;
+}
+/* A row that stays (a failure, or a cancel that came too late) closes here. */
+.upload-status .upload-dismiss,
+.sources-busy .upload-dismiss {
+  margin-left: 4px;
+}
+.upload-cancelling {
+  color: var(--muted);
+  font-style: italic;
+}
 .src-url {
   display: flex;
   gap: 8px;
