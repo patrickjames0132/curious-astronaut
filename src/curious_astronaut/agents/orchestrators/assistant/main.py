@@ -316,6 +316,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         lent["course"] = context.course_context(view.get("course"))
         if not lent["course"]:
             raise RequestError("course is required")
+        lent["course_items"] = context.course_items(view.get("course"))
     elif kind == "papers":
         lent["seed"], lent["nodes"] = _papers(view)
         lent["across"] = True

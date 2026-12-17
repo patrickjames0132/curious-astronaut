@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.70.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.71.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -490,35 +490,14 @@ than deleted so the plan doesn't get re-proposed.
 > keeps the parked long-term items (interactive visuals, cross-paper memory,
 > verified resources).
 
-- [ ] **What Nova knows of the Knowledge Graph: its nodes, and its lessons**
-      — absorbs "Investigate: can the Knowledge Graph Assistant see the graph,
-      and can it show images?" (2026-10-20). Answer from the code first, then
-      build what's missing:
-      - **The graph.** The assistant runs the researcher graph-free and gets
-        the course only as text through `course_context`, so it can read the
-        concepts but can't point at nodes or act on them by id (the
-        syntheses tool under Phase 5 needs those ids too).
-      - **The lessons** (Patrick, 2026-12-17). Nova should **reuse a node's
-        written lesson** where it answers the question, rather than spend
-        tokens writing the same explanation again. Where the lesson isn't
-        enough, Nova expands on it from its own knowledge or further
-        sources.
-      - **Images:** whether `show_figure` / `show_source_figure` (paper,
-        library, web and S2 figures) are registered for the course variant.
-      *(From the `todos.md` inbox, 2026-10-20; widened 2026-12-17.)*
 - [ ] **The course paper's own figures, in Nova's answers** — in the
       Knowledge Graph, Nova can show library figures but not the paper's
       own: `show_figure` needs a numbered paper, and the `knowledge` view
       runs with `paper_search=False` and no graph, so the course's paper has
-      no number. Number it (as the Reader's view does with its paper, or a
+      no number (still true after v9.71.0, which numbered the course's own
+      items). Number it (as the Reader's view does with its paper, or a
       one-paper list) so `show_figure` and `read_paper` reach it. Found while
       answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
-- [ ] **Light up the nodes Nova is talking about** — as the Citation Graph
-      does, the Knowledge Graph should highlight a node when Nova draws on
-      its lesson, whether Nova chose to on a user's request or the user
-      asked through the highlight menu (Explain · Simplify · Expand · Chat).
-      Likely depends on the ticket above, since Nova needs node ids to name
-      one. *(Patrick, 2026-12-17.)*
 - [ ] **Where the tutor's lessons come from** — a decision before a build.
       Should the tutor optionally draw on the web, S2/OA papers and the
       reader's library when it writes a lesson, or always write from its own

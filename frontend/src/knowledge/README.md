@@ -19,6 +19,8 @@ knowledge/
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
+  openLesson.ts         — a request from Nova's chat to open a lesson here (v9.71.0)
+  courseSelection.ts    — the picked concepts, readable by Nova's asking: its scope (v9.71.0)
   autoTutor.ts          — "Write lessons as items arrive": the switch, and what to write next
   model.ts              — the graph and the pure rules over it (no React, no store)
   assistant/            — the course assistant, docked beside the course (v8.25.0)
@@ -449,6 +451,13 @@ appears.
   its edges once showed running into its middle.
   The alt-drag box picks only lit items. Not carried over: the citation graph's second click to close, since a quick
   second click here is the double-click that breaks an item down.
+- **What Nova's answer drew on lights up** (v9.71.0) in the Citation
+  Graph's answer gold, a glow and a ring: the lessons it read and the
+  concepts it named, with the open item, over the open item's own
+  neighbourhood, since a lesson is usually open while Nova is asked about
+  it; a hover or a find still wins, and Esc puts them out first. They come
+  from `store/highlight`'s `concepts` (`assistant/useAnswerConcepts`), and a
+  lesson step in the answer opens its lesson here through `openLesson.ts`.
 - **Find a concept by name** (v8.20.0) with the citation graph's own find
   bar (`graph/controls/FindBar`), in the same bottom-right corner, in its
   own wording (`FIND_COPY` in `KnowledgeNetwork`) and with its own tour
@@ -476,6 +485,9 @@ appears.
   where it's dropped, as on the citation graph, and Release unpins them all
   (through each view's `KnowledgeEngine`); pins live on the view's own node
   objects, so a switch of view starts unpinned. Clear drops the selection.
+  Since v9.71.0 the selection is also Nova's scope, as on the citation
+  graph: a question asked while items are picked is grounded in their
+  lessons (`assistant/README.md`).
   Until v8.17.0 the panel opened with the course's progress and a Next
   lesson button; Next lesson lives in the lesson panel's footer now.
 - **The legend and find bar share a single footer row**: the legend stays

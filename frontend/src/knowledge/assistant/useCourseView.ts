@@ -18,7 +18,10 @@ import { paperTag } from '../../store/chats'
 import { useMemo } from 'react'
 import type { AssistantView } from '../../assistant/views'
 import type { ThreadRecord } from '../../store/explorations'
+import { useCourseSelection } from '../courseSelection'
+import { requestLessonOpen } from '../openLesson'
 import { askCourse } from './askCourse'
+import { useAnswerConcepts } from './useAnswerConcepts'
 
 /**
  * The course's view, while the Knowledge Graph is the view on screen.
@@ -28,6 +31,10 @@ import { askCourse } from './askCourse'
  * @returns The view, or null.
  */
 export function useCourseView(thread: ThreadRecord | undefined): AssistantView | null {
+  // What an answer lights on the course (v9.71.0): the concepts it drew on.
+  const concepts = useAnswerConcepts(thread?.id)
+  // Picked concepts scope the question (v9.71.0); the bar's line says so.
+  const picked = useCourseSelection(thread?.id).length
   return useMemo<AssistantView | null>(
     () =>
       thread
@@ -38,21 +45,28 @@ export function useCourseView(thread: ThreadRecord | undefined): AssistantView |
             thread,
             available: !!thread.knowledge,
             ask: askCourse,
+            passages: concepts,
+            openConcept: (nodeId) => requestLessonOpen(thread.id, nodeId),
             copy: {
               hint:
                 'Ask Nova about the course: what a concept means, how two of them connect, or what to ' +
                 'study next. Highlight a passage in a lesson and choose Explain to ask about it ' +
                 'here, or Chat to attach it and ask anything.',
-              context: `Asking about the course on ${thread.title}`,
+              context: picked
+                ? `Asking about your ${picked} selected concept${picked === 1 ? '' : 's'}, from their lessons`
+                : `Asking about the course on ${thread.title}`,
               tip:
-                'It talks in the chat you were last in (switch it under the title); type @ to ' +
-                'bring in another chat from this exploration. Highlight a passage in a lesson and ' +
-                'choose Explain to ask about it here, or Chat to attach it and ask anything.',
+                'It reads the course’s lessons before writing its own, and the concepts an answer ' +
+                'draws on light up on the graph: click an answer to light them again. Select ' +
+                'concepts on the graph to have it answer from just their lessons. It talks in ' +
+                'the chat you were last in (switch it under the title); type @ to bring in another ' +
+                'chat from this exploration. Highlight a passage in a lesson and choose Explain to ' +
+                'ask about it here, or Chat to attach it and ask anything.',
               placeholder: 'Ask Nova about this course, or @ another chat…',
               className: 'course-assistant',
             },
           }
         : null,
-    [thread],
+    [concepts, picked, thread],
   )
 }

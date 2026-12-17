@@ -18,6 +18,11 @@
  * has to know so that it puts the mark out instead of skipping to its next
  * job. Any `highlightSet` ends it.
  *
+ * Since v9.71.0 it also holds the Knowledge Graph's lit concepts: the ones
+ * a course answer drew on (the lessons Nova read, the concepts it named),
+ * kept apart from `ids` as the Reader's passages are, so the two graphs
+ * never dim each other's nodes.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -51,15 +56,30 @@ export interface LitPassages {
   scroll: number
 }
 
+/** The concepts lit on a thread's Knowledge Graph (v9.71.0). */
+export interface LitConcepts {
+  threadId: string
+  /** The answer they belong to (its index in the dock's chat). */
+  answer: number
+  /** Course node ids. */
+  ids: string[]
+}
+
 export interface HighlightState {
   ids: string[]
   /** A beat with no papers is the panel's marked one (v9.12.0): nothing
    *  glows, but there is something for Esc to clear. */
   markedUnlit: boolean
   passages: LitPassages | null
+  concepts: LitConcepts | null
 }
 
-const initialState: HighlightState = { ids: [], markedUnlit: false, passages: null }
+const initialState: HighlightState = {
+  ids: [],
+  markedUnlit: false,
+  passages: null,
+  concepts: null,
+}
 
 const highlightSlice = createSlice({
   name: 'highlight',
@@ -92,6 +112,19 @@ const highlightSlice = createSlice({
     passagesCleared(state) {
       state.passages = null
     },
+    /** Light the concepts an answer drew on, in its thread's course.
+     * @param state The slice.
+     * @param action Whose, which answer's, and the concepts.
+     */
+    conceptsLit(state, action: PayloadAction<LitConcepts>) {
+      state.concepts = action.payload
+    },
+    /** Let the course's lit concepts go dark.
+     * @param state The slice.
+     */
+    conceptsCleared(state) {
+      state.concepts = null
+    },
   },
   extraReducers: (builder) => {
     // A new/restored graph starts unlit.
@@ -105,12 +138,19 @@ const highlightSlice = createSlice({
       // beside the Reader empties.
       .addCase(chatCleared, (state) => {
         state.passages = null
+        state.concepts = null
       })
   },
 })
 
-export const { highlightSet, paperlessBeatMarked, passagesLit, passagesCleared } =
-  highlightSlice.actions
+export const {
+  highlightSet,
+  paperlessBeatMarked,
+  passagesLit,
+  passagesCleared,
+  conceptsLit,
+  conceptsCleared,
+} = highlightSlice.actions
 export default highlightSlice.reducer
 
 /** The lit node ids as a Set — memoized so the canvas doesn't re-render on

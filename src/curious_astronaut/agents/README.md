@@ -34,7 +34,7 @@ protocol for every workflow, declared in one file.
 | `Trace`     | researcher, orchestrator   | "watch the agent work" — one variant per action (below) |
 | `Discovery` | researcher            | papers + edges to merge into the live graph — only growth that *attaches* (see below) |
 | `Figure`    | researcher | a real figure attached to the answer — a paper's, or one mined from an uploaded PDF (`index=None`); its `link` (v9.35.0) is where its caption leads, so the prose needn't link it (`skills/figures.md`) |
-| `Cited`     | researcher            | the node ids the answer draws on                               |
+| `Cited`     | researcher            | the node ids the answer draws on; since v9.71.0 also `concepts`, the course items a Knowledge Graph answer drew on (lessons read, then items named) |
 | `SourceRefs` | researcher, lecturer | `[Sn]` marker index → library source, sent *before* the prose  |
 | `PaperRefs` | researcher            | `[n]` marker index → paper (title + URL + the provider that minted the id), for when there's no graph to resolve against |
 | `Provenance` | researcher           | what actually grounded the answer — observed, not claimed      |
@@ -44,9 +44,10 @@ protocol for every workflow, declared in one file.
 Design points worth knowing:
 
 - **Two nested discriminated unions.** `Event` discriminates on `type`;
-  its trace member is itself a union of five variants (`ReadTrace`,
-  `ExpandTrace`, `SearchTrace`, `SourceSearchTrace`, `FigureTrace`)
-  discriminating on `action`. One
+  its trace member is itself a union of its variants (`ReadTrace`,
+  `ExpandTrace`, `SearchTrace`, `SourceSearchTrace`, `WebSearchTrace`,
+  `RunTrace`, `EditTrace`, `FigureTrace`, and since v9.71.0 `LessonTrace`,
+  a Knowledge Graph lesson Nova read) discriminating on `action`. One
   `validate_python` call resolves both levels — a raw
   `{"type": "trace", "action": "read", ...}` dict comes back as a
   `ReadTrace`. The old teacher passed loose `{"action": ..., ...}` dicts

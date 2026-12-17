@@ -31,7 +31,7 @@ from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
-from ..researcher.tools import RUN_BUDGET_BOUNDS, NotebookCell, RunBudget
+from ..researcher.tools import RUN_BUDGET_BOUNDS, CourseItem, NotebookCell, RunBudget
 
 log = logging.getLogger(__name__)
 
@@ -52,12 +52,16 @@ def concept_names(raw: object) -> list[str]:
 
 #: The most course items laid out for a prompt; a course is a few dozen.
 COURSE_ITEMS = 200
-#: The open lesson is shown whole up to this many characters…
+#: The open lesson is shown whole up to this many characters. The others
+#: are only marked as written: Nova reads one whole with ``read_lesson``
+#: when a question needs it (v9.71.0; until then each sent its first 1,200
+#: characters on every question).
 OPEN_LESSON_CHARS = 12000
-#: …and every other written lesson up to this many, its opening.
-LESSON_EXCERPT_CHARS = 1200
-#: The whole course block's ceiling, lessons included.
+#: The whole course block's ceiling, the open lesson included…
 COURSE_CHARS = 40000
+#: …and the lessons the student selected have one of their own (v9.71.0),
+#: so a long course can't crowd out what they asked Nova to ground in.
+CHOSEN_CHARS = 60000
 #: The section being read is shown whole up to this many characters…
 OPEN_SECTION_CHARS = 20000
 #: …and the reading block, the whole paper in order after it, stops here. Most
@@ -256,20 +260,27 @@ def _clip(value: object, limit: int) -> str:
     return value[:limit] if isinstance(value, str) else ""
 
 
-def _course_line(item: dict) -> str:
+def _course_line(item: dict, number: int | None = None) -> str:
     """One course item as an outline line: its kind, check-off and links.
 
     Args:
         item: ``{title, kind, known?, needs?: [{title, why}], members?:
-            [titles], toward?}`` from the client.
+            [titles], toward?, lesson?}`` from the client.
+        number: Its ``[Cn]`` number, when the outline is the one Nova reads
+            lessons from (v9.71.0); None for another chat's course.
 
     Returns:
         The line, with an indented line per prerequisite.
     """
     kind = _clip(item.get("kind"), 20) or "concept"
-    line = f"- {_clip(item.get('title'), 200)} ({kind})"
+    handle = f"[C{number}] " if number is not None else ""
+    line = f"- {handle}{_clip(item.get('title'), 200)} ({kind})"
     if item.get("known") is True:
         line += " [checked off as known]"
+    if number is not None and item.get("chosen") is True:
+        line += " [selected by the student]"
+    if number is not None and isinstance(item.get("lesson"), str) and item["lesson"]:
+        line += " [lesson written]"
     members = [_clip(member, 200) for member in item.get("members") or []][:12]
     if members:
         line += f": combines {', '.join(members)} toward {_clip(item.get('toward'), 200)}"
@@ -279,6 +290,57 @@ def _course_line(item: dict) -> str:
     return line
 
 
+def _course_items(raw: object) -> list[dict]:
+    """A course request's items: the dicts among its first ``COURSE_ITEMS``.
+
+    Args:
+        raw: The ``course`` field.
+
+    Returns:
+        The items, or [] when ``raw`` is not a course.
+    """
+    if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
+        return []
+    return [item for item in raw["items"][:COURSE_ITEMS] if isinstance(item, dict)]
+
+
+def _open_title(raw: object) -> str:
+    """A course request's open item, by title.
+
+    Args:
+        raw: The ``course`` field.
+
+    Returns:
+        The title, or '' when nothing is open or ``raw`` is not a course.
+    """
+    return _clip(raw.get("open"), 200) if isinstance(raw, dict) else ""
+
+
+def course_items(raw: object) -> list[CourseItem]:
+    """A course's items, numbered as ``course_context`` numbers them (v9.71.0).
+
+    Args:
+        raw: ``{paper, open?, items: [{id, title, …, lesson?}]}``.
+
+    Returns:
+        One ``CourseItem`` per item with an id, numbered by its place in the
+        outline, so ``[C3]`` is the third line in both.
+    """
+    opened = _open_title(raw)
+    return [
+        CourseItem(
+            number=number,
+            id=item["id"][:200],
+            title=_clip(item.get("title"), 200),
+            lesson=item["lesson"] if isinstance(item.get("lesson"), str) else "",
+            chosen=item.get("chosen") is True,
+            open=bool(opened) and item.get("title") == opened,
+        )
+        for number, item in enumerate(_course_items(raw), start=1)
+        if isinstance(item.get("id"), str) and item["id"]
+    ]
+
+
 def course_context(raw: object, lessons: bool = True) -> str:
     """Lay a Knowledge Graph course out for the researcher's prompt (v8.25.0).
 
@@ -286,38 +348,56 @@ def course_context(raw: object, lessons: bool = True) -> str:
     for sibling threads, so a large course cannot crowd out the question.
 
     Args:
-        raw: ``{paper, open?, items: [{title, kind, known?, needs?,
+        raw: ``{paper, open?, items: [{id, title, kind, known?, needs?,
             members?, toward?, lesson?}]}``.
-        lessons: Include the lessons; False gives the outline alone (a
-            course attached from another chat).
+        lessons: The outline Nova answers from: its items numbered ``[Cn]``
+            and marked where a lesson is written, and the open lesson whole.
+            False gives the plain outline (a course attached from another
+            chat, whose lessons Nova can't read).
 
     Returns:
         The course block, or '' when ``raw`` is not a course.
     """
     if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
         return ""
-    items = [item for item in raw["items"][:COURSE_ITEMS] if isinstance(item, dict)]
+    items = _course_items(raw)
     block = f"THE COURSE, on the paper {_clip(raw.get('paper'), 300)!r}:\n"
-    block += "\n".join(_course_line(item) for item in items)
+    block += "\n".join(
+        _course_line(item, number if lessons else None)
+        for number, item in enumerate(items, start=1)
+    )
     if not lessons:
         return block[:COURSE_CHARS]
-    opened = _clip(raw.get("open"), 200)
-    for item in items:
+    opened = _open_title(raw)
+    for number, item in enumerate(items, start=1):
         if opened and item.get("title") == opened:
             text = _clip(item.get("lesson"), OPEN_LESSON_CHARS)
-            block += f"\n\nTHE LESSON THE STUDENT HAS OPEN: {opened}\n"
+            block += f"\n\nTHE LESSON THE STUDENT HAS OPEN: {opened} [C{number}]\n"
             block += text or "(not written yet)"
-    written = [
-        item
-        for item in items
-        if item.get("title") != opened and isinstance(item.get("lesson"), str) and item["lesson"]
+    block = block[:COURSE_CHARS]
+    chosen = [
+        (number, item)
+        for number, item in enumerate(items, start=1)
+        if item.get("chosen") is True
     ]
-    if written:
-        block += "\n\nOTHER LESSONS WRITTEN SO FAR (their openings):"
-        for item in written:
-            block += f"\n\n## {_clip(item.get('title'), 200)}\n"
-            block += _clip(item.get("lesson"), LESSON_EXCERPT_CHARS)
-    return block[:COURSE_CHARS]
+    if chosen:
+        # The student's scope (v9.71.0), as the Citation Graph's selection is:
+        # their lessons whole, under a ceiling of their own.
+        picked = (
+            f"\n\nTHE STUDENT SELECTED {len(chosen)} OF THE COURSE'S ITEMS ON THE GRAPH. "
+            "Ground your answer in these lessons: answer from what they teach, bring in "
+            "other items only to connect them, and say plainly where the question reaches "
+            "past them. List them in `concepts`."
+        )
+        for number, item in chosen:
+            title = _clip(item.get("title"), 200)
+            if opened and title == opened:
+                picked += f"\n\n## {title} [C{number}]\n(the open lesson, shown above)"
+                continue
+            text = _clip(item.get("lesson"), OPEN_LESSON_CHARS)
+            picked += f"\n\n## {title} [C{number}]\n" + (text or "(no lesson written yet)")
+        block += picked[:CHOSEN_CHARS]
+    return block
 
 
 def sibling_context(payload: dict) -> str:

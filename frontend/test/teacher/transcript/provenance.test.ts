@@ -43,6 +43,18 @@ describe('provenanceLine', () => {
     expect(provenanceLine(provenance({ cited_papers: 1 }))).toBe('grounded in 1 paper')
   })
 
+  it('counts the course lessons an answer read as grounding (v9.71.0)', () => {
+    const lesson = (id: string) => ({ id, title: id })
+    expect(provenanceLine(provenance({ had_library: false, lessons: [lesson('q')] }))).toBe(
+      'grounded in 1 course lesson',
+    )
+    expect(
+      provenanceLine(
+        provenance({ searches: 1, cited_sources: 2, lessons: [lesson('q'), lesson('td')] }),
+      ),
+    ).toBe('grounded in 2 of your sources + 2 course lessons')
+  })
+
   it('says nothing for a pleasantry', () => {
     expect(provenanceLine(provenance({ kind: 'conversational' }))).toBeNull()
   })

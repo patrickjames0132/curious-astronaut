@@ -35,6 +35,7 @@ export function provenanceLine(provenance: ProvenanceEvent): string | null {
     paper_searches,
     web_searches,
     web_pages,
+    lessons,
     cited_sources,
     cited_papers,
   } = provenance
@@ -48,6 +49,12 @@ export function provenanceLine(provenance: ProvenanceEvent): string | null {
   }
   if (cited_papers > 0) {
     drew.push(`${cited_papers} paper${cited_papers > 1 ? 's' : ''}`)
+  }
+  // The Knowledge Graph's lessons it read whole (v9.71.0), which ground a
+  // course answer as a library's passages do (Patrick).
+  const lessonCount = lessons?.length ?? 0
+  if (lessonCount > 0) {
+    drew.push(`${lessonCount} course lesson${lessonCount > 1 ? 's' : ''}`)
   }
   // Web pages are counted, never "cited" — the researcher links them inline
   // in its prose rather than through the `[n]` machinery, so there is no

@@ -40,7 +40,8 @@ import {
   type KnowledgePaper,
 } from '../api'
 import Lightbox from '../figures/Lightbox'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { conceptsCleared } from '../store/highlight'
 import {
   knowledgeDeleted,
   knowledgeForgotten,
@@ -86,6 +87,8 @@ import {
   withoutItems,
 } from './model'
 import { useLessons } from './useLessons'
+import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
+import { setCourseSelection } from './courseSelection'
 import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
 import { useFeatureReady } from '../setup/readiness'
 import './knowledge.css'
@@ -227,8 +230,14 @@ export default function KnowledgeNetwork({
   const [enlarged, setEnlarged] = useState<AnswerFigure | null>(null)
   // Items picked to check off together (v8.17.0): shift-click toggles one,
   // an alt-drag box adds the nodes inside it, as on the citation graph. Not
-  // saved: a selection is a moment's gesture, not part of the course.
+  // saved: a selection is a moment's gesture, not part of the course. Since
+  // v9.71.0 it is also Nova's scope, as on the citation graph: mirrored to
+  // `courseSelection`, where asking and the bar's note read it.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    setCourseSelection(threadId, [...selected])
+  }, [threadId, selected])
+  useEffect(() => () => setCourseSelection(threadId, []), [threadId])
   // A synthesis in flight, and why the last one failed (v8.23.0).
   const [synthesizing, setSynthesizing] = useState(false)
   const [synthesisError, setSynthesisError] = useState<string | null>(null)
@@ -305,13 +314,41 @@ export default function KnowledgeNetwork({
     [map, pointedId, heldId],
   )
   const litHoverId = hover ? hoverId : null
+  // The concepts a Nova answer drew on (v9.71.0, `assistant/useAnswerConcepts`),
+  // with the open item beside them. They outrank the open item's own
+  // neighbourhood, unlike the Citation Graph's lit papers, since a lesson is
+  // usually open while Nova is asked about it; a find and a hover still win.
+  const litConcepts = useAppSelector((state) => state.highlight?.concepts)
+  const used = useMemo(() => {
+    if (!map || litConcepts?.threadId !== threadId) return null
+    const ids = litConcepts.ids.filter((id) => map.nodes[id])
+    return ids.length ? new Set(ids) : null
+  }, [map, litConcepts, threadId])
+  const answered = useMemo(
+    () => (used ? new Set([...used, ...(heldId ? [heldId] : [])]) : null),
+    [used, heldId],
+  )
   const focusLit = useMemo(
-    () => focusOf({ find: found, held, hover, hoverId: litHoverId, highlights: new Set() }),
-    [found, held, hover, litHoverId],
+    () =>
+      focusOf({
+        find: found,
+        held: answered ? null : held,
+        hover,
+        hoverId: litHoverId,
+        highlights: answered ?? new Set(),
+      }),
+    [found, held, hover, litHoverId, answered],
   )
   const focusAnchorId = useMemo(
-    () => focusAnchor({ find: found, held, heldId, hover, hoverId: litHoverId }),
-    [found, held, heldId, hover, litHoverId],
+    () =>
+      focusAnchor({
+        find: found,
+        held: answered ? null : held,
+        heldId: answered ? null : heldId,
+        hover,
+        hoverId: litHoverId,
+      }),
+    [found, held, heldId, hover, litHoverId, answered],
   )
   const lit = pointed ?? focusLit
   const anchorId = pointed ? (heldId ?? pointedId) : focusAnchorId
@@ -613,19 +650,32 @@ export default function KnowledgeNetwork({
     [dispatch, threadId],
   )
 
+  // A "Read the lesson on …" step in Nova's answer opens that lesson here
+  // (v9.71.0, `openLesson`), as a click on its node would.
+  useEffect(() => {
+    const onAsked = (event: Event) => {
+      const { threadId: asked, nodeId } = (event as CustomEvent<LessonAsked>).detail
+      if (asked === threadId && mapRef.current?.nodes[nodeId]) openAndFocus(nodeId)
+    }
+    window.addEventListener(OPEN_LESSON_EVENT, onAsked)
+    return () => window.removeEventListener(OPEN_LESSON_EVENT, onAsked)
+  }, [threadId, openAndFocus])
+
   // Esc in two steps, as on the citation graph (v8.23.0): the first press
-  // drops a selection or a find, and once neither is left, the next closes
-  // the panel. Until then Esc only dropped the selection, from a window
-  // listener that also fired on Esc typed in the find box; `useEscapeClear`
-  // skips form controls, so the box's own Esc just clears the box.
-  const anythingLit = selected.size > 0 || findQuery !== ''
+  // drops a selection, a find or what a Nova answer lit (v9.71.0), and once
+  // none is left, the next closes the panel. Until then Esc only dropped the
+  // selection, from a window listener that also fired on Esc typed in the
+  // find box; `useEscapeClear` skips form controls, so the box's own Esc
+  // just clears the box.
+  const anythingLit = selected.size > 0 || findQuery !== '' || !!answered
   useEscapeClear(
     useCallback(() => {
       if (anythingLit) {
         clearSelection()
         setFindQuery('')
+        dispatch(conceptsCleared())
       } else close()
-    }, [anythingLit, clearSelection, close]),
+    }, [anythingLit, clearSelection, close, dispatch]),
   )
 
   // The panel slides out rather than vanishing, showing the last item it held.
@@ -656,6 +706,7 @@ export default function KnowledgeNetwork({
     selected,
     lit,
     anchorId,
+    answered: used,
     onHover: setHoverId,
     onOpen: openAndFocus,
     onExpand: expand,
