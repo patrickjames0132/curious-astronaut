@@ -2704,6 +2704,34 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
+### Gemini lectures arrived all at once, not beat by beat (v9.71.0)
+
+- **Symptom.** On Gemini (`google:gemini-flash-latest` as the lecturer), a
+  lecture showed nothing until it was finished, then every beat at once
+  (Patrick, 2026-12-17). The same lecture on Anthropic or OpenAI arrives a
+  beat at a time.
+- **Root cause.** The lecturer's beats are its structured output, which by
+  default comes back as a call to pydantic-ai's output tool, and
+  `streamed_beats` cuts beats out of that call's *argument deltas* as they
+  stream. Gemini never streams a function call's arguments: each
+  `function_call` part arrives whole, its `args` already a dict
+  (pydantic-ai 1.53's `GoogleModel` hands it to `handle_tool_call_delta`
+  once). With no string deltas to parse, nothing was emitted until the final
+  result flushed every beat.
+- **Fix.** `lecturer/main.py`'s `_writes_beats_as_text` (true for a
+  `GoogleModel`): on Gemini the run overrides `output_type` with
+  `NativeOutput(list[beat])`, so the beats come as JSON written in streamed
+  text (the same `{"response": [...]}` envelope), and `streamed_beats`
+  partial-parses the text deltas exactly as it does the tool's arguments.
+  The guided read shares the function, so it streams on Gemini too.
+- **Lesson / guard.** `test_gemini_writes_its_beats_as_text` and
+  `test_beats_written_as_text_stream_out_one_at_a_time` (which fails on the
+  old tool-delta-only parser). Tool output stays the default for every other
+  vendor, as the most dependable way to get the exact shape; the Gemini
+  branch looks like an arbitrary special case, but it's the only vendor whose
+  tool calls don't stream. Ollama may also send its tool calls whole (not yet
+  checked): the same symptom there wants the same branch.
+
 ### DQN's target printed as red LaTeX source in the reader (v9.42.1)
 
 - **Symptom.** In DQN (1312.5602)'s Algorithm 1, the "Set y_j = …" line showed

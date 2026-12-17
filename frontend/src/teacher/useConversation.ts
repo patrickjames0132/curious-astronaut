@@ -1076,7 +1076,9 @@ export function useConversation() {
    * says which assistant answered and offers the other, and taking the offer
    * re-asks the same question there. The corrected turn is *appended* rather
    * than replacing the original — the reader may well want both, and a
-   * transcript that rewrites itself is worse than one that grows.
+   * transcript that rewrites itself is worse than one that grows. Taken while
+   * the turn is still being written (v9.71.0), it stops and *replaces* it:
+   * there is no answer yet to want both of.
    *
    * @param index The assistant turn whose route is being corrected.
    */
@@ -1092,10 +1094,24 @@ export function useConversation() {
       // corrected turn exactly as it was for the first.
       const scope = rescope(requestFromStamp(answer.scope))
       if (!scope) return
-      // The correction is the reader's own decision, so `routed` is false:
-      // the new turn carries no offer to route it back again, which would be
-      // an invitation to ping-pong between two answers they already have.
-      // A typed question stays typed, so the correction is editable too.
+      // **Mid-answer, it restarts** (Patrick, 2026-12-17): the offer shows the
+      // moment the route is known, not once the answer is done. Clicked
+      // while this turn is still being written, the run stops and its
+      // exchange goes, as ⚡ Quick response's does, so the transcript ends
+      // with the other kind of answer rather than a half-written one above
+      // it. A finished turn stays, as before: the reader may want both.
+      const live = index === conversation.chat.length - 1 && !!answer.unfinished && !answer.failed
+      if (live) {
+        stopAsk()
+        dispatch(failedTurnDropped(index, chatKeyRef.current))
+      }
+      // The corrected turn is stamped too (Patrick, 2026-12-17: "at any
+      // point I should be able to switch"), so it offers the way back —
+      // "Answering as a question · Answer as a lecture instead" — and the
+      // reader can flip between the two as often as they like. (Until then a
+      // correction carried no stamp, to avoid ping-pong; the reader asked for
+      // exactly that.) A typed question stays typed, so the correction is
+      // editable too.
       const typed = !!question.typed
       if (answer.routedTo === 'lecture') {
         void ask(
@@ -1105,16 +1121,16 @@ export function useConversation() {
           undefined,
           undefined,
           scope,
-          false,
+          true,
           false,
           undefined,
           typed,
         )
       } else {
-        void lectureInChat(question.text, 'summary', false, scope, typed)
+        void lectureInChat(question.text, 'summary', true, scope, typed)
       }
     },
-    [ask, lectureInChat, rescope, store],
+    [ask, dispatch, lectureInChat, rescope, stopAsk, store],
   )
 
   /**
