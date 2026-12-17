@@ -1033,7 +1033,7 @@ def _passage_sources(hits: list[dict], sources: Sequence[dict]) -> list[events.F
 
     Args:
         hits: The passages retrieval returned (``source_id``, ``source_title``,
-            optional ``page``).
+            optional ``page``, ``text``).
         sources: The turn's numbered library, which ``[Sn]`` indexes into.
 
     Returns:
@@ -1053,8 +1053,12 @@ def _passage_sources(hits: list[dict], sources: Sequence[dict]) -> list[events.F
         page = hit.get("page")
         if page and page not in entry.pages:
             entry.pages.append(page)
+        entry.hits.append(events.FoundPassage(page=page or None, text=hit.get("text", "")))
     for entry in grouped.values():
         entry.pages.sort()
+        # Reading order, as the pages are listed; a stable sort keeps the
+        # better-ranked first of two passages on one page.
+        entry.hits.sort(key=lambda passage: passage.page or 0)
     return list(grouped.values())
 
 

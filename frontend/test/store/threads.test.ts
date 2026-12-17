@@ -35,6 +35,7 @@ import explorations, {
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
 import { paperTag } from '../../src/store/chats'
+import { VIEWER_CLOSE_EVENT } from '../../src/library/viewerRequest'
 import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
 
 vi.mock('../../src/api', async (original) => ({
@@ -577,6 +578,11 @@ describe('the dock’s chat (v9.0.0)', () => {
   })
 
   it('goes where a question was asked: its paper’s tool, or its chat', async () => {
+    // Each also asks the shell to close the library's viewer (v9.63.0).
+    const shell = new EventTarget()
+    const closes = vi.fn()
+    shell.addEventListener(VIEWER_CLOSE_EVENT, closes)
+    vi.stubGlobal('window', shell)
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
     const chat = activeThread(store).id
@@ -586,8 +592,14 @@ describe('the dock’s chat (v9.0.0)', () => {
     await store.dispatch(openTag({ tag: paperTag(paper, 'reader'), chatId: chat }))
     expect(activeThread(store).id).toBe(paper.id)
     expect(threadTool(activeThread(store))).toBe('reader')
+    expect(closes).toHaveBeenCalledTimes(1)
+    // Onto the paper already showing (behind the viewer): closed all the same.
+    await store.dispatch(openTag({ tag: paperTag(paper, 'reader'), chatId: chat }))
+    expect(closes).toHaveBeenCalledTimes(2)
     await store.dispatch(openTag({ chatId: chat }))
     expect(activeThread(store).id).toBe(chat)
+    expect(closes).toHaveBeenCalledTimes(3)
+    vi.unstubAllGlobals()
     // A paper deleted since goes nowhere.
     await store.dispatch(
       openTag({ tag: { threadId: 'gone', title: 'Gone', tool: 'graph' }, chatId: chat }),

@@ -273,7 +273,11 @@ Four pieces of the composer are shared with the Knowledge Graph Assistant
   row, an icon in the docked bar): which model the researcher answers on in
   this conversation, from what `GET /api/settings/models` lists (fetched on
   each open, so a key added in Settings shows without a reload), under a
-  "Settings default" that goes back to Settings → Agents. The pick is the
+  "Settings default" that goes back to Settings → Agents. Listing takes a
+  second, so a fetch shows the shared `.spin` (Patrick, 2026-12-16): beside
+  "Loading models…" where the list will go on the first open, and beside the
+  "Answer with" header while a later open refetches behind the list it
+  already has. The pick is the
   conversation's (`Conversation.model`), sent with its every ask and read by
   the assistant's `main._model`; docked, a dot on the icon says the chat has
   its own. The bar's popovers stay one-at-a-time (`openScope`). On the

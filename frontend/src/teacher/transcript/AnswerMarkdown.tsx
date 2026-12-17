@@ -17,8 +17,9 @@
  *     that maps that paper instead,
  *   • `[Sn, p.N]` markers, rendered as the library source's real title and
  *     page from the answer's `sourceRefs` map — a link that opens the
- *     source's stored PDF at that page in a new tab when it has one, or the
- *     web page a URL source was added from,
+ *     source's stored PDF at that page in the library's viewer when it has
+ *     one (with the turn's passages from that page lit in red, v9.61.0,
+ *     through `sourcePassages`), or the web page a URL source was added from,
  *   • ⟦quotes⟧ of the paper being read (the Reader Assistant's, v8.45.0) via
  *     `remarkQuote`, as quotes that light their place in the paper when
  *     clicked (`onQuote`), or plain quotes without it.
@@ -37,7 +38,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import { requestSourceOpen } from '../../library/viewerRequest'
-import type { PaperRef, Provider, SourceRef } from '../../api'
+import type { FoundPassage, PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
 import { hastText } from './hastText'
@@ -106,6 +107,7 @@ export default function AnswerMarkdown({
   text,
   graphRefs,
   sourceRefs,
+  sourcePassages,
   paperRefs,
   onRefClick,
   onPaperSeed,
@@ -121,6 +123,9 @@ export default function AnswerMarkdown({
   /** `[Sn]` index → library source, for rendering a marker as its real title
    *  (undefined on old saves, or when the turn cited no library passage). */
   sourceRefs?: Record<string, SourceRef>
+  /** `[Sn]` index → the passages the turn's searches found in it (v9.61.0),
+   *  so a `[Sn, p.N]` opens the viewer with that page's passages lit. */
+  sourcePassages?: Record<string, FoundPassage[]>
   /** Highlight a cited paper on the current graph. */
   onRefClick?: (nodeId: string) => void
   /** Open a paper-search reference directly in its graph thread. */
@@ -298,7 +303,15 @@ export default function AnswerMarkdown({
               event.stopPropagation()
               if (!source.pdf || event.metaKey || event.ctrlKey || event.shiftKey) return
               event.preventDefault()
-              requestSourceOpen(source.source_id, page ? Number(page) || undefined : undefined)
+              const pageNumber = page ? Number(page) || undefined : undefined
+              // The page's passages the turn's searches found, lit in the
+              // viewer (v9.61.0); a page none of them sat on just opens.
+              const passages = pageNumber
+                ? (index ? sourcePassages?.[index] : undefined)
+                    ?.filter((passage) => passage.page === pageNumber)
+                    .map((passage) => passage.text)
+                : undefined
+              requestSourceOpen(source.source_id, pageNumber, passages)
             }}
           >
             {label}
@@ -356,6 +369,7 @@ export default function AnswerMarkdown({
     [
       graphRefs,
       sourceRefs,
+      sourcePassages,
       paperRefs,
       onRefClick,
       onPaperSeed,

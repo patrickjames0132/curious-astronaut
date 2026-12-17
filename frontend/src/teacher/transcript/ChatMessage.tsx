@@ -16,7 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PROVIDER_LABEL } from '../../api'
 import type { AnswerFigure, Beat, BorrowedThread, ChatMsg, Provider, TraceEvent } from '../../api'
 import MathText from '../../notation/MathText'
@@ -25,7 +25,7 @@ import FigureLink from '../../figures/FigureLink'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
 import AnswerMarkdown from './AnswerMarkdown'
-import { FoundList, FoundToggle } from './FoundList'
+import { FoundList, FoundToggle, passagesBySource, withCitedPassages } from './FoundList'
 import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
 import { provenanceLine } from './provenance'
@@ -571,6 +571,8 @@ export default function ChatMessage({
             },
     sourceRefs: message.sourceRefs,
   }
+  // What the turn's source searches found, for its `[Sn, p.N]` to light.
+  const sourcePassages = useMemo(() => passagesBySource(message.trace), [message.trace])
   // The grounding line's list, folded shut until asked for.
   const [groundingOpen, setGroundingOpen] = useState(false)
   const lectureHeader =
@@ -922,6 +924,7 @@ export default function ChatMessage({
                       text={part}
                       graphRefs={message.graphRefs}
                       sourceRefs={message.sourceRefs}
+                      sourcePassages={sourcePassages}
                       paperRefs={message.paperRefs}
                       onRefClick={onRefClick}
                       onPaperSeed={onPaperSeed}
@@ -1001,7 +1004,7 @@ export default function ChatMessage({
             <FoundList
               open={groundingOpen}
               papers={papers}
-              sources={sources}
+              sources={withCitedPassages(sources, sourcePassages)}
               pages={pages}
               actions={found}
             />

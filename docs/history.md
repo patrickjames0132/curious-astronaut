@@ -3145,6 +3145,76 @@ now lives in the parent exploration; switching graphs resumes its own transcript
         inline diagrams, filed 2026-07-19): the vision finder boxes them
         directly. The Feynman Vol. 3 investigation stays open, untried.
       *(From the `todos.md` inbox, 2026-11-29; reframed 2026-12-15.)*
+- [x] **Nova beside the library's viewer reaches every exploration's
+      chats** *(v9.63.0, Patrick, 2026-12-16)*: stage 2c of the library
+      plan. Patrick: *"I was wrong by not allowing Nova in the Viewer to
+      have access to all the Exploration chats."* From v9.31.0 the viewer
+      *was* the source's space on screen (`App` showed it while the active
+      exploration was a space), so Nova beside a book could talk only in the
+      book's own chats, and the dock dropped its exploration breadcrumb.
+      - **The viewer is the shell's own state now**, as Skylab is, standing
+        in front of any exploration (`viewInFront`, so the dock follows its
+        own chat over a full-screen one).
+      - **Opening a source leaves Nova where it is** (Patrick's pick, over
+        always starting in the book's space).
+      - **The dock's breadcrumb is back beside the viewer, with one more
+        row**: the book's own space pinned first, as 📚 and its title
+        (`DockExplorationPicker`'s `pinned`), a hairline, then the rail's
+        explorations and ＋ New exploration. Moving between them keeps the
+        viewer up (`App`'s `dockMove`); the space still never joins the rail.
+      - **Anything else that moves the exploration or thread closes the
+        viewer**, as it closes Skylab: the rail, or a paper an answer opens.
+        A link to a place already behind it closes it explicitly
+        (`requestViewerClose`): a question's tag (found at Patrick's browser
+        test, *"it doesn't exit the viewer"*), and a figure's or a place's
+        paper.
+      - **✕ or Esc lands where Nova is** (Patrick's pick): the exploration
+        it was moved to, or from the book's own space, back where that was
+        entered from (`closeSpace`).
+      - A question asked from the viewer into an exploration's chat carries
+        the book's tag there, so the chat says which book it was asked
+        beside. The viewer's tip and two tour cards teach the new menu.
+
+- [x] **The grounding line's sources list their cited pages and light
+      their passages** *(v9.62.0, Patrick, 2026-12-16)*
+      - Until now "grounded in … 1 source" folded open to the source's title
+        alone, opening at its first page: provenance didn't record which
+        pages the answer cited. The backend now reads them off the finished
+        prose's `[Sn, p.N]` markers (`prompts.cited_pages`, into the cited
+        `FoundSource.pages`).
+      - The frontend gives each cited page a row carrying the passages the
+        turn's searches found there (`withCitedPassages` over
+        `passagesBySource`), lit in red in the viewer as the chip's rows
+        are. A cited page none of them sat on is a row of its page alone,
+        opening there unlit.
+      - A passage two searches both returned is listed (and lit) once.
+      - A source cited without a page, and saves from before, list the
+        title alone.
+
+- [x] **A source search's passages, listed one by one and lit in red in
+      the viewer** *(v9.61.0, Patrick, 2026-12-16)*
+      - **The chip lists each passage** under its source's title: the page,
+        then the passage's opening words on one line (more in the tooltip).
+        Until now "6 passages" folded open to one link, the title with its
+        pages, which opened the book at the first of them. The title's line
+        keeps its count and drops the pages the rows now give.
+      - **A passage opens the viewer with it lit**, in the Reader's red
+        (`--reader-ink`), gliding on to it. Its words travel with the open
+        (`requestSourceOpen(id, page, passages)`) and `App` lights them as
+        quotes (`passagesLit`), which the viewer finds in the PDF through
+        `/pdf-find`, as it finds an answer's quotes. Esc lets them go.
+      - **An answer's `[Sn, p.N]` lights what it cites too** (Patrick): the
+        passages the turn's source searches found on that page of that
+        source (`passagesBySource`). A page none of them sat on just opens.
+      - **The backend sends the passages** (`FoundSource.hits`, each a
+        `FoundPassage` page and text, in page order). Saves from before
+        carry none and list the title alone.
+      - **Measured before building:** 60 of 60 sampled chunks of each of
+        the two library textbooks (Sutton & Barto, Boyd & Vandenberghe)
+        were found in their PDFs, every one on its own page, since chunks
+        are the PDF's own words.
+      - The grounding line's cited sources followed in v9.62.0 (below).
+
 - [x] **No "No sources yet." under sources on their way in** *(v9.57.4,
       Patrick, 2026-12-15)* — an empty library said "No sources yet." right
       under the rows of PDFs it was embedding. It's hidden while anything is
@@ -6934,6 +7004,22 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       it still answers against the fully restored graph. Deliberately left as-is.)*
 
 ### UI & rendering polish
+
+- [x] **The chat bar's Model picker spins while it lists the models**
+      *(v9.60.1, Patrick, 2026-12-16)*
+      - Listing takes a second (`GET /api/settings/models` asks each
+        configured vendor live, uncached, on every open, so a key added in
+        Settings shows without a reload), and the popover said nothing
+        but a plain "Loading models…" on the first open and nothing at all
+        on later ones, which refetch behind the old list.
+      - Now the shared `.spin` sits beside "Loading models…" where the list
+        will go on the first open, and beside the "Answer with" header while
+        a later open refetches. Sized to the 11px text (10px, a 1.5px
+        border, like the tool cards' status pill): the default 12px stood
+        taller than the capitals and read as off centre.
+      - Considered and passed on (Patrick): caching the listing server-side,
+        keyed by each vendor's credentials, and asking the vendors in
+        parallel, which would make a reopen near-instant.
 
 - [x] **Every question in Nova's chat is editable; an edit can be asked from
       the current page** *(v9.59.0, Patrick, 2026-12-15)*

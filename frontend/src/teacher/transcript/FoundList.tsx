@@ -14,12 +14,31 @@
  * page opens in a new tab. Every click stops at the item, because the bubble
  * around it re-lights the answer's papers on a click of its own.
  *
+ * **A source search's passages are listed one by one** (v9.61.0, Patrick),
+ * under their source's title: the page and the passage's opening words,
+ * each opening the viewer at its page with the passage lit in red. The
+ * title still opens the source at its first passage's page. Saves from
+ * before the passages travelled list the title alone, as they did.
+ *
+ * **The grounding line's sources list the pages the answer cites**
+ * (v9.62.0, Patrick): one row per cited page, carrying the passages the
+ * turn's searches found there (`withCitedPassages`), lit the same way; a
+ * cited page none of them sat on is a row of its page alone, opening there.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import type { ReactNode } from 'react'
-import type { FoundPage, FoundPaper, FoundSource, Provider, SourceRef } from '../../api'
+import type {
+  FoundPage,
+  FoundPaper,
+  FoundPassage,
+  FoundSource,
+  Provider,
+  SourceRef,
+  TraceEvent,
+} from '../../api'
 import { requestSourceOpen } from '../../library/viewerRequest'
 import Fold from '../../ui/Fold'
 
@@ -123,6 +142,123 @@ function PaperRow({
 }
 
 /**
+ * The passages a turn's source searches found, by the `[Sn]` index of their
+ * source, so an answer's `[Sn, p.N]` can light what it cites (v9.61.0).
+ *
+ * @param trace The turn's steps.
+ * @returns Each source's passages, keyed by its index as a string; empty
+ *          when no search carried any (an old save, or none ran).
+ */
+export function passagesBySource(trace: TraceEvent[] | undefined): Record<string, FoundPassage[]> {
+  const bySource: Record<string, FoundPassage[]> = {}
+  for (const step of trace ?? []) {
+    if (step.action !== 'search_sources') continue
+    for (const found of step.sources ?? []) {
+      if (found.source == null || !found.hits?.length) continue
+      const key = String(found.source)
+      const known = bySource[key] ?? []
+      // Two searches can return the same passage: it's listed once.
+      const fresh = found.hits.filter(
+        (hit) => !known.some((seen) => seen.page === hit.page && seen.text === hit.text),
+      )
+      bySource[key] = [...known, ...fresh]
+    }
+  }
+  return bySource
+}
+
+/**
+ * The grounding line's cited sources with the passages behind their cited
+ * pages (v9.62.0): each page's passages from the turn's searches, or the
+ * page alone (empty text) when none of them sat on it. A source cited with
+ * no page, or a save from before the pages came along, is left as it is.
+ *
+ * @param sources The cited sources, each with the pages the answer cites.
+ * @param bySource The turn's passages by source (`passagesBySource`).
+ * @returns The sources, each with its `hits` to list.
+ */
+export function withCitedPassages(
+  sources: FoundSource[],
+  bySource: Record<string, FoundPassage[]>,
+): FoundSource[] {
+  return sources.map((found) => {
+    if (!found.pages?.length || found.source == null) return found
+    const known = bySource[String(found.source)] ?? []
+    const hits = found.pages.flatMap((page) => {
+      const there = known.filter((passage) => passage.page === page)
+      return there.length ? there : [{ page, text: '' }]
+    })
+    return { ...found, hits }
+  })
+}
+
+/** How much of a passage its row shows before the ellipsis, and its tooltip. */
+const PASSAGE_TIP = 320
+
+/**
+ * A passage's words on one line: its whitespace (a PDF's line breaks)
+ * collapsed.
+ *
+ * @param text The passage.
+ * @returns The words.
+ */
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * One passage of a source, opening the viewer at its page with it lit (a
+ * stored PDF), or the source's web page (a URL source, which has no pages to
+ * light on).
+ *
+ * @returns The passage's row.
+ */
+function PassageRow({ passage, sourceRef }: { passage: FoundPassage; sourceRef?: SourceRef }) {
+  const words = oneLine(passage.text)
+  const page = passage.page ?? undefined
+  // No words: a cited page none of the turn's passages sat on, its page alone.
+  const label = (
+    <>
+      {page ? <span className="found-passage-page">p.{page}</span> : null}
+      {words ? <span className="found-passage-text">“{words}”</span> : null}
+    </>
+  )
+  const href = sourceRef?.pdf
+    ? `/api/sources/${encodeURIComponent(sourceRef.source_id)}/pdf${page ? `#page=${page}` : ''}`
+    : sourceRef?.url
+  const tip = words.length > PASSAGE_TIP ? `${words.slice(0, PASSAGE_TIP)}…` : words
+  if (!sourceRef || !href)
+    return (
+      <li className="found-passage" title={tip}>
+        {label}
+      </li>
+    )
+  return (
+    <li className="found-passage">
+      <a
+        className="found-link"
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        title={
+          !words
+            ? `Open ${sourceRef.title}${page ? ` at page ${page}` : ''}`
+            : sourceRef.pdf
+              ? `Show this passage${page ? ` on page ${page}` : ''}:\n${tip}`
+              : tip
+        }
+        onClick={(event) => {
+          event.stopPropagation()
+          if (!sourceRef.pdf || event.metaKey || event.ctrlKey || event.shiftKey) return
+          event.preventDefault()
+          requestSourceOpen(sourceRef.source_id, page, words ? [passage.text] : undefined)
+        }}
+      >
+        {label}
+      </a>
+    </li>
+  )
+}
+
+/**
  * One library source, opening as its `[Sn]` would: a stored PDF in the
  * library's viewer at its first page (⌘/Ctrl-click: a new tab), a web
  * source at its page.
@@ -137,7 +273,8 @@ function SourceRow({
   sourceRefs?: Record<string, SourceRef>
 }) {
   const ref = found.source != null ? sourceRefs?.[String(found.source)] : undefined
-  const pages = pageWords(found.pages)
+  // Listed passages say their own pages, so the title's line drops them.
+  const pages = found.hits?.length ? '' : pageWords(found.pages)
   const passages = found.passages ?? 0
   const meta = [passages > 0 ? `${passages} passage${passages > 1 ? 's' : ''}` : '', pages]
     .filter(Boolean)
@@ -152,7 +289,21 @@ function SourceRow({
   const href = ref?.pdf
     ? `/api/sources/${encodeURIComponent(ref.source_id)}/pdf${first ? `#page=${first}` : ''}`
     : ref?.url
-  if (!ref || !href) return <li className="found-item">📚 {words}</li>
+  // Its passages, one per row under the title (v9.61.0).
+  const passageList = found.hits?.length ? (
+    <ul className="found-passages">
+      {found.hits.map((passage, index) => (
+        <PassageRow key={index} passage={passage} sourceRef={ref} />
+      ))}
+    </ul>
+  ) : null
+  if (!ref || !href)
+    return (
+      <li className="found-item">
+        📚 {words}
+        {passageList}
+      </li>
+    )
   return (
     <li className="found-item">
       📚{' '}
@@ -171,6 +322,7 @@ function SourceRow({
       >
         {words}
       </a>
+      {passageList}
     </li>
   )
 }

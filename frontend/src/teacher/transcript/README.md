@@ -107,7 +107,11 @@ transcript/
   `[Sn]` from `sourceRefs` (the real source title and page). A source with a
   stored PDF (`pdf` on its ref) is a link that opens it in the library's
   viewer at that page (v9.31.0, Patrick; `library/viewerRequest`), scrolling
-  smoothly when the viewer already shows it. Until then it opened the raw PDF
+  smoothly when the viewer already shows it. Since v9.61.0 it lights what
+  it cites, too: the passages the turn's source searches found on that page
+  of that source (`passagesBySource` over the turn's trace, passed in as
+  `sourcePassages`), in the Reader's red, as the chip's rows do. A page none
+  of them sat on just opens. Until v9.31.0 it opened the raw PDF
   in a new tab, `/api/sources/<id>/pdf#page=N`, which stays the link's `href`,
   so ⌘/Ctrl-click still does. A URL source has no PDF, so its ref carries the `url` it was
   added from, and the link opens that web page instead (`prompts.source_refs`
@@ -162,6 +166,26 @@ transcript/
     new tab. Every click stops at the item, so none also re-lights the answer.
   - **Passages list by source,** with their pages: five passages from one book
     are one book read at five pages, not its title five times.
+  - **…and then one by one, under the title** (v9.61.0, Patrick): a source
+    search's `FoundSource.hits` are listed as rows of their own, the page
+    and the passage's opening words cut to one line (the whole of it, to
+    320 characters, in the tooltip). A row opens the viewer at its page
+    with the passage **lit in the Reader's red**, its words travelling with
+    the open (`requestSourceOpen(id, page, [text])`) and found in the PDF
+    as an answer's quotes are (`/pdf-find`). Measured before it shipped:
+    60 of 60 sampled chunks of each of two textbooks were found, every one
+    on its own page, since the chunks are the PDF's own words. The title's
+    line keeps its count but drops its pages, which the rows now say. Saves
+    from before carry no `hits` and list the title alone.
+  - **The grounding line's sources list their cited pages** (v9.62.0,
+    Patrick): the backend reads the pages off the answer's `[Sn, p.N]`
+    markers (`prompts.cited_pages`, into `FoundSource.pages`), and
+    `withCitedPassages` gives each cited page a row carrying the passages
+    the turn's searches found there (`passagesBySource`, which lists a
+    passage two searches both found once), lit the same way. A cited page
+    none of them sat on is a row of its page alone, opening there unlit. A
+    source cited without a page, and saves from before, list the title
+    alone.
   - **The grounding line's web pages are every page found,** not the cited
     ones: web pages are counted, never cited (see `provenance`).
   - **Older saves keep their plain counts.** A turn saved before the lists

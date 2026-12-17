@@ -112,6 +112,33 @@ describe('AnswerMarkdown library citations', () => {
     expect(opened).toHaveBeenCalledTimes(1)
   })
 
+  it('lights the turn’s passages from the cited page when it opens the viewer (v9.61.0)', () => {
+    const withPdf = { '2': { ...SOURCE_REFS['2'], pdf: true } }
+    const passages = {
+      '2': [
+        { page: 459, text: 'Not this page.' },
+        { page: 460, text: 'The Bellman equation.' },
+        { page: 460, text: 'Its optimality form.' },
+      ],
+    }
+    render(
+      <AnswerMarkdown
+        text="Defined recursively [S2, p.460]."
+        sourceRefs={withPdf}
+        sourcePassages={passages}
+      />,
+    )
+    const opened = vi.fn()
+    window.addEventListener(SOURCE_OPEN_EVENT, opened)
+    fireEvent.click(screen.getByRole('link'))
+    window.removeEventListener(SOURCE_OPEN_EVENT, opened)
+    expect((opened.mock.calls[0][0] as CustomEvent<SourceOpen>).detail).toEqual({
+      sourceId: 'src-rl',
+      page: 460,
+      passages: ['The Bellman equation.', 'Its optimality form.'],
+    })
+  })
+
   it('links a page-less citation to the start of the PDF', () => {
     const withPdf = { '2': { ...SOURCE_REFS['2'], pdf: true } }
     render(<AnswerMarkdown text="A note [S2]." sourceRefs={withPdf} />)

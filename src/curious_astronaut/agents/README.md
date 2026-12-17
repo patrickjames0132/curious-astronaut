@@ -302,9 +302,12 @@ message history.
 
 **Counts carry their items (v9.33.0).** The search, expand, source-search
 and web-search traces carry the papers (`FoundPaper`), library sources
-(`FoundSource`, passages grouped per source with their pages) and web pages
+(`FoundSource`, passages grouped per source with their pages, and since
+v9.61.0 the passages themselves, `FoundPassage` page and text, for the chip to
+list and the viewer to light) and web pages
 (`FoundPage`) behind their `found` count, and `Provenance` carries the cited
-papers and sources and every web page found. The frontend folds each count
+papers and sources (since v9.62.0 with the pages the answer cites of each,
+`prompts.cited_pages`) and every web page found. The frontend folds each count
 open to them. The counts stay beside the lists: saves from before carry only
 the counts, and the frontend renders those as before.
 

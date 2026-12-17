@@ -51,7 +51,10 @@ assistant/
                         rail's own list (`shell/useExplorations`, handed down
                         through App → Teacher) to open another or start one.
                         It does what the rail's rows and ＋ do, so the two
-                        can't disagree; rename and delete stay in the rail
+                        can't disagree; rename and delete stay in the rail.
+                        Beside the library's viewer (v9.63.0) it heads the
+                        list with the book's own space, 📚 and its title
+                        (`pinned`), and a move there keeps the viewer up.
   AssistantLauncher.tsx — the astronaut, top-right until dragged of the view's canvas: opens it
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:

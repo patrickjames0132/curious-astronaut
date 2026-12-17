@@ -9,6 +9,12 @@
  * what, is the shell's own state (`App.tsx`), so the ask travels as a window
  * event, as Skylab's does (`skylab/openRequest`).
  *
+ * **It can light passages too** (v9.61.0, Patrick): a source search's chip
+ * lists its passages, and a click on one, or on an answer's `[Sn, p.N]`
+ * that cites a page the search found, opens the viewer with the passage lit
+ * in the Reader's red. The words travel; the viewer finds them in the PDF
+ * as it finds an answer's quotes (`reader/usePdfPassages`).
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -16,10 +22,12 @@
 /** The event the shell listens for; its `detail` is a {@link SourceOpen}. */
 export const SOURCE_OPEN_EVENT = 'curious-astronaut:source-open'
 
-/** What to open: a source, and the page to go to, if any. */
+/** What to open: a source, the page to go to, and passages to light. */
 export interface SourceOpen {
   sourceId: string
   page?: number
+  /** Passages to light, word for word (a search's chunks), if any. */
+  passages?: string[]
 }
 
 /**
@@ -27,9 +35,24 @@ export interface SourceOpen {
  *
  * @param sourceId The source's id.
  * @param page The 1-based page to go to (a citation's), if any.
+ * @param passages Passages to light there, word for word, if any.
  */
-export function requestSourceOpen(sourceId: string, page?: number): void {
+export function requestSourceOpen(sourceId: string, page?: number, passages?: string[]): void {
   window.dispatchEvent(
-    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page } }),
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages } }),
   )
+}
+
+/** The event the shell listens for to close the viewer (v9.63.0). */
+export const VIEWER_CLOSE_EVENT = 'curious-astronaut:viewer-close'
+
+/**
+ * Ask the shell to close the library's viewer: a link going somewhere behind
+ * it (a question's tag, a figure's or a place's paper). The shell closes it
+ * on its own when the thread or tool changes, but not when the place is
+ * already the one behind the viewer, now that the viewer stands in front of
+ * any exploration (Patrick: the tag "doesn't exit the viewer").
+ */
+export function requestViewerClose(): void {
+  window.dispatchEvent(new Event(VIEWER_CLOSE_EVENT))
 }

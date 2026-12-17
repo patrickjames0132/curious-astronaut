@@ -1380,9 +1380,24 @@ def test_a_source_search_names_its_sources_grouped(monkeypatch):
     out = run(model, monkeypatch, library=LIBRARY)
     trace = next(event for event in out if isinstance(event, events.SourceSearchTrace))
     assert trace.sources == [
-        events.FoundSource(source=1, title="My Textbook", passages=3, pages=[12, 40])
+        events.FoundSource(
+            source=1,
+            title="My Textbook",
+            passages=3,
+            pages=[12, 40],
+            # Each passage too, in page order, the better-ranked first on a
+            # shared page: what the chip lists and the viewer lights.
+            hits=[
+                events.FoundPassage(page=12, text="B."),
+                events.FoundPassage(page=40, text="A."),
+                events.FoundPassage(page=40, text="C."),
+            ],
+        )
     ]
-    assert provenance_of(out).sources == [events.FoundSource(source=1, title="My Textbook")]
+    # The grounding line's source names the page the answer cited (v9.62.0).
+    assert provenance_of(out).sources == [
+        events.FoundSource(source=1, title="My Textbook", pages=[12])
+    ]
 
 
 def test_a_paper_search_names_the_papers_it_numbered(monkeypatch):

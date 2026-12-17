@@ -657,6 +657,12 @@
 .teacher-chat-new:hover {
   color: var(--text-strong);
 }
+/* Beside the library's viewer, the source's own space heads the exploration
+   menu (v9.63.0), a hairline between it and the rail's explorations. */
+.teacher-exploration-divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
 /* The 📚 chip arriving with the first library source and leaving with the
    last (SourcePicker). Two layers, two jobs. The OUTER makes room: its slot
    slides open from nothing, so the chips beside it glide aside (`Fold`'s
@@ -1676,6 +1682,38 @@
 .found-meta {
   color: var(--muted);
 }
+/* A source search's passages (v9.61.0), one row each under the source's
+   title, past its 📚: the page, then the passage's opening words cut to one
+   line. A click opens the viewer with the passage lit. */
+.found-list .found-passages {
+  margin: 1px 0 2px 1.6em;
+}
+.found-passage {
+  display: flex;
+  min-width: 0;
+  padding: 1px 0;
+}
+.found-passage > .found-link {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.found-passage-page {
+  flex: none;
+  min-width: 3.4em;
+  color: var(--accent);
+}
+.found-passage-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.found-passage > .found-link:hover .found-passage-text,
+.found-passage > .found-link:focus-visible .found-passage-text {
+  color: var(--text);
+}
 
 /* A quiet line above the ask bar spelling out what the answers will draw on —
    played lectures, scoped sources, a hand-picked selection. Docked only: there
@@ -2419,6 +2457,26 @@ button.chat-tag:hover {
 }
 .model-pop-default {
   color: var(--muted);
+}
+/* The fetch's spinner: beside the header's title while a refetch runs,
+   and before "Loading models…" on the first open. */
+.model-pop-title,
+.model-pop-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.model-pop-hint {
+  display: flex;
+}
+/* Sized to the 11px text beside it, as the tool cards' status pill does:
+   the shared 12px spinner stood taller than the capitals and read as off
+   centre (Patrick, 2026-12-16). */
+.model-pop-title .spin,
+.model-pop-hint .spin {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
 }
 /* The glyph sits on the text baseline by default and read low beside 📚;
    so did the run mode's ▷ beside it (Patrick, 2026-12-15). */

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The chat bar's model picker (v8.33.0) — lists the configured vendors' models under the Settings default, and a pick belongs to its conversation.
+ * Description: The chat bar's model picker (v8.33.0) — lists the configured vendors' models under the Settings default, spins while it fetches them, and a pick belongs to its conversation.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useState } from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
+import { getAgentModels } from '../../src/api/settings'
 import ModelPicker from '../../src/teacher/ModelPicker'
 import transcript from '../../src/store/transcript'
 
@@ -59,6 +60,36 @@ it('lists the Settings default first, then each listed vendor’s models', async
   ).toBe(true)
   // A vendor with nothing listed gets no empty heading.
   expect(screen.queryByRole('group', { name: 'ollama' })).toBeNull()
+})
+
+it('spins while it fetches: in the footer at first, beside the header on a refetch', async () => {
+  mount()
+  const trigger = screen.getByRole('button', { name: 'Choose the model for this chat' })
+  fireEvent.click(trigger)
+  // First open: nothing to show yet, so the spinner holds the list's place.
+  expect(screen.getByRole('status').textContent).toBe('Loading models…')
+  await screen.findByText('claude-haiku-test')
+  expect(screen.queryByRole('status')).toBeNull()
+  // Reopen: the old list stays up while a slow refetch runs, the spinner by the header.
+  fireEvent.click(trigger)
+  let land = (): void => {}
+  vi.mocked(getAgentModels).mockReturnValueOnce(
+    new Promise((resolve) => {
+      land = () =>
+        resolve({
+          models: { anthropic: ['claude-new-test'] },
+          vendors: ['anthropic'],
+          known: [],
+          tiers: {},
+        })
+    }),
+  )
+  fireEvent.click(trigger)
+  expect(screen.getByText('claude-haiku-test')).toBeTruthy()
+  expect(screen.getByRole('status', { name: 'Refreshing the models' })).toBeTruthy()
+  land()
+  expect(await screen.findByText('claude-new-test')).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
 })
 
 it('a pick belongs to this chat, and the Settings default undoes it', async () => {
