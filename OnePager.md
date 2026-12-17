@@ -483,15 +483,65 @@ than deleted so the plan doesn't get re-proposed.
       of library sources" above, which would make the library thread-local
       instead. *(From the `todos.md` inbox, 2026-10-20.)*
 
-- [ ] **Investigate: can the Knowledge Graph Assistant see the graph, and can
-      it show images?** Two of Patrick's questions, to answer from the code
-      before building anything. (1) **The graph:** the assistant runs the
-      researcher graph-free and gets the course only as text through
-      `course_context` (noted in the syntheses follow-up under Phase 5), so
-      it can read the concepts but can't point at nodes or act on them by id.
-      (2) **Images:** whether `show_figure` / `show_source_figure` (paper,
-      library, web and S2 figures) are registered for the course variant. Write
-      down what it can do today, then file what's missing. *(From the `todos.md` inbox, 2026-10-20.)*
+### Knowledge Graph
+
+> Gathered 2026-12-17 so the Knowledge Graph's open work sits in one place
+> while it's worked through ticket by ticket. Phase 5 under "Larger phases"
+> keeps the parked long-term items (interactive visuals, cross-paper memory,
+> verified resources).
+
+- [ ] **What Nova knows of the Knowledge Graph: its nodes, and its lessons**
+      — absorbs "Investigate: can the Knowledge Graph Assistant see the graph,
+      and can it show images?" (2026-10-20). Answer from the code first, then
+      build what's missing:
+      - **The graph.** The assistant runs the researcher graph-free and gets
+        the course only as text through `course_context`, so it can read the
+        concepts but can't point at nodes or act on them by id (the
+        syntheses tool under Phase 5 needs those ids too).
+      - **The lessons** (Patrick, 2026-12-17). Nova should **reuse a node's
+        written lesson** where it answers the question, rather than spend
+        tokens writing the same explanation again. Where the lesson isn't
+        enough, Nova expands on it from its own knowledge or further
+        sources.
+      - **Images:** whether `show_figure` / `show_source_figure` (paper,
+        library, web and S2 figures) are registered for the course variant.
+      *(From the `todos.md` inbox, 2026-10-20; widened 2026-12-17.)*
+- [ ] **Light up the nodes Nova is talking about** — as the Citation Graph
+      does, the Knowledge Graph should highlight a node when Nova draws on
+      its lesson, whether Nova chose to on a user's request or the user
+      asked through the highlight menu (Explain · Simplify · Expand · Chat).
+      Likely depends on the ticket above, since Nova needs node ids to name
+      one. *(Patrick, 2026-12-17.)*
+- [ ] **Where the tutor's lessons come from** — a decision before a build.
+      Should the tutor optionally draw on the web, S2/OA papers and the
+      reader's library when it writes a lesson, or always write from its own
+      knowledge? A middle option: **its own knowledge for the prose, while
+      still pulling images from the web** to weave into the lesson, as it
+      does today (lead image first, since v8.32.0). Absorbs the Phase 5
+      follow-up "Let the tutor draw on the reader's library" (the
+      researcher's `search_sources` already does this for answers).
+      *(Patrick, 2026-12-17; library half from the `todos.md` inbox,
+      2026-10-09.)*
+- [ ] **Stop a lesson while it's being written** — a way to interrupt the
+      tutor mid-lesson, and, with several nodes selected, to stop all their
+      lessons at once. *(Patrick, 2026-12-17.)*
+- [ ] **Quizzes and problems** — the Knowledge Graph needs a way to practise
+      and check what the reader has learned, not only check-offs. Absorbs
+      the Phase 5 "later stage" **challenger agent** that asks probe
+      questions to learn what the reader knows, instead of trusting
+      check-offs alone. *(Patrick, 2026-12-17.)*
+- [ ] **The pyramid as the way the course reads** — order the concepts from
+      the most foundational at the bottom to the most complex at the top.
+      The Pyramid view shipped in v8.42.0 and is still in the code (course
+      controls → View → Pyramid, `knowledge/pyramid.ts`); what "bring it
+      back" should change is to be settled with Patrick first. *(Patrick,
+      2026-12-17.)*
+- [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
+      new shape: a rectangular card with the lesson's lead image and a short
+      summary of the lesson. *(Patrick, 2026-12-17.)*
+- [ ] **Remove the 3D view** — it serves no purpose today. Goes with it: `KnowledgeGraph3D.tsx`, the 3D option in the
+      course controls, and every help surface that mentions it (tour steps,
+      tooltips, the READMEs). *(Patrick, 2026-12-17.)*
 
 ### Citations & graph data
 
@@ -1638,9 +1688,6 @@ than deleted so the plan doesn't get re-proposed.
       the full story is in [docs/history.md](docs/history.md).
 
       **Follow-ups from 5b:**
-      - **Let the tutor draw on the reader's library**, not only the paper's
-        references, when it writes a lesson: the researcher's
-        `search_sources` already does this for answers. *(From the `todos.md` inbox, 2026-10-09.)*
       - **The tutor's suggested syntheses, as the Knowledge Graph
         Assistant's tool.** The assistant shipped in v8.25.0 (the researcher
         generalized, `knowledge/assistant/`); its synthesis half was deferred
@@ -1663,8 +1710,6 @@ than deleted so the plan doesn't get re-proposed.
         text today.
 
       **Later stages, deliberately out of v1:**
-      - **A challenger agent** that asks probe questions to learn what the
-        reader knows, instead of trusting check-offs alone.
       - **Cross-paper memory of what you know.** Note this does *not* need
         user auth: `astronaut serve` is a local single-user install with
         `data/cache.db` already, so a known-concepts table there carries a
