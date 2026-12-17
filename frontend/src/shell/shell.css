@@ -528,6 +528,79 @@
    whatever the canvas shows behind it. Moving, he is a frame of the sprite
    sheet, painted as this span's background (the component sets which), so
    the still and the sheet wear the same shadow and edge. */
+/* Thinking (Patrick, 2026-12-17): the thinking painting, and over it a
+   bright star travelling the constellation across his forehead. The star is
+   a near-zero dash with a round cap on the constellation's path, normalised
+   to `pathLength` 100, so linear timing moves it at a constant speed; it
+   fades in at the first point and out past the last, then waits a beat. */
+.assistant-launcher-thinking {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* His pose at the frame the launcher is on (`THINKING_POSES`, from the
+     sprite sheet): turned about the pivot, then shifted, in the 192px
+     frame's pixels scaled to the launcher. Each step eases over one frame's
+     time, so the 24fps choreography glides rather than ticks. */
+  --pose-turn: 0deg;
+  --pose-x: 0;
+  --pose-y: 0;
+  transform-origin: calc(var(--launcher-size) * 99 / 192) calc(var(--launcher-size) * 100 / 192);
+  transform: translate(
+      calc(var(--launcher-size) * var(--pose-x) / 192),
+      calc(var(--launcher-size) * var(--pose-y) / 192)
+    )
+    rotate(var(--pose-turn));
+  transition: transform 42ms linear;
+}
+.assistant-launcher-thinking svg {
+  position: absolute;
+  inset: 0;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
+  overflow: visible;
+  pointer-events: none;
+}
+.nova-think-star {
+  fill: none;
+  stroke: #f4fbff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.001 99.999;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px #9fdcff) drop-shadow(0 0 5px #4fb3ff) drop-shadow(0 0 9px #4fb3ff);
+  animation: nova-think-star 2.4s linear infinite;
+}
+@keyframes nova-think-star {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 1;
+  }
+  75% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still: the star rests on the constellation's middle, lit. */
+  .nova-think-star {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: -45;
+  }
+  .assistant-launcher-thinking {
+    transition: none;
+  }
+}
 .assistant-launcher img,
 .assistant-launcher-sprite {
   width: var(--launcher-size);
