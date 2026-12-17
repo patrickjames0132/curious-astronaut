@@ -29,7 +29,7 @@ import {
 } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
-import { requestSourceOpen } from './viewerRequest'
+import { requestSourceSpaceOpen } from './viewerRequest'
 import { usePresence } from '../ui/usePresence'
 import { describeSpec } from './chunking'
 import RechunkForm from './RechunkForm'
@@ -166,7 +166,7 @@ export default function Sources({
       return
     }
     onClose()
-    requestSourceOpen(source.id)
+    requestSourceSpaceOpen(source.id)
   }
 
   useEffect(() => {

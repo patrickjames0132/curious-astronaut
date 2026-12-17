@@ -6,8 +6,8 @@
  * The dock's breadcrumb, `Exploration ▾ › Chat ▾` (v9.24.0): the exploration
  * half names the exploration on screen (a new, unsaved one by its record's
  * title), lists the rail's explorations, and opens one or starts one the way
- * the rail does; the chat half and its ⋮ stay as they were. Beside the
- * library's viewer (v9.63.0) it heads the list with the book's own space.
+ * the rail does; the chat half and its ⋮ stay as they were. Since v9.65.0
+ * a Library section of every source's own space heads the menu.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -43,10 +43,10 @@ function row(id: string, name: string): SavedSessionMeta {
  * Mount the dock's line on a paper of exploration `x`, with the given rail list.
  *
  * @param sessions The rail's explorations.
- * @param pinned   The viewer's source space, when the viewer is open.
+ * @param library  The library's sources, when there are any.
  * @returns The handlers, to assert on.
  */
-function mount(sessions: SavedSessionMeta[], pinned?: DockExplorations['pinned']) {
+function mount(sessions: SavedSessionMeta[], library?: DockExplorations['library']) {
   const store = configureStore({
     reducer: { workspace, transcript, explorations, highlight, library },
   })
@@ -66,7 +66,7 @@ function mount(sessions: SavedSessionMeta[], pinned?: DockExplorations['pinned']
     activeId: 'x',
     onOpen: vi.fn(),
     onNew: vi.fn(),
-    pinned,
+    library,
   }
   render(
     <Provider store={store}>
@@ -113,32 +113,46 @@ describe('the dock’s exploration picker', () => {
     expect(screen.getByLabelText('Diffusion')).toBeTruthy()
   })
 
-  describe('beside the library’s viewer (v9.63.0)', () => {
-    it('lists the book’s own space first, and moves Nova into it', () => {
-      const pinned = { label: 'Sutton & Barto', active: false, onOpen: vi.fn() }
-      const handlers = mount([row('x', 'Deep RL'), row('y', 'Diffusion')], pinned)
+  describe('the library’s section (v9.65.0)', () => {
+    const books = [
+      { id: 'sb', title: 'Sutton & Barto' },
+      { id: 'bv', title: 'Convex Optimization' },
+    ]
+
+    it('lists every source over the explorations, and opens one', () => {
+      const library = { sources: books, activeId: null, onOpen: vi.fn() }
+      const handlers = mount([row('x', 'Deep RL'), row('y', 'Diffusion')], library)
       fireEvent.click(screen.getByRole('button', { name: /Deep RL/ }))
-      const book = screen.getByLabelText('📚 Sutton & Barto') as HTMLInputElement
+      expect(screen.getByRole('region', { name: 'Library' })).toBeTruthy()
+      const book = screen.getByLabelText('Convex Optimization') as HTMLInputElement
       const explorationRow = screen.getByLabelText('Deep RL') as HTMLInputElement
       expect(
         book.compareDocumentPosition(explorationRow) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
+      expect(screen.getByLabelText('Sutton & Barto')).toBeTruthy()
       expect(book.checked).toBe(false)
       expect(explorationRow.checked).toBe(true)
       fireEvent.click(book)
-      expect(pinned.onOpen).toHaveBeenCalled()
+      expect(library.onOpen).toHaveBeenCalledWith('bv')
       expect(handlers.onOpen).not.toHaveBeenCalled()
     })
 
     it('names the book in the breadcrumb while Nova talks in its space, not as an exploration', () => {
-      const pinned = { label: 'Sutton & Barto', active: true, onOpen: vi.fn() }
-      const handlers = mount([row('y', 'Diffusion')], pinned)
+      const library = { sources: books, activeId: 'sb', onOpen: vi.fn() }
+      const handlers = mount([row('y', 'Diffusion')], library)
       fireEvent.click(screen.getByRole('button', { name: /📚 Sutton & Barto/ }))
-      expect((screen.getByLabelText('📚 Sutton & Barto') as HTMLInputElement).checked).toBe(true)
+      expect((screen.getByLabelText('Sutton & Barto') as HTMLInputElement).checked).toBe(true)
       // The space isn't listed again among the explorations.
       expect(screen.queryByLabelText('Unsaved exploration')).toBeNull()
       fireEvent.click(screen.getByLabelText('Diffusion'))
       expect(handlers.onOpen).toHaveBeenCalledWith('y')
+    })
+
+    it('leaves the section out with an empty library', () => {
+      mount([row('x', 'Deep RL')], { sources: [], activeId: null, onOpen: vi.fn() })
+      fireEvent.click(screen.getByRole('button', { name: /Deep RL/ }))
+      expect(screen.queryByRole('region', { name: 'Library' })).toBeNull()
+      expect(screen.getByRole('region', { name: 'Explorations' })).toBeTruthy()
     })
   })
 })

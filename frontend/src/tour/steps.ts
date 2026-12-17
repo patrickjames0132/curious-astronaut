@@ -120,13 +120,14 @@ const NOVA_PANEL_STOPS: TourStep[] = [
     target: '[data-tour="dock-exploration"]',
     stage: 'assistant',
     presentIf: NOVA_PRESENT,
-    title: 'Which exploration you’re in',
+    title: 'Where Nova talks',
     body:
-      'Under the title, the first name is the exploration you’re in. Click it to ' +
-      'switch to another one, or ＋ New exploration to start fresh, without opening ' +
-      'the sidebar. Beside a library book, its own chats head the list, marked 📚, ' +
-      'and the book stays open whichever you pick. Rename or delete explorations ' +
-      'from the sidebar’s ⋮ menu.',
+      'Under the title, the first name is where Nova talks: an exploration, or a ' +
+      'library book’s own chats, marked 📚. Click it for both lists: your library on ' +
+      'top (pick a book to open it, with Nova in its chats), your explorations below, ' +
+      'and ＋ New exploration to start fresh, without opening the sidebar. Beside an ' +
+      'open book, picking an exploration keeps the book open. Rename or delete ' +
+      'explorations from the sidebar’s ⋮ menu.',
   },
   {
     target: '[data-tour="dock-chat"]',
@@ -254,7 +255,7 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Collapse the rail when the map wants the room: click the helmet at the top, or ' +
       'drag its right edge, which folds it away and pulls it back open. Collapsed, the ' +
-      'Explorations bubble opens the same list in a small window.',
+      '🔭 opens your explorations in a small window.',
   },
   {
     target:

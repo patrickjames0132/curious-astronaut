@@ -272,7 +272,12 @@ export default function SideBar({
   const explorationList = (
     <div className="rail-sessions" data-tour="rail-explorations" ref={sessionList}>
       {sessions.length > 0 && !explorationsDialogOpen && (
-        <p className="rail-heading">Explorations</p>
+        <p className="rail-heading rail-heading-glyph">
+          <span className="rail-glyph" aria-hidden="true">
+            🔭
+          </span>
+          Explorations
+        </p>
       )}
       {sessions.map((session) => (
         <div className="rail-sessions" key={session.id} data-slide={session.id}>
@@ -357,7 +362,7 @@ export default function SideBar({
         {collapsed && (
           <button
             type="button"
-            className={`rail-item${explorationsDialogOpen ? ' active' : ''}`}
+            className={`rail-item rail-explorations-btn${explorationsDialogOpen ? ' active' : ''}`}
             aria-label="Explorations"
             aria-haspopup="dialog"
             aria-expanded={explorationsDialogOpen}
@@ -368,17 +373,10 @@ export default function SideBar({
               explorationsDialog.current?.showModal()
             }}
           >
+            {/* 🔭, the explorations' own mark (v9.65.0, Patrick), here, on the
+                rail's heading and in the dock's menu, as 📚 is the library's. */}
             <span className="rail-glyph" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.6a9 9 0 1 1 16.6-4.9Z" />
-              </svg>
+              🔭
             </span>
           </button>
         )}
@@ -399,7 +397,12 @@ export default function SideBar({
       >
         <div className="explorations-dialog-content">
           <div className="explorations-dialog-header">
-            <p className="rail-heading">Explorations</p>
+            <p className="rail-heading rail-heading-glyph">
+              <span className="rail-glyph" aria-hidden="true">
+                🔭
+              </span>
+              Explorations
+            </p>
             <button
               type="button"
               aria-label="Close explorations"
