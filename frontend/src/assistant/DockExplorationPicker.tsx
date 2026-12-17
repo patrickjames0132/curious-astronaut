@@ -11,12 +11,16 @@
  * ＋ New exploration to the landing chat. Deleting or renaming one stays in
  * the rail's ⋮ menu; the 🗑 beside the breadcrumb deletes the chat only.
  *
- * **Beside the library's viewer it lists one more** (v9.63.0, Patrick):
- * the source on screen's own space, pinned first as 📚 and its title, over
- * the rail's explorations. Nova can talk in the book's own chats or in any
- * exploration's, the viewer staying on screen either way; the space never
- * joins the rail. Until then the viewer's dock named its chat alone, and
- * Nova there could reach only the book's chats.
+ * **The library's sources head it, in a section of their own** (v9.65.0,
+ * Patrick): under a 📚 Library header, every source's own space, then the
+ * rail's explorations under 🔭, the rail's own mark for them, the two sharing one scroll whose
+ * headers stick as it passes, and ＋ New exploration fixed below it, since
+ * only explorations are made here (a source's space comes with the
+ * source). Picking a source opens it in the viewer with Nova in its chats,
+ * from anywhere; beside the viewer, picking an exploration keeps the book
+ * on screen. The spaces never join the rail. (v9.63.0 listed just the
+ * source on screen, pinned over the explorations, and only beside the
+ * viewer.)
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -26,6 +30,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { SavedSessionMeta } from '../api'
 import { useAppSelector } from '../store'
 import { usePresence } from '../ui/usePresence'
+
+/** The library's sources as the dock's menu lists them (v9.65.0). */
+export interface DockLibrary {
+  /** The library's sources, in the library's order. */
+  sources: { id: string; title: string }[]
+  /** The source whose own space Nova is in now, if any. */
+  activeId: string | null
+  /** Open a source in the viewer with Nova in its own chats. */
+  onOpen: (sourceId: string) => void
+}
 
 /** What the dock needs from the shell's explorations (`useExplorations`). */
 export interface DockExplorations {
@@ -37,16 +51,8 @@ export interface DockExplorations {
   onOpen: (id: string) => void
   /** Start a new exploration, as the rail's ＋ does. */
   onNew: () => void
-  /** The source on screen's own space (v9.63.0), pinned first beside the
-   *  library's viewer. */
-  pinned?: {
-    /** The source's title. */
-    label: string
-    /** Nova is in it now. */
-    active: boolean
-    /** Move Nova into it. */
-    onOpen: () => void
-  }
+  /** The library's sources, listed over the explorations (v9.65.0). */
+  library?: DockLibrary
 }
 
 /**
@@ -61,15 +67,21 @@ export default function DockExplorationPicker({
 }: {
   explorations: DockExplorations
 }) {
-  const { sessions, activeId, onOpen, onNew, pinned } = explorations
+  const { sessions, activeId, onOpen, onNew, library } = explorations
   // A new exploration isn't in the saved list until its first save; its own
   // record still has a title, so it can head the breadcrumb (and the menu).
   const recordTitle = useAppSelector((state) => state.explorations.byId[activeId]?.title)
   const saved = sessions.find((session) => session.id === activeId)
-  const inPinned = !!pinned?.active
-  const label = inPinned ? `📚 ${pinned.label}` : saved?.name || recordTitle || 'New exploration'
-  // The pinned space is its own row, never one of the explorations'.
-  const rows = saved || inPinned ? sessions : [{ id: activeId, name: label }, ...sessions]
+  const books = library?.sources ?? []
+  const book = library?.activeId
+    ? books.find((source) => source.id === library.activeId)
+    : undefined
+  const inBook = !!library?.activeId
+  const label = inBook
+    ? `📚 ${book?.title ?? recordTitle ?? 'Library source'}`
+    : saved?.name || recordTitle || 'New exploration'
+  // A book's space is its own row, never one of the explorations'.
+  const rows = saved || inBook ? sessions : [{ id: activeId, name: label }, ...sessions]
 
   const [open, setOpen] = useState(false)
   const popover = usePresence(open)
@@ -99,7 +111,7 @@ export default function DockExplorationPicker({
         onClick={() => setOpen(!open)}
         aria-haspopup="true"
         aria-expanded={open}
-        title="The exploration this chat belongs to: switch to another, or start one"
+        title="Where Nova talks: a library source's own chats, or an exploration's"
       >
         <strong>{label}</strong>
         <span className="teacher-chat-caret" aria-hidden="true">
@@ -108,62 +120,72 @@ export default function DockExplorationPicker({
       </button>
       {popover.present && (
         <div
-          className={`scope-pop teacher-chat-pop${popover.closing ? ' closing' : ''}`}
+          className={`scope-pop teacher-chat-pop teacher-exploration-pop${popover.closing ? ' closing' : ''}`}
           onAnimationEnd={popover.onAnimationEnd}
           role="group"
-          aria-label="Explorations"
+          aria-label="Where Nova talks"
         >
-          <div className="scope-pop-head">
-            <span>Explorations</span>
-            <span className="scope-pop-actions">
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setOpen(false)}
-                aria-label="Close the exploration picker"
-              >
-                ✕
-              </button>
-            </span>
-          </div>
-          {pinned && (
-            <>
-              <label className="scope-item teacher-exploration-pinned">
-                <input
-                  type="radio"
-                  name="dock-exploration"
-                  checked={inPinned}
-                  onChange={() => {
-                    setOpen(false)
-                    pinned.onOpen()
-                  }}
-                />
-                <span
-                  className="scope-item-title"
-                  title={`${pinned.label}: this source’s own chats, kept with it`}
-                >
-                  📚 {pinned.label}
+          <button
+            type="button"
+            className="link-btn teacher-exploration-close"
+            onClick={() => setOpen(false)}
+            aria-label="Close the exploration picker"
+          >
+            ✕
+          </button>
+          <div className="teacher-exploration-scroll">
+            {library && books.length > 0 && (
+              <section aria-label="Library">
+                <div className="scope-pop-head teacher-exploration-head">
+                  <span>
+                    <span aria-hidden="true">📚 </span>Library
+                  </span>
+                </div>
+                {books.map((source) => (
+                  <label key={source.id} className="scope-item">
+                    <input
+                      type="radio"
+                      name="dock-exploration"
+                      checked={source.id === library.activeId}
+                      onChange={() => {
+                        setOpen(false)
+                        library.onOpen(source.id)
+                      }}
+                    />
+                    <span
+                      className="scope-item-title"
+                      title={`${source.title}: open it, with Nova in its own chats`}
+                    >
+                      {source.title}
+                    </span>
+                  </label>
+                ))}
+              </section>
+            )}
+            <section aria-label="Explorations">
+              <div className="scope-pop-head teacher-exploration-head">
+                <span>
+                  <span aria-hidden="true">🔭 </span>Explorations
                 </span>
-              </label>
-              <div className="teacher-exploration-divider" role="separator" />
-            </>
-          )}
-          {rows.map((row) => (
-            <label key={row.id} className="scope-item">
-              <input
-                type="radio"
-                name="dock-exploration"
-                checked={!inPinned && row.id === activeId}
-                onChange={() => {
-                  setOpen(false)
-                  onOpen(row.id)
-                }}
-              />
-              <span className="scope-item-title" title={row.name}>
-                {row.name}
-              </span>
-            </label>
-          ))}
+              </div>
+              {rows.map((row) => (
+                <label key={row.id} className="scope-item">
+                  <input
+                    type="radio"
+                    name="dock-exploration"
+                    checked={!inBook && row.id === activeId}
+                    onChange={() => {
+                      setOpen(false)
+                      onOpen(row.id)
+                    }}
+                  />
+                  <span className="scope-item-title" title={row.name}>
+                    {row.name}
+                  </span>
+                </label>
+              ))}
+            </section>
+          </div>
           <button
             type="button"
             className="teacher-chat-new"

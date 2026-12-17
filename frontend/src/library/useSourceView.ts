@@ -109,7 +109,7 @@ export function useSourceView(source: Source | null, provider: Provider): Assist
               tip:
                 'Nova reads the page you’re on and as much of the rest as fits, and searches ' +
                 'your library and the web when a question reaches past it. Talk in this ' +
-                'source’s own chats (📚 under the title, kept with it) or bring the book into ' +
+                'source’s own chats (the 📚 Library list under the title) or bring the book into ' +
                 'any exploration’s: pick one there, and the book stays open. An answer to a ' +
                 'highlight or a box lights it on the page: click the answer to go back to it.',
               placeholder: `Ask Nova about ${source.title}…`,

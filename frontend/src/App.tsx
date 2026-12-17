@@ -507,6 +507,22 @@ export default function App() {
       dockMove.current = false
     })
   }
+  /**
+   * Open a library source from the dock's menu (v9.65.0): in the viewer,
+   * with Nova in its own chats, the viewer staying up through the move.
+   *
+   * @param sourceId The source's id.
+   */
+  const openBook = (sourceId: string) => {
+    const source = librarySources.find((each) => each.id === sourceId && each.kind === 'pdf')
+    if (!source) return
+    setSkylab(null)
+    if (viewerSourceId !== source.id) {
+      setViewerSourceId(source.id)
+      setViewerJump(null)
+    }
+    if (spaceSourceId !== source.id) moveBesideViewer(() => openSpace(source))
+  }
   /** Close the viewer: Nova stays where it is, unless that's the book's own
    *  space, which goes back to where it was entered from. */
   const closeViewer = () => {
@@ -520,15 +536,27 @@ export default function App() {
   const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages } = (event as CustomEvent<SourceOpen>).detail
+      const { sourceId, page, passages, intoSpace } = (event as CustomEvent<SourceOpen>).detail
       void dispatch(loadLibrary())
         .unwrap()
         .then(async ({ sources }) => {
           const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
           if (!source) return
           setSkylab(null)
-          // Nova stays in the chat it was in (v9.63.0, Patrick).
+          // Nova stays in the chat it was in (v9.63.0, Patrick), unless
+          // the Library modal's Open asked for the source's own chats
+          // (v9.65.0, Patrick), the viewer staying up through the move.
           setViewerSourceId(source.id)
+          if (
+            intoSpace &&
+            store.getState().explorations.byId[store.getState().explorations.activeId]?.library
+              ?.sourceId !== source.id
+          ) {
+            dockMove.current = true
+            void openSpace(source).catch(() => {
+              dockMove.current = false
+            })
+          }
           // No page: none to replay when the viewer mounts again later.
           setViewerJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
           // A search's passages, lit as an answer's quotes are (v9.61.0).
@@ -551,7 +579,7 @@ export default function App() {
     }
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
-  }, [dispatch])
+  }, [dispatch, openSpace, store])
   // A link going somewhere behind the viewer closes it (v9.63.0): a
   // question's tag, a figure's or a place's paper. Nova stays where it is.
   useEffect(() => {
@@ -1089,40 +1117,27 @@ export default function App() {
                   : null
               }
               onQuoteClear={() => setQuote(null)}
-              // Beside the library's viewer (v9.63.0), the book's own space
-              // heads the menu and a move there keeps the viewer up. A space
-              // with no viewer in front (never expected) offers no menu.
-              explorations={
-                viewing
-                  ? {
-                      sessions,
-                      activeId,
-                      onOpen: (id) => moveBesideViewer(() => openExploration(id), id),
-                      onNew: () => {
-                        setSkylab(null)
-                        moveBesideViewer(goHome)
-                      },
-                      pinned: {
-                        label: viewing.title,
-                        active: spaceSourceId === viewing.id,
-                        onOpen: () =>
-                          spaceSourceId === viewing.id ||
-                          moveBesideViewer(() => openSpace(viewing)),
-                      },
-                    }
-                  : spaceSourceId
-                    ? undefined
-                    : {
-                        sessions,
-                        activeId: openSessionId,
-                        // As the rail's rows and its ＋ do (SideBar below).
-                        onOpen: (id) => void openExploration(id),
-                        onNew: () => {
-                          setSkylab(null)
-                          goHome()
-                        },
-                      }
-              }
+              // The library's sources over the explorations (v9.65.0): a
+              // source opens in the viewer with Nova in its chats, and beside
+              // the viewer a move to an exploration keeps the book up.
+              explorations={{
+                sessions,
+                activeId: viewing ? activeId : openSessionId,
+                onOpen: (id) =>
+                  viewing
+                    ? moveBesideViewer(() => openExploration(id), id)
+                    : void openExploration(id),
+                onNew: () => {
+                  setSkylab(null)
+                  if (viewing) moveBesideViewer(goHome)
+                  else goHome()
+                },
+                library: {
+                  sources: librarySources.filter((source) => source.kind === 'pdf'),
+                  activeId: spaceSourceId ?? null,
+                  onOpen: openBook,
+                },
+              }}
             />
             {/* In General the chat is the middle: enlarged figures cover it,
               not the rail. */}

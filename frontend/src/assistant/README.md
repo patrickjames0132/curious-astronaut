@@ -52,9 +52,12 @@ assistant/
                         through App → Teacher) to open another or start one.
                         It does what the rail's rows and ＋ do, so the two
                         can't disagree; rename and delete stay in the rail.
-                        Beside the library's viewer (v9.63.0) it heads the
-                        list with the book's own space, 📚 and its title
-                        (`pinned`), and a move there keeps the viewer up.
+                        Since v9.65.0 a 📚 Library section (`library`) heads
+                        it: every source's own space, picked to open the
+                        source in the viewer with Nova in its chats; then
+                        the explorations, one scroll with sticky headers,
+                        ＋ New exploration fixed below. Beside the viewer a
+                        move keeps it up (v9.63.0 pinned just that book).
   AssistantLauncher.tsx — the astronaut, top-right until dragged of the view's canvas: opens it
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:
