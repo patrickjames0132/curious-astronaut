@@ -1218,6 +1218,23 @@ than deleted so the plan doesn't get re-proposed.
       the home tour's "One chat, every view" stop and the Nova stops if
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
+- [ ] **Light a figure's box in the viewer when its reference is clicked** —
+      clicking a library figure Nova showed (its card or trace chip) opens the
+      library's viewer at the right page (`figures/openFigure.ts` →
+      `requestSourceOpen`), but nothing marks *which* thing on the page is the
+      figure. Since v9.64.0 every library figure has an exact box
+      (`page_figures` entries' `region`, in PDF points), so the viewer can
+      outline it the way the Reader lights passages (v8.45.0) and boxes
+      (v8.46.0). Likely shape: the figure's link carries its page **and**
+      position (`/page/<p>/figure/<k>`), `SourceOpen` gains a `regions` field
+      beside `passages`, and the viewer draws it with the passages' styles.
+      **Papers too, possibly:** a paper's figure already opens the Reader at
+      `figure:N` when the exploration has a thread for it; the mined float's
+      `region` (`pdffloats:<token>` manifest) could be lit the same way in the
+      Reader's PDF view. ar5iv (HTML) figures have no box to light, so that
+      half only applies when the Reader is showing the PDF. *(From the
+      developer, 2026-12-16.)*
+
 ### Enhancements & tech debt
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
@@ -1614,6 +1631,21 @@ than deleted so the plan doesn't get re-proposed.
       goes in commits and `docs/history.md`, not comments), and consider a
       grep-based pre-commit hook so it can't creep back.
       *(Patrick, 2026-12-01.)*
+
+- [ ] **Cancel a PDF upload while it embeds** — once a file is in, the
+      Library row shows progress and nothing stops it: a 500-page book
+      added by mistake (or with the wrong chunking) means minutes of
+      embedding before it can be removed. Add a **Cancel** on an arriving
+      row, shaped like the re-embed's (v9.39.0: `cancel_reembed` sets a
+      `threading.Event` the batch loop checks, and the stream ends with an
+      `error` frame the UI doesn't show as a failure). Things to settle:
+      cancel is **per upload** (several files can arrive at once, unlike the
+      one library-wide re-embed), so it needs an id the row knows before the
+      `done` frame; a cancelled ingest must leave **nothing** behind — no
+      `sources` row, passages, FTS rows, stored PDF or (with whole-book
+      scanning, v9.64.0) a figure scan starting; and a cancel landing after
+      the final commit is too late, so it must say so rather than claim it
+      worked. *(From the developer, 2026-12-16.)*
 
 ### Larger phases
 
