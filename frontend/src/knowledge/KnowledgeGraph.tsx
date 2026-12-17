@@ -62,7 +62,7 @@ import { inBox, type BoxBounds } from '../ui/useBoxSelect'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ForceGraph2D = ForceGraph2DImport as any
 
-/** Props shared by the 2D and 3D views. */
+/** The view's props. */
 export interface KnowledgeGraphProps {
   map: KnowledgeMap
   width: number
@@ -85,8 +85,7 @@ export interface KnowledgeGraphProps {
   /** The item the focus is centred on, whose edges alone stay lit; null
    *  under a find or with no focus. */
   anchorId: string | null
-  /** The pointer moved onto an item, or off every one (2D only: 3D keeps no
-   *  hover state, see `KnowledgeGraph3D`). */
+  /** The pointer moved onto an item, or off every one. */
   onHover?: (nodeId: string | null) => void
   onOpen: (nodeId: string) => void
   onExpand: (nodeId: string) => void

@@ -693,12 +693,11 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'controls',
     title: 'The course controls',
     body:
-      'These controls fly through the course in 3D, or stack it as a Pyramid: ' +
+      'These controls switch the course between 2D and a Pyramid: ' +
       'foundations at the bottom, the paper on top, and whatever your check-offs let you ' +
       'skip faded. They also hold ' +
       'Release (unpin the nodes you dragged), Fit (the whole course in view) and Clear ' +
-      '(drop a selection). In 3D, navigation hints appear below the graph; on narrow ' +
-      'panels, hover or focus the ⓘ beside search, or click it to keep the hints open.',
+      '(drop a selection).',
   },
   {
     target: '[data-tour="tool-back"]',

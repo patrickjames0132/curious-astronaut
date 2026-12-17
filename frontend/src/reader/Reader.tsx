@@ -1724,8 +1724,7 @@ export default function Reader({
                 </div>
               </div>
               {/* The controls, said (v8.46.0): ⌥-drag has no button of its
-                  own (Patrick), so it's explained here, like the 3D
-                  course's navigation. */}
+                  own (Patrick), so it's explained here. */}
               {/* Your own PDF (v9.27.0): the paper's copy replaced with one you
                   have, a better scan or the publisher's version. */}
               {ref && view === 'pdf' && (

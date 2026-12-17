@@ -2,9 +2,9 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * What the knowledge graph looks like and how its data reaches the canvas —
- * shared by the 2D and 3D views so the two can never disagree about which
- * node is the paper, what grey means, or where a new node appears.
+ * What the knowledge graph looks like and how its data reaches the canvas:
+ * which node is the paper, what grey means, where a new node appears. The
+ * force and pyramid views share it.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -42,16 +42,12 @@ export interface CanvasNode {
   x?: number
   // oxlint-disable-next-line id-length
   y?: number
-  // oxlint-disable-next-line id-length
-  z?: number
   /** The engine's velocity, which a custom force nudges. */
   vx?: number
   vy?: number
-  vz?: number
   /** The engine's fixed position: set by a drag to pin a node, cleared by Release. */
   fx?: number
   fy?: number
-  fz?: number
 }
 
 /**
@@ -62,7 +58,6 @@ export interface CanvasNode {
 export function pinNode(node: CanvasNode): void {
   node.fx = node.x
   node.fy = node.y
-  if (node.z !== undefined) node.fz = node.z
 }
 
 /**
@@ -74,7 +69,6 @@ export function releaseNodes(nodes: CanvasNode[]): void {
   for (const node of nodes) {
     node.fx = undefined
     node.fy = undefined
-    node.fz = undefined
   }
 }
 
@@ -178,7 +172,7 @@ export function touches(link: CanvasLink, nodeId: string | null): boolean {
 }
 
 /**
- * An edge's colour (v8.24.0), the one rule both views paint by. A "needs"
+ * An edge's colour (v8.24.0). A "needs"
  * edge is a neutral slate, a hue no node uses (Patrick: violet read as a
  * concept, and a synthesis's line is teal): fainter where a focus dims it,
  * brighter where a focus that isn't its own lights it (a hovered neighbour,
@@ -190,9 +184,6 @@ export function touches(link: CanvasLink, nodeId: string | null): boolean {
  * @param anchorId The focused item, whose own edges alone stay lit.
  * @param openId The item whose lesson is open.
  * @param ink The theme's canvas inks.
- * @param bright Paint every undimmed edge the brighter slate: 3D, which has
- *   no hover to brighten one and draws its lines at reduced opacity, so the
- *   plain slate read as permanently dark there (Patrick).
  * @returns The colour.
  */
 export function edgeColor(
@@ -201,16 +192,15 @@ export function edgeColor(
   anchorId: string | null,
   openId: string | null,
   ink: CanvasInk,
-  bright = false,
 ): string {
   if (!linkLit(link, lit, anchorId))
     return link.synthesis ? SYNTHESIS_EDGE_DIM : ink.knowledgeEdgeDim
   if (touches(link, openId)) return SELECTION_RING
   if (link.synthesis) return SYNTHESIS_EDGE
-  return lit || bright ? ink.knowledgeEdgeLit : ink.knowledgeEdge
+  return lit ? ink.knowledgeEdgeLit : ink.knowledgeEdge
 }
 
-/** Zoom past which the 2D view names every node. Lower than the citation
+/** Zoom past which the view names every node. Lower than the citation
  *  graph's 1.6 (`graph/canvas/GraphCanvas.tsx`): a course is smaller and
  *  sparser, so its names can stay on further out (Patrick, v8.17.0). */
 export const LABEL_ZOOM = 0.6
@@ -219,15 +209,14 @@ export const LABEL_ZOOM = 0.6
  * Whether a node's label is drawn, by the citation graph's rule (v8.17.0),
  * with its own threshold: zoomed in past `LABEL_ZOOM`, every node is named; zoomed out, only the
  * paper, the open item, picked items and the node under the pointer keep
- * their names. The 3D view passes no zoom and names everything: its labels
- * shrink with distance, which does the same job. (Until v8.17.0 a Nearby /
+ * their names. (Until v8.17.0 a Nearby /
  * All toggle chose between naming the neighbourhood in focus and every node.)
  *
  * @param map The course.
  * @param nodeId The node.
  * @param hoverId The node under the pointer, if any.
  * @param picked Whether the node is picked to check off.
- * @param zoom The 2D canvas's zoom; omitted in 3D.
+ * @param zoom The canvas's zoom.
  * @returns True to draw its label.
  */
 export function labelled(
@@ -235,9 +224,9 @@ export function labelled(
   nodeId: string,
   hoverId: string | null,
   picked: boolean,
-  zoom?: number,
+  zoom: number,
 ): boolean {
-  if (zoom === undefined || zoom > LABEL_ZOOM) return true
+  if (zoom > LABEL_ZOOM) return true
   return nodeId === map.rootId || nodeId === map.openId || nodeId === hoverId || picked
 }
 
@@ -313,19 +302,10 @@ export function useGraphData(map: KnowledgeMap): { nodes: CanvasNode[]; links: C
       const member = map.nodes[id].members?.[0]
       const anchor = parent ? kept.get(parent.from) : member ? kept.get(member) : undefined
       const jitter = () => (Math.random() - 0.5) * 30
-      // A z only in 3D, where the anchor has one: a 2D node given a z made
-      // the centring force average z over the course, which turned every
-      // other node's missing z into NaN, and the hierarchy force spread it
-      // to x and y, so a synthesis blanked the graph (v8.23.0).
       kept.set(
         id,
         anchor?.x !== undefined
-          ? {
-              id,
-              x: anchor.x + jitter(),
-              y: (anchor.y ?? 0) + jitter(),
-              ...(anchor.z !== undefined && { z: anchor.z + jitter() }),
-            }
+          ? { id, x: anchor.x + jitter(), y: (anchor.y ?? 0) + jitter() }
           : { id },
       )
     }
@@ -414,10 +394,11 @@ export function useNodeClicks(
 /**
  * Run `fit` when the Fit button's signal changes, and only then: never for the
  * value the view mounted with. The signal lives in `KnowledgeNetwork` and so
- * outlives a 2D/3D switch. Firing it on mount fitted the camera to a course
+ * outlives a switch of view. Firing it on mount fitted the camera to a course
  * whose nodes had only their starting positions, bunched at the centre, and
  * the course then spread out around a camera parked inside it: the 3D view
- * came up blank whenever Fit had been pressed before the switch (v8.17.0).
+ * (removed in v9.68.0) came up blank whenever Fit had been pressed before the
+ * switch (v8.17.0).
  *
  * @param signal The Fit button's counter.
  * @param fit Frame the course.
@@ -510,8 +491,7 @@ export function synthesisHeight(
  *   (a spot 60% of the way from its members to the target) left a synthesis
  *   of deep concepts far out among them.
  *
- * Works in 2D and 3D (z is used only when finite: see `hasZ`). d3 calls it
- * with alpha.
+ * d3 calls it with alpha.
  *
  * @param map The course.
  * @param nodes The engine's nodes.
@@ -547,27 +527,13 @@ export function hierarchyForce(map: KnowledgeMap, nodes: CanvasNode[]): (alpha: 
       if (depth === undefined) continue
       const offX = node.x - root.x
       const offY = node.y - root.y
-      const inDepth = hasZ(node) && hasZ(root)
-      const offZ = inDepth ? node.z! - root.z! : 0
-      const distance = Math.hypot(offX, offY, offZ)
+      const distance = Math.hypot(offX, offY)
       if (!(distance > 1e-6)) continue
       const pull = ((depth * LEVEL_GAP - distance) / distance) * LEVEL_STRENGTH * alpha
       node.vx = (node.vx ?? 0) + offX * pull
       node.vy = (node.vy ?? 0) + offY * pull
-      if (inDepth) node.vz = (node.vz ?? 0) + offZ * pull
     }
   }
-}
-
-/**
- * Whether a node has a real depth: in 3D it does; in 2D its z is missing, and
- * a NaN one must never leak into x and y.
- *
- * @param node The node.
- * @returns True when its z is a finite number.
- */
-function hasZ(node: CanvasNode): boolean {
-  return Number.isFinite(node.z)
 }
 
 /**
@@ -597,15 +563,12 @@ function placeSynthesis(
     placed.reduce((sum, member) => sum + pick(member), 0) / placed.length
   const awayX = mean((member) => member.x ?? 0) - toward.x
   const awayY = mean((member) => member.y ?? 0) - toward.y
-  const inDepth = hasZ(node) && hasZ(toward) && placed.every(hasZ)
-  const awayZ = inDepth ? mean((member) => member.z!) - toward.z! : 0
-  const length = Math.hypot(awayX, awayY, awayZ)
+  const length = Math.hypot(awayX, awayY)
   if (!(length > 1e-6)) return
   const reach = (SYNTHESIS_REACH * LEVEL_GAP) / height / length
   const pull = SYNTHESIS_STRENGTH * alpha
   node.vx = (node.vx ?? 0) + (toward.x + awayX * reach - (node.x ?? 0)) * pull
   node.vy = (node.vy ?? 0) + (toward.y + awayY * reach - (node.y ?? 0)) * pull
-  if (inDepth) node.vz = (node.vz ?? 0) + (toward.z! + awayZ * reach - node.z!) * pull
 }
 
 /**

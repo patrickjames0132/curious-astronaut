@@ -185,9 +185,8 @@ describe('labelled', () => {
     { name: 'Q-learning', why: 'w' },
     { name: 'TD learning', why: 'w' },
   ])
-  it('names every node past the citation graph’s zoom, and in 3D', () => {
+  it('names every node past the citation graph’s zoom', () => {
     expect(labelled(course, 'td learning', null, false, LABEL_ZOOM + 0.1)).toBe(true)
-    expect(labelled(course, 'td learning', null, false)).toBe(true)
   })
   it('zoomed out, keeps only the paper, the open, picked and hovered names', () => {
     const zoom = LABEL_ZOOM - 0.5

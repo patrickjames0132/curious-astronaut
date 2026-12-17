@@ -4,7 +4,7 @@
  * Description:
  * An ⓘ that holds text there isn't room to show: hover or focus previews
  * it, a click pins it open, and clicking away or Esc closes it. Born as the 3D course's
- * navigation help on narrow panels (`knowledge/KnowledgeControls`), shared
+ * navigation help on narrow panels (the 3D view went in v9.68.0), shared
  * since v8.25.0, when the assistants' composers started folding the lines
  * above their ask bar into one when the panel is too narrow for them.
  *

@@ -12,7 +12,6 @@ either. The goal, in Patrick's words, is that the reader feels they are
 knowledge/
   KnowledgeNetwork.tsx  — the tool: starts the course, expands items, wires it all
   KnowledgeGraph.tsx    — the 2D canvas (react-force-graph-2d, as the Citation Graph)
-  KnowledgeGraph3D.tsx  — the 3D scene (react-force-graph-3d), lazy-loaded
   KnowledgeControls.tsx — the folding course controls (sliders button, top-left)
   KnowledgeLegend.tsx   — node kinds, the edge, and node states (bottom-left)
                           (the find bar, bottom-right, is ../graph/controls/FindBar)
@@ -32,7 +31,8 @@ knowledge/
    prerequisite reached twice showed as a "covered above" stub. Patrick: *a
    more visual and interactive knowledge graph network instead of a tree …
    there would be no hierarchy … all edges would simply point to that node.*
-2. **A graph with paper and concept nodes**, plus 3D "just for kicks". It
+2. **A graph with paper and concept nodes**, plus 3D "just for kicks"
+   (removed in v9.68.0, see "The views"). It
    was cluttered: a course bar over the canvas, labels everywhere, and a long
    title pill to get back to the cards.
 3. **Concepts only, cleaned up** (2026-10-09). A paper bundles several ideas
@@ -155,12 +155,7 @@ has a "Bridge two topics" phase).
   it back out among them; every other link keeps d3's own strength at
   `LINK_DISTANCE` 48. In a headless run of a three-level course, the gap
   between a synthesis and its parent went from 92 to 53 against a 42
-  target. **A 2D node never gets a z** (`useGraphData`): a new item once
-  started beside its anchor with one, d3's centring force then averaged z
-  over the course and turned every other node's missing z into NaN, and the
-  hierarchy force (which reads z in 3D) spread it to x and y. Every synthesis
-  blanked the graph down to the paper until a reload; the force now reads z
-  only when it's finite (`hasZ`). The first
+  target. The first
   cut (a spot 60% of the way from the members to the target) left a
   synthesis of deep concepts far out among them, and nothing ordered the
   concepts at all. The constants are eyeballed layout, not fitted: tune
@@ -176,14 +171,13 @@ has a "Bridge two topics" phase).
   doesn't reuse their names for concepts. The saved shape stays `version: 3`:
   the new fields are optional, and a course without syntheses is unchanged.
 - **The look:** a teal diamond (`KNOWLEDGE_COLOR.synthesis`, a hue nothing else
-  uses; green once known) with dashed teal lines in
-  2D (`SYNTHESIS_EDGE`), and in 3D a camera-facing ◆ sprite in place of the
-  sphere (`nodeThreeObjectExtend` is false for it alone), so it is the same
-  diamond from any angle; a legend entry once the course has one.
+  uses; green once known) with dashed teal lines (`SYNTHESIS_EDGE`); a
+  legend entry once the course has one.
 
 ## The pyramid (v8.42.0)
 
-A third view beside 2D and 3D (the controls' **Pyramid**), and the ticket
+A second view beside 2D (the controls' **Pyramid**; a third until 3D went in
+v9.68.0), and the ticket
 that Patrick's 2026-10-13 picture of a pyramid left open: the paper on top,
 foundations along the bottom, the syntheses between them. Reframed on
 2026-10-20, it is about **what the reader knows**: the layout is how that gets
@@ -229,8 +223,9 @@ by height above the foundations.
   breakdown's concepts glide in from beside what needs them. A node can
   still be dragged and pins where it's dropped (Patrick, in case a row is
   wrong); Release sends it back to its row.
-- **Remembered** in the view preference (`ca.knowledge3d`: `'1'` 3D, `'0'`
-  2D, `'pyramid'`).
+- **Remembered** in the view preference (`ca.knowledge3d`: `'pyramid'`, else
+  2D). The key is named for the 3D view it first remembered; a `'1'` left
+  by 3D now opens 2D.
 
 ## Hiding, deleting, and bringing back (v8.23.0, split in v8.26.0)
 
@@ -269,9 +264,7 @@ appears.
   `{name, why}` list), so the prerequisites since deleted are known
   (`missingChildren`). While there are any, its **node wears a red count**
   on its top-right, like a notification's on its icon (`hiddenCounts`,
-  `badgeText`, "9+" past nine; on the sphere's crown in 3D, since a
-  sprite's child sits in world axes and a sideways offset swings behind
-  the sphere as the camera orbits), and its ⋮ menu offers **"Unhide
+  `badgeText`, "9+" past nine), and its ⋮ menu offers **"Unhide
   *n* children"** (v8.26.0; "+ Break it down" with a count badge before), its
   tooltip naming them. That, or a **double-click on the node**, brings them
   back (`withRestored`,
@@ -318,10 +311,7 @@ appears.
 ## The views
 
 - **Click** opens the item's lesson in the side panel and **centres it in
-  view** (v8.17.0; so do Next lesson and the panel's links). In 2D that is a
-  pan; in 3D the camera slides by the gap between what it looks at and the
-  node, keeping its angle and distance, so the node lands in the middle of
-  the reader's own view. The request carries a `seq`, so Next lesson or a
+  view** (v8.17.0; so do Next lesson and the panel's links) with a pan. The request carries a `seq`, so Next lesson or a
   panel link to the open item re-centres it after a pan. **A slower second
   click on the open node closes it** (v8.23.0, Patrick, as on the citation
   graph), letting go of its focus; until then it re-centred the node. To keep
@@ -426,14 +416,7 @@ appears.
   thin black line on every node (`--node-outline`), the canvas's hard ink on
   the open one (white on dark, near-black on light), and the selection blue
   on picked ones. While a breakdown is in flight that edge turns into moving
-  blue dashes. In 3D the outline is a camera-facing ring on the sphere's
-  silhouette (an empty `SpriteText` whose rounded border is the ring). Mind
-  the texture size: three-spritetext draws at `fontSize / textHeight` canvas
-  pixels per world unit, so the ring's text height is half its diameter (a
-  ~180 px canvas). A first cut used 0.01 and gave every node a texture tens
-  of thousands of pixels wide; that, plus rebuilding every node's sprites on
-  each hover, made 3D crawl. 3D keeps no hover state now. On
-  the way here v8.17.0 tried, and dropped, a grey/black "explored" outline,
+  blue dashes. On the way here v8.17.0 tried, and dropped, a grey/black "explored" outline,
   a cyan halo round picked nodes, and a separate blue ring for the open one.
   Before it, an opened item was grey and a known one grey with a ✓; and a
   dashed ring meant "more to break down", dropped because it was nearly
@@ -461,15 +444,10 @@ appears.
   `DIM_EDGE` all but vanished here), brighter where a focus that isn't their
   own lights them (a hovered neighbour, a find), and the selection blue on
   the open item's own edges. A synthesis's line keeps its teal, faint when
-  dimmed. **3D** paints every undimmed edge the brighter slate: it has no
-  hover, and draws its lines at reduced opacity, so the plain slate read as
-  permanently dark there. Lines run centre to centre beneath the nodes, so each node is
+  dimmed. Lines run centre to centre beneath the nodes, so each node is
   painted on the background first: a dimmed node's fill is see-through, and
   its edges once showed running into its middle.
-  The alt-drag box picks only lit items. **3D** takes the open item's focus
-  and the find but not hover, which would rebuild every sprite on each move
-  (the lag v8.17.0 fixed); `lit` is memoised for the same reason. Not
-  carried over: the citation graph's second click to close, since a quick
+  The alt-drag box picks only lit items. Not carried over: the citation graph's second click to close, since a quick
   second click here is the double-click that breaks an item down.
 - **Find a concept by name** (v8.20.0) with the citation graph's own find
   bar (`graph/controls/FindBar`), in the same bottom-right corner, in its
@@ -478,8 +456,7 @@ appears.
   case-insensitive substring match over **names only**: lesson text would
   match nearly any word. While a query is live, every item that doesn't
   match dims (the citation graph's `DIM_NODE`, edges the faint slate unless
-  they touch a match) and only the matches are named, at any zoom; in 3D the
-  other spheres dim and their labels hide. **"select", or Enter, adds the
+  they touch a match) and only the matches are named, at any zoom. **"select", or Enter, adds the
   matches to the check-off selection** and clears the find, so the
   selection's blue rings and its "✓ I know these" bar take over: find →
   select → check off. The query is component state like the selection,
@@ -488,38 +465,36 @@ appears.
   v8.17.0) with a lower threshold: zoomed in past `LABEL_ZOOM` (0.6, against
   the citation graph's 1.6, since a course is smaller and sparser) every
   node is named; zoomed out, only the paper, the open item, picked
-  items and the node under the pointer. 3D names everything, since its
-  labels shrink with distance. Until v8.17.0 a Nearby / All toggle in the
+  items and the node under the pointer. Until v8.17.0 a Nearby / All toggle in the
   controls chose between naming the neighbourhood in focus and every node.
 - **The controls** (`KnowledgeControls`) fold into a sliders button in the
   top-left corner. It is the shared `ui/SlidersGlyph`, on the Citation Graph's
   own `.ctrl-icon` / `.controls` styles, so the two canvases have one corner
-  button. Folded by default. Inside are 2D/3D, the citation
+  button. Folded by default. Inside are 2D/Pyramid, the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
   refetched), and the gesture hints. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all
   (through each view's `KnowledgeEngine`); pins live on the view's own node
-  objects, so a 2D/3D switch starts unpinned. Clear drops the selection.
+  objects, so a switch of view starts unpinned. Clear drops the selection.
   Until v8.17.0 the panel opened with the course's progress and a Next
   lesson button; Next lesson lives in the lesson panel's footer now.
-- **3D**, added "just for kicks" (Patrick), uses the same data, colours,
-  labels and gestures through `look.ts`. three.js is several hundred
-  kilobytes, so `KnowledgeGraph3D` is behind `React.lazy` and only downloads
-  when the switch is flipped. The 2D/3D choice is remembered per browser. In 3D, the legend and find
-  control sit 14px higher on graph panels at least 640px wide, with a single
-  navigation hint below. Narrower panels replace the hint with an ⓘ beside
-  search: hover or focus to read it, click to pin it open, Escape to close.
-  The footer returns to its normal bottom margin in that compact view.
-  They share a single footer row: the legend stays on the left, starting as
-  one long line when space allows. As space tightens it wraps into a rounded
+- **The legend and find bar share a single footer row**: the legend stays
+  on the left, starting as one long line when space allows. As space tightens it wraps into a rounded
   bubble, then a vertical list, then truncates labels with ellipses. Search
   stays beside it on the right.
 - **Fitting the view.** Each view fits itself once when its layout first
   settles, but never around the lone paper a new course starts with. The
-  Fit button's counter lives in `KnowledgeNetwork` and survives a 2D/3D
-  switch, so `useFitButton` (`look.ts`) acts only on a press made while the
+  Fit button's counter lives in `KnowledgeNetwork` and survives a switch
+  of view, so `useFitButton` (`look.ts`) acts only on a press made while the
   view is showing. Fitting on mount framed nodes still bunched at their
   starting positions, and the 3D view came up blank (v8.17.0).
+- **The 3D view is gone** (v9.68.0, Patrick: it served no purpose). Added
+  "just for kicks" in v8.14.0 on react-force-graph-3d and three.js, it
+  shared `look.ts` with 2D but kept its own workarounds (no hover state, a
+  brighter edge slate, camera-facing sprites for rings and diamonds, a z
+  guard in the hierarchy force), all of which went with it, along with its
+  navigation hint and ⓘ. `git log -- frontend/src/knowledge/KnowledgeGraph3D.tsx`
+  has the code if it's ever wanted back.
 - `useGraphData` keeps node objects **stable** across updates, because the
   force engine writes positions onto them. A new concept starts beside the
   item that needs it, rather than flying in from the origin.
@@ -788,5 +763,5 @@ and Chat attaching the passage to the assistant's bar and sending it with
 the question.
 `model.test.ts` covers `withPrerequisite`: a new concept, an existing one
 linked, an edge already there or closing a loop refused, and a later
-breakdown keeping it. The 3D view, the canvas
+breakdown keeping it. The canvas
 painting, the folding controls and the legend are checked in the browser.

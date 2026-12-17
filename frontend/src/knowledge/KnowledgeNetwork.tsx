@@ -7,7 +7,7 @@
  * paper sits in the middle; breaking an item down adds the concepts it needs
  * as new nodes, and a concept two items share is one node with two arrows
  * into it. A click opens the item's lesson in a side panel; a double-click
- * breaks it down. The course controls (2D / 3D / Pyramid and the citation
+ * breaks it down. The course controls (2D / Pyramid and the citation
  * graph's Release · Fit · Clear row) fold into a sliders button like the
  * citation graph's, a legend
  * sits bottom-left, and the citation graph's find bar sits bottom-right
@@ -31,16 +31,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   expandKnowledge,
   expandPhrase,
@@ -69,11 +60,7 @@ import { usePresence } from '../ui/usePresence'
 import { useBoxSelect } from '../ui/useBoxSelect'
 import { useEscapeClear } from '../graph/hooks/useEscapeClear'
 import { focusAnchor, focusOf } from '../graph/model'
-import KnowledgeControls, {
-  KnowledgeNavigationHelp,
-  NAVIGATION_HINT,
-  type KnowledgeView,
-} from './KnowledgeControls'
+import KnowledgeControls, { type KnowledgeView } from './KnowledgeControls'
 import KnowledgeGraph, { type KnowledgeEngine } from './KnowledgeGraph'
 import KnowledgeLegend from './KnowledgeLegend'
 import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
@@ -104,9 +91,6 @@ import { useFeatureReady } from '../setup/readiness'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
-/** three.js only loads when someone flips to 3D. */
-const KnowledgeGraph3D = lazy(() => import('./KnowledgeGraph3D'))
-
 /** The find bar's wording over a course. */
 const FIND_COPY: FindCopy = {
   toggleLabel: 'Find a concept on the graph',
@@ -119,18 +103,19 @@ const FIND_COPY: FindCopy = {
     `Select all ${count} matching item${count === 1 ? '' : 's'}, ready to check off or delete`,
 }
 
-/** localStorage key for the per-browser view: '1' is 3D, '0' 2D (the key's
- *  values before the pyramid), 'pyramid' the pyramid (v8.42.0). */
+/** localStorage key for the per-browser view: 'pyramid' the pyramid
+ *  (v8.42.0), anything else 2D. Named for the 3D view it first remembered
+ *  ('1' 3D, '0' 2D), which v9.68.0 removed: a stored '1' now opens 2D. */
 const MODE_KEY = 'ca.knowledge3d'
 
 /**
  * The remembered view.
  *
- * @returns 2D unless 3D or the pyramid was chosen last.
+ * @returns 2D unless the pyramid was chosen last.
  */
 function readView(): KnowledgeView {
   const stored = readPreference(MODE_KEY)
-  return stored === '1' ? '3d' : stored === 'pyramid' ? 'pyramid' : '2d'
+  return stored === 'pyramid' ? 'pyramid' : '2d'
 }
 
 /** How long the "Deleted …" note stays up, in ms. */
@@ -235,7 +220,6 @@ export default function KnowledgeNetwork({
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
-  const threeD = view === '3d'
   const [fitSignal, setFitSignal] = useState(0)
   const { drafts, write, quick, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
@@ -254,7 +238,7 @@ export default function KnowledgeNetwork({
   useEffect(() => setFindQuery(''), [threadId])
   const engineRef = useRef<KnowledgeEngine | null>(null)
   // Nodes pinned by dragging, for the controls' Release count. The pins live
-  // on the view's own node objects, so switching 2D/3D starts unpinned.
+  // on the view's own node objects, so switching 2D/Pyramid starts unpinned.
   const [pinned, setPinned] = useState(0)
 
   // The canvas fills whatever the panel leaves it.
@@ -320,7 +304,6 @@ export default function KnowledgeNetwork({
         : null,
     [map, pointedId, heldId],
   )
-  // Memoised: the 3D view rebuilds its sprites whenever `lit` changes.
   const litHoverId = hover ? hoverId : null
   const focusLit = useMemo(
     () => focusOf({ find: found, held, hover, hoverId: litHoverId, highlights: new Set() }),
@@ -722,25 +705,10 @@ export default function KnowledgeNetwork({
 
   return (
     <div className="knowledge" data-tour="knowledge">
-      <div
-        className={`knowledge-canvas${threeD && size.width >= 640 ? ' knowledge-canvas-3d-wide' : ''}`}
-        ref={wrapRef}
-      >
-        {threeD ? (
-          <Suspense
-            fallback={
-              <p className="knowledge-loading">
-                <span className="spin" /> Loading 3D…
-              </p>
-            }
-          >
-            <KnowledgeGraph3D {...graphProps} />
-          </Suspense>
-        ) : (
-          // Keyed, so the pyramid gets an engine of its own rather than the
-          // force view's, with its forces swapped under it.
-          <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
-        )}
+      <div className="knowledge-canvas" ref={wrapRef}>
+        {/* Keyed, so the pyramid gets an engine of its own rather than the
+            force view's, with its forces swapped under it. */}
+        <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
 
         <KnowledgeControls
           stagedOpen={tourStage === 'controls'}
@@ -748,9 +716,10 @@ export default function KnowledgeNetwork({
           onView={(next) => {
             setView(next)
             setPinned(0)
-            // 3D reports no hover: a 2D one would otherwise stay lit there.
+            // The new view's canvas mounts afresh: a hover from the old one
+            // would otherwise stay lit until the pointer moved.
             setHoverId(null)
-            writePreference(MODE_KEY, next === '3d' ? '1' : next === 'pyramid' ? 'pyramid' : '0')
+            writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
           }}
           onFit={() => setFitSignal((count) => count + 1)}
           pinnedCount={pinned}
@@ -851,11 +820,7 @@ export default function KnowledgeNetwork({
             copy={FIND_COPY}
             tour="knowledge-find"
           />
-          {threeD && size.width < 640 && <KnowledgeNavigationHelp />}
         </div>
-        {threeD && size.width >= 640 && (
-          <p className="knowledge-navigation-hint">{NAVIGATION_HINT}</p>
-        )}
         {failed[map.rootId] && (
           <div className="overlay overlay-card knowledge-failed">
             {failed[map.rootId]}{' '}
@@ -886,7 +851,7 @@ export default function KnowledgeNetwork({
           onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeId: shownId }))}
           onHide={(nodeId) => hideItems([nodeId])}
           onDelete={forgetItem}
-          onHover={threeD ? undefined : setPointedId}
+          onHover={setPointedId}
           onEnlarge={setEnlarged}
           onAsk={(action, passage) => ask(shownId, action, passage)}
           onChat={(passage) => chat(shownId, passage)}
