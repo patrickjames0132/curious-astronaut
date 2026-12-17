@@ -132,10 +132,20 @@ features on at once.
   through the same `POST /api/settings/pick` as the config file's Location
   row, with `{kind: "folder"}` — a browser's own picker never reveals an
   absolute path.
-- **Library is a section of four sub-pages** (since v7.29.0; the config
+- **Library is a section of five sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
-  holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*
-  and *Retrieval* mirror the three typed sub-blocks of `config.sources`.
+  holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*,
+  *Retrieval* and *Figures* (v9.64.0) mirror the typed sub-blocks of
+  `config.sources`. *Figures* holds the finder (vision model or layout
+  rules), when to scan (page by page, or the whole book after upload), the
+  pages scanned around a requested one (`SourcesNumber` with a `max`), and
+  the **figure finder agent's model** — a `ModelInput` for `figure_finder`,
+  here beside the setting it serves rather than in Agent Settings, which
+  lists its agents explicitly and so doesn't show it. The section blurb says
+  plainly that finding figures with a vision model shows it the pages it
+  scans; searching still calls no API. The settings GET fills an older
+  file's draft with the `figures` block and the agent entry, so the rows
+  render and the next save writes them.
   *Embedding*'s *Model* is a picker since v9.39.0 (`EmbeddingModelPicker`),
   shaped like the full-screen chat's quick search (Patrick, at review): type
   into the field, and a list pops **over** the rows below — they don't move —
@@ -178,7 +188,7 @@ features on at once.
 - **Every vendor group ends in an "Apply Default Models" button** (v7.29.0,
   `VendorApply`, a `bare` row — no label column, the control alone where a
   label would start) that puts the **lecturer, researcher and tutor** on the
-  vendor's *advanced* model and the **summarizer and both scouts** on its
+  vendor's *advanced* model and the **summarizer, both scouts and the figure finder** on its
   *light* one (`ADVANCED_AGENTS`), the same split `config.example.json`
   ships with, leaving the knobs alone — and then **moves the modal to Agent
   Settings**, where every agent's row shows the new vendor: the change is

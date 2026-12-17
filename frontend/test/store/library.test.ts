@@ -47,6 +47,7 @@ describe('library slice', () => {
       defaultChunking: null,
       maxTokens: null,
       embedding: null,
+      figureScans: {},
       loaded: false,
       loading: false,
     })
@@ -69,6 +70,7 @@ describe('library slice', () => {
           default_chunking: DEFAULT_CHUNKING,
           max_tokens: 254,
           embedding: EMBEDDING,
+          figure_scans: { a: { done: 8, total: 40 } },
         },
         'req-1',
         undefined,
@@ -81,6 +83,7 @@ describe('library slice', () => {
       defaultChunking: DEFAULT_CHUNKING,
       maxTokens: 254,
       embedding: EMBEDDING,
+      figureScans: { a: { done: 8, total: 40 } },
       loaded: true,
       loading: false,
     })

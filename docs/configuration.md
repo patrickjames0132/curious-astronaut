@@ -213,8 +213,11 @@ from `config.json`.
 A **list** with one entry per sub-agent package under `src/curious_astronaut/agents/`,
 potentially on different vendors. Today: `summarizer` (the detail panel's
 on-demand paper TL;DR — generation only ever fires on the panel's explicit
-TL;DR toggle, cached per paper forever), `lecturer`, `researcher`, and the two
-workers it sends out, `paper_scout` and `web_scout`. Each entry:
+TL;DR toggle, cached per paper forever), `lecturer`, `researcher`, the two
+workers it sends out, `paper_scout` and `web_scout`, `tutor`, and
+`figure_finder` (v9.64.0: the vision model that boxes figures in uploaded
+PDFs — see `sources.figures` below; its model is set on Settings ▸ Library ▸
+Figures, and a file from before it gets the entry added at load). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",
@@ -267,7 +270,7 @@ workers it sends out, `paper_scout` and `web_scout`. Each entry:
 ## `sources` — bring-your-own sources
 
 Editable in **Settings ▸ Library** since v7.29.0 — the master switch on its
-General sub-page, the rest on Embedding / Chunking / Retrieval — and a saved change applies live: the embedder is keyed on the
+General sub-page, the rest on Embedding / Chunking / Retrieval / Figures — and a saved change applies live: the embedder is keyed on the
 config that loaded it, so a new model or device loads on the next search
 (the library then needs re-embedding, see below), and the switch flipped off
 and on reloads rather than staying "failed" until restart.
@@ -322,6 +325,20 @@ and on reloads rather than staying "failed" until restart.
   sources chat retrieves more passages per query because that retrieval is
   the *only* grounding the answer gets — there's no paper full-text and no
   follow-up search to fall back on.
+- **`figures.finder: "vision"`, `figures.scan: "lazy"`,
+  `figures.neighbor_pages: 2`** (v9.64.0, Settings ▸ Library ▸ Figures) — how
+  the figures in uploaded PDFs are found for Nova and lessons. `vision` shows
+  each page to the `figure_finder` agent's model (Haiku 5.5 by default, about
+  $0.001 a page), which boxes every figure, diagram, table and algorithm,
+  captioned or not; `layout` is the free caption-anchored miner, which finds
+  only captioned figures and can take in nearby text. Vision falls back to
+  layout whenever its model can't run. **This is the one Library setting that
+  calls a model**: it shows the model the pages it scans. `scan: "lazy"` scans
+  a page (plus `neighbor_pages` on each side, 0–5) the first time a figure on
+  it is asked for; `"upload"` scans every page of a newly added PDF in the
+  background (about $0.50 for a 500-page book with Haiku). Scanned pages are
+  kept for good. A file from before this block loads with these defaults. See
+  `services/sources/README.md`, "Finding figures".
 
 ## `pdf` — open-access PDF mining
 

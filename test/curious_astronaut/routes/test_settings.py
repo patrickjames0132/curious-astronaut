@@ -91,6 +91,26 @@ def test_an_old_embedding_dim_is_dropped_from_the_draft(client, _config_file):
     assert "dim" not in json.loads(_config_file.read_text())["sources"]["embedding"]
 
 
+def test_a_config_from_before_figure_settings_shows_them(client, _config_file):
+    """A file without ``sources.figures`` or the ``figure_finder`` agent reaches
+    the modal with both filled in (Library → Figures renders them), and saving
+    that draft writes them out (v9.64.0)."""
+    payload = json.loads(_config_file.read_text())
+    del payload["sources"]["figures"]
+    payload["llm"]["agents"] = [
+        agent for agent in payload["llm"]["agents"] if agent["id"] != "figure_finder"
+    ]
+    _config_file.write_text(json.dumps(payload))
+    draft = client.get("/api/settings").json["config"]
+    assert draft["sources"]["figures"] == {"finder": "vision", "scan": "lazy", "neighbor_pages": 2}
+    assert [agent for agent in draft["llm"]["agents"] if agent["id"] == "figure_finder"] == [
+        {"id": "figure_finder", "model": "anthropic:claude-haiku-5-5", "extras": {}}
+    ]
+    assert client.put("/api/settings", json={"config": draft}).status_code == 200
+    written = json.loads(_config_file.read_text())
+    assert written["sources"]["figures"]["scan"] == "lazy"
+
+
 def test_put_writes_the_file_and_applies_live(client, _config_file):
     payload = json.loads(_config_file.read_text())
     payload["graph"]["cache_ttl"] = 123

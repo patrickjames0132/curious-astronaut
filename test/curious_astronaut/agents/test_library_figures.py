@@ -128,7 +128,7 @@ def test_spent_budget_names_the_source_it_resolved(monkeypatch):
         library_figures.source_figures,
         "resolve_page_figure",
         lambda source_id, page, figure: (
-            {"title": "Deep Learning", "manifest_index": 4, "entry": {"caption": ""}},
+            {"title": "Deep Learning", "page": 5, "number": 1, "entry": {"caption": ""}},
             "",
         ),
     )
@@ -150,7 +150,8 @@ def test_success_prefers_the_floats_own_designation(monkeypatch):
         lambda source_id, page, figure: (
             {
                 "title": "Feynman Lectures Vol. 3",
-                "manifest_index": 4,
+                "page": 42,
+                "number": 1,
                 "entry": {"caption": "Figure 3-2. Two-slit interference."},
             },
             "",
@@ -174,7 +175,8 @@ def test_success_without_a_designation_falls_back_to_the_attempt(monkeypatch):
         lambda source_id, page, figure: (
             {
                 "title": "Feynman Lectures Vol. 3",
-                "manifest_index": 4,
+                "page": 42,
+                "number": 1,
                 "entry": {"caption": "Two-slit interference."},
             },
             "",
@@ -199,7 +201,7 @@ def test_a_repeat_reuses_the_marker_and_still_reads_clearly(monkeypatch):
         library_figures.source_figures,
         "resolve_page_figure",
         lambda source_id, page, figure: (
-            {"title": "Deep Learning", "manifest_index": 4, "entry": {"caption": ""}},
+            {"title": "Deep Learning", "page": 5, "number": 1, "entry": {"caption": ""}},
             "",
         ),
     )
@@ -218,14 +220,14 @@ def test_an_attached_figure_is_pinned_as_cited(monkeypatch):
         library_figures.source_figures,
         "resolve_page_figure",
         lambda source_id, page, figure: (
-            {"title": "Feynman", "manifest_index": 4, "entry": {"caption": "Figure 3-2. Slits."}},
+            {"title": "Feynman", "page": 42, "number": 1, "entry": {"caption": "Figure 3-2. Slits."}},
             "",
         ),
     )
     monkeypatch.setattr(
         library_figures.source_figures,
-        "render_source_figure",
-        lambda source_id, index: b"\x89PNG" + f"{source_id}:{index}".encode(),
+        "render_page_figure",
+        lambda source_id, page, number: b"\x89PNG" + f"{source_id}:{page}:{number}".encode(),
     )
     deps = FakeDeps()
     library_figures.attach_source_figure(deps, "s1", page=42, figure=1)

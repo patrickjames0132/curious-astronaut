@@ -18,6 +18,16 @@ import type { ChunkSpec } from './sources'
  * typed; everything else rides along untouched (the whole object round-trips
  * back to the server on save, so unknown sections must be preserved).
  */
+/** Settings → Library → Figures (v9.64.0): which finder, and when it scans. */
+export interface FigureSettings {
+  /** 'vision': a model looks at each page; 'layout': the free caption-anchored miner. */
+  finder: 'vision' | 'layout'
+  /** 'lazy': scan a page when a figure on it is first asked for; 'upload': every page, after upload. */
+  scan: 'lazy' | 'upload'
+  /** Pages scanned on each side of a requested one (0–5). */
+  neighbor_pages: number
+}
+
 export interface AppConfig {
   storage: {
     data_dir: string
@@ -56,6 +66,8 @@ export interface AppConfig {
     embedding: { model: string; query_prefix: string; device: string }
     chunking: ChunkSpec
     retrieval: { search_k: number; hybrid: boolean; rrf_k: number; chat_k: number }
+    /** How figures are found in uploaded PDFs (v9.64.0). */
+    figures: FigureSettings
   }
   llm: {
     providers: {
@@ -198,8 +210,8 @@ export interface AgentModels {
    *  offers, so the free ones are discoverable before they are set up. */
   known: string[]
   /** Per listed vendor, the backend's one-click crew: the model for the
-   *  lecturer, researcher and tutor (`advanced`) and for the summarizer and scouts
-   *  (`light`). Absent for a vendor with nothing listed. */
+   *  lecturer, researcher and tutor (`advanced`) and for the summarizer, scouts
+   *  and figure finder (`light`). Absent for a vendor with nothing listed. */
   tiers: Record<string, { advanced: string; light: string }>
 }
 

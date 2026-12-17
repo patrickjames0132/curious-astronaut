@@ -24,6 +24,7 @@ import {
   listSources,
   type ChunkSpec,
   type EmbeddingStatus,
+  type FigureScan,
   type LibraryUnavailable,
   type Source,
 } from '../api'
@@ -43,6 +44,8 @@ export interface LibraryState {
   maxTokens: number | null
   /** Which model filled the library, and whether it needs re-embedding. */
   embedding: EmbeddingStatus | null
+  /** Whole-book figure scans running, by source id (v9.64.0). */
+  figureScans: Record<string, FigureScan>
   /** A load has completed at least once — gates lazy first fetches, so two
    *  mounted readers don't each fire one. */
   loaded: boolean
@@ -57,6 +60,7 @@ const initialState: LibraryState = {
   defaultChunking: null,
   maxTokens: null,
   embedding: null,
+  figureScans: {},
   loaded: false,
   loading: false,
 }
@@ -84,6 +88,7 @@ const library = createSlice({
         state.defaultChunking = action.payload.default_chunking
         state.maxTokens = action.payload.max_tokens ?? null
         state.embedding = action.payload.embedding ?? null
+        state.figureScans = action.payload.figure_scans ?? {}
         state.loaded = true
         state.loading = false
       })

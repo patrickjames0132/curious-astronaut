@@ -78,7 +78,7 @@ from pydantic import ValidationError
 
 from .. import config as config_module
 from .. import optional
-from ..config import EXAMPLE_CONFIG_PATH, Chunking, Config
+from ..config import DEFAULT_AGENTS, EXAMPLE_CONFIG_PATH, Chunking, Config, Figures
 from ..services.sources import catalog
 from ..storage import cache
 
@@ -157,7 +157,30 @@ def _settings_payload() -> dict:
         config_module.load_settings()
     raw = json.loads(path.read_text(encoding="utf-8"))
     _upgrade_chunking(raw)
+    _add_figure_settings(raw)
     return {"path": str(path), "config": raw}
+
+
+def _add_figure_settings(raw: dict) -> None:
+    """Show a config from before v9.64.0 with the figure settings filled in.
+
+    The modal edits the file's raw JSON, so a file without ``sources.figures``
+    or the ``figure_finder`` agent would give it a draft missing the rows it
+    renders on Library → Figures. The defaults are the model's own (the same
+    ones ``load_settings`` applies), and the next save writes them out.
+
+    Args:
+        raw: The parsed config file; changed in place.
+    """
+    sources = raw.get("sources")
+    if isinstance(sources, dict) and not isinstance(sources.get("figures"), dict):
+        sources["figures"] = Figures().model_dump()
+    llm = raw.get("llm")
+    if isinstance(llm, dict) and isinstance(llm.get("agents"), list):
+        present = {entry.get("id") for entry in llm["agents"] if isinstance(entry, dict)}
+        llm["agents"].extend(
+            dict(entry) for entry in DEFAULT_AGENTS if entry["id"] not in present
+        )
 
 
 def _upgrade_chunking(raw: dict) -> None:

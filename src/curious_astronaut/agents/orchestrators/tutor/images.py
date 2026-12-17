@@ -445,22 +445,25 @@ def _library_candidates(what: str) -> list[Candidate]:
     seen: set[str] = set()
     for passage in passages:
         source_id = passage["source_id"]
+        if not passage.get("page"):
+            continue  # a URL source: no pages, no figures
         try:
-            entries = sources.get_source_figures(source_id).get("floats") or []
+            # The active finder's figures around the passage (v9.64.0): under
+            # vision, pages not scanned yet are scanned here, in parallel.
+            near = sources.figures_near(source_id, passage["page"], PAGE_REACH)
         except Exception:
-            log.warning("figure manifest failed for %s", source_id, exc_info=True)
+            log.warning("figures near p.%s failed for %s", passage["page"], source_id, exc_info=True)
             continue
         nearby = sorted(
             (
-                (abs(entry["page"] - passage["page"]), position, entry)
-                for position, entry in enumerate(entries)
+                (abs(page - passage["page"]), page, number, entry)
+                for page, number, entry in near
                 if entry.get("kind", "figure") == "figure"
-                and abs(entry["page"] - passage["page"]) <= PAGE_REACH
             ),
             key=lambda found: found[0],
         )
-        for _, position, entry in nearby:
-            key = f"library:{source_id}:{position}"
+        for _, page, number, entry in nearby:
+            key = f"library:{source_id}:{page}:{number}"
             if key in seen:
                 continue
             seen.add(key)
@@ -468,11 +471,11 @@ def _library_candidates(what: str) -> list[Candidate]:
                 Candidate(
                     key=key,
                     origin="library",
-                    image=f"/api/sources/{source_id}/figure/{position}",
-                    caption=entry.get("caption") or "",
+                    image=sources.figure_url(source_id, page, number),
+                    caption=entry.get("caption") or entry.get("description") or "",
                     credit=passage.get("source_title") or "Your library",
-                    page=entry["page"],
-                    link=f"/api/sources/{source_id}/pdf#page={entry['page']}",
+                    page=page,
+                    link=f"/api/sources/{source_id}/pdf#page={page}",
                 )
             )
     return candidates
@@ -720,6 +723,10 @@ def image_bytes(key: str) -> tuple[bytes, str]:
             raise ValueError(f"web image unreadable: {url}")
         return data
     if kind == "library":
+        parts = rest.split(":")
+        if len(parts) == 3:  # source:page:number (v9.64.0)
+            source_id, page, number = parts
+            return sources.render_page_figure(source_id, int(page), int(number)), "image/png"
         source_id, _, position = rest.rpartition(":")
         return sources.render_source_figure(source_id, int(position)), "image/png"
     raise ValueError(f"unknown image key {key!r}")

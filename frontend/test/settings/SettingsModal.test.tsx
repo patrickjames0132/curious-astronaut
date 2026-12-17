@@ -51,6 +51,7 @@ function makeConfig(): AppConfig {
       },
       chunking: { strategy: 'fixed', unit: 'characters', size: 900, overlap: 150 },
       retrieval: { search_k: 6, hybrid: true, rrf_k: 60, chat_k: 8 },
+      figures: { finder: 'vision', scan: 'lazy', neighbor_pages: 2 },
     },
     llm: {
       providers: {
@@ -71,6 +72,8 @@ function makeConfig(): AppConfig {
           model: 'anthropic:claude-sonnet-4-6',
           extras: { children: 6, lesson_words: 350 },
         },
+        // Shown on Library → Figures, not Agent Settings (v9.64.0).
+        { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
     },
     untouched_section: { keep: 'me' },
@@ -620,6 +623,40 @@ describe('SettingsModal', () => {
       size: 900,
       overlap: 150,
     })
+  })
+
+  it('Library → Figures edits the finder, the scan and its model (v9.64.0)', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Library'))
+    openSubPage('Figures')
+    const finder = (await screen.findByDisplayValue('Vision model')) as HTMLSelectElement
+    fireEvent.change(finder, { target: { value: 'layout' } })
+    fireEvent.change(screen.getByDisplayValue('Page by page, when needed'), {
+      target: { value: 'upload' },
+    })
+    fireEvent.change(screen.getByDisplayValue('2'), { target: { value: '4' } })
+    // The figure finder's model lives here, not in Agent Settings.
+    expect(screen.getByText('Model')).toBeTruthy()
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    const body = fetchState.lastPutBody as { config: AppConfig }
+    expect(body.config.sources.figures).toEqual({
+      finder: 'layout',
+      scan: 'upload',
+      neighbor_pages: 4,
+    })
+  })
+
+  it('the figure pages-around count stops at 5', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Library'))
+    openSubPage('Figures')
+    const pages = (await screen.findByDisplayValue('2')) as HTMLInputElement
+    fireEvent.change(pages, { target: { value: '9' } })
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    const body = fetchState.lastPutBody as { config: AppConfig }
+    expect(body.config.sources.figures.neighbor_pages).toBe(5)
   })
 
   it('a library count refuses to be cleared — the file always carries a value', async () => {

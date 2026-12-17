@@ -5,6 +5,7 @@
  *   Reader, any other PDF the library's viewer, a web page a new tab — and the attached tag.
  *   And (v9.37.0) the notice for a library embedded by another model, and its Re-embed.
  *   And (v9.57.4) no "No sources yet." under files still on their way in.
+ *   And (v9.64.0) a whole-book figure scan's progress on its row, kept moving while it runs.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -239,4 +240,31 @@ it('says "No sources yet." only while nothing is on its way in', async () => {
   fireEvent.change(input, { target: { files: [book] } })
   await screen.findByText('bv_cvxbook.pdf')
   expect(screen.queryByText('No sources yet.')).toBeNull()
+})
+
+it('shows a whole-book figure scan on its row and keeps reloading until it ends', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const list = vi
+      .spyOn(api, 'listSources')
+      .mockResolvedValueOnce({
+        available: true,
+        sources: [BOOK],
+        figure_scans: { book1: { done: 8, total: 10 } },
+      } as api.SourcesResponse)
+      .mockResolvedValue({
+        available: true,
+        sources: [BOOK],
+        figure_scans: {},
+      } as api.SourcesResponse)
+    await mount()
+    expect(screen.getByText(/finding figures, 8 of 10 pages/)).toBeTruthy()
+    await vi.advanceTimersByTimeAsync(3100)
+    await waitFor(() => expect(screen.queryByText(/finding figures/)).toBeNull())
+    const calls = list.mock.calls.length
+    await vi.advanceTimersByTimeAsync(6500)
+    expect(list.mock.calls.length).toBe(calls) // the scan ended: no more polling
+  } finally {
+    vi.useRealTimers()
+  }
 })

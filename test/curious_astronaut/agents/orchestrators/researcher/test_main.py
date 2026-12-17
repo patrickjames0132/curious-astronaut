@@ -433,8 +433,8 @@ def test_show_source_figure_attaches_a_library_figure(monkeypatch):
     )
     out = run(model, monkeypatch, library=library)
     figure = next(event for event in out if isinstance(event, events.Figure))
-    # Manifest index 1 (the page-12 float), served by the sources route.
-    assert figure.image == "/api/sources/src1/figure/1"
+    # The first figure on page 12, addressed by page and position (v9.64.0).
+    assert figure.image == "/api/sources/src1/page/12/figure/1"
     assert figure.index is None and figure.title == "My Textbook"
     # The designation splits off as `label`; the caption keeps the rest.
     assert figure.label == "Figure 3.1" and figure.caption == "Backprop."

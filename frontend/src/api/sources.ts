@@ -75,6 +75,15 @@ export interface SourcesResponse {
   /** Which model filled the library, and whether it needs re-embedding — null
    *  when that couldn't be checked. */
   embedding: EmbeddingStatus | null
+  /** Whole-book figure scans in progress (v9.64.0), by source id: pages done
+   *  of total. Absent from an older server. */
+  figure_scans?: Record<string, FigureScan>
+}
+
+/** A whole-book figure scan's progress, in pages. */
+export interface FigureScan {
+  done: number
+  total: number
 }
 
 /** The library's embedding: which model made its vectors, against the configured one. */

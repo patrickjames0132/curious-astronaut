@@ -683,6 +683,13 @@ class AgentConfig(ConfigModel):
         return self.model.split(":", 1)[0]
 
 
+DEFAULT_AGENTS: tuple[dict, ...] = (
+    {"id": "figure_finder", "model": "anthropic:claude-haiku-5-5", "extras": {}},
+)
+"""Agents added after config files existed in the wild, with the entry an
+older file gets (see ``LLMConfig._add_missing_default_agents``)."""
+
+
 class LLMConfig(ConfigModel):
     """Everything about talking to LLMs: which backend vendors we can reach
     (``providers``) and which agents are configured to use them (``agents``).
@@ -694,6 +701,30 @@ class LLMConfig(ConfigModel):
 
     providers: LLMProvidersConfig
     agents: list[AgentConfig] = Field(min_length=1, description="Every agent the app can run.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _add_missing_default_agents(cls, data: object) -> object:
+        """Give a config.json from before an agent existed that agent's entry.
+
+        The figure finder arrived in v9.64.0, after every existing config.json
+        was written. Without an entry the agent could never run, and Settings
+        would show it blank, so the default entry is added here; the next save
+        writes it out.
+
+        Args:
+            data: The raw ``llm`` block.
+
+        Returns:
+            The block, with any missing default agent appended.
+        """
+        # An empty list stays empty: that's an error to report, not fill.
+        if isinstance(data, dict) and isinstance(data.get("agents"), list) and data["agents"]:
+            present = {entry.get("id") for entry in data["agents"] if isinstance(entry, dict)}
+            missing = [entry for entry in DEFAULT_AGENTS if entry["id"] not in present]
+            if missing:
+                data = {**data, "agents": [*data["agents"], *(dict(entry) for entry in missing)]}
+        return data
 
     @model_validator(mode="after")
     def _agent_ids_are_unique(self) -> LLMConfig:
@@ -868,6 +899,44 @@ class Retrieval(ConfigModel):
     )
 
 
+FigureFinder = Literal["vision", "layout"]
+FigureScan = Literal["lazy", "upload"]
+
+
+class Figures(ConfigModel):
+    """How figures are found in uploaded PDFs (v9.64.0).
+
+    Two finders. ``layout`` is the caption-anchored miner
+    (``services/pdf/floats.py``): free and local, but it finds only captioned
+    figures and can crop wide. ``vision`` shows each page to the
+    ``figure_finder`` agent's model, which boxes every figure, diagram, table
+    and algorithm, captioned or not; the box is then shrunk to the ink inside
+    it. Vision falls back to layout whenever its model can't run (no key).
+    Every field has a default so a config.json from before this block loads.
+    """
+
+    finder: FigureFinder = Field(
+        default="vision",
+        description="'vision' (the figure_finder agent's model looks at each page) "
+        "or 'layout' (the free caption-anchored miner). Vision needs a configured "
+        "model that can read images; without one, layout is used.",
+    )
+    scan: FigureScan = Field(
+        default="lazy",
+        description="When vision scans a book's pages. 'lazy' scans a page (and its "
+        "neighbours) the first time a figure on it is asked for, paying only for pages "
+        "used; 'upload' scans every page in the background after a PDF is added. "
+        "Pages already scanned are kept either way.",
+    )
+    neighbor_pages: int = Field(
+        default=2,
+        ge=0,
+        le=5,
+        description="Pages scanned on each side of a requested page, in parallel — "
+        "figures are often set a page after the text that discusses them.",
+    )
+
+
 class SourcesConfig(ConfigModel):
     """Bring-your-own sources: local ingestion, embedding, and retrieval.
 
@@ -878,7 +947,9 @@ class SourcesConfig(ConfigModel):
 
     Uploaded PDFs and fetched web pages are chunked and embedded LOCALLY —
     no API, no key; the text never leaves the machine (which matters for
-    copyrighted books). If the embedding model can't load, everything
+    copyrighted books). The one exception is ``figures.finder = "vision"``,
+    which shows the AI model the PDF pages it scans for figures. If the
+    embedding model can't load, everything
     degrades gracefully: ingestion and search report "unavailable" instead
     of crashing the app.
     """
@@ -889,6 +960,7 @@ class SourcesConfig(ConfigModel):
     embedding: Embedding
     chunking: Chunking
     retrieval: Retrieval
+    figures: Figures = Field(default_factory=Figures)
 
 
 class MiningCaps(ConfigModel):

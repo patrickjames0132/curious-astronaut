@@ -95,6 +95,7 @@ export default function Sources({
     defaultChunking,
     maxTokens,
     embedding,
+    figureScans,
   } = useAppSelector(selectLibrary)
   const [busy, setBusy] = useState<string | null>(null) // label of the in-flight URL ingest
   const [busyPct, setBusyPct] = useState<number | null>(null) // its embedding progress (0-1)
@@ -151,6 +152,16 @@ export default function Sources({
   useEffect(() => {
     if (open) refresh()
   }, [open, refresh])
+
+  // A whole-book figure scan (Settings → Library → Figures, v9.64.0) runs on
+  // the server after an upload; while one does and the drawer is open, the
+  // list is reloaded every few seconds so its row's page count moves.
+  const scanning = Object.keys(figureScans).length > 0
+  useEffect(() => {
+    if (!open || !scanning) return
+    const timer = window.setInterval(() => dispatch(loadLibrary()), 3000)
+    return () => window.clearInterval(timer)
+  }, [open, scanning, dispatch])
 
   // Ingest a batch of PDFs in parallel (capped), tracking each file's progress.
   // Succeeded rows drop out once they land in the list below; failures linger so
@@ -474,6 +485,11 @@ export default function Sources({
                     {source.pages ? `${source.pages} pages · ` : ''}
                     {source.n_chunks} passages
                     {source.chunking ? ` · ${describeSpec(source.chunking)}` : ''}
+                    {figureScans[source.id] && (
+                      <span title="Finding the figures on every page with the vision model, in the background (Settings → Library → Figures). Nova can use the book meanwhile.">
+                        {` · finding figures, ${figureScans[source.id].done} of ${figureScans[source.id].total || source.pages || '?'} pages`}
+                      </span>
+                    )}
                     {/* A PDF attached to a paper for its Reader (v9.27.0). */}
                     {source.paper && (
                       <span title="Attached to this paper: its Reader shows this PDF. Removing it here detaches it.">

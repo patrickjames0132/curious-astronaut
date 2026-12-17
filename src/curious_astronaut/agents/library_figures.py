@@ -154,12 +154,13 @@ def attach_source_figure(deps: FigureDeps, source_id: str, page: int, figure: in
     deps.emit(
         events.Figure(
             # Pinned as cited (v9.56.0): the live link names a place in the
-            # source's manifest, which removing or re-mining the book breaks.
+            # source (page and position, v9.64.0), which removing the book or
+            # re-mining a layout page breaks.
             image=pinned.pinned_or(
-                lambda: source_figures.render_source_figure(
-                    source_id, resolution["manifest_index"]
+                lambda: source_figures.render_page_figure(
+                    source_id, resolution["page"], resolution["number"]
                 ),
-                f"/api/sources/{source_id}/figure/{resolution['manifest_index']}",
+                source_figures.figure_url(source_id, resolution["page"], resolution["number"]),
             ),
             caption=caption_text,
             title=title,
@@ -174,13 +175,21 @@ def attach_source_figure(deps: FigureDeps, source_id: str, page: int, figure: in
     # Echo what was actually attached: the caption is the model's only way
     # to notice it grabbed the wrong figure BEFORE describing it as
     # something it isn't (docs/bugs.md: the backup-diagrams incident).
-    caption = (resolution["entry"].get("caption") or "(no caption)")[:150]
-    kind = resolution["entry"].get("kind") or "figure"
+    entry = resolution["entry"]
+    kind = entry.get("kind") or "figure"
+    # An uncaptioned element the vision finder found (v9.64.0) is echoed by
+    # its description, which is what the model has to check it against.
+    if entry.get("caption"):
+        what = f'the {kind} captioned "{entry["caption"][:150]}"'
+    elif entry.get("description"):
+        what = f'an uncaptioned {kind}: {entry["description"][:150]}'
+    else:
+        what = f"the {kind} (no caption)"
     return (
-        f'Attached the {kind} captioned "{caption}" (page {page} of "{title}") '
+        f'Attached {what} (page {page} of "{title}") '
         f"to your answer. Place the marker <<FIG {slot}>> on its own line in "
         f"your prose at exactly the point where it belongs — and describe it "
-        f"only as what its caption says it is. If this is not the figure you "
+        f"only as what its caption (or description) says it is. If this is not the figure you "
         f"meant, tell the student what it actually shows (it will render "
         f"regardless), or explain the intended figure in prose."
     )
