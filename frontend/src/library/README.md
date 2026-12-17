@@ -54,7 +54,10 @@ passages)`: a search chip's passage, or the passages a citation's turn found
 on its page), which `App` lights once the viewer is open, through
 `store/highlight`'s `passagesLit` as quotes, so the viewer finds them in the
 PDF and glides on to the first, in the Reader's red, as it lights an
-answer's quotes. Esc or a new highlight lets them go.
+answer's quotes. Esc or a new highlight lets them go. Since v9.67.0 it can
+carry a figure's **box** instead (`requestSourceOpen(id, page, undefined,
+box)`: a library figure Nova showed), lit as a place, the way a box drawn
+and asked about is (`figures/README.md`).
 
 **No tags in a space** (Patrick): every question there is about its
 source, so `useTurnTags` shows none. Questions are still stamped with the

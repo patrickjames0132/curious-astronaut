@@ -536,7 +536,7 @@ export default function App() {
   const [viewerJump, setViewerJump] = useState<{ page: number; seq: number } | null>(null)
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages, intoSpace } = (event as CustomEvent<SourceOpen>).detail
+      const { sourceId, page, passages, box, intoSpace } = (event as CustomEvent<SourceOpen>).detail
       void dispatch(loadLibrary())
         .unwrap()
         .then(async ({ sources }) => {
@@ -562,7 +562,20 @@ export default function App() {
           // A search's passages, lit as an answer's quotes are (v9.61.0).
           // The page jump lands first; the light glides on to the passage
           // once it's found.
-          if (passages?.length)
+          // A figure's box (v9.67.0), lit as a box drawn and asked about is.
+          if (page && box?.length === 4)
+            dispatch(
+              passagesLit({
+                threadId: sourceRef(sourceId),
+                answer: null,
+                passage: null,
+                places: [{ page, rects: [box] }],
+                labels: [],
+                quotes: [],
+                scroll: true,
+              }),
+            )
+          else if (passages?.length)
             dispatch(
               passagesLit({
                 threadId: sourceRef(sourceId),

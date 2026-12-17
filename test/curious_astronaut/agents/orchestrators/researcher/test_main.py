@@ -439,7 +439,8 @@ def test_show_source_figure_attaches_a_library_figure(monkeypatch):
     # The designation splits off as `label`; the caption keeps the rest.
     assert figure.label == "Figure 3.1" and figure.caption == "Backprop."
     # Its credit leads to the book at the figure's page (the library viewer).
-    assert figure.link == "/api/sources/src1/pdf#page=12"
+    # …with its box, for the viewer to light (v9.67.0).
+    assert figure.link == "/api/sources/src1/pdf#page=12&box=0.0,0.0,1.0,1.0"
     trace = next(event for event in out if isinstance(event, events.FigureTrace))
     assert trace.ok is True and trace.index is None
 

@@ -44,6 +44,7 @@ from .chunking import Block, ChunkSpec
 from .embeddings import max_tokens
 from .errors import SourceError
 from .figures import (
+    figure_link,
     figure_url,
     figures_near,
     get_source_figures,
@@ -100,6 +101,7 @@ __all__ = [
     "delete_source",
     "embedding_status",
     "get_source",
+    "figure_link",
     "figure_url",
     "figures_near",
     "get_source_figures",

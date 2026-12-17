@@ -19,7 +19,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import FigCard, { missingReason } from '../../src/figures/FigCard'
-import { figureTarget, libraryPlace, paperThread } from '../../src/figures/openFigure'
+import { figureLabel, figureTarget, libraryPlace, paperThread } from '../../src/figures/openFigure'
 import { store as appStore, type RootState } from '../../src/store'
 import explorations from '../../src/store/explorations'
 import highlight from '../../src/store/highlight'
@@ -41,10 +41,11 @@ const FIGURE: AnswerFigure = {
 const opened = vi.hoisted(() => vi.fn())
 vi.mock('../../src/figures/openFigure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/figures/openFigure')>()),
-  openFigureInReader: (threadId: string, paperId: string, target: string | null) => () => {
-    opened(threadId, paperId, target)
-    return Promise.resolve()
-  },
+  openFigureInReader:
+    (threadId: string, paperId: string, target: string | null, label: string | null) => () => {
+      opened(threadId, paperId, target, label)
+      return Promise.resolve()
+    },
 }))
 
 afterEach(() => {
@@ -88,8 +89,27 @@ describe('libraryPlace', () => {
     expect(libraryPlace('/api/sources/src1/pdf')).toEqual({ sourceId: 'src1', page: undefined })
   })
 
+  it('reads the figure’s box after the page (v9.67.0)', () => {
+    expect(libraryPlace('/api/sources/src1/pdf#page=86&box=72.0,100.2,540.0,380.0')).toEqual({
+      sourceId: 'src1',
+      page: 86,
+      box: [72, 100.2, 540, 380],
+    })
+  })
+
   it('is null for any other link', () => {
     expect(libraryPlace('https://arxiv.org/abs/1312.5602')).toBeNull()
+  })
+})
+
+describe('figureLabel', () => {
+  it('reads a float’s designation as the label the Reader lights (v9.67.0)', () => {
+    expect(figureLabel('Fig. 12.4')).toBe('Figure 12.4')
+    expect(figureLabel('figure 3')).toBe('Figure 3')
+    expect(figureLabel('Table 2')).toBe('Table 2')
+    expect(figureLabel('ALGORITHM 1')).toBe('Algorithm 1')
+    expect(figureLabel('A backup diagram')).toBeNull()
+    expect(figureLabel(null)).toBeNull()
   })
 })
 
@@ -129,6 +149,21 @@ describe('FigCard', () => {
     ])
   })
 
+  it('sends a library figure’s box along, for the viewer to light (v9.67.0)', () => {
+    const opened = vi.fn()
+    const listener = (event: Event) => opened((event as CustomEvent<SourceOpen>).detail)
+    window.addEventListener(SOURCE_OPEN_EVENT, listener)
+    mount(
+      <FigCard
+        figure={{ ...FIGURE, link: '/api/sources/src1/pdf#page=12&box=10,20,300,200' }}
+        onEnlarge={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'My Textbook' }))
+    window.removeEventListener(SOURCE_OPEN_EVENT, listener)
+    expect(opened).toHaveBeenCalledWith({ sourceId: 'src1', page: 12, box: [10, 20, 300, 200] })
+  })
+
   it('leads a paper figure to the paper, in a new tab', () => {
     mount(
       <FigCard
@@ -151,7 +186,8 @@ describe('FigCard', () => {
     )
     // fireEvent returns false when the click's default (the new tab) was stopped.
     expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(false)
-    expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1')
+    // …at the figure, and lit there by its label (v9.67.0).
+    expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
   })
 
   it('leaves a paper figure to its link when no thread here reads the paper', () => {

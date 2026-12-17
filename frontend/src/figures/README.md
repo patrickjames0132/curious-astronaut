@@ -91,17 +91,29 @@ since v9.35.0** (the paper's page; the library PDF at the page), and the label
 first (Patrick). A link to a library PDF (`/api/sources/<id>/pdf#page=<n>`,
 `libraryPlace`) opens in the **library's own viewer** at that page
 (`requestSourceOpen`, as an `[Sn, p.N]` citation does since v9.31.0), lesson
-images included; ⌘/Ctrl/Shift-click still gives the raw PDF.
+images included; ⌘/Ctrl/Shift-click still gives the raw PDF. **Since
+v9.67.0 the figure is lit there**: the backend's link names its box after
+the page (`#page=<n>&box=<x0>,<y0>,<x1>,<y1>`, PDF points from the page's
+top left, `services/sources/figures.figure_link`), `libraryPlace` reads it,
+and `App` lights it through `passagesLit` as a place — as a box drawn with
+⌥-drag and asked about is. The box rides in the link, so answers saved
+before keep working (no box, nothing lit), and a browser's own PDF viewer
+just ignores it.
 
 **A paper's figure opens in its Reader, when it can (v9.41.0).** Nova's
 paper figures carry the paper's node id (`paper`), and the link opens that
 paper's thread **in the exploration on screen**, on its Reader, at the
 figure (`requestReaderJump` with `figure:3` / `table:2`, read off the
-label). With no such thread it follows `link`, the arXiv page: Patrick
+label), **lit there by its label since v9.67.0** (`figureLabel`: "Fig.
+12.4" → "Figure 12.4", dispatched by `openFigureInReader` through
+`passagesLit` as the float an answer covers is lit, in the text and the
+PDF view alike; a figure with no label, or one the view can't find, just
+isn't lit). With no such thread it follows `link`, the arXiv page: Patrick
 didn't want a click on a figure to open a new thread or exploration. The
 same `FigureLink` is the **"source" word on the figure's trace chip**
 (`teacher/transcript/ChatMessage`), so chip and caption can't lead to
-different places. Verified by `test/figures/FigCard.test.tsx` (and the
+different places. Verified by `test/figures/FigCard.test.tsx` and
+`test/figures/openFigure.test.ts` (and the
 chip by `test/teacher/transcript/ChatMessage.test.tsx`).
 
 **An image that won't load keeps its caption (v9.47.0).** Figure links are

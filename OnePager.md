@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.66.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.67.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1217,23 +1217,6 @@ than deleted so the plan doesn't get re-proposed.
       talk keeps today's behaviour, and the shared-chat model stays. Update
       the home tour's "One chat, every view" stop and the Nova stops if
       their wording no longer holds. *(Patrick, 2026-12-01.)*
-
-- [ ] **Light a figure's box in the viewer when its reference is clicked** —
-      clicking a library figure Nova showed (its card or trace chip) opens the
-      library's viewer at the right page (`figures/openFigure.ts` →
-      `requestSourceOpen`), but nothing marks *which* thing on the page is the
-      figure. Since v9.64.0 every library figure has an exact box
-      (`page_figures` entries' `region`, in PDF points), so the viewer can
-      outline it the way the Reader lights passages (v8.45.0) and boxes
-      (v8.46.0). Likely shape: the figure's link carries its page **and**
-      position (`/page/<p>/figure/<k>`), `SourceOpen` gains a `regions` field
-      beside `passages`, and the viewer draws it with the passages' styles.
-      **Papers too, possibly:** a paper's figure already opens the Reader at
-      `figure:N` when the exploration has a thread for it; the mined float's
-      `region` (`pdffloats:<token>` manifest) could be lit the same way in the
-      Reader's PDF view. ar5iv (HTML) figures have no box to light, so that
-      half only applies when the Reader is showing the PDF. *(From the
-      developer, 2026-12-16.)*
 
 ### Enhancements & tech debt
 

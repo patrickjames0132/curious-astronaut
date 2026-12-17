@@ -15,6 +15,9 @@
  * in the Reader's red. The words travel; the viewer finds them in the PDF
  * as it finds an answer's quotes (`reader/usePdfPassages`).
  *
+ * **Or a figure's box** (v9.67.0): a library figure Nova showed opens the
+ * viewer with its box lit, as a box drawn and asked about is.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -28,6 +31,9 @@ export interface SourceOpen {
   page?: number
   /** Passages to light, word for word (a search's chunks), if any. */
   passages?: string[]
+  /** A figure's box on `page` to light (v9.67.0): `[x0, y0, x1, y1]` in PDF
+   *  points from the page's top left, as its link carries it. */
+  box?: number[]
   /** Take Nova into the source's own chats too (v9.65.0): the Library
    *  modal's Open. A citation leaves Nova where it is. */
   intoSpace?: boolean
@@ -39,10 +45,16 @@ export interface SourceOpen {
  * @param sourceId The source's id.
  * @param page The 1-based page to go to (a citation's), if any.
  * @param passages Passages to light there, word for word, if any.
+ * @param box A figure's box on the page to light, if any (v9.67.0).
  */
-export function requestSourceOpen(sourceId: string, page?: number, passages?: string[]): void {
+export function requestSourceOpen(
+  sourceId: string,
+  page?: number,
+  passages?: string[],
+  box?: number[],
+): void {
   window.dispatchEvent(
-    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages } }),
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages, box } }),
   )
 }
 

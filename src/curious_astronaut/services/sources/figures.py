@@ -229,6 +229,29 @@ def figure_url(source_id: str, page: int, number: int) -> str:
     return f"/api/sources/{source_id}/page/{page}/figure/{number}"
 
 
+def figure_link(source_id: str, page: int, entry: dict) -> str:
+    """Where a figure's credit leads: the source's PDF at its page, and its box.
+
+    The frontend opens it in the library's viewer at the page with the box
+    lit (v9.67.0); a browser's own PDF viewer reads the ``page`` and ignores
+    the ``box``, so the link still works opened in a tab.
+
+    Args:
+        source_id: The source's id.
+        page: The figure's 1-based page.
+        entry: Its entry, from either finder; its ``region`` (PDF points,
+            from the page's top left) is the box, when it has one.
+
+    Returns:
+        ``/api/sources/<id>/pdf#page=<p>`` with ``&box=x0,y0,x1,y1`` added.
+    """
+    link = f"/api/sources/{source_id}/pdf#page={page}"
+    region = entry.get("region")
+    if isinstance(region, list | tuple) and len(region) == 4:
+        link += "&box=" + ",".join(f"{float(edge):.1f}" for edge in region)
+    return link
+
+
 def _summary(entry: dict) -> str:
     """What a figure is, in words: its caption, else its description.
 
