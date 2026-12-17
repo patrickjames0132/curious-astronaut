@@ -256,7 +256,7 @@ Four pieces of the composer are shared with the Knowledge Graph Assistant
   answers also draw on. In a narrow panel they used to wrap into a block of
   grey text crowding the bar (Patrick, 2026-10-17). Each now keeps to one
   line, ending in an ellipsis with its full text on hover, and an ⓘ
-  (`ui/InfoTip`, the 3D course's narrow-panel help) appears beside them,
+  (`ui/InfoTip`) appears beside them,
   holding them all in full, whenever one is cut. That is **measured**, not
   read off the panel's width. The icon is inset above the bar’s straight edge,
   just before its rounded right end. The bar's placeholder keeps to one line the

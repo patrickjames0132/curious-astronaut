@@ -34,9 +34,11 @@ ui/
   useBoxSelect.ts      — the alt-drag box over a graph canvas (below)
   InfoTip.tsx          — an ⓘ whose tooltip holds text there isn't room
                          for: hover or focus previews it, a click pins it,
-                         Click away or Esc closes it. The 3D course's navigation help, and
-                         since v8.25.0 the assistants' cut-short notes
-                         (`teacher/ComposerNotes`)
+                         Click away or Esc closes it. Born as the 3D
+                         course's navigation help (gone with the 3D view
+                         in v9.68.0); since v8.25.0 the assistants'
+                         cut-short notes (`teacher/ComposerNotes`) and the
+                         Reader's help
   QuickResponse.tsx    — ⚡ Quick response, the quiet bolt link that stops
                          slow work and asks for an answer now: the lesson's
                          step line (v8.24.0) and, since v8.30.0, every chat's

@@ -5,7 +5,8 @@
  * The knowledge graph's controls, folded into a sliders button in the
  * top-left corner exactly as the citation graph's are (and styled by the same
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
- * button): 2D / 3D / Pyramid (v8.42.0), the citation graph's action row
+ * button): 2D / Pyramid (v8.42.0; a 3D view sat between them until
+ * v9.68.0), the citation graph's action row
  * (Release · Fit · Clear; no Refresh, since nothing here is refetched), and
  * the gesture hints. Folded by default, so the canvas is the reader's. Until
  * v8.17.0 it also showed the course's progress and a Next lesson button; the
@@ -16,12 +17,11 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import InfoTip from '../ui/InfoTip'
 import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
 
-/** The course's three views: the force layout flat or in 3D, or the pyramid. */
-export type KnowledgeView = '2d' | '3d' | 'pyramid'
+/** The course's two views: the force layout, or the pyramid. */
+export type KnowledgeView = '2d' | 'pyramid'
 
 /**
  * Render the folding controls.
@@ -74,7 +74,6 @@ export default function KnowledgeControls({
     }
   }, [stagedOpen])
   const panel = usePresence(!collapsed)
-  const threeD = view === '3d'
 
   return (
     <>
@@ -85,7 +84,7 @@ export default function KnowledgeControls({
           data-tour="knowledge-controls"
           aria-expanded={false}
           onClick={() => setCollapsed(false)}
-          title="Open the course controls — 2D / 3D / Pyramid, Release · Fit · Clear"
+          title="Open the course controls — 2D / Pyramid, Release · Fit · Clear"
           aria-label="Open the course controls"
         >
           <SlidersGlyph />
@@ -119,14 +118,6 @@ export default function KnowledgeControls({
               onClick={() => onView('2d')}
             >
               2D
-            </button>
-            <button
-              type="button"
-              className={threeD ? 'on' : ''}
-              onClick={() => onView('3d')}
-              title="Fly through the course in 3D"
-            >
-              3D
             </button>
             <button
               type="button"
@@ -172,28 +163,10 @@ export default function KnowledgeControls({
           <p className="ctrl-hint">
             Click a node for its lesson · double-click to break it down · drag a node to pin it ·
             shift-click or alt-drag to select several, then check them off, synthesize or hide them
-            {threeD
-              ? ' · left-drag to orbit, scroll or middle-drag to zoom, right-drag to pan'
-              : ' · drag to pan, scroll to zoom'}
+            · drag to pan, scroll to zoom
           </p>
         </div>
       </div>
     </>
-  )
-}
-
-/** The same navigation instructions in the wide hint and compact help. */
-export const NAVIGATION_HINT = 'Rotate: left-drag · Zoom: scroll or middle-drag · Pan: right-drag'
-
-/**
- * Show compact 3D navigation help on hover or focus; a click pins it open.
- *
- * @returns The help button and its tooltip.
- */
-export function KnowledgeNavigationHelp() {
-  return (
-    <InfoTip label="3D navigation help" className="knowledge-navigation-help">
-      {NAVIGATION_HINT}
-    </InfoTip>
   )
 }

@@ -533,10 +533,6 @@ than deleted so the plan doesn't get re-proposed.
 - [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
       new shape: a rectangular card with the lesson's lead image and a short
       summary of the lesson. *(Patrick, 2026-12-17.)*
-- [ ] **Remove the 3D view** — it serves no purpose today. Goes with it: `KnowledgeGraph3D.tsx`, the 3D option in the
-      course controls, and every help surface that mentions it (tour steps,
-      tooltips, the READMEs). *(Patrick, 2026-12-17.)*
-
 - [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
       is thinking it over (2026-12-17).* Order the concepts from the most
       foundational at the bottom to the most complex at the top. The Pyramid

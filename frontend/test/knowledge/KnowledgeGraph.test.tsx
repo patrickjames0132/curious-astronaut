@@ -26,7 +26,7 @@ import {
   useHierarchyForce,
 } from '../../src/knowledge/look'
 import { SELECTION_RING } from '../../src/graph/theme'
-import { PYRAMID_CURVE, SYNTHESIS_EDGE_DIM, edgeColor } from '../../src/knowledge/look'
+import { PYRAMID_CURVE, SYNTHESIS_EDGE_DIM } from '../../src/knowledge/look'
 
 /** A "needs" edge's slate (v8.24.0) as `useCanvasInk` reads it with no
  *  stylesheet loaded (jsdom): the `--knowledge-edge*` fallbacks. */
@@ -136,7 +136,7 @@ it('a shift-click selects the node and never opens or breaks it down', () => {
   expect(onOpen).toHaveBeenCalledWith(PAPER.rootId)
 })
 
-it('fits on a Fit press, never for the signal it mounted with (the blank 3D switch)', () => {
+it('fits on a Fit press, never for the signal it mounted with', () => {
   const course = withChildren(PAPER, PAPER.rootId, [
     { name: 'Q-learning', why: 'w' },
     { name: 'Experience replay', why: 'w' },
@@ -392,20 +392,6 @@ it('a lone click on the open item closes it; a quick second click still breaks i
   } finally {
     vi.useRealTimers()
   }
-})
-
-it('paints 3D edges the brighter slate, having no hover to light them', () => {
-  const ink = {
-    knowledgeEdge: EDGE,
-    knowledgeEdgeDim: DIMMED,
-    knowledgeEdgeLit: BRIGHTER,
-  } as Parameters<typeof edgeColor>[4]
-  const link = { source: 'a', target: 'b' }
-  expect(edgeColor(link, null, null, null, ink)).toBe(EDGE)
-  expect(edgeColor(link, null, null, null, ink, true)).toBe(BRIGHTER)
-  // A dimmed edge stays dim, and the open item's own stay blue, in 3D too.
-  expect(edgeColor(link, new Set(['c']), null, null, ink, true)).toBe(DIMMED)
-  expect(edgeColor(link, new Set(['a']), 'a', 'a', ink, true)).toBe(SELECTION_RING)
 })
 
 it('draws the pyramid: nodes start on their rows, and what is skipped fades', () => {

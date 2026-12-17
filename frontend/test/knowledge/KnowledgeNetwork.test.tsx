@@ -16,7 +16,6 @@ import { lessonSource } from '../../src/knowledge/assistant/askCourse'
 import type { PassageQuote } from '../../src/assistant/askAssistant'
 import highlightReducer from '../../src/store/highlight'
 import library from '../../src/store/library'
-import { KnowledgeNavigationHelp } from '../../src/knowledge/KnowledgeControls'
 import type { KnowledgeGraphProps } from '../../src/knowledge/KnowledgeGraph'
 import workspace from '../../src/store/workspace'
 import transcript, { selectConversation } from '../../src/store/transcript'
@@ -846,35 +845,6 @@ it('offers a retry when breaking the paper down fails', async () => {
   await waitFor(() => expect(expand).toHaveBeenCalledTimes(2))
 })
 
-it('previews navigation help on hover and focus, pins it on click, and closes with Escape', () => {
-  render(<KnowledgeNavigationHelp />)
-  const button = screen.getByRole('button', { name: '3D navigation help' })
-  expect(screen.queryByRole('tooltip')).toBeNull()
-
-  fireEvent.mouseEnter(button.parentElement!)
-  expect(screen.getByRole('tooltip').textContent).toContain('Pan: right-drag')
-  fireEvent.mouseLeave(button.parentElement!)
-  expect(screen.queryByRole('tooltip')).toBeNull()
-
-  fireEvent.focus(button)
-  expect(screen.getByRole('tooltip')).toBeTruthy()
-  fireEvent.blur(button)
-  expect(screen.queryByRole('tooltip')).toBeNull()
-
-  fireEvent.click(button)
-  fireEvent.mouseLeave(button.parentElement!)
-  fireEvent.blur(button)
-  expect(screen.getByRole('tooltip')).toBeTruthy()
-  fireEvent.keyDown(button, { key: 'Escape' })
-  expect(screen.queryByRole('tooltip')).toBeNull()
-  expect(button.getAttribute('aria-expanded')).toBe('false')
-
-  fireEvent.click(button)
-  expect(screen.getByRole('tooltip')).toBeTruthy()
-  fireEvent.click(button)
-  expect(screen.queryByRole('tooltip')).toBeNull()
-})
-
 /** A course with the paper broken down and Q-learning's lesson open.
  * @returns The course.
  */
@@ -1069,6 +1039,19 @@ it('switches to the pyramid, whose legend adds Skipped, and remembers it', async
   fireEvent.click(screen.getByRole('button', { name: '2D' }))
   expect(screen.queryByText('Skipped')).toBeNull()
   expect(localStorage.getItem('ca.knowledge3d')).toBe('0')
+  localStorage.removeItem('ca.knowledge3d')
+})
+
+it('offers 2D and Pyramid only, and opens a remembered 3D view as 2D', async () => {
+  // '1' is what the 3D view (removed in v9.68.0) left in the preference.
+  localStorage.setItem('ca.knowledge3d', '1')
+  let course = createMap({ id: 'DQN', title: 'Playing Atari' })
+  course = withChildren(course, course.rootId, ROOT_CHILDREN)
+  mount({ ...course, known: [course.edges[0].to] })
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  expect(screen.getByRole('button', { name: '2D' }).className).toBe('on')
+  expect(screen.queryByRole('button', { name: '3D' })).toBeNull()
+  expect(screen.queryByText('Skipped')).toBeNull()
   localStorage.removeItem('ca.knowledge3d')
 })
 

@@ -16,17 +16,6 @@
   min-width: 0;
   overflow: hidden;
 }
-.knowledge-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 
 /* --- the controls (graph/graph.css's .ctrl-icon / .controls) and legend --- */
 .ctrl-label {
@@ -97,10 +86,6 @@
 }
 .knowledge-footer .graph-find input {
   min-width: 0;
-}
-/* Leave the 3D navigation hints visible beneath both bottom overlays. */
-.knowledge-canvas-3d-wide .knowledge-footer {
-  bottom: 28px;
 }
 /* The synthesis's swatch, turned into its diamond. */
 .legend i.diamond {
@@ -739,28 +724,6 @@
   .knowledge-panel {
     animation: none;
   }
-}
-
-/* Navigation stays readable without competing with the legend on narrow graphs. */
-.knowledge-navigation-hint {
-  position: absolute;
-  bottom: 4px;
-  left: 14px;
-  right: 14px;
-  margin: 0;
-  text-align: center;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 11px;
-  pointer-events: none;
-}
-/* The 3D help's ⓘ (`ui/InfoTip`) sits in the footer row, and its tooltip
-   anchors to the footer rather than the button, keeping within its width. */
-.knowledge-navigation-help {
-  position: static;
-}
-.knowledge-navigation-help .info-tip-pop {
-  max-width: min(260px, 100%);
 }
 
 /* An image placed in a lesson (v8.24.0), between the paragraphs it sits
