@@ -425,6 +425,9 @@ export default function App() {
     closeSpace,
     dropSpace,
   } = useExplorations()
+  // Nova still answering anywhere — an exploration's chat or a source's —
+  // which the launcher shows while the chat is closed (Patrick, 2026-12-17).
+  const novaThinking = workingSessionIds.length > 0 || libraryAnswering
 
   /**
    * Open Skylab at a folder ("" for the top).
@@ -813,7 +816,7 @@ export default function App() {
           canvas, and a body-anchored 🎓 sat on their ✕ and options
           (Patrick, as it did once before). */}
       {paperThread && nova && !assistantOpen && (
-        <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+        <AssistantLauncher onOpen={() => setAssistantOpen(true)} thinking={novaThinking} />
       )}
       {/* Dim whatever is behind — a graph mid-re-seed, or the chat you were
           reading. The card alone was only ever legible against an empty canvas;
@@ -1002,7 +1005,10 @@ export default function App() {
                 }
               >
                 {nova && !assistantOpen && (
-                  <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+                  <AssistantLauncher
+                    onOpen={() => setAssistantOpen(true)}
+                    thinking={novaThinking}
+                  />
                 )}
               </Skylab>
             )}
@@ -1020,7 +1026,10 @@ export default function App() {
                 }}
               >
                 {nova && !assistantOpen && (
-                  <AssistantLauncher onOpen={() => setAssistantOpen(true)} />
+                  <AssistantLauncher
+                    onOpen={() => setAssistantOpen(true)}
+                    thinking={novaThinking}
+                  />
                 )}
               </SourceViewer>
             )}

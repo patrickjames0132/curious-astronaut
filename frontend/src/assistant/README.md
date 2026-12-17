@@ -289,6 +289,36 @@ reads and which tools it gets.
   drop and its dip below rest, then a rebound), the turn back (63–75, ending
   on the resting pose).
 
+  **Thinking, with the chat closed** (Patrick, 2026-12-17). While Nova is
+  still answering anywhere (an exploration's chat or a source's: `App`'s
+  `novaThinking`, from `useExplorations`' `working` and `libraryAnswering`),
+  the launcher is Nova's thinking painting (`public/nova-thinking.webp`, the
+  ⁰₀° face) and a bright star travels the constellation across his forehead.
+  Patrick painted five frames, rest plus the star on each of the four points;
+  rather than interpolate them as images, the rest frame is the picture and
+  the star is drawn over it: the points were measured by differencing each
+  later frame against the first (the star at the brightest gain), and the
+  star is a near-zero round-capped dash on that path (`pathLength` 100, a
+  linear `stroke-dashoffset`), so it glides at a constant speed, fading in at
+  the first point and out past the last. The cut is the margin paintings'
+  (paper flood-filled from the border to transparent, the edge pulled in) and
+  scaled and placed to the still's own box, 109 × 124 at (46, 46) of 192, so
+  thinking and rest swap without a jump. Reduced motion holds the star lit
+  mid-constellation.
+
+  **Hovered while thinking, he turns and bobs as at rest** (Patrick). There is
+  one thinking painting, not a sheet, so the same frame loop moves *it*:
+  `launcherFrames.ts`'s `THINKING_POSES` gives every frame a turn and a shift
+  (in the 192px frame's pixels), set as CSS variables and eased over one
+  frame's time. The poses were measured from the sheet, the constellation
+  found in each frame and its ends compared with frame 0's: the turn-in turns
+  it 23.2° clockwise about (99, 100), at the same size, and the bob is the
+  rest — the head's rise, hang, drop, dip and spring rebound. A turn can't
+  swing his body round to face us as the painted frames do, but turned, the
+  thinking painting sits on frame 12 almost exactly. Every rule of the hover
+  holds for free: the rest between bobs, finishing the drop when let go,
+  unwinding a turn half made.
+
   **The rebound** (Patrick wanted more bounce and momentum at the bottom).
   From frame 56 of the video — the instant its spring-back is rising
   fastest, 42px a frame at full resolution — a simulated damped spring takes

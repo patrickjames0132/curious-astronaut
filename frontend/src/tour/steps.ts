@@ -458,7 +458,8 @@ export const CARDS_TOUR: TourStep[] = [
       'The floating astronaut is Nova, your AI assistant! Click it to open Nova beside ' +
       'these cards or any tool: the graph, the course, the Reader. Here, ask about this ' +
       'paper, or have Nova compare it with the others you have open. Drag the astronaut ' +
-      'anywhere you like; the ↺ on hover puts it back.',
+      'anywhere you like; the ↺ on hover puts it back. Close Nova mid-answer and a star ' +
+      'crossing its visor says it’s still thinking.',
   },
   CHAT_WITH_NOVA,
   ...NOVA_PANEL_STOPS,
