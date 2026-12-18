@@ -28,7 +28,7 @@ skylab/
                    file tree), and whether one in a paper's folder is (that
                    paper's Skylab card; stage 5)
   notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
-  SkylabIcon.tsx — the beaker, shared by the rail, the card and the header (bubbling: the folded rail's working mark)
+  SkylabIcon.tsx — the beaker, shared by the rail, the card and the header (bubbling: the rail's working mark, folded or open since v9.75.0)
   paths.ts       — pure rules over workspace-relative paths
   onScreen.ts    — the file on screen, for Nova (v9.21.0)
   proposals.ts   — Nova's changes waiting to be accepted or rejected

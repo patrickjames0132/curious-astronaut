@@ -211,13 +211,15 @@ it('opens the exploration tree from the folded rail and closes after selecting a
   )
 })
 
-it('spins on Skylab while a place link opens its paper, or bubbles the beaker folded', async () => {
+it('bubbles the beaker while a place link opens its paper, open or folded', async () => {
   await setup()
   const skylab = () => document.querySelector<HTMLElement>('.rail-skylab')!
   expect(skylab().querySelector('.spin')).toBeNull()
   act(() => setOpening('Playing Atari'))
   expect(screen.getByRole('status', { name: 'Opening the Reader' })).toBeTruthy()
   expect(skylab().title).toBe('Opening Playing Atari in the Reader…')
+  // Open, the beaker bubbles too (v9.75.0), beside the spinner.
+  expect(skylab().querySelector('.rail-glyph .skylab-bubbling')).toBeTruthy()
   cleanup()
   await setup(false)
   // Folded, the beaker bubbles.
@@ -237,15 +239,16 @@ it('says Running… on Skylab while a notebook runs, naming it, open or folded',
   const status = screen.getByRole('status', { name: 'Skylab: running dqn.ipynb' })
   expect(status.textContent).toBe('Running…')
   expect(skylab().title).toContain('Running: dqn.ipynb')
+  expect(skylab().querySelector('.rail-glyph .skylab-bubbling')).toBeTruthy()
   cleanup()
   await setup(false)
-  // Folded, the beaker bubbles instead.
+  // Folded, the beaker bubbles alone.
   expect(skylab().querySelector('.rail-glyph .skylab-bubbling')).toBeTruthy()
   act(() => release())
   expect(skylab().querySelector('.skylab-bubbling')).toBeNull()
 })
 
-it('sparkles about the folded telescope while an exploration is still answering', async () => {
+it('sparkles about the telescope while an exploration is still answering, open or folded', async () => {
   await setup(false)
   const idle = screen.getByRole('button', { name: 'Explorations' })
   expect(idle.querySelector('.telescope-sparkle')).toBeNull()
@@ -256,9 +259,14 @@ it('sparkles about the folded telescope while an exploration is still answering'
   // The emoji itself stays; three sparkles twinkle about it.
   expect(working.textContent).toBe('🔭')
   expect(working.querySelectorAll('.telescope-sparkle')).toHaveLength(3)
+  cleanup()
+  // Open, the Explorations heading's telescope sparkles (v9.75.0).
+  await setup(true, true)
+  const heading = document.querySelector('.rail-sessions .rail-heading')!
+  expect(heading.querySelectorAll('.telescope-sparkle')).toHaveLength(3)
 })
 
-it('says Embedding… on the Library while a source embeds, letters rising when folded', async () => {
+it('says Embedding… on the Library while a source embeds, letters rising open or folded', async () => {
   await setup()
   const library = () => document.querySelector<HTMLElement>('.rail-library')!
   expect(library().querySelector('.rail-library-working')).toBeNull()
@@ -267,6 +275,7 @@ it('says Embedding… on the Library while a source embeds, letters rising when 
     release = markBusy(LIBRARY_EMBEDDING_BUSY)
   })
   expect(screen.getByRole('status', { name: 'Library: embedding' }).textContent).toBe('Embedding…')
+  expect(library().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
   cleanup()
   await setup(false)
   // Folded, the 📚 stays, with letters rising out of it.

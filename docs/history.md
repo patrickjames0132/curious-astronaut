@@ -7098,6 +7098,15 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The rail's working marks, open as well as folded** *(v9.75.0,
+      2026-12-18)* — the bubbling beaker, the rising letters and the
+      telescope's gold sparkles (v9.69.0) only played on the folded rail;
+      Patrick asked to keep them when it's expanded. Skylab's beaker now
+      bubbles beside its "Running…" pill, the 📚's letters rise beside the
+      "Embedding…" / "Answering…" pill, and the 🔭 on the open rail's
+      Explorations heading (and the explorations dialog's) sparkles while an
+      answer is still coming, beside the rows' own dots.
+
 - [x] **Figure links from the enlarged figure, lectures, and papers with no
       thread here** *(v9.74.0, 2026-12-18)* — three gaps in where a figure
       Nova showed could take you.
