@@ -93,9 +93,12 @@ caret that folds the group and a ＋ on hover.
   `@` attachments line. One try per chat, and only while it still wears the
   placeholder (`awaitsTitle`: `New chat`, numbered or not, or an old
   exploration's `General`), so a reader's own rename always wins.
-- Every chat renames and deletes like any thread. Deleting the last one
-  starts it over (v9.3.0): `deleteThread` puts a fresh `New chat` in its
-  place, so an exploration always keeps one. The last chat offers Delete only
+- Every chat renames and deletes like any thread, the last one included
+  beside a paper (2026-12-18): an exploration can hold no chats, and the
+  Chats group then shows its ＋ and no rows. A chat only used to find a
+  paper goes by itself when the paper opens (`store/chats`'s `searchOnly`).
+  An exploration that is nothing but one chat starts it over instead
+  (v9.3.0): `deleteThread` puts a fresh `New chat` in its place. The last chat offers Delete only
   once it holds a conversation (`store/chats`'s `chatDeletable`, shared with
   the dock's 🗑): an empty one is already new.
 - **A chat's ⋮ has ↻ Re-summarize**, as an exploration's does: its

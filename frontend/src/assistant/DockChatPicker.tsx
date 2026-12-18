@@ -18,8 +18,11 @@
  * for it): ✎ Rename edits the name in place, ↻ Re-summarize names it again
  * from its questions (once it has some), and 🗑 Delete deletes it and all
  * its messages, the dock falling back to the first chat left. The last
- * chat's Delete starts it over as a `New chat`, so it shows only once that
- * chat has been talked in (v9.3.0). Opening the menu is the first of the
+ * chat's Delete leaves the exploration with none, beside a paper (since
+ * 2026-12-18; in an exploration that's only that chat it starts it over as
+ * a `New chat`, so there it shows only once talked in, v9.3.0). With no
+ * chat, the line reads `No chat ▾` and its menu is an empty Chats list with
+ * ＋ New chat. Opening the menu is the first of the
  * two clicks, as on the rail; until v9.31.0 a lone 🗑 here asked "Delete
  * this chat?" itself.
  *
@@ -107,7 +110,9 @@ export default function DockChatPicker({
     }
   }, [open])
 
-  if (!current) return null
+  // No chats at all (2026-12-18): the line stays, its menu offering ＋ New chat.
+  // A chat key that isn't found for any other reason shows nothing.
+  if (!current && chats.length) return null
   /**
    * Dock a chat and put the menu away.
    *
@@ -150,7 +155,7 @@ export default function DockChatPicker({
               }}
               onBlur={() => {
                 const name = renaming.trim()
-                if (name && name !== current.label)
+                if (current && name && name !== current.label)
                   dispatch(threadRenamed({ id: current.key, title: name }))
                 setRenaming(null)
               }}
@@ -164,8 +169,14 @@ export default function DockChatPicker({
               aria-expanded={open}
               title="The chat Nova talks in, beside every view: switch to another, or start one"
             >
-              {!explorations && 'In '}
-              <strong>{current.label}</strong>
+              {current ? (
+                <>
+                  {!explorations && 'In '}
+                  <strong>{current.label}</strong>
+                </>
+              ) : (
+                <span className="teacher-chat-none">No chat</span>
+              )}
               <span className="teacher-chat-caret" aria-hidden="true">
                 ▾
               </span>
@@ -179,7 +190,7 @@ export default function DockChatPicker({
               aria-label="Chats"
             >
               <div className="scope-pop-head">
-                <span>Talk in</span>
+                <span>Chats</span>
                 <span className="scope-pop-actions">
                   <button
                     type="button"
@@ -192,16 +203,14 @@ export default function DockChatPicker({
                 </span>
               </div>
               {chats.map((chat) => (
-                <label key={chat.key} className="scope-item">
+                <label key={chat.key} className="scope-item" title={chat.label}>
                   <input
                     type="radio"
                     name="dock-chat"
                     checked={chat.key === chatId}
                     onChange={() => choose(chat.key)}
                   />
-                  <span className="scope-item-title" title={chat.label}>
-                    {chat.label}
-                  </span>
+                  <span className="scope-item-title">{chat.label}</span>
                 </label>
               ))}
               <button
@@ -217,7 +226,7 @@ export default function DockChatPicker({
             </div>
           )}
         </div>
-        {renaming === null && (
+        {renaming === null && current && (
           <div className="teacher-chat-options">
             <button
               type="button"
@@ -269,7 +278,7 @@ export default function DockChatPicker({
                       role="menuitem"
                       className="danger"
                       title={
-                        chats.length > 1
+                        (record?.threads.length ?? 0) > 1
                           ? 'Delete this chat and all its messages. This cannot be undone.'
                           : 'Delete this chat and all its messages, leaving a new empty chat. This cannot be undone.'
                       }

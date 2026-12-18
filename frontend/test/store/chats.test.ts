@@ -15,6 +15,7 @@ import {
   isChat,
   mentionsChat,
   paperTag,
+  searchOnly,
   tagLabel,
 } from '../../src/store/chats'
 import { newExploration, type ThreadRecord } from '../../src/store/explorations'
@@ -49,6 +50,23 @@ describe('chats and papers', () => {
       [record.threads[0].id, 'New chat'],
       ['c2', 'Second'],
     ])
+  })
+  it('tells a chat only used to find a paper from a conversation', () => {
+    const quiet = { pendingDiscoveries: { nodes: [], edges: [] } }
+    const chat = chatThread('c', 'Chat')
+    expect(searchOnly({ byKey: {} }, chat)).toBe(true)
+    expect(searchOnly({ byKey: {} }, paperThread('p', 'PPO'))).toBe(false)
+    const search = [
+      { role: 'user' as const, text: '@ppo', searched: true },
+      { role: 'assistant' as const, text: 'Found 5 papers' },
+    ]
+    expect(searchOnly({ byKey: { c: { ...quiet, chat: search, running: [] } } }, chat)).toBe(true)
+    // A search still running isn't done finding.
+    expect(searchOnly({ byKey: { c: { ...quiet, chat: search, running: ['s'] } } }, chat)).toBe(
+      false,
+    )
+    const asked = [...search, { role: 'user' as const, text: 'why PPO?' }]
+    expect(searchOnly({ byKey: { c: { ...quiet, chat: asked, running: [] } } }, chat)).toBe(false)
   })
   it('reads a chat’s live turns before its saved ones', () => {
     const thread = chatThread('c', 'Chat')
