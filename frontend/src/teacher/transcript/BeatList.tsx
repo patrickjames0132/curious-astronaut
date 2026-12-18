@@ -36,6 +36,9 @@ const asAnswerFigure = (figure: NonNullable<Beat['figure']>): AnswerFigure => ({
   caption: figure.caption,
   title: figure.title ?? null,
   figure: figure.number,
+  label: figure.label,
+  link: figure.link,
+  paper: figure.paper,
 })
 
 /**

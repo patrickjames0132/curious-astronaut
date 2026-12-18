@@ -240,7 +240,19 @@ export interface Beat {
    * is the seed's own (a solo lecture — the scope was the seed alone).
    * Absent on bridge lectures and older saved sessions.
    */
-  figure?: { image: string; caption: string; number: number; title?: string | null } | null
+  figure?: {
+    image: string
+    caption: string
+    number: number
+    title?: string | null
+    /** Its designation ("Figure 3"), the card's heading (v9.68.0). */
+    label?: string | null
+    /** Its paper's arXiv page, and the paper's node id (v9.68.0): the card
+     *  leads to the paper's Reader at the figure, in a thread of its own
+     *  when the exploration has none. */
+    link?: string | null
+    paper?: string | null
+  } | null
   /**
    * A guided read's beat (v8.50.0) teaches a passage of the paper in the
    * Reader, not papers on a graph: the paper's exact words, lit in the Reader
@@ -718,6 +730,11 @@ export interface AnswerFigure {
    * Reader at the figure when this exploration has a thread for the paper.
    */
   paper?: string | null
+  /**
+   * The data provider `paper` is an id of (v9.68.0), so the paper opens under
+   * it even after the reader switched; absent on figures from before.
+   */
+  provider?: Provider | null
   /**
    * The tutor's own words on what the image shows and what to notice in it
    * (v8.24.0, lesson images), shown under the caption.

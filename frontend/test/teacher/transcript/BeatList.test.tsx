@@ -5,14 +5,17 @@
  * Description:
  * The lecture's beats: a guided read's beat (v8.50.0) lights a passage, so
  * it is a control without papers, and the lit one steps Back / Next, by
- * button or, while the lecture has focus, by ← / →.
+ * button or, while the lecture has focus, by ← / →. A beat's figure (v9.68.0)
+ * leads to its paper from its label, as an answer's does.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
+import { store } from '../../../src/store'
 import type { Beat } from '../../../src/api'
 import BeatList from '../../../src/teacher/transcript/BeatList'
 
@@ -138,4 +141,30 @@ it('is not focusable, and ignores arrows, without a way to step', () => {
   expect(list.hasAttribute('tabindex')).toBe(false)
   fireEvent.keyDown(list, { key: 'ArrowRight' })
   expect(clicked).not.toHaveBeenCalled()
+})
+
+it('gives a beat’s figure its label and a link to its paper (v9.68.0)', () => {
+  const beats: Beat[] = [
+    {
+      heading: 'The network',
+      text: 'One net.',
+      node_ids: [],
+      figure: {
+        image: '/proxy',
+        caption: 'The network.',
+        number: 1,
+        label: 'Figure 2',
+        link: 'https://arxiv.org/abs/1312.5602',
+        paper: 'p1',
+      },
+    },
+  ]
+  render(
+    <Provider store={store}>
+      <BeatList beats={beats} activeBeat={null} onEnlarge={() => {}} />
+    </Provider>,
+  )
+  const label = screen.getByRole('link', { name: 'Figure 2' })
+  expect(label.getAttribute('href')).toBe('https://arxiv.org/abs/1312.5602')
+  expect(label.getAttribute('title')).toMatch(/in a thread here/)
 })

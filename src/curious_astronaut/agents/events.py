@@ -50,6 +50,16 @@ class BeatFigure(BaseModel):
     caption: str
     number: int
     title: str | None = None
+    label: str | None = None
+    """The float's own designation off its caption ("Figure 3") — split off
+    as an answer's figure's is (v9.68.0); None when the caption has none, and
+    on lectures saved before."""
+    link: str | None = None
+    """The paper's arXiv page (v9.68.0), where the card's label and credit
+    lead when the app can't open the paper itself."""
+    paper: str | None = None
+    """The paper's node id (v9.68.0): the frontend opens its Reader at the
+    figure, in a thread of its own when the exploration has none for it."""
 
 
 class Beat(BaseModel):
@@ -159,9 +169,13 @@ class Figure(BaseModel):
     viewer). None on saved sessions from before it."""
     paper: str | None = None
     """The paper's node id, for a paper's figure (v9.41.0): the frontend
-    opens the paper's Reader at the figure when this exploration already
-    has a thread for it, else follows ``link``. None for a library figure
-    and on saved sessions from before it."""
+    opens the paper's Reader at the figure — in a thread of its own, in the
+    same exploration, when it has none for it (v9.68.0). None for a library
+    figure and on saved sessions from before it."""
+    provider: str | None = None
+    """The data provider ``paper`` is an id of (v9.68.0), so the paper opens
+    under it even after the reader switched providers. None for a library
+    figure and on saved sessions from before it."""
 
 
 class Cited(BaseModel):

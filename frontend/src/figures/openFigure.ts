@@ -4,17 +4,21 @@
  * Description:
  * Where a figure Nova showed leads (v9.41.0): a library figure to the
  * library's viewer at its page, and a paper's figure to the paper's Reader
- * at the figure, **when this exploration already has a thread for the
- * paper** (Patrick: never a new thread or exploration just for a figure);
- * otherwise the link itself, the paper's arXiv page or a web page, in a new
- * tab. Shared by the figure's card (`FigCard`) and its trace chip.
+ * at the figure — its thread here, or since v9.68.0 a thread of its own,
+ * opened in the same exploration, when it has none (Patrick, reversing
+ * v9.41.0's "never a new thread just for a figure": from the citation graph
+ * a figure should take you to its paper, as an answer's citation does; still
+ * never a new exploration). Anything else follows its link, a web page, in a
+ * new tab. Shared by the figure's card (`FigCard`), its trace chip and the
+ * enlarged figure (`Lightbox`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { Provider } from '../api'
 import type { AppDispatch, RootState } from '../store'
-import { activateThread, openTool } from '../store/workspace'
+import { activateThread, openPaper, openTool } from '../store/workspace'
 import { passagesLit } from '../store/highlight'
 import { requestReaderJump } from '../reader/paperRefs'
 import { requestSkylabClose } from '../skylab/openRequest'
@@ -143,5 +147,39 @@ export function openFigureInReader(
           scroll: false, // the jump above already goes there
         }),
       )
+  }
+}
+
+/**
+ * Open a paper's figure in a thread of the paper's own (v9.68.0), for a
+ * figure whose paper this exploration has no thread for: `openPaper` opens
+ * it in the exploration on screen (or finds it already open under another
+ * id), then the figure is gone to in its Reader and lit, as
+ * `openFigureInReader` does for a thread already here.
+ *
+ * @param paper The paper's node id.
+ * @param provider The provider that id belongs to, when the figure knows it.
+ * @param target Where in the paper to go (`figure:3`), if anywhere.
+ * @param label The figure's designation to light, if it has one.
+ * @returns A thunk that resolves once the Reader has been asked to go there,
+ *   and rejects when the paper couldn't be opened.
+ */
+export function openFigurePaper(
+  paper: string,
+  provider: Provider | null | undefined,
+  target: string | null,
+  label: string | null,
+) {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
+    await dispatch(openPaper({ seed: paper, provider: provider ?? undefined })).unwrap()
+    const state = getState()
+    const record = state.explorations.byId[state.explorations.activeId]
+    const found = paperThread(state, paper)
+    const threadId = found?.threadId ?? record?.activeThreadId
+    const thread = record?.threads.find((each) => each.id === threadId)
+    if (!threadId || !thread) return
+    await dispatch(
+      openFigureInReader(threadId, found?.paperId ?? thread.paper?.id ?? paper, target, label),
+    )
   }
 }

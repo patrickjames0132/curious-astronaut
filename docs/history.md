@@ -7098,6 +7098,30 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **Figure links from the enlarged figure, lectures, and papers with no
+      thread here** *(v9.74.0, 2026-12-18)* — three gaps in where a figure
+      Nova showed could take you.
+      - **The enlarged figure**: its label and credit are the card's own
+        `FigureLink`, so they lead where the card does, and `onFollow` closes
+        the lightbox as they go. A figure with no link (the detail panel's)
+        keeps them plain.
+      - **Lecture figures**: `BeatFigure` gained `label` (split off the
+        caption with `captions.split_label`), `link` (the arXiv page) and
+        `paper` (the node id), from `_figure_source` in the lecturer's figure
+        pool. A lecture's card now heads with "Figure 2" and leads to the
+        paper's Reader like an answer's.
+      - **A paper with no thread here opens one** (reversing v9.41.0's
+        "never a new thread just for a figure"): `openFigurePaper` runs
+        `openPaper` in the exploration on screen — never a new exploration —
+        then goes to the figure in its Reader, lit. Answer figures carry the
+        `provider` their paper id belongs to, so it opens correctly after a
+        provider switch; if the paper can't be had, the arXiv page opens
+        instead. An unclickable link with an explaining tooltip was tried and
+        taken back the same day.
+      - **⌘/Ctrl/Shift-click stays in the app too**: a new tab would hold
+        only the PDF or arXiv page, less than the viewer or Reader the click
+        opens. A plain web figure still opens in a tab.
+
 - [x] **Glowing buttons, the Interconnect chip, and the detail panel's
       corner tools** *(v9.73.0, 2026-12-18)* — the last of the 2026-12-17
       style tickets: the citation graph's "interconnected links" button and
