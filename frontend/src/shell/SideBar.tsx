@@ -284,8 +284,10 @@ export default function SideBar({
     <div className="rail-sessions" data-tour="rail-explorations" ref={sessionList}>
       {sessions.length > 0 && !explorationsDialogOpen && (
         <p className="rail-heading rail-heading-glyph">
+          {/* Sparkling while an answer is still coming, as the folded rail's
+              telescope does (v9.75.0, Patrick: keep the marks open too). */}
           <span className="rail-glyph" aria-hidden="true">
-            🔭
+            {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
           </span>
           Explorations
         </p>
@@ -422,7 +424,7 @@ export default function SideBar({
           <div className="explorations-dialog-header">
             <p className="rail-heading rail-heading-glyph">
               <span className="rail-glyph" aria-hidden="true">
-                🔭
+                {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
               </span>
               Explorations
             </p>
@@ -472,11 +474,12 @@ export default function SideBar({
                   : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
           }
         >
-          {/* A place link opening its paper (v9.21.0): the spinner after
-              the name, or, folded, the beaker bubbling (Patrick, 2026-12-17),
-              seen even if the reader left Skylab meanwhile. */}
+          {/* A place link opening its paper (v9.21.0): the beaker bubbling
+              (Patrick, 2026-12-17), folded or open (v9.75.0), and open, the
+              spinner after the name too — seen even if the reader left
+              Skylab meanwhile. */}
           <span className="rail-glyph" aria-hidden="true">
-            <SkylabIcon size={16} bubbling={(!!opening || runningNotebooks.length > 0) && !open} />
+            <SkylabIcon size={16} bubbling={!!opening || runningNotebooks.length > 0} />
           </span>
           {open && <span className="rail-label">Skylab</span>}
           {open && opening && (
@@ -517,11 +520,12 @@ export default function SideBar({
                   : 'Your library — books, PDFs, and pages Nova can search'
           }
         >
-          {/* At work, folded: letters rise out of the books and fade
-              (Patrick, 2026-12-17), the sibling of the bubbling beaker and
-              the sparkling telescope; open, a pill like Skylab's. */}
+          {/* At work: letters rise out of the books and fade (Patrick,
+              2026-12-17), the sibling of the bubbling beaker and the
+              sparkling telescope, folded or open (v9.75.0); open, a pill
+              like Skylab's too. */}
           <span className="rail-glyph" aria-hidden="true">
-            {libraryWork && !open ? <LibraryLetters /> : '📚'}
+            {libraryWork ? <LibraryLetters /> : '📚'}
           </span>
           {open && <span className="rail-label">Library</span>}
           {open && libraryWork && (
