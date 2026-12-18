@@ -85,7 +85,7 @@ thread in the rail reopens the tool it was left on, and clicking it again,
 once it is on screen, lands here** (`openThread`, Patrick 2026-10-30). From
 v8.16.0 until then every rail click landed here, which lost the reader's
 place. Opening a paper *for* a tool still lands on that tool: the detail
-panel's "Explore in a thread" (also a node's double-click on the graph
+panel's "Explore in a new thread" (its ⋮ menu since v9.73.0; also a node's double-click on the graph
 until v8.21.0), or a citation's graph icon. A thread saved or
 reloaded on a tool reopens there too. The ↑ at the top of a tool returns here, and the graph stays built in
 memory, so going back to it is free. It was a pill bearing the paper's title

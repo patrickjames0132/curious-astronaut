@@ -1027,7 +1027,7 @@ export const GRAPH_TOUR: TourStep[] = [
     presentIf: '[data-tour="links"]',
     title: 'Interconnected links',
     body:
-      'The map draws each paper’s link to the seed. “Show interconnected links” links up the papers ' +
+      'The map draws each paper’s link to the seed. The “Interconnect” chip links up the papers ' +
       'on screen too, the way Connected Papers does: the seed stays at the centre and ' +
       'papers that cite each other pull together around it. A citer’s links draw green, ' +
       'a reference’s blue, and they follow the graph as it grows. Force layout only: ' +
@@ -1195,17 +1195,9 @@ export const GRAPH_TOUR: TourStep[] = [
     stage: 'details',
     title: 'The paper detail panel',
     body:
-      'Everything about the selected paper lives here: how it’s classified, its ' +
-      'abstract and TL;DR, links out, community code, and the paper’s own figures. ' +
+      'Everything about the selected paper lives here: its TL;DR and abstract, links ' +
+      'out, how it’s classified, community code, and the paper’s own figures. ' +
       'Click any paper on the map to open it — the next stops walk each part.',
-  },
-  {
-    target: '[data-tour="detail-tags"]',
-    stage: 'details',
-    title: 'Field tags',
-    body:
-      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
-      'the data provider’s field-of-study tags, each in its own section.',
   },
   {
     target: '[data-tour="detail-summary"]',
@@ -1218,19 +1210,30 @@ export const GRAPH_TOUR: TourStep[] = [
       'is remembered for good. Math renders properly, subscripts and all.',
   },
   {
-    target: '[data-tour="detail-actions"]',
+    target: '[data-tour="detail-tags"]',
+    stage: 'details',
+    title: 'Field tags',
+    body:
+      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
+      'the data provider’s field-of-study tags, each in its own section.',
+  },
+  {
+    target: '[data-tour="detail-tools"]',
     stage: 'details',
     title: 'Jump off from here',
     body:
-      'Open the abstract page or the PDF, or Pin the node where you dragged it. On any ' +
-      'paper but the seed, “Expand on this graph” adds all its references, or its citers ' +
+      'Up in the corner: the pin holds the node where you dragged it (click again to let ' +
+      'it drift), and ⋮ lists the ways out from this paper. Abstract ↗ and PDF ↗ sit ' +
+      'under its summary. On any ' +
+      'paper but the seed, the menu’s “Add its references” or “Add its citers” brings all ' +
+      'its references, or its citers ' +
       'picked the way the seed’s are, to this map and moves the paper, now pink, out with ' +
       'them: in Force, a cluster of its ' +
       'own laid out like the seed’s (references left, citers right), with the papers it ' +
       'shares with the seed sitting in between; in Timeline, a stream above the seed’s. ' +
       'The view refits to show where they went. A hop that has run wears a green ✓; ' +
-      'click it again to take those papers back off. “Explore in a thread” opens a new ' +
-      'map with it as the seed.',
+      'click it again to take those papers back off. “Explore in a new thread” opens a ' +
+      'new map with it as the seed.',
   },
   {
     target: '[data-tour="detail-code"]',

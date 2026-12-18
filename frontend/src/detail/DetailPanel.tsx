@@ -37,7 +37,7 @@ import type { VNode } from '../graph/model'
 import { formatPubDate } from '../graph/model'
 import { BADGE_COLOR, SURVEY_COLOR } from '../graph/theme'
 import MathText from '../notation/MathText'
-import MarkIcon from '../ui/MarkIcon'
+import DetailTools from './DetailTools'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import AuthorList from '../ui/AuthorList'
 import PaperLinks from '../ui/PaperLinks'
@@ -100,37 +100,24 @@ export interface DetailPanelProps {
   onAnimationEnd?: (event: AnimationEvent) => void
 }
 
-/** The hops in button order, with their captions. */
-const EXPAND_HOPS: { hop: ExpandHop; label: string; noun: string }[] = [
-  { hop: 'references', label: 'References', noun: 'references' },
-  { hop: 'citations', label: 'Citations', noun: 'citers' },
+/** The hops, with the nouns their status lines use. */
+const EXPAND_NOUNS: { hop: ExpandHop; noun: string }[] = [
+  { hop: 'references', noun: 'references' },
+  { hop: 'citations', noun: 'citers' },
 ]
 
 /**
- * The "Expand on this graph" row (v8.18.0): one button per hop, each pulling
- * the paper's references (all of them) or its citers (picked by the tau rule,
- * as the seed's are) onto the graph you're on, with
- * a line saying what the last one did. A hop in flight spins inside its
- * button; a hop that has run shows a green ✓ (faded in when it just
- * finished), and reclicking it undoes the hop, its papers leaving the graph.
- * On hover the ✓ turns to ✕ to say so.
+ * What the last expand did, in a line under the paper's links. The hops
+ * themselves live in the corner's ⋮ menu (`DetailTools`, v9.73.0); this is
+ * what's left of the old "Expand on this graph" row, so the reader still
+ * reads the outcome with the menu closed.
  *
- * @param props The paper's expansions and the handlers.
+ * @param props The paper's expansions.
  * @param props.expansion Where each hop stands.
- * @param props.onExpand Run one hop.
- * @param props.onUnexpand Undo one hop.
- * @returns The row.
+ * @returns The status lines, or nothing.
  */
-function ExpandRow({
-  expansion,
-  onExpand,
-  onUnexpand,
-}: {
-  expansion?: Partial<Record<ExpandHop, ExpansionStatus>>
-  onExpand: (hop: ExpandHop) => void
-  onUnexpand?: (hop: ExpandHop) => void
-}) {
-  const lines = EXPAND_HOPS.flatMap(({ hop, noun }) => {
+function ExpandStatus({ expansion }: { expansion?: Partial<Record<ExpandHop, ExpansionStatus>> }) {
+  const lines = EXPAND_NOUNS.flatMap(({ hop, noun }) => {
     const status = expansion?.[hop]
     if (status?.state === 'busy') return [`Adding its ${noun}…`]
     if (status?.state === 'error') return [status.message]
@@ -149,53 +136,9 @@ function ExpandRow({
       ]
     return []
   })
+  if (!lines.length) return null
   return (
-    <div className="detail-expand" data-tour="detail-expand">
-      <div className="detail-expand-head">Expand on this graph</div>
-      <div className="detail-expand-btns">
-        {EXPAND_HOPS.map(({ hop, label, noun }) => {
-          const status = expansion?.[hop]
-          const done = status?.state === 'done'
-          const busy = status?.state === 'busy'
-          const undoable = done && !!onUnexpand
-          return (
-            <button
-              type="button"
-              key={hop}
-              className={`ghost-btn btn-marked${done ? ' done' : ''}${busy ? ' busy' : ''}`}
-              disabled={busy || (done && !undoable)}
-              aria-busy={busy}
-              aria-pressed={done}
-              onClick={() => (done ? onUnexpand?.(hop) : onExpand(hop))}
-              title={
-                done
-                  ? `Take the ${noun} this added off the graph`
-                  : hop === 'references'
-                    ? 'Add every paper this one cites to the graph, linked to it'
-                    : 'Add the papers citing this one to the graph, picked over its whole history the way the seed’s are'
-              }
-            >
-              <span className="btn-mark" aria-hidden="true">
-                {busy ? (
-                  <span className="spin" />
-                ) : done ? (
-                  <span className={`expand-mark${status.fresh ? ' fresh' : ''}`}>
-                    <span className="expand-check">
-                      <MarkIcon kind="check" />
-                    </span>
-                    <span className="expand-undo">
-                      <MarkIcon kind="cross" />
-                    </span>
-                  </span>
-                ) : (
-                  <MarkIcon kind="plus" />
-                )}
-              </span>
-              <span className="btn-label">{label}</span>
-            </button>
-          )
-        })}
-      </div>
+    <div className="detail-expand">
       {lines.map((line) => (
         <div key={line} className="detail-expand-status" role="status">
           {line}
@@ -514,9 +457,15 @@ export default function DetailPanel({
         aria-orientation="vertical"
         aria-label="Resize panel"
       />
-      <button type="button" className="link-btn close" onClick={onClose}>
-        ✕
-      </button>
+      <DetailTools
+        isPinned={!!isPinned}
+        onTogglePin={onTogglePin}
+        onClose={onClose}
+        onExplore={node.is_seed ? undefined : () => onExplore(node.id)}
+        onExpand={node.is_seed ? undefined : onExpand}
+        onUnexpand={onUnexpand}
+        expansion={expansion}
+      />
       {/* The scroller (v8.33.0): the panel itself scrolled until then, and the
           resize handle, sized to it, scrolled away with a long abstract. */}
       <div className="detail-scroll">
@@ -552,12 +501,8 @@ export default function DetailPanel({
             {(node.citation_count ?? 0).toLocaleString()} citations
           </div>
         </div>
-        <CategoryTags
-          categories={pending ? undefined : categories}
-          arxivPending={pending && !!node.arxiv_id}
-          fieldsOfStudy={node.fields_of_study ?? []}
-          fieldsLabel={fieldsLabel}
-        />
+        {/* The summary and its Abstract ↗ / PDF ↗ links come before the tags
+            (v9.73.0, Patrick): what the paper says first, how it's filed after. */}
         {pending ? (
           <div className="detail-summary-skel">
             <Skeleton variant="line" />
@@ -569,20 +514,14 @@ export default function DetailPanel({
         )}
         <div className="detail-actions" data-tour="detail-actions">
           <PaperLinks paper={node} />
-          {onTogglePin && (
-            <button type="button" className="ghost-btn" onClick={onTogglePin}>
-              {isPinned ? 'Unpin' : 'Pin'}
-            </button>
-          )}
-          {!node.is_seed && onExpand && (
-            <ExpandRow expansion={expansion} onExpand={onExpand} onUnexpand={onUnexpand} />
-          )}
-          {!node.is_seed && (
-            <button type="button" className="explore-btn" onClick={() => onExplore(node.id)}>
-              Explore in a thread →
-            </button>
-          )}
+          {!node.is_seed && <ExpandStatus expansion={expansion} />}
         </div>
+        <CategoryTags
+          categories={pending ? undefined : categories}
+          arxivPending={pending && !!node.arxiv_id}
+          fieldsOfStudy={node.fields_of_study ?? []}
+          fieldsLabel={fieldsLabel}
+        />
         {pending && node.arxiv_id && (
           <div className="detail-code-skel">
             <Skeleton variant="row" />
