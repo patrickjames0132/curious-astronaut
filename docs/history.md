@@ -1340,6 +1340,16 @@
       v9.7.0's first cut, which hid him and so never showed him on a laptop
       window with the rail open. Patrick chose that over a squeezed Nova.
 
+- [x] **Nova by name in every user-facing string** *(v9.11.1, 2026-11-17)*
+      — v9.0.0 named the assistant Nova, but the UI still said "teacher",
+      "assistant" or "tutor" in places: the Find bar's tooltip and add-all
+      button, the Citation Graph card, a Settings hint, three tour steps, the
+      Knowledge Graph's tooltips, and the server's on-screen errors (the
+      chat's, the Reader's no-text message, the Knowledge Graph's). All say
+      Nova now. Settings keeps "tutor" as the name of an *agent*, which is
+      what it is there; renaming the code itself (`teacher/`, `assistant/` →
+      `nova/`) stays its own ticket.
+
 - [x] **Nova stands by the chat, not out in the margin** *(v9.8.1;
       Patrick, 2026-10-31)* — Nova was centred in the gutter right of the
       full-screen column, so on an ultrawide monitor he stood far off from
@@ -1909,6 +1919,16 @@
       still reads off the whole graph. Filed for (b): the researcher's
       search/expand honouring the turn's year window, and the explicit
       `graph` scope.
+
+- [x] **Beat cards stay lifted inside an active lecture bubble**
+      *(v7.23.1, 2026-09-15)* — a follow-up to v7.23.0, which ends every
+      lecture with the whole lecture lit. Lit, the bubble's lecture wash over
+      `--bg` lands at about `--chip`'s luminance, and the resting beat cards
+      sank into it. The cards inside an active bubble now mix in a little
+      lecture hue and firm their border; the selected beat keeps a stronger
+      mix so it stays the brightest (`teacher/teacher.css`). Not the same
+      fault as the earlier invisible beat card in [bugs.md](bugs.md), which
+      was the bubble at rest.
 
 - [x] **A lecture request says which papers — and `/lecture` is gone**
       *(v7.23.0)* — Patrick's ask, 2026-09-15: *"I think we can probably
@@ -9654,6 +9674,14 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       visible one) for emphasis. 10 jsdom/RTL tests (`test/tour/Tour.test.tsx`)
       pin the walking, absent-target skipping, staging, jump select, and all
       three quit paths. *(From the node-selector session, 2026-07-12.)*
+- [x] **The tour's jump select folds into the bubble's title** *(v5.9.1,
+      2026-07-16)* — v5.9.0's jump select sat in a row of its own under the
+      body. The row is gone: the bubble's `h4` title wears the select itself,
+      with the same heading look plus a small muted caret, a hover/focus
+      highlight pill, and a transparent native `<select>` stretched over both,
+      so clicking the title opens the browser's own dropdown of numbered
+      stops. Long titles ellipsize instead of crowding the ✕. This is why tour
+      titles have to read well in a list (see v9.14.0's tidy, below).
 - [x] **Rename the "Sources" button to "Library"** *(v5.3.1)* — the top-bar
       toggle reads **📚 Library**, and the drawer's own heading/aria-label
       followed ("Your sources" → "Your library") so the button and what it
@@ -9910,6 +9938,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       `python-discovery` and `packaging` following. CI's Trivy scan had been
       failing on it since v8.36.1, while releases kept publishing
       (`docs/bugs.md`).
+
+- [x] **`pydantic-ai-slim` raised to 2.28.0 for a HIGH CVE** *(v8.12.1,
+      2026-10-08)* — Trivy flagged `pydantic-ai-slim` 2.5.0 for
+      CVE-2026-107295. The advisory concerns the library's web chat UI
+      (`Agent.to_web()` / `clai web`), which Curious Astronaut never calls,
+      but the gate fails on it and the floor belongs above the fix. Locked to
+      the **lowest fixed release**, 2.28.0, not the newest (2.54): the newest
+      would also have moved `anthropic` across a major version (0.x → 1.x),
+      too much for a patch. The lock otherwise moved only `pydantic-graph`
+      (2.28.0, released in step) and `genai-prices` (0.1.9). The later move
+      to 2.53 (v8.14.1, for CVE-2026-107286) surfaced an event-loop bug; see
+      [bugs.md](bugs.md).
 
 - [x] **Install `curious-astronaut` through the work Artifactory**
       *(no release — verified 2026-10-21)* — the publish itself was **done**:
@@ -10717,6 +10757,34 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
         so *presence* on brand-new functions stays a convention (CLAUDE.md);
         completeness of anything documented is machine-enforced.
       *(From the `todos.md` inbox, 2026-07-09.)*
+- [x] **Research reset: `research/` and `ml_pipelines/` deleted, the live
+      constants inlined** *(v6.4.0, 2026-07-23)* — the whole offline-fitting
+      apparatus was torn out to start the research effort over, after the
+      2026-07-22 citation-threshold session (its Phase 1 found the 20–40
+      landmark band unreachable). Removed: `research/` (5 studies),
+      `src/ml_pipelines/` (4 pipelines with their committed `.joblib`
+      artifacts and corpora), `test/ml_pipelines/`, and the `research`
+      dependency group. Nothing user-facing broke, since both serving modules
+      already degraded gracefully without a model:
+      - **`bands.py`**: `earliest_band_year` is live (all three traversals use
+        it), so the fitted `tau=0.25` / `max_span=7` were inlined as
+        `bands.TAU` / `bands.MAX_SPAN`, recovered from the deleted artifact's
+        metadata sidecar. Behavior is byte-identical, and `test_bands.py`
+        pins the constants.
+      - **`budget.py`**: `predicted_budget` / `load_model` /
+        `compute_features` had no callers left, so that surface went. The
+        live rules (`select_landmarks`, STOP/SKIP, `PER_YEAR_CAP`) are
+        model-free and stay.
+
+      Alongside it: a new **`research` skill** codifying how research is done
+      (frame and build intuition, then hypothesis → experiment → results),
+      with a list of things not to do, each drawn from that session; docs
+      scrubbed of the deleted apparatus (`docs/citation-threshold.md`
+      retired, `predict-vs-compute.md` kept and corrected), with history.md
+      and bugs.md left verbatim as the shipped record. The citation-threshold
+      *goal* was kept and re-filed to restart under the research process.
+      The research tree has since moved to its own `research` branch
+      (2026-07-25, see CLAUDE.md).
 - [x] **Moved `ml_pipelines/` into `src/` and split `models/` per model**
       *(v4.10.1)* — the training pipelines moved from the repo root to
       `src/ml_pipelines/` — a second top-level package **alongside** `src/curious_astronaut/`,
