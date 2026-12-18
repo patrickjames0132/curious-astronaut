@@ -140,16 +140,25 @@ describe('the joint loading gate', () => {
   })
 })
 
+/** Open the corner's ⋮ menu. */
+function openMenu() {
+  fireEvent.click(screen.getByRole('button', { name: 'Explore from this paper' }))
+}
+
 describe('expand on this graph', () => {
   it('is offered on any paper but the seed, and runs the hop asked for', () => {
     const onExpand = vi.fn()
     render(<DetailPanel {...makeProps({ onExpand })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Citations' }))
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add its citers' }))
     expect(onExpand).toHaveBeenCalledWith('citations')
+    // The menu stays open, so the hop's spinner and ✓ are seen where it was asked.
+    expect(screen.getByRole('menu')).toBeTruthy()
     cleanup()
 
+    // The seed has nowhere to go from itself: no menu at all.
     render(<DetailPanel {...makeProps({ onExpand, node: makeNode({ is_seed: true }) })} />)
-    expect(screen.queryByText('Expand on this graph')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Explore from this paper' })).toBeNull()
   })
 
   it('spins inside the button while a hop runs, and holds it', () => {
@@ -158,7 +167,8 @@ describe('expand on this graph', () => {
         {...makeProps({ onExpand: () => {}, expansion: { citations: { state: 'busy' } } })}
       />,
     )
-    const busy = screen.getByRole('button', { name: 'Citations' }) as HTMLButtonElement
+    openMenu()
+    const busy = screen.getByRole('menuitem', { name: 'Add its citers' }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
     expect(busy.querySelector('.spin')).toBeTruthy()
     expect(container.querySelector('.expand-mark')).toBeNull()
@@ -175,7 +185,8 @@ describe('expand on this graph', () => {
         })}
       />,
     )
-    const done = screen.getByRole('button', { name: 'References' })
+    openMenu()
+    const done = screen.getByRole('menuitem', { name: 'Remove its references' })
     expect(done.getAttribute('aria-pressed')).toBe('true')
     expect(done.querySelector('.expand-mark.fresh')).toBeTruthy()
     expect(screen.getByText('Added 6 of its references.')).toBeTruthy()
@@ -193,7 +204,8 @@ describe('expand on this graph', () => {
         })}
       />,
     )
-    const done = screen.getByRole('button', { name: 'References' })
+    openMenu()
+    const done = screen.getByRole('menuitem', { name: 'Remove its references' })
     expect(done.querySelector('.expand-mark.fresh')).toBeNull()
     expect(screen.queryByText('Added 6 of its references.')).toBeNull()
     fireEvent.click(done)
@@ -212,9 +224,10 @@ describe('expand on this graph', () => {
     )
     expect(screen.getByText('Took 4 of its citers off the graph.')).toBeTruthy()
     // Undone, the hop can run again.
-    expect(screen.getByRole('button', { name: 'Citations' }).getAttribute('aria-pressed')).toBe(
-      'false',
-    )
+    openMenu()
+    expect(
+      screen.getByRole('menuitem', { name: 'Add its citers' }).getAttribute('aria-pressed'),
+    ).toBe('false')
   })
 
   it('says so when nothing new came in', () => {
@@ -227,5 +240,50 @@ describe('expand on this graph', () => {
       />,
     )
     expect(screen.getByText('Its top citers were on the graph already.')).toBeTruthy()
+  })
+})
+
+describe('the corner tools', () => {
+  it('pins and unpins from an icon whose tooltip says what pinning does', () => {
+    const onTogglePin = vi.fn()
+    render(<DetailPanel {...makeProps({ onTogglePin })} />)
+    const pin = screen.getByRole('button', { name: 'Pin' })
+    expect(pin.title).toMatch(/hold this paper where you dragged it/)
+    fireEvent.click(pin)
+    expect(onTogglePin).toHaveBeenCalled()
+    // Each click replays the icon's animation.
+    expect(pin.querySelector('.tool-icon.play')).toBeTruthy()
+    cleanup()
+
+    render(<DetailPanel {...makeProps({ isPinned: true })} />)
+    expect(screen.getByRole('button', { name: 'Unpin' }).title).toMatch(/drift with the layout/)
+  })
+
+  it('explores in a new thread once its launch has played, and closes the menu', () => {
+    vi.useFakeTimers()
+    try {
+      const onExplore = vi.fn()
+      render(<DetailPanel {...makeProps({ onExplore })} />)
+      openMenu()
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Explore in a new thread' }))
+      expect(onExplore).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(400)
+      expect(onExplore).toHaveBeenCalledWith('W123')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('closes the menu on Escape without letting it reach the graph', () => {
+    const onGraphEscape = vi.fn()
+    window.addEventListener('keydown', onGraphEscape)
+    render(<DetailPanel {...makeProps({ onExpand: () => {} })} />)
+    openMenu()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onGraphEscape).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Explore from this paper' }).getAttribute('aria-expanded'),
+    ).toBe('false')
+    window.removeEventListener('keydown', onGraphEscape)
   })
 })

@@ -145,18 +145,19 @@ canvas about what "a reference" looks like, and both style via
   graph by their citations, not just to the seed, and lets those links
   shape the layout. Force only: `GraphExplorer` passes no `onLinks` in
   Timeline, so the button isn't rendered there (see `../hooks/README.md`'s
-  `usePaperLinks` and its physics notes). It's the detail panel's Expand
-  button in the controls (v8.18.0's polish; it was a switch): "Show
+  `usePaperLinks` and its physics notes). Since v9.73.0 it's the
+  **Interconnect chip** (Patrick: the full-width button took a lot of the
+  panel): a `.glow-btn` pill like the relation chips, a three-node glyph and
+  one word, lit in the accent while the links are drawn and red after a
+  failure. Its name and tooltip carry the full sentence — "Show
   interconnected links" while none are drawn, "Hide interconnected links"
-  once they are, and a spinner in it, the button held, while the links load
-  and until the graph has settled around them (`linksBusy`). **The label
-  only changes once the graph has settled:** while busy the label gives way
-  to the spinner alone (flipping it at the click claimed links that weren't
-  drawn yet), and `aria-label` keeps the button's name for screen readers.
-  Like the Expand buttons it's a `.btn-marked` grid (`app.css`): the label
-  centred in the button, the +/− mark centred in the space to its left. A status line
-  under it gives the count, "Linking up the papers…" while busy, or the
-  error, after which a click retries. Its state is saved with the thread's
+  once they are. While the links load and until the graph has settled
+  around them (`linksBusy`) the glyph turns to a spinner and the chip is
+  held, its word saying which way it's going — "Linking up…" or
+  "Restoring…" — the dots pulsing in turn (`WorkingDots`). **Its state only
+  changes once the graph has settled:** flipping it at the click claimed
+  links that weren't drawn yet. The status beside it, on the same row,
+  gives the count once it has, or the error, after which a click retries. Its state is saved with the thread's
   view filters (`links`, absent on older saves, which read as off).
 - **The `providerNote` line** surfaces a provider-specific caveat under the
   controls when one applies — currently the Semantic Scholar ~10k citer-offset

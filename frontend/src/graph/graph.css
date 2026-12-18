@@ -261,34 +261,70 @@
   background: var(--c);
 }
 
-/* The "Links between papers" switch (v8.18.0), under the relation chips, with
-   its count (or lookup state) at the far end of the row. */
-/* The interconnected-links button, under the relation chips: the same ghost
-   button as the detail panel's Expand row, a spinner in it while the links
-   load and the graph settles, and a status line under it. */
+/* The interconnect chip (v9.73.0): a pill like the relation chips, its count
+   beside it on the same line, where a full-width button and a status line
+   under it took two rows. Lit in the accent while the links are drawn. */
 .ctrl-links {
-  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
   font-size: 12px;
 }
-.ctrl-links-btn {
-  width: 100%;
-  min-height: 34px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+.ctrl-links-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
   background: transparent;
-  color: var(--text);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
 }
-.ctrl-links-btn:hover:not(:disabled) {
+.ctrl-links-chip.on {
+  color: var(--text-strong);
   border-color: var(--accent);
 }
-.ctrl-links-btn:disabled {
+.ctrl-links-chip.error {
+  border-color: #ef4444;
+}
+.ctrl-links-chip:disabled {
   cursor: default;
 }
+.ctrl-links-glyph {
+  display: inline-flex;
+  width: 12px;
+  justify-content: center;
+}
+/* The working word's dots, pulsing in turn (v9.73.0). */
+.working-dots i {
+  font-style: normal;
+  animation: working-dot 1.2s ease-in-out infinite;
+}
+.working-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.working-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes working-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-dots i {
+    animation: none;
+  }
+}
 .ctrl-links-status {
-  margin-top: 6px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

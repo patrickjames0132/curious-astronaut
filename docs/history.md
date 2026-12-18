@@ -1124,6 +1124,43 @@
 
 ### AI teacher & lectures
 
+- [x] **Where the tutor's lessons come from: your library first**
+      *(v9.76.0, Patrick, 2026-12-18)* — the decision before the build, and
+      the build. The question: should the tutor draw on the web, S2/OA
+      papers and the reader's library when it writes a lesson, or always
+      write from its own knowledge? Patrick chose **the library when it has
+      the subject, the model's own knowledge otherwise**: no web or paper
+      search for the prose. Images are unchanged (library, papers,
+      Wikipedia and the web, lead image first since v8.32.0). Absorbs the
+      Phase 5 follow-up "Let the tutor draw on the reader's library".
+      - **Before writing a lesson the server searches the library** for the
+        concept and hands the tutor the nearest passages, numbered `[P1]`…
+        The tutor builds on the ones about the subject (their framing,
+        notation, examples), fills gaps from its own knowledge, ignores the
+        rest, and lists the ones it used in `used`. No citation markers in
+        the prose.
+      - **No relevance cutoff.** The search's fused scores are ranks, and it
+        always returns its nearest passages even when nothing is about the
+        concept, so a threshold would be a guess. The tutor judges, as
+        Nova's `cited` does.
+      - **A provenance line under the lesson** (Patrick's choice over inline
+        markers): "grounded in N of your sources ✦", like Nova's answers,
+        folds open to the passages used, grouped by source in page order,
+        each opening in the Library at its page. A lesson that used none has
+        no line. The line is cached with the lesson and replayed with it.
+      - **Cached lessons survive.** The library's passages join the lesson's
+        cache key only when there are any, so a reader without a library
+        keeps every lesson already written. ⋮ → Rewrite this lesson writes
+        one against the library.
+      - Not yet: **syntheses don't search the library**; they're written
+        from their concepts' own lessons.
+      - Verified by the tutor's tests (the prompt block, `used` filtered and
+        grouped, a search that never raises), the route's relay-and-replay
+        test, and `KnowledgeNetwork.test.tsx` (the line appears, opens a
+        passage, and goes when the lesson is cleared).
+      *(Patrick, 2026-12-17; library half from the `todos.md` inbox,
+      2026-10-09; shipped 2026-12-18.)*
+
 - [x] **Nova reads the course: its lessons, its nodes, and the gold they
       light** *(v9.71.0, Patrick, 2026-12-17)* — the Knowledge Graph's first
       two Backlog tickets, built together: "What Nova knows of the
@@ -1339,6 +1376,16 @@
       `--nova-gap` and the 720px column by hand. This knowingly brings back
       v9.7.0's first cut, which hid him and so never showed him on a laptop
       window with the rail open. Patrick chose that over a squeezed Nova.
+
+- [x] **Nova by name in every user-facing string** *(v9.11.1, 2026-11-17)*
+      — v9.0.0 named the assistant Nova, but the UI still said "teacher",
+      "assistant" or "tutor" in places: the Find bar's tooltip and add-all
+      button, the Citation Graph card, a Settings hint, three tour steps, the
+      Knowledge Graph's tooltips, and the server's on-screen errors (the
+      chat's, the Reader's no-text message, the Knowledge Graph's). All say
+      Nova now. Settings keeps "tutor" as the name of an *agent*, which is
+      what it is there; renaming the code itself (`teacher/`, `assistant/` →
+      `nova/`) stays its own ticket.
 
 - [x] **Nova stands by the chat, not out in the margin** *(v9.8.1;
       Patrick, 2026-10-31)* — Nova was centred in the gutter right of the
@@ -1909,6 +1956,16 @@
       still reads off the whole graph. Filed for (b): the researcher's
       search/expand honouring the turn's year window, and the explicit
       `graph` scope.
+
+- [x] **Beat cards stay lifted inside an active lecture bubble**
+      *(v7.23.1, 2026-09-15)* — a follow-up to v7.23.0, which ends every
+      lecture with the whole lecture lit. Lit, the bubble's lecture wash over
+      `--bg` lands at about `--chip`'s luminance, and the resting beat cards
+      sank into it. The cards inside an active bubble now mix in a little
+      lecture hue and firm their border; the selected beat keeps a stronger
+      mix so it stays the brightest (`teacher/teacher.css`). Not the same
+      fault as the earlier invisible beat card in [bugs.md](bugs.md), which
+      was the bubble at rest.
 
 - [x] **A lecture request says which papers — and `/lecture` is gone**
       *(v7.23.0)* — Patrick's ask, 2026-09-15: *"I think we can probably
@@ -7098,6 +7155,72 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
 
 ### UI & rendering polish
 
+- [x] **The rail's working marks, open as well as folded** *(v9.75.0,
+      2026-12-18)* — the bubbling beaker, the rising letters and the
+      telescope's gold sparkles (v9.69.0) only played on the folded rail;
+      Patrick asked to keep them when it's expanded. Skylab's beaker now
+      bubbles beside its "Running…" pill, the 📚's letters rise beside the
+      "Embedding…" / "Answering…" pill, and the 🔭 on the open rail's
+      Explorations heading (and the explorations dialog's) sparkles while an
+      answer is still coming, beside the rows' own dots.
+
+- [x] **Figure links from the enlarged figure, lectures, and papers with no
+      thread here** *(v9.74.0, 2026-12-18)* — three gaps in where a figure
+      Nova showed could take you.
+      - **The enlarged figure**: its label and credit are the card's own
+        `FigureLink`, so they lead where the card does, and `onFollow` closes
+        the lightbox as they go. A figure with no link (the detail panel's)
+        keeps them plain.
+      - **Lecture figures**: `BeatFigure` gained `label` (split off the
+        caption with `captions.split_label`), `link` (the arXiv page) and
+        `paper` (the node id), from `_figure_source` in the lecturer's figure
+        pool. A lecture's card now heads with "Figure 2" and leads to the
+        paper's Reader like an answer's.
+      - **A paper with no thread here opens one** (reversing v9.41.0's
+        "never a new thread just for a figure"): `openFigurePaper` runs
+        `openPaper` in the exploration on screen — never a new exploration —
+        then goes to the figure in its Reader, lit. Answer figures carry the
+        `provider` their paper id belongs to, so it opens correctly after a
+        provider switch; if the paper can't be had, the arXiv page opens
+        instead. An unclickable link with an explaining tooltip was tried and
+        taken back the same day.
+      - **⌘/Ctrl/Shift-click stays in the app too**: a new tab would hold
+        only the PDF or arXiv page, less than the viewer or Reader the click
+        opens. A plain web figure still opens in a tab.
+
+- [x] **Glowing buttons, the Interconnect chip, and the detail panel's
+      corner tools** *(v9.73.0, 2026-12-18)* — the last of the 2026-12-17
+      style tickets: the citation graph's "interconnected links" button and
+      the detail panel's buttons.
+      - **One glow, no blue fills:** the Abstract / PDF chips' glow became
+        the shared `.glow-btn` (`app.css`): a quiet outline at rest, a blue
+        glowing edge under the pointer.
+      - **The Interconnect chip:** the full-width "Show interconnected
+        links" button and the status line under it became one row, a pill
+        like the relation chips (a three-node glyph and "Interconnect") with
+        the count beside it. While it works it says which way, "Linking
+        up..." or "Restoring...", its dots pulsing (`WorkingDots`); the full
+        sentence stays its name and tooltip.
+      - **The detail panel's corner** (`DetailTools`, Patrick: "oof"): a pin
+        icon (solid and accent while pinned, its tooltip saying what pinning
+        does), a ⋮ menu and the close. The menu lists "Add its references",
+        "Add its citers" and "Explore in a new thread", each with its own
+        icon, and every icon animates when clicked (the pin drops in, the
+        references slide in from the left, the citers out to the right, the
+        explore arrow launches). The menu stays open through an expand, so
+        its spinner and ✓ show where the click was; the ⋮ breathes while a
+        hop runs with it shut; Escape closes it without clearing the
+        selection.
+      - **The summary first:** TL;DR / Abstract and the Abstract ↗ / PDF ↗
+        links now come before the tags, and the tour walks them in that
+        order.
+      - **"Show fewer" eases shut:** closing swapped to the preview first,
+        so only blank space eased and the text snapped back; then, keeping
+        the whole list up, the line was released a frame before the preview
+        came in and flashed at full height. It now holds the end height
+        (`fill: 'forwards'`) until the preview is in, in the detail panel and
+        on the card home alike.
+
 - [x] **Switch an answer or ask it elsewhere at any time, and lectures that
       stream on Gemini** *(v9.72.0, 2026-12-17)* — "Answered as a… · …
       instead" and "Ask from … instead" waited for the answer to finish before
@@ -9588,6 +9711,14 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       visible one) for emphasis. 10 jsdom/RTL tests (`test/tour/Tour.test.tsx`)
       pin the walking, absent-target skipping, staging, jump select, and all
       three quit paths. *(From the node-selector session, 2026-07-12.)*
+- [x] **The tour's jump select folds into the bubble's title** *(v5.9.1,
+      2026-07-16)* — v5.9.0's jump select sat in a row of its own under the
+      body. The row is gone: the bubble's `h4` title wears the select itself,
+      with the same heading look plus a small muted caret, a hover/focus
+      highlight pill, and a transparent native `<select>` stretched over both,
+      so clicking the title opens the browser's own dropdown of numbered
+      stops. Long titles ellipsize instead of crowding the ✕. This is why tour
+      titles have to read well in a list (see v9.14.0's tidy, below).
 - [x] **Rename the "Sources" button to "Library"** *(v5.3.1)* — the top-bar
       toggle reads **📚 Library**, and the drawer's own heading/aria-label
       followed ("Your sources" → "Your library") so the button and what it
@@ -9844,6 +9975,18 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
       `python-discovery` and `packaging` following. CI's Trivy scan had been
       failing on it since v8.36.1, while releases kept publishing
       (`docs/bugs.md`).
+
+- [x] **`pydantic-ai-slim` raised to 2.28.0 for a HIGH CVE** *(v8.12.1,
+      2026-10-08)* — Trivy flagged `pydantic-ai-slim` 2.5.0 for
+      CVE-2026-107295. The advisory concerns the library's web chat UI
+      (`Agent.to_web()` / `clai web`), which Curious Astronaut never calls,
+      but the gate fails on it and the floor belongs above the fix. Locked to
+      the **lowest fixed release**, 2.28.0, not the newest (2.54): the newest
+      would also have moved `anthropic` across a major version (0.x → 1.x),
+      too much for a patch. The lock otherwise moved only `pydantic-graph`
+      (2.28.0, released in step) and `genai-prices` (0.1.9). The later move
+      to 2.53 (v8.14.1, for CVE-2026-107286) surfaced an event-loop bug; see
+      [bugs.md](bugs.md).
 
 - [x] **Install `curious-astronaut` through the work Artifactory**
       *(no release — verified 2026-10-21)* — the publish itself was **done**:
@@ -10651,6 +10794,34 @@ into two relations with distinct meaning, colour, filter, and (later) slider:
         so *presence* on brand-new functions stays a convention (CLAUDE.md);
         completeness of anything documented is machine-enforced.
       *(From the `todos.md` inbox, 2026-07-09.)*
+- [x] **Research reset: `research/` and `ml_pipelines/` deleted, the live
+      constants inlined** *(v6.4.0, 2026-07-23)* — the whole offline-fitting
+      apparatus was torn out to start the research effort over, after the
+      2026-07-22 citation-threshold session (its Phase 1 found the 20–40
+      landmark band unreachable). Removed: `research/` (5 studies),
+      `src/ml_pipelines/` (4 pipelines with their committed `.joblib`
+      artifacts and corpora), `test/ml_pipelines/`, and the `research`
+      dependency group. Nothing user-facing broke, since both serving modules
+      already degraded gracefully without a model:
+      - **`bands.py`**: `earliest_band_year` is live (all three traversals use
+        it), so the fitted `tau=0.25` / `max_span=7` were inlined as
+        `bands.TAU` / `bands.MAX_SPAN`, recovered from the deleted artifact's
+        metadata sidecar. Behavior is byte-identical, and `test_bands.py`
+        pins the constants.
+      - **`budget.py`**: `predicted_budget` / `load_model` /
+        `compute_features` had no callers left, so that surface went. The
+        live rules (`select_landmarks`, STOP/SKIP, `PER_YEAR_CAP`) are
+        model-free and stay.
+
+      Alongside it: a new **`research` skill** codifying how research is done
+      (frame and build intuition, then hypothesis → experiment → results),
+      with a list of things not to do, each drawn from that session; docs
+      scrubbed of the deleted apparatus (`docs/citation-threshold.md`
+      retired, `predict-vs-compute.md` kept and corrected), with history.md
+      and bugs.md left verbatim as the shipped record. The citation-threshold
+      *goal* was kept and re-filed to restart under the research process.
+      The research tree has since moved to its own `research` branch
+      (2026-07-25, see CLAUDE.md).
 - [x] **Moved `ml_pipelines/` into `src/` and split `models/` per model**
       *(v4.10.1)* — the training pipelines moved from the repo root to
       `src/ml_pipelines/` — a second top-level package **alongside** `src/curious_astronaut/`,

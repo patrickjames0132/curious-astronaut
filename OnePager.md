@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.72.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.76.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -498,16 +498,6 @@ than deleted so the plan doesn't get re-proposed.
       items). Number it (as the Reader's view does with its paper, or a
       one-paper list) so `show_figure` and `read_paper` reach it. Found while
       answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
-- [ ] **Where the tutor's lessons come from** — a decision before a build.
-      Should the tutor optionally draw on the web, S2/OA papers and the
-      reader's library when it writes a lesson, or always write from its own
-      knowledge? A middle option: **its own knowledge for the prose, while
-      still pulling images from the web** to weave into the lesson, as it
-      does today (lead image first, since v8.32.0). Absorbs the Phase 5
-      follow-up "Let the tutor draw on the reader's library" (the
-      researcher's `search_sources` already does this for answers).
-      *(Patrick, 2026-12-17; library half from the `todos.md` inbox,
-      2026-10-09.)*
 - [ ] **Stop a lesson while it's being written** — a way to interrupt the
       tutor mid-lesson, and, with several nodes selected, to stop all their
       lessons at once. *(Patrick, 2026-12-17.)*

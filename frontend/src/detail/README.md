@@ -7,8 +7,10 @@ behind it.
 detail/
   useSelection.ts — selection id, lazy hydration/figures/code/categories, click gesture
   DetailPanel.tsx — the panel (badges, meta incl. the publication venue,
-                    summary, category tags, actions, the Expand row, code
-                    links, figures)
+                    summary, category tags, Abstract/PDF links and the
+                    expand status line, code links, figures)
+  DetailTools.tsx — the top-right corner: pin, the ⋮ menu (expand, explore),
+                    close (v9.73.0)
   detail.css      — styles (ported light-touch)
 ```
 
@@ -20,6 +22,22 @@ parent) holds that state, same pattern as `Teacher.tsx` does for its own
 figures.
 
 ## Design decisions worth knowing
+
+- **The ways out live in the corner** (v9.73.0, Patrick: the stacked Pin,
+  Expand row and full-width blue "Explore in a thread" were a lot).
+  `DetailTools` puts a **pin icon** (solid and accent while pinned; its
+  tooltip says what pinning does), a **⋮ menu** and the close in the
+  top-right corner. The menu lists "Add its references", "Add its citers"
+  (under an "Expand on this graph" head) and "Explore in a new thread",
+  each with an icon of its own. **Every icon plays once per click** — the pin
+  drops in, the references slide in from the left and the citers out to the
+  right (where the layout puts them), the explore arrow launches — by
+  remounting on a click count. The menu **stays open after an expand**, so
+  the spinner and then the ✓ show where the click was; Explore waits out its
+  320ms launch, then closes it and leaves. With the menu shut, the ⋮ breathes
+  in the accent while a hop runs. Escape closes the menu and stops there, so
+  the graph's own Escape doesn't also clear the selection. Abstract ↗ / PDF ↗
+  stay under the summary, wearing `.glow-btn` (`app.css`).
 
 - **A survey gets a badge of its own.** The canvas rings a survey orange;
   an orange "survey" badge beside the relation badge names it in the panel.
@@ -120,8 +138,9 @@ figures.
   filter's clickable `.cat-chip` — nothing to toggle here) between the
   meta line and the TL;DR.
 
-- **"Expand on this graph" (v8.18.0).** Every paper but the seed gets two
-  buttons, **+ References** and **+ Citations**. Each pulls that paper's
+- **"Expand on this graph" (v8.18.0; in the ⋮ menu since v9.73.0).** Every
+  paper but the seed gets two hops, **Add its references** and **Add its
+  citers**. Each pulls that paper's
   references (all of them) or citers (the tau rule's pick over its whole
   history, as the seed's are, by your build shape) onto the graph you're on, with no new
   thread and no agent run, and the paper moves out with them: in Force, a
@@ -129,11 +148,10 @@ figures.
   east), with the papers it shares with the seed between the two; in
   Timeline, a stream above the seed's. The view refits once it settles. The seed has
   none, because the build already drew its neighbourhood. A status line says what the last hop did ("Added 8 of
-  its citers.", or that its top ones were on the graph already). **A hop in
-  flight spins inside its button** (the app's shared `.spin`); **one that
-  has run wears a green ✓** (`--done-ink`; the buttons are `.btn-marked`
-  grids from `app.css`, the label centred and the mark centred in the space
-  to its left), faded in when it just finished
+  its citers.", or that its top ones were on the graph already), under the
+  Abstract / PDF links. **A hop in flight spins at the end of its menu
+  item** (the app's shared `.spin`); **one that has run wears a green ✓**
+  there (`--done-ink`) and reads "Remove its …", faded in when it just finished
   in front of the reader (`fresh`) and simply shown when read back after a
   reload. **Reclicking the ✓ undoes the hop** (on hover it turns to ✕ to
   say so): its papers leave the graph unless something else still links

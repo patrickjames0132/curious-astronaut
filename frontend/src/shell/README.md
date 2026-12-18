@@ -122,18 +122,19 @@ screen. It sits with the app-wide items rather than under an exploration
 because Skylab belongs to no one exploration. A paper's card opens it at that
 paper's folder instead (`skylab/README.md`).
 While a notebook runs (Skylab stage 5: runs outlive the view), the item shows
-a "Running…" pill at its right end, spinner first like the paper's Skylab card; folded, the
+a "Running…" pill at its right end, spinner first like the paper's Skylab card, and the
 beaker bubbles, three bubbles rising up the neck and out of the mouth
-(`SkylabIcon`'s `bubbling`); its tooltip names the notebooks
+(`SkylabIcon`'s `bubbling`) — folded or open, since v9.75.0 (Patrick: keep
+the marks when the rail is expanded; folded, the beaker is all there is); its tooltip names the notebooks
 (`skylab/useSkylabRunning`'s `useRunningNotebooks`). Opening the Reader
 from a place link, the item's other status, wins while it lasts.
 
 **Library** (📚) shows the library at work the same way (Patrick,
 2026-12-17): while a source embeds (the modal's `LIBRARY_EMBEDDING_BUSY` in
 the busy registry) an "Embedding…" pill, or while Nova answers in a source's
-own chats an "Answering…" one, in warm parchment (`--library-ink`); folded,
-small letters and symbols rise out of the 📚, glowing, and fade
-(`LibraryLetters.tsx`). Embedding wins when both are true. A space's answer
+own chats an "Answering…" one, in warm parchment (`--library-ink`), and,
+folded or open (v9.75.0), small letters and symbols rise out of the 📚,
+glowing, and fade (`LibraryLetters.tsx`). Embedding wins when both are true. A space's answer
 is counted here and *not* in the explorations' `working`
 (`useExplorations` splits `libraryAnswering` out), because spaces are never
 listed: before, it set the folded 🔭 sparkling for an answer no row showed.
@@ -146,7 +147,8 @@ Skylab's bubbling beaker): each fades in from nothing as it grows and turns,
 twinkles at its brightest with a glow, and fades away, a third of a cycle
 apart. The emoji itself is untouched — it is the font's drawing, with nothing
 of ours to animate — and the sparkles are an SVG laid over it, in the helmet's
-gold (`--seed-ref`). Under reduced motion all three hold still, lit. The expanded sidebar shows the tree directly.
+gold (`--seed-ref`). Under reduced motion all three hold still, lit. The expanded sidebar shows the tree directly,
+its Explorations heading's 🔭 sparkling the same way (v9.75.0), beside the rows' own dots.
 The modal shares expansion state and row controls with the full sidebar. The native dialog contains keyboard focus, closes with
 Escape, its close button or a click outside, and restores focus to the launcher.
 Opening another exploration loads its children just as the sidebar does.

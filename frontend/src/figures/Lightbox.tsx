@@ -2,7 +2,8 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The full-screen figure lightbox (click anywhere or Escape to close).
+ * The full-screen figure lightbox (click anywhere or Escape to close). Its
+ * label and credit lead where the card's do (v9.68.0), closing it as they go.
  *
  * Shared by two unrelated callers — the teacher's agent-cited answer figures
  * (`figure`/`index` always set) and the detail panel's own paper figures
@@ -14,11 +15,12 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { AnswerFigure } from '../api'
 import MathText from '../notation/MathText'
 import { usePresence } from '../ui/usePresence'
+import FigureLink from './FigureLink'
 import { FigureLayerContext } from './figureLayer'
 import './figures.css'
 
@@ -57,6 +59,24 @@ export default function Lightbox({
   }, [figure, onClose])
 
   if (!presence.present || !shown) return null
+  // The label and the credit lead where the card's do (v9.68.0): the
+  // paper's Reader at the figure, the library's viewer with its box lit, or
+  // the page it came from; the lightbox closes as it goes.
+  const linked = (content: ReactNode) =>
+    shown.link ? (
+      <FigureLink
+        link={shown.link}
+        paper={shown.paper}
+        provider={shown.provider}
+        label={shown.label}
+        className="fig-lightbox-link"
+        onFollow={onClose}
+      >
+        {content}
+      </FigureLink>
+    ) : (
+      content
+    )
   const overlay = (
     <div
       className={`fig-lightbox${layer ? ' in-layer' : ''}${presence.closing ? ' closing' : ''}`}
@@ -80,17 +100,18 @@ export default function Lightbox({
               <MathText>{shown.description}</MathText>
             </span>
           )}
-          {shown.label ? (
-            <b>{shown.label}</b>
-          ) : (
-            typeof shown.figure === 'number' && <b>Figure {shown.slot ?? shown.figure}</b>
-          )}
+          {shown.label
+            ? linked(<b>{shown.label}</b>)
+            : typeof shown.figure === 'number' &&
+              linked(<b>Figure {shown.slot ?? shown.figure}</b>)}
           {shown.title && (
             <span>
               {shown.label || typeof shown.figure === 'number' ? ' · ' : ''}
-              <b>
-                <MathText>{shown.title}</MathText>
-              </b>
+              {linked(
+                <b>
+                  <MathText>{shown.title}</MathText>
+                </b>,
+              )}
             </span>
           )}
           {shown.caption && (

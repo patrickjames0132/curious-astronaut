@@ -2,10 +2,13 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Compact author metadata with an accessible disclosure for the complete list.
  * Opening and closing it eases the line's height (v9.41.0, Patrick) rather than jumping.
+ * Closing keeps the whole list on screen while the line eases shut (v9.73.0): swapping
+ * to the preview first left only empty space to ease, so the text snapped back.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import './authorList.css'
 
 /** How long the list takes to open or close, in ms. */
@@ -19,6 +22,9 @@ const EASE_MS = 220
  */
 export default function AuthorList({ authors }: { authors: string }) {
   const [expandedFor, setExpandedFor] = useState<string | null>(null)
+  // Closing: the whole list stays up while the line eases down to the
+  // preview's height, and gives way to the preview when it gets there.
+  const [closing, setClosing] = useState(false)
   const textId = useId()
   const expanded = expandedFor === authors
   const long = authors.length > 160
@@ -37,18 +43,35 @@ export default function AuthorList({ authors }: { authors: string }) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const to = line.getBoundingClientRect().height
     if (Math.abs(to - from) < 1) return
-    line.animate(
+    // Measured with the preview in place; now the whole list goes back up
+    // (before the paint) to be clipped down to it.
+    const shutting = to < from
+    if (shutting) setClosing(true)
+    const easing = line.animate(
       [
         { height: `${from}px`, overflow: 'hidden' },
         { height: `${to}px`, overflow: 'hidden' },
       ],
-      { duration: EASE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+      // Shutting, the line holds the preview's height past the end until the
+      // preview is in: let go first and the whole list flashed back at full
+      // height for a frame (Patrick, v9.73.0).
+      {
+        duration: EASE_MS,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+        fill: shutting ? 'forwards' : 'none',
+      },
     )
+    if (!shutting) return
+    easing.onfinish = () => {
+      flushSync(() => setClosing(false))
+      easing.cancel()
+    }
+    return () => easing.cancel()
   }, [expanded])
 
   return (
     <span className="author-list" ref={root}>
-      <span id={textId}>{long && !expanded ? `${preview}…` : authors}</span>
+      <span id={textId}>{long && !expanded && !closing ? `${preview}…` : authors}</span>
       {long && ' '}
       {long && (
         <button
@@ -59,6 +82,7 @@ export default function AuthorList({ authors }: { authors: string }) {
           onClick={() => {
             heightBefore.current =
               root.current?.parentElement?.getBoundingClientRect().height ?? null
+            setClosing(false)
             setExpandedFor(expanded ? null : authors)
           }}
         >

@@ -109,7 +109,14 @@ For each feature, follow this cycle:
    split — **move the shipped item's entry out of `OnePager.md`'s Backlog and
    into `docs/history.md`'s matching theme section**, ticked `[x]` and keeping
    its full story + version tag (history entries stay verbatim; the Backlog
-   only ever holds open work). **Bump the version in `OnePager.md`'s
+   only ever holds open work). **Every release tag gets an entry, ticket or
+   not**: work that never had a Backlog item (a follow-up fix, a CVE bump, a
+   copy sweep, an ad-hoc polish) gets a fresh `history.md` entry in the
+   matching theme, tagged the same way. The one exception is a pure bug-fix
+   patch whose story already lives in `docs/bugs.md` under that tag. The
+   test: `grep` the tag in `history.md` and `bugs.md` before pushing it;
+   if neither has it, the release isn't documented. (Rule tightened
+   2026-12-18, when a sweep found five tags recorded nowhere.) **Bump the version in `OnePager.md`'s
    `Status:` line** to the release you're tagging, and refresh its summary
    if the release adds a headline feature. Sessions ship minutes apart from
    other worktrees, so it goes stale fast if only some releases touch it
