@@ -344,7 +344,15 @@ describe('GraphControls interconnected links', () => {
     }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
     expect(busy.querySelector('.spin')).toBeTruthy()
-    expect(screen.getByText('Linking up the papers…')).toBeTruthy()
+    // Says which way it's going, its dots pulsing.
+    expect(busy.textContent).toBe('Linking up...')
+    expect(busy.querySelectorAll('.working-dots i')).toHaveLength(3)
+  })
+
+  it('says it is restoring while the links come off', () => {
+    renderPanel({ onLinks: () => {}, linksOn: false, linksBusy: true, linksStatus: 'ready' })
+    const busy = screen.getByRole('button', { name: /interconnected links/ })
+    expect(busy.textContent).toBe('Restoring...')
   })
 
   it('offers to hide them once they are on screen, with the count', () => {
@@ -389,7 +397,7 @@ describe('GraphControls interconnected links', () => {
   it('retries after a failed lookup', () => {
     const onLinks = vi.fn()
     renderPanel({ onLinks, linksOn: true, linksStatus: 'error' })
-    expect(screen.getByText('Couldn’t load the links. Click to try again.')).toBeTruthy()
+    expect(screen.getByText('Couldn’t load them. Click to retry.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show interconnected links' }))
     expect(onLinks).toHaveBeenCalledWith(true)
   })

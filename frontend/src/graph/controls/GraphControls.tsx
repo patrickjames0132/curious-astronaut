@@ -24,7 +24,6 @@ import type { CSSProperties } from 'react'
 import { CHIP_TYPES, REL_COLOR, REL_LABEL, SURVEY_COLOR } from '../theme'
 import { CITE_SLIDER_STEPS, citationThreshold } from '../model'
 import '../graph.css'
-import MarkIcon from '../../ui/MarkIcon'
 import SlidersGlyph from '../../ui/SlidersGlyph'
 import type { PaperLinksStatus } from '../hooks/usePaperLinks'
 import { usePresence } from '../../ui/usePresence'
@@ -122,6 +121,39 @@ export interface GraphControlsProps {
  *
  * @returns The declutter panel (toggle, chips, sliders, actions, hint).
  */
+/**
+ * Three papers cited among each other: the interconnect chip's mark, drawn in
+ * the chip's ink.
+ *
+ * @returns The 12px glyph.
+ */
+function LinksGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor">
+      <path d="M2.5 9.5 L6 2.5 L9.5 9.5 Z" strokeWidth="1.1" strokeLinejoin="round" />
+      <circle cx="6" cy="2.5" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="2.5" cy="9.5" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="9.5" cy="9.5" r="1.7" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/**
+ * Three dots that pulse in turn, after a word saying what's under way. Each
+ * keeps its place while it fades, so the word beside them never shifts.
+ *
+ * @returns The animated ellipsis; screen readers hear a plain "…".
+ */
+function WorkingDots() {
+  return (
+    <span className="working-dots" aria-label="…">
+      <i aria-hidden="true">.</i>
+      <i aria-hidden="true">.</i>
+      <i aria-hidden="true">.</i>
+    </span>
+  )
+}
+
 export default function GraphControls({
   layout,
   onLayout,
@@ -407,7 +439,7 @@ export default function GraphControls({
             <div className="ctrl-links" data-tour="links">
               <button
                 type="button"
-                className="ctrl-links-btn btn-marked"
+                className={`ctrl-links-chip glow-btn${linksLabelShown ? ' on' : ''}${linksFailed ? ' error' : ''}`}
                 aria-label={
                   linksLabelShown ? 'Hide interconnected links' : 'Show interconnected links'
                 }
@@ -421,30 +453,30 @@ export default function GraphControls({
                     : 'Link up the papers on the graph by their citations, not just to the seed, the way Connected Papers does'
                 }
               >
+                {/* A pill like the relation chips (v9.73.0, Patrick: the
+                    full-width button took a lot of room): the glyph, or the
+                    spinner while it works, and one word. While it works the
+                    word says which way — "Linking up" or "Restoring" — its
+                    dots pulsing. The full sentence is the button's name and
+                    tooltip. */}
+                <span className="ctrl-links-glyph" aria-hidden="true">
+                  {linksBusy ? <span className="spin" /> : <LinksGlyph />}
+                </span>
                 {linksBusy ? (
-                  // Busy: the spinner alone, where the label was.
-                  <span className="btn-label" aria-hidden="true">
-                    <span className="spin" />
+                  <span role="status">
+                    {linksOn ? 'Linking up' : 'Restoring'}
+                    <WorkingDots />
                   </span>
                 ) : (
-                  <>
-                    <span className="btn-mark" aria-hidden="true">
-                      <MarkIcon kind={linksLabelShown ? 'minus' : 'plus'} />
-                    </span>
-                    <span className="btn-label">
-                      {linksLabelShown ? 'Hide interconnected links' : 'Show interconnected links'}
-                    </span>
-                  </>
+                  'Interconnect'
                 )}
               </button>
-              {(linksBusy || linksFailed || linksShown) && (
-                <div className={`ctrl-links-status${linksFailed ? ' error' : ''}`} role="status">
+              {!linksBusy && (linksFailed || linksShown) && (
+                <span className={`ctrl-links-status${linksFailed ? ' error' : ''}`} role="status">
                   {linksFailed
-                    ? 'Couldn’t load the links. Click to try again.'
-                    : linksBusy
-                      ? 'Linking up the papers…'
-                      : `${linksCount} links between papers`}
-                </div>
+                    ? 'Couldn’t load them. Click to retry.'
+                    : `${linksCount} links between papers`}
+                </span>
               )}
             </div>
           )}
