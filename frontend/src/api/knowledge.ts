@@ -13,7 +13,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { AnswerFigure } from './agents'
+import type { AnswerFigure, FoundSource, SourceRef } from './agents'
 import type { Provider } from './graph'
 import { readSSE } from './sse'
 
@@ -163,6 +163,13 @@ export interface LessonPictures {
   provider?: Provider
 }
 
+/** The reader's library passages a lesson built on (v9.76.0), for the line
+ *  under it: one entry per source, numbered as `refs` keys them. */
+export interface LessonGrounding {
+  sources: FoundSource[]
+  refs: Record<string, SourceRef>
+}
+
 /** A lesson stream's callbacks. */
 export interface LessonHandlers {
   onToken: (text: string) => void
@@ -170,6 +177,8 @@ export interface LessonHandlers {
   onStep?: (text: string) => void
   /** An image the tutor placed, paired with its `<<FIG n>>` marker by slot (v8.24.0). */
   onImage?: (image: AnswerFigure) => void
+  /** The library passages it built on, after its text (v9.76.0). */
+  onSources?: (grounding: LessonGrounding) => void
   onDone: () => void
   onError: (message: string) => void
   signal?: AbortSignal
@@ -186,6 +195,7 @@ async function readLesson(res: Response, handlers: LessonHandlers): Promise<void
     if (event === 'token') handlers.onToken((data as { text: string }).text)
     else if (event === 'step') handlers.onStep?.((data as { text: string }).text)
     else if (event === 'image') handlers.onImage?.(data as AnswerFigure)
+    else if (event === 'sources') handlers.onSources?.(data as LessonGrounding)
     else if (event === 'done') handlers.onDone()
     else if (event === 'error') handlers.onError((data as { message: string }).message)
   })

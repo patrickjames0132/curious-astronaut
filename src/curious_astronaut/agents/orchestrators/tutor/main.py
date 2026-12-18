@@ -58,6 +58,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.run import AgentRunResultEvent
 
+from ....services import sources
 from ....services.graph import Provider
 from ... import events, factory, prompts, streams
 from . import images
@@ -67,6 +68,7 @@ from .config import (
     FIT_PROMPT,
     IMAGES_PROMPT,
     LESSON_PROMPT,
+    LIBRARY_PROMPT,
     PHRASE_PROMPT,
     PLACE_PROMPT,
     SKILLS,
@@ -166,6 +168,23 @@ class Lesson(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str
+    #: The library passages it built on, by their ``[Pn]`` numbers (v9.76.0);
+    #: empty when none were given or none was about the subject.
+    used: list[int] = []
+
+
+class LessonSources(BaseModel):
+    """The reader's library passages a lesson built on (v9.76.0), sent after
+    its text for the line under it: "grounded in 2 of your sources".
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["sources"] = "sources"
+    #: One per source, numbered as ``refs`` keys them, its passages in page order.
+    sources: list[events.FoundSource]
+    #: What each number opens.
+    refs: dict[str, events.SourceRef]
 
 
 # No model at construction: `factory.model_for` supplies it per run.
@@ -233,9 +252,89 @@ class Pictures:
     provider: Provider
 
 
-LessonEvent = events.Token | images.Step | images.LessonImage
-"""What a lesson's stream yields: its text, and with images, the tutor's
-steps and each image it places."""
+LessonEvent = events.Token | images.Step | images.LessonImage | LessonSources
+"""What a lesson's stream yields: its text, with images the tutor's steps
+and each image it places, and the library passages it built on."""
+
+
+def library_passages(subject: str) -> list[dict]:
+    """The reader's library passages on a lesson's subject (v9.76.0).
+
+    A search always returns its nearest passages, about the subject or not,
+    and its fused scores are ranks, so no cutoff is trusted: the tutor is
+    told to build on the ones about the subject and to name them (``used``).
+
+    Args:
+        subject: The lesson's subject.
+
+    Returns:
+        The library's best passages for it (``source_id``, ``source_title``,
+        ``page``, ``text``); none without a library or the ``sources`` extra
+        (never raises).
+    """
+    try:
+        return sources.search(subject)
+    except Exception:
+        log.warning("library search for a lesson failed", exc_info=True)
+        return []
+
+
+def _library_block(passages: list[dict]) -> str:
+    """The prompt's numbered library passages.
+
+    Args:
+        passages: The search's passages.
+
+    Returns:
+        The block, or '' for none.
+    """
+    if not passages:
+        return ""
+    lines = []
+    for number, passage in enumerate(passages, start=1):
+        page = f", p.{passage['page']}" if passage.get("page") else ""
+        lines.append(f"[P{number}] ({passage['source_title']}{page})\n{passage['text']}")
+    return "FROM THE READER'S LIBRARY:\n\n" + "\n\n".join(lines) + "\n\n"
+
+
+def _grounding(passages: list[dict], used: list[int]) -> LessonSources | None:
+    """The passages a lesson says it built on, grouped by source.
+
+    Args:
+        passages: The passages it was given, numbered from 1.
+        used: The numbers it named; unknown ones are dropped.
+
+    Returns:
+        The event, or None when it built on none.
+    """
+    picked = [passages[number - 1] for number in dict.fromkeys(used) if 1 <= number <= len(passages)]
+    if not picked:
+        return None
+    order = list(dict.fromkeys(passage["source_id"] for passage in picked))
+    titles = {passage["source_id"]: passage["source_title"] for passage in picked}
+    library = [{"id": source_id, "title": titles[source_id]} for source_id in order]
+    grouped: dict[str, events.FoundSource] = {}
+    for passage in picked:
+        source_id = passage["source_id"]
+        entry = grouped.setdefault(
+            source_id,
+            events.FoundSource(source=order.index(source_id) + 1, title=titles[source_id]),
+        )
+        entry.passages += 1
+        page = passage.get("page")
+        if page and page not in entry.pages:
+            entry.pages.append(page)
+        entry.hits.append(events.FoundPassage(page=page or None, text=passage.get("text", "")))
+    for entry in grouped.values():
+        entry.pages.sort()
+        entry.hits.sort(key=lambda found: found.page or 0)
+    return LessonSources(
+        sources=[grouped[source_id] for source_id in order],
+        refs={
+            key: events.SourceRef(**ref)
+            for key, ref in prompts.source_refs(library, "").items()
+        },
+    )
 
 
 def _path_block(path: list[Step]) -> str:
@@ -383,6 +482,7 @@ def lesson(
     abstract: str,
     needed_by: list[Need] | None = None,
     pictures: Pictures | None = None,
+    passages: list[dict] | None = None,
 ) -> Iterator[LessonEvent]:
     """Teach one course item, streamed.
 
@@ -394,10 +494,13 @@ def lesson(
         needed_by: Every item that needs it, each with why (v8.23.0), for the
             closing "How it fits in" section.
         pictures: Write it with images (v8.24.0); None for a quick response.
+        passages: The reader's library passages on the subject
+            (``library_passages``, v9.76.0), for it to build on.
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
-        with images the tutor's ``Step``s and each ``LessonImage`` it places.
+        with images the tutor's ``Step``s and each ``LessonImage`` it places;
+        then ``LessonSources`` when it built on any of ``passages``.
         The caller wraps this in ``streams.terminated`` for the closing
         ``Done``/``Error``.
 
@@ -411,14 +514,21 @@ def lesson(
     parts.append(_needs_block(needed_by or []))
     if abstract:
         parts.append(f"ABSTRACT: {abstract}\n\n")
+    passages = passages or []
+    if passages:
+        parts.append(_library_block(passages) + LIBRARY_PROMPT + "\n\n")
     parts.append(f"Aim for about {words} words.")
 
     deps = _image_deps(item.title, pictures, paper_lesson=item.kind == "paper")
+    used: list[int] = []
     if deps is None:
-        yield from _stream_text(lesson_agent, "".join(parts))
+        yield from _stream_text(lesson_agent, "".join(parts), used=used)
     else:
         parts.append(_image_count(deps))
-        yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps)
+        yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps, used=used)
+    grounding = _grounding(passages, used)
+    if grounding is not None:
+        yield grounding
 
 
 def _image_deps(
@@ -466,7 +576,11 @@ def _image_count(deps: images.LessonDeps) -> str:
 
 
 def _stream_text(
-    agent: Agent[Any, Lesson], prompt: str, deps: images.LessonDeps | None = None
+    agent: Agent[Any, Lesson],
+    prompt: str,
+    deps: images.LessonDeps | None = None,
+    *,
+    used: list[int] | None = None,
 ) -> Iterator[LessonEvent]:
     """Run a lesson-shaped agent and stream its ``text`` field as it is written.
 
@@ -484,6 +598,8 @@ def _stream_text(
         agent: The lesson or synthesis agent, plain or with images.
         prompt: The run's user prompt.
         deps: The image run-state, for an agent with images.
+        used: Filled in, once the run ends, with the library passages it
+            says it built on (``Lesson.used``, v9.76.0).
 
     Yields:
         ``Token`` events carrying the Markdown as it is written; with images,
@@ -551,6 +667,8 @@ def _stream_text(
     remainder = final.text[len(emitted) :]
     if remainder:
         yield events.Token(text=remainder)
+    if used is not None:
+        used.extend(final.used)
 
 
 def _members_block(members: list[Step]) -> str:

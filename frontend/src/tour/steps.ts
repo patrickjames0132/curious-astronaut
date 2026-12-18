@@ -747,7 +747,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     title: 'The lesson',
     body:
       'What the item is, why the course needs it, and its lesson: written for this course ' +
-      'the first time you open it, and kept after that.',
+      'the first time you open it, and kept after that. When your library covers the ' +
+      'concept, the lesson builds on it, and a provenance line under it shows which passages.',
   },
   {
     target: '[data-tour="lesson-known"]',

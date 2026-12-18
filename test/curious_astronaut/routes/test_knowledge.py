@@ -129,7 +129,7 @@ def test_a_lesson_streams_without_references_and_replays_from_the_cache(client, 
     def neighbors(paper_id, relation, limit, provider):
         raise AssertionError("a lesson must not fetch the reference list")
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
         calls.append(item.title)
         seen_needs.append([need.title for need in needed_by])
         yield events.Token(text="Q-learning ")
@@ -169,8 +169,41 @@ def test_a_lesson_streams_without_references_and_replays_from_the_cache(client, 
     assert calls == ["Q-learning"]
 
 
+def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, monkeypatch):
+    """v9.76.0: the library's passages reach the tutor, its ``sources`` frame
+    streams and replays from the cache, and a library that now holds the
+    subject keys a new lesson."""
+    library: list[dict] = []
+    given = []
+    grounding = tutor.LessonSources(
+        sources=[events.FoundSource(source=1, title="Sutton & Barto", passages=1, pages=[131])],
+        refs={"1": events.SourceRef(source_id="sutton", title="Sutton & Barto", pdf=True)},
+    )
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+        given.append(passages)
+        yield events.Token(text="TD bootstraps.")
+        if passages:
+            yield grounding
+
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject: list(library))
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    body = {"item": {"title": "TD learning", "kind": "concept"}, "path": [], "paper_id": "dqn"}
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert given == [[]]
+    # The library gains the subject: a new lesson, built on it.
+    library.append({"source_id": "sutton", "source_title": "Sutton & Barto", "page": 131, "text": "TD."})
+    first = _frames(client.post("/api/knowledge/lesson", json=body))
+    sent = grounding.model_dump(exclude={"type"})
+    assert first[-2:] == [("sources", sent), ("done", {})]
+    assert len(given) == 2 and given[1][0]["source_id"] == "sutton"
+    again = _frames(client.post("/api/knowledge/lesson", json=body))
+    assert again == [("token", {"text": "TD bootstraps."}), ("sources", sent), ("done", {})]
+    assert len(given) == 2
+
+
 def test_a_failed_lesson_is_not_cached(client, monkeypatch):
-    def lesson(item, why, path, abstract, needed_by, pictures=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
         yield events.Token(text="half a les")
         raise RuntimeError("stream dropped")
 
@@ -312,7 +345,7 @@ PLACED = tutor.images.LessonImage(
 def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
         seen.append(pictures)
         yield tutor.images.Step(text="Searching the web for a Q table…")
         yield events.Token(text="Q-learning fills a table.\n\n<<FIG 1>>")
@@ -341,7 +374,7 @@ def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeyp
 def test_a_quick_response_is_its_own_lesson_written_without_images(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
         seen.append(pictures)
         yield events.Token(text="Quick." if pictures is None else "With images.")
 

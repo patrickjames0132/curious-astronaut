@@ -22,6 +22,7 @@ import workspace from '../../src/store/workspace'
 import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
+  knowledgeLessonCleared,
   knowledgeOpened,
   newExploration,
   type ThreadRecord,
@@ -568,6 +569,48 @@ it('opens a lesson on its lead image, wherever the tutor put its marker (v8.32.0
       : element.textContent,
   )
   expect(order).toEqual(['lead', 'Q-learning learns values.', 'figure', 'It updates a table.'])
+})
+
+it('a lesson built on the library says so under it, and opens its passages (v9.76.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'streamLesson').mockImplementationOnce(async (_body, handlers) => {
+    handlers.onToken('Q-learning learns values.')
+    handlers.onSources?.({
+      sources: [
+        {
+          source: 1,
+          title: 'Sutton & Barto',
+          passages: 1,
+          pages: [131],
+          hits: [{ page: 131, text: 'Q-learning is off-policy TD control.' }],
+        },
+      ],
+      refs: { '1': { source_id: 'sutton', title: 'Sutton & Barto', pdf: true } },
+    })
+    handlers.onDone()
+  })
+  const opened = vi.fn()
+  window.addEventListener('curious-astronaut:source-open', opened)
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  await waitFor(() => expect(course().nodes['q learning'].grounding?.sources).toHaveLength(1))
+  fireEvent.click(screen.getByRole('button', { name: /grounded in 1 of your sources/ }))
+  fireEvent.click(screen.getByText(/Q-learning is off-policy TD control/))
+  window.removeEventListener('curious-astronaut:source-open', opened)
+  expect(opened).toHaveBeenCalledOnce()
+  // A rewrite that builds on nothing drops what the old one was built on.
+  vi.spyOn(api, 'streamLesson').mockImplementationOnce(async (_body, handlers) => {
+    handlers.onToken('Rewritten.')
+    handlers.onDone()
+  })
+  act(() => {
+    store.dispatch(knowledgeLessonCleared({ threadId: 'dqn', nodeId: 'q learning' }))
+  })
+  await waitFor(() => expect(course().nodes['q learning'].lesson).toBe('Rewritten.'))
+  expect(course().nodes['q learning'].grounding).toBeUndefined()
+  expect(screen.queryByRole('button', { name: /of your sources/ })).toBeNull()
 })
 
 it('a quick response stops the image search and writes the lesson now', async () => {

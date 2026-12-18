@@ -30,6 +30,7 @@
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from 'react'
 import type { AnswerFigure } from '../api'
 import FigCard from '../figures/FigCard'
+import LessonGrounding from './LessonGrounding'
 import { splitAnswer, splitLead } from '../figures/split'
 import Fold from '../ui/Fold'
 import QuickResponse from '../ui/QuickResponse'
@@ -857,6 +858,8 @@ export default function KnowledgePanel({
                   )}
                 </aside>
               )}
+              {/* What of the reader's library it built on (v9.76.0). */}
+              {node.lesson && <LessonGrounding grounding={node.grounding} />}
             </>
           ) : (
             !draft?.error &&
