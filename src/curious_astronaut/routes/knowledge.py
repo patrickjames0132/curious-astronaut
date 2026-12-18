@@ -24,6 +24,9 @@ tutor's two knobs, so changing ``children`` or ``lesson_words`` in settings
 misses the old entries instead of serving lessons written to the old length.
 A breakdown asked for ``fresh`` (v8.23.0, "Break it down again") is the one
 way past the cache: it writes over its entry. There is no TTL on purpose.
+A lesson's key also holds the reader's library passages on its subject
+(v9.76.0), when there are any, since the lesson builds on them: a library
+that gains the subject writes a new lesson.
 The reader's "ALREADY IN THE COURSE" list is deliberately *not* in the key:
 it only nudges naming, and the frontend merges repeats by name either way.
 
@@ -311,25 +314,33 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
 
     Yields:
         ``token`` frames, with images ``step`` and ``image`` frames, then
-        ``done``; or ``error``. A cached lesson is one ``token`` and its
-        ``image`` frames.
+        ``done``; or ``error``. A cached lesson is one ``token``, its
+        ``image`` frames and its ``sources`` frame (v9.76.0).
     """
     if isinstance(cached, dict) and isinstance(cached.get("text"), str):
         yield sse("token", {"text": cached["text"]})
         for placed in cached.get("images") or []:
             yield sse("image", placed)
+        if isinstance(cached.get("sources"), dict):
+            yield sse("sources", cached["sources"])
         yield sse("done", {})
         return
     written: list[str] = []
     placed_images: list[dict] = []
+    grounding: dict | None = None
     try:
         for event in streams.terminated(lesson):
             if isinstance(event, events.Token):
                 written.append(event.text)
             elif isinstance(event, tutor.images.LessonImage):
                 placed_images.append(event.model_dump(exclude={"type"}))
+            elif isinstance(event, tutor.LessonSources):
+                grounding = event.model_dump(exclude={"type"})
             elif isinstance(event, events.Done) and written:
-                cache.set(key, {"text": "".join(written), "images": placed_images})
+                entry: dict[str, Any] = {"text": "".join(written), "images": placed_images}
+                if grounding is not None:
+                    entry["sources"] = grounding
+                cache.set(key, entry)
             yield sse(event.type, event.model_dump(exclude={"type"}))
     except Exception:
         log.exception("lesson stream failed")
@@ -351,13 +362,16 @@ def api_lesson() -> ResponseReturnValue:
         so none is fetched here. Since v8.24.0 a lesson is written **with
         images** unless ``quick`` is set: ``paper: {id, arxiv_id?, title}``
         and ``provider`` tell its image tools where the course paper's
-        figures are.
+        figures are. Since v9.76.0 the reader's library is searched for the
+        subject first, and the lesson builds on the passages about it,
+        listed in a ``sources`` frame after the text.
 
     Returns:
         An SSE stream of ``token`` frames (with images, ``step`` frames, one
-        status line each, and an ``image`` frame per image placed), then
-        ``done`` or ``error``. A cached lesson arrives as one ``token`` and
-        its ``image`` frames. HTTP 400 for a malformed body.
+        status line each, and an ``image`` frame per image placed), a
+        ``sources`` frame when it built on the library, then ``done`` or
+        ``error``. A cached lesson arrives as one ``token``, its ``image``
+        frames and its ``sources``. HTTP 400 for a malformed body.
     """
     payload = request.get_json(silent=True) or {}
     raw_item = payload.get("item") or {}
@@ -375,6 +389,15 @@ def api_lesson() -> ResponseReturnValue:
 
     words = factory.agent_entry("tutor").extras["lesson_words"]
     pictures = _pictures(payload)
+    # The library's passages on the subject (v9.76.0) key the lesson too: a
+    # library that now holds the subject writes a new one. Keyed only when
+    # there are any, so a reader without a library keeps the cached lessons.
+    passages = tutor.library_passages(item.title)
+    library = (
+        [[[passage["source_id"], passage.get("page"), passage["text"]] for passage in passages]]
+        if passages
+        else []
+    )
     # v4: lessons end with a marked "How it fits in" section covering every
     # item that needs them (v8.23.0). A v3 entry has no such section.
     key = "tutor:lesson:v4:" + _digest(
@@ -386,13 +409,16 @@ def api_lesson() -> ResponseReturnValue:
             [need.model_dump() for need in needed_by],
             paper_id,
             *_with_images(pictures),
+            *library,
         ]
     )
     cached = None if payload.get("fresh") is True else cache.get(key)
     if isinstance(cached, dict) and isinstance(cached.get("text"), str):
         return sse_response(_relay(key, cached, iter([])))
     return sse_response(
-        _relay(key, None, tutor.lesson(item, why, path, abstract, needed_by, pictures))
+        _relay(
+            key, None, tutor.lesson(item, why, path, abstract, needed_by, pictures, passages)
+        )
     )
 
 

@@ -828,3 +828,8 @@
   padding: 0;
   font-weight: 600;
 }
+
+/* The line under a lesson built on the reader's library (v9.76.0). */
+.lesson-grounding {
+  margin-top: 14px;
+}

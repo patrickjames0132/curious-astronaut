@@ -5,7 +5,14 @@
  */
 import { createAction, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
-import type { AnswerFigure, KnowledgeChild, PaperDetails, Provider, SessionData } from '../api'
+import type {
+  AnswerFigure,
+  KnowledgeChild,
+  LessonGrounding,
+  PaperDetails,
+  Provider,
+  SessionData,
+} from '../api'
 import {
   isCurrentMap,
   withChildren,
@@ -602,10 +609,11 @@ const slice = createSlice({
     },
     /** Keep a finished lesson, so reopening it costs nothing; also how a
      * lesson's rewritten "How it fits in" section lands (v8.23.0). A new
-     * lesson lands with its images (v8.24.0); a rewrite keeps the ones it has.
+     * lesson lands with its images (v8.24.0) and the library passages it
+     * built on (v9.76.0); a rewrite of its closing section keeps both.
      * @param state Exploration state.
      * @param action The thread, the item, the lesson's Markdown, the items its
-     *   closing section was written for, and its images.
+     *   closing section was written for, its images, and its grounding.
      */
     knowledgeLessonWritten(
       state,
@@ -615,9 +623,10 @@ const slice = createSlice({
         text: string
         fitFor?: string[]
         images?: AnswerFigure[]
+        grounding?: LessonGrounding
       }>,
     ) {
-      const { threadId, nodeId, text, fitFor, images } = action.payload
+      const { threadId, nodeId, text, fitFor, images, grounding } = action.payload
       updateKnowledge(state, threadId, (map) =>
         map.nodes[nodeId]
           ? {
@@ -629,6 +638,7 @@ const slice = createSlice({
                   lesson: text,
                   ...(fitFor && { fitFor }),
                   ...(images && { images }),
+                  ...(grounding && { grounding }),
                   freshLesson: undefined,
                 },
               },
@@ -669,7 +679,7 @@ const slice = createSlice({
       })
     },
     /** Clear a lesson to be written again (v8.24.0, ↻ "Rewrite this lesson"):
-     * its text, images and what its closing section was written for go, and
+     * its text, images, grounding and what its closing section was written for go, and
      * it is marked `freshLesson`, so it is written past the server's cache.
      * @param state Exploration state.
      * @param action The thread and the item.
@@ -679,7 +689,13 @@ const slice = createSlice({
       updateKnowledge(state, threadId, (map) => {
         const node = map.nodes[nodeId]
         if (!node?.lesson) return map
-        const { lesson: _lesson, fitFor: _fitFor, images: _images, ...rest } = node
+        const {
+          lesson: _lesson,
+          fitFor: _fitFor,
+          images: _images,
+          grounding: _grounding,
+          ...rest
+        } = node
         return { ...map, nodes: { ...map.nodes, [nodeId]: { ...rest, freshLesson: true } } }
       })
     },

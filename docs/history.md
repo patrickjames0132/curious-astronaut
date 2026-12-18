@@ -1124,6 +1124,43 @@
 
 ### AI teacher & lectures
 
+- [x] **Where the tutor's lessons come from: your library first**
+      *(v9.76.0, Patrick, 2026-12-18)* — the decision before the build, and
+      the build. The question: should the tutor draw on the web, S2/OA
+      papers and the reader's library when it writes a lesson, or always
+      write from its own knowledge? Patrick chose **the library when it has
+      the subject, the model's own knowledge otherwise**: no web or paper
+      search for the prose. Images are unchanged (library, papers,
+      Wikipedia and the web, lead image first since v8.32.0). Absorbs the
+      Phase 5 follow-up "Let the tutor draw on the reader's library".
+      - **Before writing a lesson the server searches the library** for the
+        concept and hands the tutor the nearest passages, numbered `[P1]`…
+        The tutor builds on the ones about the subject (their framing,
+        notation, examples), fills gaps from its own knowledge, ignores the
+        rest, and lists the ones it used in `used`. No citation markers in
+        the prose.
+      - **No relevance cutoff.** The search's fused scores are ranks, and it
+        always returns its nearest passages even when nothing is about the
+        concept, so a threshold would be a guess. The tutor judges, as
+        Nova's `cited` does.
+      - **A provenance line under the lesson** (Patrick's choice over inline
+        markers): "grounded in N of your sources ✦", like Nova's answers,
+        folds open to the passages used, grouped by source in page order,
+        each opening in the Library at its page. A lesson that used none has
+        no line. The line is cached with the lesson and replayed with it.
+      - **Cached lessons survive.** The library's passages join the lesson's
+        cache key only when there are any, so a reader without a library
+        keeps every lesson already written. ⋮ → Rewrite this lesson writes
+        one against the library.
+      - Not yet: **syntheses don't search the library**; they're written
+        from their concepts' own lessons.
+      - Verified by the tutor's tests (the prompt block, `used` filtered and
+        grouped, a search that never raises), the route's relay-and-replay
+        test, and `KnowledgeNetwork.test.tsx` (the line appears, opens a
+        passage, and goes when the lesson is cleared).
+      *(Patrick, 2026-12-17; library half from the `todos.md` inbox,
+      2026-10-09; shipped 2026-12-18.)*
+
 - [x] **Nova reads the course: its lessons, its nodes, and the gold they
       light** *(v9.71.0, Patrick, 2026-12-17)* — the Knowledge Graph's first
       two Backlog tickets, built together: "What Nova knows of the

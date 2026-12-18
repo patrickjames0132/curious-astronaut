@@ -26,8 +26,10 @@ tutor/
   and returns `Child`ren: a concept `name` and the `why` the item needs it.
   The result comes back whole, not streamed: an expansion is a short list,
   and the frontend shows a turning ring on the node until it arrives.
-- **`lesson(item, why, path, abstract, needed_by)`** streams `Token` events
-  and nothing else: lessons don't cite (v8.17.0). It uses the same
+- **`lesson(item, why, path, abstract, needed_by, pictures, passages)`**
+  streams `Token` events, and no citation markers: lessons don't cite
+  (v8.17.0). Since v9.76.0 it closes with a `LessonSources` event when it
+  built on the reader's library (see "Built on your library"). It uses the same
   structured-output streaming as the researcher (a `Lesson.text` field read
   out of the output tool's partial JSON), so no preamble can leak into the
   page.
@@ -123,6 +125,43 @@ settings modal's "Apply Default Models" gives it the vendor's advanced model.
 - **Fewer is allowed.** The prompt asks for at most `children` items, and an
   empty list for an elementary concept rather than padding. The cap is also
   enforced after the call.
+
+## Built on your library (v9.76.0)
+
+Patrick's decision on the Backlog's "Where the tutor's lessons come from"
+(2026-12-17): **the prose builds on the reader's library when it has the
+subject**, and is written from what the model knows when it doesn't. The web
+and papers stay out of the prose: a course has many lessons and every one
+would pay for the searches, while Nova's chat already goes further on
+request (it reads the lessons and then searches). Images were already
+searched for everywhere (below), so they're unchanged.
+
+- **`library_passages(subject)`** searches the library for the lesson's
+  subject (`sources.search`, the library's own `search_k`), and never raises:
+  no library, or no `sources` extra, is no passages. The route calls it,
+  because the passages key the cache (below).
+- **No cutoff decides what "has the subject" means.** The search always
+  returns its nearest passages, about the subject or not, and its fused
+  scores are ranks, not an absolute measure. So the tutor judges: the
+  passages reach the prompt numbered (`[P1] (Sutton & Barto, p.131)`) with
+  `LIBRARY_PROMPT`, which says to build on the ones about the subject
+  (their framing, notation and examples, so the lesson matches what the
+  reader is studying), ignore the rest, and list the ones it used in
+  `Lesson.used`. The same way Nova's answers say what they `cited`.
+- **Still no markers in the prose.** The grounding shows under the lesson
+  instead: `_grounding` turns `used` into a `LessonSources` event (unknown
+  numbers and repeats dropped, one entry per source in the order first
+  used, its passages in page order, each source numbered with the
+  `SourceRef` that opens it), sent after the text. The panel renders it as
+  Nova's answers do: "grounded in 2 of your sources", folding open to the
+  passages. A lesson that used none sends nothing.
+- **The cache.** `routes/knowledge.py` keys a lesson by its passages too,
+  so a library that gains the subject writes a new lesson rather than
+  serving the old one; keyed only when there are passages, so a reader
+  without a library keeps the lessons already cached. The cached entry
+  keeps the `sources` frame and replays it.
+- **Syntheses don't search yet**: they're written from the concepts' own
+  lessons.
 
 ## Lesson images
 
@@ -285,5 +324,10 @@ can be had, or past its nudges) with only its kept draft streamed, an
 image's own caption standing in place of the tutor's description (and the
 tutor's used for a file-name alt), Wikipedia's figures from the subject's
 article, and the course paper's figures offered only in its own lesson.
-The routes' grounding,
-caching and degradation are tested in `test/curious_astronaut/routes/test_knowledge.py`.
+A lesson built on the library is covered there too (v9.76.0): the
+passages numbered in its prompt, only the ones it used coming back, grouped
+by source in page order, nothing said when it used none, and the search
+never raising. The routes' grounding,
+caching and degradation are tested in `test/curious_astronaut/routes/test_knowledge.py`,
+including a lesson's `sources` frame streaming and replaying, and a library
+that gains the subject keying a new lesson.
