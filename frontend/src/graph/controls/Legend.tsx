@@ -7,12 +7,16 @@
  * has been expanded, and the dotted ring while a scoped paper is on screen
  * that the view filters would otherwise hide. The edges need no entry of
  * their own: they draw in the same two colours, seen from the paper in focus
- * (v8.22.0), which the References and Citations tooltips say.
+ * (v8.22.0), which the References and Citations tooltips say. Squeezed by
+ * the find bar or a docked panel, it eases onto its new lines
+ * (`ui/useSmoothWrap`) rather than jumping.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { useRef } from 'react'
+import { useSmoothWrap } from '../../ui/useSmoothWrap'
 import { EXPANDED_COLOR, REL_COLOR } from '../theme'
 import '../graph.css'
 
@@ -36,8 +40,11 @@ export default function Legend({
   hasSurveys = false,
   hasGhosts,
 }: LegendProps) {
+  // Squeezed onto a second line, it eases there rather than jumping.
+  const rowRef = useRef<HTMLDivElement>(null)
+  useSmoothWrap(rowRef)
   return (
-    <div className="legend" data-tour="legend">
+    <div className="legend" data-tour="legend" ref={rowRef}>
       <span>
         <i style={{ background: REL_COLOR.seed }} />
         <span className="legend-label">Seed</span>

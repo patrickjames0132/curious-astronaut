@@ -200,5 +200,6 @@ matching the Knowledge Graph’s layout. The legend wraps between entries and
 ellipsizes labels that cannot fit; its swatches and the collapsed find button
 keep their size. Opening find caps the pill at 65% of the available row and
 lets its input shrink, so resizing the browser or opening panels cannot make
-the two overlays cover each other. The row passes empty-space pointer events
+the two overlays cover each other. Squeezed onto another line, the legend
+eases there (`ui/useSmoothWrap`, 2026-12-18) rather than jumping. The row passes empty-space pointer events
 through to the graph.

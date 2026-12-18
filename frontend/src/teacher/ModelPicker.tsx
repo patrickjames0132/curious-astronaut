@@ -281,7 +281,7 @@ export default function ModelPicker({
         >
           <div className="scope-pop-head">
             <span className="model-pop-title">
-              Answer with
+              Select Model
               {/* Refreshing a list already shown: the first load's spinner
                   is in the footer, where the list will go. */}
               {loading && choices !== null && (
@@ -299,7 +299,17 @@ export default function ModelPicker({
               </button>
             </span>
           </div>
-          <label className="scope-item">
+          {/* The whole row carries the full name (Patrick, 2026-12-18): a long
+              one is cut short with an ellipsis, and the radio and padding
+              should show it too, not only the text. */}
+          <label
+            className="scope-item"
+            title={
+              choices?.configured
+                ? `Settings default · ${modelName(choices.configured)}`
+                : 'Settings default'
+            }
+          >
             <input type="radio" name={radioName} checked={!picked} onChange={() => choose(null)} />
             <span className="scope-item-title">
               Settings default
@@ -319,16 +329,14 @@ export default function ModelPicker({
                 {choices?.models.models[vendor]?.map((name) => {
                   const value = `${vendor}:${name}`
                   return (
-                    <label key={value} className="scope-item">
+                    <label key={value} className="scope-item" title={name}>
                       <input
                         type="radio"
                         name={radioName}
                         checked={picked === value}
                         onChange={() => choose(value)}
                       />
-                      <span className="scope-item-title" title={name}>
-                        {name}
-                      </span>
+                      <span className="scope-item-title">{name}</span>
                     </label>
                   )
                 })}

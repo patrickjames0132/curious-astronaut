@@ -86,7 +86,21 @@ bottom while an answer builds **only if the reader is already there** —
 scrolling up mid-answer to re-read must not be fought — with one exception:
 starting a turn (a send from the bar, or a reroute click, which is by
 definition made from further up) re-arms the follow, so the new turn's first
-frame lands in view rather than below the fold. Lectures are ordinary
+frame lands in view rather than below the fold. Since 2026-12-18 it
+**glides** there (one smooth scroll, then a snap to whatever streamed in
+meanwhile; the follow holds off until it lands), and any new question in the
+chat on screen does the same, whoever asked it: the bar, or a Nova button
+from another view (Fix with Nova, Explain), noticed by its question count
+rather than by a call from the bar.
+
+**With no chat to talk in** (2026-12-18), the docked panel shows a line and a
+**Start chatting** button (`newDockChat`) in place of the transcript: the
+exploration's chats were deleted, or its only one was a search box and went
+when the paper it found opened (`store/chats`'s `searchOnly`). The bar stays
+usable: a question sent starts a chat (`newDockChat`) and is asked there
+once the panel has it (`queuedAsk`), through the ordinary send path. Opening a paper from such a
+chat doesn't open the dock either, as following a real conversation does:
+there's nothing to keep in view. Lectures are ordinary
 chat replies with beats, including real figures and citations. (A `/lecture`
 command was the explicit path from v7.21.0 to v7.23.0; asking in words
 replaced it once the router could read everything the command said, and more.)
@@ -291,8 +305,9 @@ Four pieces of the composer are shared with the Knowledge Graph Assistant
   "Settings default" that goes back to Settings → Agents. Listing takes a
   second, so a fetch shows the shared `.spin` (Patrick, 2026-12-16): beside
   "Loading models…" where the list will go on the first open, and beside the
-  "Answer with" header while a later open refetches behind the list it
-  already has. The pick is the
+  "Select Model" header (until 2026-12-18 "Answer with") while a later open refetches behind the list it
+  already has. Each row carries its full name as a tooltip, for one the
+  popover cuts short. The pick is the
   conversation's (`Conversation.model`), sent with its every ask and read by
   the assistant's `main._model`; docked, a dot on the icon says the chat has
   its own. The bar's popovers stay one-at-a-time (`openScope`). On the
