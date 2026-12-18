@@ -483,6 +483,32 @@ than deleted so the plan doesn't get re-proposed.
       of library sources" above, which would make the library thread-local
       instead. *(From the `todos.md` inbox, 2026-10-20.)*
 
+- [ ] **Skills the reader writes: tell Nova how to work with you** — today
+      Nova's skills (`agents/skills/*.md`: `teaching-voice`, `figures`,
+      `citation-discipline`, the `workflows/`) are ours, fixed in code and
+      wired into each agent's `SKILLS` tuple. Let the reader add their own, so
+      they can say how *they* want Nova to answer: more concise answers, a
+      house coding style for Skylab, a different framing for lectures, or a
+      different way into the literature (e.g. "start from the most recent
+      survey", "favor under-cited work"). **To settle when it's picked up:**
+      - **Where they live and what they are.** Plain Markdown files, like ours
+        (likely a folder beside Skylab's, so they're editable anywhere), with
+        a short header saying which of Nova's jobs each applies to (answers,
+        lectures, Skylab, research) and whether it's always on or switched on
+        per thread.
+      - **Where they're managed.** A Settings sub-page (plain rows,
+        sub-pages over controls on the landing page), plus maybe a quick
+        toggle in Nova's bar.
+      - **Precedence.** A reader's skill shapes *style*; it must not override
+        the grounding rules (`citation-discipline`, `_must_have_looked` —
+        "grounding is the product") unless that's settled deliberately.
+      - **Reuse.** The "Tune the agents' citation-count weighting via a
+        skill" ticket (Enhancements & tech debt) is a natural first skill,
+        and the gap noted under "The guard is gated on a field the model
+        writes" ("answer from your own knowledge, don't search") is one a
+        reader skill would want to express.
+      *(From Patrick, 2026-12-18.)*
+
 ### Knowledge Graph
 
 > Gathered 2026-12-17 so the Knowledge Graph's open work sits in one place
@@ -2193,6 +2219,33 @@ than deleted so the plan doesn't get re-proposed.
       so the budget's "cell runs" and "tries per cell" don't apply), and
       whether Keep all / Revert all carries over as is.
 
+      **Ticket: other languages, starting with R, Julia and Rust, and an
+      Install button when a kernel is missing** (Patrick, 2026-12-18). Skylab
+      is Python-only today: one environment (`data/skylab-python`), one
+      private kernel spec, ruff for squiggles, and Nova's notebook tools and
+      prompts assume Python. Each language has a Jupyter kernel already
+      (**IRkernel** for R, **IJulia** for Julia, **evcxr_jupyter** for Rust),
+      so the engine side stays borrowed; the work is everything around it:
+      - **A kernel per notebook, from its metadata.** Read
+        `metadata.kernelspec` / `language_info` and start the matching
+        kernel; a New notebook menu that asks which language.
+      - **When the kernel isn't installed** — Python included — the warning
+        carries an **Install** button that downloads and installs it (the
+        language runtime if needed, then its kernel package), with progress,
+        into Skylab's own space rather than the reader's global setup where
+        possible. This overlaps the "Notebook Python" ticket's
+        offer-to-install-`ipykernel`: build one install flow for both.
+      - **Per-language editor intelligence.** CodeMirror language modes;
+        completion and hover already come from the kernel; lint is per
+        language (ruff only knows Python) or off.
+      - **Nova.** Its run/edit tools are language-neutral over the kernel
+        protocol, but the prompts, the `%pip` rule and Fix with Nova assume
+        Python.
+      **Expect a serious rewrite** of `services/skylab/` (and parts of
+      `frontend/src/skylab/`): "one environment, one spec" is baked in. Do it
+      through the kernel-provider seam above, so Pyodide/Docker/AWS stay
+      possible, and scope it before building.
+
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
         folder stays. Never silently delete the reader's files.
@@ -2278,6 +2331,29 @@ than deleted so the plan doesn't get re-proposed.
       "rename a source (alias)" ticket under UI & rendering polish: once a
       source has a reader, its title bar is one more place a hashed
       filename shows.
+
+- [ ] **Nova keeps watch: an always-on agent for each exploration's field**
+      *(From Patrick, 2026-12-18 — **brainstorm together before planning**.)*
+      Still Nova to the reader, but a sub-agent that runs in the background:
+      it pulls and summarizes the **latest papers or news** in an
+      exploration's space and **notifies the reader** as updates arrive. It
+      can also **suggest where to pick back up** when the reader has been away
+      (what changed since, which thread or lesson was left mid-way). Use cases
+      beyond these are still to be brainstormed. **Questions to bring to that
+      session:**
+      - **What "always on" means** for a local app: a scheduler inside
+        `astronaut serve` (only while it runs), an OS-level job, or catch-up
+        on next launch. Cost and S2 rate limits for keyless users.
+      - **Where updates come from**: S2 (new citations of the exploration's
+        seeds, recommendations), arXiv listings, and what "news" means beyond
+        papers. Keep providers behind the neutral seams.
+      - **How it notifies**: in-app (a badge/inbox on the exploration), the
+        browser's Notification API, or OS notifications; how quiet by
+        default, and opt-in per exploration.
+      - **What it may do unprompted**: summarize only, or also add papers to
+        the graph / draft a note in Skylab (ask-first, like Skylab's modes).
+      - **"Welcome back"**: what Nova reads to suggest a restart point
+        (recent threads, course progress, Skylab changes).
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,
