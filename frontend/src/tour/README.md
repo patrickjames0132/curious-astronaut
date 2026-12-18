@@ -50,7 +50,7 @@ tools, the ↑ back up to the cards, the detail panel, the astronaut that opens 
 assistant — which docks on the Citation Graph alone — the lectures, the Q&A
 researcher) auto-runs when the first
 graph lands; **KNOWLEDGE_TOUR** (the graph's colours and gestures, the
-legend, the folding course controls with 2D/3D, the lesson panel and its
+legend, the folding course controls with 2D/Pyramid, the lesson panel and its
 citations) auto-runs on the first course, since v8.14.0; **READER_TOUR**
 (the text's live citations, refs and footnotes, the contents, the highlight
 menu and the Reader Assistant's 🎓 since v8.38.0, the Text/PDF switch since

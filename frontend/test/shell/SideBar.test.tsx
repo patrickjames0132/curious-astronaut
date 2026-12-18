@@ -16,6 +16,7 @@ import { takeDraft } from '../../src/teacher/composerDraft'
 import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
 import * as api from '../../src/api'
 import { forgetBusy, markBusy } from '../../src/tools/busy'
+import { LIBRARY_EMBEDDING_BUSY } from '../../src/library/Sources'
 
 afterEach(() => {
   cleanup()
@@ -28,7 +29,7 @@ afterEach(() => {
 /** Mount the actual sidebar with an exploration containing one graph.
  * @returns Store and parent record for navigation assertions.
  */
-async function setup(open = true) {
+async function setup(open = true, working = false, libraryAnswering = false) {
   vi.spyOn(api, 'fetchGraphStream').mockResolvedValue({
     seed: { id: 'paper', title: 'Graph paper' },
     nodes: [],
@@ -65,6 +66,8 @@ async function setup(open = true) {
         provider="s2"
         onProviderChange={() => {}}
         loadingGraph={false}
+        workingSessionIds={working ? [record.id] : []}
+        libraryAnswering={libraryAnswering}
       />
     )
   }
@@ -208,7 +211,7 @@ it('opens the exploration tree from the folded rail and closes after selecting a
   )
 })
 
-it('spins on Skylab while a place link opens its paper, open or folded', async () => {
+it('spins on Skylab while a place link opens its paper, or bubbles the beaker folded', async () => {
   await setup()
   const skylab = () => document.querySelector<HTMLElement>('.rail-skylab')!
   expect(skylab().querySelector('.spin')).toBeNull()
@@ -217,10 +220,11 @@ it('spins on Skylab while a place link opens its paper, open or folded', async (
   expect(skylab().title).toBe('Opening Playing Atari in the Reader…')
   cleanup()
   await setup(false)
-  // Folded, in the beaker's place.
-  expect(skylab().querySelector('.rail-glyph .spin')).toBeTruthy()
-  act(() => setOpening(null))
+  // Folded, the beaker bubbles.
+  expect(skylab().querySelectorAll('.rail-glyph .skylab-bubbling .skylab-bubble')).toHaveLength(3)
   expect(skylab().querySelector('.spin')).toBeNull()
+  act(() => setOpening(null))
+  expect(skylab().querySelector('.skylab-bubbling')).toBeNull()
 })
 
 it('says Running… on Skylab while a notebook runs, naming it, open or folded', async () => {
@@ -235,8 +239,49 @@ it('says Running… on Skylab while a notebook runs, naming it, open or folded',
   expect(skylab().title).toContain('Running: dqn.ipynb')
   cleanup()
   await setup(false)
-  // Folded, the spinner takes the beaker's place.
-  expect(skylab().querySelector('.rail-glyph .spin')).toBeTruthy()
+  // Folded, the beaker bubbles instead.
+  expect(skylab().querySelector('.rail-glyph .skylab-bubbling')).toBeTruthy()
   act(() => release())
-  expect(skylab().querySelector('.spin')).toBeNull()
+  expect(skylab().querySelector('.skylab-bubbling')).toBeNull()
+})
+
+it('sparkles about the folded telescope while an exploration is still answering', async () => {
+  await setup(false)
+  const idle = screen.getByRole('button', { name: 'Explorations' })
+  expect(idle.querySelector('.telescope-sparkle')).toBeNull()
+  expect(idle.textContent).toBe('🔭')
+  cleanup()
+  await setup(false, true)
+  const working = screen.getByRole('button', { name: 'Explorations — an answer is still coming' })
+  // The emoji itself stays; three sparkles twinkle about it.
+  expect(working.textContent).toBe('🔭')
+  expect(working.querySelectorAll('.telescope-sparkle')).toHaveLength(3)
+})
+
+it('says Embedding… on the Library while a source embeds, letters rising when folded', async () => {
+  await setup()
+  const library = () => document.querySelector<HTMLElement>('.rail-library')!
+  expect(library().querySelector('.rail-library-working')).toBeNull()
+  let release = () => {}
+  act(() => {
+    release = markBusy(LIBRARY_EMBEDDING_BUSY)
+  })
+  expect(screen.getByRole('status', { name: 'Library: embedding' }).textContent).toBe('Embedding…')
+  cleanup()
+  await setup(false)
+  // Folded, the 📚 stays, with letters rising out of it.
+  expect(library().textContent).toContain('📚')
+  expect(library().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
+  act(() => release())
+  expect(library().querySelector('.library-letter')).toBeNull()
+})
+
+it('says Answering… on the Library while Nova answers in a source’s space', async () => {
+  await setup(true, false, true)
+  expect(screen.getByRole('status', { name: 'Library: answering' }).textContent).toBe('Answering…')
+  cleanup()
+  await setup(false, false, true)
+  expect(document.querySelector('.rail-library .library-letters')).toBeTruthy()
+  // The telescope doesn't sparkle for a space.
+  expect(screen.getByRole('button', { name: 'Explorations' })).toBeTruthy()
 })

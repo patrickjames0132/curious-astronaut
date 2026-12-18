@@ -186,6 +186,37 @@ function TraceLine({
       </div>
     )
   }
+  if (trace.action === 'lesson') {
+    // Nova read one of the course's lessons whole (v9.71.0). Its "lesson"
+    // opens it in the Knowledge Graph, on the course's own answers.
+    const { concept } = trace
+    return (
+      <div className={`trace-line${trace.ok ? '' : ' fail'}`}>
+        🎓 {trace.ok ? 'Read the lesson on' : 'No lesson to read on'}{' '}
+        <b>{trace.title ?? 'an item not in the course'}</b>
+        {trace.ok && (
+          <em>
+            {concept && actions.onConcept ? (
+              <button
+                type="button"
+                className="found-toggle"
+                title={`Open the lesson on ${trace.title ?? 'this concept'}`}
+                onClick={(event) => {
+                  // The bubble itself re-lights this answer's concepts; this isn't that.
+                  event.stopPropagation()
+                  actions.onConcept?.(concept)
+                }}
+              >
+                lesson
+              </button>
+            ) : (
+              'lesson'
+            )}
+          </em>
+        )}
+      </div>
+    )
+  }
   if (trace.action === 'figure') {
     // Its "source" leads where the figure's caption does (v9.41.0): the
     // library's viewer, the paper's Reader when it has a thread here, else
@@ -447,6 +478,7 @@ export default function ChatMessage({
   provider,
   onEnlarge,
   onQuote,
+  onConcept,
   activeBeat,
   onBeatClick,
   onBeatStep,
@@ -487,6 +519,8 @@ export default function ChatMessage({
   onEnlarge: (figure: AnswerFigure) => void
   /** Light a ⟦quote⟧ of the paper being read (the Reader's, v8.45.0). */
   onQuote?: (quote: string) => void
+  /** Open one of the course's lessons from a lesson step (v9.71.0). */
+  onConcept?: (nodeId: string) => void
   /** Which of this turn's beats is lit, when its answer is a lecture. */
   activeBeat?: number | null
   /** Light one of this turn's beats (undefined = beats render unclickable). */
@@ -570,6 +604,7 @@ export default function ChatMessage({
               if (paper.url) window.open(paper.url, '_blank', 'noreferrer')
             },
     sourceRefs: message.sourceRefs,
+    onConcept,
   }
   // What the turn's source searches found, for its `[Sn, p.N]` to light.
   const sourcePassages = useMemo(() => passagesBySource(message.trace), [message.trace])
@@ -578,6 +613,8 @@ export default function ChatMessage({
   const lectureHeader =
     message.role === 'assistant' && (message.routedTo === 'lecture' || beats.length > 0)
   const quickHeader = message.role === 'assistant' && !!message.quickResponse
+  // Still being written, by whichever engine is writing it.
+  const writing = !!message.unfinished && !message.failed
   const metadata = (
     <>
       {(() => {
@@ -594,11 +631,15 @@ export default function ChatMessage({
         // Which assistant answered, and the offer of the other. This line is
         // what makes routing by model acceptable at all: a misroute costs one
         // click rather than a wrong answer the reader has to notice and work
-        // around. It is absent when the reader chose the destination
-        // themselves, because there is then nothing to second-guess.
+        // around. It stays on a correction (v9.72.0), so the reader can
+        // switch back and forth; it is absent only where no choice between
+        // the two was made.
         <div className="chat-routed">
+          {/* Present tense while it is still being written (v9.72.0): the
+              offer shows the moment the route is known. */}
           <span>
-            {message.routedTo === 'lecture' ? 'Answered as a lecture' : 'Answered as a question'}
+            {writing ? 'Answering' : 'Answered'} as a{' '}
+            {message.routedTo === 'lecture' ? 'lecture' : 'question'}
           </span>
           {onReroute && (
             <button
@@ -608,13 +649,15 @@ export default function ChatMessage({
                 event.stopPropagation()
                 onReroute()
               }}
-              title={
+              title={`${writing ? 'Stop, and ' : ''}${
                 message.routedTo === 'lecture'
-                  ? 'Ask this as a question instead'
-                  : 'Ask for a lecture on this instead'
-              }
+                  ? 'ask this as a question instead'
+                  : 'ask for a lecture on this instead'
+              }`.replace(/^a/, 'A')}
             >
-              {message.routedTo === 'lecture' ? 'Answer it instead' : 'Lecture on it instead'}
+              {message.routedTo === 'lecture'
+                ? 'Answer as a question instead'
+                : 'Answer as a lecture instead'}
             </button>
           )}
         </div>
@@ -993,8 +1036,8 @@ export default function ChatMessage({
         if (!line) return null
         // What the line counts, when the turn carries it (v9.33.0): the line
         // becomes the toggle, and the list folds open under it.
-        const { papers = [], sources = [], pages = [] } = message.provenance
-        if (papers.length + sources.length + pages.length === 0)
+        const { papers = [], sources = [], pages = [], lessons = [] } = message.provenance
+        if (papers.length + sources.length + pages.length + lessons.length === 0)
           return <div className="chat-cited">{line} ✦</div>
         return (
           <div className="chat-cited">
@@ -1006,6 +1049,7 @@ export default function ChatMessage({
               papers={papers}
               sources={withCitedPassages(sources, sourcePassages)}
               pages={pages}
+              lessons={lessons}
               actions={found}
             />
           </div>

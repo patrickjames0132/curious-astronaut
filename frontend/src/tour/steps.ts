@@ -86,7 +86,9 @@ const TAGS_BODY =
   'like “Attention › Reader”. Nova answers from there, so a question beside the ' +
   'Reader is about that paper, and one in Skylab about that note. Click a tag to go ' +
   'back. If Nova decides a question belongs to another paper, it asks it there and ' +
-  'the tag says so; “Ask from … instead” puts it back. The ✎ on any question edits ' +
+  'the tag says so; “Ask from … instead” puts it back, even before it has answered. ' +
+  'Likewise “Answer as a question instead” and “Answer as a lecture instead” switch an answer the moment ' +
+  'Nova picks one. The ✎ on any question edits ' +
   'it and sends it again, and everything after it goes. An edit keeps the tag: it is ' +
   'asked again where it was first asked, whatever you have open now. Editing from ' +
   'somewhere else? Switch on “Chat from current page” in the edit box to ask it about what’s in ' +
@@ -389,7 +391,8 @@ export const HOME_TOUR: TourStep[] = [
       'Nova can search it, cite passages by page, and pull figures out of your ' +
       'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
       'read it here, with Nova beside it: each source keeps its own chats, and Nova ' +
-      'can bring in any exploration’s chats while you read.',
+      'can bring in any exploration’s chats while you read. While a source embeds, or ' +
+      'Nova answers about one, the Library says so here.',
   },
   {
     target: '[data-tour="settings-btn"]',
@@ -458,7 +461,8 @@ export const CARDS_TOUR: TourStep[] = [
       'The floating astronaut is Nova, your AI assistant! Click it to open Nova beside ' +
       'these cards or any tool: the graph, the course, the Reader. Here, ask about this ' +
       'paper, or have Nova compare it with the others you have open. Drag the astronaut ' +
-      'anywhere you like; the ↺ on hover puts it back.',
+      'anywhere you like; the ↺ on hover puts it back. Close Nova mid-answer and a star ' +
+      'crossing its visor says it’s still thinking.',
   },
   CHAT_WITH_NOVA,
   ...NOVA_PANEL_STOPS,
@@ -686,7 +690,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'Shift-click nodes, or hold Alt and drag a box around them, to pick several. Then ' +
       '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
       'combine, taught just before what they build toward; “✓ I know these” checks them ' +
-      'all off; and Delete hides them, with whatever only they needed. A node with part ' +
+      'all off; and Delete hides them, with whatever only they needed. While they’re ' +
+      'picked, Nova grounds its answers in their lessons. A node with part ' +
       'of its breakdown hidden wears a red count: double-click it to bring them back.',
   },
   {
@@ -694,12 +699,11 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'controls',
     title: 'The course controls',
     body:
-      'These controls fly through the course in 3D, or stack it as a Pyramid: ' +
+      'These controls switch the course between 2D and a Pyramid: ' +
       'foundations at the bottom, the paper on top, and whatever your check-offs let you ' +
       'skip faded. They also hold ' +
       'Release (unpin the nodes you dragged), Fit (the whole course in view) and Clear ' +
-      '(drop a selection). In 3D, navigation hints appear below the graph; on narrow ' +
-      'panels, hover or focus the ⓘ beside search, or click it to keep the hints open.',
+      '(drop a selection).',
   },
   {
     target: '[data-tour="tool-back"]',
@@ -783,7 +787,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'response” skips the pictures to have it now. Select a word or passage in a finished ' +
       'lesson for a small menu: “Explain” asks Nova about it, “Simplify” asks for it in ' +
       'plain words, “Expand” adds the idea it names as a new concept this item needs, and ' +
-      '“Chat” opens Nova with the passage attached to its bar.',
+      '“Chat” opens Nova with the passage attached to its bar. The concepts Nova’s answer ' +
+      'draws on light up on the graph; click the answer to light them again.',
   },
   {
     target: '[data-tour="lesson-foot"]',
@@ -1023,7 +1028,7 @@ export const GRAPH_TOUR: TourStep[] = [
     presentIf: '[data-tour="links"]',
     title: 'Interconnected links',
     body:
-      'The map draws each paper’s link to the seed. “Show interconnected links” links up the papers ' +
+      'The map draws each paper’s link to the seed. The “Interconnect” chip links up the papers ' +
       'on screen too, the way Connected Papers does: the seed stays at the centre and ' +
       'papers that cite each other pull together around it. A citer’s links draw green, ' +
       'a reference’s blue, and they follow the graph as it grows. Force layout only: ' +
@@ -1191,17 +1196,9 @@ export const GRAPH_TOUR: TourStep[] = [
     stage: 'details',
     title: 'The paper detail panel',
     body:
-      'Everything about the selected paper lives here: how it’s classified, its ' +
-      'abstract and TL;DR, links out, community code, and the paper’s own figures. ' +
+      'Everything about the selected paper lives here: its TL;DR and abstract, links ' +
+      'out, how it’s classified, community code, and the paper’s own figures. ' +
       'Click any paper on the map to open it — the next stops walk each part.',
-  },
-  {
-    target: '[data-tour="detail-tags"]',
-    stage: 'details',
-    title: 'Field tags',
-    body:
-      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
-      'the data provider’s field-of-study tags, each in its own section.',
   },
   {
     target: '[data-tour="detail-summary"]',
@@ -1214,19 +1211,30 @@ export const GRAPH_TOUR: TourStep[] = [
       'is remembered for good. Math renders properly, subscripts and all.',
   },
   {
-    target: '[data-tour="detail-actions"]',
+    target: '[data-tour="detail-tags"]',
+    stage: 'details',
+    title: 'Field tags',
+    body:
+      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
+      'the data provider’s field-of-study tags, each in its own section.',
+  },
+  {
+    target: '[data-tour="detail-tools"]',
     stage: 'details',
     title: 'Jump off from here',
     body:
-      'Open the abstract page or the PDF, or Pin the node where you dragged it. On any ' +
-      'paper but the seed, “Expand on this graph” adds all its references, or its citers ' +
+      'Up in the corner: the pin holds the node where you dragged it (click again to let ' +
+      'it drift), and ⋮ lists the ways out from this paper. Abstract ↗ and PDF ↗ sit ' +
+      'under its summary. On any ' +
+      'paper but the seed, the menu’s “Add its references” or “Add its citers” brings all ' +
+      'its references, or its citers ' +
       'picked the way the seed’s are, to this map and moves the paper, now pink, out with ' +
       'them: in Force, a cluster of its ' +
       'own laid out like the seed’s (references left, citers right), with the papers it ' +
       'shares with the seed sitting in between; in Timeline, a stream above the seed’s. ' +
       'The view refits to show where they went. A hop that has run wears a green ✓; ' +
-      'click it again to take those papers back off. “Explore in a thread” opens a new ' +
-      'map with it as the seed.',
+      'click it again to take those papers back off. “Explore in a new thread” opens a ' +
+      'new map with it as the seed.',
   },
   {
     target: '[data-tour="detail-code"]',

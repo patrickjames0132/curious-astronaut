@@ -439,11 +439,14 @@ export function useExplorations() {
     },
     [rename, store],
   )
-  const working = Object.values(records.byId)
-    .filter((record) =>
-      record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
-    )
-    .map((record) => record.id)
+  // Still answering, split by where it shows: an exploration's in the rail
+  // (its row's dots, the folded 🔭's sparkles), a library space's on the
+  // Library item, since spaces are never listed (Patrick, 2026-12-17).
+  const answering = Object.values(records.byId).filter((record) =>
+    record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
+  )
+  const working = answering.filter((record) => !record.library).map((record) => record.id)
+  const libraryAnswering = answering.some((record) => !!record.library)
   return {
     sessions,
     activeId: records.activeId,
@@ -453,6 +456,7 @@ export function useExplorations() {
     rename,
     resummarize,
     working,
+    libraryAnswering,
     openSpace,
     closeSpace,
     dropSpace,

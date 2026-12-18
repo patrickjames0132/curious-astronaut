@@ -194,8 +194,8 @@ because a box is a place (`PdfPlace`, from v8.45.0, below):
 
 **⌥-drag only, no button** (Patrick, 2026-10-25): text selection stays the
 plain drag and needs no mode, and the box is taught where the Reader's help
-lives: the ⓘ at the end of the Text/PDF capsule (`ui/InfoTip`, as the 3D
-course explains its navigation; what it says follows the view), the tour's
+lives: the ⓘ at the end of the Text/PDF capsule (`ui/InfoTip`; what it
+says follows the view), the tour's
 highlight step, the assistant's tip and the PDF button's tooltip. Holding
 ⌥ over the PDF turns the pointer into a crosshair (`.reader-boxing`), so
 the mode shows before the drag. ⌥ also keeps the browser from starting a

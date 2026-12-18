@@ -385,6 +385,25 @@ describe('naming a new General chat (v8.31.0)', () => {
 describe('a library source’s space (v9.31.0)', () => {
   const BOOK = { id: 'book1', title: 'Deep Learning' }
 
+  it('counts an answer running in a space as the library’s, not an exploration’s', async () => {
+    vi.spyOn(api, 'fetchLibrarySpace').mockResolvedValue(null)
+    const { result, store } = setup()
+    await act(async () => {
+      await result.current.openSpace(BOOK)
+    })
+    act(() => {
+      store.dispatch(streamStarted('run'))
+      store.dispatch(turnStarted('What is a tensor?'))
+    })
+    // Spaces are never listed, so the rail's dots and 🔭 leave it to the Library item.
+    expect(result.current.working).toEqual([])
+    expect(result.current.libraryAnswering).toBe(true)
+    act(() => {
+      store.dispatch(streamEnded('run'))
+    })
+    expect(result.current.libraryAnswering).toBe(false)
+  })
+
   it('opens a new space, saves it with its first question, and goes back on closing', async () => {
     const lookup = vi.spyOn(api, 'fetchLibrarySpace').mockResolvedValue(null)
     const { result, store } = setup()

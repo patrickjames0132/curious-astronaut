@@ -89,12 +89,12 @@ import DockChatPicker from '../assistant/DockChatPicker'
 import type { DockExplorations } from '../assistant/DockExplorationPicker'
 import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTags'
 import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
-import { highlightSet, passagesLit } from '../store/highlight'
+import { conceptsLit, highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
-import { threadTool } from '../store/explorations'
+import { knowledgeOpened, threadTool } from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
@@ -411,6 +411,16 @@ export default function Teacher({
   // folded again as the new turns arrived (Patrick, 2026-10-30).
   const isLive = (message: ChatMsg, index: number) =>
     index === chat.length - 1 && !!message.unfinished && !message.failed
+  /**
+   * Whether a question's answer is the one still being written.
+   *
+   * @param index The question's turn.
+   * @returns True while the turn after it is live.
+   */
+  const answering = (index: number) => {
+    const answer = chat[index + 1]
+    return !!answer && isLive(answer, index + 1)
+  }
 
   // The other chats in this exploration (`store/chats`), offered as `@` rows
   // above the paper results so a question can carry one along. The chat on
@@ -992,6 +1002,19 @@ export default function Teacher({
     const typedAt = question?.placedFrom
     if (!question || !typedAt) return
     const target = typedAt === 'general' ? undefined : typedAt
+    // Its answer still coming (v9.72.0): stopped, and the exchange goes, as
+    // an edited question's does, so it is asked again rather than twice.
+    if (answering(index)) {
+      stopAsk()
+      stopChat(activeKey)
+      dispatch(turnsDroppedFrom(index, activeKey))
+      // A lecture's fold, chosen on a turn that is gone, would land on
+      // whichever turn takes its index next.
+      lectureFolds.set(
+        activeKey,
+        Object.fromEntries(Object.entries(openByReader).filter(([turn]) => Number(turn) < index)),
+      )
+    }
     followNextTurn()
     if (!sameTag(target, screenTag)) {
       void dispatch(
@@ -1710,8 +1733,8 @@ export default function Teacher({
   // The conversation's turns, rendered identically wherever they land — in
   // the Q&A section beside a graph, or as the whole panel without one.
   // **A turn asked beside another view links there** (v9.0.0, stage 4a). What
-  // it would light (its graph's papers, its passages in the Reader) is in
-  // that view, so clicking the answer, a `[n]`, a quote or a beat goes there
+  // it would light (its graph's papers, its passages in the Reader, since
+  // v9.71.0 its course's concepts) is in that view, so clicking the answer, a `[n]`, a quote or a beat goes there
   // first, keeping the turn in view (`anchorTurn`), then lights it. The
   // navigation's own resets have happened by then: the highlight clears on
   // a thread switch and a graph load (`store/highlight`).
@@ -1779,6 +1802,25 @@ export default function Teacher({
         onBeatStep: undefined,
       }
     }
+    if (tag.tool === 'knowledge') {
+      // A course answer (v9.71.0): its concepts light in gold there, and a
+      // lesson it read (its step, its grounding line) opens there.
+      const concepts = message.concepts ?? []
+      return {
+        active: false,
+        activeBeat: null,
+        onActivate: concepts.length
+          ? () =>
+              goLight(index, tag, () =>
+                dispatch(conceptsLit({ threadId: tag.threadId, answer: index, ids: concepts })),
+              )
+          : undefined,
+        onConcept: (nodeId: string) =>
+          goLight(index, tag, () => dispatch(knowledgeOpened({ threadId: tag.threadId, nodeId }))),
+        onBeatClick: undefined,
+        onBeatStep: undefined,
+      }
+    }
     return {}
   }
 
@@ -1788,7 +1830,10 @@ export default function Teacher({
   // (`shownPlace`), and "Ask from General instead" under a General tag
   // offers nothing the reader can see (Patrick).
   const placedInstead = (message: ChatMsg, index: number) => {
-    if (message.role !== 'user' || !message.placedFrom || asking) return undefined
+    // Offered at once (Patrick, 2026-12-17), its answer still coming or not:
+    // only another question's answer in flight holds it back.
+    if (message.role !== 'user' || !message.placedFrom || (asking && !answering(index)))
+      return undefined
     const typedAt = message.placedFrom === 'general' ? undefined : message.placedFrom
     if (tagKey(typedAt) === tagKey(message.tag)) return undefined
     // Said in words, both ends: what Nova took it as, and what a click asks
@@ -1877,6 +1922,7 @@ export default function Teacher({
                   : undefined
               }
               onQuote={lights ? passages?.onQuote : undefined}
+              onConcept={lights ? view.openConcept : undefined}
               activeBeat={
                 lights && passages?.activeBeat?.answer === index ? passages.activeBeat.beat : null
               }
@@ -1975,12 +2021,16 @@ export default function Teacher({
               }
             : undefined
         }
-        // Only offered on a turn a *model* routed, and only while nothing
-        // else is running — a reroute sends a new message, and two at once
-        // would abort each other.
+        // Only offered on a turn a *model* routed, and while nothing else is
+        // running — or on the very turn that is running (Patrick,
+        // 2026-12-17: offered the moment the route is known), which a click
+        // stops and replaces (`reroute`). Another turn's answer in flight
+        // still holds it back: a reroute sends a new message, and two at
+        // once would abort each other.
         onReroute={
-          message.routedTo && owns(index) && !asking && !searching
+          message.routedTo && owns(index) && !searching && (!asking || isLive(message, index))
             ? () => {
+                if (isLive(message, index)) stopChat(activeKey)
                 followNextTurn()
                 reroute(index)
               }

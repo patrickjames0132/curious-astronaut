@@ -490,28 +490,14 @@ than deleted so the plan doesn't get re-proposed.
 > keeps the parked long-term items (interactive visuals, cross-paper memory,
 > verified resources).
 
-- [ ] **What Nova knows of the Knowledge Graph: its nodes, and its lessons**
-      — absorbs "Investigate: can the Knowledge Graph Assistant see the graph,
-      and can it show images?" (2026-10-20). Answer from the code first, then
-      build what's missing:
-      - **The graph.** The assistant runs the researcher graph-free and gets
-        the course only as text through `course_context`, so it can read the
-        concepts but can't point at nodes or act on them by id (the
-        syntheses tool under Phase 5 needs those ids too).
-      - **The lessons** (Patrick, 2026-12-17). Nova should **reuse a node's
-        written lesson** where it answers the question, rather than spend
-        tokens writing the same explanation again. Where the lesson isn't
-        enough, Nova expands on it from its own knowledge or further
-        sources.
-      - **Images:** whether `show_figure` / `show_source_figure` (paper,
-        library, web and S2 figures) are registered for the course variant.
-      *(From the `todos.md` inbox, 2026-10-20; widened 2026-12-17.)*
-- [ ] **Light up the nodes Nova is talking about** — as the Citation Graph
-      does, the Knowledge Graph should highlight a node when Nova draws on
-      its lesson, whether Nova chose to on a user's request or the user
-      asked through the highlight menu (Explain · Simplify · Expand · Chat).
-      Likely depends on the ticket above, since Nova needs node ids to name
-      one. *(Patrick, 2026-12-17.)*
+- [ ] **The course paper's own figures, in Nova's answers** — in the
+      Knowledge Graph, Nova can show library figures but not the paper's
+      own: `show_figure` needs a numbered paper, and the `knowledge` view
+      runs with `paper_search=False` and no graph, so the course's paper has
+      no number (still true after v9.71.0, which numbered the course's own
+      items). Number it (as the Reader's view does with its paper, or a
+      one-paper list) so `show_figure` and `read_paper` reach it. Found while
+      answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
 - [ ] **Where the tutor's lessons come from** — a decision before a build.
       Should the tutor optionally draw on the web, S2/OA papers and the
       reader's library when it writes a lesson, or always write from its own
@@ -530,18 +516,20 @@ than deleted so the plan doesn't get re-proposed.
       the Phase 5 "later stage" **challenger agent** that asks probe
       questions to learn what the reader knows, instead of trusting
       check-offs alone. *(Patrick, 2026-12-17.)*
-- [ ] **The pyramid as the way the course reads** — order the concepts from
-      the most foundational at the bottom to the most complex at the top.
-      The Pyramid view shipped in v8.42.0 and is still in the code (course
-      controls → View → Pyramid, `knowledge/pyramid.ts`); what "bring it
-      back" should change is to be settled with Patrick first. *(Patrick,
-      2026-12-17.)*
 - [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
       new shape: a rectangular card with the lesson's lead image and a short
       summary of the lesson. *(Patrick, 2026-12-17.)*
-- [ ] **Remove the 3D view** — it serves no purpose today. Goes with it: `KnowledgeGraph3D.tsx`, the 3D option in the
-      course controls, and every help surface that mentions it (tour steps,
-      tooltips, the READMEs). *(Patrick, 2026-12-17.)*
+- [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
+      is thinking it over (2026-12-17).* Order the concepts from the most
+      foundational at the bottom to the most complex at the top. The Pyramid
+      view (v8.42.0, course controls → View → Pyramid, `knowledge/pyramid.ts`)
+      started that way, rows by height above the foundations, but its browser
+      round added a second pass that **raises every item to just under the
+      lowest item that needs it**, so a concept with no prerequisites can now
+      sit high up beside the one thing that uses it: a tree shaped by the
+      graph, not a ranking by how foundational a concept is. The two are not
+      equivalent. Decide which the pyramid should show (or whether both, as a
+      choice) before changing anything. *(Patrick, 2026-12-17.)*
 
 ### Citations & graph data
 

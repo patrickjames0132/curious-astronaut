@@ -1360,6 +1360,127 @@ def test_a_course_stands_where_the_graph_would(monkeypatch):
     assert "No citation graph is open" not in prompt
 
 
+# --- the course's lessons (v9.71.0) -----------------------------------------
+
+COURSE_ITEMS = [
+    researcher.tools.CourseItem(number=1, id="root", title="Playing Atari"),
+    researcher.tools.CourseItem(
+        number=2, id="q learning", title="Q-learning", lesson="Q-learning learns values."
+    ),
+    researcher.tools.CourseItem(number=3, id="mdps", title="MDPs"),
+]
+
+
+def ask_course(model, monkeypatch) -> list:
+    """Ask the course's assistant, with no library and the web off."""
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    monkeypatch.setitem(researcher.main.BUDGETS, "web_searches", 0)
+    with researcher.agent.override(model=model):
+        return list(
+            researcher.answer(
+                "how does Q-learning work?",
+                course="THE COURSE",
+                course_items=COURSE_ITEMS,
+                paper_search=False,
+            )
+        )
+
+
+def test_nova_reads_a_lesson_and_the_course_lights_what_it_used(monkeypatch):
+    seen: dict = {}
+    answer = json.dumps(
+        {"kind": "answered", "text": "It learns values.", "cited": [], "concepts": [3, 2, 9]}
+    )
+    model = scripted(
+        [("read_lesson", ['{"concept": 2}'])],
+        [("final_result", [answer])],
+        seen=seen,
+    )
+    out = ask_course(model, monkeypatch)
+    assert "read_lesson" in seen["tools"]
+    # The lesson reached the model whole.
+    returned = seen["turns"][1][-1].parts[0].content
+    assert "THE LESSON ON Q-learning [C2]" in returned
+    assert "Q-learning learns values." in returned
+    chip = next(event for event in out if isinstance(event, events.LessonTrace))
+    assert chip == events.LessonTrace(ok=True, concept="q learning", title="Q-learning")
+    # Lessons read first, then the items named; a number the course lacks drops.
+    assert cited_of(out) == events.Cited(node_ids=[], concepts=["q learning", "mdps"])
+    assert provenance_of(out).lessons == [events.FoundLesson(id="q learning", title="Q-learning")]
+
+
+def test_an_unwritten_or_unknown_lesson_is_said_so(monkeypatch):
+    model = scripted(
+        [("read_lesson", ['{"concept": 3}']), ("read_lesson", ['{"concept": 7}'])],
+        [final("ok", [])],
+    )
+    out = ask_course(model, monkeypatch)
+    chips = [event for event in out if isinstance(event, events.LessonTrace)]
+    assert chips == [
+        events.LessonTrace(ok=False, concept="mdps", title="MDPs"),
+        events.LessonTrace(ok=False, concept=None, title=None),
+    ]
+    assert cited_of(out).concepts == []
+    assert provenance_of(out).lessons == []
+
+
+def test_selected_lessons_are_read_and_ground_the_answer(monkeypatch):
+    """v9.71.0: lessons the student picked come in whole, so they count as
+    read up front: a chip each (an unwritten one says so), lit, grounding."""
+    picked = [
+        researcher.tools.CourseItem(number=1, id="root", title="Playing Atari"),
+        researcher.tools.CourseItem(
+            number=2, id="q learning", title="Q-learning", lesson="Values.", chosen=True
+        ),
+        researcher.tools.CourseItem(number=3, id="mdps", title="MDPs", chosen=True),
+    ]
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    monkeypatch.setitem(researcher.main.BUDGETS, "web_searches", 0)
+    with researcher.agent.override(model=scripted([final("ok", [])])):
+        out = list(
+            researcher.answer("compare", course="THE COURSE", course_items=picked, paper_search=False)
+        )
+    chips = [event for event in out if isinstance(event, events.LessonTrace)]
+    assert chips == [
+        events.LessonTrace(ok=True, concept="q learning", title="Q-learning"),
+        events.LessonTrace(ok=False, concept="mdps", title="MDPs"),
+    ]
+    assert cited_of(out).concepts == ["q learning"]
+    assert provenance_of(out).lessons == [events.FoundLesson(id="q learning", title="Q-learning")]
+
+
+def test_the_open_lesson_grounds_an_answer_about_it(monkeypatch):
+    """The open lesson is in the prompt whole, never read with the tool: it
+    grounds the answer when the answer lists it among its concepts."""
+    items = [
+        researcher.tools.CourseItem(
+            number=1, id="q learning", title="Q-learning", lesson="Values.", open=True
+        ),
+        researcher.tools.CourseItem(number=2, id="mdps", title="MDPs", lesson="States."),
+    ]
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    monkeypatch.setitem(researcher.main.BUDGETS, "web_searches", 0)
+
+    def ask(concepts):
+        answer = json.dumps({"kind": "answered", "text": "ok", "cited": [], "concepts": concepts})
+        with researcher.agent.override(model=scripted([("final_result", [answer])])):
+            return list(
+                researcher.answer("explain", course="C", course_items=items, paper_search=False)
+            )
+
+    assert [lesson.id for lesson in provenance_of(ask([1])).lessons] == ["q learning"]
+    # Named but not open: lit, yet not grounding, since its lesson wasn't read.
+    out = ask([2])
+    assert provenance_of(out).lessons == []
+    assert cited_of(out).concepts == ["mdps"]
+
+
+def test_read_lesson_is_offered_only_beside_a_course(monkeypatch):
+    seen: dict = {}
+    run(scripted([final("ok", [], kind="conversational")], seen=seen), monkeypatch)
+    assert "read_lesson" not in seen["tools"]
+
+
 # --- what the counts are counting (v9.33.0) ----------------------------------
 
 

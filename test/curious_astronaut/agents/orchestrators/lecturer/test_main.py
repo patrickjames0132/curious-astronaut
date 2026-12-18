@@ -13,9 +13,14 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import json
+
 import pytest
-from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.test import TestModel
+from pydantic_ai.profiles import ModelProfile
+from pydantic_ai.providers.google import GoogleProvider
 
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import lecturer
@@ -450,3 +455,46 @@ def test_a_solo_scope_is_not_era_banded():
     prompt = seen["request"].parts[-1].content
     assert prompt.startswith("Teach the SUBJECT paper itself")
     assert "banded by era" not in prompt
+
+
+def test_gemini_writes_its_beats_as_text():
+    # Its function calls arrive whole (docs/bugs.md), so its output tool can't
+    # stream; every other vendor's can.
+    gemini = GoogleModel("gemini-flash-latest", provider=GoogleProvider(api_key="test"))
+    assert lecturer_main._writes_beats_as_text(gemini)
+    assert not lecturer_main._writes_beats_as_text(TestModel())
+
+
+def test_beats_written_as_text_stream_out_one_at_a_time(monkeypatch):
+    # The lecture came in all at once on Gemini (Patrick, 2026-12-17). Written
+    # as native structured text, each beat goes out as soon as the next one
+    # starts, long before the stream ends.
+    monkeypatch.setattr(lecturer_main, "_writes_beats_as_text", lambda _model: True)
+    beats = [
+        {"heading": f"Beat {number}", "text": f"Narration {number}.", "nodes": [1]}
+        for number in range(1, 4)
+    ]
+    document = json.dumps({"response": beats})
+    chunks = [document[start : start + 12] for start in range(0, len(document), 12)]
+    sent: list[int] = []
+
+    async def write(_messages, info: AgentInfo):
+        # Native output, not the output tool: no tool to call, a schema to fill.
+        assert not info.output_tools
+        for chunk in chunks:
+            sent.append(len(chunk))
+            yield chunk
+
+    model = FunctionModel(
+        stream_function=write, profile=ModelProfile(supports_json_schema_output=True)
+    )
+    arrived_after: list[int] = []
+    for beat in lecturer_main.streamed_beats(
+        lecturer.agent, "lecture", lecturer_main.LectureBeat, model
+    ):
+        arrived_after.append(len(sent))
+        assert beat.heading == f"Beat {len(arrived_after)}"
+    assert len(arrived_after) == 3
+    # The first two came mid-stream; only the last waits for the end.
+    assert arrived_after[0] < len(chunks)
+    assert arrived_after[1] < len(chunks)

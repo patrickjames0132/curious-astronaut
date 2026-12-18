@@ -613,6 +613,22 @@ const transcriptSlice = createSlice({
       prepare: keyed<string[]>(),
     },
     /**
+     * The Knowledge Graph's concepts the answer drew on (v9.71.0) land on
+     * the turn, for a click to light them again.
+     *
+     * @param state  The slice state (mutated via immer).
+     * @param action Carries the concept ids, and the conversation in `meta`.
+     */
+    conceptsSet: {
+      reducer(state, action: PayloadAction<string[], string, Keyed>) {
+        const conversation = target(state, action.meta.key)
+        if (!conversation) return
+        const msg = lastMsg(conversation)
+        if (msg) msg.concepts = action.payload
+      },
+      prepare: keyed<string[]>(),
+    },
+    /**
      * Attach the resolved `[n]` → node-id map once the answer finishes
      * streaming (see `useConversation.ask`). Written to the last turn, like the
      * other per-answer fields.
@@ -694,10 +710,11 @@ const transcriptSlice = createSlice({
      * Record which assistant the router chose for the in-flight turn, so the
      * transcript can say so and offer the other one.
      *
-     * Dispatched only when a *model* made the choice. A route the reader made
-     * themselves — a correction — leaves this unset,
-     * which is what keeps the "answered as a lecture / answer instead?" line
-     * off turns where there was never a decision to second-guess.
+     * Dispatched when a *model* made the choice, and on a correction of one
+     * (v9.72.0), so the reader can switch back at any point. A question that
+     * was never routed (a retry, a graph-free chat) leaves this unset, which
+     * keeps the "answered as a lecture / answer as a question instead" line
+     * off turns where there was never a choice between the two.
      *
      * @param state  The slice state (mutated via immer).
      * @param action Carries the chosen target, and the conversation in `meta`.
@@ -832,6 +849,7 @@ export const {
   figureAdded,
   retrieveSet,
   citedSet,
+  conceptsSet,
   graphRefsSet,
   sourceRefsSet,
   chatBeatAdded,

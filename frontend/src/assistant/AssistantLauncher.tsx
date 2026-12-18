@@ -26,6 +26,16 @@
  * unchanged. Its spot is kept as its distance from the top-right corner, and
  * the stylesheet keeps it on the canvas however small the canvas gets.
  *
+ * **Thinking, with the chat closed** (Patrick, 2026-12-17): while Nova is
+ * still answering, anywhere, he is his thinking painting (`public/
+ * nova-thinking.webp`, cut to the still's own framing so the swap doesn't
+ * jump), and a bright star travels the constellation across his forehead,
+ * point to point at a constant speed, fading in at the first and out at the
+ * last (`shell.css`'s `nova-think-star`). Hovered, he turns and bobs just as
+ * he does at rest, on the same frames and rules: the one picture is moved to
+ * each frame's pose (`launcherFrames.ts`'s `THINKING_POSES`), the star
+ * moving with him.
+ *
  * **The floating chat pops out of him** (v9.15.0): as he leaves he notes
  * where he stood (`launcherBox`), and the chat grows from that box and later
  * shrinks back into him.
@@ -46,6 +56,7 @@ import { LAUNCHER_SPOT_KEY, noteLauncherBox, takeLauncherArrival } from './launc
 import {
   FRAME_MS,
   REST,
+  THINKING_POSES,
   frameDuration,
   SHEET,
   SHEET_COLUMNS,
@@ -56,6 +67,14 @@ import {
 
 /** The astronaut at rest (`public/`, the sprite sheet's first frame). */
 const STILL = '/astronaut-still.png'
+/** The astronaut thinking (`public/`), framed exactly as `STILL` is. */
+const THINKING = '/nova-thinking.webp'
+/**
+ * The constellation on his visor, in the 192px picture's own pixels: the four
+ * points the star lights in turn, measured from Patrick's frames (each later
+ * frame differenced against the first, the star at the brightest gain).
+ */
+const CONSTELLATION = 'M63.4 80L71.8 70L83.9 70.9L89.6 61.3'
 /** Back from a hidden tab, he picks up where he was rather than racing to catch up. */
 const MAX_CATCH_UP_MS = 250
 /** How far a press must move before it is a drag rather than a click. */
@@ -123,9 +142,16 @@ function spotStyle(spot: Spot | null): CSSProperties | undefined {
  *
  * @param props Component props.
  * @param props.onOpen Open the assistant.
+ * @param props.thinking Whether Nova is still answering somewhere.
  * @returns The astronaut, and its way back to the corner once moved.
  */
-export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
+export default function AssistantLauncher({
+  onOpen,
+  thinking = false,
+}: {
+  onOpen: () => void
+  thinking?: boolean
+}) {
   const [frame, setFrame] = useState(REST)
   const frameRef = useRef(REST)
   const hovered = useRef(false)
@@ -144,6 +170,8 @@ export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
     if (stillOnly) return
     const sheet = new Image()
     sheet.src = SHEET
+    const thinkingArt = new Image()
+    thinkingArt.src = THINKING
   }, [stillOnly])
   // Leaving (Nova opened, by him or anything else), he notes where he stood,
   // for the floating chat to pop out of (`launcherBox`). A layout effect's
@@ -304,10 +332,26 @@ export default function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
         onPointerLeave={() => {
           hovered.current = false
         }}
-        title="Ask Nova"
-        aria-label="Open Nova"
+        title={thinking ? 'Nova is thinking… — click to open' : 'Ask Nova'}
+        aria-label={thinking ? 'Open Nova (thinking)' : 'Open Nova'}
       >
-        {frame === REST ? (
+        {thinking ? (
+          <span
+            className="assistant-launcher-thinking"
+            style={
+              {
+                '--pose-turn': `${THINKING_POSES[frame][0]}deg`,
+                '--pose-x': THINKING_POSES[frame][1],
+                '--pose-y': THINKING_POSES[frame][2],
+              } as CSSProperties
+            }
+          >
+            <img src={THINKING} alt="" draggable={false} />
+            <svg viewBox="0 0 192 192" aria-hidden="true" focusable="false">
+              <path className="nova-think-star" d={CONSTELLATION} pathLength={100} />
+            </svg>
+          </span>
+        ) : frame === REST ? (
           <img src={STILL} alt="" draggable={false} />
         ) : (
           <span

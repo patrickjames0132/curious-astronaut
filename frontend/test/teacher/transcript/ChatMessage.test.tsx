@@ -92,7 +92,7 @@ it('keeps the question routing line and lecture action beside Quick response con
   )
   expect(screen.getByTitle("Answered from the model's own knowledge.")).toBeTruthy()
   expect(screen.getByText('Answered as a question')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Lecture on it instead' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Answer as a lecture instead' }))
   expect(reroute).toHaveBeenCalledOnce()
 })
 
@@ -379,7 +379,7 @@ describe('the route line', () => {
       />,
     )
     expect(screen.getByText('Answered as a lecture')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Answer it instead' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Answer as a question instead' })).toBeTruthy()
   })
 
   it('offers the lecturer on a turn the router sent to the researcher', () => {
@@ -393,7 +393,25 @@ describe('the route line', () => {
       />,
     )
     expect(screen.getByText('Answered as a question')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Lecture on it instead' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Answer as a lecture instead' })).toBeTruthy()
+  })
+
+  it('says it in the present while the answer is still being written', () => {
+    // Offered the moment the route is known (Patrick, 2026-12-17): nothing
+    // has been answered yet, and a click stops this one.
+    render(
+      <ChatMessage
+        message={turn({ text: 'Attention we', routedTo: 'answer', unfinished: true })}
+        active={false}
+        streaming
+        onReroute={() => {}}
+        onEnlarge={() => {}}
+      />,
+    )
+    expect(screen.getByText('Answering as a question')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Answer as a lecture instead' }).title).toBe(
+      'Stop, and ask for a lecture on this instead',
+    )
   })
 
   it('says nothing on a turn no model routed', () => {
@@ -424,7 +442,7 @@ describe('the route line', () => {
       />,
     )
     expect(screen.getByText('Answered as a lecture')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Answer it instead' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Answer as a question instead' })).toBeNull()
   })
 
   it('corrects the route without re-lighting the answer underneath', () => {
@@ -440,7 +458,7 @@ describe('the route line', () => {
         onEnlarge={() => {}}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Lecture on it instead' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Answer as a lecture instead' }))
     expect(onReroute).toHaveBeenCalledOnce()
     expect(onActivate).not.toHaveBeenCalled()
   })

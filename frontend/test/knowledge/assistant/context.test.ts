@@ -47,6 +47,7 @@ describe('courseContext', () => {
     expect(context.paper).toBe('Playing Atari')
     expect(context.open).toBe('Q-learning')
     expect(context.items[0]).toMatchObject({
+      id: 'playing atari',
       title: 'Playing Atari',
       kind: 'paper',
       needs: [

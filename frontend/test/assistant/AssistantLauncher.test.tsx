@@ -14,7 +14,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AssistantLauncher from '../../src/assistant/AssistantLauncher'
 import { sendLauncherTo, takeLauncherArrival } from '../../src/assistant/launcherBox'
-import { BOB_REST_MS, framePosition } from '../../src/assistant/launcherFrames'
+import { BOB_REST_MS, THINKING_POSES, framePosition } from '../../src/assistant/launcherFrames'
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -28,6 +28,50 @@ it('opens the assistant on a click', () => {
   render(<AssistantLauncher onOpen={onOpen} />)
   fireEvent.click(screen.getByRole('button', { name: 'Open Nova' }))
   expect(onOpen).toHaveBeenCalledOnce()
+})
+
+it('shows Nova thinking, a star on his forehead, while an answer is still coming', () => {
+  const onOpen = vi.fn()
+  const { container, rerender } = render(<AssistantLauncher onOpen={onOpen} thinking />)
+  const button = screen.getByRole('button', { name: 'Open Nova (thinking)' })
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/nova-thinking.webp')
+  expect(container.querySelector('.nova-think-star')).toBeTruthy()
+  // Still a way in: a click opens the chat.
+  fireEvent.click(button)
+  expect(onOpen).toHaveBeenCalledOnce()
+  // Done, he's back at rest.
+  rerender(<AssistantLauncher onOpen={onOpen} />)
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/astronaut-still.png')
+  expect(container.querySelector('.nova-think-star')).toBeNull()
+})
+
+it('turns and bobs while thinking, the one picture moved to each frame’s pose', () => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+  try {
+    const { container } = render(<AssistantLauncher onOpen={() => {}} thinking />)
+    const button = screen.getByRole('button', { name: 'Open Nova (thinking)' })
+    const pose = () => {
+      const style = container.querySelector<HTMLElement>('.assistant-launcher-thinking')!.style
+      return {
+        turn: style.getPropertyValue('--pose-turn'),
+        rise: Number(style.getPropertyValue('--pose-y')),
+      }
+    }
+    expect(pose().turn).toBe('0deg')
+    fireEvent.pointerEnter(button)
+    // Past the turn in, he stands at the standing pose's angle, and rises.
+    act(() => vi.advanceTimersByTime(1000))
+    expect(pose().turn).toBe(`${THINKING_POSES[13][0]}deg`)
+    expect(pose().rise).toBeLessThan(-30)
+    // Still the thinking picture throughout, never the sheet.
+    expect(container.querySelector('.assistant-launcher-sprite')).toBeNull()
+    // Let go, he finishes and turns back to rest.
+    fireEvent.pointerLeave(button)
+    act(() => vi.advanceTimersByTime(4000))
+    expect(pose()).toEqual({ turn: '0deg', rise: 0 })
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('moves while the pointer is over it, comes back to rest after leaving, and stills on a click', () => {

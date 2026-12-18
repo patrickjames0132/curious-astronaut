@@ -22,13 +22,17 @@ each question tagged with where it was asked (`ChatMsg.tag`, shown by
 asked here (`owns`): only those it retries, answers quickly or re-routes,
 since a turn asked beside another view needs that view's context. A turn
 from another view links there instead (stage 4a, `elsewhere`): clicking it,
-a `[n]`, a quote or a beat goes to that view and lights it. Once a chat
+a `[n]`, a quote or a beat goes to that view and lights it (a course's
+concepts too, since v9.71.0, and a lesson it read opens there). Once a chat
 spans places, `assistant/TagFilter`'s menu over the transcript shows one at
 a time. Before a question goes out, `placeOrHere` asks where it is about
 (stage 4b, `api.routePlace`) when the exploration has another paper it could
 mean; placed elsewhere, or across several papers (stage 4c), it is asked
 there (`assistant/askAt`), and its bubble offers "Ask from … instead"
-(`askInstead`).
+(`askInstead`), from the moment the question is placed: clicked while its
+answer is still coming (v9.72.0), that answer stops and the exchange goes
+(`turnsDroppedFrom`, as an edited question's does), so the question is asked
+again where it was typed rather than twice.
 A paper holds no conversation of its own, so
 opening another paper keeps the conversation and changes the canvas under
 it; a discovery for a paper no longer on screen waits on that paper
@@ -63,10 +67,21 @@ researcher or lecturer; graphless conversations bypass that choice. The routing
 label lets readers correct a model-selected destination **in either
 direction**: `lectureInChat` and `ask` both take a `routed` flag and stamp
 their turn (`turnRouted`) only when the router chose them, so *"Answered as a
-question · Lecture on it instead"* is the mirror of *"Answered as a lecture ·
-Answer it instead"* (the answer side's stamp was missing until v7.27.0). A
-correction, a retry, or a graph-free question carries no stamp and so no
-offer — those were never a choice a model made. The transcript follows the
+question · Answer as a lecture instead"* is the mirror of *"Answered as a lecture ·
+Answer as a question instead"* (the answer side's stamp was missing until v7.27.0). A
+retry or a graph-free question carries no stamp and so no offer — those were
+never a choice a model made. **A correction is stamped too** (v9.72.0,
+Patrick: "at any point I should be able to switch"): switched to a question,
+it reads *"Answering as a question · Answer as a lecture instead"*, and the
+reader can flip between the two as often as they like (until then it went
+unstamped, to avoid ping-pong — which turned out to be what was wanted).
+**The offer shows the moment
+the route is known** (v9.72.0, Patrick: it used to wait for the answer to
+finish), reading *"Answering as a…"* while the turn is still written; taken
+then, `reroute` stops the run and drops the exchange, as ⚡ Quick response
+does, and asks the other way, so it **replaces** a half-written turn where it
+*appends* to a finished one. Another question's answer in flight still holds
+the offer back, since the two would abort each other. The transcript follows the
 bottom while an answer builds **only if the reader is already there** —
 scrolling up mid-answer to re-read must not be fought — with one exception:
 starting a turn (a send from the bar, or a reroute click, which is by
@@ -256,7 +271,7 @@ Four pieces of the composer are shared with the Knowledge Graph Assistant
   answers also draw on. In a narrow panel they used to wrap into a block of
   grey text crowding the bar (Patrick, 2026-10-17). Each now keeps to one
   line, ending in an ellipsis with its full text on hover, and an ⓘ
-  (`ui/InfoTip`, the 3D course's narrow-panel help) appears beside them,
+  (`ui/InfoTip`) appears beside them,
   holding them all in full, whenever one is cut. That is **measured**, not
   read off the panel's width. The icon is inset above the bar’s straight edge,
   just before its rounded right end. The bar's placeholder keeps to one line the
@@ -471,7 +486,7 @@ window-fitting measurement finds more room. In tight windows it shrinks further;
 the heading, close control and Settings default stay outside the scrolling list.
 
 Quick responses in General and Citation Graph chats retain “Answered as a
-question” and the completed answer’s “Lecture on it instead” action, alongside
+question” and the completed answer’s “Answer as a lecture instead” action, alongside
 the Quick response status. The routing label is stamped before streaming.
 
 The composer leaves deletion to the chat controls: the dock's bin beside the

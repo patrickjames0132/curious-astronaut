@@ -31,6 +31,10 @@ import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
+import TelescopeSparkles from './TelescopeSparkles'
+import LibraryLetters from './LibraryLetters'
+import { useBusy } from '../tools/busy'
+import { LIBRARY_EMBEDDING_BUSY } from '../library/Sources'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
@@ -67,6 +71,8 @@ export interface SideBarProps {
    * still running.
    */
   workingSessionIds?: string[]
+  /** Whether Nova is still answering in a library space (a source's own chats). */
+  libraryAnswering?: boolean
   onOpenSession: (id: string) => void
   onRenameSession: (id: string, name: string) => void
   /** Ask the summarizer to name an exploration again. */
@@ -226,6 +232,7 @@ export default function SideBar({
   sessions,
   openSessionId,
   workingSessionIds = [],
+  libraryAnswering = false,
   onOpenSession,
   onRenameSession,
   onResummarizeSession,
@@ -242,6 +249,10 @@ export default function SideBar({
   // The notebooks still running (Skylab stage 5), for the Skylab item.
   const runningNotebooks = useRunningNotebooks()
   const libraryReady = useExtraReady('sources')
+  // The library at work (Patrick, 2026-12-17): a source embedding, said first,
+  // or Nova answering in a source's chats.
+  const libraryEmbedding = useBusy(LIBRARY_EMBEDDING_BUSY)
+  const libraryWork = libraryEmbedding ? 'Embedding' : libraryAnswering ? 'Answering' : null
   const explorationsDialog = useRef<HTMLDialogElement>(null)
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
@@ -363,11 +374,19 @@ export default function SideBar({
           <button
             type="button"
             className={`rail-item rail-explorations-btn${explorationsDialogOpen ? ' active' : ''}`}
-            aria-label="Explorations"
+            aria-label={
+              workingSessionIds.length > 0
+                ? 'Explorations — an answer is still coming'
+                : 'Explorations'
+            }
             aria-haspopup="dialog"
             aria-expanded={explorationsDialogOpen}
             aria-controls={explorationsDialogId}
-            title="Explorations"
+            title={
+              workingSessionIds.length > 0
+                ? 'Explorations — an answer is still coming'
+                : 'Explorations'
+            }
             onClick={() => {
               setQuickChatsOpen(true)
               explorationsDialog.current?.showModal()
@@ -375,8 +394,12 @@ export default function SideBar({
           >
             {/* 🔭, the explorations' own mark (v9.65.0, Patrick), here, on the
                 rail's heading and in the dock's menu, as 📚 is the library's. */}
+            {/* While an answer is still coming in any exploration, gold
+                sparkles twinkle about the telescope (Patrick, 2026-12-17):
+                the folded rail's stand-in for the rows' three dots, which it
+                hides. */}
             <span className="rail-glyph" aria-hidden="true">
-              🔭
+              {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
             </span>
           </button>
         )}
@@ -450,14 +473,10 @@ export default function SideBar({
           }
         >
           {/* A place link opening its paper (v9.21.0): the spinner after
-              the name, or in the beaker's place when the rail is folded,
+              the name, or, folded, the beaker bubbling (Patrick, 2026-12-17),
               seen even if the reader left Skylab meanwhile. */}
           <span className="rail-glyph" aria-hidden="true">
-            {(opening || runningNotebooks.length > 0) && !open ? (
-              <span className="spin" />
-            ) : (
-              <SkylabIcon size={16} />
-            )}
+            <SkylabIcon size={16} bubbling={(!!opening || runningNotebooks.length > 0) && !open} />
           </span>
           {open && <span className="rail-label">Skylab</span>}
           {open && opening && (
@@ -478,7 +497,7 @@ export default function SideBar({
         </button>
         <button
           type="button"
-          className={`rail-item${libraryReady ? '' : ' is-locked'}`}
+          className={`rail-item rail-library${libraryReady ? '' : ' is-locked'}`}
           data-tour="library-btn"
           // Without the `sources` extra nothing can be added or searched
           // (v9.48.0): greyed, saying what to install, as a model-backed
@@ -489,15 +508,32 @@ export default function SideBar({
             if (libraryReady) onOpenLibrary()
           }}
           title={
-            libraryReady
-              ? 'Your library — books, PDFs, and pages Nova can search'
-              : needsExtra('sources', 'Your library')
+            !libraryReady
+              ? needsExtra('sources', 'Your library')
+              : libraryWork === 'Embedding'
+                ? 'Your library — embedding a source'
+                : libraryWork === 'Answering'
+                  ? 'Your library — Nova is answering about a source'
+                  : 'Your library — books, PDFs, and pages Nova can search'
           }
         >
+          {/* At work, folded: letters rise out of the books and fade
+              (Patrick, 2026-12-17), the sibling of the bubbling beaker and
+              the sparkling telescope; open, a pill like Skylab's. */}
           <span className="rail-glyph" aria-hidden="true">
-            📚
+            {libraryWork && !open ? <LibraryLetters /> : '📚'}
           </span>
           {open && <span className="rail-label">Library</span>}
+          {open && libraryWork && (
+            <span
+              className="rail-library-working"
+              role="status"
+              aria-label={`Library: ${libraryWork.toLowerCase()}`}
+            >
+              <span className="spin" aria-hidden="true" />
+              {libraryWork}…
+            </span>
+          )}
         </button>
         <button
           type="button"

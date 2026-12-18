@@ -26,6 +26,7 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
      on a private loop (the sync bridge)
   3  tools fire: read_paper / expand_node / find_papers / search_web /
      show_figure / search_sources / show_source_figure /
+     read_lesson (beside a course) /
      run_cell / write_cell / insert_cell (Skylab, running.py) —
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
@@ -33,8 +34,43 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
   4  the final Answer{text, cited} streams as output-tool args;
      partial JSON parsing turns the growing `text` into Token
      deltas mid-generation
-  5  Cited = papers actually read + papers named by index
+  5  Cited = papers actually read + papers named by index; beside a
+     course, also concepts = lessons read + items named by [Cn]
 ```
+
+## Reading the course's lessons (v9.71.0)
+
+Beside a Knowledge Graph course, the outline numbers its items `[C1]`,
+`[C2]`, … (`assistant/context.course_context`) and marks those with a
+lesson written; only the lesson the student has open is in the prompt
+whole. Until v9.71.0 every other lesson's first 1,200 characters rode
+along on every question; now **`read_lesson(concept)`** fetches one whole,
+from `deps.course` (`CourseItem`s, parsed from the same request by
+`context.course_items`, so `[C3]` means the same item in both). The prompt
+tells Nova to read a written lesson before explaining its concept and to
+build on it, adding its own knowledge or a search only where the lesson
+falls short.
+
+- **Offered only beside a course** (`_if_course`), and never on a quick
+  response. A read charges one step the first time; reading it again is
+  free, since the text is already in front of the model.
+- **Every call leaves a chip** (`LessonTrace`: the item's node id and
+  title), including a lesson not written yet or a number the course lacks,
+  which come back as steerable text.
+- **What lights.** The answer lists the items it is about in `concepts`
+  (`Answer.concepts`, their numbers, never in the prose); `_concepts` turns
+  them into node ids after the lessons read, dropping a number the course
+  lacks, and they leave on `Cited.concepts` for the course to light.
+- **The student's selection is the scope** (as on the Citation Graph): items
+  picked on the graph arrive `chosen`, their lessons whole in the prompt
+  (`context.course_context`, under a ceiling of their own), with the
+  instruction to ground the answer in them. They count as read before the
+  run starts: a chip each (one not written yet says so), lit, grounding.
+- **The open lesson** is in the prompt whole, so it is never read with the
+  tool; it counts as read when the answer lists it among its `concepts`.
+- **Provenance** lists the lessons read (`lessons`: id and title), and they
+  ground the answer as a library's passages do (Patrick): "grounded in 2
+  course lessons", folding open to name them.
 
 ## Running a notebook's cells (v9.36.0, Skylab stage 5's spike)
 

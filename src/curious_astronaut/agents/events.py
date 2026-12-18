@@ -187,6 +187,10 @@ class Cited(BaseModel):
 
     type: Literal["cited"] = "cited"
     node_ids: list[str]
+    #: The Knowledge Graph's concepts the answer draws on (v9.71.0): the
+    #: lessons it read, then the items it named, as course node ids, for the
+    #: course to light. Empty off the course.
+    concepts: list[str] = []
 
 
 class SourceRef(BaseModel):
@@ -346,6 +350,18 @@ def found_paper(node: Node, idx: int | None) -> FoundPaper:
     return FoundPaper(node_id=node.id, idx=idx, title=node.title, year=node.year, url=node.url)
 
 
+class FoundLesson(BaseModel):
+    """One of the Knowledge Graph's lessons an answer read whole (v9.71.0),
+    for the grounding line to name and open.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The course node's id, which opens its lesson.
+    id: str
+    title: str
+
+
 class Provenance(BaseModel):
     """Where an answer's knowledge actually came from — observed, not claimed.
 
@@ -395,6 +411,10 @@ class Provenance(BaseModel):
     #: the web" answer different questions about an answer's footing.
     web_searches: int = 0
     web_pages: int = 0
+    #: The Knowledge Graph's lessons the agent read whole (v9.71.0): by
+    #: ``read_lesson``, or handed over because the student selected their
+    #: concepts. They ground the answer as a library's passages do.
+    lessons: list[FoundLesson] = []
     #: Distinct library sources the finished prose actually cites (``[Sn]``
     #: markers), and graph papers it cites (``[n]``). Zero on both means
     #: nothing grounded the answer but the model's own knowledge.
@@ -656,6 +676,22 @@ class FigureTrace(BaseModel):
     back to the per-paper/per-page number in ``figure``)."""
 
 
+class LessonTrace(BaseModel):
+    """Nova read (or tried to read) one of the course's lessons (v9.71.0).
+
+    ``concept`` is the course node's id, so the chip's "lesson" opens that
+    lesson in the Knowledge Graph; None when the model named no such item.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["trace"] = "trace"
+    action: Literal["lesson"] = "lesson"
+    ok: bool
+    concept: str | None
+    title: str | None
+
+
 Trace: TypeAlias = Annotated[
     ReadTrace
     | ExpandTrace
@@ -664,7 +700,8 @@ Trace: TypeAlias = Annotated[
     | WebSearchTrace
     | RunTrace
     | EditTrace
-    | FigureTrace,
+    | FigureTrace
+    | LessonTrace,
     Field(discriminator="action"),
 ]
 """Any "watch the agent work" event, discriminated by ``action``."""

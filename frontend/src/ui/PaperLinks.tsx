@@ -46,12 +46,12 @@ export default function PaperLinks({ paper }: { paper: LinkedPaper }) {
   return (
     <>
       {paper.url && (
-        <a className="paper-link" href={paper.url} target="_blank" rel="noreferrer">
+        <a className="paper-link glow-btn" href={paper.url} target="_blank" rel="noreferrer">
           Abstract ↗
         </a>
       )}
       {pdf && (
-        <a className="paper-link" href={pdf} target="_blank" rel="noreferrer">
+        <a className="paper-link glow-btn" href={pdf} target="_blank" rel="noreferrer">
           PDF ↗
         </a>
       )}

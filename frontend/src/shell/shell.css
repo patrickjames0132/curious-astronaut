@@ -528,6 +528,79 @@
    whatever the canvas shows behind it. Moving, he is a frame of the sprite
    sheet, painted as this span's background (the component sets which), so
    the still and the sheet wear the same shadow and edge. */
+/* Thinking (Patrick, 2026-12-17): the thinking painting, and over it a
+   bright star travelling the constellation across his forehead. The star is
+   a near-zero dash with a round cap on the constellation's path, normalised
+   to `pathLength` 100, so linear timing moves it at a constant speed; it
+   fades in at the first point and out past the last, then waits a beat. */
+.assistant-launcher-thinking {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* His pose at the frame the launcher is on (`THINKING_POSES`, from the
+     sprite sheet): turned about the pivot, then shifted, in the 192px
+     frame's pixels scaled to the launcher. Each step eases over one frame's
+     time, so the 24fps choreography glides rather than ticks. */
+  --pose-turn: 0deg;
+  --pose-x: 0;
+  --pose-y: 0;
+  transform-origin: calc(var(--launcher-size) * 99 / 192) calc(var(--launcher-size) * 100 / 192);
+  transform: translate(
+      calc(var(--launcher-size) * var(--pose-x) / 192),
+      calc(var(--launcher-size) * var(--pose-y) / 192)
+    )
+    rotate(var(--pose-turn));
+  transition: transform 42ms linear;
+}
+.assistant-launcher-thinking svg {
+  position: absolute;
+  inset: 0;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
+  overflow: visible;
+  pointer-events: none;
+}
+.nova-think-star {
+  fill: none;
+  stroke: #f4fbff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.001 99.999;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px #9fdcff) drop-shadow(0 0 5px #4fb3ff) drop-shadow(0 0 9px #4fb3ff);
+  animation: nova-think-star 2.4s linear infinite;
+}
+@keyframes nova-think-star {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 1;
+  }
+  75% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still: the star rests on the constellation's middle, lit. */
+  .nova-think-star {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: -45;
+  }
+  .assistant-launcher-thinking {
+    transition: none;
+  }
+}
 .assistant-launcher img,
 .assistant-launcher-sprite {
   width: var(--launcher-size);
@@ -557,9 +630,153 @@
   margin-left: auto;
   border-top-color: var(--skylab-ink);
 }
-.rail-skylab .rail-glyph .spin {
-  border-top-color: var(--skylab-ink);
+/* --- folded, an answer still coming: sparkles about the telescope --- */
+/* (`TelescopeSparkles.tsx`, Patrick, 2026-12-17.) Three gold four-point stars
+   round the 🔭, each fading in from nothing as it grows and turns, twinkling
+   at its brightest with a glow like Skylab's bubbles, then shrinking away,
+   a third of a cycle apart so one is nearly always lit. The gold is the
+   helmet's (`--seed-ref`). */
+.telescope-sparkles,
+.library-letters {
+  position: relative;
+  display: grid;
+  place-items: center;
 }
+.rail-glyph .telescope-sparkles svg,
+.rail-glyph .library-letters svg {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+.telescope-sparkle {
+  opacity: 0;
+  fill: color-mix(in srgb, var(--seed-ref) 55%, white);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: telescope-sparkle 2.4s ease-in-out infinite;
+}
+:root[data-theme='light'] .telescope-sparkle {
+  /* White-hot vanishes on a pale rail: the deep gold alone. */
+  fill: var(--seed-ref);
+}
+.telescope-sparkles g:nth-child(2) .telescope-sparkle {
+  animation-delay: -0.8s;
+}
+.telescope-sparkles g:nth-child(3) .telescope-sparkle {
+  animation-delay: -1.6s;
+}
+@keyframes telescope-sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.1) rotate(45deg);
+    filter: drop-shadow(0 0 1px var(--seed-ref)) drop-shadow(0 0 2px var(--seed-ref));
+  }
+  42% {
+    transform: scale(0.8) rotate(60deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.15) rotate(75deg);
+    filter: drop-shadow(0 0 1.5px var(--seed-ref)) drop-shadow(0 0 3px var(--seed-ref));
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(120deg);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still: all three lit and glowing, so "working" reads without motion. */
+  .telescope-sparkle {
+    opacity: 1;
+    animation: none;
+    filter: drop-shadow(0 0 1.5px var(--seed-ref));
+  }
+}
+
+/* --- the Library at work: letters rising out of the books --- */
+/* (`LibraryLetters.tsx`, Patrick, 2026-12-17.) Folded, while a source embeds
+   or Nova answers in a source's chats, four small letters and symbols leave
+   the top of the 📚 in warm parchment (`--library-ink`), glowing as they
+   rise and drift, then fade, a quarter of a cycle apart. Open, the pill. */
+.library-letter {
+  opacity: 0;
+  font:
+    600 6px Georgia,
+    'Times New Roman',
+    serif;
+  text-anchor: middle;
+  fill: color-mix(in srgb, var(--library-ink) 75%, white);
+  filter: drop-shadow(0 0 1px var(--library-ink)) drop-shadow(0 0 2px var(--library-ink));
+  animation: library-letter-rise 3.2s ease-out infinite;
+}
+:root[data-theme='light'] .library-letter {
+  fill: var(--library-ink);
+}
+.library-letter:nth-child(2) {
+  animation-delay: -0.8s;
+}
+.library-letter:nth-child(3) {
+  animation-delay: -1.6s;
+}
+.library-letter:nth-child(4) {
+  animation-delay: -2.4s;
+}
+@keyframes library-letter-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px);
+  }
+  20% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--drift) * 1px), -9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still: the letters hang over the books, lit. */
+  .library-letter {
+    opacity: 1;
+    animation: none;
+    transform: translate(calc(var(--drift) * 1px), -3px);
+  }
+}
+.rail-library-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--library-ink) 16%, var(--panel));
+  color: color-mix(in srgb, var(--library-ink) 70%, var(--text-strong));
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rail-library-working .spin {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--library-ink) 25%, transparent);
+  border-top-color: var(--library-ink);
+}
+
 /* …and while a notebook runs (stage 5): a pill at the item's right end,
    spinner first, as the paper's Skylab card shows it (`.tool-card-status`,
    Patrick: the two should match). */

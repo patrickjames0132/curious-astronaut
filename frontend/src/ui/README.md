@@ -8,10 +8,16 @@ ui/
   AuthorList.tsx       — author lists over 160 characters collapse to an ellipsis
                          with a keyboard-accessible expand/collapse control
                          (detail panel, card home, Knowledge Graph panel);
-                         its line's height eases open and shut (v9.41.0)
+                         its line's height eases open and shut (v9.41.0);
+                         shutting keeps the whole list up until the line
+                         reaches the preview's height (v9.73.0), or the
+                         text snapped back and only blank space eased
   PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips, and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
-                         detail panel and the card home (v9.24.0)
+                         detail panel and the card home (v9.24.0). The
+                         chips' glow became the shared `.glow-btn`
+                         (`app.css`, v9.73.0), worn by the graph's
+                         Interconnect chip too
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)
@@ -34,9 +40,11 @@ ui/
   useBoxSelect.ts      — the alt-drag box over a graph canvas (below)
   InfoTip.tsx          — an ⓘ whose tooltip holds text there isn't room
                          for: hover or focus previews it, a click pins it,
-                         Click away or Esc closes it. The 3D course's navigation help, and
-                         since v8.25.0 the assistants' cut-short notes
-                         (`teacher/ComposerNotes`)
+                         Click away or Esc closes it. Born as the 3D
+                         course's navigation help (gone with the 3D view
+                         in v9.68.0); since v8.25.0 the assistants'
+                         cut-short notes (`teacher/ComposerNotes`) and the
+                         Reader's help
   QuickResponse.tsx    — ⚡ Quick response, the quiet bolt link that stops
                          slow work and asks for an answer now: the lesson's
                          step line (v8.24.0) and, since v8.30.0, every chat's

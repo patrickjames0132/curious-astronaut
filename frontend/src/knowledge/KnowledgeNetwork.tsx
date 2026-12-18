@@ -7,7 +7,7 @@
  * paper sits in the middle; breaking an item down adds the concepts it needs
  * as new nodes, and a concept two items share is one node with two arrows
  * into it. A click opens the item's lesson in a side panel; a double-click
- * breaks it down. The course controls (2D / 3D / Pyramid and the citation
+ * breaks it down. The course controls (2D / Pyramid and the citation
  * graph's Release · Fit · Clear row) fold into a sliders button like the
  * citation graph's, a legend
  * sits bottom-left, and the citation graph's find bar sits bottom-right
@@ -31,16 +31,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   expandKnowledge,
   expandPhrase,
@@ -49,7 +40,8 @@ import {
   type KnowledgePaper,
 } from '../api'
 import Lightbox from '../figures/Lightbox'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { conceptsCleared } from '../store/highlight'
 import {
   knowledgeDeleted,
   knowledgeForgotten,
@@ -69,11 +61,7 @@ import { usePresence } from '../ui/usePresence'
 import { useBoxSelect } from '../ui/useBoxSelect'
 import { useEscapeClear } from '../graph/hooks/useEscapeClear'
 import { focusAnchor, focusOf } from '../graph/model'
-import KnowledgeControls, {
-  KnowledgeNavigationHelp,
-  NAVIGATION_HINT,
-  type KnowledgeView,
-} from './KnowledgeControls'
+import KnowledgeControls, { type KnowledgeView } from './KnowledgeControls'
 import KnowledgeGraph, { type KnowledgeEngine } from './KnowledgeGraph'
 import KnowledgeLegend from './KnowledgeLegend'
 import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
@@ -99,13 +87,12 @@ import {
   withoutItems,
 } from './model'
 import { useLessons } from './useLessons'
+import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
+import { setCourseSelection } from './courseSelection'
 import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
 import { useFeatureReady } from '../setup/readiness'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
-
-/** three.js only loads when someone flips to 3D. */
-const KnowledgeGraph3D = lazy(() => import('./KnowledgeGraph3D'))
 
 /** The find bar's wording over a course. */
 const FIND_COPY: FindCopy = {
@@ -119,18 +106,19 @@ const FIND_COPY: FindCopy = {
     `Select all ${count} matching item${count === 1 ? '' : 's'}, ready to check off or delete`,
 }
 
-/** localStorage key for the per-browser view: '1' is 3D, '0' 2D (the key's
- *  values before the pyramid), 'pyramid' the pyramid (v8.42.0). */
+/** localStorage key for the per-browser view: 'pyramid' the pyramid
+ *  (v8.42.0), anything else 2D. Named for the 3D view it first remembered
+ *  ('1' 3D, '0' 2D), which v9.68.0 removed: a stored '1' now opens 2D. */
 const MODE_KEY = 'ca.knowledge3d'
 
 /**
  * The remembered view.
  *
- * @returns 2D unless 3D or the pyramid was chosen last.
+ * @returns 2D unless the pyramid was chosen last.
  */
 function readView(): KnowledgeView {
   const stored = readPreference(MODE_KEY)
-  return stored === '1' ? '3d' : stored === 'pyramid' ? 'pyramid' : '2d'
+  return stored === 'pyramid' ? 'pyramid' : '2d'
 }
 
 /** How long the "Deleted …" note stays up, in ms. */
@@ -235,7 +223,6 @@ export default function KnowledgeNetwork({
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
-  const threeD = view === '3d'
   const [fitSignal, setFitSignal] = useState(0)
   const { drafts, write, quick, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
@@ -243,8 +230,14 @@ export default function KnowledgeNetwork({
   const [enlarged, setEnlarged] = useState<AnswerFigure | null>(null)
   // Items picked to check off together (v8.17.0): shift-click toggles one,
   // an alt-drag box adds the nodes inside it, as on the citation graph. Not
-  // saved: a selection is a moment's gesture, not part of the course.
+  // saved: a selection is a moment's gesture, not part of the course. Since
+  // v9.71.0 it is also Nova's scope, as on the citation graph: mirrored to
+  // `courseSelection`, where asking and the bar's note read it.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    setCourseSelection(threadId, [...selected])
+  }, [threadId, selected])
+  useEffect(() => () => setCourseSelection(threadId, []), [threadId])
   // A synthesis in flight, and why the last one failed (v8.23.0).
   const [synthesizing, setSynthesizing] = useState(false)
   const [synthesisError, setSynthesisError] = useState<string | null>(null)
@@ -254,7 +247,7 @@ export default function KnowledgeNetwork({
   useEffect(() => setFindQuery(''), [threadId])
   const engineRef = useRef<KnowledgeEngine | null>(null)
   // Nodes pinned by dragging, for the controls' Release count. The pins live
-  // on the view's own node objects, so switching 2D/3D starts unpinned.
+  // on the view's own node objects, so switching 2D/Pyramid starts unpinned.
   const [pinned, setPinned] = useState(0)
 
   // The canvas fills whatever the panel leaves it.
@@ -320,15 +313,42 @@ export default function KnowledgeNetwork({
         : null,
     [map, pointedId, heldId],
   )
-  // Memoised: the 3D view rebuilds its sprites whenever `lit` changes.
   const litHoverId = hover ? hoverId : null
+  // The concepts a Nova answer drew on (v9.71.0, `assistant/useAnswerConcepts`),
+  // with the open item beside them. They outrank the open item's own
+  // neighbourhood, unlike the Citation Graph's lit papers, since a lesson is
+  // usually open while Nova is asked about it; a find and a hover still win.
+  const litConcepts = useAppSelector((state) => state.highlight?.concepts)
+  const used = useMemo(() => {
+    if (!map || litConcepts?.threadId !== threadId) return null
+    const ids = litConcepts.ids.filter((id) => map.nodes[id])
+    return ids.length ? new Set(ids) : null
+  }, [map, litConcepts, threadId])
+  const answered = useMemo(
+    () => (used ? new Set([...used, ...(heldId ? [heldId] : [])]) : null),
+    [used, heldId],
+  )
   const focusLit = useMemo(
-    () => focusOf({ find: found, held, hover, hoverId: litHoverId, highlights: new Set() }),
-    [found, held, hover, litHoverId],
+    () =>
+      focusOf({
+        find: found,
+        held: answered ? null : held,
+        hover,
+        hoverId: litHoverId,
+        highlights: answered ?? new Set(),
+      }),
+    [found, held, hover, litHoverId, answered],
   )
   const focusAnchorId = useMemo(
-    () => focusAnchor({ find: found, held, heldId, hover, hoverId: litHoverId }),
-    [found, held, heldId, hover, litHoverId],
+    () =>
+      focusAnchor({
+        find: found,
+        held: answered ? null : held,
+        heldId: answered ? null : heldId,
+        hover,
+        hoverId: litHoverId,
+      }),
+    [found, held, heldId, hover, litHoverId, answered],
   )
   const lit = pointed ?? focusLit
   const anchorId = pointed ? (heldId ?? pointedId) : focusAnchorId
@@ -630,19 +650,32 @@ export default function KnowledgeNetwork({
     [dispatch, threadId],
   )
 
+  // A "Read the lesson on …" step in Nova's answer opens that lesson here
+  // (v9.71.0, `openLesson`), as a click on its node would.
+  useEffect(() => {
+    const onAsked = (event: Event) => {
+      const { threadId: asked, nodeId } = (event as CustomEvent<LessonAsked>).detail
+      if (asked === threadId && mapRef.current?.nodes[nodeId]) openAndFocus(nodeId)
+    }
+    window.addEventListener(OPEN_LESSON_EVENT, onAsked)
+    return () => window.removeEventListener(OPEN_LESSON_EVENT, onAsked)
+  }, [threadId, openAndFocus])
+
   // Esc in two steps, as on the citation graph (v8.23.0): the first press
-  // drops a selection or a find, and once neither is left, the next closes
-  // the panel. Until then Esc only dropped the selection, from a window
-  // listener that also fired on Esc typed in the find box; `useEscapeClear`
-  // skips form controls, so the box's own Esc just clears the box.
-  const anythingLit = selected.size > 0 || findQuery !== ''
+  // drops a selection, a find or what a Nova answer lit (v9.71.0), and once
+  // none is left, the next closes the panel. Until then Esc only dropped the
+  // selection, from a window listener that also fired on Esc typed in the
+  // find box; `useEscapeClear` skips form controls, so the box's own Esc
+  // just clears the box.
+  const anythingLit = selected.size > 0 || findQuery !== '' || !!answered
   useEscapeClear(
     useCallback(() => {
       if (anythingLit) {
         clearSelection()
         setFindQuery('')
+        dispatch(conceptsCleared())
       } else close()
-    }, [anythingLit, clearSelection, close]),
+    }, [anythingLit, clearSelection, close, dispatch]),
   )
 
   // The panel slides out rather than vanishing, showing the last item it held.
@@ -673,6 +706,7 @@ export default function KnowledgeNetwork({
     selected,
     lit,
     anchorId,
+    answered: used,
     onHover: setHoverId,
     onOpen: openAndFocus,
     onExpand: expand,
@@ -722,25 +756,10 @@ export default function KnowledgeNetwork({
 
   return (
     <div className="knowledge" data-tour="knowledge">
-      <div
-        className={`knowledge-canvas${threeD && size.width >= 640 ? ' knowledge-canvas-3d-wide' : ''}`}
-        ref={wrapRef}
-      >
-        {threeD ? (
-          <Suspense
-            fallback={
-              <p className="knowledge-loading">
-                <span className="spin" /> Loading 3D…
-              </p>
-            }
-          >
-            <KnowledgeGraph3D {...graphProps} />
-          </Suspense>
-        ) : (
-          // Keyed, so the pyramid gets an engine of its own rather than the
-          // force view's, with its forces swapped under it.
-          <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
-        )}
+      <div className="knowledge-canvas" ref={wrapRef}>
+        {/* Keyed, so the pyramid gets an engine of its own rather than the
+            force view's, with its forces swapped under it. */}
+        <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
 
         <KnowledgeControls
           stagedOpen={tourStage === 'controls'}
@@ -748,9 +767,10 @@ export default function KnowledgeNetwork({
           onView={(next) => {
             setView(next)
             setPinned(0)
-            // 3D reports no hover: a 2D one would otherwise stay lit there.
+            // The new view's canvas mounts afresh: a hover from the old one
+            // would otherwise stay lit until the pointer moved.
             setHoverId(null)
-            writePreference(MODE_KEY, next === '3d' ? '1' : next === 'pyramid' ? 'pyramid' : '0')
+            writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
           }}
           onFit={() => setFitSignal((count) => count + 1)}
           pinnedCount={pinned}
@@ -851,11 +871,7 @@ export default function KnowledgeNetwork({
             copy={FIND_COPY}
             tour="knowledge-find"
           />
-          {threeD && size.width < 640 && <KnowledgeNavigationHelp />}
         </div>
-        {threeD && size.width >= 640 && (
-          <p className="knowledge-navigation-hint">{NAVIGATION_HINT}</p>
-        )}
         {failed[map.rootId] && (
           <div className="overlay overlay-card knowledge-failed">
             {failed[map.rootId]}{' '}
@@ -886,7 +902,7 @@ export default function KnowledgeNetwork({
           onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeId: shownId }))}
           onHide={(nodeId) => hideItems([nodeId])}
           onDelete={forgetItem}
-          onHover={threeD ? undefined : setPointedId}
+          onHover={setPointedId}
           onEnlarge={setEnlarged}
           onAsk={(action, passage) => ask(shownId, action, passage)}
           onChat={(passage) => chat(shownId, passage)}

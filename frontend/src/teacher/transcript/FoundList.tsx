@@ -31,6 +31,7 @@
 
 import type { ReactNode } from 'react'
 import type {
+  FoundLesson,
   FoundPage,
   FoundPaper,
   FoundPassage,
@@ -51,6 +52,9 @@ export interface FoundActions {
   provider?: Provider
   /** The turn's `[Sn]` index, for a source to open through. */
   sourceRefs?: Record<string, SourceRef>
+  /** Open one of the course's lessons, by node id (v9.71.0): a lesson
+   *  step's link, on the course's own answers. */
+  onConcept?: (nodeId: string) => void
 }
 
 /**
@@ -328,6 +332,44 @@ function SourceRow({
 }
 
 /**
+ * One course lesson an answer read (v9.71.0), opening it in the Knowledge
+ * Graph when the turn is the course's own.
+ *
+ * @param props Component props.
+ * @param props.lesson The lesson.
+ * @param props.onConcept Open it, when this turn can.
+ * @returns The lesson's row.
+ */
+function LessonRow({
+  lesson,
+  onConcept,
+}: {
+  lesson: FoundLesson
+  onConcept?: (nodeId: string) => void
+}) {
+  return (
+    <li className="found-item">
+      🎓{' '}
+      {onConcept ? (
+        <button
+          type="button"
+          className="found-link"
+          title={`Open the lesson on ${lesson.title}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            onConcept(lesson.id)
+          }}
+        >
+          {lesson.title}
+        </button>
+      ) : (
+        lesson.title
+      )}
+    </li>
+  )
+}
+
+/**
  * One web page, opening in a new tab.
  *
  * @returns The page's row.
@@ -366,6 +408,7 @@ function PageRow({ page }: { page: FoundPage }) {
  * @param props.papers  Papers to list.
  * @param props.sources Library sources to list.
  * @param props.pages   Web pages to list.
+ * @param props.lessons Course lessons read whole (v9.71.0).
  * @param props.actions What a click on an item opens.
  * @returns The folding list.
  */
@@ -374,15 +417,17 @@ export function FoundList({
   papers = [],
   sources = [],
   pages = [],
+  lessons = [],
   actions,
 }: {
   open: boolean
   papers?: FoundPaper[]
   sources?: FoundSource[]
   pages?: FoundPage[]
+  lessons?: FoundLesson[]
   actions: FoundActions
 }) {
-  const kinds = [papers, sources, pages].filter((list) => list.length > 0).length
+  const kinds = [papers, sources, pages, lessons].filter((list) => list.length > 0).length
   const heading = (words: string) =>
     kinds > 1 ? <div className="found-heading">{words}</div> : null
   return (
@@ -409,6 +454,16 @@ export function FoundList({
             <ul>
               {sources.map((found, index) => (
                 <SourceRow key={index} found={found} sourceRefs={actions.sourceRefs} />
+              ))}
+            </ul>
+          </>
+        )}
+        {lessons.length > 0 && (
+          <>
+            {heading('Course lessons')}
+            <ul>
+              {lessons.map((lesson) => (
+                <LessonRow key={lesson.id} lesson={lesson} onConcept={actions.onConcept} />
               ))}
             </ul>
           </>

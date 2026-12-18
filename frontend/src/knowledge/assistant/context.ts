@@ -19,11 +19,14 @@ import { courseOrder, lessonText, needs, withoutImageMarks, type KnowledgeMap } 
  * Describe a course for its assistant.
  *
  * @param map The course.
+ * @param chosen The items the reader has picked (v9.71.0), by node id: Nova
+ *   grounds its answer in their lessons.
  * @returns Its items in teaching order (the paper first, then each lesson
  *   in the order the course teaches it, then whatever a check-off pruned),
  *   the open item's title, and every lesson written, image markers removed.
  */
-export function courseContext(map: KnowledgeMap): CourseContext {
+export function courseContext(map: KnowledgeMap, chosen: readonly string[] = []): CourseContext {
+  const picked = new Set(chosen)
   const taught = courseOrder(map).filter((id) => id !== map.rootId)
   const rest = Object.keys(map.nodes).filter((id) => id !== map.rootId && !taught.includes(id))
   const known = new Set(map.known)
@@ -35,9 +38,11 @@ export function courseContext(map: KnowledgeMap): CourseContext {
       const lesson = lessonText(node)
       const needed = needs(map, node.id).map((edge) => ({ title: title(edge.to), why: edge.why }))
       return {
+        id: node.id,
         title: node.title,
         kind: node.kind,
         ...(known.has(node.id) && { known: true }),
+        ...(picked.has(node.id) && { chosen: true }),
         ...(needed.length && { needs: needed }),
         ...(node.members && { members: node.members.map(title) }),
         ...(node.toward && { toward: title(node.toward) }),

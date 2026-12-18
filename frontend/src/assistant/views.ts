@@ -39,8 +39,8 @@ export interface AssistantCopy {
 
 /**
  * What an answer can light in the view beside it (v8.45.0): the Reader's
- * passages, and since v9.40.0 the library viewer's (`useAnswerPassages`).
- * The course's answers stay unclickable.
+ * passages, since v9.40.0 the library viewer's (`useAnswerPassages`), and
+ * since v9.71.0 the Knowledge Graph's concepts (`useAnswerConcepts`).
  */
 export interface AnswerPassages {
   /** The answer whose passages are lit, by its index in the chat. */
@@ -50,8 +50,9 @@ export interface AnswerPassages {
   owns: (index: number) => boolean
   /** An answer clicked: light what it's about and go there (again: unlight). */
   onActivate: (index: number) => void
-  /** One of an answer's quotes clicked: light it and go there. */
-  onQuote: (quote: string) => void
+  /** One of an answer's quotes clicked: light it and go there. Absent where
+   *  answers quote nothing to go to (the course). */
+  onQuote?: (quote: string) => void
   /** The lecture beat lit (v8.50.0, the guided read), by answer and beat. */
   activeBeat?: { answer: number; beat: number } | null
   /** A lecture beat clicked: light its passage and go there (again: unlight). */
@@ -97,4 +98,7 @@ export interface AssistantView {
   ) => (dispatch: AppDispatch, getState: () => RootState) => Promise<void>
   /** What its answers light, when they light anything. */
   passages?: AnswerPassages
+  /** Open one of the course's lessons, by node id (v9.71.0): a "Read the
+   *  lesson on …" step's link, on the course's own answers. */
+  openConcept?: (nodeId: string) => void
 }

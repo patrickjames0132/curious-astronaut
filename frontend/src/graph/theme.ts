@@ -142,6 +142,12 @@ export const UNKNOWN_EDGE = 'rgba(139,147,167,0.22)'
  * glance while a selection is active. */
 export const SELECTION_RING = '#22d3ee'
 
+/** What Nova's answer drew on, on both graphs: a gold glow behind the node
+ *  and a gold ring on its edge (the Citation Graph's since its first
+ *  answers; the Knowledge Graph's since v9.71.0). */
+export const ANSWER_GLOW = 'rgba(255,209,102,0.22)'
+export const ANSWER_RING = '#ffd166'
+
 /** Fill for nodes outside the current hover/highlight focus, where a node
  *  has no colour of its own to fade (the knowledge graph's find). */
 export const DIM_NODE = 'rgba(120,130,150,0.18)'

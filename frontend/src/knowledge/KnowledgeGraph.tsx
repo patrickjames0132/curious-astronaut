@@ -27,7 +27,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ForceGraph2DImport from 'react-force-graph-2d'
-import { SELECTION_RING, useCanvasInk } from '../graph/theme'
+import { ANSWER_GLOW, ANSWER_RING, SELECTION_RING, useCanvasInk } from '../graph/theme'
 import {
   HIDDEN_BADGE,
   SYNTHESIS_EDGE_DIM,
@@ -62,7 +62,7 @@ import { inBox, type BoxBounds } from '../ui/useBoxSelect'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ForceGraph2D = ForceGraph2DImport as any
 
-/** Props shared by the 2D and 3D views. */
+/** The view's props. */
 export interface KnowledgeGraphProps {
   map: KnowledgeMap
   width: number
@@ -85,8 +85,10 @@ export interface KnowledgeGraphProps {
   /** The item the focus is centred on, whose edges alone stay lit; null
    *  under a find or with no focus. */
   anchorId: string | null
-  /** The pointer moved onto an item, or off every one (2D only: 3D keeps no
-   *  hover state, see `KnowledgeGraph3D`). */
+  /** What Nova's answer drew on (v9.71.0): a gold glow and ring, as the
+   *  Citation Graph marks an answer's papers. */
+  answered?: ReadonlySet<string> | null
+  /** The pointer moved onto an item, or off every one. */
   onHover?: (nodeId: string | null) => void
   onOpen: (nodeId: string) => void
   onExpand: (nodeId: string) => void
@@ -144,7 +146,7 @@ function traceShape(
  * @returns The force-graph canvas.
  */
 export default function KnowledgeGraph(props: KnowledgeGraphProps) {
-  const { map, width, height, expanding, focus, fitSignal, lit, anchorId } = props
+  const { map, width, height, expanding, focus, fitSignal, lit, anchorId, answered } = props
   const { selected, onOpen, onExpand, onSelect, onClose, engineRef, onPinned, onHover } = props
   const pyramid = !!props.pyramid
   const ink = useCanvasInk()
@@ -290,7 +292,17 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         // course skips.
         const faded = !lit && !!skipped?.has(item.id)
         const dim = lit ? !lit.has(item.id) : faded
+        const used = !dim && !!answered?.has(item.id)
 
+        // Glow behind what Nova's answer drew on (v9.71.0), as on the
+        // citation graph, but 3 wide rather than its 5: a course's nodes are
+        // smaller and shown closer, so 5 read as a bigger halo (Patrick).
+        if (used) {
+          ctx.beginPath()
+          traceShape(ctx, item.kind === 'synthesis', nodeX, nodeY, radius + 3)
+          ctx.fillStyle = ANSWER_GLOW
+          ctx.fill()
+        }
         ctx.beginPath()
         traceShape(ctx, item.kind === 'synthesis', nodeX, nodeY, radius)
         // The background first (v8.24.0): every line is drawn centre to centre
@@ -304,14 +316,23 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
 
         // One outline, on the disc's own edge, as on the citation graph:
         // black on every node, the canvas's hard ink (white on dark, near
-        // black on light) on the open one, the selection blue on picked ones.
+        // black on light) on the open one, gold on what Nova's answer drew
+        // on, the selection blue on picked ones.
         // While its breakdown is in flight, or its lesson is being written
         // (v8.42.0), the edge turns into moving blue dashes.
         const busy = expanding.has(item.id)
         const open = map.openId === item.id
-        ctx.lineWidth = (open || picked || busy ? 2 : 1) / scale
+        ctx.lineWidth = (open || picked || busy || used ? 2 : 1) / scale
         ctx.strokeStyle =
-          picked || busy ? SELECTION_RING : open ? ink.hard : dim ? ink.outlineDim : ink.outline
+          picked || busy
+            ? SELECTION_RING
+            : used
+              ? ANSWER_RING
+              : open
+                ? ink.hard
+                : dim
+                  ? ink.outlineDim
+                  : ink.outline
         if (busy) {
           ctx.setLineDash([3 / scale, 2.5 / scale])
           ctx.lineDashOffset = -performance.now() / 60 / scale

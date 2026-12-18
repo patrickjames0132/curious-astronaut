@@ -199,8 +199,10 @@ async function relayAssistant(res: Response, handlers: StreamHandlers): Promise<
     else if (event === 'trace') handlers.onTrace?.(data as TraceEvent)
     else if (event === 'discovery') handlers.onDiscovery?.(data as Discovery)
     else if (event === 'figure') handlers.onFigure?.(data as AnswerFigure)
-    else if (event === 'cited') handlers.onCited?.((data as { node_ids: string[] }).node_ids)
-    else if (event === 'source_refs')
+    else if (event === 'cited') {
+      const cited = data as { node_ids: string[]; concepts?: string[] }
+      handlers.onCited?.(cited.node_ids, cited.concepts ?? [])
+    } else if (event === 'source_refs')
       handlers.onSourceRefs?.((data as { refs: Record<string, SourceRef> }).refs)
     else if (event === 'provenance') handlers.onProvenance?.(data as ProvenanceEvent)
     else if (event === 'paper_refs')
@@ -599,9 +601,28 @@ export interface FoundPage {
   url: string
 }
 
+/** A Knowledge Graph lesson an answer read whole (v9.71.0). */
+export interface FoundLesson {
+  /** The course node's id, which opens its lesson. */
+  id: string
+  title: string
+}
+
 export interface TraceEvent {
-  action: 'read' | 'expand' | 'search' | 'search_sources' | 'search_web' | 'figure' | 'run' | 'edit'
+  action:
+    | 'read'
+    | 'expand'
+    | 'search'
+    | 'search_sources'
+    | 'search_web'
+    | 'figure'
+    | 'run'
+    | 'edit'
+    | 'lesson'
   ok: boolean
+  /** The course item whose lesson Nova read, by node id — lesson
+   *  (v9.71.0): its chip opens that lesson in the Knowledge Graph. */
+  concept?: string | null
   title?: string | null
   index?: number | null
   /** 'summary' | 'full' — read_paper. */
@@ -732,7 +753,9 @@ export interface AskHandlers {
   /** A chunk of answer prose arrived — append it to the streaming bubble. */
   onToken: (text: string) => void
   /** The final citation list: ids of the papers the answer drew from. */
-  onCited: (nodeIds: string[]) => void
+  /** The papers the answer cites, and (v9.71.0) the Knowledge Graph's
+   *  concepts it draws on, empty off the course. */
+  onCited: (nodeIds: string[], concepts: string[]) => void
   /** An agent step (read/expand/search) to render as a trace chip. */
   onTrace?: (trace: TraceEvent) => void
   /** Papers the agent discovered, to merge into the live graph. */
@@ -895,6 +918,9 @@ export interface ProvenanceEvent {
    *  back with a usable URL. Absent on sessions saved before v7.0.0. */
   web_searches?: number
   web_pages?: number
+  /** The Knowledge Graph's lessons read whole (v9.71.0): by read_lesson,
+   *  or handed over for the concepts the student selected. */
+  lessons?: FoundLesson[]
   /** Distinct library sources the finished prose cites. */
   cited_sources: number
   /** Graph papers the finished prose cites. */
@@ -1000,9 +1026,14 @@ export interface CourseContext {
   /** The title of the item whose lesson is open, if any. */
   open: string | null
   items: {
+    /** Its node id (v9.71.0): what Nova's read_lesson and its answer's
+     *  concepts name, and what the course lights. */
+    id: string
     title: string
     kind: 'paper' | 'concept' | 'synthesis'
     known?: boolean
+    /** The reader picked it (v9.71.0): Nova grounds its answer in its lesson. */
+    chosen?: boolean
     /** What it needs, and why. */
     needs?: { title: string; why: string }[]
     /** A synthesis's concepts, and the item they build toward. */

@@ -30,10 +30,14 @@ import {
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
 import { requestSourceSpaceOpen } from './viewerRequest'
+import { markBusy } from '../tools/busy'
 import { usePresence } from '../ui/usePresence'
 import { describeSpec } from './chunking'
 import RechunkForm from './RechunkForm'
 import './sources.css'
+
+/** The busy registry's key while the library embeds (the rail's Library item reads it). */
+export const LIBRARY_EMBEDDING_BUSY = 'library:embedding'
 
 /** One file in an in-flight upload batch, tracked for per-file progress.
  * `pct` is embedding progress 0–1 (undefined until the first progress frame —
@@ -149,6 +153,12 @@ export default function Sources({
   const stale = !!embedding?.stale
   const locked =
     !!busy || uploading || !!rechunking || reembedding !== undefined || stale || !available
+
+  // Embedding, in any of its four ways: told to the busy registry, so the
+  // rail's Library item shows it with the modal closed (Patrick, 2026-12-17).
+  // The modal stays mounted when closed, so this state outlives it.
+  const embeddingNow = !!busy || uploading || !!rechunking || reembedding !== undefined
+  useEffect(() => (embeddingNow ? markBusy(LIBRARY_EMBEDDING_BUSY) : undefined), [embeddingNow])
 
   const refresh = useCallback(async () => {
     await dispatch(loadLibrary())

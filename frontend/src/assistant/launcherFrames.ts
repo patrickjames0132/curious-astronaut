@@ -55,6 +55,104 @@ const BOB_END = 62
 const TURN_BACK_END = 75
 
 /**
+ * The thinking Nova's pose at each frame (Patrick, 2026-12-17): there is one
+ * thinking painting rather than a sheet, so while he thinks he plays the same
+ * choreography by moving that picture as the sheet's frames move him —
+ * `[turn in degrees, x, y]`, in the 192px frame's pixels: turned about
+ * (99, 100), the point the turn-in's turn holds still (`shell.css`'s
+ * `.assistant-launcher-thinking`), then shifted.
+ *
+ * Measured, not drawn: the constellation on his visor was found in every
+ * frame (light-blue pixels on the dark glass) and its two ends compared with
+ * frame 0's. The turn is those ends' angle, smoothed through the turns
+ * (a frame's measure jitters a degree or two) and held at the standing pose's
+ * 23.2° through the bob; x and y are where the constellation's middle sits
+ * past where that turn alone would put it — y is the bob itself (the rise to
+ * 41px up, the hang, the drop to a 15.6px dip and the spring's rebound).
+ * Frame 37's sideways 3px, motion blur in the drop, is evened to its
+ * neighbours'. A turn can't swing his body round to face us as the painted
+ * frames do, but at 96px the turned picture sits on frame 12 almost exactly.
+ */
+export const THINKING_POSES: readonly (readonly [number, number, number])[] = [
+  [0, 0.0, 0.0],
+  [0, 0.0, 0.3],
+  [0, -0.1, 1.0],
+  [0.5, -0.6, 1.7],
+  [3.5, -1.2, 3.7],
+  [5, -1.2, 4.2],
+  [8, -0.2, 3.4],
+  [10.5, -0.7, 2.7],
+  [14, -0.9, 1.7],
+  [17.5, -0.9, 0.4],
+  [20.5, -1.2, 0.5],
+  [22.5, -0.5, -0.5],
+  [23.2, 0.1, 0.0],
+  [23.2, -0.1, -1.0],
+  [23.2, -0.3, -6.9],
+  [23.2, -0.3, -7.7],
+  [23.2, -0.3, -11.7],
+  [23.2, -0.2, -15.8],
+  [23.2, 0.4, -17.9],
+  [23.2, -0.5, -22.0],
+  [23.2, -0.2, -31.5],
+  [23.2, -0.5, -40.0],
+  [23.2, -0.3, -41.4],
+  [23.2, -0.8, -41.0],
+  [23.2, -0.3, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.3, -40.9],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.4, -41.0],
+  [23.2, -0.6, -40.7],
+  [23.2, -0.6, -37.2],
+  [23.2, -0.4, -32.5],
+  [23.2, -0.4, -19.3],
+  [23.2, -0.4, -19.0],
+  [23.2, -0.9, -14.5],
+  [23.2, -0.5, -8.6],
+  [23.2, 0.1, 4.2],
+  [23.2, -0.3, 5.1],
+  [23.2, -0.3, 9.5],
+  [23.2, 0.1, 15.6],
+  [23.2, -0.1, 7.3],
+  [23.2, -1.1, -0.9],
+  [23.2, -1.1, -8.4],
+  [23.2, -1.1, -11.9],
+  [23.2, -1.3, -11.5],
+  [23.2, -1.1, -8.9],
+  [23.2, -0.9, -5.0],
+  [23.2, -1.1, -0.9],
+  [23.2, -1.6, 1.8],
+  [23.2, -1.3, 3.0],
+  [23.2, -1.3, 3.0],
+  [23.2, -1.3, 1.6],
+  [23.2, -1.1, 0.1],
+  [23.2, -1.1, -0.9],
+  [23.2, -1.1, -1.9],
+  [23.2, -1.3, -2.5],
+  [23.2, -1.3, -2.5],
+  [23.2, -1.1, -1.9],
+  [21, -0.4, -0.9],
+  [19, 0.2, -1.1],
+  [17.5, 0.5, -1.3],
+  [16, 1.1, -0.8],
+  [14.5, 1.8, 1.3],
+  [12, 2.6, 2.3],
+  [10, 1.8, 2.0],
+  [7, 0.2, 1.4],
+  [5, -0.2, 0.6],
+  [3, -0.3, 0.7],
+  [1.5, 0.5, 0.4],
+  [0.5, 0.2, 0.2],
+  [0, -0.2, 0.0],
+]
+
+/**
  * The frame after this one.
  *
  * @param frame The frame showing now.

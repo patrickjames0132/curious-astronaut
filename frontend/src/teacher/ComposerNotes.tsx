@@ -8,8 +8,8 @@
  *
  * **Each line keeps to one line.** In a narrow docked panel they used to
  * wrap into a block of grey text crowding the bar (Patrick, 2026-10-17). Now
- * a line too long for the panel ends in an ellipsis, and an ⓘ (`ui/InfoTip`,
- * as the 3D course's narrow-panel help) appears beside them holding every
+ * a line too long for the panel ends in an ellipsis, and an ⓘ (`ui/InfoTip`)
+ * appears beside them holding every
  * line in full; hovering a cut line shows it whole as well. Whether any line
  * is cut is measured, not guessed from the panel's width.
  *

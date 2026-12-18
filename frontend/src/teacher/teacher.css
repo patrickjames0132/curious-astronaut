@@ -2035,7 +2035,7 @@ button.chat-tag {
   cursor: pointer;
 }
 /* The router placed the question elsewhere (v9.0.0, stage 4b): ask it
-   where it was typed instead. Quiet, like "Answer it instead". */
+   where it was typed instead. Quiet, like "Answer as a question instead". */
 .chat-tag-instead {
   display: flex;
   max-width: 100%;

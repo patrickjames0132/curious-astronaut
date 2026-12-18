@@ -226,7 +226,7 @@ describe('the scope priority list, resolved once per turn', () => {
     expect(lastTurn().routedTo).toBe('answer')
   })
 
-  it('leaves no stamp on a correction — a route the reader chose has nothing to second-guess', async () => {
+  it('stamps a correction too, so the reader can switch back at any point', async () => {
     const { store, result, lastTurn } = await setUp(lecture('screen'))
     await act(async () => {
       await result.current.send('lecture me on these', undefined)
@@ -237,11 +237,48 @@ describe('the scope priority list, resolved once per turn', () => {
       result.current.reroute(chat.length - 1)
       await Promise.resolve()
     })
-    // The corrected turn is appended, answered by the researcher, unstamped:
-    // offering the lecture back would invite ping-pong between two answers
-    // the reader already has.
+    // The corrected turn is appended, answered by the researcher, and offers
+    // the lecture back (Patrick, 2026-12-17): switching is always one click.
     expect(lastTurn().text).toBe('An answer.')
-    expect(lastTurn().routedTo).toBeUndefined()
+    expect(lastTurn().routedTo).toBe('answer')
+  })
+
+  it('offers the reroute mid-answer, and taking it stops and replaces the exchange', async () => {
+    // Patrick, 2026-12-17: the offer shows the moment the route is known, and
+    // a click restarts rather than leaving a half-written answer above.
+    const { store, result, streamAsk, streamLecture, lastTurn } = await setUp(answer('screen'))
+    let aborted = false
+    streamAsk.mockImplementation(async (_body, options) => {
+      options.onToken?.('Half an ans')
+      await new Promise<void>((resolve) =>
+        options.signal?.addEventListener('abort', () => {
+          aborted = true
+          resolve()
+        }),
+      )
+    })
+    let sending: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sending = result.current.send('what do these have in common?', undefined)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    // Still being written, and already stamped with its route.
+    expect(lastTurn().unfinished).toBe(true)
+    expect(lastTurn().routedTo).toBe('answer')
+    const before = selectConversation(store.getState()).chat.length
+    await act(async () => {
+      result.current.reroute(before - 1)
+      await sending
+    })
+    expect(aborted).toBe(true)
+    expect(streamLecture).toHaveBeenCalledOnce()
+    // One exchange, now the lecture: the half-written answer went with it.
+    const chat = selectConversation(store.getState()).chat
+    expect(chat).toHaveLength(before)
+    expect(chat.some((turn) => turn.text === 'Half an ans')).toBe(false)
+    // …and offers the way back.
+    expect(lastTurn().routedTo).toBe('lecture')
+    expect(result.current.asking).toBe(false)
   })
 
   it('grounds a question in the selection even where the filters hide part of it', async () => {

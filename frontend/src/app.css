@@ -102,6 +102,30 @@
   }
 }
 
+/* The glow button (v9.73.0): a quiet outline at rest and a blue glowing edge
+   under the pointer, the tool cards' neon in miniature. Born on the Abstract
+   / PDF chips (2026-12-05); shared since by the graph's Interconnect chip. */
+.glow-btn {
+  border: 1px solid var(--border);
+  transition:
+    border-color var(--motion-pop) var(--ease-rise),
+    box-shadow var(--motion-pop) var(--ease-rise);
+}
+/* Light mode's --border vanishes on a white card (Patrick, 2026-12-14): a
+   mix of the muted ink and a 1px lift. `:where` keeps the theme selector
+   weightless, so the hover glow below still wins. */
+:where(:root[data-theme='light']) .glow-btn {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: var(--composer-shadow);
+}
+.glow-btn:hover:not(:disabled),
+.glow-btn:focus-visible {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
 /* A button with a leading mark (+, −, ✓, or the spinner while it works):
    the label centred in the button, the mark centred in the space between the
    button's left edge and the label. Three columns, the outer two equal, so
