@@ -93,6 +93,7 @@ export default function FigCard({
           <FigureLink
             link={figure.link}
             paper={figure.paper}
+            provider={figure.provider}
             label={figure.label}
             className="chat-fig-label"
           >
@@ -110,6 +111,7 @@ export default function FigCard({
               <FigureLink
                 link={figure.link}
                 paper={figure.paper}
+                provider={figure.provider}
                 label={figure.label}
                 className="chat-fig-credit"
               >

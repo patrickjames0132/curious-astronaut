@@ -401,6 +401,7 @@ def test_show_figure_attaches_with_proxy_url_and_slot(monkeypatch):
     assert figure.link == "https://arxiv.org/abs/1312.5602"
     # And its paper's id, for the link to open its Reader when it has a thread.
     assert figure.paper == "seed01"
+    assert figure.provider == "s2"  # opens under the provider it's an id of (v9.68.0)
     trace = next(event for event in out if isinstance(event, events.FigureTrace))
     assert trace.ok is True
 

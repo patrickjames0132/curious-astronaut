@@ -210,7 +210,8 @@ export const HOME_TOUR: TourStep[] = [
       'graph icon opens that paper in its own thread: onto its graph if you are already ' +
       'on one, onto its cards otherwise. Select a passage of an answer for Explain, ' +
       'Simplify or Chat about it, and click a figure’s caption to open its source with the ' +
-      'figure lit.',
+      'figure lit: a paper’s figure in its Reader, opening the paper as a thread here if ' +
+      'it has none, a library figure in the library.',
   },
   {
     target: '[data-tour="assistant-panel"]',

@@ -72,7 +72,10 @@ lecturer.lecture(seed, nodes, target, framing)       main.py
   the run, `_figure_pool` builds the figure pool (cached ar5iv
   fetches; captions listed in the prompt, attachable to a beat via the
   beat's `figure` number → resolved to a proxied image + source-paper title
-  on `events.Beat.figure`): a **solo** lecture pools the seed's own figures,
+  on `events.Beat.figure`, and since v9.68.0 the paper's node id, its arXiv
+  page and the caption's own designation split off as `label`, so the
+  frontend's card leads to the paper's Reader at the figure, opening the
+  paper's thread in the exploration if it has none): a **solo** lecture pools the seed's own figures,
   untitled; a many-paper one pools the seed plus the story's most-cited arXiv
   papers (`_FIGURE_PAPERS` papers, `_FIGURES_PER_PAPER` each), each entry
   titled with its source; a **bridge** pools none. A solo lecture

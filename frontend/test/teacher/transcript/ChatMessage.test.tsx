@@ -22,11 +22,12 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { store } from '../../../src/store'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
 import type { Beat, ChatMsg, TraceEvent } from '../../../src/api'
+import * as api from '../../../src/api'
 import ChatMessage from '../../../src/teacher/transcript/ChatMessage'
 
 const BEAT: Beat = { heading: 'Where it started', text: 'The first idea.', node_ids: ['n1'] }
@@ -42,7 +43,10 @@ const turn = (overrides: Partial<ChatMsg> = {}): ChatMsg => ({
   ...overrides,
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it('shows Quick response beside the clock before any prose arrives and after completion', () => {
   const { container, rerender } = render(
@@ -844,7 +848,9 @@ it('shows a cell Nova wrote or added, its blue word opening the notebook there',
   expect(screen.getByRole('button', { name: 'updated' }).title).toBe('Open dqn.ipynb at cell 3')
 })
 
-it('leads a figure chip’s “source” to the figure’s own place (v9.41.0)', () => {
+it('leads a figure chip’s “source” to the figure’s own place (v9.41.0)', async () => {
+  vi.spyOn(api, 'fetchPaperDetail').mockRejectedValue(new Error('offline'))
+  vi.spyOn(window, 'open').mockReturnValue(null)
   const opened = vi.fn()
   const listener = (event: Event) => opened((event as CustomEvent<SourceOpen>).detail)
   window.addEventListener(SOURCE_OPEN_EVENT, listener)
@@ -896,9 +902,16 @@ it('leads a figure chip’s “source” to the figure’s own place (v9.41.0)',
   fireEvent.click(library)
   window.removeEventListener(SOURCE_OPEN_EVENT, listener)
   expect(opened).toHaveBeenCalledWith({ sourceId: 'src1', page: 12 })
-  // No thread reads the paper in this exploration: its arXiv page, in a new tab.
-  expect(paper.getAttribute('href')).toBe('https://arxiv.org/abs/1312.5602')
-  expect(fireEvent.click(paper)).toBe(true)
+  // No thread reads the paper in this exploration: since v9.68.0 it opens
+  // one of its own; here the paper can't be had, so its arXiv page opens.
+  expect(fireEvent.click(paper)).toBe(false)
+  await waitFor(() =>
+    expect(window.open).toHaveBeenCalledWith(
+      'https://arxiv.org/abs/1312.5602',
+      '_blank',
+      'noreferrer',
+    ),
+  )
 })
 
 it('opens the paper from a read chip’s “full text”, and leaves an old one plain (v9.41.0)', () => {

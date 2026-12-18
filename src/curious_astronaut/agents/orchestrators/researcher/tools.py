@@ -983,6 +983,7 @@ def show_figure(ctx: RunContext[ResearcherDeps], index: int, figure: int) -> str
             label=label,
             link=f"https://arxiv.org/abs/{node.arxiv_id}" if node.arxiv_id else node.url,
             paper=node.id,
+            provider=deps.provider,
         )
     )
     return (

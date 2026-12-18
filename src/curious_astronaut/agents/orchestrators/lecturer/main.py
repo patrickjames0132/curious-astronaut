@@ -55,7 +55,7 @@ from ....integrations.arxiv import figures as figures_mod
 from ....integrations.arxiv import fulltext as fulltext_mod
 from ....services.graph import Node
 from ....services.sources import retrieval
-from ... import events, factory, prompts, streams
+from ... import captions, events, factory, prompts, streams
 from .config import (
     AGENT_ID,
     BRIDGE_INTENT,
@@ -143,10 +143,12 @@ def _figure_pool(lead: Node, nodes: list[Node], solo: bool) -> list[dict]:
         solo: The scope is a single paper (see ``_solo_subject``).
 
     Returns:
-        ``[{"image", "caption", "title"}]`` entries (``title`` None when solo).
+        ``[{"image", "caption", "title", "paper", "link"}]`` entries
+        (``title`` None when solo; ``paper``/``link`` the source paper's node
+        id and arXiv page, which the beat card leads to, v9.68.0).
     """
     if solo:
-        return [{**figure, "title": None} for figure in _paper_figures(lead)]
+        return [{**figure, "title": None, **_figure_source(lead)} for figure in _paper_figures(lead)]
     others = sorted(
         (node for node in nodes if node.arxiv_id and node.id != lead.id),
         key=lambda node: node.citation_count or 0,
@@ -155,8 +157,21 @@ def _figure_pool(lead: Node, nodes: list[Node], solo: bool) -> list[dict]:
     pool: list[dict] = []
     for paper in ([lead] if lead.arxiv_id else []) + others:
         for figure in _paper_figures(paper)[:_FIGURES_PER_PAPER]:
-            pool.append({**figure, "title": paper.title})
+            pool.append({**figure, "title": paper.title, **_figure_source(paper)})
     return pool
+
+
+def _figure_source(paper: Node) -> dict:
+    """Where a pooled figure's card leads: its paper's node id and arXiv page.
+
+    Args:
+        paper: The figure's paper.
+
+    Returns:
+        ``{"paper", "link"}`` (``link`` None without an arXiv id).
+    """
+    link = f"https://arxiv.org/abs/{paper.arxiv_id}" if paper.arxiv_id else paper.url
+    return {"paper": paper.id, "link": link}
 
 
 def _paper_passages(paper: Node) -> list[dict]:
@@ -423,12 +438,17 @@ def _beat(beat: LectureBeat, nodes: list[Node], figures: list[dict]) -> events.B
     figure = None
     if beat.figure is not None and 1 <= beat.figure <= len(figures):
         chosen = figures[beat.figure - 1]
+        # The designation heads the card, as an answer's figure's does.
+        label, caption = captions.split_label(chosen.get("caption") or "")
         figure = events.BeatFigure(
             # Same-origin proxy — the frontend can't hotlink ar5iv directly.
             image="/api/figure_proxy?src=" + urllib.parse.quote(chosen["image"], safe=""),
-            caption=chosen.get("caption") or "",
+            caption=caption,
             number=beat.figure,
             title=chosen.get("title"),
+            label=label,
+            link=chosen.get("link"),
+            paper=chosen.get("paper"),
         )
     text = beat.text.strip()
     # Resolve the beat's inline [n] markers against the same numbered list so

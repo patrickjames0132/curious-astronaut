@@ -6,7 +6,8 @@
  * A figure card's way back to its source (v9.35.0): the label and the
  * credit both lead there, a library PDF in the library's own viewer at the
  * figure's page, a paper's in its Reader when this exploration has a
- * thread for it (v9.41.0), anything else in a new tab. And an image that
+ * thread for it (v9.41.0) — else in a thread of its own, opened there
+ * (v9.68.0) — anything else in a new tab. And an image that
  * won't load keeps its caption, with a line saying why (v9.47.0).
  *
  * Authors:
@@ -39,6 +40,7 @@ const FIGURE: AnswerFigure = {
 }
 
 const opened = vi.hoisted(() => vi.fn())
+const paperOpened = vi.hoisted(() => vi.fn())
 vi.mock('../../src/figures/openFigure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/figures/openFigure')>()),
   openFigureInReader:
@@ -46,11 +48,17 @@ vi.mock('../../src/figures/openFigure', async (importOriginal) => ({
       opened(threadId, paperId, target, label)
       return Promise.resolve()
     },
+  openFigurePaper:
+    (paper: string, provider: string | null, target: string | null, label: string | null) => () => {
+      paperOpened(paper, provider, target, label)
+      return Promise.resolve()
+    },
 }))
 
 afterEach(() => {
   cleanup()
   opened.mockReset()
+  paperOpened.mockReset()
 })
 
 /**
@@ -190,16 +198,44 @@ describe('FigCard', () => {
     expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
   })
 
-  it('leaves a paper figure to its link when no thread here reads the paper', () => {
+  it('keeps a ⌘-click in the app too (v9.68.0)', () => {
     mount(
       <FigCard
-        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p2' }}
+        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p1' }}
         onEnlarge={vi.fn()}
       />,
       withPaperThread('p1'),
     )
-    expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(true)
+    const label = screen.getByRole('link', { name: 'Figure 1.1' })
+    expect(fireEvent.click(label, { metaKey: true })).toBe(false)
+    expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
+  })
+
+  it('opens a paper figure in a thread of its own when none here reads it (v9.68.0)', () => {
+    mount(
+      <FigCard
+        figure={{
+          ...FIGURE,
+          link: 'https://arxiv.org/abs/1312.5602',
+          paper: 'p2',
+          provider: 'openalex',
+        }}
+        onEnlarge={vi.fn()}
+      />,
+      withPaperThread('p1'),
+    )
+    const label = screen.getByRole('link', { name: 'Figure 1.1' })
+    expect(label.getAttribute('title')).toMatch(/in a thread here/)
+    expect(fireEvent.click(label)).toBe(false)
     expect(opened).not.toHaveBeenCalled()
+    expect(paperOpened).toHaveBeenCalledWith('p2', 'openalex', 'figure:1', 'Figure 1.1')
+  })
+
+  it('leaves a figure with no paper to its link', () => {
+    mount(
+      <FigCard figure={{ ...FIGURE, link: 'https://example.com/fig.png' }} onEnlarge={vi.fn()} />,
+    )
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(true)
   })
 
   it('stays plain text without a link (a turn saved before them)', () => {

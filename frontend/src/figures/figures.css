@@ -75,6 +75,16 @@
   text-decoration: underline;
 }
 
+/* The enlarged figure's label and credit lead where the card's do
+   (v9.68.0): as the card's, unchanged until hovered. */
+.fig-lightbox-link {
+  color: inherit;
+  text-decoration: none;
+}
+.fig-lightbox-link:hover {
+  text-decoration: underline;
+}
+
 /* Click-to-enlarge lightbox for an answer figure. */
 .fig-lightbox {
   position: fixed;

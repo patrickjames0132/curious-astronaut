@@ -259,6 +259,9 @@ def test_a_solo_lecture_beats_carry_the_attached_seed_figure(monkeypatch):
         image="/api/figure_proxy?src=https%3A%2F%2Far5iv.org%2Ffig1.png",
         caption="The DQN architecture",
         number=1,
+        # Where its card leads (v9.68.0): the paper's Reader, else arXiv.
+        link=f"https://arxiv.org/abs/{ARXIV_SEED.arxiv_id}",
+        paper=ARXIV_SEED.id,
     )
     # A hallucinated number and an omitted one both mean "no figure".
     assert out[1].figure is None and out[2].figure is None
@@ -316,7 +319,22 @@ def test_story_beat_figures_carry_the_source_paper(monkeypatch):
         caption="Arch",
         number=1,
         title="Playing Atari with Deep RL",
+        link=f"https://arxiv.org/abs/{ARXIV_SEED.arxiv_id}",
+        paper=ARXIV_SEED.id,
     )
+
+
+def test_a_beat_figure_splits_off_its_designation(monkeypatch):
+    """v9.68.0: "Figure 2: …" heads the card as the label, as an answer's
+    figure's does, and the Reader is lit by it."""
+    monkeypatch.setattr(
+        lecturer_main.figures_mod, "get_figures",
+        lambda arxiv_id: {"figures": [{"image": "https://ar5iv.org/f1.png", "caption": "Figure 2: The network."}]},
+    )
+    model = beats_model([{"heading": "H", "text": "T.", "nodes": [1], "figure": 1}])
+    with lecturer.agent.override(model=model):
+        out = list(lecturer.lecture(ARXIV_SEED, NODES))
+    assert (out[0].figure.label, out[0].figure.caption) == ("Figure 2", "The network.")
 
 
 def test_bridge_mode_fetches_no_grounding(monkeypatch):

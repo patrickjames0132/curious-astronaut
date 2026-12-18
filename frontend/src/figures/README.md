@@ -108,9 +108,25 @@ label), **lit there by its label since v9.67.0** (`figureLabel`: "Fig.
 12.4" → "Figure 12.4", dispatched by `openFigureInReader` through
 `passagesLit` as the float an answer covers is lit, in the text and the
 PDF view alike; a figure with no label, or one the view can't find, just
-isn't lit). With no such thread it follows `link`, the arXiv page: Patrick
-didn't want a click on a figure to open a new thread or exploration. The
-same `FigureLink` is the **"source" word on the figure's trace chip**
+isn't lit). With no such thread it followed `link`, the arXiv page, until
+v9.68.0: Patrick first didn't want a click on a figure to open a new thread,
+then found that from the citation graph a figure in an answer or a lecture
+should take you to its paper, as the answer's citations do. (In between,
+an unclickable link with a tooltip was tried and taken back the same day.)
+Now `openFigurePaper` opens the paper in a thread of its own **in the
+exploration on screen**, never a new exploration (`openPaper`, which also
+finds one already open under another id), then goes to the figure in its
+Reader, lit. The figure carries the **provider** its paper id belongs to
+(`provider`, Nova's answers; a lecture's figure falls back to the one in
+use), so it opens under the right one after a switch; if the paper can't be
+had, the arXiv page opens after all. **Cmd/Ctrl/Shift-click stays in the app too**
+(v9.68.0; until then it was left to the browser, as a new tab): a tab would
+only hold the PDF or the arXiv page, less than the viewer or Reader a click
+opens. **Lecture figures link too since
+v9.68.0**: their beat figure carries `label`, `link` and `paper`
+(`teacher/transcript/BeatList`'s `asAnswerFigure`), so a lecture's card
+heads with the figure's own designation and leads where an answer's does.
+The same `FigureLink` is the **"source" word on the figure's trace chip**
 (`teacher/transcript/ChatMessage`), so chip and caption can't lead to
 different places. Verified by `test/figures/FigCard.test.tsx` and
 `test/figures/openFigure.test.ts` (and the
@@ -154,6 +170,13 @@ which outlives its source, so the fallback is for links saved before then
   unrelated component trees for a view that's never open from two places at
   once. The knowledge network holds it outside its sliding lesson panel, so
   the panel's animation never becomes the fixed overlay's containing block.
+- **Its label and credit are links (v9.68.0).** The same `FigureLink` the
+  card uses, so the enlarged figure leads where the card does — the
+  paper's Reader (in a thread of its own if need be), the library's
+  viewer with the box lit, or the page —
+  and `onFollow` closes the lightbox as it goes (the link stops the click
+  reaching the overlay's own close). A figure with no `link` (the detail
+  panel's) keeps them plain.
 - **It is always rendered, and takes `null` when closed (v8.10.0).** That
   lets it fade out: `ui/usePresence` holds it mounted through the exit, and
   it keeps the last figure it showed, because the caller has already set its
