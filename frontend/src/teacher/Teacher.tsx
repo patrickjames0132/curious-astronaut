@@ -1,4 +1,4 @@
-import { openChat, openTag, selectScope } from '../store/workspace'
+import { newDockChat, openChat, openTag, selectScope } from '../store/workspace'
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
@@ -207,6 +207,11 @@ export type AssistantDock = 'right' | 'bottom'
 
 /** How long the panel takes to morph from one edge to the other, ms. */
 const DOCK_MORPH_MS = 420
+
+/** When a glide to the transcript's bottom is taken as landed if the
+ *  browser never says (`scrollend` is missing in Safari): past any smooth
+ *  scroll's length. */
+const GLIDE_FALLBACK_MS = 900
 
 /** Below this width the docked panel covers the view rather than squeezing
  *  it (teacher.css holds the same breakpoint). */
@@ -429,6 +434,11 @@ export default function Teacher({
     (state) => state.explorations.byId[state.explorations.activeId],
   )
   const activeKey = useAppSelector(selectChatKey)
+  // Docked with no chat to talk in: the exploration's only chat found a
+  // paper and went (`chats.searchOnly`). The panel offers Start chatting.
+  const noChat = !landing && !activeKey
+  // A question sent with no chat, waiting for the chat it started.
+  const queuedAsk = useRef<string | null>(null)
   // A passage of one of Nova's own answers, attached to the bar by the
   // chat's highlight menu (v9.35.0): the shell holds a tool's passage
   // (`quote`), and this one is the chat's own, so it lives here. Either
@@ -457,7 +467,9 @@ export default function Teacher({
     if (landing) keepChatInView()
   }
   const onPaperSeed = (...args: Parameters<typeof seedPaper>) => {
-    leaving()
+    // Except a chat only used to find the paper: it goes once the paper
+    // opens (`chats.searchOnly`), and there's no conversation to keep.
+    if (!chat.every((turn) => turn.role !== 'user' || turn.searched)) leaving()
     seedPaper(...args)
   }
   const tags = useTurnTags(activeKey, landing, leaving)
@@ -811,6 +823,14 @@ export default function Teacher({
     // the `@` list, and a chip used to double as one when sent alone — which
     // made Enter mean two things depending on whether anything was typed.
     if (!typed || asking || searching || waiting) return
+    // No chat to talk in (2026-12-18): start one, and ask there once the
+    // panel has it (the effect below), so the question goes through the
+    // same path as any other.
+    if (noChat) {
+      queuedAsk.current = text
+      void dispatch(newDockChat())
+      return
+    }
     // Beside the course or the Reader, the view asks (v9.0.0): with any
     // passage a highlight's Chat attached, and the passage's place and
     // labels for the Reader to light.
@@ -1189,6 +1209,14 @@ export default function Teacher({
     event.preventDefault()
     submitQuestion()
   }
+  // The chat a question sent with none started is here: ask it there.
+  useEffect(() => {
+    const queued = queuedAsk.current
+    if (noChat || queued === null) return
+    queuedAsk.current = null
+    submitQuestion(queued)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the chat arrives
+  }, [noChat])
 
   /**
    * Ask a view's failed question again, with the history up to it — or, for
@@ -1441,25 +1469,85 @@ export default function Teacher({
   // 16px lower than its resting place while it animates in.
   const scrollRef = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  // A glide to the bottom in flight (below): the follow holds off, and the
+  // scroll events it fires on the way down don't count as the reader
+  // scrolling up.
+  const gliding = useRef(false)
+  // Which glide is the latest: an earlier one's landing mustn't cut a later
+  // one short.
+  const glideId = useRef(0)
   const onTranscriptScroll = () => {
     const box = scrollRef.current
-    if (box) following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    if (box && !gliding.current)
+      following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40
   }
+  /**
+   * Glide the transcript to its bottom, then follow from there: a question
+   * asked is a request to watch it (Patrick, 2026-12-18: from halfway up the
+   * history, the bar's question, or a Nova button's from elsewhere, like
+   * Fix with Nova, landed below the fold or snapped there). Smooth once, to
+   * where the bottom is now; whatever streamed in meanwhile is caught up
+   * with a snap at the end, as the follow does.
+   *
+   * @param box The transcript.
+   */
+  const glideToBottom = (box: HTMLElement) => {
+    following.current = true
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced || typeof box.scrollTo !== 'function') {
+      box.scrollTop = box.scrollHeight
+      return
+    }
+    gliding.current = true
+    const glide = ++glideId.current
+    const land = () => {
+      box.removeEventListener('scrollend', land)
+      if (glide !== glideId.current) return
+      glideId.current++
+      gliding.current = false
+      if (following.current) box.scrollTop = box.scrollHeight
+    }
+    box.addEventListener('scrollend', land)
+    // `scrollend` isn't everywhere (Safari), and a box already at the
+    // bottom never scrolls at all.
+    window.setTimeout(land, GLIDE_FALLBACK_MS)
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+  }
+  // The questions in the chat on screen, so a new one shows whoever sent it.
+  const questionCount = chat.reduce((count, turn) => count + (turn.role === 'user' ? 1 : 0), 0)
+  const seenQuestions = useRef({ key: activeKey, count: questionCount, waiting })
+  // A glide asked for before its turn rendered (`followNextTurn`).
+  const glideNext = useRef(false)
   useEffect(() => {
     const box = scrollRef.current
-    if (!box || !following.current) return
+    const seen = seenQuestions.current
+    // Another chat isn't a new question; nor is the panel first showing.
+    const asked =
+      seen.key === activeKey && (questionCount > seen.count || (waiting && !seen.waiting))
+    seenQuestions.current = { key: activeKey, count: questionCount, waiting }
+    if (!box) return
+    if (asked || glideNext.current) {
+      glideNext.current = false
+      glideToBottom(box)
+      return
+    }
+    if (!following.current || gliding.current) return
     // Instant, never smooth: a smooth scroll can't keep up with SSE frames, and
     // several in flight at once fight each other into a visible judder.
     box.scrollTop = box.scrollHeight
-  }, [chat])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `glideToBottom` reads refs only
+  }, [chat, waiting, activeKey, questionCount])
   // The one exception to "only while already at the bottom": starting a turn
   // is a request to watch it. A reroute is clicked on an older turn — by
   // definition from further up — and a question is sent from the bar with
   // the transcript wherever it was left, and either way the new turn opened
   // below the fold, with the agent thinking out of sight. Re-arming here
-  // lets the `[chat]` effect above take the very next frame to the bottom.
+  // lets the effect above glide to the bottom as soon as the turn renders.
+  // A question sent from elsewhere (Fix with Nova, Explain) is caught by its
+  // count instead.
   const followNextTurn = () => {
     following.current = true
+    glideNext.current = true
   }
 
   // **The highlight menu over Nova's answers** (v9.35.0): Explain and
@@ -2172,88 +2260,108 @@ export default function Teacher({
       {/* What the view points at, under the header (Skylab: a file's chats
           in another exploration, v9.21.0). */}
       {view?.notice}
-      <div
-        className="teacher-scroll"
-        ref={scrollRef}
-        onScroll={onTranscriptScroll}
-        data-tour="assistant-turns"
-      >
-        {tagChoices.length > 1 && (
-          <TagFilter
-            tags={tagChoices}
-            value={shownTag}
-            onChange={(tag) => setFilter(tag === null ? null : { chat: activeKey, tag })}
-          />
-        )}
-        {chatTurns}
-        {/* The question just sent, and Nova thinking, until its turns arrive
+      {/* No chat to talk in (2026-12-18): the one it had only found a paper,
+          and went when the paper opened (`chats.searchOnly`). */}
+      {noChat && (
+        <div className="teacher-start">
+          <p className="teacher-hint">
+            No chats in this exploration yet. Start one, or just ask below.
+          </p>
+          <button
+            type="button"
+            className="teacher-start-btn glow-btn"
+            onClick={() => void dispatch(newDockChat())}
+            title="Start a new chat with Nova beside this view"
+          >
+            Start chatting
+          </button>
+        </div>
+      )}
+      {!noChat && (
+        <div
+          className="teacher-scroll"
+          ref={scrollRef}
+          onScroll={onTranscriptScroll}
+          data-tour="assistant-turns"
+        >
+          {tagChoices.length > 1 && (
+            <TagFilter
+              tags={tagChoices}
+              value={shownTag}
+              onChange={(tag) => setFilter(tag === null ? null : { chat: activeKey, tag })}
+            />
+          )}
+          {chatTurns}
+          {/* The question just sent, and Nova thinking, until its turns arrive
             (`awaiting`): the same bubble and the same hopping dots the real
             ones open with, so the swap doesn't show. Not in an empty chat
             (`standIn`). */}
-        {standIn && (
-          <>
-            <ChatMessage
-              message={{ role: 'user', text: pending.question }}
-              active={false}
-              streaming
-              onEnlarge={setLightbox}
-            />
-            <ChatMessage
-              message={{ role: 'assistant', text: '', unfinished: true }}
-              active={false}
-              streaming
-              onEnlarge={setLightbox}
-            />
-          </>
-        )}
-        {/* Under the last message, what the view adds there (Skylab's
-            Accept all / Reject all, v9.21.0). */}
-        {chat.length > 0 && view?.footer}
-        {chat.length === 0 &&
-          !standIn &&
-          (view ? (
-            <div className="teacher-hint">{view.copy.hint}</div>
-          ) : landing ? (
+          {standIn && (
             <>
-              {/* Decorative — the greeting below is the content, so the
+              <ChatMessage
+                message={{ role: 'user', text: pending.question }}
+                active={false}
+                streaming
+                onEnlarge={setLightbox}
+              />
+              <ChatMessage
+                message={{ role: 'assistant', text: '', unfinished: true }}
+                active={false}
+                streaming
+                onEnlarge={setLightbox}
+              />
+            </>
+          )}
+          {/* Under the last message, what the view adds there (Skylab's
+            Accept all / Reject all, v9.21.0). */}
+          {chat.length > 0 && view?.footer}
+          {chat.length === 0 &&
+            !standIn &&
+            (view ? (
+              <div className="teacher-hint">{view.copy.hint}</div>
+            ) : landing ? (
+              <>
+                {/* Decorative — the greeting below is the content, so the
                   picture stays out of the accessibility tree. Two cuts of the
                   same painting, one per theme (teacher.css picks). */}
-              <img
-                className="landing-hero landing-hero-dark"
-                src="/curious-astronaut-dark.webp"
-                alt=""
-              />
-              <img
-                className="landing-hero landing-hero-light"
-                src="/curious-astronaut-light.webp"
-                alt=""
-              />
-              {/* Nova introduces itself where people meet it first (v9.0.0, Patrick). */}
-              <h1 className="landing-greeting">
-                {nova
-                  ? 'Hi, I’m Nova! What do you want to explore?'
-                  : 'What paper do you want to explore?'}
-              </h1>
-            </>
-          ) : hasGraph ? (
-            <div className="teacher-hint">
-              Ask Nova about the papers on the graph — or ask for a lecture on them, on the
-              references, or on a paper by name.
-            </div>
-          ) : (
-            <div className="teacher-hint">
-              Ask Nova a question, answered straight from your uploaded sources — books, PDFs, and
-              pages — and cited by page. No graph needed.
-            </div>
-          ))}
-        {(error || searchError) && <div className="teacher-error">{error ?? searchError}</div>}
-      </div>
+                <img
+                  className="landing-hero landing-hero-dark"
+                  src="/curious-astronaut-dark.webp"
+                  alt=""
+                />
+                <img
+                  className="landing-hero landing-hero-light"
+                  src="/curious-astronaut-light.webp"
+                  alt=""
+                />
+                {/* Nova introduces itself where people meet it first (v9.0.0, Patrick). */}
+                <h1 className="landing-greeting">
+                  {nova
+                    ? 'Hi, I’m Nova! What do you want to explore?'
+                    : 'What paper do you want to explore?'}
+                </h1>
+              </>
+            ) : hasGraph ? (
+              <div className="teacher-hint">
+                Ask Nova about the papers on the graph — or ask for a lecture on them, on the
+                references, or on a paper by name.
+              </div>
+            ) : (
+              <div className="teacher-hint">
+                Ask Nova a question, answered straight from your uploaded sources — books, PDFs, and
+                pages — and cited by page. No graph needed.
+              </div>
+            ))}
+          {(error || searchError) && <div className="teacher-error">{error ?? searchError}</div>}
+        </div>
+      )}
 
       {/* Bar and tool row move as one thing — which is why the FLIP below
           measures this wrapper rather than the form: on the landing surface
           the whole group drops from the optical centre to the bottom on the
           first question, and a row that snapped down while the bar above it
           slid would read as two separate controls. */}
+      {/* With no chat, the bar stays: a question sent starts one (below). */}
       <div className="ask-dock" ref={askRef}>
         {/* One line each, cut short with an ⓘ for the whole when the panel
             is narrow (v8.25.0, `ComposerNotes`). */}

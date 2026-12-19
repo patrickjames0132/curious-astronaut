@@ -45,7 +45,14 @@
   pointer-events: auto;
 }
 .knowledge-footer .knowledge-legend {
-  position: static;
+  /* Relative, not static: the offset parent its entries are measured in,
+     and its lines packed to the top so an easing height can't spread them
+     (`ui/useSmoothWrap`). */
+  position: relative;
+  /* …which honours the base `.legend`'s corner offsets, as static ignored:
+     undone, or it sat 14px up and right, off the find button's line. */
+  inset: auto;
+  align-content: flex-start;
   flex: 0 1 auto;
   width: max-content;
   min-width: 0;
@@ -827,4 +834,9 @@
 .lesson-phrase-open {
   padding: 0;
   font-weight: 600;
+}
+
+/* The line under a lesson built on the reader's library (v9.76.0). */
+.lesson-grounding {
+  margin-top: 14px;
 }

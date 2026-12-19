@@ -14,6 +14,8 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
@@ -123,6 +125,63 @@ def test_a_lesson_streams_its_text_and_cites_nothing():
         streamed = list(tutor.lesson(DQN, "", [], "We present DQN."))
     assert all(isinstance(event, events.Token) for event in streamed)
     assert "".join(event.text for event in streamed) == text
+
+
+PASSAGES = [
+    {"source_id": "sutton", "source_title": "Sutton & Barto", "page": 131, "text": "TD learns from a guess."},
+    {"source_id": "cooking", "source_title": "Cooking", "page": 4, "text": "Salt the water."},
+    {"source_id": "sutton", "source_title": "Sutton & Barto", "page": 120, "text": "Q is a table."},
+]
+
+
+def test_a_lesson_builds_on_the_library_passages_it_says_it_used(monkeypatch):
+    """v9.76.0: the library's passages on the subject reach the prompt,
+    numbered; the lesson names the ones it built on, and only those come
+    back, grouped by source in page order, each source numbered to open."""
+    seen = {}
+
+    async def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop")
+        yield ""  # pragma: no cover — makes this an async generator, as streaming needs
+
+    with tutor_main.lesson_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(tutor.lesson(DQN, "", [], "", passages=PASSAGES))
+        except RuntimeError:
+            pass
+    assert "FROM THE READER'S LIBRARY:" in seen["prompt"]
+    assert "[P2] (Cooking, p.4)\nSalt the water." in seen["prompt"]
+    assert "In `used`, list the [P] numbers" in seen["prompt"]
+
+    monkeypatch.setattr(tutor_main.prompts.sources_store, "pdf_path", lambda _id: Path("/nope"))
+    output = {"text": "TD bootstraps.", "used": [3, 1, 9, 1]}
+    with tutor_main.lesson_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.lesson(DQN, "", [], "", passages=PASSAGES))
+    grounding = streamed[-1]
+    assert isinstance(grounding, tutor.LessonSources)
+    # The cooking passage wasn't used; an unknown number and a repeat drop.
+    assert [found.title for found in grounding.sources] == ["Sutton & Barto"]
+    assert [hit.page for hit in grounding.sources[0].hits] == [120, 131]
+    assert grounding.sources[0].source == 1
+    assert grounding.refs["1"].source_id == "sutton"
+
+
+def test_a_lesson_that_used_no_passage_says_nothing_of_the_library():
+    output = {"text": "TD bootstraps.", "used": []}
+    with tutor_main.lesson_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.lesson(DQN, "", [], "", passages=PASSAGES))
+    assert all(isinstance(event, events.Token) for event in streamed)
+    # Without a library, the prompt has no library block at all.
+    assert tutor_main._library_block([]) == ""
+
+
+def test_the_library_search_never_raises(monkeypatch):
+    def broken(query):
+        raise RuntimeError("no sources extra")
+
+    monkeypatch.setattr(tutor_main.sources, "search", broken)
+    assert tutor.library_passages("TD learning") == []
 
 
 SYNTHESIS_MEMBERS = [

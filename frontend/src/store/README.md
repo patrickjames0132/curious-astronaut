@@ -14,10 +14,21 @@ and parked workspace states. A chat (a thread with no paper, `identity:
 null`; "General" before v8.31.0) is created with each exploration, titled
 `New chat` until its first exchange names it; more can join it since
 v8.31.0 (`generalChatAdded`, inserted after the last chat; `newGeneralChat`
-reuses an empty one instead). Deleting the last one left starts it over
-(v9.3.0): `deleteThread` adds a fresh `New chat` before removing it, so an
-exploration always keeps one, and the menus offer it only once that chat has
-been talked in (`chats.ts`'s `chatDeletable`). A chat holds its conversation
+reuses an empty one instead). Deleting the last chat beside a paper leaves
+none (2026-12-18). Only in an exploration that is nothing but that chat does
+deleting start it over (v9.3.0): `deleteThread` adds a fresh `New chat`
+before removing it, and there the menus offer it only once the chat has
+been talked in (`chats.ts`'s `chatDeletable`). An exploration always keeps
+one thread, so deleting its only paper does the same. **An exploration can hold no chats** (2026-12-18, Patrick:
+"chats can be empty just like papers"): a chat full screen that only ever
+found a paper (nothing in it but `@` searches and their results, or nothing;
+`chats.ts`'s `searchOnly`) goes once `seedPaper` has the paper on screen
+(`searchChatDropped`, which unlike `threadRemoved` lets the last chat go and
+puts nothing in its place). So the landing chat and the rail's Papers ＋
+stop leaving a `New chat` behind every paper. A failed or superseded open
+keeps it, its search there to try again; a chat with a question for Nova in
+it always stays. With none left, `dockChatId` is `''` and the dock offers
+Start chatting (`teacher/README.md`). A chat holds its conversation
 from creation (`generalChatAdded` seeds it in `transcript.ts`), not from when
 it's first opened: one started in the dock beside a paper is never opened. An old exploration's chat still titled `General`
 is named from its conversation like a `New chat` (`awaitsTitle`). Titles stay

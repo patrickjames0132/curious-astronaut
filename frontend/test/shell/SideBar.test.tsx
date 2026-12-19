@@ -114,14 +114,15 @@ it('uses the existing menu and inline rename, then deletes a graph thread into G
   expect(store.getState().transcript.byKey[graphId]).toBeUndefined()
 })
 
-it('groups chats and papers, each with its ＋, and offers Delete once there’s a chat to delete', async () => {
+it('groups chats and papers, each with its ＋, and lets even the last chat go beside a paper', async () => {
   const { store } = await setup()
   expect(screen.getByRole('button', { name: 'Collapse Chats' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Collapse Papers' })).toBeTruthy()
-  // The only chat, still empty: rename, but nothing to delete.
+  // The only chat, still empty: beside a paper it can go too (2026-12-18),
+  // leaving the exploration with no chats.
   fireEvent.click(screen.getByRole('button', { name: 'Options for New chat' }))
   expect(screen.getByRole('menuitem', { name: /Rename/ })).toBeTruthy()
-  expect(screen.queryByRole('menuitem', { name: /Delete/ })).toBeNull()
+  expect(screen.getByRole('menuitem', { name: /Delete/ })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Options for New chat' }))
   // The first chat is empty, so the ＋ reuses it rather than adding another.
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start a new chat' })))

@@ -50,10 +50,11 @@ export function isChat(thread: Pick<ThreadRecord, 'identity'>): boolean {
 
 /**
  * The chat an exploration's docks talk in: the chat you were last in, else
- * its first. An exploration always keeps one chat (v8.31.0).
+ * its first. Empty when it has none: a chat used only to find a paper goes
+ * once the paper opens (`searchOnly`), and the dock offers Start chatting.
  *
  * @param record The exploration.
- * @returns The chat's id, its transcript key.
+ * @returns The chat's id, its transcript key, or `''`.
  */
 export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>): string {
   const chats = record.threads.filter(isChat)
@@ -97,10 +98,11 @@ export function chatTurns(
 }
 
 /**
- * Whether a chat offers Delete (v9.3.0): always while another chat remains,
- * and the last one only once it holds a conversation. Deleting the last chat
- * starts it over as an empty one, so an empty last chat has nothing to
- * delete (Patrick).
+ * Whether a chat offers Delete (v9.3.0): always while another chat or any
+ * paper remains (since 2026-12-18 an exploration can hold no chats, so the
+ * last one goes for good beside a paper). In an exploration that is nothing
+ * but its one chat, deleting starts it over as an empty one, so it offers
+ * Delete only once it holds a conversation (Patrick).
  *
  * @param transcript The transcript slice.
  * @param record The exploration.
@@ -112,7 +114,27 @@ export function chatDeletable(
   record: Pick<ExplorationRecord, 'threads'>,
   thread: ThreadRecord,
 ): boolean {
-  return record.threads.filter(isChat).length > 1 || chatTurns(transcript, thread).length > 0
+  return record.threads.length > 1 || chatTurns(transcript, thread).length > 0
+}
+
+/**
+ * Whether a chat was only ever used to find a paper (Patrick, 2026-12-18):
+ * nothing in it but `@` searches (`ChatMsg.searched`) and their results, or
+ * nothing at all, with nothing running. Opening a paper from one drops it
+ * (`workspace.seedPaper`), so the landing chat and the rail's Papers ＋
+ * don't leave a `New chat` behind every paper; an exploration can hold no
+ * chats, as it can hold no papers. A question for Nova keeps it.
+ *
+ * @param transcript The transcript slice.
+ * @param thread The thread.
+ * @returns True for a chat holding nothing worth keeping.
+ */
+export function searchOnly(
+  transcript: Pick<TranscriptState, 'byKey'>,
+  thread: ThreadRecord,
+): boolean {
+  if (!isChat(thread) || transcript.byKey[thread.id]?.running.length) return false
+  return chatTurns(transcript, thread).every((turn) => turn.role !== 'user' || !!turn.searched)
 }
 
 /** A chat another chat can reference. */

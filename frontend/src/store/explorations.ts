@@ -5,7 +5,14 @@
  */
 import { createAction, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
-import type { AnswerFigure, KnowledgeChild, PaperDetails, Provider, SessionData } from '../api'
+import type {
+  AnswerFigure,
+  KnowledgeChild,
+  LessonGrounding,
+  PaperDetails,
+  Provider,
+  SessionData,
+} from '../api'
 import {
   isCurrentMap,
   withChildren,
@@ -303,9 +310,10 @@ const slice = createSlice({
     viewInFrontSet(state, action: PayloadAction<boolean>) {
       state.viewInFront = action.payload
     },
-    /** Remove a thread. A General chat goes only while another remains
-     * (v8.31.0): an exploration always keeps one. Deleting the last chat
-     * adds its replacement first (`deleteThread`).
+    /** Remove a thread. A General chat goes only while another thread
+     * remains (since 2026-12-18 a paper is enough: an exploration can hold
+     * no chats). Deleting an exploration's only thread adds its replacement
+     * first (`deleteThread`).
      * @param state Exploration state.
      * @param action Thread id to remove.
      */
@@ -313,9 +321,25 @@ const slice = createSlice({
       for (const record of Object.values(state.byId)) {
         const thread = record.threads.find((item) => item.id === action.payload)
         if (!thread) continue
-        if (!thread.identity && record.threads.filter((item) => !item.identity).length < 2) continue
+        if (record.threads.length < 2) continue
         record.threads = record.threads.filter((item) => item.id !== thread.id)
         // The dock falls back to the first chat (`dockChatId`).
+        if (record.chatId === thread.id) delete record.chatId
+        record.revision++
+      }
+    },
+    /** Drop a chat used only to find a paper, once the paper opens
+     * (2026-12-18, `chats.searchOnly`), even the exploration's last: unlike
+     * `threadRemoved`, nothing takes its place, and the dock offers Start
+     * chatting until a chat is started. Never the thread on screen.
+     * @param state Exploration state.
+     * @param action The chat's id.
+     */
+    searchChatDropped(state, action: PayloadAction<string>) {
+      for (const record of Object.values(state.byId)) {
+        const thread = record.threads.find((item) => item.id === action.payload)
+        if (!thread || thread.identity || record.activeThreadId === thread.id) continue
+        record.threads = record.threads.filter((item) => item.id !== thread.id)
         if (record.chatId === thread.id) delete record.chatId
         record.revision++
       }
@@ -602,10 +626,11 @@ const slice = createSlice({
     },
     /** Keep a finished lesson, so reopening it costs nothing; also how a
      * lesson's rewritten "How it fits in" section lands (v8.23.0). A new
-     * lesson lands with its images (v8.24.0); a rewrite keeps the ones it has.
+     * lesson lands with its images (v8.24.0) and the library passages it
+     * built on (v9.76.0); a rewrite of its closing section keeps both.
      * @param state Exploration state.
      * @param action The thread, the item, the lesson's Markdown, the items its
-     *   closing section was written for, and its images.
+     *   closing section was written for, its images, and its grounding.
      */
     knowledgeLessonWritten(
       state,
@@ -615,9 +640,10 @@ const slice = createSlice({
         text: string
         fitFor?: string[]
         images?: AnswerFigure[]
+        grounding?: LessonGrounding
       }>,
     ) {
-      const { threadId, nodeId, text, fitFor, images } = action.payload
+      const { threadId, nodeId, text, fitFor, images, grounding } = action.payload
       updateKnowledge(state, threadId, (map) =>
         map.nodes[nodeId]
           ? {
@@ -629,6 +655,7 @@ const slice = createSlice({
                   lesson: text,
                   ...(fitFor && { fitFor }),
                   ...(images && { images }),
+                  ...(grounding && { grounding }),
                   freshLesson: undefined,
                 },
               },
@@ -669,7 +696,7 @@ const slice = createSlice({
       })
     },
     /** Clear a lesson to be written again (v8.24.0, ↻ "Rewrite this lesson"):
-     * its text, images and what its closing section was written for go, and
+     * its text, images, grounding and what its closing section was written for go, and
      * it is marked `freshLesson`, so it is written past the server's cache.
      * @param state Exploration state.
      * @param action The thread and the item.
@@ -679,7 +706,13 @@ const slice = createSlice({
       updateKnowledge(state, threadId, (map) => {
         const node = map.nodes[nodeId]
         if (!node?.lesson) return map
-        const { lesson: _lesson, fitFor: _fitFor, images: _images, ...rest } = node
+        const {
+          lesson: _lesson,
+          fitFor: _fitFor,
+          images: _images,
+          grounding: _grounding,
+          ...rest
+        } = node
         return { ...map, nodes: { ...map.nodes, [nodeId]: { ...rest, freshLesson: true } } }
       })
     },
@@ -768,6 +801,7 @@ const slice = createSlice({
 })
 export const {
   threadRemoved,
+  searchChatDropped,
   generalChatAdded,
   dockChatSet,
   viewInFrontSet,

@@ -40,7 +40,7 @@ import {
 } from '../api'
 import { withoutHop } from '../graph/expansions'
 import { splitAttached } from '../mentions/attachments'
-import { chatTurns } from './chats'
+import { chatTurns, searchOnly } from './chats'
 import { cleanNode, countRels, foldRetiredEdgeTypes, foldRetiredNodeRels } from '../graph/model'
 import type { VNode } from '../graph/model'
 import { requestDraft } from '../teacher/composerDraft'
@@ -49,6 +49,7 @@ import {
   explorationOpened,
   dockChatSet,
   generalChatAdded,
+  searchChatDropped,
   NEW_CHAT_TITLE,
   threadActivated,
   threadRenamed,
@@ -403,6 +404,11 @@ export const openPaper = createAsyncThunk<
  * already using the graph tool (wandering the map should stay on the map),
  * onto its card home from General, the chat, or another card home.
  *
+ * Opened from a chat full screen that was only ever used to find it (the
+ * landing chat, the rail's Papers ＋; `chats.searchOnly`), that chat goes
+ * once the paper is on screen (Patrick, 2026-12-18): it was a search box,
+ * not a conversation, and every paper left a `New chat` behind.
+ *
  * @param seed     The paper reference.
  * @param provider The backend the reference belongs to, if not the selected one.
  */
@@ -416,6 +422,16 @@ export const seedPaper = createAsyncThunk<
   const active = record?.threads.find((thread) => thread.id === record.activeThreadId)
   if (state.workspace.graph && threadTool(active) === 'graph') await dispatch(loadGraph(arg))
   else await dispatch(openPaper(arg))
+  if (!active || active.identity) return
+  const after = getState()
+  const now = after.explorations.byId[record.id]
+  const shown = now?.threads.find((thread) => thread.id === now.activeThreadId)
+  const left = now?.threads.find((thread) => thread.id === active.id)
+  // Only once the paper is on screen: a failed or superseded open stays in
+  // the chat, its search still there to try again.
+  if (!shown?.identity || !left || !searchOnly(after.transcript, left)) return
+  dispatch(searchChatDropped(left.id))
+  dispatch({ type: 'transcript/conversationDropped', payload: left.id })
 })
 
 /**
@@ -508,15 +524,18 @@ export const deleteThread = createAsyncThunk<
   const record = state.explorations.byId[state.explorations.activeId]
   const thread = record.threads.find((item) => item.id === threadId)
   if (!thread) return
-  // An exploration keeps one chat at least (v8.31.0). Deleting the last one
-  // starts it over (v9.3.0): a fresh `New chat` takes its place. A new
+  // An exploration can hold no chats (2026-12-18): beside a paper, the last
+  // chat goes for good, and the dock offers Start chatting. Only an
+  // exploration that is nothing but this chat starts it over (v9.3.0): a
+  // fresh `New chat` takes its place, as there'd be nothing to show. A new
   // thread, not the old one emptied, so the titler names it from its first
   // question again (it tries each thread id once).
   const generals = record.threads.filter((item) => !item.identity)
-  const replacement =
-    !thread.identity && generals.length < 2 ? dispatch(generalChatAdded()).payload : null
+  const others = record.threads.filter((item) => item.id !== threadId)
+  const replacement = others.length === 0 ? dispatch(generalChatAdded()).payload : null
   if (record.activeThreadId === threadId) {
-    const next = replacement ?? generals.find((item) => item.id !== threadId)!.id
+    // Another chat first, else the first paper.
+    const next = replacement ?? (generals.find((item) => item.id !== threadId) ?? others[0]).id
     await dispatch(activateThread(next))
   }
   dispatch({ type: 'explorations/threadRemoved', payload: threadId })

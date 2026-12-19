@@ -120,6 +120,20 @@ LESSON_PROMPT = (
     "you are about to do, and no closing quiz."
 )
 
+LIBRARY_PROMPT = (
+    "The passages above come from the reader's own library, found by searching "
+    "for the subject; a search always returns something, so some may not be "
+    "about it. Build the lesson on the ones that are: follow their framing, "
+    "notation and examples where they serve the reader, so the lesson matches "
+    "what the reader is studying, and fill the gaps from what you know. Ignore "
+    "the rest. Still write no citation markers. In `used`, list the [P] numbers "
+    "of the passages the lesson builds on; leave it empty when none is about the "
+    "subject."
+)
+"""Added to a lesson's prompt after the reader's library passages on its
+subject (v9.76.0, Patrick): the prose builds on the library when it has the
+subject, and says which passages it used, for the line under the lesson."""
+
 SYNTHESIS_NAME_PROMPT = (
     "You design short courses. A reader working through a course on a research "
     "paper has picked several concepts to SYNTHESIZE: an optional step that "

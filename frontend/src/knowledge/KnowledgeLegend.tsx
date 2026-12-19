@@ -9,12 +9,15 @@
  * it's broken down). Outlines follow the citation
  * graph and need no entry. A synthesis (v8.23.0) gets its entry once the course
  * has one, and the pyramid (v8.42.0) adds the faded "skipped" state.
+ * Squeezed, it eases onto its new lines (`ui/useSmoothWrap`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { useRef } from 'react'
 import { dimColor } from '../graph/theme'
+import { useSmoothWrap } from '../ui/useSmoothWrap'
 import { KNOWLEDGE_COLOR } from './look'
 
 /**
@@ -32,8 +35,11 @@ export default function KnowledgeLegend({
   hasSyntheses?: boolean
   pyramid?: boolean
 }) {
+  // Squeezed onto a second line, it eases there rather than jumping.
+  const rowRef = useRef<HTMLDivElement>(null)
+  useSmoothWrap(rowRef)
   return (
-    <div className="legend knowledge-legend" data-tour="knowledge-legend">
+    <div className="legend knowledge-legend" data-tour="knowledge-legend" ref={rowRef}>
       <span>
         <i style={{ background: KNOWLEDGE_COLOR.root }} />
         <span className="knowledge-legend-label">Paper</span>

@@ -73,6 +73,7 @@
 
 ## AI teacher & lectures
 
+- `v9.76.0` [Where the tutor's lessons come from: your library first](nova-and-lectures/v9.76.0-where-the-tutor-s-lessons-come-from.md)
 - `v9.71.0` [Nova reads the course: its lessons, its nodes, and the gold they light](nova-and-lectures/v9.71.0-nova-reads-the-course-its-lessons-its.md)
 - `v9.60.0` [Web search finds pages about papers, not the papers themselves](nova-and-lectures/v9.60.0-web-search-finds-pages-about-papers-not.md)
 - `v9.50.0` [Write lessons as items arrive: the Knowledge Graph's first setting](nova-and-lectures/v9.50.0-write-lessons-as-items-arrive-the-knowledge.md)
@@ -252,6 +253,7 @@
 
 ## UI & rendering polish
 
+- `v9.77.0` [Chats an exploration can do without, a bar that follows your question, and a legend that eases](ui-polish/v9.77.0-chats-an-exploration-can-do-without-a.md)
 - `v9.75.0` [The rail's working marks, open as well as folded](ui-polish/v9.75.0-the-rail-s-working-marks-open-as.md)
 - `v9.74.0` [Figure links from the enlarged figure, lectures, and papers with no thread here](ui-polish/v9.74.0-figure-links-from-the-enlarged-figure-lectures.md)
 - `v9.73.0` [Glowing buttons, the Interconnect chip, and the detail panel's corner tools](ui-polish/v9.73.0-glowing-buttons-the-interconnect-chip-and-the.md)

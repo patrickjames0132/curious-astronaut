@@ -16,6 +16,7 @@ knowledge/
   KnowledgeLegend.tsx   — node kinds, the edge, and node states (bottom-left)
                           (the find bar, bottom-right, is ../graph/controls/FindBar)
   KnowledgePanel.tsx    — the side panel: why it's needed, what it needs, the lesson
+  LessonGrounding.tsx   — the line under a lesson built on your library (v9.76.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
@@ -424,7 +425,8 @@ appears.
   dashed ring meant "more to break down", dropped because it was nearly
   always true: the tutor can keep breaking anything down. The legend
   (`KnowledgeLegend`) lists Paper, Concept, Depends on, Known and New; the
-  outlines need no entry. The panel's kicker takes its node's colour ("Paper"
+  outlines need no entry; squeezed onto another line by the find bar or a
+  docked panel, it eases there (`ui/useSmoothWrap`, 2026-12-18). The panel's kicker takes its node's colour ("Paper"
   gold, "Concept" violet, and "Known concept" / "Known paper" green once
   known), through theme tokens deepened for the light panel.
 - **Focus, as on the citation graph** (v8.23.0, Patrick: "the same
@@ -580,11 +582,23 @@ replacement. A course saved before then still holds lessons with markers and
 their `refs`: `lessonText` (`model.ts`) hides just the markers those `refs`
 resolved, so a bracketed range like `[0, 1]` in the prose survives.
 
+**A lesson builds on your library when it has the subject** (v9.76.0,
+Patrick). The server searches the reader's library for the subject and the
+tutor builds on the passages actually about it (the tutor's README, "Built on
+your library"); the stream ends with a `sources` frame naming them
+(`LessonGrounding` in `api/knowledge.ts`). `useLessons` keeps it, it lands
+with the lesson (`knowledgeLessonWritten`'s `grounding`, the node's
+`grounding`), and a rewrite or a fresh breakdown clears it with the text and
+images. Still no markers in the prose: `LessonGrounding.tsx` puts Nova's line
+under the lesson ("grounded in 2 of your sources"), folding open to the
+passages through the chat's `FoundList`, each opening in the Library at its
+page. A lesson that built on none has no line.
+
 **A lesson comes with a few real images** (v8.24.0, Patrick), inline after
 the paragraphs they illustrate, each credited (a link to the web page, the
 paper, or the reader's own book at the page) and described in the tutor's
-words. The prose is still the tutor's own knowledge; only the pictures are
-found. Not interactive: a fresh start beside the parked `feature/visuals`
+words. The prose is the tutor's own knowledge (built on your library since
+v9.76.0, when it has the subject); the pictures are found. Not interactive: a fresh start beside the parked `feature/visuals`
 branch, the way the assistant shows figures in its answers.
 
 - **A lead image opens the lesson** (v8.32.0): the tutor's first search is
@@ -753,7 +767,9 @@ that a shift-click selects without opening, and a find dimming the edges
 away from its matches.
 `test/knowledge/KnowledgeNetwork.test.tsx` runs the tool over a real store,
 with the canvas swapped for a list of node buttons (jsdom can't draw). It
-covers the first expansion and its grounding, an old-shape course being
+covers a lesson built on your library (v9.76.0: its line, a passage opening
+in the Library, a rewrite that built on nothing dropping it), the first
+expansion and its grounding, an old-shape course being
 replaced, a lesson streamed into the panel and kept, visiting, a check-off,
 checking off a selection (and taking it back, and Esc), a find whose
 Enter selects its matches, synthesizing two concepts that opens with

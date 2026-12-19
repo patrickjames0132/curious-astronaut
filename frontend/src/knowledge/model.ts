@@ -24,6 +24,7 @@ import type {
   KnowledgeKind,
   KnowledgePaper,
   KnowledgeStep,
+  LessonGrounding,
   PaperRef,
 } from '../api'
 
@@ -67,6 +68,12 @@ export interface KnowledgeNode {
    * Absent on a lesson written before images.
    */
   images?: AnswerFigure[]
+  /**
+   * The reader's library passages its lesson built on (v9.76.0), for the
+   * "grounded in N of your sources" line under it. Absent when it built on
+   * none, and on a lesson written before.
+   */
+  grounding?: LessonGrounding
   /**
    * The items its lesson's closing "How it fits in" section was written for
    * (v8.23.0), sorted ids: when the items needing it change, that section
@@ -764,7 +771,13 @@ export function withBreakdownAgain(
     new Set(),
   )
   const before = new Set(Object.keys(cleared.nodes))
-  const { lesson: _lesson, fitFor: _fitFor, images: _images, ...item } = cleared.nodes[nodeId]
+  const {
+    lesson: _lesson,
+    fitFor: _fitFor,
+    images: _images,
+    grounding: _grounding,
+    ...item
+  } = cleared.nodes[nodeId]
   const relinked = attached(
     {
       ...cleared,

@@ -34,6 +34,7 @@ import {
   streamSynthesisLesson,
   type AnswerFigure,
   type KnowledgeNeed,
+  type LessonGrounding,
   type Provider,
 } from '../api'
 import { useAppDispatch } from '../store'
@@ -148,6 +149,7 @@ export function useLessons(threadId: string, provider: Provider) {
       STOPS.set(flightKey, stop)
       let text = ''
       const images: AnswerFigure[] = []
+      let grounding: LessonGrounding | undefined
       const update = (draft: LessonDraft | null) =>
         setDrafts((previous) => {
           const next = { ...previous }
@@ -181,10 +183,14 @@ export function useLessons(threadId: string, provider: Provider) {
         onImage: (image: AnswerFigure) => {
           images.push(image)
         },
+        onSources: (built: LessonGrounding) => {
+          grounding = built
+        },
         onDone: () => {
           if (stop.signal.aborted) return
           release()
-          if (text) dispatch(knowledgeLessonWritten({ threadId, nodeId, text, fitFor, images }))
+          if (text)
+            dispatch(knowledgeLessonWritten({ threadId, nodeId, text, fitFor, images, grounding }))
           update(null)
         },
         onError: fail,
