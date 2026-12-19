@@ -178,7 +178,7 @@ visible priority list both agents share), `search/useDirectSearch.ts`,
 (`commands/` sat here from v7.21.0 to v7.23.0 — the `/lecture` command's
 grammar and menu. It went when the router learned to read a lecture's scope
 off the words, which a two-value command could never express; its shape —
-`mentions/` minus the network half — is in `docs/history.md` if a command
+`mentions/` minus the network half — is in `docs/history/` if a command
 system is ever wanted again.)
 
 Every folder has its own README with the full story — this file is just the

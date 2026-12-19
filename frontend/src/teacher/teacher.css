@@ -293,7 +293,7 @@
    makes it read as a hole through the page, Patrick, over a crisp torn edge
    that was tried), the new painting inside them. A painting that stops short
    of its edges looks wrong on dark however it's patched (see
-   docs/history.md, v9.0.2) — repaint to the edges instead.
+   docs/history/, v9.0.2) — repaint to the edges instead.
    A theme switch on the empty landing replays the entrance for the picture,
    greeting and bar together — see the theme effect in Teacher.tsx. */
 .landing-hero {

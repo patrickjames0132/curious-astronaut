@@ -68,7 +68,7 @@ Prototyped 2026-10-24 (filed from `docs/brainstorm.md` as the Criticism
 card); named Peer Reviews and scoped with Patrick 2026-10-25, and renamed
 Criticisms 2026-10-27 (the frontend's name; this package keeps its own). The full
 decision record, including why OpenReview's reviews wait for v2, is the
-card's entry in `docs/history.md` (until it ships, `OnePager.md`).
+card's entry in `docs/history/` (until it ships, `OnePager.md`).
 
 ## Verified by
 

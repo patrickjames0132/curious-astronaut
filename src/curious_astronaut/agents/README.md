@@ -325,7 +325,7 @@ one line (`teacher/transcript/provenance.ts`) — deliberately, so the wording i
 presentation and can change without touching the agent. Library and paper
 searches are counted **separately**: "went to Semantic Scholar and cited none
 of it" and "wrote this from memory" are different things to tell a student, and
-a single counter made them indistinguishable (see `docs/history.md`, v6.8.0).
+a single counter made them indistinguishable (see `docs/history/`, v6.8.0).
 
 One house rule lives here: **agents are built with `instructions=`, never
 `system_prompt=`** — PydanticAI silently drops a `system_prompt` whenever
@@ -589,7 +589,7 @@ grounded in what it actually read.
 > same figure tool, same event bridge, same structured output); the only
 > real difference was *when* retrieval fired. Making retrieval a tool left
 > nothing behind, so the package went and the researcher took both chats.
-> See `docs/history.md`.
+> See `docs/history/`.
 
 ### `query_analyst` — *(retired v7.6.0)*
 
@@ -600,7 +600,7 @@ grounded in what it actually read.
 > than expanding once (it can see what came back), and its `match_title` tool
 > resolves a recalled title directly. Keeping the analyst would have left two
 > implementations of "search papers" — the duplication the worker split exists
-> to prevent. See `docs/history.md`.
+> to prevent. See `docs/history/`.
 
 ## Who uses it, and how/why
 

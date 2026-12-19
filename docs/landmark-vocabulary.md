@@ -179,7 +179,7 @@ pool computes Rule 1 instead). Formerly `density_selection_rule`.
 The landmark budget was once sized by a **trained model**. It was retired from
 serving (v5.13.0) and its code deleted entirely in the 2026-07-22 research reset
 (see [`predict-vs-compute.md`](predict-vs-compute.md)). These terms survive here
-only because older entries, the "three senses of anchor" below, and `history.md`
+only because older entries, the "three senses of anchor" below, and `history/`
 still reference them:
 
 - **label** — a model's ground-truth training target. Rule 1's scalar output was
@@ -272,7 +272,7 @@ The worst word in the codebase. Always disambiguate:
 
 ## A note on older names
 
-Entries in [`history.md`](history.md) are version-tagged records of what shipped
+Entries in [`history/`](history/README.md) are version-tagged records of what shipped
 at the time and deliberately keep the **old** names — `density_budget`,
 `density_selection`, `DENSITY_CAP`, `n*`, `is_anchor`. They are correct *there*.
 This table maps them:
