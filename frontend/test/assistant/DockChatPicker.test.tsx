@@ -96,7 +96,7 @@ describe('the dock’s chat picker', () => {
     expect(selectChatKey(store.getState())).toBe(docked)
   })
 
-  it('deletes the docked chat from its ⋮, and starts the last one over', async () => {
+  it('deletes the docked chat from its ⋮, even the last beside a paper, then offers a new one', async () => {
     const store = setUp()
     mount(store)
     fireEvent.click(screen.getByRole('button', { name: 'Options for RL basics' }))
@@ -105,23 +105,26 @@ describe('the dock’s chat picker', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '🗑 Delete' }))
     const left = store.getState().explorations.byId.x.threads
     expect(left.map((thread) => thread.title)).toEqual(['Transformers', 'Attention'])
-    // The dock falls back to the chat left. Empty and the last, it has
-    // nothing to delete; once talked in, it can go too, and a new empty chat
-    // takes its place, with no Delete again.
+    // The dock falls back to the chat left. Empty and the last, it can go
+    // too beside a paper (2026-12-18), leaving no chat: the line reads
+    // `No chat`, and its menu is an empty list with ＋ New chat.
     expect(selectChatKey(store.getState())).toBe('second')
     fireEvent.click(screen.getByRole('button', { name: 'Options for Transformers' }))
-    expect(screen.queryByRole('menuitem', { name: '🗑 Delete' })).toBeNull()
-    act(() => {
-      store.dispatch(turnStarted('a question', 'second'))
-    })
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: '🗑 Delete' }))
     })
-    const chats = store.getState().explorations.byId.x.threads.filter((thread) => !thread.identity)
-    expect(chats.map((thread) => thread.title)).toEqual(['New chat'])
-    expect(selectChatKey(store.getState())).toBe(chats[0].id)
-    fireEvent.click(screen.getByRole('button', { name: 'Options for New chat' }))
-    expect(screen.queryByRole('menuitem', { name: '🗑 Delete' })).toBeNull()
+    const chats = () =>
+      store.getState().explorations.byId.x.threads.filter((thread) => !thread.identity)
+    expect(chats()).toEqual([])
+    expect(selectChatKey(store.getState())).toBe('')
+    expect(screen.queryByRole('button', { name: /^Options for/ })).toBeNull()
+    fireEvent.click(screen.getByText('No chat'))
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '＋ New chat' }))
+    })
+    expect(chats().map((thread) => thread.title)).toEqual(['New chat'])
+    expect(selectChatKey(store.getState())).toBe(chats()[0].id)
   })
 
   it('puts its ⋮ menu away on Esc, and only the menu', () => {

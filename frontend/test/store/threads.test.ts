@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import workspace, {
   activateThread,
   deleteThread,
+  newDockChat,
   newGeneralChat,
   loadGraph,
   nodeSelectionSet,
@@ -517,6 +518,81 @@ describe('more than one General chat (v8.31.0)', () => {
   })
 })
 
+describe('a chat used only to find a paper (2026-12-18)', () => {
+  /** The active exploration's threads.
+   * @param store The store.
+   * @returns Its threads, in rail order.
+   */
+  const threads = (store: ReturnType<typeof makeStore>) => {
+    const state = store.getState()
+    return state.explorations.byId[state.explorations.activeId].threads
+  }
+
+  it('goes once a paper opens from it, empty or holding only searches', async () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const landing = activeThread(store).id
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    expect(threads(store).map((thread) => thread.title)).toEqual(['Paper DQN'])
+    expect(store.getState().transcript.byKey[landing]).toBeUndefined()
+    // No chat left: the dock has none to talk in, and offers to start one.
+    expect(selectChatKey(store.getState())).toBe('')
+    // A chat holding a search and its results, as the rail's Papers ＋ leaves.
+    await store.dispatch(newGeneralChat())
+    const finder = activeThread(store).id
+    store.dispatch(turnStarted('@ppo', undefined, undefined, false, { searched: true }))
+    await store.dispatch(seedPaper({ seed: 'PPO' }))
+    expect(threads(store).map((thread) => thread.id)).not.toContain(finder)
+    expect(threads(store).map((thread) => thread.title)).toEqual(['Paper DQN', 'Paper PPO'])
+  })
+
+  it('lets the last chat go beside a paper, landing on the paper', async () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const chat = activeThread(store).id
+    store.dispatch(turnStarted('a question'))
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    await store.dispatch(openThread(chat))
+    await store.dispatch(deleteThread(chat))
+    expect(threads(store).map((thread) => thread.title)).toEqual(['Paper DQN'])
+    expect(activeThread(store).identity).toBe('s2:DQN')
+    expect(selectChatKey(store.getState())).toBe('')
+    // The paper, now the only thread, starts a chat over rather than leave
+    // the exploration empty.
+    await store.dispatch(deleteThread(activeThread(store).id))
+    expect(threads(store).map((thread) => thread.title)).toEqual(['New chat'])
+  })
+
+  it('stays once it holds a question for Nova', async () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const chat = activeThread(store).id
+    store.dispatch(turnStarted('@dqn', undefined, undefined, false, { searched: true }))
+    store.dispatch(turnStarted('what is experience replay?'))
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    expect(threads(store).map((thread) => thread.id)).toContain(chat)
+    expect(selectChatKey(store.getState())).toBe(chat)
+  })
+
+  it('stays when the paper never opens, and when it isn’t where the paper was opened from', async () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const chat = activeThread(store).id
+    vi.mocked(api.fetchPaperDetail).mockRejectedValueOnce(new Error('S2 429'))
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    expect(activeThread(store).id).toBe(chat)
+    expect(threads(store).map((thread) => thread.id)).toEqual([chat])
+    // Opened beside the dock's empty chat, from a paper: the chat stays.
+    store.dispatch(turnStarted('a question'))
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    await store.dispatch(newGeneralChat())
+    const empty = activeThread(store).id
+    await store.dispatch(openThread(threads(store).find((thread) => thread.identity)!.id))
+    await store.dispatch(seedPaper({ seed: 'PPO' }))
+    expect(threads(store).map((thread) => thread.id)).toContain(empty)
+  })
+})
+
 describe('the Reader’s way back (v8.44.0)', () => {
   it('offers the way back only while the thread stays where it was set for', async () => {
     const store = makeStore()
@@ -568,11 +644,14 @@ describe('the dock’s chat (v9.0.0)', () => {
     const chat = activeThread(store).id
     store.dispatch(turnStarted('a question'))
     await store.dispatch(openPaper({ seed: 'DQN' }))
-    // Deleted from the dock, beside the paper: its replacement is never
-    // opened, yet a question asked in the dock has to land in it.
+    // Deleted from the dock, beside the paper: no chat is left (2026-12-18).
+    // The one the dock starts is never opened, yet a question asked in the
+    // dock has to land in it.
     await store.dispatch(deleteThread(chat))
+    expect(selectChatKey(store.getState())).toBe('')
+    await store.dispatch(newDockChat())
     const fresh = selectChatKey(store.getState())
-    expect(fresh).not.toBe(chat)
+    expect(fresh).not.toBe('')
     store.dispatch(turnStarted('asked in the dock', fresh))
     expect(store.getState().transcript.byKey[fresh]?.chat[0]?.text).toBe('asked in the dock')
   })

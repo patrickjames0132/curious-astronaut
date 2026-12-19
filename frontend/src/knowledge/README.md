@@ -459,7 +459,8 @@ appears.
   dashed ring meant "more to break down", dropped because it was nearly
   always true: the tutor can keep breaking anything down. The legend
   (`KnowledgeLegend`) lists Paper, Concept, Depends on, Known and New; the
-  outlines need no entry. The panel's kicker takes its node's colour ("Paper"
+  outlines need no entry; squeezed onto another line by the find bar or a
+  docked panel, it eases there (`ui/useSmoothWrap`, 2026-12-18). The panel's kicker takes its node's colour ("Paper"
   gold, "Concept" violet, and "Known concept" / "Known paper" green once
   known), through theme tokens deepened for the light panel.
 - **Focus, as on the citation graph** (v8.23.0, Patrick: "the same

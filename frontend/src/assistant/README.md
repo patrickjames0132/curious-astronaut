@@ -36,13 +36,16 @@ assistant/
   TagFilter.tsx       — the "Showing: All ▾" menu filtering a chat by where
                         its questions were asked (v9.0.0, stage 4a)
   DockChatPicker.tsx  — the line under the docked panel's title: its chat, a
-                        menu to switch to another or start one, and a ⋮
+                        menu headed Chats (until 2026-12-18 "Talk in") to
+                        switch to another or start one, and a ⋮
                         with the rail's row menu for it (v9.31.0): ✎ Rename
                         in place, ↻ Re-summarize (`workspace`'s
                         `resummarizeChat`, shared with the rail) and 🗑
-                        Delete, which on the last chat leaves a new empty
-                        one, so the last chat offers it only once talked in
-                        (v9.3.0, `chatDeletable`). Until v9.31.0 a lone 🗑
+                        Delete, which beside a paper lets even the last chat
+                        go (2026-12-18): the line then reads `No chat`, and
+                        its menu is an empty list with ＋ New chat (in an
+                        exploration that's only that chat, Delete starts it
+                        over, so shows once talked in; v9.3.0, `chatDeletable`). Until v9.31.0 a lone 🗑
                         asked for its own confirmation.
                         Since v9.24.0 a breadcrumb, `Exploration ▾ › Chat ▾`:
                         the ⋮ sits after the chat and acts only on it

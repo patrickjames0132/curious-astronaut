@@ -293,7 +293,7 @@
    makes it read as a hole through the page, Patrick, over a crisp torn edge
    that was tried), the new painting inside them. A painting that stops short
    of its edges looks wrong on dark however it's patched (see
-   docs/history.md, v9.0.2) — repaint to the edges instead.
+   docs/history/, v9.0.2) — repaint to the edges instead.
    A theme switch on the empty landing replays the entrance for the picture,
    greeting and bar together — see the theme effect in Teacher.tsx. */
 .landing-hero {
@@ -573,6 +573,11 @@
   text-overflow: ellipsis;
   font-weight: 500;
   color: var(--text);
+}
+/* No chats in the exploration (2026-12-18): the line still opens the menu,
+   whose ＋ New chat starts one. */
+.teacher-chat-none {
+  font-style: italic;
 }
 .teacher-chat-btn:hover strong {
   color: var(--text-strong);
@@ -1008,6 +1013,27 @@
 .teacher-error {
   color: #f78ca0;
   margin-top: 10px;
+}
+/* The docked panel with no chat to talk in (2026-12-18): a line saying so
+   and Start chatting, centred where the transcript would be. */
+.teacher-start {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 20px;
+  text-align: center;
+  animation: fade var(--motion-morph) var(--ease-fade) both;
+}
+.teacher-start-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 /* --- lecture beats --- */

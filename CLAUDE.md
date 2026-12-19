@@ -19,14 +19,15 @@ field. It connects to **Semantic Scholar** dynamically instead of storing a pape
 corpus locally. The repo is named `curious-astronaut` on GitHub — its third
 name, after `arxiv-digest` (the daily-digest era) → `atlas` (2026-07-17) →
 `curious-astronaut` (2026-09-24, when the Atlas branding was retired: see
-`docs/history.md`). Old remote URLs redirect, so stale clones keep working.
+`docs/history/`). Old remote URLs redirect, so stale clones keep working.
 The Python package is `curious_astronaut`, the PyPI distribution is
 `curious-astronaut`, and **the CLI is `astronaut`** (`astronaut serve`).
 
 - **Vision, feature stack, and the open Backlog live in [OnePager.md](OnePager.md).**
   Keep it current. Read it to understand where we are and what's next. The
   shipped record (every shipped item's full story + version tag) lives in
-  **[docs/history.md](docs/history.md)**; the notable-bugs log in
+  **[docs/history/](docs/history/README.md)** (one file per shipped item, by
+  theme, under a one-line-per-item index); the notable-bugs log in
   **[docs/bugs.md](docs/bugs.md)** — split out 2026-07-16 so the OnePager stays
   a working document.
 - Backend: Python/Flask + uv (`src/curious_astronaut/`, standard src-layout,
@@ -96,7 +97,7 @@ For each feature, follow this cycle:
    other machine, and says so. **Skip the branch for lightweight,
    doc-only changes** — updating READMEs, other markdown, `CLAUDE.md`,
    `OnePager.md`, or `docs/` (e.g. filing `todos.md`, moving a shipped item to
-   `docs/history.md`) — those commit straight to `main`: `git switch main`,
+   `docs/history/`) — those commit straight to `main`: `git switch main`,
    commit, push, then `git switch --detach main` to release it again (see
    "Worktrees" under "Session start").
 1. **Build** the feature. Run `npm run build --prefix frontend` to typecheck the
@@ -107,16 +108,22 @@ For each feature, follow this cycle:
    first. Give them specific things to check. **Do NOT commit until they approve.**
 3. On approval, **update the docs**: `README.md`, plus the OnePager/history
    split — **move the shipped item's entry out of `OnePager.md`'s Backlog and
-   into `docs/history.md`'s matching theme section**, ticked `[x]` and keeping
-   its full story + version tag (history entries stay verbatim; the Backlog
-   only ever holds open work). **Every release tag gets an entry, ticket or
-   not**: work that never had a Backlog item (a follow-up fix, a CVE bump, a
-   copy sweep, an ad-hoc polish) gets a fresh `history.md` entry in the
-   matching theme, tagged the same way. The one exception is a pure bug-fix
-   patch whose story already lives in `docs/bugs.md` under that tag. The
-   test: `grep` the tag in `history.md` and `bugs.md` before pushing it;
-   if neither has it, the release isn't documented. (Rule tightened
-   2026-12-18, when a sweep found five tags recorded nowhere.) **Bump the version in `OnePager.md`'s
+   into its own file under `docs/history/`**:
+   `docs/history/<theme>/vX.Y.Z-<short-slug>.md`, starting with the
+   back-link line the other files carry, then the item ticked `[x]` with its
+   full story + version tag (history entries stay verbatim; the Backlog only
+   ever holds open work). **Then add its one line to
+   `docs/history/README.md`**, at the top of its theme; the index is what
+   people read, so an entry missing from it is as good as lost. **Every
+   release tag gets an entry, ticket or not**: work that never had a Backlog
+   item (a follow-up fix, a CVE bump, a copy sweep, an ad-hoc polish) gets a
+   fresh file in the matching theme, tagged the same way. The one exception
+   is a pure bug-fix patch whose story already lives in `docs/bugs.md` under
+   that tag. The test: `grep -r` the tag in `docs/history/` and
+   `docs/bugs.md` before pushing it; if neither has it, the release isn't
+   documented. (Rule tightened 2026-12-18, when a sweep found five tags
+   recorded nowhere; the single 10,900-line `history.md` was split into
+   per-item files the same day.) **Bump the version in `OnePager.md`'s
    `Status:` line** to the release you're tagging, and refresh its summary
    if the release adds a headline feature. Sessions ship minutes apart from
    other worktrees, so it goes stale fast if only some releases touch it
@@ -180,7 +187,7 @@ bring it up at the start of a session), I:
 2. **Clear** each item out of `todos.md` as I file it, leaving it an empty inbox
    (just the `TODOs:` header) for the next round.
 
-OnePager wins — its Backlog items move to `docs/history.md` as we ship.
+OnePager wins — its Backlog items move to `docs/history/` as we ship.
 `todos.md` is gitignored scratch; never treat leftover items there as
 authoritative.
 

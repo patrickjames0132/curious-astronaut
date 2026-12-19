@@ -315,9 +315,10 @@ const slice = createSlice({
     viewInFrontSet(state, action: PayloadAction<boolean>) {
       state.viewInFront = action.payload
     },
-    /** Remove a thread. A General chat goes only while another remains
-     * (v8.31.0): an exploration always keeps one. Deleting the last chat
-     * adds its replacement first (`deleteThread`).
+    /** Remove a thread. A General chat goes only while another thread
+     * remains (since 2026-12-18 a paper is enough: an exploration can hold
+     * no chats). Deleting an exploration's only thread adds its replacement
+     * first (`deleteThread`).
      * @param state Exploration state.
      * @param action Thread id to remove.
      */
@@ -325,9 +326,25 @@ const slice = createSlice({
       for (const record of Object.values(state.byId)) {
         const thread = record.threads.find((item) => item.id === action.payload)
         if (!thread) continue
-        if (!thread.identity && record.threads.filter((item) => !item.identity).length < 2) continue
+        if (record.threads.length < 2) continue
         record.threads = record.threads.filter((item) => item.id !== thread.id)
         // The dock falls back to the first chat (`dockChatId`).
+        if (record.chatId === thread.id) delete record.chatId
+        record.revision++
+      }
+    },
+    /** Drop a chat used only to find a paper, once the paper opens
+     * (2026-12-18, `chats.searchOnly`), even the exploration's last: unlike
+     * `threadRemoved`, nothing takes its place, and the dock offers Start
+     * chatting until a chat is started. Never the thread on screen.
+     * @param state Exploration state.
+     * @param action The chat's id.
+     */
+    searchChatDropped(state, action: PayloadAction<string>) {
+      for (const record of Object.values(state.byId)) {
+        const thread = record.threads.find((item) => item.id === action.payload)
+        if (!thread || thread.identity || record.activeThreadId === thread.id) continue
+        record.threads = record.threads.filter((item) => item.id !== thread.id)
         if (record.chatId === thread.id) delete record.chatId
         record.revision++
       }
@@ -806,6 +823,7 @@ const slice = createSlice({
 })
 export const {
   threadRemoved,
+  searchChatDropped,
   generalChatAdded,
   dockChatSet,
   viewInFrontSet,

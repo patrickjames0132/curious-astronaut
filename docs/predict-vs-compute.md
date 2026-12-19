@@ -19,7 +19,7 @@ below (pool, reachable, label, the two rules, `tau`, the three senses of
 [`landmark-vocabulary.md`](landmark-vocabulary.md). Companion tickets live in
 [`../OnePager.md`](../OnePager.md) (Backlog → Citations & graph data: the
 corpus-models ticket and the live-path age-origin ticket); the history
-behind the examples is in [`history.md`](history.md) (v4.5.0, v4.6.0, v5.5.0)
+behind the examples is in [`history/`](history/README.md) (v4.5.0, v4.6.0, v5.5.0)
 and [`bugs.md`](bugs.md).
 
 ## One rule, two regimes
@@ -140,7 +140,7 @@ data-driven and, where the distribution is local, strictly more accurate.
   never trained on" — what happens when a prediction is applied to a
   distribution it wasn't trained on (and could have been replaced by exact
   computation).
-- [`history.md`](history.md) → v4.5.0 (the model and its rationale), v4.6.0
+- [`history/`](history/README.md) → v4.5.0 (the model and its rationale), v4.6.0
   (the latest-gap rule and the negative-R² finding), v5.5.0 (the live path
   switched from predicting to computing, and why a count can't express the
   answer).

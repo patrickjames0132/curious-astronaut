@@ -38,6 +38,11 @@ ui/
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button
   useBoxSelect.ts      — the alt-drag box over a graph canvas (below)
+  useSmoothWrap.ts     — eases a wrapping row onto its new lines instead of
+                         jumping: a FLIP of its entries and its height when
+                         a `ResizeObserver` sees it reflow (2026-12-18; the
+                         citation and knowledge legends, squeezed by the
+                         find bar or a docked panel)
   InfoTip.tsx          — an ⓘ whose tooltip holds text there isn't room
                          for: hover or focus previews it, a click pins it,
                          Click away or Esc closes it. Born as the 3D
@@ -60,6 +65,21 @@ ui/
                          focused and reports the clamped number (v9.34.0;
                          Settings' knobs and the Library's re-chunk form)
 ```
+
+## `useSmoothWrap` — a reflow that eases (2026-12-18)
+
+A `flex-wrap` row squeezed by its neighbours drops an entry onto a new line
+in one frame and grows a line taller at once; CSS can't transition a layout
+change. The hook watches the row with a `ResizeObserver`, and when an
+entry's place moves (`offsetLeft`/`offsetTop`, which transforms don't touch,
+so a mid-glide read is the resting layout) it plays a FLIP: each moved entry
+translates from where it was, and the row's height eases from what it
+showed to where it rests. A resize within the lines moves nothing and
+animates nothing. The row must be its entries' offset parent (`position:
+relative`) with `align-content: flex-start`, or the easing height spreads
+the lines. A new entry just appears; reduced motion and jsdom snap. Used by
+`graph/controls/Legend` and `knowledge/KnowledgeLegend`; the feel is a
+browser check.
 
 ## `useBoxSelect`
 

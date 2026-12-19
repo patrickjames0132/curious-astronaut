@@ -18,7 +18,7 @@ orchestrators/
 
 (`query_analyst/` sat here until v7.6.0 — a one-shot seed-search query
 expander. The paper scout absorbed both halves of its job, so it went rather
-than leave two implementations of "search papers". See `docs/history.md`.)
+than leave two implementations of "search papers". See `docs/history/`.)
 
 The other tier is `workers/` — one source each, one bounded question each.
 The membership rule and the return-shape contract live in
