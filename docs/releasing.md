@@ -163,5 +163,5 @@ Worth stating because each one has already cost something:
   runs `uv sync`/`uv run`, which don't care. Don't tidy the inconsistency away.
 
 Related: `CLAUDE.md` ("Release mechanics", "Quality gate"),
-[history.md](history.md) for why the pipeline is shaped this way, and
+[history/](history/README.md) for why the pipeline is shaped this way, and
 [bugs.md](bugs.md) for the tag-vs-branch trap.

@@ -179,5 +179,5 @@ rehearse without publishing — is [docs/releasing.md](releasing.md).
 
 For the project's direction and past, two living docs sit beside the code:
 **[OnePager.md](../OnePager.md)** (the vision, the full feature stack, and the
-open backlog) and **[docs/history.md](history.md)** (the complete shipped
+open backlog) and **[docs/history/](history/README.md)** (the complete shipped
 record, version by version).

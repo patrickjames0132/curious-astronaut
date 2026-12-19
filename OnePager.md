@@ -17,7 +17,7 @@
 >
 > This file holds the product vision and the working roadmap — the **Backlog**
 > below is the open work. The full shipped history (every item's story +
-> version tag) lives in [docs/history.md](docs/history.md); the notable-bugs
+> version tag) lives in [docs/history/](docs/history/README.md); the notable-bugs
 > log in [docs/bugs.md](docs/bugs.md); the per-version chronology in git tags.
 > Keep all three current as phases ship.
 
@@ -205,7 +205,7 @@ than deleted so the plan doesn't get re-proposed.
   end-to-end over SSE. Each agent picks its own vendor — Anthropic, OpenAI
   (or any OpenAI-compatible endpoint), Google, or local **Ollama** — so the
   teacher no longer requires a paid key (v7.13.0; see
-  [docs/history.md](docs/history.md)).
+  [docs/history/](docs/history/README.md)).
 - **Local library (bring-your-own sources):** PDFs/URLs chunked and embedded
   **locally** (sentence-transformers + sqlite-vec, hybrid FTS5+vector
   retrieval via RRF) — copyrighted books never leave the machine.
@@ -221,9 +221,10 @@ than deleted so the plan doesn't get re-proposed.
 ## Backlog — not yet shipped
 
 > Open work only, grouped by theme. When an item ships, its entry moves — full
-> story, version tag and all — into [docs/history.md](docs/history.md)'s
-> matching theme section, so this list stays the honest to-do surface. New
-> ideas arrive through the `todos.md` inbox and get filed here.
+> story, version tag and all — into its own file in
+> [docs/history/](docs/history/README.md), filed by theme, so this list stays
+> the honest to-do surface. New ideas arrive through the `todos.md` inbox and
+> get filed here.
 >
 > **Theme order is priority order as of 2026-08-16.** *Reach & access* sits
 > first on purpose: per "Why it exists" above, an item that lets more people
@@ -256,7 +257,7 @@ than deleted so the plan doesn't get re-proposed.
 
       **Step one shipped in v7.15.0** — those three capabilities are now
       `[project.optional-dependencies]`, so a core install is 83 MB (see
-      [docs/history.md](docs/history.md)). That was the pure-subtraction step
+      [docs/history/](docs/history/README.md)). That was the pure-subtraction step
       every distribution shape needed first. **Step two shipped in v8.1.0** — the
       `FileNotFoundError: …/lib/python3.14/config.example.json` that a
       non-editable `pip install .` used to die on is fixed: `PROJECT_ROOT` now
@@ -272,7 +273,7 @@ than deleted so the plan doesn't get re-proposed.
       modal on first launch takes the data and AI keys (or an Ollama URL),
       every one optional, and an install with no AI model is now a working
       app (search, the Citation Graph, the Reader, Skylab) rather than one
-      whose every feature fails (see [docs/history.md](docs/history.md)).
+      whose every feature fails (see [docs/history/](docs/history/README.md)).
       What is left is the no-Python path below.
 
       **The options, kept here in summary:** A **Docker image** is the
@@ -620,7 +621,7 @@ than deleted so the plan doesn't get re-proposed.
 
 - [ ] **Scope the agents to the surveys** — the scoping half of the surveys
       ticket, left open when its rendering half shipped in v8.35.0 (see
-      `docs/history.md`). Every paper now carries a provider-neutral
+      `docs/history/`). Every paper now carries a provider-neutral
       `is_survey`, and the Surveys chip rings them orange, but the chip only
       *marks*: it never hides, so it can't narrow the default scope the way a
       view filter does. "Teach me this field from its surveys" therefore
@@ -710,7 +711,7 @@ than deleted so the plan doesn't get re-proposed.
       citations), so neither extreme dominates. The stratified/per-year
       approach has been tried several times and the spread still isn't even;
       the shelved WIP's **`_velocity` helper — `citation_count / (age + 1)`**
-      (see the mega-papers phase notes in `docs/history.md`; the `stash@{0}`
+      (see the mega-papers phase notes in `docs/history/`; the `stash@{0}`
       it lived in no longer exists, so that formula is all that survives) is
       the starting formula, and may need tuning so the balance point lands
       where the spread looks even. *(From the `todos.md` inbox, 2026-07-17;
@@ -819,7 +820,7 @@ than deleted so the plan doesn't get re-proposed.
   distinctly (optionally year-split onto the timeline); **(B)** a *supplement* that
   unions the semantic top-N into the OpenAlex landmark set (deduped) specifically
   on the arXiv-native ML seeds where §4 showed OA is weak. (Note: this is a
-  deliberate spike *despite* the v5.0.0 removal of the Similar relation (`docs/history.md`) — it
+  deliberate spike *despite* the v5.0.0 removal of the Similar relation (`docs/history/`) — it
   reuses the recommendations API, which that ticket keeps wired for the
   researcher anyway.)
 
@@ -1009,7 +1010,7 @@ than deleted so the plan doesn't get re-proposed.
 
       **Scope note:** this used to be one half of *"Graph build should
       survive S2 being down"*, which was closed 2026-12-05 (see
-      [docs/history.md](docs/history.md)): the graph's error overlay has had a
+      [docs/history/](docs/history/README.md)): the graph's error overlay has had a
       Dismiss ✕ since 2026-08-14, and a failed build leaves the graph on
       screen. *(From the `todos.md` inbox, 2026-08-28.)*
 
@@ -1093,7 +1094,7 @@ than deleted so the plan doesn't get re-proposed.
       item from the `todos.md` inbox, 2026-08-14.
 
 - [ ] **Animate the arrival of the graph** — the sibling of the chat-motion
-      work that shipped in v6.15.0 (see [docs/history.md](docs/history.md)),
+      work that shipped in v6.15.0 (see [docs/history/](docs/history/README.md)),
       and the bigger of the two. Today the landing→graph
       transition is a cut: the chat is the page, then the graph simply *is*
       there and the chat is a side panel. The ask is a **zoom-in fade into the
@@ -1192,7 +1193,7 @@ than deleted so the plan doesn't get re-proposed.
       after upload — and render *that* wherever the source is named to the user
       (the `[Sn]` marker's resolved title, the trace chips, the library list).
       Matters more since v8.51.0 made a library citation a link that opens
-      its PDF at the page (see [docs/history.md](docs/history.md)): a
+      its PDF at the page (see [docs/history/](docs/history/README.md)): a
       control whose text is a hash is a poor control.
       **Design notes:** the alias is presentation-only — retrieval, embeddings,
       and the stored source id must not key on it, or renaming would invalidate
@@ -1359,7 +1360,7 @@ than deleted so the plan doesn't get re-proposed.
       repro of each with the Redux devtools open, then decide whether the
       fix is "a stream aborts when its owner is deleted" or "a save is
       refused for an owner that no longer exists" — both, probably. Check
-      `docs/history.md`'s v7.22.0 threads entry and the v7.16.0 autosave
+      the v7.22.0 threads entry in `docs/history/` and the v7.16.0 autosave
       entry for the invariants those were supposed to hold.
 - [ ] **`astronaut corpus verify` mistakes a tidied-up release for a destroyed
       one** — deleting a release's `raw/` shards once its ingest succeeds is
@@ -1497,7 +1498,7 @@ than deleted so the plan doesn't get re-proposed.
       pass: `docs/landmark-vocabulary.md` (STOP/SKIP/tau/anchor — most of it),
       `docs/predict-vs-compute.md` (its whole regime table is about the rules
       being replaced), the STOP/SKIP/tau rows in `docs/constants.md`, the relevant
-      `docs/configuration.md` prose, and the STOP/SKIP-era memories. `history.md`
+      `docs/configuration.md` prose, and the STOP/SKIP-era memories. `history/`
       and `bugs.md` stay **verbatim** as always. (The 2026-07-22/23 research-reset
       scrub already retired the *model/pipeline* material; this ticket is the
       *rules* half, which couldn't go until the rules do.) *(Filed 2026-07-23.)*
@@ -1604,7 +1605,7 @@ than deleted so the plan doesn't get re-proposed.
       unaffected. *(From the `todos.md` inbox, 2026-07-13.)*
 - [ ] **A deploy strategy** — *(this ticket had three stages; **two have
       shipped** — CI in v6.10.0 and the build-and-publish pipeline in v8.2.0.
-      See [docs/history.md](docs/history.md). What follows is the remainder.)*
+      See [docs/history/](docs/history/README.md). What follows is the remainder.)*
       Cutting a release is still hand-driven up to the tag (bump
       `pyproject.toml` → `uv lock` → merge → tag → push; see `CLAUDE.md`), but
       the tag now does the rest by itself. What was never started is deploy —
@@ -1632,7 +1633,7 @@ than deleted so the plan doesn't get re-proposed.
       one sweep. *(From the `todos.md` inbox, 2026-10-20.)*
 - [ ] **Measure the chunking strategies against retrieval quality** — the
       engineering half of "design chunking strategies" shipped in v9.34.0 (see
-      `docs/history.md`): four strategies, characters or tokens, a library
+      `docs/history/`): four strategies, characters or tokens, a library
       default and per-source re-chunking. What's left is the research half the
       ticket started with: **judge them against retrieval quality on real
       library queries**, not by eye, and pick the default from that. Only
@@ -1665,7 +1666,7 @@ than deleted so the plan doesn't get re-proposed.
       field ("Charles Patrick James <…>") are the MIT notice that
       `docs/licensing.md` requires, not an informal credit. Once swept, stop
       writing new ones: add a line to `CLAUDE.md`'s code conventions (credit
-      goes in commits and `docs/history.md`, not comments), and consider a
+      goes in commits and `docs/history/`, not comments), and consider a
       grep-based pre-commit hook so it can't creep back.
       *(Patrick, 2026-12-01.)*
 
@@ -1682,14 +1683,14 @@ than deleted so the plan doesn't get re-proposed.
       **5a — Thread card home ✓, shipped in v8.13.0** — paper threads open
       on a card home (Citation Graph + Knowledge Graph cards, as since
       renamed), and the graph builds only when its card is opened. The full
-      story is in [docs/history.md](docs/history.md).
+      story is in [docs/history/](docs/history/README.md).
 
       **5b — Knowledge Graph ✓, shipped in v8.14.0** — a graph of the
       *ideas* the paper rests on: the paper in gold, concepts in violet, one
       "needs" arrow, double-click to break down, a lesson per node in a
       side panel, check-offs, a course order and a 3D mode. It went through
       three shapes in review (tree → graph with paper nodes → concepts only);
-      the full story is in [docs/history.md](docs/history.md).
+      the full story is in [docs/history/](docs/history/README.md).
 
       **Follow-ups from 5b:**
       - **The tutor's suggested syntheses, as the Knowledge Graph
@@ -1862,7 +1863,7 @@ than deleted so the plan doesn't get re-proposed.
       redistribution, and arXiv's licences vary by paper. Settle what a
       snapshot may carry before building one.
 - [ ] **One assistant: polish** — two animations left over from v9.0.0's
-      "One assistant" (its full record is in `docs/history.md`):
+      "One assistant" (its full record is in `docs/history/`):
       - **Animate the view behind a dock flip, per view** (Patrick,
         2026-10-26). Flipping the dock between right and bottom morphs the
         panel (a FLIP), but the view behind it snaps to its new size, and
@@ -1882,7 +1883,7 @@ than deleted so the plan doesn't get re-proposed.
 
 - [ ] **Criticisms: v2 and polish** — follow-ups to the card shipped in
       v8.52.0 as Peer Reviews and renamed in v8.53.0 (its full record is in
-      `docs/history.md`).
+      `docs/history/`).
       - **OpenReview (v2).** Test whether a logged-in OpenReview account
         passes the `ChallengeRequiredError` (one login + one forum request);
         if it does, add reviews and rebuttals on top, as planned in the
@@ -1983,9 +1984,9 @@ than deleted so the plan doesn't get re-proposed.
          KaTeX preview, autosave with an on-disk conflict check, and delete
          to the system Trash. Polished in v9.17.1 (closing a note) and
          v9.18.0 (drag-and-drop to move, with the whole tree searched for a
-         moved folder). The full record is in `docs/history.md`.
+         moved folder). The full record is in `docs/history/`.
       2. ✓ **Shipped in v9.19.0**: our notebook plus a local kernel (the
-         full record is in `docs/history.md`). The spike (2026-12-03,
+         full record is in `docs/history/`). The spike (2026-12-03,
          throwaway, in the scratchpad) proved the route: a kernel in its own
          environment started in 1.06s through `jupyter_client` with the app's
          own private kernel spec (never the user's global Jupyter config);
@@ -2018,7 +2019,7 @@ than deleted so the plan doesn't get re-proposed.
       first try. That moves Nova's notebook work up, ahead of the compute
       providers, and makes Nova the first debugger.
 
-      3. ✓ **Shipped in v9.20.0** (full record in `docs/history.md`; "Open
+      3. ✓ **Shipped in v9.20.0** (full record in `docs/history/`; "Open
          in…" grew at review to list only installed IDEs, found per platform,
          plus the reader's own from Settings). **IDE intelligence, all
          borrowed.** Red squiggles as you type: **ruff**
@@ -2047,7 +2048,7 @@ than deleted so the plan doesn't get re-proposed.
       A **per-notebook picker** (this notebook in my project's venv, that one
       in Skylab's) can follow if one setting proves too coarse.
       4. ✓ **Shipped in v9.23.0**: **Nova in Skylab** (full record in
-         `docs/history.md`). Nova docks beside the open note or notebook,
+         `docs/history/`). Nova docks beside the open note or notebook,
          reads it as it stands with the paper its folder belongs to, and
          **"Fix with Nova"** sits under every error. It grew well past the
          plan in testing: changes as **proposals**, inline red and green with
@@ -2143,7 +2144,7 @@ than deleted so the plan doesn't get re-proposed.
            - Tests: a fake kernel for the loop; real-kernel tests outside
              the sandbox (they need local ports).
          - ✓ **The spike shipped in v9.36.0** (full record in
-           `docs/history.md`): Nova's `run_cell` runs a cell in the open
+           `docs/history/`): Nova's `run_cell` runs a cell in the open
            notebook's kernel, its output streaming into the notebook as it
            prints, with a "▶ Ran cell 7" chip that opens the notebook there.
            It sits behind a browser flag (`localStorage['skylab.runMode'] =
@@ -2283,14 +2284,14 @@ than deleted so the plan doesn't get re-proposed.
       stages 2 and 3 inherit: an attachment is matched by the Reader's ref
       alone (no provider, so an S2 thread's attachment doesn't reach the
       same paper opened from OpenAlex), and attaching needs the `sources`
-      extra. The full story is in [docs/history.md](docs/history.md).
+      extra. The full story is in [docs/history/](docs/history/README.md).
 
       **Stage 1b ✓, shipped in v9.30.0**: an attached PDF isn't a library
       source. It's kept for good in `data/pdf/attached`, keyed by the
       paper's ref, and embedded only when the user picks **Add to library**
       from 📎's line (beside Replace and Remove). The three PDF folders now
       sit under `data/pdf/` (`downloads`, `library`, `attached`). The full
-      story is in [docs/history.md](docs/history.md).
+      story is in [docs/history/](docs/history/README.md).
 
       **Stage 2 ✓, shipped in v9.31.0**: the library's viewer, and a space
       per source. Open on a PDF source (including one linked to a paper)
@@ -2298,21 +2299,21 @@ than deleted so the plan doesn't get re-proposed.
       source has its own space: an exploration the rail doesn't show,
       holding its chats, deleted with the source. A `[Sn, p.N]` citation
       opens the viewer at the page, lighting the passages it cites since
-      v9.61.0. The full story is in [docs/history.md](docs/history.md).
+      v9.61.0. The full story is in [docs/history/](docs/history/README.md).
 
       **Stage 2b ✓, shipped in v9.32.0**: `@` reaches every space's
       chats, both ways. Other spaces' chats follow this one's in the picker,
       grouped under each exploration's or source's name and labelled
       `Space › Chat`; Nova reads a mentioned chat's turns from memory or
       its last save, and its chip opens the chat where it lives. The full
-      story is in [docs/history.md](docs/history.md).
+      story is in [docs/history/](docs/history/README.md).
 
       **Stage 2c ✓, shipped in v9.63.0**: Nova beside the viewer reaches
       every exploration's chats. The viewer stands in front of any
       exploration, as Skylab does, and the dock's exploration menu heads
       the rail's list with the book's own space, 📚, the book staying open
       whichever is picked. The full story is in
-      [docs/history.md](docs/history.md). **Since v9.65.0** that menu has
+      [docs/history/](docs/history/README.md). **Since v9.65.0** that menu has
       two sections, 📚 Library (every source's space) over 🔭 Explorations,
       offered everywhere, a book picked there opening in the viewer.
 

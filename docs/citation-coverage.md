@@ -270,4 +270,4 @@ frontier — where OA lag bites hardest), it's a visible regression.
 The raw comparisons lived in the `research/citation_coverage/` study (removed in
 the 2026-07-22 research reset; recoverable from git history if the exact figures
 are needed again). See also the OpenAlex-single-source tradeoff notes and the
-v5.0.0 Similar-relation removal in [`history.md`](history.md).
+v5.0.0 Similar-relation removal in [`history/`](history/README.md).
