@@ -318,27 +318,34 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         // black on every node, the canvas's hard ink (white on dark, near
         // black on light) on the open one, gold on what Nova's answer drew
         // on, the selection blue on picked ones.
-        // While its breakdown is in flight, or its lesson is being written
-        // (v8.42.0), the edge turns into moving blue dashes.
         const busy = expanding.has(item.id)
         const open = map.openId === item.id
-        ctx.lineWidth = (open || picked || busy || used ? 2 : 1) / scale
-        ctx.strokeStyle =
-          picked || busy
-            ? SELECTION_RING
-            : used
-              ? ANSWER_RING
-              : open
-                ? ink.hard
-                : dim
-                  ? ink.outlineDim
-                  : ink.outline
+        ctx.lineWidth = (open || picked || used ? 2 : 1) / scale
+        ctx.strokeStyle = picked
+          ? SELECTION_RING
+          : used
+            ? ANSWER_RING
+            : open
+              ? ink.hard
+              : dim
+                ? ink.outlineDim
+                : ink.outline
+        ctx.stroke()
+        // While its breakdown is in flight, or its lesson is being written
+        // (v8.42.0), moving dashes circle it. On a ring of their own just
+        // outside the outline since v9.78.0, in the soft ring ink: they were
+        // the outline, in the selection blue, so picking a node being
+        // written changed nothing you could see (Patrick).
         if (busy) {
+          ctx.beginPath()
+          traceShape(ctx, item.kind === 'synthesis', nodeX, nodeY, radius + 3 / scale)
+          ctx.lineWidth = 1.5 / scale
+          ctx.strokeStyle = ink.soft
           ctx.setLineDash([3 / scale, 2.5 / scale])
           ctx.lineDashOffset = -performance.now() / 60 / scale
+          ctx.stroke()
+          ctx.setLineDash([])
         }
-        ctx.stroke()
-        ctx.setLineDash([])
 
         // How many of its breakdown are hidden (v8.26.0, Patrick): a red
         // count on its top-right, as a notification's on its icon, ringed in

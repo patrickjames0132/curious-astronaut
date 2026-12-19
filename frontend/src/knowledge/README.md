@@ -17,6 +17,8 @@ knowledge/
                           (the find bar, bottom-right, is ../graph/controls/FindBar)
   KnowledgePanel.tsx    — the side panel: why it's needed, what it needs, the lesson
   LessonGrounding.tsx   — the line under a lesson built on your library (v9.76.0)
+  SelectionBar.tsx      — what to do with the picked nodes; folds to icons when narrow (v9.78.0)
+  useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
@@ -251,9 +253,26 @@ appears.
   selection bar's **Hide** for several at once (shift-click, alt-drag or
   the find's Enter), with the **Delete**/Backspace key as its shortcut
   outside a text field: a shortcut does the undoable thing. It is disabled
-  with only the paper picked, and the paper is skipped otherwise. A note
-  where the bar was says how many went ("Hid 2 items and 3 more with
-  them") and how to bring them back. No confirmation, since nothing is lost.
+  with only the paper picked, and the paper is skipped otherwise (and drops
+  out of the selection). Since v9.78.0 (Patrick) a selection's Hide **keeps
+  the whole bar and the selection**: "2 hidden", with Hide become
+  **Unhide** (the eye open). `hiddenBetween` records what that Hide took;
+  `withUnhidden` / `knowledgeUnhidden` put exactly that back (items as they
+  were, their lines and check-offs, out of the archive), leaving whatever
+  changed since alone, and the bar stays with them still picked. The bar's
+  other actions work on the hidden picks **behind the scenes**
+  (`withHiddenChange` / `knowledgeHiddenChanged`, `changeHidden` in
+  `KnowledgeNetwork`): bring back, check off or synthesize, hide again, so
+  Unhide returns it all, a synthesis of them included. Stop works as ever,
+  and a lesson that finishes while hidden lands on its archived copy
+  (`knowledgeLessonWritten`). The bar reads a hidden selection as if it were
+  back (`course` in `KnowledgeNetwork`). A hidden selection ends only with
+  Esc (or ✕) or a click on another node, a double-click on what needed them
+  included; picking another replaces it. It is no scope for Nova: only
+  nodes on the course are mirrored to `courseSelection`. The panel's Hide,
+  with nothing selected, still leaves a timed note where the bar was ("Hid
+  it. Double-click what needed it to bring it back."). No confirmation,
+  since nothing is lost.
 - **Delete permanently** (`withForgotten`, `knowledgeForgotten`, v8.26.0):
   the panel's ⋮ only, one item at a time, after a confirmation. It hides
   the item as above, then forgets it: it leaves every remembered
@@ -350,10 +369,22 @@ appears.
   animates the kicker in CSS alone: "Known" widens to push "Concept" right
   and then rises in, and switching off reverses it (`.kicker-known`). The panel no longer
   lists what an item needs (a "Needs" row of chips until v8.17.0): the
-  graph's arrows show that, labelled "Depends on" in the legend. A bar at
-  the bottom of the canvas offers **✓ I know these** (`knowledgeKnownSet`),
-  or **Not known** when every picked node is already known, and Clear; Esc
-  clears too. The selection is component state, never saved: it's a gesture,
+  graph's arrows show that, labelled "Depends on" in the legend. A bar
+  floating just above the legend's row offers **✓ I know these**
+  (`knowledgeKnownSet`; the bar stays after it since v9.78.0, Patrick, so it
+  flips to Not known in place), or **Not known** when every picked node is already
+  known, and ✕ to clear; Esc clears too. Since v9.78.0 (Patrick: "really
+  cluttered", five pills sitting on the legend in a see-through fill and
+  running under the lesson panel) it lives inside `.knowledge-footer` and
+  rises off that row's top, so a legend wrapped to two lines lifts it too.
+  It's opaque, never wider than the canvas, and ranks its actions: the
+  two it is for (✓ I know these, ◆ Synthesize) are pills, while **■ Stop**
+  and **Hide** (the ⋮ menu's crossed-out eye) are quiet marks and Clear is
+  a small ✕. `SelectionBar` folds to its icons when it doesn't fit, each
+  named in its tooltip and accessible name. That's measured, not a
+  breakpoint (a first cut guessed 560px and still clipped): on any change
+  of canvas width or contents it lays out in full before paint and folds if
+  that overflows its row; folded and still too wide, it wraps. The selection is component state, never saved: it's a gesture,
   not part of the course. Each view hands the box a `KnowledgeEngine`
   (`engineRef`) that hit-tests its own nodes on screen.
 - **The panel scrolls inside itself** (`.knowledge-panel-scroll`, v8.23.0).
@@ -418,8 +449,11 @@ appears.
   tutor landed on the same breakdown, until it is opened. **Outlines follow the citation graph**, on the node's own edge: a
   thin black line on every node (`--node-outline`), the canvas's hard ink on
   the open one (white on dark, near-black on light), and the selection blue
-  on picked ones. While a breakdown is in flight that edge turns into moving
-  blue dashes. On the way here v8.17.0 tried, and dropped, a grey/black "explored" outline,
+  on picked ones. While a breakdown is in flight, or a lesson is being
+  written, moving dashes circle the node, on a ring of their own just
+  outside the outline in the soft ring ink (`ink.soft`). Until v9.78.0 they
+  were the outline, in the selection blue, so picking a node being written
+  changed nothing you could see (Patrick); now the two read apart. On the way here v8.17.0 tried, and dropped, a grey/black "explored" outline,
   a cyan halo round picked nodes, and a separate blue ring for the open one.
   Before it, an opened item was grey and a known one grey with a ✓; and a
   dashed ring meant "more to break down", dropped because it was nearly
@@ -450,7 +484,10 @@ appears.
   dimmed. Lines run centre to centre beneath the nodes, so each node is
   painted on the background first: a dimmed node's fill is see-through, and
   its edges once showed running into its middle.
-  The alt-drag box picks only lit items. Not carried over: the citation graph's second click to close, since a quick
+  The alt-drag box picks every item inside it, dimmed ones too (v9.78.0,
+  Patrick: with a lesson open, picking across the course meant closing it
+  first); only a find narrows it, to its matches. That's where this view
+  parts from the citation graph, whose box still picks only lit papers. Not carried over: the citation graph's second click to close, since a quick
   second click here is the double-click that breaks an item down.
 - **What Nova's answer drew on lights up** (v9.71.0) in the Citation
   Graph's answer gold, a glow and a ring: the lessons it read and the
@@ -531,7 +568,8 @@ A lesson is written **the first time its item is opened**, shown in the
 panel with its images once both are ready (v8.24.0; see below), and kept on
 the node. Moving on never aborts it (`useLessons`), and
 in-flight lessons are tracked at module level, so remounting the tool doesn't
-start the same lesson twice. The paper's own lesson is grounded in its
+start the same lesson twice. Only the reader stops one (v9.78.0): see
+**Stop** below. The paper's own lesson is grounded in its
 abstract.
 
 **Or as soon as the item arrives** (v9.50.0, Patrick: "finally!", the
@@ -650,6 +688,29 @@ branch, the way the assistant shows figures in its answers.
   `quick: true`, with no image search. The stopped run's failure is
   ignored, and a quick draft offers no link. It looks like any other
   lesson once written.
+- **The footer folds to its icons** (v9.78.0, Patrick) when its buttons
+  don't fit a narrow panel: ■, ↻, +, › and a bare spinner, each named in its
+  tooltip and accessible name. `useFold` measures it, as it does the
+  selection bar: on a panel resize or a change in what the footer holds,
+  it lays out in full before paint and folds if that overflows.
+- **Stop writing** (v9.78.0), a pill in the footer's left corner
+  while the lesson is written. Patrick turned down two
+  first cuts: a "Stop" link at the status line's end, and the spinner
+  turning into a ■ on hover, which no one finds without hovering by
+  chance. `stop`
+  aborts the run
+  through the same module-level `AbortController`, lands it off
+  `IN_FLIGHT` and the card's spinner, and keeps nothing of what was
+  written. "Lesson stopped" then stands where the lesson would be, left
+  aligned, and the pill becomes **↻ Write the lesson**, which starts it
+  again (as does opening it later). The server caches a lesson
+  only once it finishes, so a stopped one leaves nothing there either; its
+  model run ends at the next frame it tries to send. With nodes selected,
+  the selection bar's **■ Stop** stops every picked lesson still being
+  written at once (shown only while any is); `stop` takes a list for that.
+  With "Write lessons as items arrive" on, a stopped lesson isn't
+  restarted on its own, but the switch does start the next ones in line,
+  so turning it off is how to stop them all.
 - **Rewrite this lesson** (v8.24.0): in the panel's ⋮ menu since
   v8.26.0 (a ↻ beside the ✕ before, easy to confuse with Break it down
   again's ↻), there only once the lesson is finished.
@@ -782,7 +843,9 @@ status line with Quick response beside it until the text starts, then the
 text streaming with its image already in place, the image landing right after its paragraph with its
 description and linked credit, a closing-section rewrite reading the lesson
 without its markers, and a quick response stopping the slow run and writing
-the lesson at once, the menu's rewrite of a finished lesson past the cache, and
+the lesson at once, the menu's rewrite of a finished lesson past the cache, a lesson
+stopped from its line (nothing kept, written again on asking) and every
+selected lesson stopped at once from the bar (v9.78.0), and
 the status line unfolding into every step so far, and a highlighted
 passage: Expand adding its concept under the lesson's item (and the note
 opening it), Explain and Simplify asking the course assistant with the graph untouched,

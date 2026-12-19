@@ -31,7 +31,15 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   expandKnowledge,
   expandPhrase,
@@ -53,6 +61,8 @@ import {
   knowledgeOpened,
   knowledgeStarted,
   knowledgeRestored,
+  knowledgeUnhidden,
+  knowledgeHiddenChanged,
   knowledgeSynthesized,
   type ThreadRecord,
 } from '../store/explorations'
@@ -65,6 +75,7 @@ import KnowledgeControls, { type KnowledgeView } from './KnowledgeControls'
 import KnowledgeGraph, { type KnowledgeEngine } from './KnowledgeGraph'
 import KnowledgeLegend from './KnowledgeLegend'
 import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
+import SelectionBar from './SelectionBar'
 import { askCourse, lessonMessage, type LessonAsk, type LessonQuote } from './assistant/askCourse'
 import {
   courseOrder,
@@ -76,6 +87,7 @@ import {
   findSynthesis,
   fitNeeds,
   isCurrentMap,
+  hiddenBetween,
   missingChildren,
   nameKey,
   redundancy,
@@ -85,6 +97,10 @@ import {
   tutorPath,
   withPrerequisite,
   withoutItems,
+  type HiddenBatch,
+  type HiddenChange,
+  withHiddenChange,
+  withUnhidden,
 } from './model'
 import { useLessons } from './useLessons'
 import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
@@ -224,7 +240,7 @@ export default function KnowledgeNetwork({
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
   const [fitSignal, setFitSignal] = useState(0)
-  const { drafts, write, quick, writing, refit, refitting } = useLessons(threadId, provider)
+  const { drafts, write, quick, stop, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
   // sliding panel, like the other tools' lightboxes.
   const [enlarged, setEnlarged] = useState<AnswerFigure | null>(null)
@@ -235,8 +251,12 @@ export default function KnowledgeNetwork({
   // `courseSelection`, where asking and the bar's note read it.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => {
-    setCourseSelection(threadId, [...selected])
-  }, [threadId, selected])
+    // Only what is on the course: a hidden selection (v9.78.0) is no scope.
+    setCourseSelection(
+      threadId,
+      [...selected].filter((nodeId) => map?.nodes[nodeId]),
+    )
+  }, [threadId, selected, map])
   useEffect(() => () => setCourseSelection(threadId, []), [threadId])
   // A synthesis in flight, and why the last one failed (v8.23.0).
   const [synthesizing, setSynthesizing] = useState(false)
@@ -264,11 +284,13 @@ export default function KnowledgeNetwork({
   )
   const box = useBoxSelect({
     wrapRef,
-    // Only what the focus lights, as on the citation graph: a dimmed item
-    // inside the box stays out of the selection.
+    // Every node inside the box, dimmed or not (v9.78.0, Patrick): an open
+    // lesson's focus dims all but its neighbours, and the box used to skip
+    // them, so picking across the course meant closing the lesson first. A
+    // find still narrows the box to its matches, the point of a find.
     hitTest: (bounds) =>
       (engineRef.current?.nodesIn(bounds) ?? []).filter(
-        (nodeId) => !litRef.current || litRef.current.has(nodeId),
+        (nodeId) => !foundRef.current || foundRef.current.has(nodeId),
       ),
     onPick: (ids) => setSelected((previous) => new Set([...previous, ...ids])),
     onClear: clearSelection,
@@ -291,6 +313,8 @@ export default function KnowledgeNetwork({
   }, [dispatch, thread, threadId, map])
 
   const found = useMemo(() => (map ? findItems(map, findQuery) : null), [map, findQuery])
+  const foundRef = useRef(found)
+  foundRef.current = found
   // The citation graph's focus (v8.23.0), by its own rules (`graph/model`):
   // the open item holds its links lit; hovering one of them shows that
   // one's links instead; hovering with nothing open lights the hovered
@@ -352,8 +376,6 @@ export default function KnowledgeNetwork({
   )
   const lit = pointed ?? focusLit
   const anchorId = pointed ? (heldId ?? pointedId) : focusAnchorId
-  const litRef = useRef(lit)
-  litRef.current = lit
   // "select" (or Enter) adds every match to the selection and clears the
   // find, so the selection's blue rings and its bar show what was picked.
   const selectFound = useCallback(() => {
@@ -508,8 +530,15 @@ export default function KnowledgeNetwork({
     const timer = window.setTimeout(() => setDeletedNote(null), DELETED_NOTE_MS)
     return () => window.clearTimeout(timer)
   }, [deletedNote])
+  // What the selection's last Hide took (v9.78.0): the picked ids, how many
+  // more went with them, and the batch Unhide puts back.
+  const [hidden, setHidden] = useState<{
+    ids: string[]
+    extra: number
+    batch: HiddenBatch
+  } | null>(null)
   const hideItems = useCallback(
-    (nodeIds: string[]) => {
+    (nodeIds: string[], fromSelection = false) => {
       const current = mapRef.current
       if (!current) return
       const doomed = nodeIds.filter((nodeId) => current.nodes[nodeId] && nodeId !== current.rootId)
@@ -518,11 +547,62 @@ export default function KnowledgeNetwork({
       const extra =
         Object.keys(current.nodes).length - Object.keys(after.nodes).length - doomed.length
       dispatch(knowledgeDeleted({ threadId, nodeIds: doomed }))
+      // A selection's Hide keeps the bar, and the selection, with Unhide
+      // (v9.78.0, Patrick) until Esc, ✕, Unhide or a double-click brings
+      // them back. The panel's Hide, with nothing selected, keeps its note.
+      if (fromSelection) {
+        // What stays picked is what went: the paper, never hidden, drops out.
+        setSelected(new Set(doomed))
+        setHidden({ ids: doomed, extra, batch: hiddenBetween(current, after) })
+        return
+      }
       setSelected(new Set())
       setDeletedNote(deletedMessage(doomed.length, extra))
     },
     [dispatch, threadId],
   )
+  // Undo the selection's last Hide (v9.78.0).
+  // Unhide (v9.78.0): what the Hide took comes back, with whatever was done
+  // to it while hidden, and the bar stays with them still picked.
+  const unhide = useCallback(() => {
+    if (!hidden) return
+    dispatch(knowledgeUnhidden({ threadId, batch: hidden.batch }))
+    setHidden(null)
+  }, [dispatch, threadId, hidden])
+  // The bar's other actions work on a hidden selection too, behind the
+  // scenes (Patrick): what the Hide took comes back, takes the change, and is
+  // hidden again, so Unhide brings it all back. Through a ref, since a
+  // synthesis lands after the tutor names it.
+  const hiddenRef = useRef(hidden)
+  hiddenRef.current = hidden
+  const changeHidden = useCallback(
+    (change: HiddenChange) => {
+      const current = mapRef.current
+      const now = hiddenRef.current
+      if (!current || !now) return
+      const { batch } = withHiddenChange(current, now.batch, now.ids, change)
+      dispatch(knowledgeHiddenChanged({ threadId, batch: now.batch, nodeIds: now.ids, change }))
+      setHidden({ ...now, batch, extra: Object.keys(batch.nodes).length - now.ids.length })
+    },
+    [dispatch, threadId],
+  )
+  // A hidden selection ends only with Esc (or ✕) or a click on another node
+  // (Patrick), a double-click on what needed them included: picking another
+  // replaces it, and they coming back any way but Unhide clears it. Before
+  // paint, so the restored nodes never flash in the ordinary bar.
+  useLayoutEffect(() => {
+    if (!hidden) return
+    const ids = new Set(hidden.ids)
+    const fresh = [...selected].filter((nodeId) => !ids.has(nodeId))
+    if (!selected.size) setHidden(null)
+    else if (fresh.length) {
+      setHidden(null)
+      setSelected(new Set(fresh))
+    } else if (hidden.ids.some((nodeId) => map?.nodes[nodeId])) {
+      setHidden(null)
+      setSelected(new Set())
+    }
+  }, [hidden, selected, map])
   // Delete one for good (v8.26.0): hidden, and forgotten, so no unhide
   // brings it back. The panel's ⋮ only, behind a confirmation.
   const forgetItem = useCallback(
@@ -553,7 +633,7 @@ export default function KnowledgeNetwork({
         return
       if (!selectedRef.current.size) return
       event.preventDefault()
-      hideItems([...selectedRef.current])
+      hideItems([...selectedRef.current], true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -623,6 +703,15 @@ export default function KnowledgeNetwork({
     // `drafts` changes as a lesson starts, streams and lands: the room under
     // the cap is looked at again each time.
   }, [map, autoTutor, autoAtOnce, tutorReady, tourHolds, writing, write, drafts])
+  // Stopping lessons (v9.78.0) counts them as tried, so the switch above
+  // doesn't start them again on its own: the reader asks for them again.
+  const stopLessons = useCallback(
+    (nodeIds: readonly string[]) => {
+      for (const nodeId of nodeIds) autoTried.current.ids.add(nodeId)
+      stop(nodeIds)
+    },
+    [stop],
+  )
   // An open lesson whose "How it fits in" section was written for other
   // items than need it now gets that section rewritten (v8.23.0), on open or
   // when a breakdown or deletion changes what needs it.
@@ -708,8 +797,15 @@ export default function KnowledgeNetwork({
     anchorId,
     answered: used,
     onHover: setHoverId,
-    onOpen: openAndFocus,
-    onExpand: expand,
+    onOpen: (nodeId: string) => {
+      // A click on a node ends a hidden selection (v9.78.0).
+      if (hiddenRef.current) clearSelection()
+      openAndFocus(nodeId)
+    },
+    onExpand: (nodeId: string, again?: boolean) => {
+      if (hiddenRef.current) clearSelection()
+      expand(nodeId, again)
+    },
     onSelect: toggleSelected,
     onClose: close,
     engineRef,
@@ -717,34 +813,48 @@ export default function KnowledgeNetwork({
   }
   // The selection's first action marks them all known, or, when every one is
   // already known, takes them all back. Syntheses check off too.
-  const picked = [...selected].filter((nodeId) => map.nodes[nodeId])
-  const allKnown = picked.length > 0 && picked.every((nodeId) => map.known.includes(nodeId))
+  // A hidden selection is read as if it were back (v9.78.0), so the bar
+  // offers it everything it would offer on the course.
+  const course = hidden ? withUnhidden(map, hidden.batch) : map
+  const picked = [...selected].filter((nodeId) => course.nodes[nodeId])
+  const allKnown = picked.length > 0 && picked.every((nodeId) => course.known.includes(nodeId))
   // Its second synthesizes two or more concepts or syntheses (v8.23.0): the tutor names
   // what they become toward the deepest item needing them all, and the new
   // synthesis opens. Synthesizing the same concepts again opens the one already made.
-  const synthesisMembers = picked.filter((nodeId) => synthesizable(map, nodeId))
+  const synthesisMembers = picked.filter((nodeId) => synthesizable(course, nodeId))
   // Its third deletes them, all but the paper (v8.23.0).
-  const deletable = picked.filter((nodeId) => nodeId !== map.rootId)
+  const deletable = picked.filter((nodeId) => nodeId !== course.rootId)
+  // The picked lessons being written, which the bar can stop at once (v9.78.0).
+  const pickedWriting = picked.filter((nodeId) => writing(nodeId))
   // A pick already inside another pick makes the group redundant.
-  const redundant = redundancy(map, synthesisMembers)
+  const redundant = redundancy(course, synthesisMembers)
   const synthesize = () => {
-    const existing = findSynthesis(map, synthesisMembers)
+    // Hidden, the synthesis is made behind the scenes and hidden with them;
+    // there is nothing to open.
+    const whileHidden = !!hidden
+    const existing = findSynthesis(course, synthesisMembers)
     if (existing) {
+      if (whileHidden) return
       clearSelection()
       openAndFocus(existing)
       return
     }
-    const toward = synthesisTarget(map, synthesisMembers)
+    const toward = synthesisTarget(course, synthesisMembers)
     setSynthesizing(true)
     setSynthesisError(null)
     synthesizeKnowledge({
-      members: synthesisMembers.map((nodeId) => stepOf(map.nodes[nodeId])),
-      toward: stepOf(map.nodes[toward]),
-      path: tutorPath(map, toward),
-      paper_id: map.nodes[map.rootId]?.paper?.id,
+      members: synthesisMembers.map((nodeId) => stepOf(course.nodes[nodeId])),
+      toward: stepOf(course.nodes[toward]),
+      path: tutorPath(course, toward),
+      paper_id: course.nodes[course.rootId]?.paper?.id,
     })
       .then((named) => {
-        dispatch(knowledgeSynthesized({ threadId, ...named, members: synthesisMembers, toward }))
+        const synthesis = { ...named, members: synthesisMembers, toward }
+        if (whileHidden && hiddenRef.current) {
+          changeHidden({ kind: 'synthesis', ...synthesis })
+          return
+        }
+        dispatch(knowledgeSynthesized({ threadId, ...synthesis }))
         clearSelection()
         openAndFocus(SYNTHESIS_PREFIX + nameKey(named.name))
       })
@@ -796,69 +906,44 @@ export default function KnowledgeNetwork({
             }}
           />
         )}
-        {picked.length > 0 && (
-          <div className="knowledge-selection" role="toolbar" aria-label="Selected items">
-            <span>{picked.length} selected</span>
-            <button
-              type="button"
-              className="knowledge-selection-mark"
-              onClick={() => {
-                dispatch(knowledgeKnownSet({ threadId, nodeIds: picked, known: !allKnown }))
-                clearSelection()
-              }}
-            >
-              {allKnown ? 'Not known' : '✓ I know these'}
-            </button>
-            {synthesisMembers.length >= 2 &&
-              (synthesizing ? (
-                <span className="lesson-status">
-                  <span className="spin" /> Synthesizing…
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="knowledge-selection-mark synthesis"
-                  onClick={synthesize}
-                  disabled={!!redundant}
-                  title={
-                    redundant
-                      ? `“${map.nodes[redundant.outer].title}” already ${redundant.how === 'includes' ? 'includes' : 'builds on'} “${map.nodes[redundant.inner].title}”: take one of them out of the selection`
-                      : 'Add a synthesis to the course: how these concepts (or syntheses) come together, taught just before what they build up to'
-                  }
-                >
-                  ◆ Synthesize
-                </button>
-              ))}
-            {synthesisError && <span className="lesson-error">{synthesisError}</span>}
-            <button
-              type="button"
-              className="knowledge-selection-mark delete"
-              onClick={() => hideItems(picked)}
-              disabled={!deletable.length}
-              title={
-                deletable.length
-                  ? 'Hide these (Delete key), with what only they need and any synthesis left short. Double-click what needed them to bring them back'
-                  : 'The paper can’t be hidden'
-              }
-            >
-              Hide
-            </button>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={clearSelection}
-              title="Clear the selection (Esc)"
-            >
-              Clear
-            </button>
-          </div>
-        )}
-        {picked.length === 0 && deletedNote && (
-          <div className="knowledge-selection knowledge-deleted" role="status">
-            <span>{deletedNote}</span>
-          </div>
-        )}
         <div className="knowledge-footer">
+          {/* The selection bar floats just above this row (v9.78.0). */}
+          {picked.length > 0 && (
+            <SelectionBar
+              count={picked.length}
+              allKnown={allKnown}
+              hidden={hidden ? { extra: hidden.extra, onUnhide: unhide } : undefined}
+              onKnown={() => {
+                if (hidden) {
+                  changeHidden({ kind: 'known', known: !allKnown })
+                  return
+                }
+                // The bar stays (v9.78.0, Patrick), its first action now
+                // "Not known", to take them back or go on with them.
+                dispatch(knowledgeKnownSet({ threadId, nodeIds: picked, known: !allKnown }))
+              }}
+              canSynthesize={synthesisMembers.length >= 2}
+              synthesizing={synthesizing}
+              redundantNote={
+                redundant
+                  ? `“${course.nodes[redundant.outer].title}” already ${redundant.how === 'includes' ? 'includes' : 'builds on'} “${course.nodes[redundant.inner].title}”: take one of them out of the selection`
+                  : null
+              }
+              onSynthesize={synthesize}
+              synthesisError={synthesisError}
+              writingCount={pickedWriting.length}
+              onStop={() => stopLessons(pickedWriting)}
+              canHide={deletable.length > 0}
+              onHide={() => hideItems(picked, true)}
+              onClear={clearSelection}
+              width={size.width}
+            />
+          )}
+          {picked.length === 0 && !hidden && deletedNote && (
+            <div className="knowledge-selection knowledge-deleted" role="status">
+              <span>{deletedNote}</span>
+            </div>
+          )}
           <KnowledgeLegend
             hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
             pyramid={view === 'pyramid'}
@@ -899,6 +984,7 @@ export default function KnowledgeNetwork({
           onToggleKnown={(nodeId) => dispatch(knowledgeKnownToggled({ threadId, nodeId }))}
           onRetry={() => write(map, shownId)}
           onQuick={() => quick(map, shownId)}
+          onStop={() => stopLessons([shownId])}
           onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeId: shownId }))}
           onHide={(nodeId) => hideItems([nodeId])}
           onDelete={forgetItem}

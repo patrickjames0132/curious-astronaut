@@ -586,6 +586,125 @@ export function withoutItems(map: KnowledgeMap, nodeIds: string[]): KnowledgeMap
   return pruned(remembered(map), doomed)
 }
 
+/** What one Hide took off the course (v9.78.0), so Unhide can put exactly
+ *  that back: the items as they were, their lines, and their check-offs. */
+export interface HiddenBatch {
+  nodes: Record<string, KnowledgeNode>
+  edges: KnowledgeEdge[]
+  known: string[]
+}
+
+/**
+ * What a Hide took off the course (v9.78.0): the picked items and whatever
+ * went with them (what only they needed, a synthesis left short).
+ *
+ * @param before The course before the Hide.
+ * @param after The course after it.
+ * @returns What went.
+ */
+export function hiddenBetween(before: KnowledgeMap, after: KnowledgeMap): HiddenBatch {
+  const gone = Object.keys(before.nodes).filter((id) => !after.nodes[id])
+  const kept = new Set(after.edges.map((edge) => `${edge.from}>${edge.to}`))
+  return {
+    nodes: Object.fromEntries(gone.map((id) => [id, before.nodes[id]])),
+    edges: before.edges.filter((edge) => !kept.has(`${edge.from}>${edge.to}`)),
+    known: before.known.filter((id) => gone.includes(id)),
+  }
+}
+
+/**
+ * Undo a Hide (v9.78.0, the selection bar's Unhide): its items come back as
+ * they were, with their lines and check-offs, and leave the archive. Only
+ * what that Hide took is touched, so whatever changed since (a lesson
+ * landing elsewhere, another breakdown) stays. An item already back (by a
+ * double-click on what needed it) is left as it is, and a line whose other
+ * end has gone since, or that would now close a loop, is skipped.
+ *
+ * @param map The course.
+ * @param batch What the Hide took.
+ * @returns The new map (the input is not mutated).
+ */
+export function withUnhidden(map: KnowledgeMap, batch: HiddenBatch): KnowledgeMap {
+  const returning = Object.keys(batch.nodes).filter((id) => !map.nodes[id])
+  if (!returning.length) return map
+  const back = new Set(returning)
+  // The archived copy where there is one: a lesson that landed while hidden
+  // went there. A synthesis is never archived, so it comes from the batch.
+  const asItWas = (id: string): KnowledgeNode => {
+    const archived = map.archive?.[id]
+    if (!archived) return batch.nodes[id]
+    const { wasKnown: _wasKnown, ...node } = archived
+    return node
+  }
+  let restored: KnowledgeMap = {
+    ...map,
+    nodes: {
+      ...map.nodes,
+      ...Object.fromEntries(returning.map((id) => [id, asItWas(id)])),
+    },
+    known: [...map.known, ...batch.known.filter((id) => back.has(id) && !map.known.includes(id))],
+    archive: Object.fromEntries(Object.entries(map.archive ?? {}).filter(([id]) => !back.has(id))),
+  }
+  for (const edge of batch.edges) {
+    const linked = restored.edges.some((line) => line.from === edge.from && line.to === edge.to)
+    if (linked || !restored.nodes[edge.from] || !restored.nodes[edge.to]) continue
+    if (reaches(restored, edge.to, edge.from)) continue
+    restored = { ...restored, edges: [...restored.edges, edge] }
+  }
+  return restored
+}
+
+/**
+ * Check items off as known, or take them back. Items not on the course are
+ * skipped.
+ *
+ * @param map The course.
+ * @param nodeIds The items.
+ * @param known Check them off (true) or take them back.
+ * @returns The new map (the input is not mutated).
+ */
+export function withKnown(map: KnowledgeMap, nodeIds: string[], known: boolean): KnowledgeMap {
+  const real = nodeIds.filter((nodeId) => map.nodes[nodeId])
+  return {
+    ...map,
+    known: known
+      ? [...map.known, ...real.filter((nodeId) => !map.known.includes(nodeId))]
+      : map.known.filter((nodeId) => !real.includes(nodeId)),
+  }
+}
+
+/** A change made to a hidden selection from the bar (v9.78.0). */
+export type HiddenChange =
+  | { kind: 'known'; known: boolean }
+  | { kind: 'synthesis'; name: string; why: string; members: string[]; toward: string }
+
+/**
+ * Change a hidden selection behind the scenes (v9.78.0, Patrick): bring what
+ * its Hide took back, make the change, and hide the same picks again, so
+ * Unhide later brings it all back, the change included. A synthesis of
+ * hidden concepts goes with them, left short of its members.
+ *
+ * @param map The course.
+ * @param batch What the Hide took.
+ * @param nodeIds The hidden picks.
+ * @param change Check them off (or back), or add a synthesis of them.
+ * @returns The course after, and what the Hide holds now.
+ */
+export function withHiddenChange(
+  map: KnowledgeMap,
+  batch: HiddenBatch,
+  nodeIds: string[],
+  change: HiddenChange,
+): { map: KnowledgeMap; batch: HiddenBatch } {
+  const restored = withUnhidden(map, batch)
+  const edited =
+    change.kind === 'known'
+      ? withKnown(restored, nodeIds, change.known)
+      : withSynthesis(restored, change)
+  const after = withoutItems(edited, nodeIds)
+  return { map: after, batch: hiddenBetween(edited, after) }
+}
+
 /**
  * Delete an item for good (v8.26.0, "Delete permanently"): remove it as
  * `withoutItems` does, then forget it, so no restore brings it back. It

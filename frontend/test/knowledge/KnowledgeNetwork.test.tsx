@@ -240,14 +240,11 @@ it('checks off a selection at once, takes it back, and Esc clears it', async () 
   expect(screen.queryByText(/node: Q-learning \(visited\)/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '✓ I know these' }))
   expect(known()).toEqual(['q learning', 'td learning'])
-  // The bar goes with the selection.
-  expect(screen.queryByText('2 selected')).toBeNull()
-
-  // Every one already known: the action takes them back.
-  fireEvent.click(screen.getByText('select: Q-learning'))
-  fireEvent.click(screen.getByText('select: TD learning'))
+  // The bar stays (v9.78.0), its action now taking them back.
+  expect(screen.getByText('2 selected')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Not known' }))
   expect(known()).toEqual([])
+  fireEvent.keyDown(window, { key: 'Escape' })
 
   // Shift-click toggles; Esc drops the lot.
   fireEvent.click(screen.getByText('select: Q-learning'))
@@ -389,16 +386,20 @@ it('deletes several at once, never the paper, and brings them back without a cal
   fireEvent.click(screen.getByText(/^select: TD learning/))
   fireEvent.keyDown(window, { key: 'Delete' })
   expect(Object.keys(course().nodes)).toEqual(['playing atari'])
-  expect(screen.getByRole('status').textContent).toContain('Hid 2 items and 1 more with them')
+  // The bar stays, the selection now hidden (v9.78.0), offering Unhide.
+  expect(screen.getByRole('toolbar', { name: 'Selected items' }).textContent).toContain('2 hidden')
+  expect(screen.getByRole('button', { name: 'Unhide' })).toBeTruthy()
 
   // The paper's "Unhide" says how many return, and brings them back from
   // what it remembers; Q-learning's own breakdown waits behind its count.
+  // Brought back that way, the hidden selection ends.
   fireEvent.click(screen.getByText('node: Playing Atari'))
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Unhide 2 children' }))
   expect(Object.keys(course().nodes).sort()).toEqual(['playing atari', 'q learning', 'td learning'])
   expect(course().nodes['q learning'].expanded).toBe(true)
   expect(expand).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull()
 
   // "Break it down again" asks for a fresh one, past the server's cache; it
   // asks first, and Cancel leaves the course alone.
@@ -643,6 +644,125 @@ it('a quick response stops the image search and writes the lesson now', async ()
   expect(screen.queryByText('aborted')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Quick response' })).toBeNull()
   expect(course().nodes['q learning'].images).toEqual([])
+})
+
+it('keeps the whole bar on a hidden selection, works on it unseen, and Unhide brings it all back (v9.78.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge')
+    .mockResolvedValueOnce(ROOT_CHILDREN)
+    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+  vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
+    handlers.onToken('A lesson.')
+    handlers.onDone()
+  })
+  vi.spyOn(api, 'synthesizeKnowledge').mockResolvedValue({
+    name: 'Bootstrapped value learning',
+    why: 'Together they learn Q.',
+  })
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  const bar = () => screen.getByRole('toolbar', { name: 'Selected items' })
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('expand: Q-learning'))
+  await screen.findByText('node: Bellman equations')
+  const before = course()
+
+  fireEvent.click(screen.getByText(/^select: Q-learning/))
+  fireEvent.click(screen.getByText(/^select: TD learning/))
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+  expect(course().nodes['q learning']).toBeUndefined()
+  expect(course().nodes['bellman equations']).toBeUndefined()
+  // The whole bar stays, Hide now Unhide, and no timed note.
+  expect(bar().textContent).toContain('2 hidden')
+  expect(screen.getByRole('button', { name: '✓ I know these' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
+  expect(screen.queryByRole('status')).toBeNull()
+
+  // Checked off and synthesized unseen: still hidden.
+  fireEvent.click(screen.getByRole('button', { name: '✓ I know these' }))
+  expect(course().nodes['q learning']).toBeUndefined()
+  expect(bar().textContent).toContain('2 hidden')
+  expect(screen.getByRole('button', { name: 'Not known' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '◆ Synthesize' }))
+  await waitFor(() => expect(screen.queryByText('Synthesizing…')).toBeNull())
+  expect(course().nodes['synthesis:bootstrapped value learning']).toBeUndefined()
+
+  // Unhide: all of it back, the changes included, and the bar stays.
+  fireEvent.click(screen.getByRole('button', { name: 'Unhide' }))
+  for (const nodeId of Object.keys(before.nodes)) expect(course().nodes[nodeId]).toBeTruthy()
+  expect(course().known).toEqual(expect.arrayContaining(['q learning', 'td learning']))
+  expect(course().nodes['synthesis:bootstrapped value learning']).toBeTruthy()
+  expect(course().archive?.['q learning']).toBeUndefined()
+  expect(bar().textContent).toContain('2 selected')
+  expect(screen.getByRole('button', { name: 'Hide' })).toBeTruthy()
+
+  // Hidden again, a click on another node ends it, leaving them hidden.
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+  fireEvent.click(screen.getByText('node: Playing Atari'))
+  expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull()
+  expect(course().nodes['q learning']).toBeUndefined()
+
+  // And Esc ends one too.
+  fireEvent.click(screen.getByText(/^select: Playing Atari/))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull()
+})
+
+/**
+ * Lessons that never finish on their own, each run's abort signal kept.
+ *
+ * @returns The spy and the signals, in order of the runs.
+ */
+function endlessLessons() {
+  const signals: (AbortSignal | undefined)[] = []
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation((_body, handlers) => {
+    signals.push(handlers.signal)
+    handlers.onStep?.('Looking at 4 images…')
+    return new Promise<void>((_resolve, reject) =>
+      handlers.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+    )
+  })
+  return { lesson, signals }
+}
+
+it('stops the open lesson while it is written, keeps nothing, and writes it on asking (v9.78.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  const { lesson, signals } = endlessLessons()
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop writing' }))
+
+  expect(signals[0]?.aborted).toBe(true)
+  expect(await screen.findByText('Lesson stopped')).toBeTruthy()
+  expect(screen.queryByText('aborted')).toBeNull()
+  expect(screen.queryByText('Looking at 4 images…')).toBeNull()
+  expect(course().nodes['q learning'].lesson).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: '↻ Write the lesson' }))
+  expect(lesson).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText('Lesson stopped')).toBeNull()
+  // Lessons in flight are kept app-wide: stopped, this one leaves no trace for the next test.
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop writing' }))
+  expect(signals[1]?.aborted).toBe(true)
+})
+
+it('stops every selected lesson being written at once (v9.78.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  const { signals } = endlessLessons()
+  mount()
+  await screen.findByText('node: Q-learning')
+  // Opening the next lesson leaves the first one writing.
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  fireEvent.click(screen.getByText('node: TD learning'))
+  await waitFor(() => expect(signals).toHaveLength(2))
+  fireEvent.click(screen.getByText('select: Q-learning'))
+  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
+  fireEvent.click(screen.getByText(/^select: TD learning/))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop 2' }))
+
+  expect(signals.every((signal) => signal?.aborted)).toBe(true)
+  expect(screen.queryByRole('button', { name: /^Stop( \d)?$/ })).toBeNull()
+  expect(await screen.findByText('Lesson stopped')).toBeTruthy()
 })
 
 it('shows the tutor working as one line that unfolds into every step so far', async () => {
