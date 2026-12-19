@@ -22,6 +22,11 @@ import {
   withPrerequisite,
   withoutItems,
   withForgotten,
+  withUnhidden,
+  withKnown,
+  withHiddenChange,
+  type HiddenBatch,
+  type HiddenChange,
   type KnowledgeMap,
 } from '../knowledge/model'
 import type { WorkspaceState } from './workspace'
@@ -581,6 +586,32 @@ const slice = createSlice({
       const { threadId, nodeId, child } = action.payload
       updateKnowledge(state, threadId, (map) => withPrerequisite(map, nodeId, child))
     },
+    /** Undo a Hide (v9.78.0, the selection bar's Unhide): what it took comes
+     * back as it was, and nothing else changes.
+     * @param state Exploration state.
+     * @param action The thread, and what the Hide took (`hiddenBetween`).
+     */
+    knowledgeUnhidden(state, action: PayloadAction<{ threadId: string; batch: HiddenBatch }>) {
+      const { threadId, batch } = action.payload
+      updateKnowledge(state, threadId, (map) => withUnhidden(map, batch))
+    },
+    /** Change a hidden selection behind the scenes (v9.78.0): check it off,
+     * or synthesize it, and keep it hidden (`withHiddenChange`).
+     * @param state Exploration state.
+     * @param action The thread, what the Hide took, the hidden picks, and the change.
+     */
+    knowledgeHiddenChanged(
+      state,
+      action: PayloadAction<{
+        threadId: string
+        batch: HiddenBatch
+        nodeIds: string[]
+        change: HiddenChange
+      }>,
+    ) {
+      const { threadId, batch, nodeIds, change } = action.payload
+      updateKnowledge(state, threadId, (map) => withHiddenChange(map, batch, nodeIds, change).map)
+    },
     /** Bring back an item's deleted prerequisites from its remembered breakdown (v8.23.0).
      * @param state Exploration state.
      * @param action The thread and the item.
@@ -644,24 +675,23 @@ const slice = createSlice({
       }>,
     ) {
       const { threadId, nodeId, text, fitFor, images, grounding } = action.payload
-      updateKnowledge(state, threadId, (map) =>
-        map.nodes[nodeId]
-          ? {
-              ...map,
-              nodes: {
-                ...map.nodes,
-                [nodeId]: {
-                  ...map.nodes[nodeId],
-                  lesson: text,
-                  ...(fitFor && { fitFor }),
-                  ...(images && { images }),
-                  ...(grounding && { grounding }),
-                  freshLesson: undefined,
-                },
-              },
-            }
-          : map,
-      )
+      const written = {
+        lesson: text,
+        ...(fitFor && { fitFor }),
+        ...(images && { images }),
+        ...(grounding && { grounding }),
+        freshLesson: undefined,
+      }
+      updateKnowledge(state, threadId, (map) => {
+        if (map.nodes[nodeId])
+          return { ...map, nodes: { ...map.nodes, [nodeId]: { ...map.nodes[nodeId], ...written } } }
+        // One that finished while hidden (v9.78.0) lands on its archived
+        // copy, so it comes back with its lesson.
+        const archived = map.archive?.[nodeId]
+        return archived
+          ? { ...map, archive: { ...map.archive, [nodeId]: { ...archived, ...written } } }
+          : map
+      })
     },
     /** Check an item off as known, or un-check it.
      * @param state Exploration state.
@@ -685,15 +715,7 @@ const slice = createSlice({
       action: PayloadAction<{ threadId: string; nodeIds: string[]; known: boolean }>,
     ) {
       const { threadId, nodeIds, known } = action.payload
-      updateKnowledge(state, threadId, (map) => {
-        const real = nodeIds.filter((nodeId) => map.nodes[nodeId])
-        return {
-          ...map,
-          known: known
-            ? [...map.known, ...real.filter((nodeId) => !map.known.includes(nodeId))]
-            : map.known.filter((nodeId) => !real.includes(nodeId)),
-        }
-      })
+      updateKnowledge(state, threadId, (map) => withKnown(map, nodeIds, known))
     },
     /** Clear a lesson to be written again (v8.24.0, ↻ "Rewrite this lesson"):
      * its text, images, grounding and what its closing section was written for go, and
@@ -823,6 +845,8 @@ export const {
   knowledgeDeleted,
   knowledgeForgotten,
   knowledgeRestored,
+  knowledgeUnhidden,
+  knowledgeHiddenChanged,
   knowledgePrerequisiteAdded,
   knowledgeLessonWritten,
   knowledgeLessonCleared,

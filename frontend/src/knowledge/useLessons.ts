@@ -23,6 +23,11 @@
  * for a lesson still being written: it stops that run and writes the lesson
  * from the tutor's own knowledge alone, the quick response.
  *
+ * `stop` (v9.78.0) stops lessons being written, one or a selection's worth:
+ * each stream is aborted, nothing of it is kept, and its draft says it was
+ * stopped until the reader asks for it again. The server only caches a
+ * finished lesson, so a stopped one leaves nothing behind there either.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -67,6 +72,8 @@ export interface LessonDraft {
   steps: string[]
   /** Written without images, so there is no quicker way to offer. */
   quick?: boolean
+  /** Stopped by the reader before it finished (v9.78.0): nothing of it is kept. */
+  stopped?: boolean
   error?: string
 }
 
@@ -128,7 +135,8 @@ function needsOf(map: KnowledgeMap, nodeId: string): KnowledgeNeed[] {
  * @param provider The graph's provider, which resolves the paper's PDF for
  *   its figures.
  * @returns The drafts in flight by node id, `write` to start one, `quick`
- *   to give up on a lesson's images and have it now (v8.24.0), `writing` —
+ *   to give up on a lesson's images and have it now (v8.24.0), `stop` to
+ *   stop some being written (v9.78.0), `writing` —
  *   true for a lesson still being written from an earlier mount — and
  *   `refit` / `refitting`, to rewrite a stale "How it fits in" section.
  */
@@ -261,6 +269,29 @@ export function useLessons(threadId: string, provider: Provider) {
     [start, threadId],
   )
 
+  // Stop lessons being written (v9.78.0): the open one from its status line,
+  // or every selected one at once. Started by this mount or an earlier one,
+  // since the streams' stops are kept app-wide.
+  const stop = useCallback(
+    (nodeIds: readonly string[]) => {
+      const stopped = nodeIds.filter((nodeId) => IN_FLIGHT.has(`${threadId}:${nodeId}`))
+      if (!stopped.length) return
+      for (const nodeId of stopped) {
+        const flightKey = `${threadId}:${nodeId}`
+        STOPS.get(flightKey)?.abort()
+        STOPS.delete(flightKey)
+        land(flightKey)
+      }
+      setDrafts((previous) => {
+        const next = { ...previous }
+        for (const nodeId of stopped)
+          next[nodeId] = { text: '', images: [], step: '', steps: [], stopped: true }
+        return next
+      })
+    },
+    [threadId],
+  )
+
   // Items whose closing section is being rewritten, by node id.
   const [refitting, setRefitting] = useState<ReadonlySet<string>>(new Set())
   const refit = useCallback(
@@ -305,5 +336,5 @@ export function useLessons(threadId: string, provider: Provider) {
     [threadId],
   )
 
-  return { drafts, write, quick, writing, refit, refitting }
+  return { drafts, write, quick, stop, writing, refit, refitting }
 }

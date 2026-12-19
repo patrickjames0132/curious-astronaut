@@ -690,7 +690,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'Shift-click nodes, or hold Alt and drag a box around them, to pick several. Then ' +
       '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
       'combine, taught just before what they build toward; “✓ I know these” checks them ' +
-      'all off; and Delete hides them, with whatever only they needed. While they’re ' +
+      'all off; “■ Stop” stops any of their lessons still being written; and Delete hides ' +
+      'them, with whatever only they needed: the bar stays, still working on them, with “Unhide”. While they’re ' +
       'picked, Nova grounds its answers in their lessons. A node with part ' +
       'of its breakdown hidden wears a red count: double-click it to bring them back.',
   },
@@ -749,7 +750,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     body:
       'What the item is, why the course needs it, and its lesson: written for this course ' +
       'the first time you open it, and kept after that. When your library covers the ' +
-      'concept, the lesson builds on it, and a provenance line under it shows which passages.',
+      'concept, the lesson builds on it, and a provenance line under it shows which passages. ' +
+      'While it’s being written, “■ Stop writing” at the bottom stops it.',
   },
   {
     target: '[data-tour="lesson-known"]',

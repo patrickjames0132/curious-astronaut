@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.77.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.78.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -525,9 +525,6 @@ than deleted so the plan doesn't get re-proposed.
       items). Number it (as the Reader's view does with its paper, or a
       one-paper list) so `show_figure` and `read_paper` reach it. Found while
       answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
-- [ ] **Stop a lesson while it's being written** — a way to interrupt the
-      tutor mid-lesson, and, with several nodes selected, to stop all their
-      lessons at once. *(Patrick, 2026-12-17.)*
 - [ ] **Quizzes and problems** — the Knowledge Graph needs a way to practise
       and check what the reader has learned, not only check-offs. Absorbs
       the Phase 5 "later stage" **challenger agent** that asks probe

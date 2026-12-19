@@ -114,20 +114,28 @@
 }
 
 /* --- the selection bar (v8.17.0): items picked to check off together --- */
+/* The selection bar floats just above the legend's row (v9.78.0): it sits
+   in `.knowledge-footer`, a box sized by that row, and rises off its top, so
+   a legend wrapped to two lines lifts it too. It sat on the row before, in a
+   see-through fill the legend read through. Opaque now. Laid out in full at
+   its own width, so `SelectionBar` can measure whether it fits; when it
+   doesn't it folds to its icons (`.compact`), held to the row and wrapping
+   rather than clipped. */
 .knowledge-selection {
   position: absolute;
-  bottom: 14px;
+  bottom: calc(100% + 10px);
   /* Centred by margins, not a translate: the pop entrance animates transform. */
   left: 0;
   right: 0;
-  width: fit-content;
+  width: max-content;
+  box-sizing: border-box;
   margin: 0 auto;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 8px 7px 14px;
-  background: var(--panel-float-soft);
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 999px;
   font-size: 13px;
@@ -153,17 +161,67 @@
   border-color: var(--knowledge-synthesis-ink);
   color: var(--knowledge-synthesis-ink);
 }
-/* Delete in the quieter secondary colours, as in the panel. */
-.knowledge-selection-mark.delete {
-  border-color: var(--border);
-  color: var(--text);
+/* Folded to its icons (v9.78.0): held to its row, wrapping as a last resort,
+   its pills squared down to their glyphs. */
+.knowledge-selection.compact {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 18px;
 }
-.knowledge-selection-mark.delete:not(:disabled):hover {
-  background: var(--chip);
-  border-color: var(--text);
+.knowledge-selection.compact .knowledge-selection-mark {
+  min-width: 30px;
+  padding: 4px 8px;
+}
+/* Stop and Hide (v9.78.0): quiet marks after the pills, as Quick response
+   is on a working line; what the bar is for stays the loud part. Each an
+   icon and a word: the stop square drawn as Nova's ask button draws it (a ■
+   character sat on the baseline, below the word's middle), Hide the ⋮
+   menu's crossed-out eye. */
+.knowledge-selection-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.knowledge-selection-quiet:not(:disabled):hover {
   color: var(--text-strong);
 }
-/* A redundant Synthesize, or a Delete with only the paper picked. */
+.knowledge-selection-quiet .stop-glyph {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.knowledge-selection-quiet .lesson-menu-icon {
+  width: 14px;
+  height: 14px;
+}
+.knowledge-selection-quiet:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* ✕ clears, as Esc does: the bar's last mark, small and round. */
+.knowledge-selection-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.knowledge-selection-clear:hover {
+  background: var(--chip);
+  color: var(--text-strong);
+}
+/* A redundant Synthesize. */
 .knowledge-selection-mark:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -539,14 +597,15 @@
   font-size: 14.5px;
   line-height: 1.6;
 }
+/* The panel's foot, under the scroll (v9.78.0; sticky at the scroll's
+   bottom before, so under a short lesson it sat just below the text and
+   moved down as a lesson streamed). */
 .lesson-foot {
-  position: sticky;
-  bottom: -24px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px 10px;
-  margin: 24px -22px -24px;
   padding: 12px 22px;
   border-top: 1px solid var(--border);
   background: var(--panel);
@@ -714,6 +773,20 @@
 .lesson-next:hover {
   background: var(--accent);
 }
+/* The footer folded to its icons (v9.78.0, `useFold`): each pill squared
+   down round its glyph, named in its tooltip. */
+.lesson-foot.folded .lesson-action,
+.lesson-foot.folded .lesson-next {
+  min-width: 34px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.lesson-foot > * {
+  flex-shrink: 0;
+}
+.lesson-foot > .lesson-note {
+  flex-shrink: 1;
+}
 
 @media (max-width: 720px) {
   .knowledge {
@@ -839,4 +912,22 @@
 /* The line under a lesson built on the reader's library (v9.76.0). */
 .lesson-grounding {
   margin-top: 14px;
+}
+
+/* Stop writing (v9.78.0), a footer pill like Break it down in the footer's
+   left corner (with Write the lesson, which takes its place once stopped),
+   its ■ drawn as Nova's ask button draws its stop. */
+.lesson-foot > .lesson-corner {
+  margin-right: auto;
+}
+.lesson-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lesson-stop .stop-glyph {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
 }

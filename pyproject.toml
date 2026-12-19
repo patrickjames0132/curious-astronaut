@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "9.77.0"
+version = "9.78.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -98,7 +98,7 @@ lab = ["jupyter-client>=8.6", "uv>=0.9", "ruff>=0.14"]
 Homepage = "https://github.com/patrickjames0132/curious-astronaut"
 Repository = "https://github.com/patrickjames0132/curious-astronaut"
 Issues = "https://github.com/patrickjames0132/curious-astronaut/issues"
-Changelog = "https://github.com/patrickjames0132/curious-astronaut/blob/main/docs/history/README.md"
+Changelog = "https://github.com/patrickjames0132/curious-astronaut/blob/main/docs/history.md"
 
 [project.scripts]
 astronaut = "curious_astronaut.cli:cli"

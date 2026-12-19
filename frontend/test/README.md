@@ -112,6 +112,9 @@ test/
                                 the tutor's calls stubbed and the canvas
                                 swapped for node buttons; a written lesson's
                                 images land inline, described and credited
+    SelectionBar.test.tsx     — the selection bar folds to its icons when it
+                                doesn't fit its row (widths stubbed), stays
+                                named, and unfolds with room (v9.78.0)
   reader/
     paperRefs.test.ts         — a place found by number or label; the jump
                                 left for one paper's Reader

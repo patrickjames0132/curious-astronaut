@@ -45,6 +45,9 @@ import {
   withRestored,
   withoutItems,
   withForgotten,
+  hiddenBetween,
+  withUnhidden,
+  withHiddenChange,
   withoutImageMarks,
 } from '../../src/knowledge/model'
 
@@ -685,5 +688,70 @@ describe("withPrerequisite (a lesson's Expand, v8.25.0)", () => {
     expect(missingChildren(deleted, 'experience replay').map((child) => child.name)).toEqual([
       'Replay buffers',
     ])
+  })
+})
+
+describe('Unhide (v9.78.0)', () => {
+  /** A paper needing Q-learning, which needs the Bellman equations. */
+  function course(): KnowledgeMap {
+    const start = createMap({ id: 'dqn', title: 'DQN' })
+    const level = withChildren(start, 'dqn', [
+      { name: 'Q-learning', why: 'DQN approximates Q.' },
+      { name: 'TD learning', why: 'It bootstraps.' },
+    ])
+    return withChildren(level, 'q learning', [{ name: 'Bellman equations', why: 'Q solves them.' }])
+  }
+
+  it('puts back just what the Hide took, keeping what changed since', () => {
+    const before = { ...course(), known: ['q learning'] }
+    const after = withoutItems(before, ['q learning'])
+    const batch = hiddenBetween(before, after)
+    expect(Object.keys(batch.nodes).sort()).toEqual(['bellman equations', 'q learning'])
+    expect(batch.known).toEqual(['q learning'])
+
+    // A lesson lands elsewhere meanwhile; Unhide leaves it be.
+    const since = {
+      ...after,
+      nodes: { ...after.nodes, 'td learning': { ...after.nodes['td learning'], lesson: 'Kept.' } },
+    }
+    const back = withUnhidden(since, batch)
+    expect(Object.keys(back.nodes).sort()).toEqual(Object.keys(before.nodes).sort())
+    expect(back.edges).toHaveLength(before.edges.length)
+    expect(back.known).toEqual(['q learning'])
+    expect(back.archive?.['q learning']).toBeUndefined()
+    expect(back.nodes['td learning'].lesson).toBe('Kept.')
+  })
+
+  it('changes a hidden selection behind the scenes, and keeps it hidden', () => {
+    const before = course()
+    const after = withoutItems(before, ['q learning', 'td learning'])
+    const batch = hiddenBetween(before, after)
+    const picks = ['q learning', 'td learning']
+    const known = withHiddenChange(after, batch, picks, { kind: 'known', known: true })
+    expect(known.map.nodes['q learning']).toBeUndefined()
+    expect(known.batch.known.sort()).toEqual(picks)
+    const synthesized = withHiddenChange(known.map, known.batch, picks, {
+      kind: 'synthesis',
+      name: 'Value backups',
+      why: 'Together.',
+      members: picks,
+      toward: 'dqn',
+    })
+    expect(synthesized.map.nodes[`${SYNTHESIS_PREFIX}value backups`]).toBeUndefined()
+    const back = withUnhidden(synthesized.map, synthesized.batch)
+    expect(back.nodes[`${SYNTHESIS_PREFIX}value backups`]).toBeTruthy()
+    expect(back.known.sort()).toEqual(picks)
+  })
+
+  it('leaves what is already back, and skips a line whose end has gone', () => {
+    const before = course()
+    const after = withoutItems(before, ['q learning'])
+    const batch = hiddenBetween(before, after)
+    expect(withUnhidden(before, batch)).toBe(before)
+    // The paper's other child goes meanwhile: its lines don't come back.
+    const since = withoutItems(after, ['td learning'])
+    const back = withUnhidden(since, batch)
+    expect(back.nodes['q learning']).toBeTruthy()
+    expect(back.edges.some((edge) => edge.to === 'td learning')).toBe(false)
   })
 })

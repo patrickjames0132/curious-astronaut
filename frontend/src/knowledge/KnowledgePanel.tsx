@@ -51,6 +51,7 @@ import {
 import SelectionMenu from '../selection/SelectionMenu'
 import { useTextSelection } from '../selection/useTextSelection'
 import type { LessonDraft } from './useLessons'
+import { useFold } from './useFold'
 import type { LessonAsk } from './assistant/askCourse'
 
 /**
@@ -284,7 +285,7 @@ const MENU_ICONS = {
  * @param props.name Which icon.
  * @returns The inline SVG.
  */
-function MenuIcon({ name }: { name: keyof typeof MENU_ICONS }) {
+export function MenuIcon({ name }: { name: keyof typeof MENU_ICONS }) {
   return (
     <svg
       className="lesson-menu-icon"
@@ -374,6 +375,28 @@ function StepLine({
 }
 
 /**
+ * Whether a row's children, laid out in full, need more width than it has.
+ * Summed rather than read off `scrollWidth`: the footer packs to its right
+ * (`justify-content: flex-end`), so what doesn't fit spills off its left,
+ * where nothing scrolls and `scrollWidth` never grows (v9.78.0, the first
+ * cut's fold that never came).
+ *
+ * @param row The row.
+ * @returns True when it overflows.
+ */
+function rowOverflows(row: HTMLElement): boolean {
+  const style = getComputedStyle(row)
+  const children = [...row.children] as HTMLElement[]
+  const gap = parseFloat(style.columnGap) || 0
+  const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+  const needed =
+    children.reduce((sum, child) => sum + child.offsetWidth, 0) +
+    gap * Math.max(children.length - 1, 0) +
+    padding
+  return needed > row.clientWidth + 0.5
+}
+
+/**
  * Render the panel for the open item.
  *
  * @param props Component props.
@@ -395,6 +418,7 @@ function StepLine({
  *   (v8.24.0; in the header's ⋮ menu since v8.26.0).
  * @param props.onQuick Stop writing its lesson with images and write it now,
  *   from the tutor's own knowledge (a quick response, v8.24.0).
+ * @param props.onStop Stop writing its lesson (v9.78.0), from the footer.
  * @param props.onHide Take the item off the course, undoably (any but the paper).
  * @param props.onDelete Delete the item for good (any but the paper).
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
@@ -423,6 +447,7 @@ export default function KnowledgePanel({
   onRetry,
   onRewrite,
   onQuick,
+  onStop,
   onHide,
   onDelete,
   onHover,
@@ -448,6 +473,7 @@ export default function KnowledgePanel({
   onRetry: () => void
   onRewrite: () => void
   onQuick: () => void
+  onStop: () => void
   onHide: (nodeId: string) => void
   onDelete: (nodeId: string) => void
   onHover?: (nodeId: string | null) => void
@@ -506,6 +532,24 @@ export default function KnowledgePanel({
     if (!box || !streamed || !following.current) return
     box.scrollTop = box.scrollHeight
   }, [streamed])
+  // The footer folds to its icons when its buttons don't fit the panel
+  // (v9.78.0, Patrick), measured by `useFold` whenever the panel is resized
+  // or what the footer holds changes.
+  const footRef = useRef<HTMLElement>(null)
+  const footFolded = useFold(footRef, rowOverflows, [
+    nodeId,
+    !!draft,
+    !!draft?.stopped,
+    !!draft?.error,
+    writing,
+    expanding,
+    phrase?.state,
+    phrase?.nodeId,
+    !!node?.lesson,
+    !!node?.expanded,
+    map.known.length,
+    Object.keys(map.nodes).length,
+  ])
   if (!node) return null
   const isRoot = node.id === map.rootId
   const isSynthesis = node.kind === 'synthesis'
@@ -532,6 +576,9 @@ export default function KnowledgePanel({
   // undone, both red and asking first (break it down again, delete
   // permanently). The first breakdown stays in the footer, the obvious next step.
   const canRewrite = !!node.lesson && !draft && !writing
+  // A lesson being written, and one the reader stopped (v9.78.0).
+  const lessonWriting = !node.lesson && !draft?.error && !draft?.stopped && (!!draft || writing)
+  const stopped = !!draft?.stopped && !node.lesson
   const canRebreak = !isSynthesis && !!node.expanded && !expanding
   const canUnhide = canRebreak && missing.length > 0
   const canTakeOff = !isRoot
@@ -863,6 +910,7 @@ export default function KnowledgePanel({
             </>
           ) : (
             !draft?.error &&
+            !draft?.stopped &&
             (draft || writing) && (
               <StepLine
                 text={draft?.step || 'Writing the lesson…'}
@@ -870,6 +918,12 @@ export default function KnowledgePanel({
                 onQuick={draft?.quick ? undefined : onQuick}
               />
             )
+          )}
+          {/* Where the lesson would be, left aligned (v9.78.0, Patrick). */}
+          {stopped && (
+            <p className="lesson-status" role="status">
+              Lesson stopped
+            </p>
           )}
           {draft?.error && (
             <p className="lesson-error">
@@ -921,69 +975,108 @@ export default function KnowledgePanel({
             ]}
           />
         )}
-
-        {/* One row since v8.26.0 (two rows of four equal pills before): what
-            just happened on the left, a first "Break it down" and Next lesson
-            on the right. The rest lives in the header's ⋮ menu. */}
-        <footer className="lesson-foot" data-tour="lesson-foot">
-          {phrase && phrase.nodeId === node.id && (
-            <p className="lesson-note" aria-live="polite" title={phraseSentence(phrase)}>
-              {phrase.state === 'working' && (
-                <>
-                  <span className="spin" /> Adding “{phrase.text}” to the graph…
-                </>
-              )}
-              {phrase.state === 'error' && phrase.text}
-              {phrase.state === 'self' && `“${phrase.text}” is what this lesson is about already.`}
-              {phrase.state === 'loop' &&
-                `“${phrase.text}” already builds on this, so it can't come before it as well.`}
-              {(phrase.state === 'added' || phrase.state === 'linked') && phrase.childId && (
-                <>
-                  {phrase.state === 'added' ? 'Added ' : 'Already in the course: '}
-                  <button
-                    type="button"
-                    className="link-btn lesson-phrase-open"
-                    onClick={() => onOpen(phrase.childId!)}
-                    title={`Open ${phrase.text}`}
-                  >
-                    {phrase.text}
-                  </button>
-                  {phrase.state === 'added' && ' as something this needs.'}
-                </>
-              )}
-            </p>
-          )}
-          {expanding ? (
-            <span className="lesson-status">
-              <span className="spin" /> Breaking it down…
-            </span>
-          ) : (
-            !isSynthesis &&
-            !node.expanded && (
-              <button
-                type="button"
-                className="lesson-action"
-                onClick={() => onExpand(node.id)}
-                title="Add what this needs to the graph (or double-click the node)"
-              >
-                + Break it down
-              </button>
-            )
-          )}
-          {next && next !== node.id ? (
+      </div>
+      {/* One row since v8.26.0 (two rows of four equal pills before): what
+          just happened on the left, a first "Break it down" and Next lesson
+          on the right. The rest lives in the header's ⋮ menu. Outside the
+          scroll since v9.78.0 (Patrick), so it stays at the panel's foot
+          however short the lesson is: while one streams in, Stop writing
+          no longer moves down the panel with its text. */}
+      <footer
+        ref={footRef}
+        className={`lesson-foot${footFolded ? ' folded' : ''}`}
+        data-tour="lesson-foot"
+      >
+        {/* Stop, a labelled pill in the footer's left corner while the
+            lesson is written (v9.78.0, Patrick); once stopped, its place
+            writes the lesson again. Nothing of a stopped lesson is kept. */}
+        {lessonWriting && (
+          <button
+            type="button"
+            className="lesson-action lesson-corner lesson-stop"
+            onClick={onStop}
+            title="Stop writing this lesson. Nothing of it is kept"
+            aria-label="Stop writing"
+          >
+            <span className="stop-glyph" aria-hidden="true" />
+            {!footFolded && 'Stop writing'}
+          </button>
+        )}
+        {stopped && (
+          <button
+            type="button"
+            className="lesson-action lesson-corner"
+            onClick={onRetry}
+            title="Write this lesson after all"
+            aria-label="↻ Write the lesson"
+          >
+            {footFolded ? '↻' : '↻ Write the lesson'}
+          </button>
+        )}
+        {phrase && phrase.nodeId === node.id && (
+          <p className="lesson-note" aria-live="polite" title={phraseSentence(phrase)}>
+            {phrase.state === 'working' && (
+              <>
+                <span className="spin" /> Adding “{phrase.text}” to the graph…
+              </>
+            )}
+            {phrase.state === 'error' && phrase.text}
+            {phrase.state === 'self' && `“${phrase.text}” is what this lesson is about already.`}
+            {phrase.state === 'loop' &&
+              `“${phrase.text}” already builds on this, so it can't come before it as well.`}
+            {(phrase.state === 'added' || phrase.state === 'linked') && phrase.childId && (
+              <>
+                {phrase.state === 'added' ? 'Added ' : 'Already in the course: '}
+                <button
+                  type="button"
+                  className="link-btn lesson-phrase-open"
+                  onClick={() => onOpen(phrase.childId!)}
+                  title={`Open ${phrase.text}`}
+                >
+                  {phrase.text}
+                </button>
+                {phrase.state === 'added' && ' as something this needs.'}
+              </>
+            )}
+          </p>
+        )}
+        {expanding ? (
+          <span className="lesson-status" title="Breaking it down…">
+            <span className="spin" />
+            {!footFolded && ' Breaking it down…'}
+          </span>
+        ) : (
+          !isSynthesis &&
+          !node.expanded && (
             <button
               type="button"
-              className="lesson-next"
-              onClick={() => onOpen(next)}
-              title={`Next: ${map.nodes[next].title}`}
+              className="lesson-action"
+              onClick={() => onExpand(node.id)}
+              title="Break it down: add what this needs to the graph (or double-click the node)"
+              aria-label="+ Break it down"
             >
-              Next lesson ›
+              {footFolded ? '+' : '+ Break it down'}
             </button>
-          ) : (
-            !next && <span className="lesson-status">That’s the whole course.</span>
-          )}
-        </footer>
-      </div>
+          )
+        )}
+        {next && next !== node.id ? (
+          <button
+            type="button"
+            className="lesson-next"
+            onClick={() => onOpen(next)}
+            title={`Next lesson: ${map.nodes[next].title}`}
+            aria-label="Next lesson ›"
+          >
+            {footFolded ? '›' : 'Next lesson ›'}
+          </button>
+        ) : (
+          !next && (
+            <span className="lesson-status" title="That’s the whole course.">
+              {footFolded ? '✓ All done' : 'That’s the whole course.'}
+            </span>
+          )
+        )}
+      </footer>
     </aside>
   )
 }
