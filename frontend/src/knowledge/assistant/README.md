@@ -35,6 +35,9 @@ one panel as the course uses it.
   exactly as Teacher's does (`teacher/transcript/ChatMessage`). Its prompt
   tells it whose assistant it is and to answer a question *about the course*
   from the course, searching only when the question reaches past it.
+- **The paper rides along** (v9.80.0, `source`): the root's paper record,
+  which the server numbers `[1]`, so Nova can read the paper whole and show
+  its figures in an answer, as it could already show the library's.
 - **What it reads** (`context.ts`): every item in teaching order (the paper
   first), with its id (v9.71.0), kind, check-off, what it needs and why, a
   synthesis's concepts and target, and **every lesson written so far**,

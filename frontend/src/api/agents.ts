@@ -20,6 +20,7 @@ import { readSSE } from './sse'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
 import type { CellEvent } from './skylab'
+import type { KnowledgePaper } from './knowledge'
 
 /**
  * Where a question is asked from (v9.0.0), and what that view lends the
@@ -1023,6 +1024,9 @@ export interface ThreadContext {
 export interface CourseContext {
   /** The paper the course is about. */
   paper: string
+  /** That paper itself (v9.80.0), numbered [1] for Nova so it can read it
+   *  whole and show its figures. */
+  source?: KnowledgePaper
   /** The title of the item whose lesson is open, if any. */
   open: string | null
   items: {

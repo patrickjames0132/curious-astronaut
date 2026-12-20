@@ -317,6 +317,11 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         if not lent["course"]:
             raise RequestError("course is required")
         lent["course_items"] = context.course_items(view.get("course"))
+        # The course's paper as [1] (v9.80.0), so Nova can read it whole and
+        # show its figures: the course has no graph to number it.
+        paper = context.course_paper(view.get("course"))
+        if paper is not None:
+            lent["nodes"] = [paper]
     elif kind == "papers":
         lent["seed"], lent["nodes"] = _papers(view)
         lent["across"] = True
