@@ -552,18 +552,61 @@ than deleted so the plan doesn't get re-proposed.
       graph, not a ranking by how foundational a concept is. The two are not
       equivalent. Decide which the pyramid should show (or whether both, as a
       choice) before changing anything. *(Patrick, 2026-12-17.)*
-- [ ] **Nova shows a lesson's own images** — *later (Patrick,
-      2026-12-19).* Nova reads the course's lessons (v9.71.0: the open one
-      whole, others with `read_lesson`), but as text: `courseContext` strips
-      their `<<FIG n>>` markers and the images never reach the server, so an
-      answer can't show a picture a lesson already holds. Since v9.80.0 the
-      paper is `[1]`, so a lesson image that came from the paper can be found
-      again with `show_figure`; one from the library or the web can't. Send a
-      lesson's images with it (their captions and credits, as `AnswerFigure`s)
-      and let `read_lesson` list them, with a tool like `show_source_figure`
-      that places one in the answer, credited to the lesson it came from.
-      Found while building the course paper's figures. *(Patrick,
-      2026-12-19.)*
+- [ ] **Nova shows a lesson's own images** — *built, then parked
+      2026-12-20 while Patrick thinks it over.* Nova reads the course's
+      lessons (v9.71.0: the open one whole, others with `read_lesson`), but
+      as text: `courseContext` strips their `<<FIG n>>` markers and the
+      images never reach the server, so to show a picture a lesson already
+      holds, Nova has to source it again (since v9.80.0 the paper is `[1]`,
+      so a paper figure can be found with `show_figure`; a library or web
+      one can't). Patrick's aim: save that sourcing, the tokens and the
+      searches; Nova can still use the web, the library and the paper.
+
+      **What's built** (gate-green, never tried in the browser): parked as
+      commit `236a02d` at `refs/parked/lesson-images` (local to this Mac's
+      repo, not pushed), on main `f3adb7c` (v9.80.0). Restore with
+      `git switch -c feature/lesson-images refs/parked/lesson-images`, then
+      merge main; delete the ref (`git update-ref -d refs/parked/lesson-images`)
+      once it ships or is dropped.
+      - The frontend sends each written lesson's pictures with its item
+        (`images`, lead first: image, caption, credit, label, link, paper,
+        provider); `context.course_items` keeps at most 8, only our own paths
+        or https URLs (`LessonImage` on `CourseItem`).
+      - `read_lesson` ends with the lesson's pictures, numbered
+        (`lesson_image_list`); lessons the prompt carries whole (the open
+        one, the picked ones) list theirs too.
+      - A new tool, `show_lesson_figure(concept, figure)`, places one with
+        its original credit and link, charges a step and the figure budget,
+        and counts as drawing on the lesson (lights it, grounds the answer).
+        Its chip reads "Showed Figure 6.1 of the lesson on Q-learning" and
+        finds its figure by a new `FigureTrace.slot`.
+      - Tests, READMEs and the tour's "Nova, beside the course" step are
+        updated.
+
+      **The open question** (Patrick): what if there's a good image online
+      that Nova skips in favour of a lesson's image that doesn't actually
+      reflect the question? A real risk, from the wording, not the tool: the
+      built prompt makes the lesson's picture a *default* ("place it with
+      show_lesson_figure rather than finding a picture again… search for
+      one only when no lesson has it"), and a lesson's pictures were chosen
+      for its concept, not for the question's angle on it. Nova judges every
+      picture by its caption (a paper's from the full read, a library's from
+      its passage, the web's from the result), so a lesson picture is no
+      worse to judge; what it saves is real when it is the right one.
+
+      **Where we left off, my recommendation: a shortcut for an exact match,
+      not a default.**
+      - Prompt: "If a lesson's picture shows exactly what the question asks
+        about, show it rather than finding it again. If none fits the
+        question as asked, look in the paper, the library or the web as you
+        would anyway; a lesson's picture is not a substitute for a better
+        one."
+      - The tool's docstring (which the model reads too) says the same,
+        replacing its "use this rather than find it again".
+      - Drop "search for one only when no lesson has it".
+      The worst case then is a search Nova could have skipped, as before
+      this change, never the wrong picture. *(Patrick, 2026-12-19; parked
+      2026-12-20.)*
 - [ ] **Speech-bubble nodes on the Graph view** — *later: after the
       tickets above are done (Patrick, 2026-12-19).* The pyramid's nodes
       became cards in v9.79.0; give the Graph view (the controls' Graph,
