@@ -25,13 +25,7 @@ answers *where does this paper sit in the literature?*, the **Knowledge Graph**
 phases 2026-10-24, the former "Reviews" idea) will answer *what did the field
 object to?* The **Lab** (filed to the OnePager's Larger phases 2026-11-07,
 grown from the "Lab — can I try it?" idea into one global notebook and notes
-space, with a folder per exploration) will answer *can I try it?* Still unanswered: what comes after it.
-
-- **Frontier — what's still unsolved?** Mines the future-work and limitations
-  sections of recent citing papers and clusters them into open questions.
-  Each one shows who is working on it and how recently. *Builds on:* Latest
-  Publications; the agent crew; and the Criticism card's citation-contexts
-  table, since citing sentences that say "remains open" are the same data.
+space, with a folder per exploration) will answer *can I try it?* The **Frontier** card (filed to the OnePager's Larger phases 2026-12-19) will answer *what's new, and what's still open?*
 
 **Already card-shaped:**
 
@@ -65,9 +59,6 @@ new data source.
   influential. Edges could show this, so "papers this built on" becomes
   "papers whose methods it used", and the teacher can say "X borrowed Y's
   method, not just its framing".
-- **Open problems on the frontier.** Pull the future-work and limitations
-  sections from Latest Publications and group them into "what the field is
-  still stuck on". *(This grew into the Frontier card above.)*
 - **Compare two papers side by side.** Select two nodes and get a structured
   breakdown: same problem? different assumptions? which results beat which?
   A sharper version of the "how does this node differ" question.
@@ -86,9 +77,6 @@ new data source.
 
 - **Explain it back to me.** You explain a concept and the teacher critiques
   your explanation.
-- **What's new since you last looked.** Reopening a saved session shows the
-  citing papers added since your last visit. It's the useful part of the old
-  digest without the scheduled pulling.
 - **A text outline of the graph for screen readers**, for accessibility.
 
 ## Suggested order and open questions

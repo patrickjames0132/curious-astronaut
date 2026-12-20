@@ -2349,28 +2349,89 @@ than deleted so the plan doesn't get re-proposed.
       source has a reader, its title bar is one more place a hashed
       filename shows.
 
+- [ ] **Frontier — what's new and what's still open, a card of its own**
+      *(Shaped with Patrick, 2026-12-19; grew out of the "Nova keeps watch"
+      brainstorm and absorbs the old `docs/brainstorm.md` Frontier idea.)*
+      **Build this before Nova keeps watch** (below): the watch is mostly
+      Frontier run on a schedule, so this card is its engine — find what's
+      new near a paper, rank it, summarize it — and its own UI, in the
+      spirit of the project's `arxiv-digest` beginnings but scoped to a
+      paper rather than an arXiv category.
+      - **Its own card** on the paper's home, beside Citation Graph and
+        Knowledge Graph, with its own UI design. **Two tabs:**
+        *What's new* (recent work near the paper) and *What's still open*
+        (open problems the field names).
+      - **Data from the reader's selected provider** — S2 or OpenAlex
+        (`providers.default_provider`), behind the neutral seams. The latest
+        citers come from that provider; see
+        [docs/citation-coverage.md](docs/citation-coverage.md) first.
+      - **Stages**, each its own minor version:
+        1. **The latest citers.** Recent papers citing this one over a
+           window the reader picks (week, month, quarter, custom). Fold in
+           or fix first "Latest Publications is thin on arXiv-only seeds"
+           (OpenAlex splits a preprint from its published version) and
+           "Reevaluate how Latest Publications distribute across their
+           bands" (citation-sorting buries brand-new work).
+        2. **New directions.** Flag papers close to this one but unlike the
+           rest of its citers — the new, interesting turn the reader would
+           otherwise miss, often a 0-citation paper. Derive the signal from
+           real data, not an eyeballed threshold.
+        3. **The period summarized, and its themes.** A short summary of the
+           window's papers in Nova's lecture voice (the weekly briefing),
+           and the papers clustered into a few labelled themes, every claim
+           cited.
+        4. **What's still open.** Mine the future-work and limitations
+           sections of recent citers and cluster them into open questions,
+           each showing who is working on it and how recently. Shares data
+           with the Criticisms card's citation contexts: a citing sentence
+           saying "remains open" is the same signal.
+        5. **News from the web scout.** Ask the existing web scout
+           (`agents/workers/search/web`, budgeted, gated on the vendor's
+           `supports_web_search`) for news and articles near the paper —
+           think a Millennium Prize problem proven in Lean — shown apart
+           from papers and labelled as news.
+      - **Open:** whether Frontier also runs across a whole exploration
+        (several seeds), which the watch below will want; caching and
+        rate limits for keyless S2 users.
+
 - [ ] **Nova keeps watch: an always-on agent for each exploration's field**
-      *(From Patrick, 2026-12-18 — **brainstorm together before planning**.)*
-      Still Nova to the reader, but a sub-agent that runs in the background:
-      it pulls and summarizes the **latest papers or news** in an
-      exploration's space and **notifies the reader** as updates arrive. It
-      can also **suggest where to pick back up** when the reader has been away
-      (what changed since, which thread or lesson was left mid-way). Use cases
-      beyond these are still to be brainstormed. **Questions to bring to that
-      session:**
-      - **What "always on" means** for a local app: a scheduler inside
-        `astronaut serve` (only while it runs), an OS-level job, or catch-up
-        on next launch. Cost and S2 rate limits for keyless users.
-      - **Where updates come from**: S2 (new citations of the exploration's
-        seeds, recommendations), arXiv listings, and what "news" means beyond
-        papers. Keep providers behind the neutral seams.
-      - **How it notifies**: in-app (a badge/inbox on the exploration), the
-        browser's Notification API, or OS notifications; how quiet by
-        default, and opt-in per exploration.
-      - **What it may do unprompted**: summarize only, or also add papers to
-        the graph / draft a note in Skylab (ask-first, like Skylab's modes).
-      - **"Welcome back"**: what Nova reads to suggest a restart point
-        (recent threads, course progress, Skylab changes).
+      *(From Patrick, 2026-12-18; brainstormed and decided 2026-12-19.)*
+      Still Nova to the reader, a sub-agent working in the background.
+      **Builds on Frontier** (above): the watch is Frontier's engine run on
+      a schedule over the watched explorations, plus delivery. Decisions:
+      - **What's watched:** every recently opened exploration,
+        automatically; the reader can pin a few explorations or papers to
+        narrow Nova's focus to just those.
+      - **How often:** a setting, **default weekly**, with a manual "check
+        now".
+      - **When it runs:** a local app only runs while `astronaut serve` is
+        up, so catch up once at launch, then check on a timer while it
+        runs. No OS-level background job. True always-on is a natural
+        selling point for the hosted version, if it happens.
+      - **Delivery:** a **badge in the app's top-right corner** (in the
+        browser, never OS notifications) opening an **in-app inbox**, with
+        its own **notification sound, off by default** (a toggle in the
+        inbox).
+      - **Relevance before volume:** citing a seed isn't relevance
+        (Attention gains thousands of citers a week). A free embedding
+        pass against the exploration and library, then one model call
+        picking at most ~5 with a line each on why they matter to this
+        reader; keyless, the top candidates with S2's free TLDRs.
+      - **The weekly briefing ships in the first version.**
+      - **"Your question got answered."** Nova remembers questions the
+        library and graph couldn't settle and flags a new paper that
+        addresses one. The use case only Nova can offer.
+      - **Welcome back** (Patrick: yes). Reopening an exploration after time
+        away: what's new since, where the reader stopped (a course lesson, a
+        thread mid-question, a notebook whose last run failed), and one
+        suggested next step. Needs only local state, so it can ship
+        alongside Frontier rather than after it.
+      - **Read-only by default:** Nova summarizes; adding a paper to the
+        graph, drafting a Skylab note or starting a lecture is one click
+        from the digest, never done unprompted.
+      - **Sources:** the selected provider (S2 or OpenAlex) plus the web
+        scout for news.
+      Also covers the brainstorm's "What's new since you last looked".
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,
