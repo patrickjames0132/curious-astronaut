@@ -22,6 +22,34 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+### The lecture-streaming test failed on every CI runner, never on a Mac (test only, after v9.78.0)
+
+- **Symptom.** `test_beats_written_as_text_stream_out_one_at_a_time` failed
+  with `assert 17 < 17` on both `ubuntu-latest` and `windows-latest`, on
+  every `main` push from v9.75.0 on, and passed on the Mac every time: alone,
+  in the full suite, and in a fresh worktree with no `config.json` or `.env`.
+  Installed versions matched the lock exactly.
+- **Root cause.** The test, not the product. It counts the chunks the fake
+  model has sent (`len(sent)`) when each beat arrives, and asserts beat 2 came
+  before the last of 17. The model runs on the agent loop's thread, and
+  PydanticAI's zero-buffer event stream lets it run **one event ahead** of
+  the reader: once event 16 is handed over, that thread can pull chunk 17
+  while the reader is still partial-parsing. Beat 2 is released when beat 3
+  first validates, and written heading, text, `nodes`, beat 3 only validated
+  at chunk 16, when `"nodes": [` began. A margin of one chunk, lost whenever
+  the parse ran slower than the next pull, as on a 2-vCPU runner. Beat 2
+  really did go out mid-stream.
+- **Repro.** Wrap `_partial_beats` in a 1 ms `time.sleep`: the old test fails
+  with CI's exact `17 < 17` on the Mac.
+- **Fix.** The beats are written `nodes` first with a long narration, so each
+  validates as its text starts and the one before goes out many chunks from
+  the end; the asserts keep a two-chunk margin. Passes at 0, 1, 10 and 30 ms
+  of added parse delay.
+- **Lesson / guard.** A test that measures a producer on another thread can
+  only count what the reader saw within the lookahead the channel allows.
+  Leave that slack in the data, not only in the assert, and slow the reader
+  down once on purpose to prove it.
+
 ### A reopened exploration's first chat lost its turns on the next save (v9.59.1)
 
 - **Symptom.** A saved exploration came back with its first chat empty: the

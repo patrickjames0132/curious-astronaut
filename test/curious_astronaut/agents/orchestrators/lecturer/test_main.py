@@ -470,8 +470,15 @@ def test_beats_written_as_text_stream_out_one_at_a_time(monkeypatch):
     # as native structured text, each beat goes out as soon as the next one
     # starts, long before the stream ends.
     monkeypatch.setattr(lecturer_main, "_writes_beats_as_text", lambda _model: True)
+    # `nodes` first and a long narration, so each beat validates as soon as
+    # its text starts and the one before it goes out with many chunks still
+    # to come. The model runs on the agent loop's thread, one event ahead of
+    # the reader (PydanticAI's zero-buffer stream), so `sent` can read one
+    # chunk past the event that released a beat. Written heading, text,
+    # nodes, beat 3 only validated at chunk 16 of 17, and a slower CI runner
+    # read 17: `assert 17 < 17` on Linux and Windows, never on a Mac.
     beats = [
-        {"heading": f"Beat {number}", "text": f"Narration {number}.", "nodes": [1]}
+        {"nodes": [1], "heading": f"Beat {number}", "text": f"Narration {number}. " * 8}
         for number in range(1, 4)
     ]
     document = json.dumps({"response": beats})
@@ -495,6 +502,7 @@ def test_beats_written_as_text_stream_out_one_at_a_time(monkeypatch):
         arrived_after.append(len(sent))
         assert beat.heading == f"Beat {len(arrived_after)}"
     assert len(arrived_after) == 3
-    # The first two came mid-stream; only the last waits for the end.
-    assert arrived_after[0] < len(chunks)
-    assert arrived_after[1] < len(chunks)
+    # The first two came mid-stream, well clear of the end even a chunk
+    # late; only the last waits for it.
+    assert arrived_after[0] < len(chunks) - 2
+    assert arrived_after[1] < len(chunks) - 2
