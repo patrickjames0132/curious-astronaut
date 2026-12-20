@@ -11,13 +11,17 @@
  * It only rewrites the markers' shape; whether a given one resolves (and so
  * becomes a chip rather than bare text) is decided at render time from the
  * answer's `refs` / `sourceRefs` maps. Runs on mdast text nodes, so markers
- * inside inline code or math (which parse as other node types) are untouched.
+ * inside code or math (which parse as other node types) are left alone — with
+ * one exception: an inline code span that is *nothing but* a marker
+ * (`` `[9]` ``) becomes the chip too (2026-12-19). The model sometimes copies
+ * its prompt's backtick notation into prose, and a span holding only markers
+ * (`[9]`, `[14][29]`) is a citation, never code; `` `items[9]` `` stays code.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { Root, Text } from 'mdast'
+import type { InlineCode, Root, Text } from 'mdast'
 import type { Parent } from 'unist'
 import { visit } from 'unist-util-visit'
 
@@ -29,6 +33,9 @@ import { visit } from 'unist-util-visit'
  *  `[14 29]`), whose digits and separators land in group 3.
  *  Kept in step with the backend's `_SOURCE_MARKER` / `_REF_MARKER`. */
 const MARKER = /\[S(\d+)(?:,?\s*p\.\s*(\d+))?\]|\[(\d+(?:[\s,]+\d+)*)\]/gi
+/** A code span made of markers and nothing else (`[9]`, `[14][29]`), anchored.
+ *  Built from {@link MARKER} so the two can't drift apart. */
+const ONLY_MARKERS = new RegExp(`^\\s*(?:(?:${MARKER.source})\\s*)+$`, 'i')
 /** The separator between indices inside a combined paper marker (comma and/or space). */
 const SEPARATOR = /[\s,]+/
 
@@ -77,30 +84,7 @@ export function remarkCite() {
         if (match.index > cursor) {
           replacements.push({ type: 'text', value: value.slice(cursor, match.index) })
         }
-        const [, sourceIndex, sourcePage, paperIndices] = match
-        if (sourceIndex !== undefined) {
-          // A library citation is always a single source, so no splitting —
-          // the fallback text is the raw marker, matching how an unresolved
-          // paper `[n]` degrades.
-          replacements.push({
-            type: 'sourceref',
-            data: {
-              hName: 'sourceref',
-              hProperties: { index: sourceIndex, ...(sourcePage ? { page: sourcePage } : {}) },
-            },
-            children: [{ type: 'text', value: match[0] }],
-          })
-        } else {
-          // A combined marker (`[14, 29]`) becomes one chip per index — each a
-          // separate clickable `[n]`, so every paper it cites stays reachable.
-          for (const number of paperIndices.split(SEPARATOR)) {
-            replacements.push({
-              type: 'citeref',
-              data: { hName: 'citeref', hProperties: { index: number } },
-              children: [{ type: 'text', value: `[${number}]` }],
-            })
-          }
-        }
+        replacements.push(...markerNodes(match))
         cursor = match.index + match[0].length
       }
       if (cursor < value.length) {
@@ -111,5 +95,47 @@ export function remarkCite() {
       // Resume after the nodes we just inserted (they hold no more markers).
       return index + replacements.length
     })
+    // A code span holding only a marker is a citation set in backticks by
+    // mistake: render it as the chip it was meant to be.
+    visit(tree, 'inlineCode', (node: InlineCode, index, parent: Parent | undefined) => {
+      if (!parent || index === undefined) return
+      if (!ONLY_MARKERS.test(node.value)) return
+      const replacements = [...node.value.matchAll(MARKER)].flatMap(markerNodes)
+      parent.children.splice(index, 1, ...(replacements as Parent['children']))
+      return index + replacements.length
+    })
   }
+}
+
+/**
+ * The chip nodes for one matched marker: a single `sourceref` for a library
+ * citation, or one `citeref` per index for a paper marker (combined ones split).
+ *
+ * @param match - A match of {@link MARKER}.
+ * @returns The nodes to put where the marker was.
+ */
+function markerNodes(match: RegExpMatchArray): (CiteRefNode | SourceRefNode)[] {
+  const [, sourceIndex, sourcePage, paperIndices] = match
+  if (sourceIndex !== undefined) {
+    // A library citation is always a single source, so no splitting — the
+    // fallback text is the raw marker, matching how an unresolved paper `[n]`
+    // degrades.
+    return [
+      {
+        type: 'sourceref',
+        data: {
+          hName: 'sourceref',
+          hProperties: { index: sourceIndex, ...(sourcePage ? { page: sourcePage } : {}) },
+        },
+        children: [{ type: 'text', value: match[0] }],
+      },
+    ]
+  }
+  // A combined marker (`[14, 29]`) becomes one chip per index — each a
+  // separate clickable `[n]`, so every paper it cites stays reachable.
+  return paperIndices.split(SEPARATOR).map((number) => ({
+    type: 'citeref',
+    data: { hName: 'citeref', hProperties: { index: number } },
+    children: [{ type: 'text', value: `[${number}]` }],
+  }))
 }
