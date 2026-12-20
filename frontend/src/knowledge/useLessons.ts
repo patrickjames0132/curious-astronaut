@@ -158,6 +158,7 @@ export function useLessons(threadId: string, provider: Provider) {
       let text = ''
       const images: AnswerFigure[] = []
       let grounding: LessonGrounding | undefined
+      let summary: string | undefined
       const update = (draft: LessonDraft | null) =>
         setDrafts((previous) => {
           const next = { ...previous }
@@ -191,6 +192,9 @@ export function useLessons(threadId: string, provider: Provider) {
         onImage: (image: AnswerFigure) => {
           images.push(image)
         },
+        onSummary: (written: string) => {
+          summary = written
+        },
         onSources: (built: LessonGrounding) => {
           grounding = built
         },
@@ -198,7 +202,17 @@ export function useLessons(threadId: string, provider: Provider) {
           if (stop.signal.aborted) return
           release()
           if (text)
-            dispatch(knowledgeLessonWritten({ threadId, nodeId, text, fitFor, images, grounding }))
+            dispatch(
+              knowledgeLessonWritten({
+                threadId,
+                nodeId,
+                text,
+                fitFor,
+                images,
+                grounding,
+                summary,
+              }),
+            )
           update(null)
         },
         onError: fail,

@@ -75,6 +75,12 @@ export interface KnowledgeNode {
    */
   grounding?: LessonGrounding
   /**
+   * Its lesson's one plain sentence (v9.79.0), the summary on its card in the
+   * pyramid. Absent on a lesson written before; `cardSummary` falls back to
+   * the lesson's opening sentence then.
+   */
+  summary?: string
+  /**
    * The items its lesson's closing "How it fits in" section was written for
    * (v8.23.0), sorted ids: when the items needing it change, that section
    * alone is rewritten (`fitIsStale`).
@@ -895,6 +901,7 @@ export function withBreakdownAgain(
     fitFor: _fitFor,
     images: _images,
     grounding: _grounding,
+    summary: _summary,
     ...item
   } = cleared.nodes[nodeId]
   const relinked = attached(

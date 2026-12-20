@@ -315,7 +315,8 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
     Yields:
         ``token`` frames, with images ``step`` and ``image`` frames, then
         ``done``; or ``error``. A cached lesson is one ``token``, its
-        ``image`` frames and its ``sources`` frame (v9.76.0).
+        ``image`` frames, its ``sources`` frame (v9.76.0) and its
+        ``summary`` frame (v9.79.0).
     """
     if isinstance(cached, dict) and isinstance(cached.get("text"), str):
         yield sse("token", {"text": cached["text"]})
@@ -323,11 +324,14 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
             yield sse("image", placed)
         if isinstance(cached.get("sources"), dict):
             yield sse("sources", cached["sources"])
+        if isinstance(cached.get("summary"), str):
+            yield sse("summary", {"text": cached["summary"]})
         yield sse("done", {})
         return
     written: list[str] = []
     placed_images: list[dict] = []
     grounding: dict | None = None
+    summary: str | None = None
     try:
         for event in streams.terminated(lesson):
             if isinstance(event, events.Token):
@@ -336,10 +340,14 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
                 placed_images.append(event.model_dump(exclude={"type"}))
             elif isinstance(event, tutor.LessonSources):
                 grounding = event.model_dump(exclude={"type"})
+            elif isinstance(event, tutor.LessonSummary):
+                summary = event.text
             elif isinstance(event, events.Done) and written:
                 entry: dict[str, Any] = {"text": "".join(written), "images": placed_images}
                 if grounding is not None:
                     entry["sources"] = grounding
+                if summary is not None:
+                    entry["summary"] = summary
                 cache.set(key, entry)
             yield sse(event.type, event.model_dump(exclude={"type"}))
     except Exception:

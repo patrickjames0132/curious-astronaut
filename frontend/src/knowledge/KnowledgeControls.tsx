@@ -5,8 +5,8 @@
  * The knowledge graph's controls, folded into a sliders button in the
  * top-left corner exactly as the citation graph's are (and styled by the same
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
- * button): 2D / Pyramid (v8.42.0; a 3D view sat between them until
- * v9.68.0), the citation graph's action row
+ * button): Graph / Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
+ * 3D view sat between them until v9.68.0), the citation graph's action row
  * (Release · Fit · Clear; no Refresh, since nothing here is refetched), and
  * the gesture hints. Folded by default, so the canvas is the reader's. Until
  * v8.17.0 it also showed the course's progress and a Next lesson button; the
@@ -84,7 +84,7 @@ export default function KnowledgeControls({
           data-tour="knowledge-controls"
           aria-expanded={false}
           onClick={() => setCollapsed(false)}
-          title="Open the course controls — 2D / Pyramid, Release · Fit · Clear"
+          title="Open the course controls — Graph / Pyramid, Release · Fit · Clear"
           aria-label="Open the course controls"
         >
           <SlidersGlyph />
@@ -116,8 +116,9 @@ export default function KnowledgeControls({
               type="button"
               className={view === '2d' ? 'on' : ''}
               onClick={() => onView('2d')}
+              title="Lay the course out freely, the paper at the centre and what it builds on around it"
             >
-              2D
+              Graph
             </button>
             <button
               type="button"

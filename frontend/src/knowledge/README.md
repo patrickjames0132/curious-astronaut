@@ -21,6 +21,7 @@ knowledge/
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
+  cards.ts              — the pyramid's cards: layout, summary, lead-image cache (v9.79.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
   openLesson.ts         — a request from Nova's chat to open a lesson here (v9.71.0)
   courseSelection.ts    — the picked concepts, readable by Nova's asking: its scope (v9.71.0)
@@ -209,7 +210,30 @@ by height above the foundations.
   first, then a few barycentre sweeps, down and back up, sorting each row by
   the mean x of its neighbours on the row just placed, the standard layered
   graph drawing step. Rows are centred under the paper, `COLUMN_GAP` apart,
-  `ROW_GAP` between them. Both are eyeballed, not fitted.
+  `ROW_GAP` between them. Since v9.79.0 both come from the cards: a card's
+  width and a margin, the tallest card and room for the lines.
+- **Each item is a card** (v9.79.0, Patrick; `cards.ts`, `paintCard` in
+  `KnowledgeGraph`): a rounded card washed in the item's colour (violet,
+  green, teal…) and outlined in it, with a written lesson's lead image
+  across the top (its first image for a lesson from before leads), its title
+  and a one-line summary. The summary is the tutor's own plain sentence
+  (`summary`, written with the lesson since v9.79.0), or for a lesson
+  written before, its opening sentence unless that holds LaTeX the canvas
+  can't render. An item whose lesson isn't written is its title alone
+  (Patrick). A summary past three lines is cut with an ellipsis and a
+  expand mark at the card's bottom-right (`onToggle`, `paintResize`: two
+  chevrons pointing out on the y = -x diagonal, in to collapse; Patrick) grows that
+  card to the whole summary and back; the click never opens the item, and the growth is the
+  moment's, never saved. Zoomed out past reading (the summary under
+  `READABLE_PX` on screen, 5px) a card shrinks to its title alone
+  (`heightAt`), so the map spends no room on empty cards (Patrick). Its
+  half-height at the current zoom is its `nodeVal` (the zoom kept from
+  `onZoom`), so lines from the rows above and below end on its edge with
+  their arrows. An expanded card may reach over its neighbours until
+  folded: rows are spaced for the folded size. The open, picked and
+  answered marks are its outline; the busy dashes ring it, as a disc's.
+  Lead images load once (`cardImage`) and the canvas paints again as each
+  lands. The Graph view keeps its discs.
 - **The check-offs change how it's drawn, never where** (a test pins this).
   Known items are green as everywhere. What the course **skips** because
   something known needs it (`skippedItems`: not in `courseOrder` and not
@@ -518,7 +542,8 @@ appears.
 - **The controls** (`KnowledgeControls`) fold into a sliders button in the
   top-left corner. It is the shared `ui/SlidersGlyph`, on the Citation Graph's
   own `.ctrl-icon` / `.controls` styles, so the two canvases have one corner
-  button. Folded by default. Inside are 2D/Pyramid, the citation
+  button. Folded by default. Inside are Graph/Pyramid (the Graph named 2D
+  until v9.79.0), the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
   refetched), and the gesture hints. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.78.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.79.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -549,9 +549,6 @@ than deleted so the plan doesn't get re-proposed.
         "later stage" **challenger agent**, absorbed here), and spaced
         review of missed questions.
       *(Patrick, 2026-12-17; shaped 2026-12-19.)*
-- [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
-      new shape: a rectangular card with the lesson's lead image and a short
-      summary of the lesson. *(Patrick, 2026-12-17.)*
 - [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
       is thinking it over (2026-12-17).* Order the concepts from the most
       foundational at the bottom to the most complex at the top. The Pyramid
@@ -563,6 +560,17 @@ than deleted so the plan doesn't get re-proposed.
       graph, not a ranking by how foundational a concept is. The two are not
       equivalent. Decide which the pyramid should show (or whether both, as a
       choice) before changing anything. *(Patrick, 2026-12-17.)*
+- [ ] **Speech-bubble nodes on the Graph view** — *later: after the
+      tickets above are done (Patrick, 2026-12-19).* The pyramid's nodes
+      became cards in v9.79.0; give the Graph view (the controls' Graph,
+      named 2D until v9.79.0) its own take: each node with a speech bubble
+      coming off it, the lesson's lead image small inside (Patrick's sketch:
+      a rounded bubble with a tail at its bottom-left). Unlike the pyramid,
+      whose cards sit in fixed rows, the Graph's nodes move, so it needs its
+      own design: bubbles avoiding one another (or showing only for the
+      open, hovered or picked nodes), where the tail points, and how they
+      shrink when zoomed out, as the cards do (`knowledge/cards.ts`).
+      *(Patrick, 2026-12-19.)*
 
 ### Citations & graph data
 

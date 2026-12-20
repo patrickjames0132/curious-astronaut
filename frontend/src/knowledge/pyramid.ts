@@ -17,6 +17,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { CARD_MAX_HEIGHT, CARD_WIDTH } from './cards'
 import { courseOrder, needs, type KnowledgeMap } from './model'
 
 /** An item's spot in the pyramid, in graph units (y grows downward). */
@@ -27,10 +28,12 @@ export interface Spot {
   y: number
 }
 
-/** The gap between the pyramid's rows, in graph units. */
-export const ROW_GAP = 80
-/** The gap between neighbours on a row: room for a label under each. */
-export const COLUMN_GAP = 100
+/** The gap between the pyramid's rows, in graph units: since v9.79.0 the
+ *  tallest card and room for the lines between (80 for discs before). */
+export const ROW_GAP = CARD_MAX_HEIGHT + 40
+/** The gap between neighbours on a row: a card's width and a margin (100
+ *  for a disc and its label before v9.79.0). */
+export const COLUMN_GAP = CARD_WIDTH + 30
 /** How many down-and-up sweeps reorder the rows. A few settle it. */
 const SWEEPS = 4
 

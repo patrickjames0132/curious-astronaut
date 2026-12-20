@@ -202,6 +202,27 @@ def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, mo
     assert len(given) == 2
 
 
+def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
+    """v9.79.0: the one-line ``summary`` frame streams after the text and
+    replays from the cache with it."""
+    calls = []
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+        calls.append(item)
+        yield events.Token(text="TD bootstraps.")
+        yield tutor.LessonSummary(text="Learning from your own guesses.")
+
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject: [])
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    body = {"item": {"title": "TD learning", "kind": "concept"}, "path": [], "paper_id": "dqn"}
+    first = _frames(client.post("/api/knowledge/lesson", json=body))
+    summary = ("summary", {"text": "Learning from your own guesses."})
+    assert first[-2:] == [summary, ("done", {})]
+    again = _frames(client.post("/api/knowledge/lesson", json=body))
+    assert again == [("token", {"text": "TD bootstraps."}), summary, ("done", {})]
+    assert len(calls) == 1
+
+
 def test_a_failed_lesson_is_not_cached(client, monkeypatch):
     def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
         yield events.Token(text="half a les")
