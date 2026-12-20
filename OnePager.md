@@ -525,11 +525,30 @@ than deleted so the plan doesn't get re-proposed.
       items). Number it (as the Reader's view does with its paper, or a
       one-paper list) so `show_figure` and `read_paper` reach it. Found while
       answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
-- [ ] **Quizzes and problems** — the Knowledge Graph needs a way to practise
-      and check what the reader has learned, not only check-offs. Absorbs
-      the Phase 5 "later stage" **challenger agent** that asks probe
-      questions to learn what the reader knows, instead of trusting
-      check-offs alone. *(Patrick, 2026-12-17.)*
+- [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
+      practise and check what the reader has learned, not only self-reported
+      check-offs. Shape settled with Patrick (2026-12-19):
+      - **Its own card** on the paper's home, named **Flight Check**
+        (astronauts check before they fly). It draws on both the course's
+        lessons and the paper itself (its derivations, claims and figures),
+        which no single tool has, and a quiz session needs room the lesson
+        panel doesn't: a run of questions, graded answers with feedback, a
+        score.
+      - **Entry points in the Knowledge Graph**: "Check yourself" at the end
+        of a lesson, and "Quiz me on these" on the selection bar, each
+        opening Flight Check on those nodes.
+      - **Results check nodes off automatically** (undoable): a passed quiz
+        marks the node known, a failed one marks it shaky and points back to
+        its lesson.
+      - **Stages**: (1) the card quizzing the course (multiple choice and
+        short answers the model grades against the lesson) with both entry
+        points and auto check-off; (2) worked problems with hints and
+        step-by-step grading, from the lessons and the paper, perhaps
+        computational ones opening in a Skylab notebook; (3) a probe at the
+        start of a course to mark what the reader already knows (the Phase 5
+        "later stage" **challenger agent**, absorbed here), and spaced
+        review of missed questions.
+      *(Patrick, 2026-12-17; shaped 2026-12-19.)*
 - [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
       new shape: a rectangular card with the lesson's lead image and a short
       summary of the lesson. *(Patrick, 2026-12-17.)*
