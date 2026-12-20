@@ -906,6 +906,16 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **The rail's carets fold smoothly** — clicking an exploration's caret
+      in the rail (and its Chats / Papers group carets) shows or hides its
+      threads at once; it should ease open and shut, as the app's other
+      folds do (`ui/Fold`). *(Patrick, 2026-12-20.)*
+- [ ] **A graph's help behind an ⓘ at the bottom-center** — the Citation
+      Graph and the Knowledge Graph each get an ⓘ at the bottom-center of the
+      canvas, as the old 3D view had for its navigation help (gone with the
+      3D view in v9.68.0), and the gesture hints now inside each graph's
+      controls panel (`select-hint`, `ctrl-hint`) move into it, leaving the
+      panel to its controls. *(Patrick, 2026-12-20.)*
 - [ ] **A read chip on the paper already open goes nowhere** — in Nova's
       steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
       paper, in the Reader (v9.41.0), but only when it is a different paper
