@@ -175,7 +175,7 @@ def attach_source_figure(deps: FigureDeps, source_id: str, page: int, figure: in
     )
     # Echo what was actually attached: the caption is the model's only way
     # to notice it grabbed the wrong figure BEFORE describing it as
-    # something it isn't (docs/bugs.md: the backup-diagrams incident).
+    # something it isn't (docs/bugs/: the backup-diagrams incident).
     entry = resolution["entry"]
     kind = entry.get("kind") or "figure"
     # An uncaptioned element the vision finder found (v9.64.0) is echoed by

@@ -18,7 +18,7 @@
 > This file holds the product vision and the working roadmap — the **Backlog**
 > below is the open work. The full shipped history (every item's story +
 > version tag) lives in [docs/history/](docs/history/README.md); the notable-bugs
-> log in [docs/bugs.md](docs/bugs.md); the per-version chronology in git tags.
+> log in [docs/bugs/](docs/bugs/README.md); the per-version chronology in git tags.
 > Keep all three current as phases ship.
 
 ---
@@ -381,7 +381,7 @@ than deleted so the plan doesn't get re-proposed.
       real question `conversational` would skip the library unchallenged.
       **Never observed** — it was the first suspect when a v6.7.0 answer
       skipped the search, but the log said `kind=answered` and the real cause
-      was elsewhere (`docs/bugs.md`). Narrowed pre-emptively in v6.7.1
+      was elsewhere (`docs/bugs/`). Narrowed pre-emptively in v6.7.1
       (`answered` is the prompt's default; any question on any subject
       qualifies). Watch with `grep 'answer kind=' data/curious-astronaut.log` — a
       `conversational` line on a turn that clearly asked something is the
@@ -762,7 +762,7 @@ than deleted so the plan doesn't get re-proposed.
       investigate per provider before deciding: how common, whose date is wrong
       (the seed's or the reference's), and whether the graph should clamp,
       flag, or trust. If it's genuinely upstream, the finding belongs in
-      `docs/bugs.md`'s Upstream half, justifying whatever guard ships. *(From
+      `docs/bugs/`'s Upstream half, justifying whatever guard ships. *(From
       the `todos.md` inbox, 2026-07-17.)*
 - [ ] **Reevaluate how Latest Publications distribute across their bands — the
       spread should read more uniform, without a recency-bias pattern** — the
@@ -1409,7 +1409,7 @@ than deleted so the plan doesn't get re-proposed.
 - [ ] **Publish only from a commit whose CI is green** — filed 2026-10-24
       after v8.36.1 through v8.38.0 published while CI on `main` was red
       (a HIGH CVE in `filelock`, fixed in v8.38.1; the story is in
-      [docs/bugs.md](docs/bugs.md)). Today `release.yml` runs on the `v*`
+      [docs/bugs/](docs/bugs/README.md)). Today `release.yml` runs on the `v*`
       tag alone and never looks at `ci.yml`, so a red gate doesn't stop a
       PyPI upload, and a PyPI version can't be replaced, only yanked.
       Options, roughly in order of preference:
@@ -1500,7 +1500,7 @@ than deleted so the plan doesn't get re-proposed.
       against a corpus whose shards are intact and confirm it reports a clean
       bill, since tonight's evidence that the shards *are* intact came from a
       hand-rolled `gzip -t` sweep rather than from the command itself. See
-      `docs/bugs.md`'s "A dropped connection looks exactly like a finished
+      `docs/bugs/`'s "A dropped connection looks exactly like a finished
       download" for why each path exists. *(Found 2026-08-16.)*
 
 - [ ] **Rename `integrations/` to `providers/`** — `src/curious_astronaut/integrations/`
@@ -1592,7 +1592,7 @@ than deleted so the plan doesn't get re-proposed.
       `docs/predict-vs-compute.md` (its whole regime table is about the rules
       being replaced), the STOP/SKIP/tau rows in `docs/constants.md`, the relevant
       `docs/configuration.md` prose, and the STOP/SKIP-era memories. `history/`
-      and `bugs.md` stay **verbatim** as always. (The 2026-07-22/23 research-reset
+      and `bugs/` stay **verbatim** as always. (The 2026-07-22/23 research-reset
       scrub already retired the *model/pipeline* material; this ticket is the
       *rules* half, which couldn't go until the rules do.) *(Filed 2026-07-23.)*
 - [ ] **Audit every constant in `src/` for config-knob-worthiness — then decide
@@ -1619,7 +1619,7 @@ than deleted so the plan doesn't get re-proposed.
       un-executable since the src-layout migration and nobody noticed, because no
       nox session runs a notebook; `precommit` lints notebook *identifiers*, which
       makes them feel covered while their correctness is checked by no one (see
-      `docs/bugs.md` → "Two of the three research notebooks had been un-executable
+      `docs/bugs/` → "Two of the three research notebooks had been un-executable
       for weeks"). **Carry this forward into the rebuilt research** (the
       `research-reset` restart): whatever notebook lives beside a fitted artifact
       needs a `notebooks` nox session running `jupyter nbconvert --execute` over

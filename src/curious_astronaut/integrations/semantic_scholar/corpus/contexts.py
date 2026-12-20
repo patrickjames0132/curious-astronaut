@@ -34,7 +34,7 @@ its sentences at the next full ingest.
    ``ingest._SHARDS_PER_WORKER``); the output is ~15% of the edges anyway.
 2. **Finalize** the staged rows into buckets, :data:`_BUCKETS_PER_PASS` at a
    time, **deduplicated by ``citationid``**. S2 ships each edge about twice
-   (overlapping export batches; see ``docs/bugs.md``), and the copies share a
+   (overlapping export batches; see ``docs/bugs/``), and the copies share a
    ``citationid``, but they sit in different shards, so only a pass over all
    the staged shards can collapse them. ``citations`` leaves that to the query;
    here it halves the table, so it's done once.

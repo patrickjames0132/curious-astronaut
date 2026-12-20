@@ -73,7 +73,7 @@ def test_render_source_figure_png_and_range():
 def test_resolve_page_figure_miss_lists_candidates_with_captions():
     """A wrong-page miss steers with CAPTIONS, not bare page numbers — the
     model must be able to judge relevance before attaching (the
-    backup-diagrams incident, docs/bugs.md)."""
+    backup-diagrams incident, docs/bugs/)."""
     _store_pdf("src3")
     resolution, message = figures.resolve_page_figure("src3", 40, 1)
     # _store_pdf puts its one figure on page 1; page 40 has nothing.

@@ -90,7 +90,7 @@ Four separate walls, and they are not equally hard:
 two ways (repo root in a checkout, a `platformdirs` per-user dir once
 installed), the built frontend is bundled as `curious_astronaut/_frontend/`,
 and the example config is force-included. See
-[history/](history/README.md) for the mechanics and [bugs.md](bugs.md) for the
+[history/](history/README.md) for the mechanics and [bugs/](bugs/README.md) for the
 `parents[2]` anchor that made it necessary. **This option now works** —
 `pip install .` into a clean venv serves the real SPA.
 

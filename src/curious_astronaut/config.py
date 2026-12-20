@@ -300,7 +300,7 @@ class AnthropicConfig(ConfigModel):
         install copies the template on first run, so that placeholder sits in
         config files in the wild. Counting it as a key made a fresh install
         believe Nova was set up and fail every AI call on a bad key instead
-        of saying no AI is configured (see docs/bugs.md).
+        of saying no AI is configured (see docs/bugs/).
         """
         key = self.api_key.strip()
         return bool(key) and key != _ANTHROPIC_PLACEHOLDER
@@ -966,7 +966,7 @@ class SourcesConfig(ConfigModel):
 class MiningCaps(ConfigModel):
     """How much of one PDF the float miner will look at — one set of caps per
     corpus, because limits tuned for papers were silent data loss on books
-    (docs/bugs.md, the Sarsa(λ) incident).
+    (docs/bugs/, the Sarsa(λ) incident).
     """
 
     max_floats: PositiveInt = Field(
@@ -1014,7 +1014,7 @@ class PdfConfig(ConfigModel):
         description="Mining caps for UPLOADED LIBRARY PDFs, sized for textbooks "
         "instead of papers: hundreds of numbered figures, all of which must be "
         "addressable (chapter 12's included — the Sarsa(λ) lesson in "
-        "docs/bugs.md). Mining runs once per upload and is cached (~6s for a "
+        "docs/bugs/). Mining runs once per upload and is cached (~6s for a "
         "548-page book); the caps only guard against pathological documents."
     )
     render_dpi: PositiveInt = Field(

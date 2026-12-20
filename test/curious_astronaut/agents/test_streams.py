@@ -90,7 +90,7 @@ def test_no_agent_runs_off_the_shared_loop():
     and since the v8.14.1 SDK upgrade (anthropic 1.x) a connection the shared
     client opened on that loop can't be reused on the shared one: a TL;DR or a
     tutor expansion followed by any streamed answer died with "bound to a
-    different event loop" (docs/bugs.md)."""
+    different event loop" (docs/bugs/)."""
     from pathlib import Path
 
     from curious_astronaut import agents

@@ -236,7 +236,7 @@ result uses `streams.run(agent.run(...))`, never `agent.run_sync(...)`.
 shared loop: any streamed answer after a TL;DR, a title or a tutor expansion
 died with `bound to a different event loop`. A test in
 `test/agents/test_streams.py` fails on any `.run_sync(` under `agents/`; see
-`docs/bugs.md`.
+`docs/bugs/`.
 Three hard-won lessons live around it, the streaming two frame-timestamped
 against the live API: the sync convenience wrapper
 (`run_stream_sync().stream_output()`) delivers structured output in one

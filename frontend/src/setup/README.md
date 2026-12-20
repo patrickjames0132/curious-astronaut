@@ -20,7 +20,7 @@ that couldn't search (direct search *is* an agent, the paper scout) and on
 paper cards that all looked ready and all failed. Worse, the template's
 Anthropic key was the placeholder `"sk-ant-..."`, which counted as filled
 in, so the app believed Nova was set up and every AI call died on a bad key
-(see `docs/bugs.md`). The setup asks up front; readiness makes the keyless
+(see `docs/bugs/`). The setup asks up front; readiness makes the keyless
 app honest about what it can do.
 
 ## The setup modal
