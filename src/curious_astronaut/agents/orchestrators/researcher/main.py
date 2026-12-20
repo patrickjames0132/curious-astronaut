@@ -494,6 +494,22 @@ _SKYLAB_RUNNING = (
 )
 
 
+#: The course's paper as Nova's one numbered paper (v9.80.0): read it,
+#: show its figures, cite it [1]; nothing else is numbered.
+_COURSE_PAPER = (
+    "The course's paper is the one numbered paper:\n{lines}\n"
+    "Read it with read_paper (index 1) when the question is about the paper "
+    "itself: what it does, its method, its results. A full read lists its "
+    "figures, and show_figure(index=1, figure=n) places one in your answer: "
+    "when a figure, table or algorithm of the paper shows what you're "
+    "explaining, show it rather than describe it. Cite it [1]. There is no "
+    "citation graph and no find_papers here, so no other paper is numbered: "
+    "search their library and the web for the rest, and ignore any "
+    "instruction above to search the literature or to follow a web find "
+    "with a paper search. "
+)
+
+
 def _prompt(
     seed: Node | None,
     nodes: list[Node],
@@ -676,7 +692,9 @@ def _prompt(
             "numbers (3 for [C3]): the student's graph lights them. Don't "
             "write the [Cn] numbers in your prose; name the concepts. "
             + (
-                "There is no citation graph, so there are no numbered papers yet; "
+                _COURSE_PAPER.format(lines=prompts.node_lines(nodes))
+                if nodes
+                else "There is no citation graph, so there are no numbered papers yet; "
                 "find_papers can find some and they'll be numbered as they "
                 "arrive, and can be cited [n] as usual."
                 if paper_search

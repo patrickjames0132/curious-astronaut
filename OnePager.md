@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.79.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.80.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -517,14 +517,6 @@ than deleted so the plan doesn't get re-proposed.
 > keeps the parked long-term items (interactive visuals, cross-paper memory,
 > verified resources).
 
-- [ ] **The course paper's own figures, in Nova's answers** — in the
-      Knowledge Graph, Nova can show library figures but not the paper's
-      own: `show_figure` needs a numbered paper, and the `knowledge` view
-      runs with `paper_search=False` and no graph, so the course's paper has
-      no number (still true after v9.71.0, which numbered the course's own
-      items). Number it (as the Reader's view does with its paper, or a
-      one-paper list) so `show_figure` and `read_paper` reach it. Found while
-      answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
 - [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
       practise and check what the reader has learned, not only self-reported
       check-offs. Shape settled with Patrick (2026-12-19):
@@ -560,6 +552,18 @@ than deleted so the plan doesn't get re-proposed.
       graph, not a ranking by how foundational a concept is. The two are not
       equivalent. Decide which the pyramid should show (or whether both, as a
       choice) before changing anything. *(Patrick, 2026-12-17.)*
+- [ ] **Nova shows a lesson's own images** — *later (Patrick,
+      2026-12-19).* Nova reads the course's lessons (v9.71.0: the open one
+      whole, others with `read_lesson`), but as text: `courseContext` strips
+      their `<<FIG n>>` markers and the images never reach the server, so an
+      answer can't show a picture a lesson already holds. Since v9.80.0 the
+      paper is `[1]`, so a lesson image that came from the paper can be found
+      again with `show_figure`; one from the library or the web can't. Send a
+      lesson's images with it (their captions and credits, as `AnswerFigure`s)
+      and let `read_lesson` list them, with a tool like `show_source_figure`
+      that places one in the answer, credited to the lesson it came from.
+      Found while building the course paper's figures. *(Patrick,
+      2026-12-19.)*
 - [ ] **Speech-bubble nodes on the Graph view** — *later: after the
       tickets above are done (Patrick, 2026-12-19).* The pyramid's nodes
       became cards in v9.79.0; give the Graph view (the controls' Graph,
@@ -859,6 +863,18 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **A read chip on the paper already open goes nowhere** — in Nova's
+      steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
+      paper, in the Reader (v9.41.0), but only when it is a different paper
+      from the one whose views are open. On the paper you're already in (as
+      in the Knowledge Graph's chat since v9.80.0, where the course's paper is
+      `[1]`) the click does nothing visible, and it should take you to that
+      paper's Reader. Where to start: `TraceLine` in
+      `teacher/transcript/ChatMessage.tsx` calls `found.onPaper`, which over a
+      graph spotlights the node (`onRefClick`) and without one re-seeds the
+      paper (`onPaperSeed`); re-seeding the paper already open is likely the
+      no-op. Check `[n]` citation chips for the same paper too, since they go
+      the same way. *(Patrick, 2026-12-20, found testing v9.80.0.)*
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →

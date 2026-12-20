@@ -334,8 +334,9 @@ Graph, the Knowledge Graph, and since v8.38.0 the Reader. Over a graph
 the graph *is* the reader's map of the literature: the assistant reads its
 papers and grows it along citations (`expand_node` stays), and a paper the
 graph doesn't reach is the reader's to find, from the General chat or by
-naming it with `@`. Over a course there are no numbered papers at all, so
-its prompt drops the promise of `[n]` citations along with the tool. Only
+naming it with `@`. Over a course the one numbered paper is the course's
+own (since v9.80.0, `_COURSE_PAPER`; none before), so its prompt promises
+no `[n]` past `[1]` and drops the tool. Only
 the General chat (the `general` view) still searches papers. Zeroing the budget
 rather than adding a second check is deliberate: the web hand-off and the
 coverage guard already read `searches_left`, so neither asks for a search the
@@ -448,7 +449,13 @@ and that they aren't a citation graph. No graph is built for it (Patrick,
   since v8.25.0 the `knowledge` view for the Knowledge Graph's course
   assistant: graph-free, with `course` (the course laid out by the route)
   standing where a graph would in the prompt, and an instruction to answer a
-  question about the course from it, searching when it reaches beyond; and
+  question about the course from it, searching when it reaches beyond.
+  Since v9.80.0 the course's paper rides in `nodes` as the one numbered
+  paper, `[1]` (`assistant/context.course_paper`), with no seed: before, the
+  course had nothing numbered, so `read_paper` and `show_figure`, which take
+  an `[n]`, couldn't reach the paper and Nova could show library figures but
+  not the paper's own. `_COURSE_PAPER` tells it to read `[1]` for a question
+  about the paper and show a figure rather than describe one; and
   since v8.38.0 the `reader` view for the Reader's assistant: graph-free
   likewise, with `reading` (the paper laid out by the route from its cached
   document) in the same place, framed as a reading companion that points to

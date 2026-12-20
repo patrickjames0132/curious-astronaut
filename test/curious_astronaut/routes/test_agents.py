@@ -500,6 +500,32 @@ def test_the_knowledge_view_needs_a_question_and_a_course(client, monkeypatch):
     assert ask({"question": "q"}, course="x").status_code == 400
 
 
+def test_the_course_paper_is_novas_one_numbered_paper(client, monkeypatch):
+    """v9.80.0: the course's paper is lent as [1], so read_paper and
+    show_figure reach it; a course that names none lends no papers."""
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen.update(kwargs)
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    source = {"id": "s2:dqn", "title": "Playing Atari", "arxiv_id": "1312.5602", "year": 2013}
+    client.post(
+        "/api/assistant",
+        json={"question": "show me", "view": {"kind": "knowledge", "course": {**COURSE, "source": source}}},
+    ).get_data()
+    [paper] = seen["nodes"]
+    assert (paper.id, paper.arxiv_id, paper.title, paper.year) == ("s2:dqn", "1312.5602", "Playing Atari", 2013)
+    assert paper.url == "https://arxiv.org/abs/1312.5602"
+    assert "seed" not in seen
+
+    seen.clear()
+    junk = {**COURSE, "source": {"title": "No id"}}
+    client.post("/api/assistant", json={"question": "q", "view": {"kind": "knowledge", "course": junk}}).get_data()
+    assert "nodes" not in seen
+
+
 READER_DOC = {
     "available": True,
     "title": [{"kind": "text", "text": "Attention Is All You Need"}],

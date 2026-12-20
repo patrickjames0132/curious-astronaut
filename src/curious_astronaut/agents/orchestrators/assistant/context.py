@@ -26,7 +26,7 @@ from ....config import config
 from ....integrations import arxiv
 from ....integrations.arxiv import document as arxiv_document
 from ....services import pdf as pdf_service
-from ....services.graph import Provider
+from ....services.graph import Node, Provider
 from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
@@ -339,6 +339,49 @@ def course_items(raw: object) -> list[CourseItem]:
         for number, item in enumerate(_course_items(raw), start=1)
         if isinstance(item.get("id"), str) and item["id"]
     ]
+
+
+def course_paper(raw: object) -> Node | None:
+    """The course's paper, as Nova's one numbered paper (v9.80.0).
+
+    Over a course Nova has no citation graph, so until v9.80.0 it had no
+    numbered paper either, and ``read_paper`` and ``show_figure`` (which take
+    an ``[n]``) couldn't reach the paper the course is about. Numbered ``[1]``,
+    Nova can read it in full and show its figures in an answer.
+
+    Args:
+        raw: The course, whose ``source`` is the paper: ``{id, title,
+            arxiv_id?, year?, abstract?, authors?, url?}``.
+
+    Returns:
+        The paper, or None when the course doesn't name one (a course saved
+        before v9.80.0 still sends none until it is opened again).
+    """
+    source = raw.get("source") if isinstance(raw, dict) else None
+    if not isinstance(source, dict):
+        return None
+    paper_id = _clip(source.get("id"), 200)
+    title = _clip(source.get("title"), 300)
+    if not paper_id or not title:
+        return None
+    arxiv_id = _clip(source.get("arxiv_id"), 40) or None
+    year = source.get("year")
+    return Node(
+        id=paper_id,
+        arxiv_id=arxiv_id,
+        title=title,
+        abstract=_clip(source.get("abstract"), 4000) or None,
+        tldr=None,
+        year=year if isinstance(year, int) and not isinstance(year, bool) else None,
+        month=None,
+        pub_date=None,
+        citation_count=None,
+        authors=_clip(source.get("authors"), 500) or None,
+        url=_clip(source.get("url"), 500)
+        or (f"https://arxiv.org/abs/{arxiv_id}" if arxiv_id else ""),
+        rels=[],
+        is_seed=True,
+    )
 
 
 def course_context(raw: object, lessons: bool = True) -> str:

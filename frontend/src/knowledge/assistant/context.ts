@@ -23,7 +23,8 @@ import { courseOrder, lessonText, needs, withoutImageMarks, type KnowledgeMap } 
  *   grounds its answer in their lessons.
  * @returns Its items in teaching order (the paper first, then each lesson
  *   in the order the course teaches it, then whatever a check-off pruned),
- *   the open item's title, and every lesson written, image markers removed.
+ *   the open item's title, every lesson written, image markers removed, and
+ *   the paper itself (v9.80.0), which Nova reads and shows figures from.
  */
 export function courseContext(map: KnowledgeMap, chosen: readonly string[] = []): CourseContext {
   const picked = new Set(chosen)
@@ -49,8 +50,10 @@ export function courseContext(map: KnowledgeMap, chosen: readonly string[] = [])
         ...(lesson && { lesson: withoutImageMarks(lesson) }),
       }
     })
+  const source = map.nodes[map.rootId]?.paper
   return {
     paper: map.nodes[map.rootId]?.title ?? '',
+    ...(source && { source }),
     open: map.openId && map.nodes[map.openId] ? map.nodes[map.openId].title : null,
     items,
   }
