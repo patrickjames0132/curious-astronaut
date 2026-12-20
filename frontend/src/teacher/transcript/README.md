@@ -121,8 +121,13 @@ transcript/
   Unresolved markers retain their text. Whole-answer and beat clicks can still
   spotlight the associated papers.
 
-  All of this runs on mdast text nodes only, so markers inside inline code
-  or math are left untouched.
+  All of this runs on mdast text nodes only, so markers inside code or math
+  are left untouched, with one exception: an inline code span made of
+  nothing but markers (`` `[9]` ``, `` `[14][29]` ``) becomes chips too
+  (2026-12-19). The model sometimes copies the backtick notation its prompt
+  (`agents/skills/numbered-papers.md`) uses for markers, and a span that is
+  only a marker is a citation, never code; `` `items[9]` `` stays code. The
+  prompt now also says to write markers as plain text.
 
   Why the two resolve differently: the frontend already holds the numbered
   paper list, so it can resolve `[n]` itself; only the *backend* knows which

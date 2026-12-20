@@ -82,6 +82,54 @@ describe('remarkCite', () => {
 })
 
 describe('remarkCite — library citations', () => {
+  it('turns a code span holding only a marker into the chip (2026-12-19)', () => {
+    // The model sometimes copies its prompt's backticks: `[9]` is a citation.
+    const paragraph = transform(
+      makeTree([
+        { type: 'text', value: 'by Redmon ' },
+        { type: 'inlineCode', value: '[9]' },
+        { type: 'text', value: '.' },
+      ]),
+    )
+    expect(paragraph.children.map((child) => child.type)).toEqual(['text', 'citeref', 'text'])
+    const chip = paragraph.children[1] as {
+      data?: { hProperties?: { index?: string } }
+      children?: Array<{ value?: string }>
+    }
+    expect(chip.data?.hProperties?.index).toBe('9')
+    expect(chip.children?.[0]?.value).toBe('[9]')
+  })
+
+  it('takes a run of markers in a code span, library ones too', () => {
+    const paragraph = transform(
+      makeTree([
+        { type: 'inlineCode', value: '[14][29]' },
+        { type: 'inlineCode', value: ' [S2, p.460] ' },
+      ]),
+    )
+    expect(paragraph.children.map((child) => child.type)).toEqual([
+      'citeref',
+      'citeref',
+      'sourceref',
+    ])
+    const source = paragraph.children[2] as {
+      data?: { hProperties?: { index?: string; page?: string } }
+      children?: Array<{ value?: string }>
+    }
+    expect(source.data?.hProperties).toEqual({ index: '2', page: '460' })
+    expect(source.children?.[0]?.value).toBe('[S2, p.460]')
+  })
+
+  it('leaves a code span that is more than a marker as code', () => {
+    const spans: Paragraph['children'] = [
+      { type: 'inlineCode', value: 'items[9]' },
+      { type: 'inlineCode', value: '[9] + 1' },
+      { type: 'inlineCode', value: '[sic]' },
+    ]
+    const paragraph = transform(makeTree(structuredClone(spans)))
+    expect(paragraph.children).toEqual(spans)
+  })
+
   it('turns [Sn, p.N] into a sourceref carrying index and page', () => {
     const paragraph = transform(makeTree([{ type: 'text', value: 'as shown [S2, p.460].' }]))
     expect(paragraph.children.map((child) => child.type)).toEqual(['text', 'sourceref', 'text'])

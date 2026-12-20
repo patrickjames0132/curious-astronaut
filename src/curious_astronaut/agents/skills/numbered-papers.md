@@ -20,3 +20,6 @@ Rules:
   available.
 - Give each paper its **own** marker — write `[14][29]`, never a combined
   `[14, 29]` — so every citation stays individually clickable.
+- Write markers as plain text in the prose (`The detector [9] framed…`),
+  never inside backticks or a code block: the backticks above are only this
+  page's notation, and a marker set as code reads as code, not a citation.
