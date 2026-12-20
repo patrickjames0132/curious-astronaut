@@ -661,7 +661,8 @@ const slice = createSlice({
      * built on (v9.76.0); a rewrite of its closing section keeps both.
      * @param state Exploration state.
      * @param action The thread, the item, the lesson's Markdown, the items its
-     *   closing section was written for, its images, and its grounding.
+     *   closing section was written for, its images, its grounding, and its
+     *   one-line summary (v9.79.0).
      */
     knowledgeLessonWritten(
       state,
@@ -672,14 +673,16 @@ const slice = createSlice({
         fitFor?: string[]
         images?: AnswerFigure[]
         grounding?: LessonGrounding
+        summary?: string
       }>,
     ) {
-      const { threadId, nodeId, text, fitFor, images, grounding } = action.payload
+      const { threadId, nodeId, text, fitFor, images, grounding, summary } = action.payload
       const written = {
         lesson: text,
         ...(fitFor && { fitFor }),
         ...(images && { images }),
         ...(grounding && { grounding }),
+        ...(summary && { summary }),
         freshLesson: undefined,
       }
       updateKnowledge(state, threadId, (map) => {
@@ -733,6 +736,7 @@ const slice = createSlice({
           fitFor: _fitFor,
           images: _images,
           grounding: _grounding,
+          summary: _summary,
           ...rest
         } = node
         return { ...map, nodes: { ...map.nodes, [nodeId]: { ...rest, freshLesson: true } } }

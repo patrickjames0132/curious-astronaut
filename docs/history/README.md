@@ -73,6 +73,7 @@
 
 ## AI teacher & lectures
 
+- `v9.79.0` [Pyramid nodes as cards](nova-and-lectures/v9.79.0-pyramid-nodes-as-cards.md)
 - `v9.78.0` [Stop a lesson mid-write, and a selection bar that fits](nova-and-lectures/v9.78.0-stop-a-lesson-mid-write-and-a.md)
 - `v9.76.0` [Where the tutor's lessons come from: your library first](nova-and-lectures/v9.76.0-where-the-tutor-s-lessons-come-from.md)
 - `v9.71.0` [Nova reads the course: its lessons, its nodes, and the gold they light](nova-and-lectures/v9.71.0-nova-reads-the-course-its-lessons-its.md)

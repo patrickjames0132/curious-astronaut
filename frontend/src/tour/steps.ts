@@ -700,8 +700,10 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'controls',
     title: 'The course controls',
     body:
-      'These controls switch the course between 2D and a Pyramid: ' +
-      'foundations at the bottom, the paper on top, and whatever your check-offs let you ' +
+      'These controls switch the course between a Graph and a Pyramid: ' +
+      'foundations at the bottom, the paper on top, each item a card with its lesson’s ' +
+      'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
+      'check-offs let you ' +
       'skip faded. They also hold ' +
       'Release (unpin the nodes you dragged), Fit (the whole course in view) and Clear ' +
       '(drop a selection).',

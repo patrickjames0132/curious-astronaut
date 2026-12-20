@@ -179,6 +179,8 @@ export interface LessonHandlers {
   onImage?: (image: AnswerFigure) => void
   /** The library passages it built on, after its text (v9.76.0). */
   onSources?: (grounding: LessonGrounding) => void
+  /** Its one plain sentence, after its text (v9.79.0), for its pyramid card. */
+  onSummary?: (summary: string) => void
   onDone: () => void
   onError: (message: string) => void
   signal?: AbortSignal
@@ -196,6 +198,7 @@ async function readLesson(res: Response, handlers: LessonHandlers): Promise<void
     else if (event === 'step') handlers.onStep?.((data as { text: string }).text)
     else if (event === 'image') handlers.onImage?.(data as AnswerFigure)
     else if (event === 'sources') handlers.onSources?.(data as LessonGrounding)
+    else if (event === 'summary') handlers.onSummary?.((data as { text: string }).text)
     else if (event === 'done') handlers.onDone()
     else if (event === 'error') handlers.onError((data as { message: string }).message)
   })

@@ -171,6 +171,18 @@ class Lesson(BaseModel):
     #: The library passages it built on, by their ``[Pn]`` numbers (v9.76.0);
     #: empty when none were given or none was about the subject.
     used: list[int] = []
+    #: One plain sentence on what the subject is (v9.79.0), for its card on
+    #: the pyramid; empty where the agent wasn't asked (a closing section).
+    summary: str = ""
+
+
+class LessonSummary(BaseModel):
+    """A lesson's one-line summary (v9.79.0), sent after its text for the
+    item's card on the pyramid: plain text, no Markdown or LaTeX.
+    """
+
+    type: Literal["summary"] = "summary"
+    text: str
 
 
 class LessonSources(BaseModel):
@@ -252,7 +264,9 @@ class Pictures:
     provider: Provider
 
 
-LessonEvent = events.Token | images.Step | images.LessonImage | LessonSources
+LessonEvent = (
+    events.Token | images.Step | images.LessonImage | LessonSources | LessonSummary
+)
 """What a lesson's stream yields: its text, with images the tutor's steps
 and each image it places, and the library passages it built on."""
 
@@ -500,7 +514,8 @@ def lesson(
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
         with images the tutor's ``Step``s and each ``LessonImage`` it places;
-        then ``LessonSources`` when it built on any of ``passages``.
+        then ``LessonSources`` when it built on any of ``passages``, and
+        ``LessonSummary`` when it wrote one.
         The caller wraps this in ``streams.terminated`` for the closing
         ``Done``/``Error``.
 
@@ -520,15 +535,16 @@ def lesson(
     parts.append(f"Aim for about {words} words.")
 
     deps = _image_deps(item.title, pictures, paper_lesson=item.kind == "paper")
-    used: list[int] = []
+    outcome: list[Lesson] = []
     if deps is None:
-        yield from _stream_text(lesson_agent, "".join(parts), used=used)
+        yield from _stream_text(lesson_agent, "".join(parts), outcome=outcome)
     else:
         parts.append(_image_count(deps))
-        yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps, used=used)
-    grounding = _grounding(passages, used)
+        yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps, outcome=outcome)
+    grounding = _grounding(passages, outcome[0].used if outcome else [])
     if grounding is not None:
         yield grounding
+    yield from _summary(outcome)
 
 
 def _image_deps(
@@ -580,7 +596,7 @@ def _stream_text(
     prompt: str,
     deps: images.LessonDeps | None = None,
     *,
-    used: list[int] | None = None,
+    outcome: list[Lesson] | None = None,
 ) -> Iterator[LessonEvent]:
     """Run a lesson-shaped agent and stream its ``text`` field as it is written.
 
@@ -598,8 +614,9 @@ def _stream_text(
         agent: The lesson or synthesis agent, plain or with images.
         prompt: The run's user prompt.
         deps: The image run-state, for an agent with images.
-        used: Filled in, once the run ends, with the library passages it
-            says it built on (``Lesson.used``, v9.76.0).
+        outcome: Filled in, once the run ends, with the finished
+            ``Lesson``: the library passages it says it built on (``used``,
+            v9.76.0) and its one-line ``summary`` (v9.79.0).
 
     Yields:
         ``Token`` events carrying the Markdown as it is written; with images,
@@ -667,8 +684,22 @@ def _stream_text(
     remainder = final.text[len(emitted) :]
     if remainder:
         yield events.Token(text=remainder)
-    if used is not None:
-        used.extend(final.used)
+    if outcome is not None:
+        outcome.append(final)
+
+
+def _summary(outcome: list[Lesson]) -> Iterator[LessonSummary]:
+    """The finished lesson's one-line summary, when it wrote one (v9.79.0).
+
+    Args:
+        outcome: What ``_stream_text`` filled in: the lesson, or nothing.
+
+    Yields:
+        One ``LessonSummary``, or nothing.
+    """
+    summary = outcome[0].summary.strip() if outcome else ""
+    if summary:
+        yield LessonSummary(text=summary)
 
 
 def _members_block(members: list[Step]) -> str:
@@ -724,8 +755,9 @@ def synthesis_lesson(
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
-        with images the tutor's ``Step``s and ``LessonImage``s; the caller
-        wraps this in ``streams.terminated``.
+        with images the tutor's ``Step``s and ``LessonImage``s, then its
+        ``LessonSummary`` (v9.79.0); the caller wraps this in
+        ``streams.terminated``.
     """
     words = factory.agent_entry(AGENT_ID).extras["lesson_words"]
     prompt = (
@@ -736,11 +768,13 @@ def synthesis_lesson(
         + f"Aim for about {words} words."
     )
     deps = _image_deps(name, pictures)
+    outcome: list[Lesson] = []
     if deps is None:
-        yield from _stream_text(synthesis_agent, prompt)
+        yield from _stream_text(synthesis_agent, prompt, outcome=outcome)
     else:
         prompt += _image_count(deps)
-        yield from _stream_text(illustrated_synthesis_agent, prompt, deps)
+        yield from _stream_text(illustrated_synthesis_agent, prompt, deps, outcome=outcome)
+    yield from _summary(outcome)
 
 
 def fit_section(item: Step, body: str, needed_by: list[Need]) -> str:

@@ -1380,20 +1380,20 @@ it('switches to the pyramid, whose legend adds Skipped, and remembers it', async
   fireEvent.click(screen.getByRole('button', { name: 'Pyramid' }))
   expect(await screen.findByText('Skipped')).toBeTruthy()
   expect(localStorage.getItem('ca.knowledge3d')).toBe('pyramid')
-  fireEvent.click(screen.getByRole('button', { name: '2D' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
   expect(screen.queryByText('Skipped')).toBeNull()
   expect(localStorage.getItem('ca.knowledge3d')).toBe('0')
   localStorage.removeItem('ca.knowledge3d')
 })
 
-it('offers 2D and Pyramid only, and opens a remembered 3D view as 2D', async () => {
+it('offers Graph and Pyramid only, and opens a remembered 3D view as the Graph', async () => {
   // '1' is what the 3D view (removed in v9.68.0) left in the preference.
   localStorage.setItem('ca.knowledge3d', '1')
   let course = createMap({ id: 'DQN', title: 'Playing Atari' })
   course = withChildren(course, course.rootId, ROOT_CHILDREN)
   mount({ ...course, known: [course.edges[0].to] })
   fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
-  expect(screen.getByRole('button', { name: '2D' }).className).toBe('on')
+  expect(screen.getByRole('button', { name: 'Graph' }).className).toBe('on')
   expect(screen.queryByRole('button', { name: '3D' })).toBeNull()
   expect(screen.queryByText('Skipped')).toBeNull()
   localStorage.removeItem('ca.knowledge3d')

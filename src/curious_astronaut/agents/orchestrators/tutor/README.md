@@ -126,6 +126,16 @@ settings modal's "Apply Default Models" gives it the vendor's advanced model.
   empty list for an elementary concept rather than padding. The cap is also
   enforced after the call.
 
+## A one-line summary (v9.79.0)
+
+With the lesson's `text`, the tutor returns `summary`: one plain sentence
+on what the subject is, under 20 words, with no Markdown or LaTeX. It is
+for the item's card on the pyramid, a canvas that can't render either.
+`lesson` and `synthesis_lesson` send it after the text as `LessonSummary`
+(through `_stream_text`'s `outcome`, which also carries `used`), and the
+route caches it with the lesson and replays it as a `summary` frame. A
+closing-section rewrite (`fit_agent`) isn't asked for one.
+
 ## Built on your library (v9.76.0)
 
 Patrick's decision on the Backlog's "Where the tutor's lessons come from"
@@ -327,7 +337,8 @@ article, and the course paper's figures offered only in its own lesson.
 A lesson built on the library is covered there too (v9.76.0): the
 passages numbered in its prompt, only the ones it used coming back, grouped
 by source in page order, nothing said when it used none, and the search
-never raising. The routes' grounding,
+never raising. So is the one-line summary (v9.79.0): sent last by a
+lesson and a synthesis, and not at all when the tutor left it empty. The routes' grounding,
 caching and degradation are tested in `test/curious_astronaut/routes/test_knowledge.py`,
-including a lesson's `sources` frame streaming and replaying, and a library
+including a lesson's `sources` and `summary` frames streaming and replaying, and a library
 that gains the subject keying a new lesson.
