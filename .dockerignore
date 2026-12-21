@@ -1,0 +1,20 @@
+# Keep the build context small and, above all, keep local secrets and state
+# out of the image: config.json and .env hold live API keys, data/ holds the
+# cache, chats and Skylab's Python. The image starts from config.example.json
+# like any fresh install.
+config.json
+.config-location
+.env
+data/
+.git/
+.venv/
+.uv-cache/
+.nox/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+frontend/node_modules/
+frontend/dist/
+research/
+notebooks/

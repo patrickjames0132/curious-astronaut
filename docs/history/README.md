@@ -18,6 +18,7 @@
 
 ## Reach & access
 
+- `v9.84.0` [The app as a Docker image, to run locally and on AWS (ECR/ECS); Skylab's folder moves to `~/skylab`](reach/v9.84.0-the-app-as-a-docker-image.md)
 - `v9.48.0` [The Library steps aside without its extra, and says why it's unavailable](reach/v9.48.0-the-library-steps-aside-without-its-extra.md)
 - `v9.45.0` [A first-run setup, and an app that works without an AI model](reach/v9.45.0-a-first-run-setup-and-an-app-that.md)
 - `v7.15.0` [The heavy capabilities became optional extras — a 1.0 GB install is now 83 MB](reach/v7.15.0-the-heavy-capabilities-became-optional-extras-a.md)

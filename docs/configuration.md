@@ -66,7 +66,9 @@ the whole root.) See
 
 Skylab's workspace folder (v9.17.0): your notes as plain Markdown files, a
 folder per exploration and a subfolder per paper. Defaults to `null`, which
-means **`~/Documents/Skylab`**. It is deliberately **not** under `data_dir`:
+means **`~/skylab`** (`~/Documents/Skylab` before v9.84.0; the
+old folder isn't read, so move your notes or point this at it). It is
+deliberately **not** under `data_dir`:
 `data/` is the app's own disposable and private state, and these are your
 files, to open in Finder or any editor, back up with your documents, and keep
 after the app is gone. Settings → General edits it. Changing it starts Skylab
