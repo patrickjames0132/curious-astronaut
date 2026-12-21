@@ -37,8 +37,14 @@ app honest about what it can do.
   search, the Citation Graph, the Reader and Skylab; not Nova, the Knowledge
   Graph or Criticisms.
 - **Page three, done.** What was set up, and for anything skipped, where to
-  add it later in Settings. **Skip** and **Esc** come here too, never
-  straight out, so the "add it later" message is always seen; skipping saves
+  add it later in Settings. A skipped model and skipped data keys each get a
+  **warning card** (`.setup-warn`) saying what it costs — Nova, the Knowledge
+  Graph and Criticisms off; graph builds slowed or failed by Semantic
+  Scholar's rate limits and OpenAlex's daily cap — and a muted line saying
+  where to add it. The cards come first, together, and the lines after them.
+  (The data one was a muted line alone until 2026-12-20; Patrick wanted it as
+  loud as the model's.) **Skip** and **Esc** come here too, never straight
+  out, so the "add it later" message is always seen; skipping saves
   nothing.
 
 **Pictures.** The Nova page shows Nova in its top-right corner
