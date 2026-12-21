@@ -2010,6 +2010,15 @@ than deleted so the plan doesn't get re-proposed.
         fixed-variance theme) or a stricter judge prompt. Patrick's call.
       - **Extraction artifacts** in quotes: "(cid:15)" for ε, ligatures
         ("ﬁ"). The ligatures are a cheap normalisation; the cid codes aren't.
+      - **Images on each criticism** (Patrick, 2026-12-21): a criticism shows
+        a figure when one is available, and nothing when none is.
+      - **How the citing paper addresses it** (Patrick, 2026-12-21): often
+        the paper raising a weakness is the one that fixes it (*Linformer*,
+        *FlashAttention*). Where that holds, a criticism says how, and says
+        nothing where the citer only complains.
+      - **Smooth Show more / Show fewer** (Patrick, 2026-12-21): a
+        criticism's extra quotes slide open and closed instead of popping
+        in and out.
 - [ ] **Phase 6 — Slides from the lecture** — a deck built by the existing
       agent crew from lecture beats + already-mined paper figures.
       *(Renumbered from the retired audio phase, 2026-08-16. Patrick,
