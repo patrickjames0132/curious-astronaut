@@ -2526,7 +2526,19 @@ than deleted so the plan doesn't get re-proposed.
         2. **New directions.** Flag papers close to this one but unlike the
            rest of its citers — the new, interesting turn the reader would
            otherwise miss, often a 0-citation paper. Derive the signal from
-           real data, not an eyeballed threshold.
+           real data, not an eyeballed threshold. **Widen the field from
+           the frontier citers** *(Patrick, 2026-12-21)*: run the provider's
+           similar-papers search (S2 recommendations, OpenAlex related works)
+           on the recent citers themselves — **not on the seed** — so new
+           work that never cites the seed can still surface; citation-only
+           candidates miss it. (Similar papers to the seed are a separate
+           card, Related Works, below.) The signal is research: parked on
+           2026-12-21 before framing, so start with the `research` skill's
+           step 1; the first-pass framing was close-to-the-seed vs.
+           unlike-the-citer-crowd on SPECTER2 embeddings (S2 only; OpenAlex
+           has none), with "a different field of study than most citers" as
+           the simpler, embedding-free candidate, and a few seeds Patrick
+           hand-labels as the ground truth.
         3. **The period summarized, and its themes.** A short summary of the
            window's papers in Nova's lecture voice (the weekly briefing),
            and the papers clustered into a few labelled themes, every claim
@@ -2583,6 +2595,14 @@ than deleted so the plan doesn't get re-proposed.
       - **Sources:** the selected provider (S2 or OpenAlex) plus the web
         scout for news.
       Also covers the brainstorm's "What's new since you last looked".
+
+- [ ] **Related Works: a card of its own, in hot pink** *(From Patrick,
+      2026-12-21; not yet shaped.)* A new card on the paper's home for the
+      seed paper's similar papers, from the selected provider (S2
+      recommendations, OpenAlex related works). Distinct from Frontier
+      stage 2, which runs the same search on the recent *citers*. Shape
+      it with Patrick before building; check the hot pink against the
+      graph's pink, which marks search and earlier-hop nodes.
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,
