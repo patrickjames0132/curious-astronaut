@@ -139,7 +139,7 @@ say what to take quickly and what to slow down on. Served by
   with the card's footer reading "3 papers". `_beat` therefore unions the
   model's picks with every id in `graph_refs`, deduped, picks first. Latent
   since beats existed; invisible until a lecture's scope got wide enough for
-  the gap to show. See `docs/bugs.md`.
+  the gap to show. See `docs/bugs/`.
 - **The prompt forbids narrating the graph.** A `SYSTEM_PROMPT` rule bans
   remarks on the numbered list itself — its gaps, its year jumps, how many
   papers it holds, what the view includes. It is there because a
@@ -171,7 +171,7 @@ say what to take quickly and what to slow down on. Served by
   with `NativeOutput(list[beat])`, the same `{"response": [...]}` JSON as
   streamed text, and the same partial parse reads it. Every other vendor
   keeps the output tool, the most dependable way to the exact shape
-  (`docs/bugs.md`, Upstream).
+  (`docs/bugs/`, Upstream).
 - **The `extras` knobs** (the researcher's budget pattern — unknown extras
   keys fail at import):
   - `min_beats` / `max_beats` — how many beats a lecture asks for (default
@@ -264,4 +264,4 @@ What it inverts: an expanded paper's satellites ARE narrated now, because the
 reader put them on screen. The frontend's `selectSatelliteCount` survives and
 still names them in the lecture panel's intro — but as an inclusion ("that
 includes the 3 papers you expanded") rather than the boundary it used to
-state. See `docs/bugs.md`.
+state. See `docs/bugs/`.

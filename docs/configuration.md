@@ -367,7 +367,7 @@ are not — is written up in [pdf-mining.md](pdf-mining.md).
   sub-object per corpus, because limits tuned for papers were silent data
   loss on books: they truncated Sutton & Barto at page 80 / 12 figures,
   making chapter 12's figures unaddressable (the Sarsa(λ) incident in
-  `docs/bugs.md`). A 548-page book mines cover-to-cover in ~6 s, once,
+  `docs/bugs/`). A 548-page book mines cover-to-cover in ~6 s, once,
   cached.
 - **`render_dpi: 150`** — mined floats are served as page-region renders
   (vector figures have no embedded image to extract); 150 dpi reads crisply

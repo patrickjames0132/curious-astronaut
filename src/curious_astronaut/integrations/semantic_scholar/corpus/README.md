@@ -165,7 +165,7 @@ at cold speed every time. So long citations runs route shards through a
 (sawtooth-verified: each child starts at cold speed for ~0.3s respawn cost);
 runs with no more pending shards than one worker's quota stay in-process, which
 keeps the tests and a resumed run's tail spawn-free. Full story in
-`docs/bugs.md`.
+`docs/bugs/`.
 
 Ingest is **incremental/idempotent**: both datasets record `_done/<shard>.ok`
 markers (a citations shard's output is spread across bucket dirs; a papers
@@ -203,7 +203,7 @@ each shard is written independently, so a per-shard `DISTINCT` never sees both
 copies. Ingest stores upstream's rows verbatim; the query collapses them.
 `isinfluential` is `bool_or`-ed, because the batches disagree about it. Don't
 remove the grouping — the fixture ships an overlapping batch precisely so the
-landmark tests fail if you do. See **Upstream** in `docs/bugs.md`.
+landmark tests fail if you do. See **Upstream** in `docs/bugs/`.
 
 ### The citing sentences (`contexts.py`, the Criticisms card)
 
@@ -481,7 +481,7 @@ Every corpus command reads and writes under this one root.
   re-fetched rather than trusted. Cost of not doing this: one truncated
   2026-08-05 citations shard surfaced only ~36 minutes into an ingest, 355
   shards deep — and its quiet variant (a cut landing on a line boundary)
-  wouldn't have surfaced at all. See `docs/bugs.md`.
+  wouldn't have surfaced at all. See `docs/bugs/`.
 - **A crawling transfer is resumed on a freshly signed link, not waited out.**
   S3 serves most shards at ~25 MB/s, but during the 2026-10-06 pull every run
   slowed to ~0.5–1.5 MB/s a few minutes in (after 3, 6 and 5 shards), and

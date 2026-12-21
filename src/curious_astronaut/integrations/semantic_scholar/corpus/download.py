@@ -39,7 +39,7 @@ from a clean EOF, so a downloader that trusts "read returned empty" happily
 renames a half-shard into place and checkpoints it ``done``. That is exactly
 what happened to a 2026-08-05 citations shard, which landed at 577 MB of a
 1.07 GB body and only surfaced ~36 minutes into the *ingest*, as a DuckDB
-"malformed JSON" error 355 shards deep (see docs/bugs.md). Every completed
+"malformed JSON" error 355 shards deep (see docs/bugs/). Every completed
 transfer is now measured against ``Content-Length`` before the rename, and a
 short read leaves the ``.part`` alone so the next attempt resumes the tail.
 

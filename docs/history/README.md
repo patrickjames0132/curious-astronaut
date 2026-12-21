@@ -5,7 +5,7 @@
 > This page is the index, one line per item, newest first within each theme.
 > The tags carry the true chronology; the themes are for finding things.
 > Open work lives in [OnePager.md](../../OnePager.md)'s Backlog; notable bugs
-> in [bugs.md](../bugs.md).
+> in [bugs.md](../bugs/README.md).
 >
 > **Adding an entry** (the ship's doc step, see `CLAUDE.md`): write
 > `<theme>/vX.Y.Z-<short-slug>.md`, starting with the back-link line the

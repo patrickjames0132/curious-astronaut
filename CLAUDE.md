@@ -28,8 +28,9 @@ The Python package is `curious_astronaut`, the PyPI distribution is
   shipped record (every shipped item's full story + version tag) lives in
   **[docs/history/](docs/history/README.md)** (one file per shipped item, by
   theme, under a one-line-per-item index); the notable-bugs log in
-  **[docs/bugs.md](docs/bugs.md)** — split out 2026-07-16 so the OnePager stays
-  a working document.
+  **[docs/bugs/](docs/bugs/README.md)** (one file per bug, Ours or Upstream,
+  under the same kind of index) — both split out 2026-07-16 so the OnePager
+  stays a working document.
 - Backend: Python/Flask + uv (`src/curious_astronaut/`, standard src-layout,
   installed editable). Frontend: React + TS +
   Vite (`frontend/`). Graph rendering via `react-force-graph-2d`.
@@ -118,19 +119,20 @@ For each feature, follow this cycle:
    release tag gets an entry, ticket or not**: work that never had a Backlog
    item (a follow-up fix, a CVE bump, a copy sweep, an ad-hoc polish) gets a
    fresh file in the matching theme, tagged the same way. The one exception
-   is a pure bug-fix patch whose story already lives in `docs/bugs.md` under
-   that tag. The test: `grep -r` the tag in `docs/history/` and
-   `docs/bugs.md` before pushing it; if neither has it, the release isn't
+   is a pure bug-fix patch whose story already lives in `docs/bugs/` under
+   that tag (a file named for it). The test: `grep -r` the tag in `docs/history/` and
+   `docs/bugs/` before pushing it; if neither has it, the release isn't
    documented. (Rule tightened 2026-12-18, when a sweep found five tags
    recorded nowhere; the single 10,900-line `history.md` was split into
-   per-item files the same day.) **Bump the version in `OnePager.md`'s
+   per-item files the same day, and the 3,000-line `bugs.md` on 2026-12-20.) **Bump the version in `OnePager.md`'s
    `Status:` line** to the release you're tagging, and refresh its summary
    if the release adds a headline feature. Sessions ship minutes apart from
    other worktrees, so it goes stale fast if only some releases touch it
    (it sat at v9.8.1 through v9.58.0). If a **notable bug** was found & fixed along the
-   way — non-obvious root cause, surprising repro, a lesson worth keeping — add
-   an entry to **`docs/bugs.md`** (newest-first; see its
-   header for the format). It has two halves: **Ours** (we wrote it, we fixed
+   way — non-obvious root cause, surprising repro, a lesson worth keeping —
+   write it up as **`docs/bugs/<ours|upstream>/vX.Y.Z-<short-slug>.md`** and
+   add its line to the top of its half in **`docs/bugs/README.md`** (see that
+   index's header for the format). It has two halves: **Ours** (we wrote it, we fixed
    it) and **Upstream** (a provider's data/service is wrong — we can only work
    around it, so the entry justifies code that looks paranoid and stops a later
    cleanup deleting the guard). File by *where the root cause lives*, not who
@@ -387,7 +389,7 @@ because they constrain how you edit the workflow:
   only. Getting this wrong fails *only* on the real trigger, since the rehearsal
   runs on a branch and passes regardless — that's how v8.2.0 died at
   `Tag "v8.2.0" is not allowed to deploy to testpypi` (see
-  [docs/bugs.md](docs/bugs.md)).
+  [docs/bugs/](docs/bugs/README.md)).
 - **`uv build` refuses a cache dir inside the source tree**, so `release.yml`
   sets no `UV_CACHE_DIR` even though `ci.yml` does. `ci.yml` gets away with it
   because `uv sync`/`uv run` don't care; `uv build` copies the tree to make the
@@ -454,7 +456,7 @@ The five sessions:
   way:** until v8.2.0 this session ran `trivy fs` with no `--exit-code`, so it
   reported and then exited 0 — a CRITICAL `anyio` CVE printed inside a run whose
   summary said `security: success`, and shipped anyway (see
-  [docs/bugs.md](docs/bugs.md)). Don't reintroduce a check that cannot fail.
+  [docs/bugs/](docs/bugs/README.md)). Don't reintroduce a check that cannot fail.
 
 **`git add` a brand-new file before running the gate.** pre-commit's
 `--all-files` enumerates with `git ls-files`, so **untracked files are invisible

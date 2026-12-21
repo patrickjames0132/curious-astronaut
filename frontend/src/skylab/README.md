@@ -535,7 +535,7 @@ the server (a name taken, a note gone) shows in the header.
 - **It never clobbers an edit made elsewhere.** Every save names the
   version the note was read at: its modification time, kept as the string
   the server sent. As a number it was rounded (19 digits, past 2^53), and
-  every save was a false conflict (`docs/bugs.md`). If the file changed since,
+  every save was a false conflict (`docs/bugs/`). If the file changed since,
   because another editor or a sync client touched it, the server answers 409
   and a banner offers **Keep this version** (save again, naming the time on
   disk) or **Load the one on disk**. Autosave waits while the banner is up.

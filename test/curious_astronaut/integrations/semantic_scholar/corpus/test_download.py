@@ -7,7 +7,7 @@ Every test drives a fake ``urlopen`` that can hang up mid-body on demand — the
 one behaviour that matters here, because CPython's ``HTTPResponse.read(amt)``
 reports a dropped connection as an ordinary empty read. The regression these
 tests lock down: a truncated body must never be renamed to the final ``.gz``
-nor checkpointed done (see ``download.py``'s module docstring and docs/bugs.md).
+nor checkpointed done (see ``download.py``'s module docstring and docs/bugs/).
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>

@@ -101,7 +101,7 @@ floor is a **dust filter** and nothing more — it drops stray specks (a
 sparse diagrams are made of. It was originally 4000 pt², which silently
 discarded every piece of Sutton & Barto's backup diagrams (each arrow
 column is a few hundred pt²); the lesson — filter dust at the input,
-judge *size* only on the finished answer — is written up in `docs/bugs.md`.
+judge *size* only on the finished answer — is written up in `docs/bugs/`.
 
 **Step 3 — seed a region from the caption.** For a figure caption, look
 ABOVE it (fall back to below): every candidate whose bottom edge is within
