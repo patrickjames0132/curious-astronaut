@@ -1,0 +1,17 @@
+/* A data provider's logo (ProviderLogo.tsx). The dark theme is the default;
+   the light theme swaps in the black marks. Sizing is the caller's. */
+.provider-logo {
+  flex: none;
+}
+
+.provider-logo.is-light {
+  display: none;
+}
+
+:root[data-theme='light'] .provider-logo.is-dark {
+  display: none;
+}
+
+:root[data-theme='light'] .provider-logo.is-light {
+  display: inline;
+}

@@ -34,6 +34,11 @@ ui/
   DatabaseGlyph.tsx    — the data-source cylinder, shared by the rail's
                          data-source picker and the first-run setup's
                          data-providers page (v9.57.0)
+  ProviderLogo.tsx     — a data provider's logo (`public/logos/`), a white
+                         and a black copy with CSS showing the one for the
+                         theme (`providerLogo.css`): the setup's
+                         data-providers labels and, since v9.88.0, the
+                         badge on the rail's cylinder
   SlidersGlyph.tsx     — the folded-controls icon, shared by the citation
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button

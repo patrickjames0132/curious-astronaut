@@ -259,6 +259,7 @@
 
 ## UI & rendering polish
 
+- `v9.88.0` [The rail's data source wears its logo as a badge](ui-polish/v9.88.0-the-rail-s-data-source-wears-its.md)
 - `v9.87.0` [A warning card on setup's last page when no data key was given](ui-polish/v9.87.0-a-warning-card-on-setup-s-last.md)
 - `v9.86.0` [A slightly bigger Nova in the setup modal](ui-polish/v9.86.0-a-slightly-bigger-nova-in-the-setup.md)
 - `v9.85.0` [Nova thinking turns his body as the hover does, the thinking head on top](ui-polish/v9.85.0-nova-thinking-turns-his-body-as.md)

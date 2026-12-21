@@ -440,6 +440,63 @@
   cursor: not-allowed;
 }
 
+/* The chosen source's logo, badged on the cylinder's upper-right corner in
+   both rail states (v9.88.0, Patrick): the white mark on an accent disc,
+   with a thin notch cut out of the cylinder around it. The disc is what
+   makes it read as a badge. A bare white logo over a notch showed the dark
+   panel through the gaps in the mark, so the cylinder looked bitten rather
+   than badged, and the notch, round around a mark that isn't, couldn't hug
+   it. The cylinder is masked rather than the disc ringed in the panel
+   colour because the row's hover and active fills are translucent, so a
+   ring would show as a patch. Disc and notch share one centre, (16.5, 1.5)
+   in the svg's own 16px box, which sits 2px into the 20px glyph lane; the
+   notch is a pixel wider than the disc. */
+.rail-provider-glyph {
+  position: relative;
+}
+.rail-provider-glyph > svg {
+  -webkit-mask: radial-gradient(circle at 16.5px 1.5px, transparent 7px, #000 7.5px);
+  mask: radial-gradient(circle at 16.5px 1.5px, transparent 7px, #000 7.5px);
+}
+.rail-provider-badge {
+  position: absolute;
+  top: -4.5px;
+  right: -4.5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.rail-provider-badge img {
+  max-width: 8.5px;
+  max-height: 8.5px;
+  object-fit: contain;
+}
+/* Semantic Scholar's mark is wide and thin, so at the shared size it
+   looked smaller than OpenAlex's round one; it takes a little more of the
+   disc. */
+.rail-provider-badge.is-s2 img {
+  max-width: 9.5px;
+  max-height: 9.5px;
+}
+/* OpenAlex's mark is bottom-heavy (two lobes under one): its ink's centre
+   of mass sits 7% below the image's middle, so centred by the box it looked
+   low on the disc. Lift it by that much. */
+.rail-provider-badge.is-openalex img {
+  transform: translateY(-0.6px);
+}
+/* The white mark in both themes: on the accent disc, the light theme's
+   black one would be all but invisible. */
+:root[data-theme] .rail-provider-badge .provider-logo.is-dark {
+  display: inline;
+}
+:root[data-theme] .rail-provider-badge .provider-logo.is-light {
+  display: none;
+}
+
 /* Collapsed: the cylinder alone, with the choice in a popup. */
 .rail-provider {
   position: relative;
