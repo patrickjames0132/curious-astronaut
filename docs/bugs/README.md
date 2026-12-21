@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [Hidden Frontier columns left phantom columns at the table's edge (v9.90.0, before release)](ours/v9.90.0-hidden-frontier-columns-left-phantom-columns.md)
 - [Citations Nova set in backticks rendered as dead code boxes (v9.78.1)](ours/v9.78.1-citations-nova-set-in-backticks-rendered-as-dead-code.md)
 - [The lecture-streaming test failed on every CI runner, never on a Mac (test only, after v9.78.0)](ours/v9.78.0-the-lecture-streaming-test-failed-on-every-ci-runner.md)
 - [A reopened exploration's first chat lost its turns on the next save (v9.59.1)](ours/v9.59.1-a-reopened-explorations-first-chat-lost-its-turns-on.md)

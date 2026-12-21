@@ -58,7 +58,7 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │                                 the Skylab card into this paper's folder
    ├─ Frontier                     frontier/Frontier.tsx — the papers that
    │                                 cited it recently, over a window the
-   │                                 reader picks (v9.79.0)
+   │                                 reader picks (v9.90.0)
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
    │  │                              objected to, numbered, quoted from its
    │  │                              citers

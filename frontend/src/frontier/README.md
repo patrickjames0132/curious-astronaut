@@ -1,6 +1,6 @@
 # `frontier/`
 
-The **Frontier** card (tool id `'frontier'`, v9.79.0): what's new around a
+The **Frontier** card (tool id `'frontier'`, v9.90.0): what's new around a
 paper. Stage 1 is **What's new**: the papers that cited it within a window
 the reader picks, from the thread's provider, as a table to sort, search
 and page through. The server does the fetching (`POST /api/frontier` and

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier card's calls (v9.79.0): every paper that cited a paper within
+ * The Frontier card's calls (v9.90.0): every paper that cited a paper within
  * a date window, from the thread's provider, as light rows the card sorts,
  * searches and pages itself; then the summaries of the rows on one page,
  * fetched when that page is shown. JSON requests, no model, cached

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier table's columns (v9.79.0): which ones the reader hid and the
+ * The Frontier table's columns (v9.90.0): which ones the reader hid and the
  * widths they dragged, as in a spreadsheet (Patrick, 2026-12-20), kept in
  * the browser for every paper's card: it's how they like to read, not
  * something about one paper. Every column can be dragged, Paper included

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier table's arithmetic (v9.79.0): sorting by a column, the search
+ * The Frontier table's arithmetic (v9.90.0): sorting by a column, the search
  * and chips, a page of rows, and the date sections ("This week", "Last
  * week", "November") a date-sorted page is split into. Pure, so the card
  * stays about layout and the tests about rules. The server sends the whole

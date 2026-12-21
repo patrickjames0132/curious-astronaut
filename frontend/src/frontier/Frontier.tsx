@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier card, stage 1 (v9.79.0): what's new around a paper. The papers
+ * The Frontier card, stage 1 (v9.90.0): what's new around a paper. The papers
  * that cited it within a window the reader picks (the past week, month,
  * three months or year, or their own dates), from the thread's provider, as
  * a table in the spirit of v0's digest (Patrick, 2026-12-20): sortable

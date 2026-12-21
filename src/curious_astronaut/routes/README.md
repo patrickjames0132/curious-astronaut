@@ -335,7 +335,7 @@ same synthesis and never paid for twice; a synthesis needs two or more members
 
 ## `frontier.py` — the Frontier card
 
-- **`POST /api/frontier`** (v9.79.0) takes the thread's paper (`id`, plus
+- **`POST /api/frontier`** (v9.90.0) takes the thread's paper (`id`, plus
   `arxiv_id`, `title`, `url` when known), its `provider`, a window (`since`,
   `until`: ISO dates, both inclusive), and returns `services/frontier.latest`'s
   card: `{source, since, until, total, capped, papers}`, every paper in the

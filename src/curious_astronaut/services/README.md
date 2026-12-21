@@ -33,7 +33,7 @@ Each feature is its own package; see each package's README:
   the `reviewer` agent into what the field objected to. **The other service
   that depends on `agents/`**, and at the top: building the card is the
   reviewer's job, and its only consumer is the route that needs it.
-- **`frontier/`** — the Frontier card (v9.79.0): the papers that cited a
+- **`frontier/`** — the Frontier card (v9.90.0): the papers that cited a
   paper within a date window, from the thread's provider, newest or most
   cited first. S2's whole reachable citer pool, filtered and hydrated here;
   OpenAlex's answered server-side. No model.

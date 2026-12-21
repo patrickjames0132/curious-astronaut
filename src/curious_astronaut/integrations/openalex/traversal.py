@@ -725,7 +725,7 @@ def citers_between(
 ) -> tuple[list[dict], int]:
     """The papers citing a work that were published in a date window.
 
-    The Frontier card's OpenAlex source (v9.79.0). Unlike S2, OpenAlex
+    The Frontier card's OpenAlex source (v9.90.0). Unlike S2, OpenAlex
     filters and sorts server-side, so this cursor-pages the window newest
     first, :data:`_PER_PAGE` at a time, and the first page's ``meta.count``
     is the window's exact total. **Its dating is coarse**: a year-only
@@ -782,7 +782,7 @@ def citers_between(
 def abstracts(work_ids: list[str]) -> dict[str, str | None]:
     """Many works' abstracts, by bare OpenAlex id.
 
-    The Frontier card's summaries (v9.79.0): one ``openalex_id:`` OR-filter
+    The Frontier card's summaries (v9.90.0): one ``openalex_id:`` OR-filter
     request per :data:`_OR_FILTER_MAX` ids, selecting only the id and the
     inverted-index abstract, which is the heavy part of a work.
 

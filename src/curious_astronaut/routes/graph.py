@@ -459,7 +459,7 @@ def api_paper_tldr() -> ResponseReturnValue:
     TL;DR of its own (every OpenAlex paper; the S2 papers S2 never
     summarized). A summary is generated only on a reader's gesture: this
     toggle, or a page of the Frontier table shown (``services/frontier``,
-    v9.79.0); never during builds or hydration, so a paper nobody reads
+    v9.90.0); never during builds or hydration, so a paper nobody reads
     never bills (Patrick's rule). Results cache permanently by node id: each paper
     costs at most one model call, ever.
 

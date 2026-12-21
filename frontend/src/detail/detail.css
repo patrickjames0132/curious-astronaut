@@ -240,7 +240,7 @@
 }
 /* The publication venue (arXiv / Nature / NeurIPS…) — the value is
    italicized (its <i>), the "Venue:" prefix stays plain. It said
-   "Publisher:" until v9.79.0, though Nature is a journal (its publisher is
+   "Publisher:" until v9.90.0, though Nature is a journal (its publisher is
    Springer Nature). */
 /* The Abstract / TL;DR block: a muted section header (matching the tag / code
    section heads) over the body text. */

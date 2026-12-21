@@ -32,11 +32,11 @@
      the Reader's own red, not gold, which the Knowledge Graph's notes use there
      (Patrick). */
   --passage-lit: var(--reader-ink);
-  /* The Criticisms card's accent: orange since v9.79.0, a fourth hue beside
+  /* The Criticisms card's accent: orange since v9.90.0, a fourth hue beside
      the blue, gold and coral (sage until then, which went to Frontier;
      Patrick). */
   --criticisms-ink: #ff8a2a;
-  /* The Frontier card's accent (v9.79.0): sage green, Criticisms' until
+  /* The Frontier card's accent (v9.90.0): sage green, Criticisms' until
      then, a sixth hue beside the blue, gold, coral, orange and purple
      (Patrick). */
   --frontier-ink: #8cc79b;

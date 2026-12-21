@@ -1,12 +1,13 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.89.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.90.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
 > course, the Reader (a paper's PDF with citations that resolve to real
-> papers), and **Nova**, the one assistant behind every view (lectures,
+> papers), **Frontier** (a paper's newest citers as a sortable table, with
+> TL;DRs), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
@@ -2524,12 +2525,11 @@ than deleted so the plan doesn't get re-proposed.
         citers come from that provider; see
         [docs/citation-coverage.md](docs/citation-coverage.md) first.
       - **Stages**, each its own minor version:
-        1. **The latest citers.** Recent papers citing this one over a
-           window the reader picks (week, month, quarter, custom). Fold in
-           or fix first "Latest Publications is thin on arXiv-only seeds"
-           (OpenAlex splits a preprint from its published version) and
-           "Reevaluate how Latest Publications distribute across their
-           bands" (citation-sorting buries brand-new work).
+        1. ~~**The latest citers.**~~ **Shipped v9.90.0** as a sortable,
+           searchable table with summaries a page at a time; see
+           [docs/history](docs/history/saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md).
+           OpenAlex's arXiv lag shipped as is, with a caveat. The two
+           Latest Publications tickets it was to fold in stay open below.
         2. **New directions.** Flag papers close to this one but unlike the
            rest of its citers — the new, interesting turn the reader would
            otherwise miss, often a 0-citation paper. Derive the signal from

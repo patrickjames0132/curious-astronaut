@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Frontier card's "What's new" (stage 1, v9.79.0): the papers that cited
+The Frontier card's "What's new" (stage 1, v9.90.0): the papers that cited
 this one within a date window the reader picks, from the thread's provider.
 The list needs no model, so it works keyless; a model only writes the
 TL;DRs a provider lacks (see :func:`details`).
@@ -334,7 +334,7 @@ def details(
     """The summaries of one page of rows: a TL;DR and the abstract.
 
     The TL;DR is S2's own when it has one, else one the summarizer writes
-    from the abstract (:func:`_write_tldrs`). The card asks twice (v9.79.0):
+    from the abstract (:func:`_write_tldrs`). The card asks twice (v9.90.0):
     first without ``write``, so S2's own and those written before show at
     once, then with it for the rows still missing one, so only those wait
     on the model (Patrick, 2026-12-21: the whole page saying "Summarizing…"

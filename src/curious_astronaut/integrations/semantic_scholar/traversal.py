@@ -436,7 +436,7 @@ def _fetch_reachable_pool(paper_id: str) -> tuple[list[dict], bool]:
 def reachable_citers(paper_id: str) -> tuple[list[dict], bool]:
     """Every citer S2 will serve for a paper, and whether that's all of them.
 
-    The Frontier card's pool (v9.79.0): it filters the pool by publication
+    The Frontier card's pool (v9.90.0): it filters the pool by publication
     date itself, because S2's citation list has no date filter and its order
     is only roughly newest-first (on DQN the first 1,000-citer page held a
     single citer from the past year), so stopping at the first out-of-window

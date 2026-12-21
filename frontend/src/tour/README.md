@@ -60,7 +60,7 @@ card has), the ↑ back)
 auto-runs on the first paper read, since v8.37.0; **CRITICISMS_TOUR** (the
 Criticisms card: where its critiques come from, the numbered criticisms and
 their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **FRONTIER_TOUR**
-(v9.79.0: the Frontier card, its window, the count and where it comes from,
+(v9.90.0: the Frontier card, its window, the count and where it comes from,
 the search and chips, the pager, the Columns menu, the sortable columns, one
 citing paper, Look
 again, the ↑ back) the same way; **SKYLAB_TOUR**

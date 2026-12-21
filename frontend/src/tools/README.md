@@ -56,7 +56,7 @@ keeps its internal names (the `'graph'` tool id, `GraphExplorer`,
   in the paper, quoted from the later papers that raised it. Its tool id is
   `'reviews'` (its first name, kept so saved threads carry over); it has no
   assistant.
-- **Frontier** (v9.79.0) opens `frontier/Frontier`, what's new around the
+- **Frontier** (v9.90.0) opens `frontier/Frontier`, what's new around the
   paper: the papers that cited it within a window the reader picks, in a
   table to sort, search and page through. Its tool
   id is `'frontier'`. No model is involved, so it carries no `needs` and works

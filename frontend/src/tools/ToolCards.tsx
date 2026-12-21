@@ -8,7 +8,7 @@
  * to). Opening a card switches the thread to that tool; clicking the
  * thread in the rail while it is on screen comes back here (`openThread`).
  * A fifth card, Skylab (v9.17.0), is a doorway rather than a tool: it opens
- * the one global Skylab at this paper's folder. Frontier (v9.79.0) is what's
+ * the one global Skylab at this paper's folder. Frontier (v9.90.0) is what's
  * new around the paper: who cited it recently.
  *
  * Authors:

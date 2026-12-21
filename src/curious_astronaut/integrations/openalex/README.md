@@ -262,7 +262,7 @@ generous limits are why it's the more rate-limit-resilient provider of the two.)
   neighbors — weaker than S2's SPECTER2, but the closest analogue) and
   `search_papers` searches via `search_papers`. `related_works` reads the work's
   `related_works` id list, then batch-hydrates via the `openalex_id:` OR filter.
-- **`services/frontier`** (v9.79.0) — the Frontier card: `citers_between`
+- **`services/frontier`** (v9.90.0) — the Frontier card: `citers_between`
   lists a window's citers server-side (each entry carrying its bare `W…`
   id), and `abstracts` fills in one page's abstracts.
 

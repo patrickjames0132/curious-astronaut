@@ -4,7 +4,7 @@
  * Description:
  * A paper's Abstract ↗ and PDF ↗ links, shared by the Citation Graph's
  * detail panel, a paper's card home (v9.24.0, Patrick: "similar to
- * citation graph") and the Frontier table's rows (v9.79.0, where they took
+ * citation graph") and the Frontier table's rows (v9.90.0, where they took
  * their icons), so none can drift on which link a paper gets.
  *
  * Authors:
@@ -95,7 +95,7 @@ export function PdfIcon() {
 
 /**
  * Render the links, as siblings, for the caller's own row to lay out, each
- * an icon and a label (v9.79.0). `url` is always the paper's landing page:
+ * an icon and a label (v9.90.0). `url` is always the paper's landing page:
  * arXiv's abstract page, else the provider's own (a Semantic Scholar page, a
  * DOI, an OpenAlex work). The small size is the Frontier table's, whose
  * narrow cells hide the labels (`.paper-link-label`) and keep the icons.

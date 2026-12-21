@@ -1,6 +1,6 @@
 # `services.frontier`
 
-The Frontier card's **What's new** (stage 1, v9.79.0): the papers that cited
+The Frontier card's **What's new** (stage 1, v9.90.0): the papers that cited
 a paper within a date window the reader picks, from the thread's provider.
 `latest(paper, provider, since, until)` is what `POST /api/frontier` calls,
 and `details(provider, detail_ids)` what `POST /api/frontier/details` calls.

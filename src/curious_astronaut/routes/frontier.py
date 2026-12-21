@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Frontier card's routes (v9.79.0): the papers that cited a paper within a
+The Frontier card's routes (v9.90.0): the papers that cited a paper within a
 date window, from the thread's provider, and the summaries of one page of
 them. Thin over ``services/frontier``, which fetches, filters and caches.
 
