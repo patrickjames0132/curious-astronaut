@@ -46,6 +46,35 @@ The related rows are filled in by the same `POST /paper/batch` as the
 citers, so they carry authors and venues too, and their summaries come
 through `details` like any row.
 
+## The briefing (stage 3)
+
+`briefing_events(paper, provider, since, until, related_from=…)`, behind
+`POST /api/frontier/briefing`: the window summarized in Nova's lecture voice and
+grouped into themes, by the `briefer` agent (`agents/orchestrators/briefer`,
+on the researcher's model), every citation and theme member a real row.
+
+* **Which rows** (`_briefed`): all of them up to `briefer.MAX_PAPERS` (80);
+  past that, the related papers most citers recommended take up to a
+  quarter of the room and the most-cited citers the rest, either kind
+  filling what the other leaves (Patrick, 2026-12-21).
+* **What it reads**: each row's TL;DR, else its abstract, through
+  `details(…, write=False)`, so a briefing never writes TL;DRs, and a row
+  with neither goes in on its title.
+* **Cached** for a day per provider, paper, window and `related_from`
+  (`frontier:v1:brief:…`); `fresh` writes it anew. The card it reads comes
+  from `latest`, cached the same way.
+* **Streamed** (Patrick, 2026-12-21): `("summary", text)` each time the
+  summary so far grows (`briefer.stream_brief`), then `("done", briefing)`:
+  `{summary, sources, themes, read, total}`; the summary cites rows as
+  `[n]`, `sources` maps each `n` to a row id, themes are `{label, summary,
+  paper_ids}`. A cached briefing is one `done`; `peek` answers only that, or
+  nothing, never writing (the card's load-time check, so a kept briefing
+  survives a page refresh). `briefing(…)` is the same,
+  whole: the last event.
+
+Written only on the reader's word (Write briefing), one model call per
+window; the route answers 503 without the researcher's model.
+
 ## Two tiers: the whole window, then a page's summaries
 
 The card is a table the reader sorts, searches and pages **in the browser**

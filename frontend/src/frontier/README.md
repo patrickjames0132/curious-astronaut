@@ -13,7 +13,8 @@ TL;DR" and the rest works, so the card carries no `needs`.
 ```
 Frontier.tsx — the card: window pills, the custom range, Look again, the
                count and its caveats, the search and chips, the sticky
-               bar (count, Auto-summarize, Columns, per page, pager),
+               bar (count, Columns, pager, per page), Auto-summarize in
+               the TL;DR's header (the Paper's when the TL;DR folds),
                the table and its date
                sections, the summaries a page at a time; loading, error
                and empty states
@@ -23,6 +24,8 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
                kept in localStorage with the Auto-summarize switch; which
                columns a card of a given width draws or folds; a drag's
                limits
+Briefing.tsx — the briefing panel over the table (stage 3): Write
+               briefing, the summary's numbered citations, the themes
 relatedFrom.ts — how many newest citers are asked for related papers
                (Settings → Frontier), kept in localStorage, live
 window.ts    — the window: presets to ISO dates (pure, tested apart), the
@@ -134,7 +137,7 @@ TL;DR behind Show more, which a row without one didn't need.) If even Paper
 alone can't fit at a dragged width,
 the dragged widths are set aside for the defaults. Folded, a column can't
 be sorted by; search still finds it. At 640px the bar also drops its words
-(the count, "Per page", "Columns", "Auto-summarize"), a container query.
+(the count, "Per page", "Columns"), a container query.
 
 **What folds is decided in code, not CSS.** The first build hid cells with
 container queries at fixed widths, which went wrong twice (Patrick,
@@ -207,11 +210,14 @@ written 40 of 117 rows, none that had S2's own).
 **Summarize and Auto-summarize.** A row with an abstract and no TL;DR has a
 **Summarize** button (Patrick: "the auto-summarize implies there should be
 a manual summarize"), which writes that one. **Auto-summarize**, a switch
-in the bar ("in case the user doesn't want to waste tokens"), presses it
+("in case the user doesn't want to waste tokens"), presses it
 for every such row on the page; it's on by default and kept in localStorage
 (`curious_astronaut.frontier.autoSummarize`). A row a write gave nothing
 for (`UNWRITTEN`: a model failing) isn't asked again automatically, and
-its button's tooltip says what happened. Writes aren't cancelled by paging
+its button's tooltip says what happened. The switch sits in the TL;DR
+column's header, the column it fills, and in the Paper's header when the
+TL;DR folds under each title (Patrick, 2026-12-21; it began in the bar).
+Writes aren't cancelled by paging
 on: what they write is kept, in `DETAILS` and on the server. Without a
 model (`useFeatureReady('tldr')`) the switch is disabled and such rows say
 "No TL;DR"; a paper with no abstract says so. Hiding the TL;DR column asks
@@ -259,6 +265,39 @@ there are related rows, so OpenAlex cards and a setting of 0 look as
 before. The setting (`relatedFrom.ts`) is part of the fetch's cache key,
 so changing it fetches anew.
 
+## The briefing (stage 3)
+
+A panel between the caveats and the search (`Briefing.tsx`), folded to one
+line ("Briefing · 4 themes · from 80 of 312 papers") until opened, by the
+round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
+title it went unnoticed). **Write briefing** asks `POST
+/api/frontier/briefing`: one model call per window
+on the reader's word (Patrick, 2026-12-21: like Summarize, opt-in), kept
+for the day on the server and for the session here (`BRIEFS`; a write
+still out is joined, as `look` joins a card). Greyed out, with a tooltip,
+without the researcher's model (`useFeatureReady('briefing')`).
+
+* **Streamed**: the summary fills in as it's written ("Writing" with
+  `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a
+  remount mid-write rejoins); its numbers stay plain until the whole
+  arrives with their papers, then turn into buttons.
+* **Citations** are the rows': each `[n]` in the summary is a small numbered
+  button that opens its paper as its own thread, its title in the tooltip;
+  the server already struck any number that isn't a row.
+* **Themes** are chips: one narrows the table to its papers
+  (`FrontierFilter.theme`), and while it does, a "theme ×" chip in the
+  filter row says so and clears it, so a folded briefing never hides why
+  the table shrank. A new window drops the theme (its papers were the old
+  window's).
+* **Kept across a refresh**: on load the panel asks the server for the
+  day's briefing with `peek` (`peekFrontierBriefing`, never a model call),
+  once per window (`PEEKED`), so a kept one comes back folded, caret and
+  Write again showing. Write again always writes anew (`fresh`).
+* A write that finishes after the reader moved to another window is kept
+  for that window, never shown on the new one.
+* Hidden while the table is a start borrowed from another window (stage 2's
+  head start), since the briefing is about the window's own papers.
+
 ## Later stages
 
 There are no tabs yet. The tab bar arrives with stage 4's **What's still
@@ -274,7 +313,10 @@ Stages 2–5 are in `OnePager.md`'s Frontier item.
 what fills, Auto-summarize kept, the drag's limits)
 and `test/frontier/Frontier.test.tsx` (the fetch, the first page and its
 summaries, the TL;DR cell and the links, paging and per page, sorting,
-search and chips, the dots and the Citers/Related chips, the page box and
+search and chips, the briefing (written on the word, citations, themes as
+filters, folding, streaming with its numbers plain until the end, a
+failure and its retry; its client's event stream in
+`test/api/frontier.test.ts`), the dots and the Citers/Related chips, the page box and
 « », window changes and the custom dates' Search, the head start from
 another window's card, both retries, empty, opening a citer,
 the Columns menu and the columns it leaves, folding on a narrow card, a

@@ -30,6 +30,8 @@ export const FEATURE_AGENTS = {
   reviews: ['researcher', 'summarizer'],
   /** The detail panel's generated TL;DR. */
   tldr: ['summarizer'],
+  /** Frontier's briefing: the researcher's model writes it. */
+  briefing: ['researcher'],
 } as const
 
 /** A model-backed feature, as {@link FEATURE_AGENTS} names it. */

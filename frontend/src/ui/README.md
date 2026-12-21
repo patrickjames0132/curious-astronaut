@@ -19,6 +19,10 @@ ui/
                          chips' glow became the shared `.glow-btn`
                          (`app.css`, v9.73.0), worn by the graph's
                          Interconnect chip too
+  WorkingDots.tsx      — an ellipsis whose dots pulse in turn, after a
+                         word saying what's under way: the Citation Graph's
+                         working word (v9.73.0) and Frontier's briefing
+                         "Writing…" (shared since v9.93.0)
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)

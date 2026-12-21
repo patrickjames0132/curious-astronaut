@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 
 from curious_astronaut.agents import factory
-from curious_astronaut.agents.orchestrators import summarizer
+from curious_astronaut.agents.orchestrators import briefer, summarizer
 from curious_astronaut.agents.orchestrators.summarizer.config import AGENT_ID as SUMMARIZER_ID
 from curious_astronaut.integrations import openalex
 from curious_astronaut.integrations import semantic_scholar as s2
@@ -278,3 +278,49 @@ def test_details_without_write_only_reads_written_tldrs(monkeypatch):
     found = frontier.details("openalex", ["W7", "W8"], write=False)
     assert found["W7"]["tldr"] == "Written before." and found["W7"]["written"] is True
     assert found["W8"]["tldr"] is None
+
+
+def test_the_briefing_reads_the_cards_rows_with_their_summaries_and_is_cached(calls, monkeypatch):
+    seen = []
+
+    def stream_brief(target, papers):
+        seen.append((target, papers))
+        yield "New"
+        yield "New [1]."
+        yield briefer.Briefing(summary="New [1].", sources={"1": papers[0].id}, themes=[],
+                               read=len(papers))
+
+    monkeypatch.setattr(briefer, "stream_brief", stream_brief)
+    # A peek before any briefing is written finds nothing, and writes nothing.
+    assert list(frontier.briefing_events(PAPER, "s2", "2026-11-01", "2026-12-19", peek=True)) == []
+    assert seen == []
+    events = list(frontier.briefing_events(PAPER, "s2", "2026-11-01", "2026-12-19"))
+    assert [kind for kind, _value in events] == ["summary", "summary", "done"]
+    assert events[0] == ("summary", "New")
+    # A cached briefing comes back whole, at once.
+    again = list(frontier.briefing_events(PAPER, "s2", "2026-11-01", "2026-12-19"))
+    assert [kind for kind, _value in again] == ["done"] and len(seen) == 1
+    peeked = list(frontier.briefing_events(PAPER, "s2", "2026-11-01", "2026-12-19", peek=True))
+    assert peeked == again
+    seen.clear()
+    found = frontier.briefing(PAPER, "s2", "2026-11-01", "2026-12-19", fresh=True)
+    target, papers = seen[0]
+    assert target.title == "Playing Atari" and target.since == "2026-11-01"
+    assert [paper.id for paper in papers] == ["CorpusId:2", "CorpusId:6", "CorpusId:3"]
+    # Summaries are read, never written: S2's TL;DR where it has one.
+    assert papers[0].tldr == "A short summary." and papers[0].abstract == "The abstract."
+    assert found == {"summary": "New [1].", "sources": {"1": "CorpusId:2"}, "themes": [],
+                     "read": 3, "total": 3}
+
+
+def test_a_big_window_briefs_the_most_cited_and_the_most_recommended(monkeypatch):
+    monkeypatch.setattr(briefer, "MAX_PAPERS", 8)
+    citers = [{"id": f"c{index}", "relation": "citer", "citation_count": index}
+              for index in range(20)]
+    related = [{"id": f"r{index}", "relation": "related", "recommended_by": index}
+               for index in range(5)]
+    picked = [row["id"] for row in frontier._briefed({"papers": citers + related})]
+    assert picked == ["c19", "c18", "c17", "c16", "c15", "c14", "r4", "r3"]
+    # Few citers: the related papers fill the room they leave.
+    picked = [row["id"] for row in frontier._briefed({"papers": citers[:3] + related * 2})]
+    assert picked[:3] == ["c2", "c1", "c0"] and len(picked) == 8

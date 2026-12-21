@@ -29,6 +29,7 @@ import { CHIP_TYPES, REL_COLOR, REL_LABEL, SURVEY_COLOR } from '../theme'
 import { CITE_SLIDER_STEPS, citationThreshold } from '../model'
 import '../graph.css'
 import SlidersGlyph from '../../ui/SlidersGlyph'
+import WorkingDots from '../../ui/WorkingDots'
 import type { PaperLinksStatus } from '../hooks/usePaperLinks'
 import { usePresence } from '../../ui/usePresence'
 
@@ -136,22 +137,6 @@ function LinksGlyph() {
       <circle cx="2.5" cy="9.5" r="1.7" fill="currentColor" stroke="none" />
       <circle cx="9.5" cy="9.5" r="1.7" fill="currentColor" stroke="none" />
     </svg>
-  )
-}
-
-/**
- * Three dots that pulse in turn, after a word saying what's under way. Each
- * keeps its place while it fades, so the word beside them never shifts.
- *
- * @returns The animated ellipsis; screen readers hear a plain "…".
- */
-function WorkingDots() {
-  return (
-    <span className="working-dots" aria-label="…">
-      <i aria-hidden="true">.</i>
-      <i aria-hidden="true">.</i>
-      <i aria-hidden="true">.</i>
-    </span>
   )
 }
 

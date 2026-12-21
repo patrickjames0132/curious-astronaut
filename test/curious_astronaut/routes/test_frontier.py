@@ -90,3 +90,39 @@ def test_details_route_rejects_a_bad_body_and_names_a_failing_provider(client, m
     monkeypatch.setattr(frontier, "details", s2_down)
     response = client.post("/api/frontier/details", json={"provider": "s2", "ids": ["CorpusId:2"]})
     assert response.status_code == 502 and "Semantic Scholar" in response.get_json()["error"]
+
+
+def test_briefing_route_needs_a_model_and_streams_or_names_what_failed(client, monkeypatch):
+    from curious_astronaut.agents import factory
+
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
+    response = client.post("/api/frontier/briefing", json=BODY)
+    assert response.status_code == 503
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: True)
+    seen = []
+
+    def briefing_events(paper, provider, since, until, *, fresh=False, peek=False,
+                        related_from=-1):
+        seen.append((provider, since, until, fresh, related_from, peek))
+        yield "summary", "So far"
+        yield "done", {"summary": "So far.", "sources": {}, "themes": [], "read": 0, "total": 0}
+
+    monkeypatch.setattr(frontier, "briefing_events", briefing_events)
+    response = client.post("/api/frontier/briefing",
+                           json={**BODY, "provider": "openalex", "fresh": True, "related_from": 3})
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200 and response.mimetype == "text/event-stream"
+    assert 'event: summary\ndata: {"text": "So far"}' in body
+    assert "event: done" in body
+    assert seen[0] == ("openalex", "2026-11-01", "2026-12-19", True, 3, False)
+    client.post("/api/frontier/briefing", json={**BODY, "peek": True}).get_data()
+    assert seen[1][-1] is True
+
+    def broken(*args, **kwargs):
+        yield "summary", "Half"
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(frontier, "briefing_events", broken)
+    body = client.post("/api/frontier/briefing", json=BODY).get_data(as_text=True)
+    assert "event: error" in body and "briefing" in body
+    assert client.post("/api/frontier/briefing", json={"since": "x"}).status_code == 400

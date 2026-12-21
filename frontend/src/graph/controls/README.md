@@ -170,7 +170,7 @@ canvas about what "a reference" looks like, and both style via
   once they are. While the links load and until the graph has settled
   around them (`linksBusy`) the glyph turns to a spinner and the chip is
   held, its word saying which way it's going — "Linking up…" or
-  "Restoring…" — the dots pulsing in turn (`WorkingDots`). **Its state only
+  "Restoring…" — the dots pulsing in turn (`ui/WorkingDots`). **Its state only
   changes once the graph has settled:** flipping it at the click claimed
   links that weren't drawn yet. The status beside it, on the same row,
   gives the count once it has, or the error, after which a click retries. Its state is saved with the thread's
