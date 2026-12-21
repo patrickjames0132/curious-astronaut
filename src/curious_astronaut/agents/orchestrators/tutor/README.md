@@ -308,6 +308,12 @@ enough to ship.
   breaks or renumbers. Only what's placed, never the candidates; a web
   image and an ar5iv one keep their links, and a figure that can't be
   pinned keeps its live one.
+- **A paper's figure names its paper** (v9.83.0): the candidate and the
+  placed `LessonImage` carry `paper` and `provider` (a searched paper's node
+  id; the course paper's `paper_ref`, its arXiv id when it has one), as an
+  answer's figure does, so the card opens the paper's Reader at the figure
+  (`frontend/src/figures/FigureLink`) rather than following `link`, its
+  arXiv page or PDF, to a new tab. Library and web images carry neither.
 
 The candidate gathering is adapted from `feature/visuals`' `figures.py`,
 which built and reviewed it on 2026-10-16.

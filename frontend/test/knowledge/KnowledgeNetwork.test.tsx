@@ -23,6 +23,7 @@ import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
   knowledgeLessonCleared,
+  knowledgeLessonWritten,
   knowledgeOpened,
   newExploration,
   type ThreadRecord,
@@ -607,7 +608,7 @@ it('a lesson built on the library says so under it, and opens its passages (v9.7
     handlers.onDone()
   })
   act(() => {
-    store.dispatch(knowledgeLessonCleared({ threadId: 'dqn', nodeId: 'q learning' }))
+    store.dispatch(knowledgeLessonCleared({ threadId: 'dqn', nodeIds: ['q learning'] }))
   })
   await waitFor(() => expect(course().nodes['q learning'].lesson).toBe('Rewritten.'))
   expect(course().nodes['q learning'].grounding).toBeUndefined()
@@ -758,11 +759,110 @@ it('stops every selected lesson being written at once (v9.78.0)', async () => {
   fireEvent.click(screen.getByText('select: Q-learning'))
   expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
   fireEvent.click(screen.getByText(/^select: TD learning/))
-  fireEvent.click(screen.getByRole('button', { name: 'Stop 2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
 
   expect(signals.every((signal) => signal?.aborted)).toBe(true)
-  expect(screen.queryByRole('button', { name: /^Stop( \d)?$/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Stop/ })).toBeNull()
   expect(await screen.findByText('Lesson stopped')).toBeTruthy()
+})
+
+it('rewrites the selected lessons a few at a time, and Stop takes back those waiting (v9.83.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  await screen.findByText('node: Q-learning')
+  // The paper and its two concepts, each with a lesson.
+  const written = Object.keys(course().nodes)
+  act(() => {
+    for (const nodeId of written)
+      store.dispatch(knowledgeLessonWritten({ threadId: 'dqn', nodeId, text: `Old ${nodeId}.` }))
+  })
+  // Each run waits to be finished by hand, or stopped.
+  const runs: { finish: () => void; signal?: AbortSignal }[] = []
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(
+    (_body, handlers) =>
+      new Promise<void>((resolve, reject) => {
+        runs.push({
+          finish: () => {
+            handlers.onToken('New.')
+            handlers.onDone()
+            resolve()
+          },
+          signal: handlers.signal,
+        })
+        handlers.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      }),
+  )
+  fireEvent.click(screen.getByText(/^select: Playing Atari/))
+  fireEvent.click(screen.getByText(/^select: Q-learning/))
+  fireEvent.click(screen.getByText(/^select: TD learning/))
+  fireEvent.click(screen.getByRole('button', { name: 'Rewrite' }))
+
+  // All three cleared at once; two written at a time, past the cache.
+  for (const nodeId of written) expect(course().nodes[nodeId].lesson).toBeUndefined()
+  await waitFor(() => expect(lesson).toHaveBeenCalledTimes(2))
+  expect(lesson.mock.calls.every(([body]) => body.fresh === true)).toBe(true)
+  // The third counts as being written: Stop takes it back too, all three
+  // (no badge: it acts on the whole selection).
+  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
+
+  // One lands; the one waiting starts, and Stop's badge says 2 of the 3.
+  act(() => runs[0].finish())
+  await waitFor(() => expect(lesson).toHaveBeenCalledTimes(3))
+  expect(Object.values(course().nodes).filter((node) => node.lesson === 'New.')).toHaveLength(1)
+
+  // Stop ends the rest, and nothing more starts.
+  fireEvent.click(screen.getByRole('button', { name: 'Stop, 2 of 3' }))
+  expect(runs.slice(1).every((run) => run.signal?.aborted)).toBe(true)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(lesson).toHaveBeenCalledTimes(3)
+})
+
+it('stops a rewrite still waiting its turn before it starts (v9.83.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  const { lesson } = endlessLessons()
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  await screen.findByText('node: Q-learning')
+  const ids = Object.keys(course().nodes)
+  act(() => {
+    for (const nodeId of ids)
+      store.dispatch(knowledgeLessonWritten({ threadId: 'dqn', nodeId, text: 'Old.' }))
+  })
+  for (const title of ['Playing Atari', 'Q-learning', 'TD learning'])
+    fireEvent.click(screen.getByText(new RegExp(`^select: ${title}`)))
+  fireEvent.click(screen.getByRole('button', { name: 'Rewrite' }))
+  await waitFor(() => expect(lesson).toHaveBeenCalledTimes(2))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  // The waiting one never started; all three stay cleared, to write on asking.
+  expect(lesson).toHaveBeenCalledTimes(2)
+  for (const nodeId of ids) expect(course().nodes[nodeId].lesson).toBeUndefined()
+  // Rewrite offers them all again, to write them on asking.
+  expect(screen.getByRole('button', { name: 'Rewrite' })).toBeTruthy()
+})
+
+it('writes unwritten lessons for the first time from Rewrite, beside written ones (v9.83.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  const { lesson } = endlessLessons()
+  const store = mount()
+  const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
+  await screen.findByText('node: Q-learning')
+  const written = Object.keys(course().nodes).find((nodeId) => nodeId !== course().rootId)!
+  act(() => {
+    store.dispatch(knowledgeLessonWritten({ threadId: 'dqn', nodeId: written, text: 'Old.' }))
+  })
+  fireEvent.click(screen.getByText(/^select: Q-learning/))
+  fireEvent.click(screen.getByText(/^select: TD learning/))
+  // One written, one never: Rewrite takes both.
+  fireEvent.click(screen.getByRole('button', { name: 'Rewrite' }))
+  await waitFor(() => expect(lesson).toHaveBeenCalledTimes(2))
+  // Only the written one goes past the cache; the other is a first write.
+  const fresh = lesson.mock.calls.map(([body]) => !!body.fresh).sort()
+  expect(fresh).toEqual([false, true])
+  // Both writing now: nothing left for Rewrite.
+  expect(screen.queryByRole('button', { name: /^Rewrite/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
 })
 
 it('shows the tutor working as one line that unfolds into every step so far', async () => {

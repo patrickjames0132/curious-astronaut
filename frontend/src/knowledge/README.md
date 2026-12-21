@@ -437,10 +437,24 @@ appears.
   cluttered", five pills sitting on the legend in a see-through fill and
   running under the lesson panel) it lives inside `.knowledge-footer` and
   rises off that row's top, so a legend wrapped to two lines lifts it too.
-  It's opaque, never wider than the canvas, and ranks its actions: the
-  two it is for (✓ I know these, ◆ Synthesize) are pills, while **■ Stop**
-  and **Hide** (the ⋮ menu's crossed-out eye) are quiet marks and Clear is
-  a small ✕. `SelectionBar` folds to its icons when it doesn't fit, each
+  It's opaque, never wider than the canvas, and orders its actions: the
+  two it is for (✓ I know these, ◆ Synthesize) first, then **Rewrite**
+  (v9.83.0, the ⋮ menu's pencil), **■ Stop** and **Hide** (the menu's
+  crossed-out eye), and Clear a small ✕. Stop and Hide were quiet word
+  marks until v9.83.0, when Patrick found them another font and size
+  beside the pills: every action is now a pill of one size, each in its own
+  ink (`--mark-ink`: accent, teal, gold `--seed-ref`, red `--stop-ink`,
+  grey `--muted`), and a click leaves no focus ring (the keyboard's shows).
+  **Counts are badges, never words** (v9.83.0, Patrick, after "Rewrite 3"
+  and "Stop 2"): a pill carries a small round badge in its ink saying how
+  many it acts on, **only when that's fewer than the selection**, which
+  the bar's own count already says. So five picked with three known reads
+  **✓ I know these ②**, the two it will check off (before, nothing said it
+  would change only two); Rewrite counts the written ones, Stop those
+  writing or queued, Hide all but the paper, Synthesize the concepts and
+  syntheses. A pill's accessible name carries it too ("Stop, 2 of 3").
+  A mixed known/unknown selection stays one action, not a split pair: it
+  checks off the rest, then turns to Not known for them all. `SelectionBar` folds to its icons when it doesn't fit, each
   named in its tooltip and accessible name. That's measured, not a
   breakpoint (a first cut guessed 560px and still clipped): on any change
   of canvas width or contents it lays out in full before paint and folds if
@@ -781,6 +795,22 @@ branch, the way the assistant shows figures in its answers.
   `knowledgeLessonCleared` drops the lesson, its images and `fitFor` and
   marks it `freshLesson`, so the open-lesson effect writes it again past
   the server's cache (`fresh: true`; a synthesis's route honours it too).
+- **Rewrite, for a selection** (v9.83.0): the selection bar's **Rewrite**
+  (the same pencil as the menu's, badged with how many when that's fewer
+  than the selection), shown while any picked lesson isn't being written.
+  It writes them all from scratch: a written lesson again, past the cache,
+  and an unwritten one for the first time (Patrick: "a little misleading",
+  but one button rather than a Write beside a Rewrite).
+  `knowledgeLessonCleared` takes a list (an unwritten item it leaves as
+  it is), and `KnowledgeNetwork` queues the ids (`rewriteQueue`), starting them **a few at a
+  time**: as many as the reader's count for writing as items arrive (2 by
+  default) leaves room for beside every lesson already being written, the
+  next as each lands. So a dozen picked lessons aren't a dozen runs at once.
+  A queued lesson counts as being written to the bar, so **■ Stop** takes
+  it out of the queue before it starts. The queue is the view's own: leave
+  the tool and what hadn't started stays cleared, to be written when it's
+  opened, as any unwritten lesson is. Not offered on a hidden selection,
+  where nothing would show the lessons being written.
 - **Markers in the lesson, like an answer's.** The tutor writes a
   `<<FIG n>>` line after each image's paragraph, the slot-tagged `images`
   sit on the node, and the panel splits it with the shared `figures/split`

@@ -126,6 +126,14 @@ opens. **Lecture figures link too since
 v9.68.0**: their beat figure carries `label`, `link` and `paper`
 (`teacher/transcript/BeatList`'s `asAnswerFigure`), so a lecture's card
 heads with the figure's own designation and leads where an answer's does.
+**Lesson figures too since v9.83.0**: a lesson's paper figure linked only
+its arXiv page until then, with no `paper`, so its label and credit opened
+the abstract in a new tab (Patrick, 2026-12-20). The tutor's placed image
+now carries `paper` and `provider` as an answer's figure does (the paper's
+node id, or the course paper's arXiv id, which `openPaper` opens just the
+same), and a figure saved without one whose link is an arXiv page has its
+id read off the link (`arxivPaper`), so lessons written before open in the
+Reader too.
 The same `FigureLink` is the **"source" word on the figure's trace chip**
 (`teacher/transcript/ChatMessage`), so chip and caption can't lead to
 different places. Verified by `test/figures/FigCard.test.tsx` and

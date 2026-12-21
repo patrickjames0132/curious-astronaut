@@ -6,9 +6,20 @@
  * done with the picked nodes, floating just above the legend's row. Patrick
  * found it "really cluttered" at v9.78.0 (five pills on the legend in a
  * see-through fill, running under the lesson panel), so it ranks its
- * actions: the two it is for, ✓ I know these and ◆ Synthesize, are pills;
- * Stop and Hide (an eye crossed out) are quiet marks; Clear is a small ✕,
- * as Esc does.
+ * actions: the two it is for, ✓ I know these and ◆ Synthesize, come first;
+ * then Rewrite (v9.83.0), Stop and Hide (an eye crossed out); Clear is a
+ * small ✕, as Esc does. Since v9.83.0 every action is a pill of one size,
+ * each in its own ink (Rewrite gold, Stop red, Hide grey): the quieter
+ * word-marks read as another font and size beside the pills (Patrick).
+ * A pill's count is a badge in its ink (v9.83.0), never in its words: how
+ * many it acts on, shown only when that's fewer than the selection (✓ I
+ * know these ② of five, three already known), since the bar's own count
+ * says the rest.
+ *
+ * Rewrite writes the picked lessons again, past the cache, as the panel's
+ * "Rewrite this lesson" does one, and those never written for the first
+ * time (Patrick: a little misleading, but one button for both); `KnowledgeNetwork` starts
+ * them a few at a time, and Stop takes back those still waiting too.
  *
  * Hide keeps the bar, whole (v9.78.0, Patrick): the selection stays, now
  * "3 hidden", and Hide becomes **Unhide** (the eye open). Everything else
@@ -37,10 +48,15 @@ export interface SelectionBarProps {
   hidden?: { extra: number; onUnhide: () => void }
   /** Every picked node is known already: the first action takes them back. */
   allKnown?: boolean
+  /** How many the first action changes: those not yet known, or, when
+   *  every one is, them all. */
+  knownCount?: number
   /** Check them all off, or take them all back. */
   onKnown?: () => void
   /** Two or more can be synthesized. */
   canSynthesize?: boolean
+  /** How many of them go into a synthesis (concepts and syntheses). */
+  synthesisCount?: number
   /** A synthesis is being named. */
   synthesizing?: boolean
   /** Why Synthesize is refused (a pick inside another), if it is. */
@@ -53,8 +69,13 @@ export interface SelectionBarProps {
   writingCount?: number
   /** Stop those lessons. */
   onStop?: () => void
-  /** Anything picked but the paper, which can't be hidden. */
-  canHide?: boolean
+  /** How many picked lessons Rewrite writes: again if written, for the
+   *  first time if not; none already being written. */
+  rewriteCount?: number
+  /** Write them (again). */
+  onRewrite?: () => void
+  /** How many can be hidden: everything picked but the paper. */
+  hideCount?: number
   /** Hide them. */
   onHide?: () => void
   /** Drop the selection. */
@@ -70,15 +91,19 @@ export interface SelectionBarProps {
  * @param props.count How many nodes are picked.
  * @param props.hidden The picked nodes are hidden: Hide becomes Unhide.
  * @param props.allKnown Every picked node is known already.
+ * @param props.knownCount How many the first action changes.
  * @param props.onKnown Check them off, or take them back.
  * @param props.canSynthesize Two or more can be synthesized.
+ * @param props.synthesisCount How many go into a synthesis.
  * @param props.synthesizing A synthesis is being named.
  * @param props.redundantNote Why Synthesize is refused, if it is.
  * @param props.onSynthesize Synthesize them.
  * @param props.synthesisError Why the last synthesis failed.
  * @param props.writingCount How many picked lessons are being written.
  * @param props.onStop Stop those lessons.
- * @param props.canHide Anything picked but the paper.
+ * @param props.rewriteCount How many picked lessons Rewrite writes.
+ * @param props.onRewrite Write them (again).
+ * @param props.hideCount How many can be hidden.
  * @param props.onHide Hide them.
  * @param props.onClear Drop the selection.
  * @param props.width The canvas width.
@@ -88,15 +113,19 @@ export default function SelectionBar({
   count,
   hidden,
   allKnown = false,
+  knownCount = count,
   onKnown,
   canSynthesize = false,
+  synthesisCount = count,
   synthesizing = false,
   redundantNote = null,
   onSynthesize,
   synthesisError = null,
   writingCount = 0,
   onStop,
-  canHide = false,
+  rewriteCount = 0,
+  onRewrite,
+  hideCount = 0,
   onHide,
   onClear,
   width,
@@ -106,7 +135,20 @@ export default function SelectionBar({
   const compact = useFold(
     barRef,
     (bar) => bar.offsetWidth > (bar.parentElement?.clientWidth ?? Infinity),
-    [width, count, !!hidden, allKnown, canSynthesize, synthesizing, synthesisError, writingCount],
+    [
+      width,
+      count,
+      !!hidden,
+      allKnown,
+      knownCount,
+      canSynthesize,
+      synthesisCount,
+      hideCount,
+      synthesizing,
+      synthesisError,
+      writingCount,
+      rewriteCount,
+    ],
   )
 
   const clear = (
@@ -121,7 +163,29 @@ export default function SelectionBar({
     </button>
   )
   const knownLabel = allKnown ? 'Not known' : '✓ I know these'
-  const stopLabel = `Stop${writingCount > 1 ? ` ${writingCount}` : ''}`
+  /**
+   * A count badge (v9.83.0): how many an action acts on, shown only when
+   * that's fewer than the selection, which the bar's count already says.
+   *
+   * @param acting How many the action acts on.
+   * @returns The badge, or nothing.
+   */
+  const badge = (acting: number) =>
+    acting > 0 && acting < count ? (
+      <span className="knowledge-selection-badge" aria-hidden="true">
+        {acting}
+      </span>
+    ) : null
+  /**
+   * An action's accessible name, with its badge's count when it has one.
+   *
+   * @param word The action's name.
+   * @param acting How many it acts on.
+   * @returns The name.
+   */
+  const named = (word: string, acting: number) =>
+    acting > 0 && acting < count ? `${word}, ${acting} of ${count}` : word
+  const canHide = hideCount > 0
   return (
     <div
       ref={barRef}
@@ -145,10 +209,17 @@ export default function SelectionBar({
         type="button"
         className="knowledge-selection-mark"
         onClick={onKnown}
-        title={compact ? knownLabel.replace('✓ ', '') : undefined}
-        aria-label={knownLabel}
+        title={
+          allKnown
+            ? 'Take them all back to not known'
+            : knownCount < count
+              ? `Check off the ${knownCount} not known yet`
+              : 'Check them all off'
+        }
+        aria-label={named(knownLabel, knownCount)}
       >
         {compact ? (allKnown ? '↺' : '✓') : knownLabel}
+        {badge(knownCount)}
       </button>
       {canSynthesize &&
         (synthesizing ? (
@@ -162,13 +233,14 @@ export default function SelectionBar({
             className="knowledge-selection-mark synthesis"
             onClick={onSynthesize}
             disabled={!!redundantNote}
-            aria-label="◆ Synthesize"
+            aria-label={named('◆ Synthesize', synthesisCount)}
             title={
               redundantNote ??
               'Synthesize: add a synthesis to the course, how these concepts (or syntheses) come together, taught just before what they build up to'
             }
           >
             {compact ? '◆' : '◆ Synthesize'}
+            {badge(synthesisCount)}
           </button>
         ))}
       {synthesisError && (
@@ -176,22 +248,36 @@ export default function SelectionBar({
           {compact ? '!' : synthesisError}
         </span>
       )}
+      {rewriteCount > 0 && (
+        <button
+          type="button"
+          className="knowledge-selection-mark rewrite"
+          onClick={onRewrite}
+          aria-label={named('Rewrite', rewriteCount)}
+          title={`Write ${rewriteCount === 1 ? 'the selected lesson' : `the ${rewriteCount} selected lessons`} from scratch, a few at a time: again if written, for the first time if not. Stop takes back any not yet started`}
+        >
+          <MenuIcon name="rewrite" />
+          {!compact && 'Rewrite'}
+          {badge(rewriteCount)}
+        </button>
+      )}
       {writingCount > 0 && (
         <button
           type="button"
-          className="link-btn knowledge-selection-quiet"
+          className="knowledge-selection-mark stop"
           onClick={onStop}
-          aria-label={stopLabel}
+          aria-label={named('Stop', writingCount)}
           title={`Stop writing ${writingCount === 1 ? 'the selected lesson' : `the ${writingCount} selected lessons`}. Nothing of them is kept; open one to write it again`}
         >
           <span className="stop-glyph" aria-hidden="true" />
-          {!compact && stopLabel}
+          {!compact && 'Stop'}
+          {badge(writingCount)}
         </button>
       )}
       {hidden ? (
         <button
           type="button"
-          className="link-btn knowledge-selection-quiet"
+          className="knowledge-selection-mark hide"
           onClick={hidden.onUnhide}
           aria-label="Unhide"
           title="Bring them back, with whatever was done to them while hidden (or double-click what needed them)"
@@ -202,10 +288,10 @@ export default function SelectionBar({
       ) : (
         <button
           type="button"
-          className="link-btn knowledge-selection-quiet"
+          className="knowledge-selection-mark hide"
           onClick={onHide}
           disabled={!canHide}
-          aria-label="Hide"
+          aria-label={named('Hide', hideCount)}
           title={
             canHide
               ? 'Hide these (Delete key), with what only they need and any synthesis left short. Unhide, here, brings them back'
@@ -214,6 +300,7 @@ export default function SelectionBar({
         >
           <MenuIcon name="hide" />
           {!compact && 'Hide'}
+          {badge(hideCount)}
         </button>
       )}
       {clear}

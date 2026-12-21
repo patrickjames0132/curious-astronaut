@@ -729,6 +729,8 @@ export interface AnswerFigure {
   /**
    * The paper's node id, for a paper's figure (v9.41.0): the link opens its
    * Reader at the figure when this exploration has a thread for the paper.
+   * A lesson's paper figures carry it too since v9.83.0, sometimes as the
+   * paper's arXiv id, which opens the paper just the same.
    */
   paper?: string | null
   /**

@@ -20,7 +20,13 @@ import { configureStore } from '@reduxjs/toolkit'
 import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import FigCard, { missingReason } from '../../src/figures/FigCard'
-import { figureLabel, figureTarget, libraryPlace, paperThread } from '../../src/figures/openFigure'
+import {
+  arxivPaper,
+  figureLabel,
+  figureTarget,
+  libraryPlace,
+  paperThread,
+} from '../../src/figures/openFigure'
 import { store as appStore, type RootState } from '../../src/store'
 import explorations from '../../src/store/explorations'
 import highlight from '../../src/store/highlight'
@@ -110,6 +116,20 @@ describe('libraryPlace', () => {
   })
 })
 
+describe('arxivPaper', () => {
+  it('reads the paper off its arXiv page, version and all (v9.83.0)', () => {
+    expect(arxivPaper('https://arxiv.org/abs/1312.5602')).toBe('1312.5602')
+    expect(arxivPaper('https://arxiv.org/abs/1312.5602v2')).toBe('1312.5602')
+    expect(arxivPaper('http://www.arxiv.org/abs/cs/0101001')).toBe('cs/0101001')
+  })
+
+  it('is null for any other link', () => {
+    expect(arxivPaper('https://arxiv.org/pdf/1312.5602#page=2')).toBeNull()
+    expect(arxivPaper('https://example.com/abs/1312.5602')).toBeNull()
+    expect(arxivPaper('/api/sources/src1/pdf#page=12')).toBeNull()
+  })
+})
+
 describe('figureLabel', () => {
   it('reads a float’s designation as the label the Reader lights (v9.67.0)', () => {
     expect(figureLabel('Fig. 12.4')).toBe('Figure 12.4')
@@ -172,16 +192,21 @@ describe('FigCard', () => {
     expect(opened).toHaveBeenCalledWith({ sourceId: 'src1', page: 12, box: [10, 20, 300, 200] })
   })
 
-  it('leads a paper figure to the paper, in a new tab', () => {
+  it('opens a figure saved with only its arXiv page in the paper’s Reader (v9.83.0)', () => {
+    // A lesson's paper figure, written before it carried its paper: it led
+    // to the abstract in a new tab.
     mount(
       <FigCard
-        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602' }}
+        figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602v2' }}
         onEnlarge={vi.fn()}
       />,
     )
     const credit = screen.getByRole('link', { name: 'My Textbook' })
-    expect(credit.getAttribute('href')).toBe('https://arxiv.org/abs/1312.5602')
-    expect(credit.getAttribute('target')).toBe('_blank')
+    // The page stays its address, for a middle-click or a copied link.
+    expect(credit.getAttribute('href')).toBe('https://arxiv.org/abs/1312.5602v2')
+    expect(credit.getAttribute('title')).toMatch(/in a thread here/)
+    expect(fireEvent.click(credit)).toBe(false)
+    expect(paperOpened).toHaveBeenCalledWith('1312.5602', undefined, 'figure:1', 'Figure 1.1')
   })
 
   it('opens a paper figure in its Reader when this exploration reads the paper', () => {

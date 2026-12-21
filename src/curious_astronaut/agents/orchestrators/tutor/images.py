@@ -171,6 +171,11 @@ class Candidate(BaseModel):
     link: str | None = None
     """Where the credit leads: the web page, the paper's page, its PDF at the
     figure's page, or the reader's own book at it."""
+    paper: str | None = None
+    """A paper's figure's paper (v9.83.0): its node id, or its arXiv id, for
+    the app to open in the paper's Reader rather than follow ``link``."""
+    provider: Provider | None = None
+    """The data provider ``paper`` is an id of."""
 
 
 class Step(BaseModel):
@@ -200,6 +205,14 @@ class LessonImage(BaseModel):
     link: str | None
     description: str
     origin: Origin
+    paper: str | None = None
+    """The paper a paper's figure is from (v9.83.0), as an answer's figure
+    carries it (``events.Figure``): the card's label and credit open the
+    paper's Reader at the figure, in a thread of its own when the exploration
+    has none for it, rather than its arXiv page in a new tab. None for a
+    library or web image, and on lessons written before it."""
+    provider: Provider | None = None
+    """The data provider ``paper`` is an id of."""
     lead: bool = False
     """It shows the lesson's own subject and opens the lesson (v8.32.0): the
     panel puts it above the first paragraph, wherever its marker landed."""
@@ -310,12 +323,16 @@ def _by_match(candidates: list[Candidate], what: str) -> list[Candidate]:
     return sorted(candidates, key=lambda candidate: -len(wanted & _words(candidate.caption)))
 
 
-def _ar5iv_candidates(arxiv_id: str, title: str) -> list[Candidate]:
+def _ar5iv_candidates(
+    arxiv_id: str, title: str, paper: str, provider: Provider
+) -> list[Candidate]:
     """A paper's figures from its ar5iv render.
 
     Args:
         arxiv_id: The paper's arXiv id.
         title: Its title, for the credit.
+        paper: The id the app opens the paper by.
+        provider: The provider that id belongs to.
 
     Returns:
         Its figures in order; none without a render (never raises).
@@ -338,6 +355,8 @@ def _ar5iv_candidates(arxiv_id: str, title: str) -> list[Candidate]:
                 caption=figure.get("caption") or "",
                 credit=title,
                 link=f"https://arxiv.org/abs/{arxiv_id}",
+                paper=paper,
+                provider=provider,
             )
         )
     return candidates
@@ -355,7 +374,7 @@ def _course_paper_candidates(paper_ref: str, provider: Provider, title: str) -> 
         Its figures in order; none when it has neither source (never raises).
     """
     if arxiv.looks_arxiv(paper_ref):
-        rendered = _ar5iv_candidates(paper_ref, title)
+        rendered = _ar5iv_candidates(paper_ref, title, paper_ref, provider)
         if rendered:
             return rendered
     try:
@@ -382,6 +401,8 @@ def _course_paper_candidates(paper_ref: str, provider: Provider, title: str) -> 
                 credit=title,
                 page=entry.get("page"),
                 link=f"{url}#page={entry['page']}" if entry.get("page") else url,
+                paper=paper_ref,
+                provider=provider,
             )
         )
     return candidates
@@ -419,7 +440,9 @@ def _searched_paper_candidates(what: str, subject: str, provider: Provider) -> l
         arxiv_id = hit.get("arxiv_id")
         if not arxiv_id or read >= SEARCHED_PAPERS:
             continue
-        figures = _ar5iv_candidates(arxiv_id, hit.get("title") or "A paper")
+        figures = _ar5iv_candidates(
+            arxiv_id, hit.get("title") or "A paper", hit.get("id") or arxiv_id, provider
+        )
         if figures:
             read += 1
             found.extend(_by_match(figures, what)[:FIGURES_PER_PAPER])
@@ -978,6 +1001,8 @@ def show_image(
         link=candidate.link,
         description=description,
         origin=candidate.origin,
+        paper=candidate.paper,
+        provider=candidate.provider,
         lead=leads,
     )
     deps.images.append(placed)
