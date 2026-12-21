@@ -167,6 +167,47 @@ export function openFigureInReader(
 }
 
 /**
+ * Open a paper where a read chip leads (v9.91.0): "full text" to its
+ * Reader, "summary" to its card home, which heads with its TL;DR or
+ * abstract, what a summary read is. Its thread here when the exploration has
+ * one, the one on screen included (where the chip went nowhere until
+ * v9.91.0), else a thread of its own in this exploration, as a figure's
+ * link opens one.
+ *
+ * @param paper The paper's node id.
+ * @param provider The provider that id belongs to, if known.
+ * @param tool Where: the Reader, or the cards.
+ * @returns A thunk that resolves once it shows, and rejects when the paper
+ *   couldn't be opened.
+ */
+export function openPaperAt(
+  paper: string,
+  provider: Provider | null | undefined,
+  tool: 'reader' | 'cards',
+) {
+  return async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
+    let found = paperThread(getState(), paper)
+    if (!found) {
+      await dispatch(openPaper({ seed: paper, provider: provider ?? undefined })).unwrap()
+      const state = getState()
+      const record = state.explorations.byId[state.explorations.activeId]
+      found =
+        paperThread(state, paper) ??
+        (record?.activeThreadId ? { threadId: record.activeThreadId, paperId: paper } : null)
+      if (!found) return
+    }
+    if (tool === 'reader') {
+      await dispatch(openFigureInReader(found.threadId, found.paperId, null))
+      return
+    }
+    await dispatch(activateThread(found.threadId))
+    await dispatch(openTool('cards'))
+    requestSkylabClose()
+    requestViewerClose()
+  }
+}
+
+/**
  * Open a paper's figure in a thread of the paper's own (v9.68.0), for a
  * figure whose paper this exploration has no thread for: `openPaper` opens
  * it in the exploration on screen (or finds it already open under another

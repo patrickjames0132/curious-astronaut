@@ -163,6 +163,15 @@ transcript/
     the library's viewer, the paper's Reader when it has a thread here, else
     its page); a read chip's "full text" / "summary" opens the paper as its
     `[n]` would (`ReadTrace.paper`/`url`). Saves from before keep them plain.
+    **Since v9.91.0 a read chip leads where its word says** (`onPaperRead`,
+    `FoundActions.onRead`, `figures/openFigure`'s `openPaperAt`): "full
+    text" to the paper's Reader, "summary" to its cards, which head with its
+    TL;DR or abstract, what a summary read is (Patrick). In its thread here,
+    the one on screen included, else a thread of its own in this
+    exploration, as a figure's link opens one; a paper that can't be had
+    opens its page. Opening it as its `[n]` would spotlit it over a graph,
+    and on the paper already open (the Knowledge Graph's chat, whose `[1]`
+    is the course's paper) did nothing at all.
     Since v9.71.0 a lesson chip ("🎓 Read the lesson on …", the Knowledge
     Graph's `read_lesson`) ends in "lesson", which opens it in the course
     (`FoundActions.onConcept`, given only on the course's own answers).

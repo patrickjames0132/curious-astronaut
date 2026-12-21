@@ -10,7 +10,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
-import { openFigureInReader, openFigurePaper } from '../../src/figures/openFigure'
+import { openFigureInReader, openFigurePaper, openPaperAt } from '../../src/figures/openFigure'
 import explorations, { threadTool } from '../../src/store/explorations'
 import highlight, { passagesLit } from '../../src/store/highlight'
 import transcript from '../../src/store/transcript'
@@ -81,5 +81,41 @@ describe('openFigurePaper', () => {
     expect(vi.mocked(api.fetchPaperDetail)).toHaveBeenCalledWith('PPO', 'openalex')
     expect(threadTool(thread)).toBe('reader')
     expect(state.highlight.passages).toMatchObject({ threadId: thread.id, labels: ['Figure 2'] })
+  })
+})
+
+describe('openPaperAt', () => {
+  /**
+   * The thread on screen, and how it shows.
+   *
+   * @param store The store.
+   * @returns Its thread.
+   */
+  const shown = (store: { getState: () => { explorations: RootExplorations } }) => {
+    const state = store.getState()
+    const record = state.explorations.byId[state.explorations.activeId]
+    return record.threads.find((each) => each.id === record.activeThreadId)!
+  }
+  type RootExplorations = ReturnType<typeof explorations>
+
+  it('opens the paper already on screen in its Reader, and on its cards (v9.91.0)', async () => {
+    const store = configureStore({ reducer: { workspace, transcript, explorations, highlight } })
+    await store.dispatch(openFigurePaper('DQN', 's2', null, null))
+    const thread = shown(store).id
+    await store.dispatch(openPaperAt('DQN', 's2', 'cards'))
+    expect(shown(store).id).toBe(thread)
+    expect(threadTool(shown(store))).toBe('cards')
+    await store.dispatch(openPaperAt('DQN', 's2', 'reader'))
+    expect(shown(store).id).toBe(thread)
+    expect(threadTool(shown(store))).toBe('reader')
+  })
+
+  it('opens a paper with no thread here in one of its own, on its cards', async () => {
+    const store = configureStore({ reducer: { workspace, transcript, explorations, highlight } })
+    const before = store.getState().explorations.activeId
+    await store.dispatch(openPaperAt('PPO', 'openalex', 'cards'))
+    expect(store.getState().explorations.activeId).toBe(before)
+    expect(shown(store).identity).toBe('openalex:PPO')
+    expect(threadTool(shown(store))).toBe('cards')
   })
 })

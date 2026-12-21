@@ -152,6 +152,16 @@ describe('card home', () => {
     expect(threadTool(activeThread(store))).toBe('graph')
     expect(store.getState().workspace.graph?.seed.id).toBe('PPO')
   })
+  it('takes a paper already on screen to its cards, from any of its tools (v9.91.0)', async () => {
+    const store = makeStore()
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    const thread = activeThread(store).id
+    await store.dispatch(openTool('knowledge'))
+    // [1] in the Knowledge Graph's chat, the course's paper: it went nowhere.
+    await store.dispatch(seedPaper({ seed: 'DQN' }))
+    expect(activeThread(store).id).toBe(thread)
+    expect(threadTool(activeThread(store))).toBe('cards')
+  })
   it('resumes a thread on the tool it last showed, building only a graph-tool thread', async () => {
     const store = makeStore()
     const general = activeThread(store).id
