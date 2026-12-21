@@ -72,6 +72,13 @@ it('skipping ends on the page that says where to add keys later, saving nothing'
   fireEvent.click(screen.getByRole('button', { name: 'Skip setup' }))
   expect(screen.getByText(/running without an AI model/)).toBeTruthy()
   expect(screen.getAllByText('Settings → Agents → Model Providers').length).toBeGreaterThan(0)
+  // No data key either: a warning card of its own, and where to add one.
+  const dataWarning = screen.getByText(/without a Semantic Scholar or OpenAlex key/)
+  expect(dataWarning.className).toBe('setup-warn')
+  expect(screen.getByText('Settings → Data Providers')).toBeTruthy()
+  // Both warnings first, together, then where to add each.
+  const order = [...document.querySelectorAll('.setup-body p')].map((line) => line.className)
+  expect(order).toEqual(['setup-warn', 'setup-warn', 'setup-later', 'setup-later'])
   fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
   expect(onClose).toHaveBeenCalled()
   expect(puts).toHaveLength(0)
@@ -93,12 +100,25 @@ it('saves a vendor’s key and moves the crew onto its models', async () => {
   fireEvent.change(key, { target: { value: 'AIza-test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
   await waitFor(() => expect(screen.getByText(/Every feature is ready/)).toBeTruthy())
+  // Still no data key: the last page warns about that alone.
+  expect(screen.getByText(/without a Semantic Scholar or OpenAlex key/)).toBeTruthy()
   const last = puts[puts.length - 1]
   expect(last.llm.providers.google.api_key).toBe('AIza-test')
   expect(last.llm.agents.map((agent) => agent.model)).toEqual([
     'google:gemini-pro',
     'google:gemini-flash',
   ])
+})
+
+it('drops the data warning once a Semantic Scholar key is given', async () => {
+  stubServer({})
+  render(<SetupModal onClose={() => {}} />)
+  const s2Key = document.querySelector('.setup-field input') as HTMLInputElement
+  fireEvent.change(s2Key, { target: { value: 's2-test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
+  await waitFor(() => expect(screen.getByText(/running without an AI model/)).toBeTruthy())
+  expect(screen.queryByText(/without a Semantic Scholar or OpenAlex key/)).toBeNull()
 })
 
 it('keeps Nova off, and says why, when the vendor can’t be reached', async () => {

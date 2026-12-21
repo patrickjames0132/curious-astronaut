@@ -32,11 +32,16 @@
      the Reader's own red, not gold, which the Knowledge Graph's notes use there
      (Patrick). */
   --passage-lit: var(--reader-ink);
-  /* The Criticisms card's accent: sage, a fourth hue beside the blue, gold
-     and coral. */
-  --criticisms-ink: #8cc79b;
+  /* The Criticisms card's accent: orange since v9.90.0, a fourth hue beside
+     the blue, gold and coral (sage until then, which went to Frontier;
+     Patrick). */
+  --criticisms-ink: #ff8a2a;
+  /* The Frontier card's accent (v9.90.0): sage green, Criticisms' until
+     then, a sixth hue beside the blue, gold, coral, orange and purple
+     (Patrick). */
+  --frontier-ink: #8cc79b;
   /* Skylab's accent (v9.17.0): a neon purple that glows, a fifth hue beside
-     the blue, gold, coral and sage (Patrick). */
+     the blue, gold, coral and orange (Patrick). */
   --skylab-ink: #c77dff;
   /* The Library's working glow (Patrick, 2026-12-17): warm parchment, paper
      under a lamp, a sixth hue beside the rail's purple and gold. */
@@ -164,7 +169,8 @@
      the Reader's own red, not gold, which the Knowledge Graph's notes use there
      (Patrick). */
   --passage-lit: var(--reader-ink);
-  --criticisms-ink: #2f7543;
+  --criticisms-ink: #b35400;
+  --frontier-ink: #2f7543;
   /* Deep enough to read on white (6.9:1); the glow does the neon. */
   --skylab-ink: #7b2cbf;
   /* A deeper, browner parchment that reads on the white rail. */
@@ -445,7 +451,14 @@ a:hover {
   animation-duration: 280ms;
   animation-timing-function: ease-in-out;
 }
-.theme-glyph {
+/* The theme glyph spins in each time it swaps; since v9.89.0 the rail's
+   other bottom glyphs (Skylab, Library, Settings, Help) share the
+   entrance via `.rail-glyph-in`, so on load the whole band arrives
+   together instead of the theme icon alone. They play it on mount only.
+   (The data source takes it in `shell.css`, only while the rail is
+   entering: it remounts whenever the rail folds.) */
+.theme-glyph,
+.rail-glyph-in {
   animation: theme-glyph-in 280ms ease-out;
 }
 @keyframes theme-glyph-in {
@@ -459,7 +472,8 @@ a:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .theme-glyph {
+  .theme-glyph,
+  .rail-glyph-in {
     animation: none;
   }
   ::view-transition-old(root),

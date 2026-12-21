@@ -18,6 +18,7 @@
 
 ## Reach & access
 
+- `v9.84.0` [The app as a Docker image, to run locally and on AWS (ECR/ECS); Skylab's folder moves to `~/skylab`](reach/v9.84.0-the-app-as-a-docker-image.md)
 - `v9.48.0` [The Library steps aside without its extra, and says why it's unavailable](reach/v9.48.0-the-library-steps-aside-without-its-extra.md)
 - `v9.45.0` [A first-run setup, and an app that works without an AI model](reach/v9.45.0-a-first-run-setup-and-an-app-that.md)
 - `v7.15.0` [The heavy capabilities became optional extras — a 1.0 GB install is now 83 MB](reach/v7.15.0-the-heavy-capabilities-became-optional-extras-a.md)
@@ -208,6 +209,7 @@
 
 ## Saved sessions & workspaces
 
+- `v9.90.0` [Frontier card, stage 1: what's new around a paper, as a table](saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md)
 - `v9.52.1` [Skylab stage 5: cells by id](saved-sessions/v9.52.1-skylab-stage-5-cells-by-id.md)
 - `v9.44.0` [Skylab stage 5, step 4: Keep all / Revert all](saved-sessions/v9.44.0-skylab-stage-5-step-4-keep-all.md)
 - `v9.43.0` [Skylab stage 5, step 2: runs outlive the view](saved-sessions/v9.43.0-skylab-stage-5-step-2-runs-outlive.md)
@@ -258,6 +260,12 @@
 
 ## UI & rendering polish
 
+- `v9.89.1` [The data-source glyph stops spinning on every fold, and Help's "?" gets bolder](ui-polish/v9.89.1-the-data-source-glyph-stops-spinning.md)
+- `v9.89.0` [The rail's icons cascade in on load](ui-polish/v9.89.0-the-rail-s-icons-cascade-in-on.md)
+- `v9.88.0` [The rail's data source wears its logo as a badge](ui-polish/v9.88.0-the-rail-s-data-source-wears-its.md)
+- `v9.87.0` [A warning card on setup's last page when no data key was given](ui-polish/v9.87.0-a-warning-card-on-setup-s-last.md)
+- `v9.86.0` [A slightly bigger Nova in the setup modal](ui-polish/v9.86.0-a-slightly-bigger-nova-in-the-setup.md)
+- `v9.85.0` [Nova thinking turns his body as the hover does, the thinking head on top](ui-polish/v9.85.0-nova-thinking-turns-his-body-as.md)
 - `v9.81.0` [The graph tours reordered, and the controls panel titled](ui-polish/v9.81.0-graph-tours-reordered-and-the-controls.md)
 - `v9.81.0` [A graph's hints and tips behind an ⓘ at the bottom-center](ui-polish/v9.81.0-a-graph-s-hints-and-tips-behind-an.md)
 - `v9.81.0` [The rail's carets fold smoothly](ui-polish/v9.81.0-the-rail-s-carets-fold-smoothly.md)

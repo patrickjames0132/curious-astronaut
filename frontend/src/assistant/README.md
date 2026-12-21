@@ -310,18 +310,28 @@ reads and which tools it gets.
   thinking and rest swap without a jump. Reduced motion holds the star lit
   mid-constellation.
 
-  **Hovered while thinking, he turns and bobs as at rest** (Patrick). There is
-  one thinking painting, not a sheet, so the same frame loop moves *it*:
-  `launcherFrames.ts`'s `THINKING_POSES` gives every frame a turn and a shift
-  (in the 192px frame's pixels), set as CSS variables and eased over one
-  frame's time. The poses were measured from the sheet, the constellation
-  found in each frame and its ends compared with frame 0's: the turn-in turns
-  it 23.2° clockwise about (99, 100), at the same size, and the bob is the
-  rest — the head's rise, hang, drop, dip and spring rebound. A turn can't
-  swing his body round to face us as the painted frames do, but turned, the
-  thinking painting sits on frame 12 almost exactly. Every rule of the hover
-  holds for free: the rest between bobs, finishing the drop when let go,
-  unwinding a turn half made.
+  **Hovered while thinking, he turns and bobs as at rest** (Patrick). His
+  **body is the sheet's own frame**, the same as the hover's, and only his
+  **head is the thinking painting**, clipped to a circle round the helmet
+  (`shell.css`: centre (84, 82), radius 38 of 192, stopping above the collar)
+  and laid over the frame's head. The head follows the frames on
+  `launcherFrames.ts`'s `THINKING_POSES`, a turn and a shift for every frame
+  (in the 192px frame's pixels), set as CSS variables and stepped with the
+  body, not eased: a head easing after a body that steps trailed it and
+  bobbled. The poses are **fitted to the sheet**: for every frame, the resting
+  helmet's rim and ear pieces (a ring round the helmet, the changing visor
+  left out) were matched to that frame's by least squares over the turn and
+  both shifts. The turn-in turns it about 25.3° clockwise about (99, 100), and
+  the shifts carry the head's rise, hang, drop, dip and spring rebound. (The
+  first poses read the constellation's four points instead, which jittered a
+  pixel or so from frame to frame and showed once the head sat on a moving
+  body; the rim fit holds still through the hang.) Every rule of
+  the hover holds for free: the rest between bobs, finishing the drop when
+  let go, unwinding a turn half made. *(Until 2026-12-20 the whole painting
+  was turned and shifted, since there is no thinking sheet; a turn can't
+  swing a body round to face us, so he leaned rather than turned. Patrick
+  kept the head and asked for the hover's body. The helmet is near enough
+  a circle that the turned head covers the frame's own head in every frame.)*
 
   **The rebound** (Patrick wanted more bounce and momentum at the bottom).
   From frame 56 of the video — the instant its spring-back is rising

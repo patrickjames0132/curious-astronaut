@@ -129,7 +129,7 @@ From the graph, **Back to Criticisms** returns you to the same place in them.
 
 **Skylab** is where your notes live: the glowing beaker in the sidebar, beside
 Library and Settings. Notes are plain **Markdown files in a folder on your
-machine**, `~/Documents/Skylab` by default (Settings → General changes it), so
+machine**, `~/skylab` by default (Settings → General changes it), so
 you can open them in Finder or any editor, back them up with your documents,
 and keep them after the app is gone. Each exploration gets a folder, and each
 paper a folder inside it, made the first time you click that paper's Skylab

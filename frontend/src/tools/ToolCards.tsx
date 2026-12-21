@@ -8,7 +8,8 @@
  * to). Opening a card switches the thread to that tool; clicking the
  * thread in the rail while it is on screen comes back here (`openThread`).
  * A fifth card, Skylab (v9.17.0), is a doorway rather than a tool: it opens
- * the one global Skylab at this paper's folder.
+ * the one global Skylab at this paper's folder. Frontier (v9.90.0) is what's
+ * new around the paper: who cited it recently.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -109,6 +110,21 @@ function QuoteIcon() {
   )
 }
 
+/** A sun rising over the horizon: what's new, past the edge of the field.
+ * @returns The icon.
+ */
+function HorizonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <path d="M3 17h18M6 20.5h12" />
+        <path d="M7 17a5 5 0 0 1 10 0" />
+        <path d="M12 5.5v2.2M5.2 9.2l1.6 1.4M18.8 9.2l-1.6 1.4" />
+      </g>
+    </svg>
+  )
+}
+
 const CARDS: ToolCard[] = [
   {
     tool: 'graph',
@@ -147,6 +163,15 @@ const CARDS: ToolCard[] = [
       'the paper that raised it.',
     icon: <QuoteIcon />,
     needs: 'reviews',
+  },
+  {
+    tool: 'frontier',
+    working: 'Looking',
+    title: 'Frontier',
+    blurb:
+      'What’s new around the paper: the papers that cited it recently, over a window you pick, ' +
+      'in a table to sort, search and page through.',
+    icon: <HorizonIcon />,
   },
 ]
 
@@ -197,14 +222,15 @@ export default function ToolCards({
   // A spinner on each card whose tool is still working in the background
   // (Patrick, 2026-11-06). The graph's build is a thunk on the workspace,
   // which is this (the active) thread's; the Knowledge Graph's breakdowns
-  // and lessons and Criticisms' gathering register in `./busy`, Criticisms
-  // by the same paper id it gathers for; the Reader's reading-in of the
+  // and lessons, Criticisms' gathering and Frontier's looking register in
+  // `./busy`, the last two by the same paper id they fetch for; the Reader's reading-in of the
   // paper, by the ref it reads by (`documentRef`).
   const building = useAppSelector((state) => state.workspace.loading)
   const opening = useOpening()
   const learning = useBusy(`knowledge:${thread.id}:`)
   const reviewedId = thread.paper?.id ?? thread.data.graph_ref?.seed.id
   const gathering = useBusy(reviewedId ? `reviews:${reviewedId}:` : null)
+  const looking = useBusy(reviewedId ? `frontier:${reviewedId}:` : null)
   const readRef = documentRef(thread)
   const reading = useBusy(readRef ? `reader:${readRef}:` : null)
   // A notebook in this paper's Skylab folder still running (stage 5): its
@@ -216,6 +242,7 @@ export default function ToolCards({
     knowledge: learning,
     reader: reading,
     reviews: gathering,
+    frontier: looking,
   }
 
   return (

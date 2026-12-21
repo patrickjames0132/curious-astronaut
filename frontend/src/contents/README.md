@@ -30,7 +30,7 @@ whether it's open, its width, the slide, and the glide. Each host passes its
 own localStorage keys, so folding the Criticisms contents leaves the Reader's
 open (`ca.readerContentsOpen` / `Width`, `ca.criticismsContentsOpen` /
 `Width`). The host sets **`--contents-ink`**, its accent (the Reader's coral,
-the Criticisms sage), and **`--contents-width`** (the rail's width, for the
+the Criticisms orange), and **`--contents-width`** (the rail's width, for the
 glide) on an ancestor.
 
 `usePinnedEntry(pane)` keeps a clicked entry lit until the reader scrolls by

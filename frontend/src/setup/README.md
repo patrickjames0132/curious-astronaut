@@ -37,8 +37,14 @@ app honest about what it can do.
   search, the Citation Graph, the Reader and Skylab; not Nova, the Knowledge
   Graph or Criticisms.
 - **Page three, done.** What was set up, and for anything skipped, where to
-  add it later in Settings. **Skip** and **Esc** come here too, never
-  straight out, so the "add it later" message is always seen; skipping saves
+  add it later in Settings. A skipped model and skipped data keys each get a
+  **warning card** (`.setup-warn`) saying what it costs — Nova, the Knowledge
+  Graph and Criticisms off; graph builds slowed or failed by Semantic
+  Scholar's rate limits and OpenAlex's daily cap — and a muted line saying
+  where to add it. The cards come first, together, and the lines after them.
+  (The data one was a muted line alone until 2026-12-20; Patrick wanted it as
+  loud as the model's.) **Skip** and **Esc** come here too, never straight
+  out, so the "add it later" message is always seen; skipping saves
   nothing.
 
 **Pictures.** The Nova page shows Nova in its top-right corner
@@ -49,9 +55,10 @@ in the same corner and slot, a little smaller, in the rail's colour
 the Nova page carries its mark in its own top-right corner
 (`VendorMark.tsx`): Simple Icons' CC0 shapes, inline in the text colour, so
 one copy serves both themes. The data providers' labels carry their logos
-(`public/logos/`), a white mark on the dark theme and a black one on the
-light. Both images render and CSS shows the one that fits, so a theme
-switch needs no re-render.
+(`ui/ProviderLogo.tsx`, over `public/logos/`), a white mark on the dark theme
+and a black one on the light. Both images render and CSS shows the one that
+fits, so a theme switch needs no re-render. The component lived here until
+v9.88.0, when the rail's cylinder began wearing the chosen logo as a badge.
 
 **Pages slide.** Each move slides the new page's header and body in from
 the side it lies on: from the right on Next, Save or Skip, from the left on

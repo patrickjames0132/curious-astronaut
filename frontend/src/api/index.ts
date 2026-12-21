@@ -10,6 +10,7 @@
  *   graph    — the paper neighborhood graph, detail hydration, figures
  *   reader   — a paper's ar5iv render as a structured document (Reader card)
  *   reviews  — what the field objected to in a paper (Criticisms card)
+ *   frontier — the papers that cited a paper recently (Frontier card)
  *   agents   — streaming lecture, Q&A, and offline library chat (SSE)
  *   sources  — the user's local semantic library (bring-your-own sources)
  *   attachments — a PDF attached to a paper for its Reader (v9.30.0)
@@ -29,6 +30,7 @@ export * from './graph'
 export * from './knowledge'
 export * from './reader'
 export * from './reviews'
+export * from './frontier'
 export * from './agents'
 export * from './sources'
 export * from './attachments'

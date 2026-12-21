@@ -85,7 +85,11 @@ routes/sessions.api_sessions_title
   or panel hydration. Patrick's rule, verbatim: don't bill the Anthropic
   account for papers nobody reads. Hydration (`api_paper`) only *reads* the
   cache — a cached TL;DR rides along for free; an uncached one stays
-  ungenerated until asked for.
+  ungenerated until asked for. **The Frontier card is the second gesture**
+  (v9.90.0, Patrick: "the agent should always summarize whatever page is
+  shown"): showing a page of its table is reading those papers, so the rows
+  on it that lack a TL;DR get one, and only those, never the window's
+  other pages.
 - **Cached forever, keyed by node id** (`tldr:v1:<node id>`, `max_age=None`).
   An abstract-derived summary doesn't go stale, and the permanent cache is
   what makes each paper bill at most once, across sessions and reloads. The
@@ -124,8 +128,11 @@ routes/sessions.api_sessions_title
 
 ## Who uses it, and how/why
 
-- **`routes/graph.py::api_paper_tldr`** — the TL;DR's only caller, wrapping
-  it in the cache check/write. `api_paper` (hydration) additionally back-fills
+- **`routes/graph.py::api_paper_tldr`** — the detail panel's TL;DR, wrapping
+  it in the cache check/write.
+- **`services/frontier.details`** (v9.90.0) — the Frontier table's page of
+  rows, the ones with an abstract and no TL;DR, ten at a time, through the
+  same permanent `tldr:v1:<id>` cache (keyed by the row's provider id). `api_paper` (hydration) additionally back-fills
   `tldr` from the same cache so a generated summary shows up on later
   opens without the frontend asking.
 - **`routes/sessions.py::api_sessions_title`** — the titler's only caller.

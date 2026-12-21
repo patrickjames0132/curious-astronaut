@@ -123,7 +123,7 @@ class StorageConfig(ConfigModel):
         default=None,
         description="Skylab's workspace folder: the reader's notes (and, later, "
         "notebooks), as plain files, a folder per exploration and a subfolder per "
-        "paper. Null means the default, ~/Documents/Skylab. Kept somewhere visible "
+        "paper. Null means the default, ~/skylab. Kept somewhere visible "
         "on purpose, not under data_dir: these are the reader's own files, to open "
         "in Finder or an editor and to outlive the app. See "
         "services/skylab/README.md.",
@@ -147,8 +147,14 @@ class StorageConfig(ConfigModel):
 
     @property
     def skylab_root(self) -> Path:
-        """Skylab's workspace folder: ``skylab_dir``, else ~/Documents/Skylab."""
-        return self.skylab_dir or Path.home() / "Documents" / "Skylab"
+        """Skylab's workspace folder: ``skylab_dir``, else ~/skylab.
+
+        ~/Documents/Skylab until v9.84.0. It moved with the Docker image, where
+        the app's own home folder is where it is deployed; the old folder is
+        not read, so a reader with notes there moves them or sets the folder
+        in Settings.
+        """
+        return self.skylab_dir or Path.home() / "skylab"
 
     @property
     def cache_db(self) -> Path:

@@ -90,6 +90,7 @@ import {
   KNOWLEDGE_TOUR,
   READER_TOUR,
   CRITICISMS_TOUR,
+  FRONTIER_TOUR,
   SKYLAB_TOUR,
   TOUR_KEYS,
   forNova,
@@ -99,6 +100,7 @@ import { SETUP_KEY, refreshReadiness, useFeatureReady } from './setup/readiness'
 import ToolCards from './tools/ToolCards'
 import Reader from './reader/Reader'
 import Criticisms from './criticisms/Criticisms'
+import Frontier from './frontier/Frontier'
 import KnowledgeNetwork from './knowledge/KnowledgeNetwork'
 import { FigureLayerContext } from './figures/figureLayer'
 import type { PassageQuote } from './assistant/askAssistant'
@@ -282,7 +284,8 @@ export default function App() {
   // tour (the search surface) auto-runs once on first launch, the CARDS tour
   // on the first card home, the GRAPH tour (the graph tools) on the first
   // graph, the KNOWLEDGE tour on the first course, the READER tour on the
-  // first paper read, the CRITICISMS tour on the first Criticisms card. Each phase auto-runs once ever (its own localStorage flag); the
+  // first paper read, the CRITICISMS tour on the first Criticisms card, the
+  // FRONTIER tour on the first Frontier card. Each phase auto-runs once ever (its own localStorage flag); the
   // header's "?" re-runs the current phase any time.
   const hasGraph = showGraph && graph.nodes.length > 0
   const tourPhase = skylab
@@ -297,7 +300,9 @@ export default function App() {
             ? 'reader'
             : tool === 'reviews'
               ? 'reviews'
-              : 'home'
+              : tool === 'frontier'
+                ? 'frontier'
+                : 'home'
   // Memoized, and it matters: Tour restarts on any new steps array (a new
   // list is a new phase), and forNova filters into a fresh one. Unmemoized,
   // every App render restarted the walk, and the first staged stop (the
@@ -312,6 +317,7 @@ export default function App() {
           knowledge: KNOWLEDGE_TOUR,
           reader: READER_TOUR,
           reviews: CRITICISMS_TOUR,
+          frontier: FRONTIER_TOUR,
           skylab: SKYLAB_TOUR,
           home: HOME_TOUR,
         }[tourPhase],
@@ -823,44 +829,48 @@ export default function App() {
           over live content it has to push that content back to read at all. */}
       {/* The way back from a tool to its paper's cards. Rendered for the tool
           rather than the graph, so a build that failed still has an exit. */}
-      {/* Not over the Reader or Criticisms: their pages scroll, so they
+      {/* Not over the Reader, Criticisms or Frontier: their pages scroll, so they
           draw their own (`tools/ScrollNav`), the ↑ at the top and Back to
           top below it (Patrick: a lone ↑ floating over a scrolled page read
           as "back to the top"). */}
-      {paperThread && tool !== 'cards' && tool !== 'reader' && tool !== 'reviews' && (
-        // Over the build's scrim while one runs: going back up mid-build is
-        // the point now that the card shows it working (it sat under the
-        // scrim until then, and looked disabled).
-        <div className={`tool-nav${buildCovering ? ' over-scrim' : ''}`}>
-          {/* Where a tool was opened from another for one thing (a concept's
+      {paperThread &&
+        tool !== 'cards' &&
+        tool !== 'reader' &&
+        tool !== 'reviews' &&
+        tool !== 'frontier' && (
+          // Over the build's scrim while one runs: going back up mid-build is
+          // the point now that the card shows it working (it sat under the
+          // scrim until then, and looked disabled).
+          <div className={`tool-nav${buildCovering ? ' over-scrim' : ''}`}>
+            {/* Where a tool was opened from another for one thing (a concept's
               lesson from the Reader, a citing paper from Criticisms), the
               way back takes the ↑'s place (v8.44.0, Patrick: the two side by
               side looked like a pair): one click to the same place, which
               that tool keeps, and its own ↑ leads to the cards. */}
-          {returnTo && tool === returnTo.from ? (
-            <ReturnPill to={returnTo.tool} />
-          ) : (
-            <button
-              type="button"
-              className="tool-back"
-              data-tour="tool-back"
-              onClick={() => void dispatch(openTool('cards'))}
-              title={`Back up to the cards for ${activeThread?.title ?? 'this paper'}`}
-              aria-label="Back to this paper’s cards"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          )}
-        </div>
-      )}
+            {returnTo && tool === returnTo.from ? (
+              <ReturnPill to={returnTo.tool} />
+            ) : (
+              <button
+                type="button"
+                className="tool-back"
+                data-tour="tool-back"
+                onClick={() => void dispatch(openTool('cards'))}
+                title={`Back up to the cards for ${activeThread?.title ?? 'this paper'}`}
+                aria-label="Back to this paper’s cards"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
       {/* A build left running in the background (the reader went back up to
           the cards) shows as its card's spinner, not over the cards, nor
           over another tool opened from them (see `buildCovering`). */}
@@ -1103,6 +1113,10 @@ export default function App() {
                   >
                     {overlays}
                   </Criticisms>
+                ) : tool === 'frontier' && activeThread ? (
+                  <Frontier key={`frontier:${epoch}`} thread={activeThread}>
+                    {overlays}
+                  </Frontier>
                 ) : (
                   <div className="tool-pending">{overlays}</div>
                 )}

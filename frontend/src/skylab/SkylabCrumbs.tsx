@@ -39,7 +39,7 @@ export function diskPath(rootPath: string, relative: string): string {
  * The breadcrumb.
  *
  * @param props Component props.
- * @param props.rootLabel The Skylab folder as shown (`~/Documents/Skylab`).
+ * @param props.rootLabel The Skylab folder as shown (`~/skylab`).
  * @param props.rootPath The Skylab folder on disk, for the tooltip and copy.
  * @param props.at Where you are: the open file, or the folder whose page is
  *   showing ('' for the top).

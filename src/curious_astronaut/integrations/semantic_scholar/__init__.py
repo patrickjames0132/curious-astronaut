@@ -17,7 +17,8 @@ Split by concern:
   to request it.
 * ``traversal`` — hydrating paper details (``get_papers``/``get_paper``) and
   walking the citation graph from a seed (``references``/``citations``/
-  ``recommendations``).
+  ``recommendations``), and the whole reachable citer pool
+  (``reachable_citers``) that the Frontier card filters by date.
 * ``search``    — ungrounded free-text search across all of Semantic Scholar
   (``search_papers``), for recent/topical work citation hops can't reach;
   plus exact-title resolution (``match_title``, S2's ``/paper/search/match``).
@@ -49,6 +50,7 @@ from .traversal import (
     citing_sentences,
     get_paper,
     get_papers,
+    reachable_citers,
     recommendations,
     reference_ids,
     references,
@@ -63,6 +65,7 @@ __all__ = [
     "get_paper",
     "get_papers",
     "match_title",
+    "reachable_citers",
     "recommendations",
     "reference_ids",
     "references",

@@ -492,8 +492,11 @@ export default function DetailPanel({
             </div>
           )}
           {node.venue && (
-            <div className="detail-venue" title="Publication venue">
-              Publisher: <i>{node.venue}</i>
+            <div
+              className="detail-venue"
+              title="Where it was published: the journal, conference or preprint server"
+            >
+              Venue: <i>{node.venue}</i>
             </div>
           )}
           <div>

@@ -230,7 +230,7 @@
   color: var(--muted);
   margin-bottom: 14px;
 }
-/* Breathing room between the meta rows (Authors / Publisher / date) — the
+/* Breathing room between the meta rows (Authors / Venue / date) — the
    3px they shipped with read as one run-on block once the rows wrapped. */
 .detail-meta div {
   margin-bottom: 10px;
@@ -239,7 +239,9 @@
   margin-bottom: 0;
 }
 /* The publication venue (arXiv / Nature / NeurIPS…) — the value is
-   italicized (its <i>), the "Publisher:" prefix stays plain. */
+   italicized (its <i>), the "Venue:" prefix stays plain. It said
+   "Publisher:" until v9.90.0, though Nature is a journal (its publisher is
+   Springer Nature). */
 /* The Abstract / TL;DR block: a muted section header (matching the tag / code
    section heads) over the body text. */
 .detail-summary-head {

@@ -192,7 +192,7 @@ function agentEntry(
 }
 
 /** Skylab's folder when Settings names none (the server's default). */
-export const DEFAULT_SKYLAB_DIR = '~/Documents/Skylab'
+export const DEFAULT_SKYLAB_DIR = '~/skylab'
 
 /**
  * The Skylab folder, always showing the folder it is (v9.21.0, Patrick):

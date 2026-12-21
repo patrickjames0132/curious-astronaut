@@ -23,6 +23,7 @@ import {
 } from '../api/settings'
 import SecretInput from '../settings/SecretInput'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
+import ProviderLogo from '../ui/ProviderLogo'
 import VendorMark from './VendorMark'
 import { refreshReadiness } from './readiness'
 import './setup.css'
@@ -106,26 +107,6 @@ function ExternalLink({ href }: { href: string }) {
     <a className="setup-link" href={href} target="_blank" rel="noreferrer">
       {href.replace(/^https?:\/\/(www\.)?/, '')}
     </a>
-  )
-}
-
-/**
- * A data provider's logo, beside its field's label: the white mark on the
- * dark theme, the black one on the light. Both are rendered and CSS shows
- * the one that fits, so a theme switch needs no re-render.
- *
- * @param props Component props.
- * @param props.name The file stem, under `public/logos/`.
- * @param props.dark The dark theme's file suffix.
- * @param props.light The light theme's file suffix.
- * @returns The pair of images.
- */
-function ProviderLogo({ name, dark, light }: { name: string; dark: string; light: string }) {
-  return (
-    <>
-      <img className="setup-logo is-dark" src={`/logos/${name}-${dark}`} alt="" />
-      <img className="setup-logo is-light" src={`/logos/${name}-${light}`} alt="" />
-    </>
   )
 }
 
@@ -309,7 +290,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                 </p>
                 <label className="setup-field">
                   <span className="setup-label">
-                    <ProviderLogo name="semanticscholar" dark="dark.svg" light="light.svg" />
+                    <ProviderLogo provider="s2" className="setup-logo" />
                     Semantic Scholar API key
                   </span>
                   <SecretInput value={s2Key} onChange={setS2Key} />
@@ -320,7 +301,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                 </label>
                 <div className="setup-field">
                   <span className="setup-label">
-                    <ProviderLogo name="openalex" dark="mark-white.png" light="mark.png" />
+                    <ProviderLogo provider="openalex" className="setup-logo" />
                     OpenAlex
                   </span>
                   <label className="setup-subfield">
@@ -424,22 +405,33 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                     <strong>Apply Default Models</strong>.
                   </p>
                 ) : (
-                  <>
-                    <p className="setup-warn">
-                      You’re running without an AI model. The search bar, Citation Graph, Reader and
-                      Skylab are all available. Nova, the Knowledge Graph and Criticisms are
-                      disabled until you add one.
-                    </p>
-                    <p className="setup-later">
-                      You can add an API key, or point at a local Ollama server, any time in{' '}
-                      <strong>Settings → Agents → Model Providers</strong>, in the sidebar.
-                    </p>
-                  </>
+                  <p className="setup-warn">
+                    You’re running without an AI model. The search bar, Citation Graph, Reader and
+                    Skylab are all available. Nova, the Knowledge Graph and Criticisms are disabled
+                    until you add one.
+                  </p>
+                )}
+                {/* No data key either: the same warning card as a missing
+                    model (Patrick, 2026-12-20), since it's what slows or
+                    fails a graph build. The warnings come first, together,
+                    and where to add each comes after them. */}
+                {!outcome?.dataKeyed && (
+                  <p className="setup-warn">
+                    You’re running without a Semantic Scholar or OpenAlex key. Graph builds may be
+                    slow or fail when you hit Semantic Scholar’s rate limits or OpenAlex’s daily
+                    usage cap.
+                  </p>
+                )}
+                {!outcome?.vendor && !outcome?.unreachable && (
+                  <p className="setup-later">
+                    You can add an API key, or point at a local Ollama server, any time in{' '}
+                    <strong>Settings → Agents → Model Providers</strong>, in the sidebar.
+                  </p>
                 )}
                 {!outcome?.dataKeyed && (
                   <p className="setup-later">
-                    Semantic Scholar and OpenAlex keys go under{' '}
-                    <strong>Settings → Data Providers</strong>, whenever you have them.
+                    You can add free keys any time in <strong>Settings → Data Providers</strong>, in
+                    the sidebar.
                   </p>
                 )}
               </>

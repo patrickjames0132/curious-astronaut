@@ -12,7 +12,8 @@ ui/
                          shutting keeps the whole list up until the line
                          reaches the preview's height (v9.73.0), or the
                          text snapped back and only blank space eased
-  PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips, and `pdfUrl`, the
+  PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips with their icons
+                         (a small size for the Frontier table), and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
                          detail panel and the card home (v9.24.0). The
                          chips' glow became the shared `.glow-btn`
@@ -34,6 +35,11 @@ ui/
   DatabaseGlyph.tsx    — the data-source cylinder, shared by the rail's
                          data-source picker and the first-run setup's
                          data-providers page (v9.57.0)
+  ProviderLogo.tsx     — a data provider's logo (`public/logos/`), a white
+                         and a black copy with CSS showing the one for the
+                         theme (`providerLogo.css`): the setup's
+                         data-providers labels and, since v9.88.0, the
+                         badge on the rail's cylinder
   SlidersGlyph.tsx     — the folded-controls icon, shared by the citation
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button

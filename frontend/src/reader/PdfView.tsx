@@ -92,7 +92,7 @@ const SETTLE = 200
  * @param props.root The scrolling pane, for drawing ahead of the view.
  * @param props.notes Its margin notes.
  * @param props.lit Rectangles to light on it, in PDF points (v8.45.0).
- * @param props.marked Rectangles to light in the Criticisms sage: a hovered
+ * @param props.marked Rectangles to light in the Criticisms orange: a hovered
  *   criticism note's passage (v8.54.0).
  * @param props.drawn A box being drawn or drawn on it, in PDF points
  *   (v8.46.0, `useBoxDraw`), or null.
@@ -260,7 +260,7 @@ function PdfPage({
  *   the pages (v8.44.0); 1 fits.
  * @param props.lit What a Reader Assistant answer is about, to light as
  *   boxes over the pages (v8.45.0, `usePdfPassages`).
- * @param props.marked A hovered criticism note's passage, lit in sage
+ * @param props.marked A hovered criticism note's passage, lit in orange
  *   (v8.54.0).
  * @param props.box A box drawn over a page with ⌥-drag (v8.46.0), or null.
  * @returns The pages, or a loading line.
