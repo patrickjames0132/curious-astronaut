@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [The Frontier card's folded controls lost to later base rules, twice (v9.92.0, before release)](ours/v9.92.0-container-query-rules-lost-to-later-base-rules.md)
 - [Hidden Frontier columns left phantom columns at the table's edge (v9.90.0, before release)](ours/v9.90.0-hidden-frontier-columns-left-phantom-columns.md)
 - [Citations Nova set in backticks rendered as dead code boxes (v9.78.1)](ours/v9.78.1-citations-nova-set-in-backticks-rendered-as-dead-code.md)
 - [The lecture-streaming test failed on every CI runner, never on a Mac (test only, after v9.78.0)](ours/v9.78.0-the-lecture-streaming-test-failed-on-every-ci-runner.md)

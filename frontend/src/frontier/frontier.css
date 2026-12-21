@@ -81,6 +81,37 @@
   justify-content: space-between;
   gap: 10px 16px;
   margin-bottom: 12px;
+  /* Narrow, the pills and Look again fold (below). */
+  container-type: inline-size;
+  container-name: frontier-controls;
+}
+/* The window: the pills, or on a narrow card their dropdown. */
+.frontier-window {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* Scoped under .frontier-window so it outranks .frontier-select's own
+   display, which comes later in this file. */
+.frontier-window .frontier-window-select {
+  display: none;
+}
+.frontier-window-select select {
+  height: 30px;
+  padding: 0 30px 0 12px;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.frontier-window-select select:hover,
+.frontier-window-select select:focus-visible {
+  border-color: var(--frontier-ink);
+  outline: none;
 }
 .frontier-pills {
   display: inline-flex;
@@ -136,12 +167,72 @@
   font: inherit;
   color-scheme: inherit;
 }
+/* The calendar icon: white on the dark theme (Chrome draws it black), lit
+   on hover; the light theme keeps Chrome's own dark one. */
+.frontier-range input::-webkit-calendar-picker-indicator {
+  padding: 3px;
+  border-radius: 5px;
+  cursor: pointer;
+  filter: invert(1);
+  opacity: 0.7;
+  transition:
+    opacity var(--motion-pop) var(--ease-rise),
+    background var(--motion-pop) var(--ease-rise);
+}
+:root[data-theme='light'] .frontier-range input::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.6;
+}
+/* The icon's own square lights on its hover, apart from the date text, so
+   it's clear the click opens the calendar (Patrick, 2026-12-21). On dark
+   the icon's invert(1) turns its background too, so the tint is given as
+   its opposite: #733864 inverts to the sage --frontier-ink (#8cc79b). */
+.frontier-range input::-webkit-calendar-picker-indicator:hover {
+  background: rgb(115 56 100 / 0.45);
+  opacity: 1;
+}
+:root[data-theme='light'] .frontier-range input::-webkit-calendar-picker-indicator:hover {
+  background: color-mix(in srgb, var(--frontier-ink) 22%, transparent);
+}
+.frontier-range input:hover::-webkit-calendar-picker-indicator,
+.frontier-range input:focus-visible::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+.frontier-range input:hover {
+  border-color: var(--frontier-ink);
+}
 .frontier-range input:focus-visible {
   border-color: var(--frontier-ink);
   outline: none;
 }
 .frontier-range-hint {
   color: var(--muted);
+}
+/* Custom dates search on this, not on each change (Patrick, 2026-12-21). */
+.frontier-search-dates {
+  height: 30px;
+  padding: 0 16px;
+  border: 1px solid var(--frontier-ink);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--frontier-ink) 16%, transparent);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.frontier-search-dates:hover:not(:disabled),
+.frontier-search-dates:focus-visible {
+  background: color-mix(in srgb, var(--frontier-ink) 28%, transparent);
+  outline: none;
+}
+.frontier-search-dates:disabled {
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: default;
+}
+.frontier-filling {
+  margin: 4px 0 0;
 }
 
 /* --- states ---------------------------------------------------------------- */
@@ -184,7 +275,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  /* As tall as the pill bar beside it: 28px pills + 3px padding + 1px
+     border, top and bottom. */
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--chip);
@@ -478,9 +573,28 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.frontier-pager span {
-  min-width: 86px;
+/* "Page [n] of N": the n is a box to type a page into. */
+.frontier-page-of {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+.frontier-page-input {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
   text-align: center;
+}
+.frontier-page-input:hover,
+.frontier-page-input:focus-visible {
+  border-color: var(--frontier-ink);
+  outline: none;
 }
 .frontier-pager button {
   width: 30px;
@@ -647,6 +761,45 @@ body.frontier-resizing {
   font-weight: 600;
   white-space: nowrap;
 }
+/* The title, after the dots that say what kind of row it is: green for a
+   citer or hot pink for a related paper (stage 2), then blue for arXiv and
+   orange for a survey. They stack down from the title's first line, always
+   in that order, so each kind sits in the same place on every row. */
+.frontier-title-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.frontier-dots {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Centred on the first line: (14.5px × 1.4 − 8px) / 2. */
+  padding-top: 6px;
+}
+.frontier-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--frontier-ink);
+}
+.frontier-dot.related {
+  background: var(--related-ink);
+}
+.frontier-dot.arxiv {
+  background: var(--arxiv-ink);
+}
+.frontier-dot.survey {
+  background: var(--survey-ink);
+}
+.frontier-chip .frontier-dot {
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
 .frontier-title {
   padding: 0;
   border: 0;
@@ -669,15 +822,6 @@ body.frontier-resizing {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 12.5px;
-}
-.frontier-tag {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 11.5px;
 }
 .frontier-cites {
   color: var(--text-strong);
@@ -815,4 +959,28 @@ body.frontier-resizing {
 .frontier-summarize:hover,
 .frontier-summarize:focus-visible {
   border-color: var(--frontier-ink);
+}
+
+/* --- the window, folded ------------------------------------------------------
+   Under 560px of controls row (Patrick, 2026-12-21: the pills wrapped into a
+   two-row lozenge, and Look again took a row of its own), the window is a
+   dropdown and Look again its icon, on one line. Last in the file on
+   purpose: a container query adds no specificity, so these must come after
+   the rules they override (.frontier-pills, .frontier-select). */
+@container frontier-controls (max-width: 560px) {
+  .frontier-pills {
+    display: none;
+  }
+  .frontier-window .frontier-window-select {
+    display: inline-flex;
+  }
+  .frontier-again {
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+  .frontier-again-label {
+    display: none;
+  }
 }

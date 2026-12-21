@@ -5,9 +5,46 @@ a paper within a date window the reader picks, from the thread's provider.
 `latest(paper, provider, since, until)` is what `POST /api/frontier` calls,
 and `details(provider, detail_ids)` what `POST /api/frontier/details` calls.
 Only the TL;DRs a provider lacks need a model (below); keyless, the rest
-works as is. Later stages (new
-directions, the period summarized, what's still open, news from the web
+works as is. Stage 2 (v9.92.0) adds **related papers** on S2 (below).
+Later stages (the period summarized, what's still open, news from the web
 scout) build on this list; see the Frontier item in `OnePager.md`.
+
+## Related papers (stage 2)
+
+A citation list can't see new work in the same vertical that simply didn't
+cite the paper (Patrick, 2026-12-21). So on S2, `latest(…, related_from=N)`
+also asks S2's recommendations (SPECTER2 similarity) **for the window's N
+newest citers, not for the seed** (the seed's own similar papers are a
+future card, Related Works), and keeps each recommended paper that:
+
+* falls in the same window,
+* isn't a citer (any citer in the pool, not only the window's), and
+* isn't the seed (by the thread's id, S2's ref, or its arXiv id).
+
+Each row carries `relation` (`citer` or `related`); a related row also
+`recommended_by`, how many of the N citers recommended it, which orders the
+related set before the newest-first merge. No threshold, no model: S2's
+similarity is the judgment (Patrick: "why are we doing ML here?"), and a
+paper several citers agree on is simply more squarely in the vertical.
+
+* **Which pool.** S2's `recent` pool first, `all-cs` only when `recent`
+  has nothing. Checked live on 2026-12-21 for a fresh paper: 52 of
+  `recent`'s 100 were from the last six months, newest a week old, against
+  24 of `all-cs`'s, newest six months old.
+* **Cost.** One recommendations call per citer, four at a time (the S2
+  client paces them), each cached for a day under
+  `frontier:v1:recs:<citer id>`, so a new window or setting reuses them.
+  N defaults to `RELATED_FROM` (20, a page) and is clamped to
+  `RELATED_FROM_MAX` (100); the reader sets it in Settings → Frontier, kept
+  in the browser, and the card sends it as `related_from`. 0 turns it off.
+* **Failure.** A citer whose recommendations fail is skipped, with a
+  warning in the log, never the card.
+* **OpenAlex** has no related rows yet (its `related_works` exists, and is
+  the natural twin when wanted).
+
+The related rows are filled in by the same `POST /paper/batch` as the
+citers, so they carry authors and venues too, and their summaries come
+through `details` like any row.
 
 ## Two tiers: the whole window, then a page's summaries
 
@@ -78,21 +115,33 @@ default to `<year>-01-01` (its traversal's docstring).
 
 ## The payload
 
-`{source, since, until, total, capped, papers}`. `source` is the provider
+`{source, since, until, total, capped, related_total, papers}`. `source` is the provider
 that answered, or None when it couldn't find the paper (that card isn't
 cached, so a paper the provider learns about later isn't stuck). Each paper
 is `{id, detail_id, arxiv_id, title, authors, year, pub_date, venue,
-citation_count, url, oa_pdf, is_survey}`. `details` answers
+citation_count, url, oa_pdf, is_survey, relation}`, a related one also
+`recommended_by`. `details` answers
 `{detail_id: {tldr, abstract, written}}`, the abstract whole, `written`
 saying the TL;DR is the summarizer's. With `write=False` it writes no
 TL;DRs, only reads the ones written before: the card reads a page that way
 first, so S2's own show at once, then asks with `write=True` for only the
 rows still missing one (Auto-summarize, or a row's Summarize button).
 
-Cards cache for a day per provider, paper and window
-(`frontier:v2:latest:…`; v1 carried an order and the summaries). A preset
-window ends today, so its key moves daily anyway. `fresh` replaces both the
-card and the S2 pool.
+Cards cache for a day per provider, paper, window and `related_from`
+(`frontier:v3:latest:…`; v1 carried an order and the summaries, v2 had no
+related rows). A preset window ends today, so its key moves daily anyway.
+`fresh` replaces the card, the S2 pool, the fill-ins and the
+recommendations.
+
+**Windows share their work** (Patrick, 2026-12-21: why rerun what's
+already here?). The S2 pool is one per paper, and the authors, venues and
+PDFs a card fills in through `/paper/batch` are kept per seed too
+(`frontier:v1:fill:<ref>`, `_filled`): a window asks S2 only for the rows
+no earlier window filled in, so the past week after the past three months
+asks for nothing, and the year after the month asks only for what's new.
+A row S2 didn't answer for is remembered as asked. The card does its part
+in the browser (`frontier/README.md`): it shows a narrower window at once,
+cut from a wider card.
 
 ## Verified by
 
@@ -100,6 +149,8 @@ card and the S2 pool.
 stubbed: the window, the whole window listed and filled in, the `LISTED`
 cut, the cached pool, a failed fill-in, unknown papers, both providers'
 summaries and their cache, TL;DRs written once and kept, S2's own never
-rewritten, `write=False`), `routes/test_frontier.py`, and
+rewritten, `write=False`; stage 2's related papers from the newest
+citers, with the pool fallback, `related_from=0` and a failing citer; the
+fill-ins reused across windows), `routes/test_frontier.py`, and
 `citers_between`'s paging and `abstracts`' query in
 `integrations/openalex/test_traversal.py`.

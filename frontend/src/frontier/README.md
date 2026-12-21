@@ -3,7 +3,9 @@
 The **Frontier** card (tool id `'frontier'`, v9.90.0): what's new around a
 paper. Stage 1 is **What's new**: the papers that cited it within a window
 the reader picks, from the thread's provider, as a table to sort, search
-and page through. The server does the fetching (`POST /api/frontier` and
+and page through. Stage 2 (v9.92.0) mixes in **related papers** on
+Semantic Scholar: new work S2 recommends for the window's newest citers
+that doesn't cite the paper (below). The server does the fetching (`POST /api/frontier` and
 `/api/frontier/details`, `services/frontier`); this folder shows it. A
 model only writes the TL;DRs a provider lacks; keyless, those rows say "No
 TL;DR" and the rest works, so the card carries no `needs`.
@@ -21,6 +23,8 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
                kept in localStorage with the Auto-summarize switch; which
                columns a card of a given width draws or folds; a drag's
                limits
+relatedFrom.ts — how many newest citers are asked for related papers
+               (Settings → Frontier), kept in localStorage, live
 window.ts    — the window: presets to ISO dates (pure, tested apart), the
                words for a window and a paper's date
 frontier.css — the head, pills, bar and table, in sage green
@@ -44,11 +48,28 @@ Date and Cites column headers.
 
 Four presets end today: the **past week, month (the default), three months
 and year**, plus **Custom**, two date inputs that start from the dates on
-screen. A month back is clamped to the shorter month's last day (March 31st
-→ February 28th). A custom range that runs backwards asks for nothing and
-says "Pick a start before the end". Each change asks the server; S2's
-citer pool is cached there for a day, so after the first look a change is
-quick. **Look again** sits at the end of the pill row.
+screen, and a **Search** button: the dates are a draft until it's pressed
+(or Enter), so both can change without a look starting on each (Patrick,
+2026-12-21). Search is greyed out until a date changes, and while the
+range runs backwards, which says "Pick a start before the end". A month
+back is clamped to the shorter month's last day (March 31st → February
+28th). **Look again** sits at the end of the pill row. On a narrow card
+(a container query on the controls row, under 560px) the pills fold into
+a dropdown and Look again into its icon, so the row stays one line
+(Patrick, 2026-12-21: the wrapped pills were clutter); both forms are in
+the page, and CSS shows one.
+
+**A new window starts from what's already here** (`headStart`, Patrick,
+2026-12-21). Every card that came back this session is kept with what was
+asked (`RESOLVED`). A narrower window inside a wider card that listed all
+its citers is cut from it at once, by the server's own date rule
+(`inWindow` in `table.ts`), and the real answer still comes quietly (its
+related papers come from its own newest citers). A wider window shows the
+widest card inside it as a start, under "These are the ones already
+found; looking for the rest of the window…", until its answer replaces it.
+If that answer fails, a whole cut window stays; a start gives way to the
+error. The server shares the work too: its S2 pool and row fill-ins are
+cached per paper, so the real answer is quick.
 
 ## The whole window, in the browser
 
@@ -66,8 +87,14 @@ page of one order.
   count beside the box ("15 of 30") shows only while it narrows.
 * **Chips:** **On arXiv** (the row has an arXiv id) and **Surveys** (the
   provider marks it a survey or review). A venue picker was dropped from
-  the mockup as redundant with the Venue column.
-* **Pages:** 10, 20 (the default, as v0), 50 or 100 per page. Any change
+  the mockup as redundant with the Venue column. With related papers on
+  the card, **Citers** and **Related** keep one kind (each a toggle, one at
+  a time), each wearing its dot.
+* **Pages:** 10, 20 (the default, as v0), 50 or 100 per page. ‹ › step a
+  page, « » jump to the first and last, and "Page [n] of N" takes a typed
+  page (`PageBox`: Enter or leaving the box goes, clamped; Escape puts it
+  back), since the arrows alone take a while on a long table (Patrick,
+  2026-12-21). Any change
   to the window, sort, search or chips goes back to page 1; a page turn
   scrolls back to the table's top if it was scrolled past.
 * **Sections**, only while sorted by date: "This week" (the past 7
@@ -215,6 +242,23 @@ to state rather than patch in stage 1. An empty card says why
 (`emptyReason`): the provider doesn't know the paper, or nothing cited it
 in the window.
 
+## Citers and related papers (stage 2)
+
+One table, both kinds mixed (Patrick, 2026-12-21), told apart by dots
+stacked before the title (`RowDots`), always in the same order so each kind
+sits in the same place: first **green** (`--frontier-ink`) for a citer or
+**hot pink** (`--related-ink`) for a related paper, whose tooltip says how
+many of the newest citers it came from; then **blue** (`--arxiv-ink`) when
+it's on arXiv, and **orange** (`--survey-ink`, the Citation Graph's survey
+ring) when it's a survey, which replaced the "Survey" tag. Each chip wears
+its kind's dot, so the chip row is the legend. The pink is the Related Works card's colour-to-be, and the dot is
+meant to open that card once it exists, to keep the exploration
+connected. The line over the table counts both ("30 papers cited it, and
+12 related papers came out in the past month"); the chips appear only when
+there are related rows, so OpenAlex cards and a setting of 0 look as
+before. The setting (`relatedFrom.ts`) is part of the fetch's cache key,
+so changing it fetches anew.
+
 ## Later stages
 
 There are no tabs yet. The tab bar arrives with stage 4's **What's still
@@ -225,11 +269,14 @@ Stages 2–5 are in `OnePager.md`'s Frontier item.
 
 `test/frontier/window.test.ts` (presets, clamping, custom ranges, words),
 `test/frontier/table.test.ts` (sorting, search and chips, pages, sections),
+`test/frontier/relatedFrom.test.ts` (the setting clamped and kept),
 `test/frontier/columns.test.ts` (hiding, the saved setup, the layout and
 what fills, Auto-summarize kept, the drag's limits)
 and `test/frontier/Frontier.test.tsx` (the fetch, the first page and its
 summaries, the TL;DR cell and the links, paging and per page, sorting,
-search and chips, window changes, both retries, empty, opening a citer,
+search and chips, the dots and the Citers/Related chips, the page box and
+« », window changes and the custom dates' Search, the head start from
+another window's card, both retries, empty, opening a citer,
 the Columns menu and the columns it leaves, folding on a narrow card, a
 long folded TL;DR's Show more,
 Auto-summarize writing only the rows without a TL;DR, Summarize, the

@@ -1,13 +1,13 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.91.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.92.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
 > course, the Reader (a paper's PDF with citations that resolve to real
-> papers), **Frontier** (a paper's newest citers as a sortable table, with
-> TL;DRs), and **Nova**, the one assistant behind every view (lectures,
+> papers), **Frontier** (a paper's newest citers, and related new work
+> that didn't cite it, as a sortable table with TL;DRs), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
@@ -2010,6 +2010,15 @@ than deleted so the plan doesn't get re-proposed.
         fixed-variance theme) or a stricter judge prompt. Patrick's call.
       - **Extraction artifacts** in quotes: "(cid:15)" for ε, ligatures
         ("ﬁ"). The ligatures are a cheap normalisation; the cid codes aren't.
+      - **Images on each criticism** (Patrick, 2026-12-21): a criticism shows
+        a figure when one is available, and nothing when none is.
+      - **How the citing paper addresses it** (Patrick, 2026-12-21): often
+        the paper raising a weakness is the one that fixes it (*Linformer*,
+        *FlashAttention*). Where that holds, a criticism says how, and says
+        nothing where the citer only complains.
+      - **Smooth Show more / Show fewer** (Patrick, 2026-12-21): a
+        criticism's extra quotes slide open and closed instead of popping
+        in and out.
 - [ ] **Phase 6 — Slides from the lecture** — a deck built by the existing
       agent crew from lecture beats + already-mined paper figures.
       *(Renumbered from the retired audio phase, 2026-08-16. Patrick,
@@ -2523,22 +2532,15 @@ than deleted so the plan doesn't get re-proposed.
            [docs/history](docs/history/saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md).
            OpenAlex's arXiv lag shipped as is, with a caveat. The two
            Latest Publications tickets it was to fold in stay open below.
-        2. **New directions.** Flag papers close to this one but unlike the
-           rest of its citers — the new, interesting turn the reader would
-           otherwise miss, often a 0-citation paper. Derive the signal from
-           real data, not an eyeballed threshold. **Widen the field from
-           the frontier citers** *(Patrick, 2026-12-21)*: run the provider's
-           similar-papers search (S2 recommendations, OpenAlex related works)
-           on the recent citers themselves — **not on the seed** — so new
-           work that never cites the seed can still surface; citation-only
-           candidates miss it. (Similar papers to the seed are a separate
-           card, Related Works, below.) The signal is research: parked on
-           2026-12-21 before framing, so start with the `research` skill's
-           step 1; the first-pass framing was close-to-the-seed vs.
-           unlike-the-citer-crowd on SPECTER2 embeddings (S2 only; OpenAlex
-           has none), with "a different field of study than most citers" as
-           the simpler, embedding-free candidate, and a few seeds Patrick
-           hand-labels as the ground truth.
+        2. ~~**New directions.**~~ **Shipped v9.92.0** as **related
+           papers**: S2's recommendations for the window's newest citers
+           (not the seed), kept when in the window and not citing it,
+           marked with a hot-pink dot beside the citers' green; see
+           [docs/history](docs/history/saved-sessions/v9.92.0-frontier-card-stage-2-related-papers.md).
+           Re-scoped with Patrick (2026-12-21): S2's similarity is the
+           judgment, so no derived "unlike the rest" signal and no research
+           problem. **Still open:** the OpenAlex twin (its
+           `related_works`, run on the citers the same way).
         3. **The period summarized, and its themes.** A short summary of the
            window's papers in Nova's lecture voice (the weekly briefing),
            and the papers clustered into a few labelled themes, every claim

@@ -38,6 +38,21 @@ The two providers answer the list differently:
   papers; the card says so, it isn't corrected here (Patrick, 2026-12-19:
   ship as is, say so).
 
+**Related papers** (stage 2, Patrick, 2026-12-21): on S2, the card also asks
+S2's recommendations (SPECTER2 similarity) for each of the window's newest
+``related_from`` citers, and keeps the recommended papers that fall in the
+same window but don't cite the seed. They widen the field to new work in the
+same vertical that a citation list can't see: a paper that grew out of the
+same ideas without citing this one. Each row says which kind it is
+(``relation``: ``citer`` or ``related``); a related row also says how many
+of those citers recommended it (``recommended_by``), the closer to the
+vertical the more of them agree. S2's ``recent`` pool is asked first, since
+it carries the newest papers (checked live 2026-12-21: half of a fresh
+paper's 100 recommendations were from the last six months, against a
+quarter from ``all-cs``), then ``all-cs`` when ``recent`` has none. One
+citer's recommendations are cached for a day; one that fails is skipped,
+never the card. OpenAlex has no related rows yet.
+
 **Cached** for :data:`CACHE_SECONDS`: the list per paper and window (a
 preset window moves with the date, so its key changes daily anyway), the
 summaries per paper.
@@ -78,8 +93,21 @@ CACHE_SECONDS = 24 * 3600
 #: How many TL;DRs are written at once for one page: a page of 20 in two rounds.
 SUMMARY_WORKERS = 10
 
-#: Bump when the payload's shape changes (v2: whole-window light rows).
-_CACHE_VERSION = "v2"
+#: How many of the window's newest citers the related papers come from, by
+#: default: a page of the table. Each is one S2 recommendations call.
+RELATED_FROM = 20
+
+#: The most citers a card asks recommendations for, whatever the reader sets.
+RELATED_FROM_MAX = 100
+
+#: How many recommendations one citer is asked for.
+_RECS_PER_CITER = 100
+
+#: How many citers' recommendations are fetched at once (S2's client paces them).
+_RECS_WORKERS = 4
+
+#: Bump when the payload's shape changes (v2: whole-window light rows; v3: related rows).
+_CACHE_VERSION = "v3"
 
 #: What S2 is asked for to fill in a row: the light citer fields plus the
 #: authors, venue and open-access PDF.
@@ -181,6 +209,7 @@ def _row(node: dict, detail_id: str | None) -> dict[str, Any]:
               "citation_count", "url", "oa_pdf", "is_survey")
     row = {field: node.get(field) for field in fields}
     row["detail_id"] = detail_id
+    row["relation"] = "citer"
     return row
 
 
@@ -195,7 +224,7 @@ def _empty(since: str, until: str) -> dict[str, Any]:
         A card with no source and no papers.
     """
     return {"source": None, "since": since, "until": until,
-            "total": 0, "capped": False, "papers": []}
+            "total": 0, "capped": False, "related_total": 0, "papers": []}
 
 
 def _s2_pool(ref: str, fresh: bool) -> tuple[list[dict], bool] | None:
@@ -226,14 +255,116 @@ def _s2_pool(ref: str, fresh: bool) -> tuple[list[dict], bool] | None:
     return nodes, complete
 
 
-def _from_s2(paper: dict, since: str, until: str, fresh: bool) -> dict[str, Any]:
+def _citer_recs(citer_id: str, fresh: bool) -> list[dict]:
+    """One citer's S2 recommendations, newest pool first, cached for a day.
+
+    Args:
+        citer_id: The citer's S2 id.
+        fresh: Skip the cached list and replace it.
+
+    Returns:
+        The recommended papers' nodes; empty when S2 fails for this citer.
+    """
+    key = f"frontier:v1:recs:{citer_id}"
+    cached = None if fresh else cache.get(key, max_age=CACHE_SECONDS)
+    if isinstance(cached, list):
+        return cached
+    try:
+        entries = s2.recommendations(citer_id, _RECS_PER_CITER, "recent")
+        if not entries:
+            entries = s2.recommendations(citer_id, _RECS_PER_CITER, "all-cs")
+    except s2.S2Error:
+        # One citer's recommendations are a nicety; the card goes on without them.
+        log.warning("frontier: recommendations for %s failed", citer_id, exc_info=True)
+        return []
+    found = [entry["node"] for entry in entries]
+    cache.set(key, found)
+    return found
+
+
+def _related(
+    citers: list[dict], pool: list[dict], seed: set[str], since: str, until: str, fresh: bool
+) -> list[dict]:
+    """The papers S2 recommends for the citers that fall in the window but
+    don't cite the seed, most recommended first.
+
+    Args:
+        citers: The citers to ask for: the window's newest few.
+        pool: Every citer of the seed, so none of them comes back as related.
+        seed: The seed's ids (the thread's, S2's and its bare arXiv id), so it
+            doesn't come back either.
+        since: The window's first day.
+        until: Its last day.
+        fresh: Refetch the recommendations.
+
+    Returns:
+        The related papers' nodes, each with ``recommended_by``: how many of
+        ``citers`` recommended it.
+    """
+    if not citers:
+        return []
+    citing = {node["id"] for node in pool} | seed
+    with ThreadPoolExecutor(max_workers=_RECS_WORKERS) as executor:
+        lists = list(executor.map(lambda citer: _citer_recs(citer["id"], fresh), citers))
+    found: dict[str, dict] = {}
+    for recommended in lists:
+        for node in {entry["id"]: entry for entry in recommended if entry.get("id")}.values():
+            if (node["id"] in citing or node.get("arxiv_id") in seed
+                    or not in_window(node, since, until)):
+                continue
+            kept = found.setdefault(node["id"], {**node, "recommended_by": 0})
+            kept["recommended_by"] += 1
+    return sorted(found.values(), key=lambda node: -node["recommended_by"])
+
+
+def _filled(ref: str, ids: list[str], fresh: bool) -> dict[str, dict]:
+    """The authors, venues and PDFs of a card's rows, from one day's cache per
+    seed, asking S2 only for the rows not filled in yet.
+
+    Windows overlap (the past week sits inside the past three months), so
+    the rows one window filled in are reused by the next (Patrick,
+    2026-12-21: why rerun what's already here?).
+
+    Args:
+        ref: The seed's S2 id, which the cache is kept under.
+        ids: The rows' S2 ids.
+        fresh: Drop what's cached and fill every row anew.
+
+    Returns:
+        ``{id: S2's fields}``; a row S2 couldn't fill in maps to nothing, or
+        is missing when S2 failed, and keeps its light fields.
+    """
+    key = f"frontier:v1:fill:{ref}"
+    cached = None if fresh else cache.get(key, max_age=CACHE_SECONDS)
+    known: dict[str, dict] = cached if isinstance(cached, dict) else {}
+    missing = [paper_id for paper_id in ids if paper_id not in known]
+    if missing:
+        try:
+            answered = s2.get_papers(missing, fields=_S2_ROW_FIELDS)
+            # A row S2 didn't answer for is remembered as asked, with nothing
+            # to add, so the next window doesn't ask again.
+            known = {**known, **{paper_id: {} for paper_id in missing}, **answered}
+        except s2.S2Error:
+            # The rows still have titles, dates and counts; only authors and venues go.
+            log.warning("frontier: filling in %d papers near %s failed",
+                        len(missing), ref, exc_info=True)
+            return known
+        cache.set(key, known)
+    return known
+
+
+def _from_s2(
+    paper: dict, since: str, until: str, fresh: bool, related_from: int
+) -> dict[str, Any]:
     """The card from Semantic Scholar.
 
     Args:
         paper: The thread's paper.
         since: The window's first day.
         until: Its last day.
-        fresh: Refetch the citer pool.
+        fresh: Refetch the citer pool and the recommendations.
+        related_from: How many of the window's newest citers to ask for
+            related papers; 0 for none.
 
     Returns:
         The card.
@@ -248,20 +379,24 @@ def _from_s2(paper: dict, since: str, until: str, fresh: bool) -> dict[str, Any]
     pool, complete = found
     matching = _newest_first([node for node in pool if in_window(node, since, until)])
     listed = matching[:LISTED]
-    try:
-        filled = s2.get_papers([node["id"] for node in listed], fields=_S2_ROW_FIELDS)
-    except s2.S2Error:
-        # The rows still have titles, dates and counts; only authors and venues go.
-        log.warning("frontier: filling in %d citers of %s failed", len(listed), ref, exc_info=True)
-        filled = {}
-    merged = []
-    for node in listed:
+    seed = {str(ref), str(paper["id"])} | ({str(paper["arxiv_id"])} if paper.get("arxiv_id") else set())
+    related = _related(matching[:related_from], pool, seed, since, until, fresh)[:LISTED]
+    filled = _filled(str(ref), [node["id"] for node in listed + related], fresh)
+
+    def fill(node: dict) -> dict:
         extra = {field: value for field, value in filled.get(node["id"], {}).items()
                  if value is not None}
-        merged.append({**node, **extra})
-    rows = [_row(node, node["id"]) for node in merged]
-    return {"source": "s2", "since": since, "until": until,
-            "total": len(matching), "capped": not complete, "papers": rows}
+        return {**node, **extra}
+
+    rows = [_row(fill(node), node["id"]) for node in listed]
+    for node in related:
+        row = _row(fill(node), node["id"])
+        row["relation"] = "related"
+        row["recommended_by"] = node["recommended_by"]
+        rows.append(row)
+    return {"source": "s2", "since": since, "until": until, "total": len(matching),
+            "capped": not complete, "related_total": len(related),
+            "papers": _newest_first(rows)}
 
 
 def _from_openalex(paper: dict, since: str, until: str) -> dict[str, Any]:
@@ -286,13 +421,20 @@ def _from_openalex(paper: dict, since: str, until: str) -> dict[str, Any]:
     entries, total = openalex.citers_between(work_id, since, until, limit=LISTED)
     rows = [_row(entry["node"], entry.get("work_id")) for entry in entries]
     return {"source": "openalex", "since": since, "until": until,
-            "total": total, "capped": False, "papers": rows}
+            "total": total, "capped": False, "related_total": 0, "papers": rows}
 
 
 def latest(
-    paper: dict, provider: Provider, since: str, until: str, *, fresh: bool = False
+    paper: dict,
+    provider: Provider,
+    since: str,
+    until: str,
+    *,
+    fresh: bool = False,
+    related_from: int = RELATED_FROM,
 ) -> dict[str, Any]:
-    """The Frontier card's papers: who cited this paper within the window.
+    """The Frontier card's papers: who cited this paper within the window,
+    and (on S2) the papers its newest citers are related to.
 
     Args:
         paper: The thread's paper: ``{id, arxiv_id?, title?, url?, …}``.
@@ -300,21 +442,27 @@ def latest(
         since: The window's first day, ``YYYY-MM-DD``.
         until: Its last day, ``YYYY-MM-DD``.
         fresh: Skip the caches and replace them.
+        related_from: How many of the window's newest citers to ask S2 for
+            related papers, clamped to 0..:data:`RELATED_FROM_MAX`; 0 for none.
 
     Returns:
-        ``{source, since, until, total, capped, papers}``. ``source`` is the
-        provider that answered, or None when it couldn't find the paper;
-        ``total`` counts every citer in the window (a lower bound when
-        ``capped``), ``papers`` lists the newest :data:`LISTED` of them, newest
-        first, each ``{id, detail_id, arxiv_id, title, authors, year,
-        pub_date, venue, citation_count, url, oa_pdf, is_survey}``. Their
-        summaries come from :func:`details`.
+        ``{source, since, until, total, capped, related_total, papers}``.
+        ``source`` is the provider that answered, or None when it couldn't
+        find the paper; ``total`` counts every citer in the window (a lower
+        bound when ``capped``), ``related_total`` the related papers;
+        ``papers`` lists the newest :data:`LISTED` citers and related papers,
+        newest first, each ``{id, detail_id, arxiv_id, title, authors, year,
+        pub_date, venue, citation_count, url, oa_pdf, is_survey, relation}``,
+        a related one also ``recommended_by``. Their summaries come from
+        :func:`details`.
 
     Raises:
         s2.S2Error: When Semantic Scholar fails.
         openalex.OpenAlexError: When OpenAlex fails.
     """
-    key = f"frontier:{_CACHE_VERSION}:latest:{provider}:{paper['id']}:{since}:{until}"
+    related_from = max(0, min(RELATED_FROM_MAX, related_from))
+    key = (f"frontier:{_CACHE_VERSION}:latest:{provider}:{paper['id']}:{since}:{until}"
+           f":{related_from}")
     if not fresh:
         cached = cache.get(key, max_age=CACHE_SECONDS)
         if isinstance(cached, dict):
@@ -322,7 +470,7 @@ def latest(
     if provider == "openalex":
         card = _from_openalex(paper, since, until)
     else:
-        card = _from_s2(paper, since, until, fresh)
+        card = _from_s2(paper, since, until, fresh, related_from)
     if card["source"] is not None:
         cache.set(key, card)
     return card

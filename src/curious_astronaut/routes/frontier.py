@@ -39,9 +39,12 @@ def api_frontier() -> ResponseReturnValue:
 
     Body:
         ``{paper: {id, arxiv_id?, title?, url?}, provider?, since, until,
-        fresh?}``. ``provider`` is the thread's
+        fresh?, related_from?}``. ``provider`` is the thread's
         (anything else falls back to the configured default); ``since`` and
-        ``until`` are ISO dates, both inclusive.
+        ``until`` are ISO dates, both inclusive; ``related_from`` is how many
+        of the window's newest citers S2 is asked for related papers (the
+        reader's setting, kept in the browser; default
+        ``frontier.RELATED_FROM``, 0 for none).
 
     Returns:
         The card (``services.frontier.latest``). HTTP 400 for a body with no
@@ -56,9 +59,13 @@ def api_frontier() -> ResponseReturnValue:
     except ValueError:
         return jsonify({"error": "since and until must be dates, since first"}), 400
     paper = {field: raw.get(field) for field in _PAPER_FIELDS}
+    raw_from = payload.get("related_from")
+    related_from = (raw_from if isinstance(raw_from, int) and not isinstance(raw_from, bool)
+                    else frontier.RELATED_FROM)
     provider = graph_service.resolve_provider(payload.get("provider"))
     try:
-        card = frontier.latest(paper, provider, since, until, fresh=payload.get("fresh") is True)
+        card = frontier.latest(paper, provider, since, until, fresh=payload.get("fresh") is True,
+                               related_from=related_from)
     except s2.S2Error:
         log.warning("frontier: S2 failed for %s", paper["id"], exc_info=True)
         return jsonify({"error": "Semantic Scholar didn't answer — try again in a moment."}), 502

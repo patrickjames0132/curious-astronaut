@@ -40,6 +40,11 @@ export interface FrontierPaper {
   oa_pdf: string | null
   /** Whether the provider calls it a survey or review; null when it doesn't say. */
   is_survey: boolean | null
+  /** A citer of the paper, or a paper related to its newest citers that
+   *  doesn't cite it (S2's recommendations, stage 2). */
+  relation: 'citer' | 'related'
+  /** For a related paper: how many of the citers asked recommended it. */
+  recommended_by?: number
 }
 
 /** A row's summaries: its one-sentence TL;DR (Semantic Scholar's own, else
@@ -63,6 +68,8 @@ export interface FrontierCard {
   until: string
   total: number
   capped: boolean
+  /** How many related papers the card carries (S2 only; 0 elsewhere). */
+  related_total: number
   papers: FrontierPaper[]
 }
 
@@ -74,6 +81,8 @@ export interface FrontierQuery {
   since: string
   /** Its last day, `YYYY-MM-DD`. */
   until: string
+  /** How many of the window's newest citers S2 is asked for related papers; 0 for none. */
+  related_from: number
 }
 
 /**
