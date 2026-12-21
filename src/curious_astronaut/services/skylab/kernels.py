@@ -2,22 +2,21 @@
 
 Description:
 The kernels behind Skylab's notebooks (v9.19.0): **one per open notebook**,
-started in the notebooks' own Python (``environment``) and driven through
-``jupyter_client``, so the browser only ever talks to our Flask app (a cell
-runs on a POST, its output comes back over SSE). Stage 2's spike settled
-this over ``jupyter_server``: no second server, port, token or websocket.
+so the browser only ever talks to our Flask app (a cell runs on a POST, its
+output comes back over SSE).
 
-**The app's own kernel spec.** ``jupyter_client`` launches a kernel from a
-spec (``kernel.json``, naming the Python to run). We write ours into a private
-folder under the data folder and point a ``KernelSpecManager`` at that folder
-alone, so the user's global Jupyter setup is never read or touched.
+**Where a kernel runs is a provider's business** (``kernel_providers``,
+v9.91.1): the pool asks its provider to start one and gets back a
+connection, and drives it through that alone. The default provider runs
+kernels as processes here, in the notebooks' own Python; a remote Jupyter
+server is the next one (the Lab's stage 7).
 
 **One reader per kernel.** Each kernel's iopub messages (its output) come in
 on one socket. A daemon thread reads it and puts each message on the queue of
 the cell that caused it (its ``parent_header``'s ``msg_id``); ``stream`` drains
 one cell's queue for the route's SSE. **Nothing else may read that socket
 while the reader runs**: ZeroMQ sockets aren't thread-safe, and
-``jupyter_client``'s own ``wait_for_ready`` reads iopub too, so a restart
+a restart's wait for the new kernel reads iopub too, so a restart
 stops the reader, waits, and starts a fresh one (a concurrent read hung the
 first test run). The reader also drains the shell channel's replies, under
 the kernel's lock (the only other user of that socket is ``execute``), so
@@ -29,9 +28,7 @@ so not even its first message can arrive before anyone is listening.
 so the browser appends them to the cell as they are and saves them unchanged.
 
 A kernel lives until its notebook closes (``shutdown``), or the app exits
-(``shutdown_all``, registered at exit). A crash of the app takes its kernels
-with it too: ipykernel watches the process that started it (the spike checked
-this with ``kill -9``).
+(``shutdown_all``, registered at exit).
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -40,7 +37,6 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import atexit
-import json
 import logging
 import queue
 import threading
@@ -50,9 +46,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ...config import config
-from ...optional import require
-from . import environment
+from .kernel_providers import KernelConnection, KernelProvider, LocalProvider
+from .kernel_providers import NotReady as NotReady  # re-exported: the routes catch kernels.NotReady
 from .workspace import SkylabError
 
 logger = logging.getLogger(__name__)
@@ -79,10 +74,6 @@ READY_TIMEOUT = 60.0
 _GONE: dict[str, Any] = {"type": "gone"}
 
 
-class NotReady(SkylabError):
-    """The notebooks' Python isn't built yet."""
-
-
 class NoSuchKernel(SkylabError):
     """That kernel isn't running (closed, or the app restarted)."""
 
@@ -91,8 +82,7 @@ class NoSuchKernel(SkylabError):
 class _Kernel:
     """One running kernel and the plumbing around it."""
 
-    manager: Any
-    client: Any
+    connection: KernelConnection
     #: Each sent cell's inbox, by its message id.
     cells: dict[str, queue.Queue[dict[str, Any]]] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -150,36 +140,18 @@ def _to_event(message: dict[str, Any]) -> dict[str, Any] | None:
 class KernelPool:
     """The running kernels, one per open notebook."""
 
-    def __init__(self, python: Path | None = None) -> None:
+    def __init__(self, python: Path | None = None, provider: KernelProvider | None = None) -> None:
         """Make an empty pool.
 
         Args:
-            python: The interpreter kernels run in; the notebooks' own
+            python: The interpreter local kernels run in; the notebooks' own
                 environment's when None (tests pass the app's own, which has
-                ipykernel as a dev dependency).
+                ipykernel as a dev dependency). Ignored with ``provider``.
+            provider: Where kernels run; processes on this machine when None.
         """
-        self._python = python
+        self._provider: KernelProvider = provider if provider is not None else LocalProvider(python)
         self._kernels: dict[str, _Kernel] = {}
         self._lock = threading.Lock()
-
-    def _spec_folder(self, python: Path) -> Path:
-        """Write the app's private kernel spec, naming ``python``.
-
-        Args:
-            python: The interpreter the kernel runs in.
-
-        Returns:
-            The folder holding the ``skylab`` spec.
-        """
-        folder = config.storage.data_dir / "skylab-kernels"
-        (folder / "skylab").mkdir(parents=True, exist_ok=True)
-        spec = {
-            "argv": [str(python), "-m", "ipykernel_launcher", "-f", "{connection_file}"],
-            "display_name": "Skylab",
-            "language": "python",
-        }
-        (folder / "skylab" / "kernel.json").write_text(json.dumps(spec), encoding="utf-8")
-        return folder
 
     def start(self, cwd: Path) -> str:
         """Start a kernel for a notebook.
@@ -190,32 +162,8 @@ class KernelPool:
 
         Returns:
             The kernel's id.
-
-        Raises:
-            NotReady: The notebooks' Python isn't built yet.
         """
-        client_module = require("jupyter_client", "lab")
-        kernelspec = require("jupyter_client.kernelspec", "lab")
-
-        python = self._python
-        if python is None:
-            if environment.status()["state"] != "ready":
-                raise NotReady("Skylab's Python for notebooks isn't set up yet.")
-            python = environment.python()
-        specs = kernelspec.KernelSpecManager(
-            kernel_dirs=[str(self._spec_folder(python))], ensure_native_kernel=False
-        )
-        manager = client_module.KernelManager(kernel_name="skylab", kernel_spec_manager=specs)
-        manager.start_kernel(cwd=str(cwd))
-        client = manager.client()
-        client.start_channels()
-        try:
-            client.wait_for_ready(timeout=READY_TIMEOUT)
-        except Exception:
-            client.stop_channels()
-            manager.shutdown_kernel(now=True)
-            raise
-        kernel = _Kernel(manager=manager, client=client)
+        kernel = _Kernel(connection=self._provider.start(cwd, READY_TIMEOUT))
         kernel_id = uuid.uuid4().hex
         self._start_reader(kernel)
         with self._lock:
@@ -255,7 +203,7 @@ class KernelPool:
         while not stop.is_set():
             self._drain_shell(kernel)
             try:
-                message = kernel.client.get_iopub_msg(timeout=POLL_SECONDS)
+                message = kernel.connection.get_iopub_msg(POLL_SECONDS)
             except queue.Empty:
                 continue
             except Exception:  # the channel closed under us: the kernel is going
@@ -286,20 +234,21 @@ class KernelPool:
         with kernel.lock:
             while True:
                 try:
-                    reply = kernel.client.get_shell_msg(timeout=0)
+                    reply = kernel.connection.get_shell_msg(0)
                 except queue.Empty:
                     return
                 waiting = kernel.replies.pop(reply["parent_header"].get("msg_id", ""), None)
                 if waiting is not None:
                     waiting.put(reply["content"])
 
-    def _ask(self, kernel_id: str, request: str, **arguments: Any) -> dict[str, Any] | None:
+    def _ask(self, kernel_id: str, request: str, code: str, cursor: int) -> dict[str, Any] | None:
         """Send a shell request and wait (briefly) for its reply.
 
         Args:
             kernel_id: The kernel.
-            request: The client method: ``complete`` or ``inspect``.
-            **arguments: Its arguments.
+            request: ``complete`` or ``inspect``.
+            code: The cell's source.
+            cursor: The cursor's offset in it.
 
         Returns:
             The reply's content, or None when the kernel didn't answer within
@@ -308,7 +257,8 @@ class KernelPool:
         kernel = self._get(kernel_id)
         inbox: queue.Queue[dict[str, Any]] = queue.Queue()
         with kernel.gate, kernel.lock:
-            message_id: str = getattr(kernel.client, request)(**arguments)
+            send = kernel.connection.complete if request == "complete" else kernel.connection.inspect
+            message_id = send(code, cursor)
             kernel.replies[message_id] = inbox
         try:
             return inbox.get(timeout=ASK_TIMEOUT)
@@ -333,7 +283,7 @@ class KernelPool:
             ``code`` they replace, and each one's kind where the kernel says
             (``function``, ``class``…); no matches if it didn't answer.
         """
-        reply = self._ask(kernel_id, "complete", code=code, cursor_pos=cursor)
+        reply = self._ask(kernel_id, "complete", code, cursor)
         if not reply or reply.get("status") != "ok":
             return {"matches": [], "start": cursor, "end": cursor, "types": {}}
         kinds = reply.get("metadata", {}).get("_jupyter_types_experimental", [])
@@ -356,7 +306,7 @@ class KernelPool:
             The signature and docstring as plain text (with IPython's ANSI
             colours), or None when there's nothing there or no answer.
         """
-        reply = self._ask(kernel_id, "inspect", code=code, cursor_pos=cursor, detail_level=0)
+        reply = self._ask(kernel_id, "inspect", code, cursor)
         if not reply or reply.get("status") != "ok" or not reply.get("found"):
             return None
         text = reply.get("data", {}).get("text/plain")
@@ -392,7 +342,7 @@ class KernelPool:
         """
         kernel = self._get(kernel_id)
         with kernel.gate, kernel.lock:
-            cell_id: str = kernel.client.execute(code, allow_stdin=False)
+            cell_id = kernel.connection.execute(code)
             kernel.cells[cell_id] = queue.Queue()
         return cell_id
 
@@ -468,7 +418,7 @@ class KernelPool:
         Args:
             kernel_id: The kernel.
         """
-        self._get(kernel_id).manager.interrupt_kernel()
+        self._get(kernel_id).connection.interrupt()
 
     def restart(self, kernel_id: str) -> None:
         """Restart a kernel: every variable goes, the notebook stays.
@@ -481,9 +431,8 @@ class KernelPool:
             self._stop_reader(kernel)
             self._abandon_cells(kernel)
             try:
-                kernel.manager.restart_kernel(now=True)
-                # Nobody else reads the sockets now: wait_for_ready reads iopub too.
-                kernel.client.wait_for_ready(timeout=READY_TIMEOUT)
+                # Nobody else reads the channels now: waiting reads iopub too.
+                kernel.connection.restart(READY_TIMEOUT)
             finally:
                 self._start_reader(kernel)
 
@@ -500,8 +449,7 @@ class KernelPool:
         self._stop_reader(kernel)
         self._abandon_cells(kernel)
         try:
-            kernel.client.stop_channels()
-            kernel.manager.shutdown_kernel(now=True)
+            kernel.connection.shutdown()
         except Exception:
             logger.exception("Skylab kernel didn't shut down cleanly")
 

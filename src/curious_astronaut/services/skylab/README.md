@@ -12,8 +12,10 @@ skylab/
                    with a conflict check), new/rename/move/copy/trash, and the
                    folders explorations and papers own
   environment.py — the notebooks' own Python, built by uv on first use
-  kernels.py     — one kernel per open notebook, through jupyter_client;
-                   completion and docs from it (v9.20.0)
+  kernels.py     — one kernel per open notebook, wherever its provider
+                   runs it; completion and docs from it (v9.20.0)
+  kernel_providers/ — where kernels run (v9.91.1): the seam, and the
+                   local provider (jupyter_client); its own README
   lint.py        — the notebook's squiggles: ruff over the .ipynb (v9.20.0)
   apps.py        — "Open in…": the IDEs installed here, and opening one
 ```
@@ -189,20 +191,23 @@ a build killed halfway is `missing` again, and the next one starts clean.
 ## Kernels (`kernels.py`)
 
 Settled by stage 2's spike (2026-12-03) over `jupyter_server`: **the browser
-only talks to our Flask app.** `jupyter_client` drives each kernel, a cell
-runs on a POST, and its output streams back over SSE. There's no second
-server, port, token, CORS or websocket, at a third of `jupyter_server`'s size.
+only talks to our Flask app.** A cell runs on a POST, and its output streams
+back over SSE. There's no second server, port, token, CORS or websocket, at a
+third of `jupyter_server`'s size.
 
-- **The app's own kernel spec**, written under the data folder and the only
-  folder its `KernelSpecManager` reads, so the user's global Jupyter setup is
-  never read or touched.
+- **Where a kernel runs is a provider's business** (v9.91.1,
+  `kernel_providers/`, which has its own README). The pool asks its provider
+  to start a kernel and drives the connection it gets back; it never touches
+  `jupyter_client` itself. Today's only provider runs kernels as processes
+  here, with **the app's own kernel spec** so the user's global Jupyter setup
+  is never read or touched; a remote Jupyter server is stage 7's next step.
 - **One kernel per open notebook**, started in the notebook's folder.
 - **One reader thread per kernel** takes its iopub messages and puts each on
   the queue of the cell that caused it (by `parent_header.msg_id`), already in
   `.ipynb` output form. A cell's queue is registered under the kernel's lock
   in the same breath as the send, so not even its first message can be lost.
   **Nothing else may read iopub while the reader runs**: ZeroMQ sockets aren't
-  thread-safe, and `jupyter_client`'s `wait_for_ready` reads iopub too. The
+  thread-safe, and a restart's wait for the new kernel reads iopub too. The
   first test run hung on exactly that. So a restart stops the reader, waits,
   and starts a fresh one. The reader also drains each cell's `execute_reply`
   from the shell channel (under the lock, as `execute` sends there), so
@@ -300,9 +305,11 @@ repo's own config never applied. `test_kernels.py` runs a **real ipykernel** fro
 dependency, so no test builds the environment or touches the network): outputs
 in `.ipynb` form, variables kept between cells, the working folder, rich
 display and errors, interrupt, restart ending a waiting cell, no process left
-after shutdown, the private kernel spec, and (v9.20.0) completion that
+after shutdown, and (v9.20.0) completion that
 knows the live variables, docs at the cursor, and a completion asked during a
-running cell giving up instead of freezing. `test_apps.py` covers only
+running cell giving up instead of freezing. Since v9.91.1 it also drives the
+pool through a scripted fake provider, and `kernel_providers/test_local.py`
+checks the private kernel spec. `test_apps.py` covers only
 installed IDEs offered (macOS bundles, PATH launchers), the reader's own
 apps with `{file}` as one argument, no shell, and the file manager's name. `test_environment.py` stubs uv and
 checks the seeded, app-Python build, `ready` only after a full install, and a
