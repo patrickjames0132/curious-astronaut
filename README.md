@@ -56,6 +56,15 @@ A few heavier features are optional extras:
 pip install 'curious-astronaut[pdf,sources]'
 ```
 
+**Or with Docker**, with nothing else installed: build the image from a
+clone and run it. Details, including deploying to AWS, are in
+[docs/docker.md](docs/docker.md).
+
+```bash
+docker build -t curious-astronaut .
+docker run -d -p 127.0.0.1:5000:5000 -v curious-astronaut-home:/home/astronaut curious-astronaut
+```
+
 ## Run
 
 ```bash

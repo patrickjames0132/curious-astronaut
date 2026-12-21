@@ -105,6 +105,11 @@ separate decision.
 
 ### B. Docker image (`docker run`)
 
+> **Built 2026-12-20**: the repo's `Dockerfile`; see [docker.md](docker.md).
+> The dependency split made it about 850 MB uncompressed, without the
+> `sources` extra. Not yet published to a registry, so it's built from a
+> clone.
+
 **Cost:** a Dockerfile, a base image choice, and a published image somewhere.
 The torch question is the whole story — at today's dependency set a Linux
 image carries the CUDA packages and lands in the multi-GB range; with the

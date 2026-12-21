@@ -56,10 +56,10 @@ def test_root_is_made_on_first_use_and_shown_with_a_tilde(monkeypatch, tmp_path)
     assert workspace.display_root() == "~/skylab"
 
 
-def test_default_root_is_documents_skylab(monkeypatch, tmp_path):
+def test_default_root_is_home_skylab(monkeypatch, tmp_path):
     monkeypatch.setattr(config.storage, "skylab_dir", None)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    assert config.storage.skylab_root == tmp_path / "Documents" / "Skylab"
+    assert config.storage.skylab_root == tmp_path / "skylab"
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.83.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.84.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -274,7 +274,10 @@ than deleted so the plan doesn't get re-proposed.
       every one optional, and an install with no AI model is now a working
       app (search, the Citation Graph, the Reader, Skylab) rather than one
       whose every feature fails (see [docs/history/](docs/history/README.md)).
-      What is left is the no-Python path below.
+      What is left is the no-Python path below. **A Docker image shipped in
+      v9.84.0** (`Dockerfile`, [docs/docker.md](docs/docker.md)): it needs
+      no Python, but it does need Docker and a clone until the image is
+      published (see the ticket below).
 
       **The options, kept here in summary:** A **Docker image** is the
       obvious one (a single `docker run`, no toolchain at all) and its cost is
@@ -292,42 +295,41 @@ than deleted so the plan doesn't get re-proposed.
       key — a guided first-run should offer the keyless Ollama path.)
       *(Filed 2026-08-16.)*
 
-- [ ] **Ship the app as a Docker image, to run locally and on AWS
-      (ECR/ECS)** (Patrick, 2026-12-20) — a `Dockerfile` in the repo, so
-      `docker run` starts Curious Astronaut with no Python or Node toolchain
-      on the host, and the same image deploys to ECS from ECR. That makes it
-      both the no-Python path the first-run ticket above still lacks and the
-      first concrete answer to the deploy ticket under Enhancements & tech
-      debt, with every environment pinned in one place. To settle while
-      building:
-      - **A multi-stage build.** Node builds the frontend, then the Python
-        stage installs the package. The bundle must exist before the Python
-        step, the same ordering `release.yml` enforces, or the image quietly
-        serves "Frontend not built yet". A second target
-        (`--target kernel`) can build the Skylab kernel image the remote
-        kernels stage needs (Skylab, stage 7), from the same file.
-      - **Size: torch stays out of the default image.** Leave the `sources`
-        extra out, or use the CPU-only torch index; a Linux resolve pulls the
-        CUDA packages otherwise (see [docs/first-run.md](docs/first-run.md)).
-      - **Settings and keys.** Keys already come from environment variables,
-        which fits ECS task secrets from Secrets Manager. `config.json`
-        doesn't: it needs a mounted file or environment overrides in
-        `config.py`, and since `config.py` is `extra="forbid"` a mounted file
-        that drifts from the image's version fails startup.
-      - **`data/` is a volume.** A named volume locally, EFS on ECS;
-        otherwise the cache, explorations and chats vanish on every restart.
-      - **The app has no login, so a deployed copy must not be public.**
-        Anyone who reaches the URL can spend the owner's API key through Nova
-        and run code in Skylab. The ticket ships with one of: private access
-        only (VPN or an SSM tunnel), or the standard AWS setup of an ALB with
-        built-in sign-in (Cognito or any OIDC provider), the service's
-        security group accepting traffic only from that ALB. Real accounts
-        belong to the hosted-subscription question, not this ticket.
-      - **Skylab inside the container.** Notebooks run as a local process in
-        the same container as the keys and `data/`, so the container protects
-        the host machine but not the keys. Remote kernels (Skylab, stage 7)
-        are the fix; until then the run-mode warning still applies.
-      Do this before stage 7: it is self-contained and useful alone.
+- [ ] **Read API keys from environment variables, so ECS can supply them**
+      (Patrick, 2026-12-20; follow-up to the Docker image, v9.84.0) — keys
+      live only in `config.json` today; nothing reads them from the
+      environment. On ECS that means entering them in the setup modal once and
+      keeping them in `config.json` on EFS, when the standard AWS shape is
+      task secrets from Secrets Manager arriving as environment variables. To
+      settle while building:
+      - **Which variables.** The vendors' own names (`ANTHROPIC_API_KEY`,
+        `OPENAI_API_KEY`, `S2_API_KEY`, …) are what people already set;
+        `CLAUDE.md`'s caveats still name them, from before keys moved into
+        `config.json`.
+      - **Precedence and saving.** An environment key should win over the
+        file, and a save from Settings must not write it into `config.json`
+        (or the secret ends up on disk after all). Settings should show the
+        key as set by the environment, read-only.
+      - **Keyless and first-run logic** (`configured`, `agent_ready`, the
+        setup modal) must count an environment key as configured, or a
+        deployed copy greets its owner with the setup modal.
+      - **Skylab's kernel must not inherit them.** Notebooks run as child
+        processes of the app, so scrub these variables from the kernel's
+        environment (today no `*KEY*` variable reaches it; keep that true).
+
+- [ ] **Publish the Docker image, so people `docker pull` instead of
+      building** (Patrick, 2026-12-20; follow-up to v9.84.0) — the image is
+      built from a clone today (`docker build -t curious-astronaut .`). Push
+      it from `release.yml` on each `v*` tag, alongside PyPI, most likely to
+      the GitHub Container Registry (`ghcr.io/patrickjames0132/curious-astronaut`,
+      free for a public repo, authenticated by the workflow's own
+      `GITHUB_TOKEN`, so nothing secret is stored). To settle: **both CPU
+      architectures** (`linux/amd64` and `linux/arm64`, via buildx, so it runs
+      on Apple Silicon and Graviton alike); tags (`9.84.0` and `latest`);
+      whether a failed image push should block the release or only report,
+      given the PyPI upload can't be undone; and the README's Docker section
+      switching from `docker build` to `docker pull`. Then `docs/docker.md`'s
+      ECR steps can pull from there rather than build locally.
 
 - [ ] **Nowhere to try it, and nowhere that explains it** — Curious Astronaut is public on
       GitHub with a thorough README, and that reaches developers who already
@@ -1760,8 +1762,9 @@ than deleted so the plan doesn't get re-proposed.
       is deploy** — and it is the genuinely open one: no target has been chosen,
       and the service needs an LLM vendor (a key, or a local model beside it)
       and a writable `data/`, so it isn't a static host. **The first target
-      is filed** under Reach & access: a Docker image of the app, for ECR/ECS
-      and local runs (2026-12-20). *(From the `todos.md`
+      shipped in v9.84.0**: a Docker image of the app, for local runs and
+      ECR/ECS ([docs/docker.md](docs/docker.md)); keys from the environment
+      and a published image are filed under Reach & access. *(From the `todos.md`
       inbox, 2026-07-20; narrowed 2026-08-09 when CI shipped, and again
       2026-09-27 when publishing did — leaving only deploy.)*
 
@@ -2354,8 +2357,8 @@ than deleted so the plan doesn't get re-proposed.
            on plain `http` to anything but localhost. The token is remote
            code execution on that machine, so store it like an API key.
          - **We ship the kernel image** (Jupyter server, ipykernel, the
-           scientific stack), as a target of the app's Dockerfile (Reach &
-           access), so the local recipe is one `docker run`.
+           scientific stack), as a target of the app's Dockerfile (shipped
+           in v9.84.0), so the local recipe is one `docker run`.
          - **Not a Docker daemon URL.** Pointing the app at a Docker API
            (`DOCKER_HOST=tcp://…`) was considered and rejected: whoever can
            reach that API has root on the machine (Docker 26 refuses

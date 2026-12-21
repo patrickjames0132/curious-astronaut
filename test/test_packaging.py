@@ -14,6 +14,11 @@ site-packages is not writable, and v8.0.0 shipped with
 `FileNotFoundError: .../lib/python3.14/config.example.json` because the old
 `parents[2]` anchor walked off the end of an installed layout.
 
+The **Docker image** (`Dockerfile`) installs the same package, so two of its
+promises are checked here without a Docker daemon: `.dockerignore` keeps the
+local secrets and state (`config.json`, `.env`, `data/`) out of the build
+context, and the Dockerfile's pinned uv is the one `.tool-versions` pins.
+
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
@@ -147,3 +152,34 @@ class TestInstalledLayoutContract:
         pyproject = tomllib.load((config.CHECKOUT_ROOT or Path(".")).joinpath("pyproject.toml").open("rb"))
 
         assert "frontend/dist/**" in pyproject["tool"]["hatch"]["build"]["artifacts"]
+
+
+class TestDockerImage:
+    """The image's promises that a plain test can check, no Docker daemon needed."""
+
+    REPO = config.CHECKOUT_ROOT or Path(".")
+
+    def test_dockerignore_keeps_secrets_and_state_out(self) -> None:
+        """`COPY . .` sends the build context into the image's build stage.
+
+        `config.json` and `.env` hold live API keys and `data/` the reader's
+        chats; anything not ignored here could end up in a pushed image layer.
+        """
+        ignored = {
+            line.strip()
+            for line in (self.REPO / ".dockerignore").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        }
+
+        assert {"config.json", ".config-location", ".env", "data/"} <= ignored
+
+    def test_dockerfile_pins_the_same_uv_as_tool_versions(self) -> None:
+        """One uv version everywhere, or the image resolves differently from CI."""
+        tool_versions = dict(
+            line.split(maxsplit=1)
+            for line in (self.REPO / ".tool-versions").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        )
+        dockerfile = (self.REPO / "Dockerfile").read_text(encoding="utf-8")
+
+        assert f"ghcr.io/astral-sh/uv:{tool_versions['uv'].strip()} " in dockerfile

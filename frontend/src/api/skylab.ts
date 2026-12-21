@@ -24,7 +24,7 @@ export interface SkylabEntry {
 
 /** The whole workspace, as `GET /api/skylab/tree` lists it. */
 export interface SkylabTree {
-  /** The folder on disk, for display (`~/Documents/Skylab`). */
+  /** The folder on disk, for display (`~/skylab`). */
   root: string
   /** The folder's full path on disk, for copying (v9.21.0). */
   root_path?: string

@@ -170,7 +170,9 @@ PATH there, the security scan actually runs rather than skipping. It reuses
 drops the `sources` extra: nothing in the gate needs torch, and skipping it
 avoids dragging the 37 Linux CUDA packages into every run (1.0 GB → 304 MB).
 The `pdf` and `corpus` extras *are* installed there — those tests build real
-PDFs and query real Parquet. A second workflow (`release.yml`) fires on
+PDFs and query real Parquet. A separate `docker` job builds the repo's
+`Dockerfile`, starts the image and waits for `/api/health`, because nothing
+else ever builds it ([docs/docker.md](docker.md)). A second workflow (`release.yml`) fires on
 `v*` tags: it fails if the tag and `pyproject.toml`'s version disagree, then
 builds the frontend, builds the sdist and wheel, verifies the artifacts carry
 the bundled SPA and no local state, and publishes to TestPyPI and then PyPI via

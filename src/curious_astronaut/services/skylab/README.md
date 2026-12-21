@@ -31,7 +31,9 @@ story is in the OnePager's Lab entry. The decisions that shape this package:
   not one per exploration: notes cross explorations, and the compute later
   is one instance anyway.
 - **The root is somewhere visible**: `storage.skylab_dir`, or
-  `~/Documents/Skylab` when that is null (`StorageConfig.skylab_root`). It is
+  `~/skylab` when that is null (`StorageConfig.skylab_root`;
+  `~/Documents/Skylab` until v9.84.0, moved with the Docker image, whose
+  home folder is the app's own). It is
   deliberately not under `data_dir`: these are the reader's files, to open in
   Finder or an editor and to outlive the app. The settings page edits it
   under General.
@@ -285,7 +287,7 @@ elsewhere the launcher is run with the file. `file_manager()` names "Show in
 `test/curious_astronaut/services/skylab/test_workspace.py` runs against a real
 temporary root: the autouse isolation in `test/curious_astronaut/conftest.py`
 points `skylab_dir` at the test's temp dir, so no test can touch the real
-`~/Documents/Skylab`. The system Trash is stubbed. The tests cover
+`~/skylab`. The system Trash is stubbed. The tests cover
 containment (including a symlink out), the tree's order and truncation, the
 note round trip and its conflict, atomic saves, numbering, `clean_name`,
 rename, copy (numbering, refusals, a copied paper folder), trash, and `locate` surviving a Finder rename and never taking over

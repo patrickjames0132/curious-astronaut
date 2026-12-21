@@ -88,3 +88,26 @@ jobs:
       - name: Frontend typecheck (tsc + vite build)
         shell: bash
         run: npm run build --prefix frontend
+
+  # The Dockerfile has no other caller: nothing in the gate builds it, so
+  # without this job it would rot quietly until someone ran `docker build`
+  # (see docs/docker.md).
+  # Builds the image, starts it, and waits for /api/health, so a broken
+  # bundle or a startup crash fails here. Linux only; the image is Linux.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t curious-astronaut:ci .
+
+      - name: Start it and wait for /api/health
+        run: |
+          docker run -d --name ca -p 127.0.0.1:5000:5000 curious-astronaut:ci
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs ca
+          exit 1

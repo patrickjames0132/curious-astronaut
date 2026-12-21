@@ -70,7 +70,7 @@ def _isolate(monkeypatch, tmp_path):
     """
     monkeypatch.setattr(config.storage, "data_dir", tmp_path)
     monkeypatch.setattr(config.storage, "s2_corpus", None)
-    # Skylab writes the reader's own files: never the real ~/Documents/Skylab.
+    # Skylab writes the reader's own files: never the real ~/skylab.
     monkeypatch.setattr(config.storage, "skylab_dir", tmp_path / "skylab")
     monkeypatch.setattr(config.sources, "semantic_enabled", False)
     # The web scout is forced **off**, for the third time and the same reason:
