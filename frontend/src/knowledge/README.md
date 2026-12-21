@@ -20,7 +20,7 @@ knowledge/
   SelectionBar.tsx      — what to do with the picked nodes; folds to icons when narrow (v9.78.0)
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
-  pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
+  pyramid.ts            — the pyramid's rows (Foundations or Tree), their order, and what the check-offs skip (v8.42.0)
   cards.ts              — the pyramid's cards: layout, summary, lead-image cache (v9.79.0)
   bubbles.ts            — the Graph view's speech bubbles: geometry, fade, painting (v9.82.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
@@ -192,20 +192,39 @@ drawn. Settled with Patrick on 2026-10-23: a view of its own (not a mode of
 the force view), the whole course drawn with the gap standing out, and rows
 by height above the foundations.
 
+- **Two orders, a switch in the controls (v9.94.0)**: `PyramidOrder`,
+  the controls' **Order** row (Foundations / Tree), remembered per browser
+  (`ca.knowledgePyramidOrder`), Foundations by default. The raise below made
+  the pyramid a tree shaped by the graph, so a concept with no prerequisites
+  could sit high up beside the one thing that uses it, and a row no longer
+  said how foundational a concept is. Patrick (2026-12-21) wanted both:
+  **Foundations** is the first pass alone, **Tree** both passes. The graph
+  is keyed by the order too, so a switch mounts a fresh engine and fits it.
+- **The depth arrow** (`.knowledge-depth` in `KnowledgeNetwork`, v9.94.0):
+  in the Foundations order only, since only there do rows mean depth. A
+  fixed arrow down the canvas's left edge, centred under the controls'
+  button and running from just below it to just above the legend, its head
+  at the top, labelled along it like a chart's axis: "Foundational" at the
+  bottom, "Advanced" at the top. Plain CSS over the canvas, not painted on
+  it: a first cut drew it in graph units beside the pyramid and slid it onto
+  the edge when zoomed in, and Patrick (at the browser round) wanted it
+  never to shrink or move. Head and shaft meet without overlapping, so no
+  seam shows through the translucency.
 - **Rows by height above the foundations, then raised** (`pyramidRows`).
   First every item that needs nothing goes on the bottom row, and every
   other item one row above the highest thing beneath it (`beneath`: what it
   needs, plus the syntheses building toward it; a synthesis's members). So a
   shared prerequisite is drawn once at its natural level, and a synthesis
   lands between what it combines and what it builds toward. Then, top down,
-  each item **rises to sit just under the lowest item that needs it**
-  (Patrick, at the first browser round): a foundation needed only near the
+  in the Tree order, each item **rises to sit just under the lowest item that needs it**
+  (Patrick, at the first browser round; the only order until v9.94.0): a foundation needed only near the
   top had sat on the bottom row, its line running straight through the item
   between. Nothing sinks, so what an item needs stays below it. The force
   view's rings count the other way (`courseDepths`, fewest steps down from
   the paper). The paper is always the top row, alone.
-- **Long lines curve** (`pyramidCurve`, `PYRAMID_CURVE`): an item needed
-  both low and high must stay low, so a line can still span several rows;
+- **Long lines curve** (`pyramidCurve`, `PYRAMID_CURVE`): in Foundations a
+  foundation needed near the top spans every row between; in the Tree an
+  item needed both low and high must stay low; so a line can still span several rows;
   it bends rather than run straight through what stands between.
 - **Rows ordered so lines don't cross** (`pyramidLayout`): alphabetical
   first, then a few barycentre sweeps, down and back up, sorting each row by
@@ -593,7 +612,8 @@ appears.
   top-left corner. It is the shared `ui/SlidersGlyph`, on the Citation Graph's
   own `.ctrl-icon` / `.controls` styles, so the two canvases have one corner
   button. Folded by default. Inside are Graph/Pyramid (the Graph named 2D
-  until v9.79.0), on the Graph the Image bubbles row (Auto/All/None, v9.82.0), the citation
+  until v9.79.0), on the Graph the Image bubbles row (Auto/All/None, v9.82.0), on the
+  Pyramid the Order row (Foundations/Tree, v9.94.0), the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
   refetched). The gesture hints it held moved, in v9.81.0, behind an ⓘ at
   the canvas's bottom-center (`graph/controls/GraphHelp`, shared with the

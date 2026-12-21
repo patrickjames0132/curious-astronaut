@@ -581,17 +581,6 @@ than deleted so the plan doesn't get re-proposed.
         "later stage" **challenger agent**, absorbed here), and spaced
         review of missed questions.
       *(Patrick, 2026-12-17; shaped 2026-12-19.)*
-- [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
-      is thinking it over (2026-12-17).* Order the concepts from the most
-      foundational at the bottom to the most complex at the top. The Pyramid
-      view (v8.42.0, course controls → View → Pyramid, `knowledge/pyramid.ts`)
-      started that way, rows by height above the foundations, but its browser
-      round added a second pass that **raises every item to just under the
-      lowest item that needs it**, so a concept with no prerequisites can now
-      sit high up beside the one thing that uses it: a tree shaped by the
-      graph, not a ranking by how foundational a concept is. The two are not
-      equivalent. Decide which the pyramid should show (or whether both, as a
-      choice) before changing anything. *(Patrick, 2026-12-17.)*
 - [ ] **Nova shows a lesson's own images** — *built, then parked
       2026-12-20 while Patrick thinks it over.* Nova reads the course's
       lessons (v9.71.0: the open one whole, others with `read_lesson`), but
