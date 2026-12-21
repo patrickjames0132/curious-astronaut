@@ -57,8 +57,9 @@ test/
                                 found apps hidden and shown again
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
-    SkylabDirInput.test.tsx   — the Skylab folder: the default written out,
-                                saved as no setting, and the 📁 folder pick
+    FolderInput.test.tsx      — a folder setting (Skylab's, Skills'): the
+                                default written out, saved as no setting,
+                                and the 📁 folder pick
   store/
     library.test.ts           — one shared copy of the uploaded sources
     transcript.test.ts        — the exploration lecture's show/hide/drop, and a

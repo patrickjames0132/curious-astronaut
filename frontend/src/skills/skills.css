@@ -1,0 +1,225 @@
+/* The Skills modal (SkillsModal.tsx). Its shell matches the Library's and
+   Settings' (the same scrim, card radius and shadow, centred; the entrance
+   and exit live with theirs in index.css), sized like the Library: one
+   column that hugs its content up to a cap. */
+
+.skills-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Below the tour's 60–62, so its spotlight can single the card out. */
+  z-index: 50;
+}
+.skills-modal {
+  width: min(640px, 92vw);
+  max-height: min(720px, 86vh);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px var(--shadow);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+  gap: 12px;
+  overflow-y: auto;
+}
+.skills-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+.skills-blurb,
+.skills-empty,
+.skills-folder {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+/* The description: a lead-in, a list of what a skill can shape, and the
+   line on what it can't. */
+.skills-blurb p {
+  margin: 0;
+}
+.skills-blurb ul {
+  margin: 6px 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.skills-blurb b {
+  color: var(--text);
+  font-weight: 600;
+}
+.skills-folder code {
+  font-size: 12px;
+  color: var(--text);
+}
+/* Its copy button (ui/CopyPathButton), as Skylab's breadcrumb has. */
+.skills-folder-copy {
+  margin-left: 2px;
+}
+.skills-folder-copy:hover,
+.skills-folder-copy:focus-visible {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.skills-error {
+  font-size: 12.5px;
+  white-space: pre-line;
+  color: #ffcf8b;
+  background: rgba(255, 180, 80, 0.08);
+  border: 1px solid rgba(255, 180, 80, 0.25);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.skills-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.skills-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+}
+.skills-row + .skills-row {
+  border-top: 1px solid var(--border);
+}
+.skills-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.skills-row-name {
+  font-size: 13.5px;
+  color: var(--text-strong);
+}
+.skills-row-text:hover .skills-row-name {
+  color: var(--accent);
+}
+.skills-row-summary {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A skill that's off reads as resting, not gone. */
+.skills-row.off .skills-row-text {
+  opacity: 0.55;
+}
+.skills-trash {
+  font-size: 13px;
+  opacity: 0.6;
+}
+.skills-trash:hover {
+  opacity: 1;
+}
+
+.skills-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+/* Highlighted while files are dragged over the modal. */
+.skills-add.dragging {
+  border-color: var(--accent);
+  background: rgba(255, 209, 102, 0.06);
+}
+.skills-add-buttons {
+  display: flex;
+  gap: 8px;
+}
+.skills-add .drop-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.skills-btn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--chip);
+  color: var(--text-strong);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.skills-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.skills-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.skills-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skills-name,
+.skills-body {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-strong);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.skills-body {
+  min-height: 280px;
+  resize: vertical;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.skills-name:focus,
+.skills-body:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.skills-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.skills-count {
+  margin-right: auto;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.skills-count.over {
+  color: #ffcf8b;
+}

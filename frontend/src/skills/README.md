@@ -1,0 +1,50 @@
+# `skills/` — the Skills modal
+
+The reader's own instructions for Nova: how they want it to answer them.
+Opened from the rail's **✎ Skills** item, between the Library and Settings.
+Each skill is a Markdown file in a folder of the reader's own
+(`~/nova-skills` by default), and every skill that's on goes with every
+question, in chat, lectures and lessons. The backend's story, including the
+file format and why skills shape style but never the grounding, is in
+`src/curious_astronaut/services/skills/README.md`.
+
+## What it does
+
+- **Lists the skills** with a switch each (`ui/Switch`). Flipping it saves at
+  once, optimistically, and rolls back with the server's message if refused.
+  A skill that's off dims rather than disappearing. Each row shows the
+  skill's description, else its first line of prose.
+- **Adds one two ways**, the two Patrick asked for: **＋ New skill** opens the
+  editor, where Markdown can be typed or pasted, and it saves only once it
+  has a name; **dropping `.md` files** anywhere on the modal (or **⬆ Add
+  files**) adds each one as it is, named by its header or its file. A file
+  that isn't Markdown is refused by name, and the rest still go in.
+- **Edits one** in the same editor (click its name): a name and the
+  Markdown body, with a character count against the server's cap. A save
+  over an edit made in another editor meanwhile is refused (409) with the
+  server's message.
+- **Trashes one** (🗑) to the system Trash.
+- **Escape** leaves the editor first, then the modal.
+
+The folder is read afresh on every open, so a file edited elsewhere shows
+as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
+(`ui/CopyPathButton`) beside it. Settings → Skills moves the folder.
+
+## Design decisions worth knowing
+
+- **A modal of its own, not a Settings page or a Skylab folder** (Patrick,
+  2026-12-21). It's a second editor beside Skylab's, deliberately: Skylab
+  holds the reader's notes and these are instructions to Nova, and keeping
+  them apart means a note never becomes a prompt by accident.
+- **Changes apply at once**, not on a Save bar like Settings: each switch,
+  save or trash is one request, and the next question Nova answers reads the
+  folder fresh.
+- **Its shell matches the Library's** (scrim, card, the shared entrance and
+  exit animations in `index.css`), with classes of its own (`skills-*`) so it
+  doesn't lean on `library/sources.css`.
+
+## Verification
+
+`test/skills/SkillsModal.test.tsx`: the list and its switch, a pasted new
+skill, an edit at its version, a dropped file (and a refused non-Markdown
+one), the Trash, and the row summary. The API client is `api/skills.ts`.

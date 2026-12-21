@@ -15,7 +15,7 @@
  *     a ⋮ menu for rename/delete. This is the band that made the rail worth
  *     building: saved graphs used to hide behind a drawer button, and a
  *     thing you accumulate should be visible;
- *   • **bottom** — Skylab, Library, Settings, theme, tour.
+ *   • **bottom** — Skylab, Library, Skills, Settings, theme, tour.
  *
  * Collapsed it becomes an icon rail. Every entry keeps the glyph it already
  * had in the header (📚 🗂 ⚙ ☀/☾ ?), so folding the rail hides words rather
@@ -57,6 +57,8 @@ export interface SideBarProps {
   onToggle: () => void
   /** Open the Library modal. */
   onOpenLibrary: () => void
+  /** Open the Skills modal: the reader's own instructions for Nova. */
+  onOpenSkills: () => void
   /** Open Skylab (v9.17.0) at the top of its folder, or close it again. */
   onToggleSkylab: () => void
   /** Skylab is on screen, so its beaker shows as the active item. */
@@ -238,6 +240,7 @@ export default function SideBar({
   open,
   onToggle,
   onOpenLibrary,
+  onOpenSkills,
   onToggleSkylab,
   skylabOpen,
   onNewGraph,
@@ -389,8 +392,20 @@ export default function SideBar({
           onClick={onNewGraph}
           title="Start a new exploration — clears the graph and the conversation. The one you're leaving is already saved."
         >
+          {/* A plus in a ring (Patrick, 2026-12-21): the pencil it wore before went to
+              Skills, where writing is what you do. */}
           <span className="rail-glyph" aria-hidden="true">
-            ✎
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              focusable="false"
+            >
+              <circle cx="8" cy="8" r="6.5" />
+              <path d="M8 5v6M5 8h6" />
+            </svg>
           </span>
           {open && <span className="rail-label">New Exploration</span>}
         </button>
@@ -560,6 +575,18 @@ export default function SideBar({
               {libraryWork}…
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          className="rail-item"
+          data-tour="skills-btn"
+          onClick={onOpenSkills}
+          title="Skills — tell Nova how to work with you, in Markdown files of your own"
+        >
+          <span className="rail-glyph rail-glyph-in skills-glyph" aria-hidden="true">
+            ✎
+          </span>
+          {open && <span className="rail-label">Skills</span>}
         </button>
         <button
           type="button"

@@ -162,6 +162,13 @@ const SECTIONS = [
     blurb:
       'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
   },
+  {
+    id: 'skills',
+    icon: '✎',
+    label: 'Skills',
+    blurb:
+      'Your own instructions for Nova, written in the Skills modal on the rail: where their Markdown files are kept.',
+  },
 ] as const
 
 /** A section id from {@link SECTIONS}. */
@@ -194,36 +201,43 @@ function agentEntry(
 /** Skylab's folder when Settings names none (the server's default). */
 export const DEFAULT_SKYLAB_DIR = '~/skylab'
 
+/** The Skills folder when Settings names none (the server's default). */
+export const DEFAULT_SKILLS_DIR = '~/nova-skills'
+
 /**
- * The Skylab folder, always showing the folder it is (v9.21.0, Patrick):
+ * A folder setting, always showing the folder it is (v9.21.0, Patrick):
  * the default written out rather than an empty box meaning it. Typed text
  * is kept as typed while editing (so it can be cleared to type another);
  * the default itself, or a box left empty, saves as no setting, which is the
  * default. A Browse button beside it opens the OS folder chooser
- * (v9.30.2), like the config file's Location row.
+ * (v9.30.2), like the config file's Location row. Born as Skylab's folder
+ * row; shared since Skills got a folder of its own.
  *
  * @param props Component props.
  * @param props.value The saved folder, or null for the default.
+ * @param props.fallback The default folder, as the server writes it.
  * @param props.onChange Receives the folder, or null for the default.
  * @returns The text box and its browse button.
  */
-export function SkylabDirInput({
+export function FolderInput({
   value,
+  fallback,
   onChange,
 }: {
   value: string | null
+  fallback: string
   onChange: (folder: string | null) => void
 }) {
-  const [text, setText] = useState(value ?? DEFAULT_SKYLAB_DIR)
+  const [text, setText] = useState(value ?? fallback)
   // Follow a change made elsewhere (a discarded draft), not our own edits.
   const [seen, setSeen] = useState(value)
   if (value !== seen) {
     setSeen(value)
-    setText(value ?? DEFAULT_SKYLAB_DIR)
+    setText(value ?? fallback)
   }
   const saved = (typed: string) => {
     const folder = typed.trim()
-    return folder && folder !== DEFAULT_SKYLAB_DIR ? folder : null
+    return folder && folder !== fallback ? folder : null
   }
   const take = (typed: string) => {
     setText(typed)
@@ -252,7 +266,7 @@ export function SkylabDirInput({
         spellCheck={false}
         onChange={(event) => take(event.target.value)}
         onBlur={() => {
-          if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
+          if (!text.trim()) setText(fallback)
         }}
       />
       <button
@@ -1110,11 +1124,29 @@ const ROW_DEFS: RowDef[] = [
     label: 'Skylab folder',
     hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or Browse. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
-      <SkylabDirInput
+      <FolderInput
         value={draft.storage.skylab_dir}
+        fallback={DEFAULT_SKYLAB_DIR}
         onChange={(folder) =>
           edit((next) => {
             next.storage.skylab_dir = folder
+          })
+        }
+      />
+    ),
+  },
+  {
+    key: 'skills-dir',
+    section: 'skills',
+    label: 'Skills folder',
+    hint: 'Where your skills for Nova are kept, one Markdown file each, to open in Finder or any editor. Type a path, or Browse. Changing it reads skills from the new folder; move your files over yourself.',
+    control: (draft, edit) => (
+      <FolderInput
+        value={draft.storage.skills_dir ?? null}
+        fallback={DEFAULT_SKILLS_DIR}
+        onChange={(folder) =>
+          edit((next) => {
+            next.storage.skills_dir = folder
           })
         }
       />

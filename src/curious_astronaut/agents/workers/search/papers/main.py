@@ -189,6 +189,11 @@ def _ceiling(bound: int | None, other: int | None) -> int | None:
     return min((year for year in (bound, other) if year is not None), default=None)
 
 
+#: Keys a cached snapshot's node carries that belong to its graph, not to the
+#: paper: dropped from cached hits so they arrive as a provider's would.
+_GRAPH_MARKS = frozenset({"has_graph", "rels", "is_seed", "idx", "discovered"})
+
+
 def _cached_hits(deps: ScoutDeps, query: str, year_from: int | None, year_to: int | None) -> list[dict]:
     """Papers matching ``query`` in graph snapshots already on disk.
 
@@ -221,9 +226,13 @@ def _cached_hits(deps: ScoutDeps, query: str, year_from: int | None, year_to: in
         log.warning("paper scout cache lookup failed for %r: %s", query, exc)
         return []
     # `has_graph` is the route's business (it badges a paper that opens with
-    # no provider call); a scouted paper is just a paper.
+    # no provider call); a scouted paper is just a paper. So are the graph's
+    # own marks on a node from a snapshot (`rels`, `is_seed`, and a
+    # discovered node's `idx`/`discovered`): the researcher sets them afresh
+    # when it numbers the paper, and a second `rels` made its
+    # `DiscoveredNode(**found, rels=[])` raise, failing the whole turn.
     return [
-        {"node": {key: value for key, value in node.items() if key != "has_graph"}}
+        {"node": {key: value for key, value in node.items() if key not in _GRAPH_MARKS}}
         for node in nodes
     ]
 

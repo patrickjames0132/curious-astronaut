@@ -33,6 +33,7 @@ export interface AppConfig {
     data_dir: string
     s2_corpus: string | null
     skylab_dir: string | null
+    skills_dir: string | null
     [key: string]: unknown
   }
   providers: {
