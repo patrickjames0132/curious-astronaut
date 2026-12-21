@@ -57,8 +57,15 @@ def calls(monkeypatch):
         return {"CorpusId:2": {"authors": "Ada", "venue": "NeurIPS", "title": "Paper 2",
                                "tldr": None}}
 
+    def recommendations(paper_id, limit, pool=None):
+        record["recs"].append((paper_id, pool))
+        return [{"node": dict(entry)} for entry in record["recommended"].get((paper_id, pool), [])]
+
+    record["recs"] = []
+    record["recommended"] = {}
     monkeypatch.setattr(s2, "reachable_citers", reachable_citers)
     monkeypatch.setattr(s2, "get_papers", get_papers)
+    monkeypatch.setattr(s2, "recommendations", recommendations)
     return record
 
 
@@ -92,6 +99,42 @@ def test_s2_lists_the_whole_window_newest_first_and_fills_in_rows(calls):
     assert "tldr" not in first and "abstract" not in first
 
 
+def test_s2_adds_the_papers_the_newest_citers_are_related_to(calls):
+    calls["recommended"] = {
+        # Paper 2's: a fresh related paper, a citer, the seed and an old paper.
+        ("CorpusId:2", "recent"): [node(20, "2026-12-05", 0), node(3, "2026-11-20", 9),
+                                   node(1, "2026-12-01", 0), node(21, "2025-01-01", 7)],
+        # Paper 6's recent pool is empty, so all-cs answers: it agrees on 20.
+        ("CorpusId:6", "all-cs"): [node(20, "2026-12-05", 0), node(22, "2026-11-02", 1)],
+    }
+    card = frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19", related_from=2)
+    assert sorted(calls["recs"]) == [
+        ("CorpusId:2", "recent"), ("CorpusId:6", "all-cs"), ("CorpusId:6", "recent")]
+    assert card["total"] == 3 and card["related_total"] == 2
+    related = {row["id"]: row for row in card["papers"] if row["relation"] == "related"}
+    assert related["CorpusId:20"]["recommended_by"] == 2
+    assert related["CorpusId:22"]["recommended_by"] == 1
+    assert [row["id"] for row in card["papers"]] == [
+        "CorpusId:2", "CorpusId:20", "CorpusId:6", "CorpusId:3", "CorpusId:22"]
+    assert set(calls["batch"][0][0]) == {"CorpusId:2", "CorpusId:6", "CorpusId:3",
+                                         "CorpusId:20", "CorpusId:22"}
+
+
+def test_related_from_zero_asks_for_no_recommendations(calls):
+    card = frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19", related_from=0)
+    assert calls["recs"] == [] and card["related_total"] == 0
+    assert {row["relation"] for row in card["papers"]} == {"citer"}
+
+
+def test_failed_recommendations_skip_only_that_citer(calls, monkeypatch):
+    def down(paper_id, limit, pool=None):
+        raise s2.S2Error("recs down")
+
+    monkeypatch.setattr(s2, "recommendations", down)
+    card = frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19")
+    assert card["total"] == 3 and card["related_total"] == 0
+
+
 def test_s2_lists_at_most_the_newest_listed(calls, monkeypatch):
     monkeypatch.setattr(frontier, "LISTED", 2)
     card = frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19")
@@ -103,6 +146,21 @@ def test_another_window_reuses_the_cached_pool(calls):
     card = frontier.latest(PAPER, "s2", "2026-12-01", "2026-12-19")
     assert [row["id"] for row in card["papers"]] == ["CorpusId:2", "CorpusId:6"]
     assert calls["pool"] == 1
+
+
+def test_a_narrower_window_reuses_the_rows_already_filled_in(calls):
+    frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19")
+    card = frontier.latest(PAPER, "s2", "2026-12-01", "2026-12-19")
+    assert len(calls["batch"]) == 1
+    assert card["papers"][0]["authors"] == "Ada"
+
+
+
+def test_a_wider_window_asks_only_for_the_rows_it_hasnt_seen(calls):
+    frontier.latest(PAPER, "s2", "2026-12-01", "2026-12-19")
+    assert calls["batch"][0][0] == ["CorpusId:2", "CorpusId:6"]
+    frontier.latest(PAPER, "s2", "2026-11-01", "2026-12-19")
+    assert calls["batch"][1][0] == ["CorpusId:3"]
 
 
 def test_the_card_is_cached_until_asked_fresh(calls):

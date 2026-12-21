@@ -601,7 +601,8 @@ export const FRONTIER_TOUR: TourStep[] = [
     title: 'Pick a window',
     body:
       'How far back to look: the past week, month, three months or year, ending today. ' +
-      '“Custom” lets you pick your own dates.',
+      '“Custom” lets you pick your own dates, then Search. A window inside one you’ve ' +
+      'already looked at shows at once.',
   },
   {
     target: '[data-tour="frontier-source"]',
@@ -609,8 +610,10 @@ export const FRONTIER_TOUR: TourStep[] = [
     title: 'How many, and from where',
     body:
       'How many papers cited it in the window, and which data source said so: Semantic ' +
-      'Scholar or OpenAlex, whichever this paper was opened with. Any caveats about the ' +
-      'count follow underneath.',
+      'Scholar or OpenAlex, whichever this paper was opened with. On Semantic Scholar, it ' +
+      'also counts the related papers: new work it recommends for the newest citers that ' +
+      'doesn’t cite this paper (how many citers it asks is in Settings → Frontier). Any ' +
+      'caveats about the count follow underneath.',
   },
   {
     target: '[data-tour="frontier-search"]',
@@ -618,7 +621,9 @@ export const FRONTIER_TOUR: TourStep[] = [
     title: 'Search and narrow',
     body:
       'Type to find papers by title, author or venue. “On arXiv” keeps only the papers on ' +
-      'arXiv, and “Surveys” only the surveys and reviews, where the data source marks them.',
+      'arXiv, and “Surveys” only the surveys and reviews, where the data source marks them. ' +
+      'When there are related papers, “Citers” keeps only the papers that cite this one, ' +
+      'and “Related” only the ones that don’t.',
   },
   {
     target: '[data-tour="frontier-pager"]',
@@ -626,7 +631,9 @@ export const FRONTIER_TOUR: TourStep[] = [
     title: 'Page through',
     body:
       'How many papers you’re seeing, how many to a page, and the arrows to the next and ' +
-      'previous page. The bar and the column names stay at the top as you scroll down.',
+      'previous page; the double arrows jump to the first and last. Type a page number in ' +
+      'the box and press Enter to go straight there. The bar and the column names stay at ' +
+      'the top as you scroll down.',
   },
   {
     target: '[data-tour="frontier-columns"]',
@@ -661,8 +668,11 @@ export const FRONTIER_TOUR: TourStep[] = [
   {
     target: '[data-tour="frontier-first"]',
     presentIf: '[data-tour="frontier-first"]',
-    title: 'One citing paper',
+    title: 'One paper',
     body:
+      'The dots say what kind: green cites this paper, hot pink is related without citing ' +
+      'it (hover it for how many citers it came from), then blue if it’s on arXiv and ' +
+      'orange if it’s a survey. The chips above wear the same dots. ' +
       'When it came out, who wrote it, where, and how often it’s been cited, with its ' +
       'one-line TL;DR (Semantic Scholar’s own, or one written from its abstract, marked ' +
       'with a spark). Click the ' +

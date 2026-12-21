@@ -21,6 +21,8 @@ import explorations, {
   newExploration,
   type ThreadRecord,
 } from '../../src/store/explorations'
+import { inWindow } from '../../src/frontier/table'
+import { windowDates } from '../../src/frontier/window'
 import * as api from '../../src/api'
 import type { FrontierCard, FrontierPaper } from '../../src/api'
 
@@ -74,6 +76,7 @@ function citer(index: number, arxivId: string | null = null): FrontierPaper {
     url: null,
     oa_pdf: null,
     is_survey: index === 3,
+    relation: 'citer',
   }
 }
 
@@ -83,6 +86,7 @@ const CARD: FrontierCard = {
   until: '2026-12-19',
   total: 30,
   capped: false,
+  related_total: 0,
   papers: Array.from({ length: 30 }, (_, index) => citer(index, index === 0 ? '2612.00001' : null)),
 }
 
@@ -139,6 +143,13 @@ function mount() {
   return store
 }
 
+/** The box that says which page is shown, and takes a page to go to.
+ * @returns The input.
+ */
+function pageBox(): HTMLInputElement {
+  return screen.getByRole('textbox', { name: 'Page' }) as HTMLInputElement
+}
+
 /** The titles of the rows on screen, top to bottom.
  * @returns The titles.
  */
@@ -158,6 +169,7 @@ it('looks over the past month and shows the first page, newest first', async () 
     expect.objectContaining({
       paper: expect.objectContaining({ id: 'CorpusId:1', arxiv_id: '1312.5602' }),
       provider: 's2',
+      related_from: 20,
     }),
     false,
   )
@@ -165,7 +177,8 @@ it('looks over the past month and shows the first page, newest first', async () 
     screen.getByText('30 papers cited it in the past month · from Semantic Scholar'),
   ).toBeTruthy()
   expect(screen.getByText('Showing 1–20 of 30')).toBeTruthy()
-  expect(screen.getByText('Page 1 of 2')).toBeTruthy()
+  expect(pageBox().value).toBe('1')
+  expect(screen.getByText('of 2', { exact: false })).toBeTruthy()
   expect(titles().length).toBe(20)
   expect(titles()[0]).toBe('Citer 0')
   // The summaries come for this page only, once.
@@ -220,7 +233,36 @@ it('pages with the arrows and the per-page choice', async () => {
   await waitFor(() => expect(reads(details)).toHaveLength(2))
   fireEvent.change(screen.getByLabelText('Per page'), { target: { value: '50' } })
   expect(screen.getByText('Showing 1–30 of 30')).toBeTruthy()
-  expect(screen.getByText('Page 1 of 1')).toBeTruthy()
+  expect(pageBox().value).toBe('1')
+  expect(screen.getByRole('button', { name: 'Last page' })).toHaveProperty('disabled', true)
+})
+
+it('jumps to a typed page, and to the first and last', async () => {
+  const many = {
+    ...CARD,
+    total: 95,
+    papers: Array.from({ length: 95 }, (_, index) => citer(index)),
+  }
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(many)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+  expect(pageBox().value).toBe('5')
+  expect(screen.getByText('Showing 81–95 of 95')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'First page' }))
+  expect(pageBox().value).toBe('1')
+  // A typed page goes on Enter; past the end clamps to the last.
+  fireEvent.change(pageBox(), { target: { value: '3' } })
+  fireEvent.keyDown(pageBox(), { key: 'Enter' })
+  expect(screen.getByText('Showing 41–60 of 95')).toBeTruthy()
+  fireEvent.change(pageBox(), { target: { value: '40' } })
+  fireEvent.blur(pageBox())
+  expect(pageBox().value).toBe('5')
+  // Escape puts the page back without going anywhere.
+  fireEvent.change(pageBox(), { target: { value: '2' } })
+  fireEvent.keyDown(pageBox(), { key: 'Escape' })
+  expect(pageBox().value).toBe('5')
 })
 
 it('sorts by a column header, and again the other way', async () => {
@@ -242,8 +284,13 @@ it('searches and narrows by the chips', async () => {
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   mount()
   await screen.findByText('Citer 0')
+  // The dots: Citer 0 is the one on arXiv, Citer 3 the one survey.
+  expect(screen.getAllByRole('img', { name: 'On arXiv' })).toHaveLength(1)
+  expect(screen.getAllByRole('img', { name: 'Survey' })).toHaveLength(1)
+  expect(screen.queryByText('Survey')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
   expect(titles()).toEqual(['Citer 3'])
+  expect(screen.getByRole('img', { name: 'Survey' })).toBeTruthy()
   expect(screen.getByText('1 of 30')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
   fireEvent.change(screen.getByLabelText('Search these papers'), {
@@ -253,6 +300,49 @@ it('searches and narrows by the chips', async () => {
   expect(titles().every((title) => Number(title.split(' ')[1]) % 2 === 1)).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'On arXiv' }))
   expect(screen.getByText('No paper in this window matches the search.')).toBeTruthy()
+})
+
+it('marks related papers with a pink dot, and narrows to either kind', async () => {
+  const related: FrontierPaper = {
+    ...citer(40),
+    id: 'CorpusId:900',
+    detail_id: 'CorpusId:900',
+    title: 'Citer 40',
+    relation: 'related',
+    recommended_by: 3,
+  }
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue({
+    ...CARD,
+    total: 2,
+    related_total: 1,
+    papers: [citer(0), citer(1), related],
+  })
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 40')
+  expect(
+    screen.getByText(
+      '2 papers cited it, and 1 related paper came out in the past month · from Semantic Scholar',
+    ),
+  ).toBeTruthy()
+  expect(screen.getAllByRole('img', { name: 'Citer' })).toHaveLength(2)
+  const dot = screen.getByRole('img', { name: 'Related paper' })
+  expect(dot.getAttribute('title')).toMatch(/for 3 of its newest citers/)
+  fireEvent.click(screen.getByRole('button', { name: 'Related' }))
+  expect(titles()).toEqual(['Citer 40'])
+  fireEvent.click(screen.getByRole('button', { name: 'Citers' }))
+  expect(titles()).toEqual(['Citer 0', 'Citer 1'])
+  fireEvent.click(screen.getByRole('button', { name: 'Citers' }))
+  expect(titles()).toHaveLength(3)
+})
+
+it('shows no Citers or Related chips without related papers', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  expect(screen.queryByRole('button', { name: 'Related' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Citers' })).toBeNull()
 })
 
 it('hides a column from the Columns menu, remembers it, and resets widths', async () => {
@@ -362,12 +452,61 @@ it('asks again for another window, and for custom dates', async () => {
   await screen.findByText('Citer 0')
   fireEvent.click(screen.getByRole('button', { name: 'Past year' }))
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  // Custom starts on the year's dates: the same window, so no new look.
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
-  const from = screen.getByLabelText('From') as HTMLInputElement
-  fireEvent.change(from, { target: { value: '2026-01-01' } })
+  const search = screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement
+  expect(search.disabled).toBe(true)
+  // Dates are a draft until Search.
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } })
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-06-30' } })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  fireEvent.click(search)
   await waitFor(() =>
-    expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ since: '2026-01-01' }), false),
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ since: '2026-01-01', until: '2026-06-30' }),
+      false,
+    ),
   )
+  expect(fetch).toHaveBeenCalledTimes(3)
+  // A start after the end can't be searched.
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-08-01' } })
+  expect(search.disabled).toBe(true)
+  expect(screen.getByText('Pick a start before the end.')).toBeTruthy()
+})
+
+it('picks a window from the dropdown a narrow card shows instead of the pills', async () => {
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  const select = screen.getByLabelText('Window') as HTMLSelectElement
+  expect(select.value).toBe('month')
+  fireEvent.change(select, { target: { value: 'year' } })
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('button', { name: 'Past year' }).getAttribute('aria-pressed')).toBe(
+    'true',
+  )
+  expect(screen.getByRole('button', { name: 'Look again' })).toBeTruthy()
+})
+
+it('shows a narrower window at once from a wider card, and a wider one from a start', async () => {
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  // The week's own answer never comes here; the month's card holds it all.
+  fetch.mockReturnValue(new Promise(() => {}))
+  fireEvent.click(screen.getByRole('button', { name: 'Past week' }))
+  const week = windowDates({ preset: 'week' })!
+  const expected = CARD.papers.filter((paper) => inWindow(paper, week.since, week.until))
+  expect(expected.length).toBeGreaterThan(0)
+  expect([...titles()].sort()).toEqual(expected.map((paper) => paper.title).sort())
+  expect(screen.queryByText(/looking for the rest/)).toBeNull()
+  // The year starts from the month's rows, and says it's still looking.
+  fireEvent.click(screen.getByRole('button', { name: 'Past year' }))
+  expect(titles()).toHaveLength(20)
+  expect(screen.getByText(/looking for the rest of the window/)).toBeTruthy()
+  expect(fetch).toHaveBeenCalledTimes(3)
 })
 
 it('offers a retry on failure, and says why a card is empty', async () => {
