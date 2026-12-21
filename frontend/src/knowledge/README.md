@@ -545,7 +545,9 @@ appears.
   button. Folded by default. Inside are Graph/Pyramid (the Graph named 2D
   until v9.79.0), the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
-  refetched), and the gesture hints. Since v8.17.0 a **drag pins** a node
+  refetched). The gesture hints it held moved, in v9.81.0, behind an ⓘ at
+  the canvas's bottom-center (`graph/controls/GraphHelp`, shared with the
+  citation graph), where the 3D view once kept its navigation help. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all
   (through each view's `KnowledgeEngine`); pins live on the view's own node
   objects, so a switch of view starts unpinned. Clear drops the selection.

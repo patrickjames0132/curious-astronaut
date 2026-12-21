@@ -12,12 +12,13 @@ controls/
                       the dual-knob year slider,
                       the citation-count threshold slider, the "Links
                       between papers" switch, the count
-                      readout + release/fit/refresh/clear action row, the
-                      node-selector gesture hint, the per-layout hint line
+                      readout + release/fit/refresh/clear action row
+  GraphHelp.tsx     — the ⓘ at the canvas's bottom-center listing its gestures
+                      (and the provider's caveat); the Knowledge Graph uses it too
   Legend.tsx        — the color legend (conditional entries appear while drawn)
 ```
 
-Both are purely presentational (the Phase 6 state directive): every set,
+All are purely presentational (the Phase 6 state directive): every set,
 count, and id arrives as a prop from `GraphExplorer`; every interaction
 fires a callback upward. Both read `../theme.ts` (`REL_COLOR` /
 `REL_LABEL` / `REL_TYPES`) so the chrome can never disagree with the
@@ -119,19 +120,34 @@ canvas about what "a reference" looks like, and both style via
   as `selected ∩ visible`; the selection outranks the filters now
   (`scope/README.md`), so a denominator of shown papers would be a lie the
   moment a slider hid a selected one. The old `N picked · clear` status row
-  under the gesture hint retired in favor of this flip.
-- **The node-selector row teaches the marquee gestures.** An always-on hint
-  line (`alt-drag to pick nodes for the teacher · shift-click to add/remove`)
-  makes the modifier-drag discoverable — the gesture itself lives in
-  `hooks/useMarquee.ts`. Clearing the pick moved into the action row: the
-  **Clear** button (disabled until a pick or a teacher highlight exists — and
-  **Esc**, same reset, see `hooks/useEscapeClear.ts`) drops *everything* lit
-  at once: the pick and the teacher's glow, wherever it came from.
-- **The hint line teaches per-layout gestures** — drag-to-pin in Force,
-  left→right-by-year in Timeline; a click to hold a paper's links in focus,
-  a second to let go, and a double-click to explore the paper, in both. (The
-  focus was a ⌘-click until v8.21.0; the double-click re-seed left the line
-  in v8.21.0 and came back in v8.33.0.)
+  under the old gesture hint retired in favor of this flip.
+- **Each section sits under a bold sub-title** (v9.81.0, Patrick): Layout,
+  Filters (the relation chips, the Interconnect pill under them), Years and
+  Citations (the range's values held off to the right of the title, where
+  they used to run on from it), and Actions (Release · Fit · Refresh ·
+  Clear). Each is a `.ctrl-section` with an `h3.ctrl-sub`, carrying the
+  tour's `data-tour` so a stop outlines the title with its controls. The
+  count readout is the panel's footer, alone under a rule in bold. The
+  Knowledge Graph's controls use the same rules for their View and Actions.
+- **The gestures live behind the bottom-center ⓘ (`GraphHelp`)**, not in
+  the panel, since v9.81.0 (Patrick). Until then the panel ended in two hint
+  lines — the node-selector's (alt-drag to scope Nova · shift-click one ·
+  Esc clears) and a per-layout one (drag-to-pin in Force, left→right-by-year
+  in Timeline; click to focus, again to let go; double-click to explore) —
+  and the provider's citation caveat, all folded away with the panel. The ⓘ
+  is where the old 3D course kept its navigation help, on `ui/InfoTip`: hover
+  or focus previews the list, a click pins it, Esc or a click away closes
+  it. It sits in the footer row with the legend and find, but absolutely
+  centered on the canvas rather than between them, a twin of the 🔍 button
+  (same 34px circle, border, shadow, hover). When the legend grows far enough
+  to reach it (a narrow canvas, a long legend), the ⓘ moves up to sit just
+  above the 🔍 instead (Patrick); the overlap is measured with a
+  ResizeObserver on the footer and legend, not guessed from a breakpoint. The marquee gesture
+  itself lives in `hooks/useMarquee.ts`. Clearing the pick is the action
+  row's **Clear** button (disabled until a pick or a teacher highlight
+  exists — and **Esc**, same reset, see `hooks/useEscapeClear.ts`), which
+  drops *everything* lit at once: the pick and the teacher's glow, wherever
+  it came from. The tour’s "Hints and Tips" stop points at the ⓘ.
 - **Release** unpins every node AND reheats the simulation — it stays enabled
   with nothing pinned, because "re-settle a drifted force layout" is a want of
   its own (it used to require abusing a filter chip's reheat side effect).

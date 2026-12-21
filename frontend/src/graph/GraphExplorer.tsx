@@ -53,6 +53,7 @@ import Lightbox from '../figures/Lightbox'
 import GraphCanvas from './canvas/GraphCanvas'
 import FindBar from './controls/FindBar'
 import GraphControls from './controls/GraphControls'
+import GraphHelp from './controls/GraphHelp'
 import Legend from './controls/Legend'
 import { useBuildShape } from './buildShape'
 import { CHIP_TYPES, REL_TYPES } from './theme'
@@ -81,8 +82,9 @@ import {
 /**
  * Render the graph area: canvas + controls + legend + detail panel, plus the
  * shell's overlays as `children`. `tourStage` is the guided tour's staging
- * signal: when it asks for `'details'` and nothing is selected, the seed is
- * selected so the detail-panel stops have a panel to walk, and `'controls'`
+ * signal: when it asks for `'details'` and nothing is selected, the most-cited
+ * paper on screen other than the seed is selected (v9.81.0; the seed's panel
+ * has no ⋮) so the detail-panel stops have a panel to walk, and `'controls'`
  * passes down to GraphControls to expand a collapsed panel (the selection
  * and the expansion both stay after — a tour that tidies up behind itself
  * would be jarring).
@@ -359,24 +361,6 @@ export default function GraphExplorer({
   const lastSelected = useRef(selected)
   if (selected) lastSelected.current = selected
   const shownNode = selected ?? lastSelected.current
-
-  // The guided tour's detail-panel stops: when the tour stages 'details' and
-  // nothing is selected (the user ✕'d the panel), select the seed so the
-  // walk has a panel to spotlight — and close it again once the walk leaves
-  // those stops, if it's still the paper the tour picked (a tour leaves the
-  // screen as it found it; a paper the reader opened stays open).
-  const tourSelected = useRef<string | null>(null)
-  useEffect(() => {
-    if (tourStage === 'details') {
-      if (!selectedId && graph) {
-        tourSelected.current = graph.seed.id
-        setSelectedId(graph.seed.id)
-      }
-    } else if (tourSelected.current) {
-      if (selectedId === tourSelected.current) setSelectedId(null)
-      tourSelected.current = null
-    }
-  }, [tourStage, selectedId, graph, setSelectedId])
 
   // "Show in Citation Graph" from the Reader's citation card (v8.43.0) and
   // Criticisms: select the paper and centre it once the layout has placed
@@ -766,6 +750,34 @@ export default function GraphExplorer({
     dispatch(visibleNodesSet([...view.eligibleIds]))
   }, [view, dispatch])
 
+  // The guided tour's detail-panel stops: when the tour stages 'details' and
+  // nothing is selected (the user ✕'d the panel), select a paper so the
+  // walk has a panel to spotlight — and close it again once the walk leaves
+  // those stops, if it's still the paper the tour picked (a tour leaves the
+  // screen as it found it; a paper the reader opened stays open). Since
+  // v9.81.0 that's the most-cited paper on screen other than the seed: the
+  // seed's panel has no ⋮ (nowhere to jump off to from the paper the map is
+  // built on), so "Jump off from here" had nothing to point at. The seed
+  // only when it's alone on the canvas.
+  const tourSelected = useRef<string | null>(null)
+  useEffect(() => {
+    if (tourStage === 'details') {
+      if (!selectedId && graph) {
+        const others = view.nodes.filter((node) => !node.is_seed)
+        const pick = others.length
+          ? others.reduce((best, node) =>
+              (node.citation_count ?? 0) > (best.citation_count ?? 0) ? node : best,
+            ).id
+          : graph.seed.id
+        tourSelected.current = pick
+        setSelectedId(pick)
+      }
+    } else if (tourSelected.current) {
+      if (selectedId === tourSelected.current) setSelectedId(null)
+      tourSelected.current = null
+    }
+  }, [tourStage, selectedId, graph, view, setSelectedId])
+
   // Alt-drag marquee selection: arms while Alt is held, captures the drag on an
   // overlay so RFG never pans, and commits the enclosed nodes to the selection.
   const marquee = useMarquee({ view, fgRef, wrapRef })
@@ -1050,7 +1062,6 @@ export default function GraphExplorer({
             linksBusy={linksBusy}
             linksStatus={paperLinks.status}
             linksCount={paperLinks.links.length}
-            providerNote={citationNote(provider, graph?.citation_source)}
             stagedOpen={tourStage === 'controls'}
           />
         )}
@@ -1108,6 +1119,19 @@ export default function GraphExplorer({
               hasExpanded={expandedIds.size > 0}
               hasSurveys={hasSurveyRings}
               hasGhosts={view.ghostIds.size > 0}
+            />
+            <GraphHelp
+              label="Citation graph help"
+              tour="graph-help"
+              tips={[
+                layout === 'timeline'
+                  ? 'Papers are placed left → right by year'
+                  : 'Drag a paper to pin it',
+                'Click a paper to focus it, again to let go · double-click to explore it',
+                '⌥ Alt-drag to add papers to Nova’s scope · ⇧ shift-click one · Esc clears all highlights',
+                'Drag any ringed paper to move the whole selection with it',
+                citationNote(provider, graph?.citation_source),
+              ]}
             />
             <FindBar
               query={findQuery}

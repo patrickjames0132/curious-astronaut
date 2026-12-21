@@ -76,7 +76,8 @@ an exploration can hold several chats now — and once it could, a flat list
 mixing them with paper threads stopped saying which row was which.
 `ThreadList` groups them: **Chats** (threads with no paper) then **Papers**
 (one per paper opened; the header shows once there is one), each header a
-caret that folds the group and a ＋ on hover.
+caret that folds the group and a ＋ on hover. The group eases open and shut
+through `ui/Fold`, as the exploration's whole list does.
 
 - **A thread's group is what it is**, never what's typed in it. The
   Papers ＋ opens a chat with `@` typed (`newGeneralChat({ forPaper })`,
@@ -108,7 +109,8 @@ caret that folds the group and a ＋ on hover.
   the paper's, though they rename like any thread.
 
 Each exploration has a caret. Only the active, expanded exploration renders
-its thread list; a fresh unsaved exploration never appends an orphan General
+its thread list, inside a `ui/Fold` so it eases open and shut and its caret
+turns with it, rather than snapping; a fresh unsaved exploration never appends an orphan General
 beneath another session. `SideBar.test.tsx` verifies collapse, new-exploration
 navigation, rename and active-thread deletion.
 
