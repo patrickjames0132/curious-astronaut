@@ -2561,13 +2561,17 @@ than deleted so the plan doesn't get re-proposed.
         scout for news.
       Also covers the brainstorm's "What's new since you last looked".
 
-- [ ] **Related Works: a card of its own, in hot pink** *(From Patrick,
+- [ ] **Related Works: a card of its own, glowing white** *(From Patrick,
       2026-12-21; not yet shaped.)* A new card on the paper's home for the
       seed paper's similar papers, from the selected provider (S2
       recommendations, OpenAlex related works). Distinct from Frontier
       stage 2, which runs the same search on the recent *citers*. Shape
-      it with Patrick before building; check the hot pink against the
-      graph's pink, which marks search and earlier-hop nodes.
+      it with Patrick before building. **Its colour (Patrick, 2026-12-21,
+      replacing the hot pink first filed):** a glowing hot white in dark
+      mode, and in light mode a slightly greyer hue that still glows (pure
+      white would vanish on a light page). Not hot pink, which stays the
+      Frontier table's related-paper dots and is too close to the graph's
+      pink for search and earlier-hop nodes.
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,
