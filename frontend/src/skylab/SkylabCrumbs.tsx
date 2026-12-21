@@ -10,17 +10,15 @@
  * - **Long paths shorten in the middle**: the folders give way first, the
  *   Skylab folder and the file last, so where you are stays readable; the
  *   whole path on disk is the tooltip.
- * - **⧉ copies that path**, always there, for a terminal or another app.
+ * - **⧉ copies that path**, always there, for a terminal or another app
+ *   (`ui/CopyPathButton`, shared with the Skills modal).
  * - **A folder opens its page**, as clicking it in the tree does.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useState } from 'react'
-
-/** How long the copy button says Copied, in ms. */
-export const COPIED_MS = 1500
+import CopyPathButton from '../ui/CopyPathButton'
 
 /**
  * The path on disk of a place in Skylab.
@@ -61,12 +59,6 @@ export default function SkylabCrumbs({
   isFile: boolean
   onFolder: (folder: string) => void
 }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
   const parts = at ? at.split('/') : []
   const full = rootPath ? diskPath(rootPath, at) : rootLabel
   return (
@@ -106,47 +98,7 @@ export default function SkylabCrumbs({
           </span>
         )
       })}
-      <button
-        type="button"
-        className="skylab-crumb-copy"
-        onClick={() => {
-          void navigator.clipboard?.writeText(full).then(() => setCopied(true))
-        }}
-        title={copied ? 'Copied' : `Copy the path: ${full}`}
-        aria-label={copied ? 'Copied' : 'Copy the path'}
-      >
-        {copied ? (
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path
-              d="M3.5 8.5 6.5 11.5 12.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <rect
-              x="5.5"
-              y="5.5"
-              width="8"
-              height="8.5"
-              rx="1.6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-            />
-            <path
-              d="M10.5 5.5V3.6c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v5.3c0 .9.7 1.6 1.6 1.6h1.4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-            />
-          </svg>
-        )}
-      </button>
+      <CopyPathButton path={full} className="skylab-crumb-copy" />
     </nav>
   )
 }

@@ -407,6 +407,16 @@ export const HOME_TOUR: TourStep[] = [
       'Nova answers about one, the Library says so here.',
   },
   {
+    target: '[data-tour="skills-btn"]',
+    title: 'Skills',
+    body:
+      'Tell Nova how to work with you: shorter answers, a way of framing lectures, which ' +
+      'papers to lead with. Write a skill here or paste one in, or drop Markdown files on ' +
+      'it; each is a file in a folder of your own, with a switch to turn it on or off. ' +
+      "Skills shape Nova's prose and dialogue, never its research: it still searches " +
+      'before it answers and cites its sources.',
+  },
+  {
     target: '[data-tour="settings-btn"]',
     title: 'Settings',
     body:

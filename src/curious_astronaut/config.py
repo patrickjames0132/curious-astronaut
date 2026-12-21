@@ -129,7 +129,17 @@ class StorageConfig(ConfigModel):
         "services/skylab/README.md.",
     )
 
-    @field_validator("data_dir", "s2_corpus", "skylab_dir")
+    skills_dir: Path | None = Field(
+        default=None,
+        description="The reader's own skills for Nova: one Markdown file each, "
+        "saying how they want Nova to work with them (shorter answers, a "
+        "favourite way into the literature). Null means the default, "
+        "~/nova-skills. Kept apart from Skylab's folder on purpose, and "
+        "visible like it: they're the reader's files. See "
+        "services/skills/README.md.",
+    )
+
+    @field_validator("data_dir", "s2_corpus", "skylab_dir", "skills_dir")
     @classmethod
     def _anchor_to_repo_root(cls, path: Path | None) -> Path | None:
         """A relative path in config.json means "relative to the repo root".
@@ -155,6 +165,11 @@ class StorageConfig(ConfigModel):
         in Settings.
         """
         return self.skylab_dir or Path.home() / "skylab"
+
+    @property
+    def skills_root(self) -> Path:
+        """The reader's skills folder: ``skills_dir``, else ~/nova-skills."""
+        return self.skills_dir or Path.home() / "nova-skills"
 
     @property
     def cache_db(self) -> Path:

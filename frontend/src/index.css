@@ -351,31 +351,37 @@ a:hover {
 }
 .settings-backdrop,
 .library-backdrop,
+.skills-backdrop,
 .fig-lightbox {
   animation: backdrop-in var(--motion-modal) var(--ease-rise) both;
 }
 .settings-modal,
 .library-modal,
+.skills-modal,
 .fig-lightbox img {
   animation: modal-in var(--motion-modal) var(--ease-rise) both;
 }
 .settings-backdrop.closing,
 .library-backdrop.closing,
+.skills-backdrop.closing,
 .fig-lightbox.closing {
   animation: backdrop-out var(--motion-exit) var(--ease-fade) both;
   pointer-events: none;
 }
 .closing > .settings-modal,
 .closing > .library-modal,
+.closing > .skills-modal,
 .fig-lightbox.closing img {
   animation: modal-out var(--motion-exit) var(--ease-fade) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-backdrop,
   .library-backdrop,
+  .skills-backdrop,
   .fig-lightbox,
   .settings-modal,
   .library-modal,
+  .skills-modal,
   .fig-lightbox img {
     animation: none;
   }

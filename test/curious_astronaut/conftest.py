@@ -72,6 +72,8 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr(config.storage, "s2_corpus", None)
     # Skylab writes the reader's own files: never the real ~/skylab.
     monkeypatch.setattr(config.storage, "skylab_dir", tmp_path / "skylab")
+    # Nor the reader's real skills, which every agent's prompt now reads.
+    monkeypatch.setattr(config.storage, "skills_dir", tmp_path / "nova-skills")
     monkeypatch.setattr(config.sources, "semantic_enabled", False)
     # The web scout is forced **off**, for the third time and the same reason:
     # a capability configured on the developer's machine must not silently

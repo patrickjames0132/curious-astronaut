@@ -346,3 +346,46 @@ def test_cited_pages_reads_each_sources_pages_off_its_markers():
     text = "Per [S2, p.88] and [S1, p.40], again [S2,p.36]; see [S2, p.88] and [S3]."
     assert prompts.cited_pages(text) == {2: [36, 88], 1: [40], 3: []}
     assert prompts.cited_pages("No markers.") == {}
+
+
+def test_every_agent_that_answers_the_reader_carries_their_skills():
+    """The reader's skills reach all of Nova that writes to them: chat,
+    lectures, readings and lessons — just before the date, so our own
+    prompt's prefix cache survives a skill changing."""
+    from curious_astronaut.agents.orchestrators.lecturer import main as lecturer
+    from curious_astronaut.agents.orchestrators.lecturer import reading
+    from curious_astronaut.agents.orchestrators.researcher import main as researcher
+    from curious_astronaut.agents.orchestrators.tutor import main as tutor
+
+    answering = [
+        researcher.agent,
+        lecturer.agent,
+        reading.agent,
+        tutor.lesson_agent,
+        tutor.synthesis_agent,
+        tutor.illustrated_lesson_agent,
+        tutor.illustrated_synthesis_agent,
+        tutor.fit_agent,
+    ]
+    for agent in answering:
+        parts = [sourced.instruction for sourced in agent._instructions]
+        assert parts[-2:] == [prompts.reader_skills, prompts.today]
+
+
+def test_the_readers_skills_are_read_on_every_run():
+    """Switched on or edited, a skill applies to the next question, no restart."""
+    from curious_astronaut.agents.orchestrators.lecturer import reading
+    from curious_astronaut.services.skills import store
+
+    def instructions() -> str:
+        with reading.agent.override(model=TestModel()):
+            result = reading.agent.run_sync("read me this")
+        request = result.all_messages()[0]
+        assert isinstance(request, ModelRequest)
+        return request.instructions or ""
+
+    assert "How this reader wants you to work" not in instructions()
+    skill = store.create("Answer like a pirate.", name="Pirate")
+    assert "Answer like a pirate." in instructions()
+    store.set_enabled(skill.id, False)
+    assert "Answer like a pirate." not in instructions()
