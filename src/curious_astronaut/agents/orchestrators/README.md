@@ -12,6 +12,8 @@ orchestrators/
   summarizer/     — one-shot paper TL;DRs
   figure_finder/  — one-shot: boxes the figures on one page image (v9.64.0)
   reviewer/       — the Criticisms card: what later papers objected to
+  briefer/        — the Frontier card's briefing: a window's papers
+                    summarized and grouped into themes (v9.93.0)
   tutor/          — the knowledge network: prerequisites and their lessons
   router/         — which of the two a typed message wants
 ```

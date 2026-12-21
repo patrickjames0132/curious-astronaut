@@ -29,6 +29,8 @@ import type { FrontierCard, FrontierPaper } from '../../src/api'
 beforeEach(() => {
   forgetFrontier()
   localStorage.clear()
+  // No briefing kept on the server unless a test says so.
+  vi.spyOn(api, 'peekFrontierBriefing').mockResolvedValue(null)
 })
 afterEach(() => {
   cleanup()
@@ -435,6 +437,8 @@ it('writes TL;DRs only while Auto-summarize is on', async () => {
   mount()
   await waitFor(() => expect(writes(details)).toHaveLength(1))
   const toggle = screen.getByRole('switch', { name: /Auto-summarize/ }) as HTMLInputElement
+  // It lives in the TL;DR column's header, the column it fills.
+  expect(toggle.closest('th')?.getAttribute('data-column')).toBe('summary')
   expect(toggle.checked).toBe(true)
   fireEvent.click(toggle)
   expect(localStorage.getItem('curious_astronaut.frontier.autoSummarize')).toBe('off')
@@ -487,6 +491,121 @@ it('picks a window from the dropdown a narrow card shows instead of the pills', 
     'true',
   )
   expect(screen.getByRole('button', { name: 'Look again' })).toBeTruthy()
+})
+
+it('writes a briefing on the word, cites rows, and narrows the table by theme', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const brief = vi.spyOn(api, 'fetchFrontierBriefing').mockResolvedValue({
+    summary: 'Offline play took off [1][2].\n\nAnd surveys came [3].',
+    sources: { '1': 'CorpusId:100', '2': 'CorpusId:101', '3': 'CorpusId:103' },
+    themes: [
+      { label: 'Offline play', summary: 'From logs.', paper_ids: ['CorpusId:100', 'CorpusId:101'] },
+      { label: 'Surveys', summary: 'Taking stock.', paper_ids: ['CorpusId:103'] },
+    ],
+    read: 30,
+    total: 30,
+  })
+  mount()
+  await screen.findByText('Citer 0')
+  // Nothing is written until asked.
+  expect(brief).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Write briefing' }))
+  expect(await screen.findByText(/Offline play took off/)).toBeTruthy()
+  expect(brief).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: 's2', related_from: 20 }),
+    false,
+    expect.any(Function),
+  )
+  expect(screen.getByText('2 themes · from 30 papers')).toBeTruthy()
+  // Citations are the rows', by number; two paragraphs.
+  expect(screen.getByRole('button', { name: '1' }).getAttribute('title')).toMatch(/^Citer 0/)
+  expect(screen.getByText(/And surveys came/)).toBeTruthy()
+  // A theme narrows the table, and its chip in the filter row clears it.
+  fireEvent.click(screen.getByRole('button', { name: /^Offline play ?2$/ }))
+  expect(titles()).toEqual(['Citer 0', 'Citer 1'])
+  fireEvent.click(screen.getByRole('button', { name: 'Clear theme: Offline play' }))
+  expect(titles()).toHaveLength(20)
+  // The fold at the bar's end hides the body; the meta line stays.
+  fireEvent.click(screen.getByRole('button', { name: 'Fold the briefing' }))
+  expect(screen.queryByText(/Offline play took off/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Open the briefing' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Write again' })).toBeTruthy()
+})
+
+it('streams the briefing as it is written, numbers plain until it ends', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  let finish: (value: api.FrontierBriefing) => void = () => {}
+  vi.spyOn(api, 'fetchFrontierBriefing').mockImplementation((_query, _fresh, onSummary) => {
+    onSummary?.('Offline play took off [1]')
+    return new Promise((resolve) => (finish = resolve))
+  })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Write briefing' }))
+  expect(await screen.findByText(/Offline play took off/)).toBeTruthy()
+  // Still writing: the number is plain text, not a button yet.
+  expect(screen.queryByRole('button', { name: '1' })).toBeNull()
+  expect(screen.getByText(/Writing/)).toBeTruthy()
+  finish({
+    summary: 'Offline play took off [1].',
+    sources: { '1': 'CorpusId:100' },
+    themes: [],
+    read: 30,
+    total: 30,
+  })
+  expect(await screen.findByRole('button', { name: '1' })).toBeTruthy()
+  expect(screen.queryByText(/Writing/)).toBeNull()
+})
+
+it('shows a briefing the server kept, folded, and Write again writes anew', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  vi.spyOn(api, 'peekFrontierBriefing').mockResolvedValue({
+    summary: 'Kept from earlier [1].',
+    sources: { '1': 'CorpusId:100' },
+    themes: [],
+    read: 30,
+    total: 30,
+  })
+  const write = vi.spyOn(api, 'fetchFrontierBriefing').mockResolvedValue({
+    summary: 'Written anew.',
+    sources: {},
+    themes: [],
+    read: 30,
+    total: 30,
+  })
+  mount()
+  // Folded, with the caret and Write again, without a click.
+  expect(await screen.findByRole('button', { name: 'Open the briefing' })).toBeTruthy()
+  expect(screen.queryByText(/Kept from earlier/)).toBeNull()
+  expect(write).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Write again' }))
+  expect(write).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function))
+  expect(await screen.findByText('Written anew.')).toBeTruthy()
+})
+
+it('says why a briefing failed, and tries again', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const brief = vi
+    .spyOn(api, 'fetchFrontierBriefing')
+    .mockRejectedValueOnce(new Error('The model couldn’t write the briefing.'))
+    .mockResolvedValue({
+      summary: 'Fine [1].',
+      sources: { '1': 'CorpusId:100' },
+      themes: [],
+      read: 30,
+      total: 30,
+    })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Write briefing' }))
+  expect(await screen.findByText(/couldn’t write the briefing/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText(/Fine/)).toBeTruthy()
+  expect(brief).toHaveBeenCalledTimes(2)
 })
 
 it('shows a narrower window at once from a wider card, and a wider one from a start', async () => {

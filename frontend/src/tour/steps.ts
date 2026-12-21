@@ -626,6 +626,17 @@ export const FRONTIER_TOUR: TourStep[] = [
       'caveats about the count follow underneath.',
   },
   {
+    target: '[data-tour="frontier-briefing"]',
+    presentIf: '[data-tour="frontier-briefing"]',
+    title: 'The briefing',
+    body:
+      'Write briefing has Nova read these papers (up to 80: the most cited, and the related ' +
+      'ones most citers recommended) and write a short summary of where the field went, ' +
+      'each claim numbered to its paper, plus the few themes they fall into. Click a number ' +
+      'to open that paper, or a theme to show only its papers. One model call per window, ' +
+      'kept for the day; click the title to fold it away.',
+  },
+  {
     target: '[data-tour="frontier-search"]',
     presentIf: '[data-tour="frontier-search"]',
     title: 'Search and narrow',

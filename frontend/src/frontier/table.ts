@@ -51,6 +51,8 @@ export interface FrontierFilter {
   surveysOnly: boolean
   /** Only the citers, only the related papers, or both. */
   relation: 'all' | 'citer' | 'related'
+  /** Only one of the briefing's themes: its label and rows, or none. */
+  theme: { label: string; ids: string[] } | null
 }
 
 /** No search, no chips. */
@@ -59,6 +61,7 @@ export const NO_FILTER: FrontierFilter = {
   arxivOnly: false,
   surveysOnly: false,
   relation: 'all',
+  theme: null,
 }
 
 /**
@@ -164,6 +167,7 @@ export function filterPapers(papers: FrontierPaper[], filter: FrontierFilter): F
     if (filter.arxivOnly && !paper.arxiv_id) return false
     if (filter.surveysOnly && !paper.is_survey) return false
     if (filter.relation !== 'all' && (paper.relation ?? 'citer') !== filter.relation) return false
+    if (filter.theme && !filter.theme.ids.includes(paper.id)) return false
     if (!words.length) return true
     const haystack = [paper.title, paper.authors, paper.venue]
       .filter(Boolean)
