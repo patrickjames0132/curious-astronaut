@@ -200,10 +200,24 @@
   color: var(--muted);
   white-space: nowrap;
 }
+/* The panel's sections, each under a bold sub-title (v9.81.0, Patrick):
+   Layout, Filters, Years, Citations, Actions here; View and Actions on the
+   Knowledge Graph's controls, which share these rules. */
+.ctrl-section {
+  margin-top: 16px;
+}
+.ctrl-body > .ctrl-section:first-child {
+  margin-top: 0;
+}
+.ctrl-sub {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
 .layout-toggle {
   display: flex;
   gap: 0;
-  margin-bottom: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
@@ -408,14 +422,27 @@
 }
 
 .years {
-  margin-top: 12px;
+  margin-top: 16px;
 }
-.years-label {
+/* A range's sub-title, its values held off to the right rather than run on
+   from the title (Patrick: the numbers sat too close to the heading). */
+.range-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.range-head .ctrl-sub {
+  margin: 0;
+}
+.range-values {
   font-size: 12px;
   color: var(--muted);
-  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.years-label b {
+.range-values b {
   color: var(--text-strong);
   font-weight: 600;
 }
@@ -494,32 +521,20 @@
  * ride a log scale (see model.ts citationThreshold) since citation counts fan
  * out over orders of magnitude. Reuses the .range-dual track/fill/thumb CSS. */
 .cites {
-  margin-top: 12px;
-}
-.cites-label {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-.cites-label b {
-  color: var(--text-strong);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  margin-top: 16px;
 }
 
-/* The footer stacks: the readout line, then the action row. Side-by-side
-   (readout left, buttons right) wrapped awkwardly once the readout grew its
-   shown/selected wording and the row its fourth button. */
+/* The panel's footer: the count readout alone, under a rule, in bold
+   (v9.81.0, Patrick). It shared a block with the action row until then. */
 .ctrl-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 .count-readout {
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 700;
+  color: var(--text-strong);
 }
 .ctrl-btns {
   display: flex;
@@ -541,41 +556,61 @@
   opacity: 0.4;
   cursor: default;
 }
-/* The node-selector row: the always-on gesture hint. (The picked-count +
- * clear status it once carried retired in favor of the count readout's
- * selected flip and the action row's Clear button.) */
-.ctrl-select {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+/* A graph's help (`controls/GraphHelp`): an ⓘ at the bottom-center of the
+   canvas, in the footer row with the legend and find but centered on the
+   canvas rather than between them, its list of gestures opening above it.
+   When the legend reaches the center it moves up to sit just above the
+   find control's 🔍 (`.above-find`), its tooltip then opening leftward from
+   the right edge. The button is the 🔍's twin: same circle, border, shadow,
+   hover and pop. */
+.graph-help {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.graph-help.above-find {
+  left: auto;
+  right: 0;
+  bottom: calc(34px + 10px);
+  transform: none;
+}
+.graph-help .info-tip-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: 0 6px 18px var(--shadow);
+  animation: pop var(--motion-pop) var(--ease-rise) both;
+}
+.graph-help .info-tip-button:hover {
+  border-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-help .info-tip-button {
+    animation: none;
+  }
+}
+.graph-help .info-tip-pop {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(340px, calc(100vw - 32px));
+}
+.graph-help.above-find .info-tip-pop {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.graph-help-list {
+  margin: 0;
+  padding-left: 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.select-hint {
-  font-size: 11px;
-  color: var(--muted);
-  opacity: 0.8;
-  line-height: 1.4;
-}
-
-.ctrl-hint {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--muted);
-  opacity: 0.75;
-}
-
-/* Provider-specific caveat (e.g. S2's ~10k citer-offset limit) — a muted,
-   wrapping note under the controls, set apart with a top border. */
-.provider-note {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--muted);
-  max-width: 260px;
 }
 
 /* Marquee node-selector. The arm is a transparent full-canvas overlay that goes

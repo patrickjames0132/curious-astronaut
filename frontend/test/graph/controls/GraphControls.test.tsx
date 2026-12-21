@@ -53,7 +53,6 @@ function makeProps(overrides: Partial<GraphControlsProps> = {}): GraphControlsPr
     onFit: () => {},
     onRefresh: () => {},
     refreshing: false,
-    providerNote: null,
     ...overrides,
   }
 }

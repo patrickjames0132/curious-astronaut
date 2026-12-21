@@ -18,17 +18,6 @@
 }
 
 /* --- the controls (graph/graph.css's .ctrl-icon / .controls) and legend --- */
-.ctrl-label {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-/* The Release · Fit · Clear row, spaced like the toggles above it. */
-.knowledge-actions {
-  margin-top: 4px;
-}
 /* Share layout space so the legend and an expanded find never cover each other. */
 .knowledge-footer {
   position: absolute;

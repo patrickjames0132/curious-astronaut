@@ -10,6 +10,7 @@ import { deleteThread, newGeneralChat, openThread, resummarizeChat } from '../st
 import { threadRenamed, type ThreadRecord } from '../store/explorations'
 import { chatDeletable, isChat } from '../store/chats'
 import SessionRow from './SessionRow'
+import Fold from '../ui/Fold'
 
 /**
  * One group's header: its name, a caret that folds it, and its ＋.
@@ -73,7 +74,8 @@ function GroupHead({
  * which row was which. A thread's group is what it *is* — no paper, a chat;
  * a paper, a paper thread — never what was typed in it, so a chat opened by
  * the Papers ＋ whose `@` is deleted was in Chats all along. Papers shows only
- * once there is one. Each group folds on its caret.
+ * once there is one. Each group folds on its caret, easing open and shut
+ * (`ui/Fold`).
  *
  * @param explorationId Parent owning these threads.
  * @param onNavigate Close a containing quick-navigation panel after selection.
@@ -133,7 +135,9 @@ export default function ThreadList({
         onAdd={() => void dispatch(newGeneralChat())}
         addLabel="Start a new chat"
       />
-      {chatsOpen && <div className="thread-group">{chats.map((thread) => row(thread))}</div>}
+      <Fold open={chatsOpen}>
+        <div className="thread-group">{chats.map((thread) => row(thread))}</div>
+      </Fold>
       {papers.length > 0 && (
         <>
           <GroupHead
@@ -143,7 +147,9 @@ export default function ThreadList({
             onAdd={() => void dispatch(newGeneralChat({ forPaper: true }))}
             addLabel="Find a paper: a chat with @ typed, ready to search"
           />
-          {papersOpen && <div className="thread-group">{papers.map((thread) => row(thread))}</div>}
+          <Fold open={papersOpen}>
+            <div className="thread-group">{papers.map((thread) => row(thread))}</div>
+          </Fold>
         </>
       )}
     </nav>

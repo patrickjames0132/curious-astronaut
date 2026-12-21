@@ -27,6 +27,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import ThreadList from './ThreadList'
+import Fold from '../ui/Fold'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
@@ -310,12 +311,13 @@ export default function SideBar({
             onResummarize={() => onResummarizeSession(session.id)}
             onDelete={() => onDeleteSession(session.id)}
           />
-          {session.id === openSessionId && expandedId === session.id && (
+          {/* Eases open and shut (`ui/Fold`) rather than snapping. */}
+          <Fold open={session.id === openSessionId && expandedId === session.id}>
             <ThreadList
               explorationId={session.id}
               onNavigate={() => explorationsDialog.current?.close()}
             />
-          )}
+          </Fold>
         </div>
       ))}
       {sessions.length === 0 && (

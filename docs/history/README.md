@@ -256,6 +256,9 @@
 
 ## UI & rendering polish
 
+- `v9.81.0` [The graph tours reordered, and the controls panel titled](ui-polish/v9.81.0-graph-tours-reordered-and-the-controls.md)
+- `v9.81.0` [A graph's hints and tips behind an ⓘ at the bottom-center](ui-polish/v9.81.0-a-graph-s-hints-and-tips-behind-an.md)
+- `v9.81.0` [The rail's carets fold smoothly](ui-polish/v9.81.0-the-rail-s-carets-fold-smoothly.md)
 - `v9.77.0` [Chats an exploration can do without, a bar that follows your question, and a legend that eases](ui-polish/v9.77.0-chats-an-exploration-can-do-without-a.md)
 - `v9.75.0` [The rail's working marks, open as well as folded](ui-polish/v9.75.0-the-rail-s-working-marks-open-as.md)
 - `v9.74.0` [Figure links from the enlarged figure, lectures, and papers with no thread here](ui-polish/v9.74.0-figure-links-from-the-enlarged-figure-lectures.md)

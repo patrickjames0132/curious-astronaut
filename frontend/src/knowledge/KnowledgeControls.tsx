@@ -7,9 +7,10 @@
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
  * button): Graph / Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
  * 3D view sat between them until v9.68.0), the citation graph's action row
- * (Release · Fit · Clear; no Refresh, since nothing here is refetched), and
- * the gesture hints. Folded by default, so the canvas is the reader's. Until
- * v8.17.0 it also showed the course's progress and a Next lesson button; the
+ * (Release · Fit · Clear; no Refresh, since nothing here is refetched).
+ * The gesture hints it held until v9.81.0 live behind the canvas's
+ * bottom-center ⓘ now (`graph/controls/GraphHelp`). Folded by default, so
+ * the canvas is the reader's. Until v8.17.0 it also showed the course's progress and a Next lesson button; the
  * lesson panel's footer keeps Next lesson.
  *
  * Authors:
@@ -110,62 +111,61 @@ export default function KnowledgeControls({
         </button>
 
         <div className="ctrl-body">
-          <div className="ctrl-label">View</div>
-          <div className="layout-toggle">
-            <button
-              type="button"
-              className={view === '2d' ? 'on' : ''}
-              onClick={() => onView('2d')}
-              title="Lay the course out freely, the paper at the centre and what it builds on around it"
-            >
-              Graph
-            </button>
-            <button
-              type="button"
-              className={view === 'pyramid' ? 'on' : ''}
-              onClick={() => onView('pyramid')}
-              title="Stack the course in rows: foundations at the bottom, the paper on top, and what you know lets you skip faded"
-            >
-              Pyramid
-            </button>
-          </div>
+          <section className="ctrl-section">
+            <h3 className="ctrl-sub">View</h3>
+            <div className="layout-toggle">
+              <button
+                type="button"
+                className={view === '2d' ? 'on' : ''}
+                onClick={() => onView('2d')}
+                title="Lay the course out freely, the paper at the centre and what it builds on around it"
+              >
+                Graph
+              </button>
+              <button
+                type="button"
+                className={view === 'pyramid' ? 'on' : ''}
+                onClick={() => onView('pyramid')}
+                title="Stack the course in rows: foundations at the bottom, the paper on top, and what you know lets you skip faded"
+              >
+                Pyramid
+              </button>
+            </div>
+          </section>
 
           {/* The citation graph's action row, less Refresh: nothing here is
               fetched that a refetch would change. */}
-          <div className="ctrl-btns knowledge-actions">
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onRelease}
-              disabled={pinnedCount === 0}
-              title="Unpin every node you dragged and let the layout settle"
-            >
-              Release {pinnedCount || ''}
-            </button>
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onFit}
-              title="Fit the course in view"
-            >
-              Fit
-            </button>
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onClear}
-              disabled={selectedCount === 0}
-              title="Clear the selection (Esc does the same)"
-            >
-              Clear
-            </button>
-          </div>
-
-          <p className="ctrl-hint">
-            Click a node for its lesson · double-click to break it down · drag a node to pin it ·
-            shift-click or alt-drag to select several, then check them off, synthesize, hide them or
-            stop their lessons, or ask Nova about just them · drag to pan, scroll to zoom
-          </p>
+          <section className="ctrl-section">
+            <h3 className="ctrl-sub">Actions</h3>
+            <div className="ctrl-btns">
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onRelease}
+                disabled={pinnedCount === 0}
+                title="Unpin every node you dragged and let the layout settle"
+              >
+                Release {pinnedCount || ''}
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onFit}
+                title="Fit the course in view"
+              >
+                Fit
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onClear}
+                disabled={selectedCount === 0}
+                title="Clear the selection (Esc does the same)"
+              >
+                Clear
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </>

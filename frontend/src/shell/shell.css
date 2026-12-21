@@ -887,6 +887,8 @@
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
+  /* Turns with its fold (`ui/Fold`), as the group carets do. */
+  transition: transform 0.15s ease;
 }
 
 /* A compact native modal beside the rail; the top layer supplies focus
