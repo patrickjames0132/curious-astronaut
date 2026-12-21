@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.84.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.85.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -944,15 +944,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Nova's thinking animation: keep the head, move the body as the
-      hover does** — while Nova thinks (v9.x, 2026-12-17), the one thinking
-      painting is turned and shifted to each frame's pose
-      (`launcherFrames.ts`'s `THINKING_POSES`, `shell.css`'s
-      `.assistant-launcher-thinking`), since there is no thinking sprite
-      sheet. The head, with the star on the visor's constellation, stays
-      exactly as it is today. The body should follow the hover animation
-      (the sprite sheet's turn and bob) much more closely than the
-      transformed picture does now. *(Patrick, 2026-12-20.)*
 - [ ] **A slightly bigger Nova in the setup modal** — `.setup-nova` on the
       Nova page (`setup/setup.css`, 52px tall today) should be a little
       larger. The data page's cylinder is sized against him (see the comment

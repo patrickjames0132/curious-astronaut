@@ -32,9 +32,12 @@
  * jump), and a bright star travels the constellation across his forehead,
  * point to point at a constant speed, fading in at the first and out at the
  * last (`shell.css`'s `nova-think-star`). Hovered, he turns and bobs just as
- * he does at rest, on the same frames and rules: the one picture is moved to
- * each frame's pose (`launcherFrames.ts`'s `THINKING_POSES`), the star
- * moving with him.
+ * he does at rest, on the same frames and rules. His body is the sheet's
+ * own frame, so it turns to face you and bobs exactly as the hover does; only
+ * his head is the thinking painting, cut to the helmet (`shell.css`) and laid
+ * over the frame's, moved to each frame's pose (`launcherFrames.ts`'s
+ * `THINKING_POSES`), the star moving with it (Patrick, 2026-12-20: until
+ * then the whole painting was turned, so his body leaned rather than turned).
  *
  * **The floating chat pops out of him** (v9.15.0): as he leaves he notes
  * where he stood (`launcherBox`), and the chat grows from that box and later
@@ -335,7 +338,21 @@ export default function AssistantLauncher({
         title={thinking ? 'Nova is thinking… — click to open' : 'Ask Nova'}
         aria-label={thinking ? 'Open Nova (thinking)' : 'Open Nova'}
       >
-        {thinking ? (
+        {/* His body: the still at rest, else the sheet's frame. Thinking,
+            his thinking head is laid over it, posed to the frame. */}
+        {frame === REST ? (
+          <img src={STILL} alt="" draggable={false} />
+        ) : (
+          <span
+            className="assistant-launcher-sprite"
+            style={{
+              backgroundImage: `url(${SHEET})`,
+              backgroundSize: `${SHEET_COLUMNS * 100}% ${SHEET_ROWS * 100}%`,
+              backgroundPosition: framePosition(frame),
+            }}
+          />
+        )}
+        {thinking && (
           <span
             className="assistant-launcher-thinking"
             style={
@@ -351,17 +368,6 @@ export default function AssistantLauncher({
               <path className="nova-think-star" d={CONSTELLATION} pathLength={100} />
             </svg>
           </span>
-        ) : frame === REST ? (
-          <img src={STILL} alt="" draggable={false} />
-        ) : (
-          <span
-            className="assistant-launcher-sprite"
-            style={{
-              backgroundImage: `url(${SHEET})`,
-              backgroundSize: `${SHEET_COLUMNS * 100}% ${SHEET_ROWS * 100}%`,
-              backgroundPosition: framePosition(frame),
-            }}
-          />
         )}
       </button>
       {spot && !dragging && (

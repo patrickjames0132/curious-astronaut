@@ -539,8 +539,9 @@
   place-items: center;
   /* His pose at the frame the launcher is on (`THINKING_POSES`, from the
      sprite sheet): turned about the pivot, then shifted, in the 192px
-     frame's pixels scaled to the launcher. Each step eases over one frame's
-     time, so the 24fps choreography glides rather than ticks. */
+     frame's pixels scaled to the launcher. No easing between poses: the
+     body beneath is the sheet's frame, which steps, and a head easing after
+     it trailed a beat behind and bobbled on its shoulders (Patrick). */
   --pose-turn: 0deg;
   --pose-x: 0;
   --pose-y: 0;
@@ -550,7 +551,17 @@
       calc(var(--launcher-size) * var(--pose-y) / 192)
     )
     rotate(var(--pose-turn));
-  transition: transform 42ms linear;
+}
+/* Body and head share the button's one grid cell, the head on top. */
+.assistant-launcher > * {
+  grid-area: 1 / 1;
+}
+/* Only the thinking painting's head is laid over the body (Patrick,
+   2026-12-20): a circle round its helmet, rim and all, in the 192px
+   picture's pixels (centre 84, 82; radius 38), stopping above the collar so
+   the frame's own collar and body show beneath. */
+.assistant-launcher-thinking img {
+  clip-path: circle(19.79% at 43.75% 42.71%);
 }
 .assistant-launcher-thinking svg {
   position: absolute;
@@ -596,9 +607,6 @@
     animation: none;
     opacity: 1;
     stroke-dashoffset: -45;
-  }
-  .assistant-launcher-thinking {
-    transition: none;
   }
 }
 .assistant-launcher img,
