@@ -122,6 +122,11 @@
 .rail-glyph.settings-glyph {
   font-size: 18px;
 }
+/* Skills' pencil, U+270E, is a text glyph; a touch larger to sit level with
+   the emoji above it. */
+.rail-glyph.skills-glyph {
+  font-size: 17px;
+}
 /* Help's "?" at the regular weight looked spindly beside the other
    glyphs (v9.89.1, Patrick). */
 .rail-glyph.help-glyph {
@@ -190,7 +195,7 @@
 }
 /* A heading with its section's mark (🔭, v9.65.0): laid out as a rail item
    is, the mark in the glyph column at the glyphs' size, so it stands under
-   ✎ and its word lines up with "New Exploration". */
+   New Exploration's ⊕ and its word lines up with "New Exploration". */
 .rail-heading-glyph {
   display: flex;
   align-items: center;
@@ -472,14 +477,17 @@
 .rail.is-entering [data-tour='library-btn'] .rail-glyph-in {
   animation-delay: 120ms;
 }
-.rail.is-entering [data-tour='settings-btn'] .rail-glyph-in {
+.rail.is-entering [data-tour='skills-btn'] .rail-glyph-in {
   animation-delay: 180ms;
 }
-.rail.is-entering [data-tour='theme-btn'] .theme-glyph {
+.rail.is-entering [data-tour='settings-btn'] .rail-glyph-in {
   animation-delay: 240ms;
 }
-.rail.is-entering [data-tour='help-btn'] .rail-glyph-in {
+.rail.is-entering [data-tour='theme-btn'] .theme-glyph {
   animation-delay: 300ms;
+}
+.rail.is-entering [data-tour='help-btn'] .rail-glyph-in {
+  animation-delay: 360ms;
 }
 
 /* The chosen source's logo, badged on the cylinder's upper-right corner in

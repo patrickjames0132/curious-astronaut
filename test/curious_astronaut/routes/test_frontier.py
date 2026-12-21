@@ -25,16 +25,20 @@ CARD = {"source": "s2", "since": "2026-11-01", "until": "2026-12-19",
 def test_route_passes_the_paper_window_and_provider(client, monkeypatch):
     seen = []
 
-    def latest(paper, provider, since, until, *, fresh=False):
-        seen.append((paper, provider, since, until, fresh))
+    def latest(paper, provider, since, until, *, fresh=False, related_from=-1):
+        seen.append((paper, provider, since, until, fresh, related_from))
         return CARD
 
     monkeypatch.setattr(frontier, "latest", latest)
-    response = client.post("/api/frontier", json={**BODY, "provider": "openalex", "fresh": True})
+    response = client.post("/api/frontier", json={**BODY, "provider": "openalex", "fresh": True,
+                                                  "related_from": 5})
     assert response.status_code == 200 and response.get_json() == CARD
-    paper, provider, since, until, fresh = seen[0]
+    paper, provider, since, until, fresh, related_from = seen[0]
     assert "abstract" not in paper and paper["arxiv_id"] == "1312.5602"
     assert (provider, since, until, fresh) == ("openalex", "2026-11-01", "2026-12-19", True)
+    assert related_from == 5
+    client.post("/api/frontier", json={**BODY, "related_from": "lots"})
+    assert seen[1][5] == frontier.RELATED_FROM
 
 
 def test_route_rejects_a_missing_paper_or_a_bad_window(client):

@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v9.93.0` [Nova Skills: the reader's own instructions for Nova, in a folder of their own](nova-and-lectures/v9.93.0-nova-skills-the-readers-own-instructions.md)
 - `v9.91.0` [Read chips open the paper: full text to its Reader, summary to its cards](nova-and-lectures/v9.91.0-read-chips-open-the-paper.md)
 - `v9.83.0` [Rewrite a selection's lessons, a badged selection bar, and lesson figures open the Reader](nova-and-lectures/v9.83.0-rewrite-a-selection-and-lesson-figures-open-the-reader.md)
 - `v9.82.0` [Speech bubbles on the Graph view](nova-and-lectures/v9.82.0-speech-bubbles-on-the-graph-view.md)
@@ -210,6 +211,7 @@
 
 ## Saved sessions & workspaces
 
+- `v9.92.0` [Frontier card, stage 2: related papers beside the citers, and a quicker table](saved-sessions/v9.92.0-frontier-card-stage-2-related-papers.md)
 - `v9.91.1` [Skylab stage 7, step 1: the kernel-provider seam](saved-sessions/v9.91.1-skylab-stage-7-step-1-the-kernel.md)
 - `v9.90.0` [Frontier card, stage 1: what's new around a paper, as a table](saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md)
 - `v9.52.1` [Skylab stage 5: cells by id](saved-sessions/v9.52.1-skylab-stage-5-cells-by-id.md)

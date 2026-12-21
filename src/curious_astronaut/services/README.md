@@ -44,6 +44,10 @@ Each feature is its own package; see each package's README:
   own Python (built by uv) and their kernels (one per open notebook, run by
   a provider behind `kernel_providers/` since v9.91.1: today a local process
   through `jupyter_client`).
+- **`skills/`** — the reader's own skills for Nova: Markdown files in a
+  folder of their own (`~/nova-skills` by default), each with an on/off
+  switch in its header, rendered as one style-only instruction block for
+  every agent that answers the reader. Backs the Skills modal.
 - **`pdf/`** — open-access PDF mining for papers ar5iv can't serve: resolve
   a paper's OA-PDF URL (either provider), download/cache the file, and
   extract full text plus caption-anchored figures/tables/algorithms for the

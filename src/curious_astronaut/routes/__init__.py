@@ -24,6 +24,7 @@ from .reviews import bp as reviews_bp
 from .search import bp as search_bp
 from .sessions import bp as sessions_bp
 from .settings import bp as settings_bp
+from .skills import bp as skills_bp
 from .skylab import bp as skylab_bp
 from .skylab_kernels import bp as skylab_kernels_bp
 from .sources import bp as sources_bp
@@ -41,6 +42,7 @@ ALL_BLUEPRINTS = [
     sources_bp,
     attachments_bp,
     settings_bp,
+    skills_bp,
     skylab_bp,
     skylab_kernels_bp,
 ]

@@ -43,6 +43,15 @@
   /* Skylab's accent (v9.17.0): a neon purple that glows, a fifth hue beside
      the blue, gold, coral and orange (Patrick). */
   --skylab-ink: #c77dff;
+  /* Frontier's related papers (v9.92.0): hot pink, the dot on a paper that
+     doesn't cite the seed but sits beside its citers, and the colour waiting
+     for the Related Works card (Patrick). */
+  --related-ink: #ff5fa8;
+  /* Frontier's arXiv and survey dots: a clear blue, apart from the app's
+     glass blue (references on the graph), and the Citation Graph's survey
+     orange (graph/theme.ts SURVEY_COLOR, the same in both themes). */
+  --arxiv-ink: #60a5fa;
+  --survey-ink: #fb923c;
   /* The Library's working glow (Patrick, 2026-12-17): warm parchment, paper
      under a lamp, a sixth hue beside the rail's purple and gold. */
   --library-ink: #f2d39b;
@@ -173,6 +182,8 @@
   --frontier-ink: #2f7543;
   /* Deep enough to read on white (6.9:1); the glow does the neon. */
   --skylab-ink: #7b2cbf;
+  --related-ink: #c2185b;
+  --arxiv-ink: #2563eb;
   /* A deeper, browner parchment that reads on the white rail. */
   --library-ink: #9a6420;
   /* Deeper glass, 7.1:1 on the white rail (the rim blue was ~2.3:1). The
@@ -340,31 +351,37 @@ a:hover {
 }
 .settings-backdrop,
 .library-backdrop,
+.skills-backdrop,
 .fig-lightbox {
   animation: backdrop-in var(--motion-modal) var(--ease-rise) both;
 }
 .settings-modal,
 .library-modal,
+.skills-modal,
 .fig-lightbox img {
   animation: modal-in var(--motion-modal) var(--ease-rise) both;
 }
 .settings-backdrop.closing,
 .library-backdrop.closing,
+.skills-backdrop.closing,
 .fig-lightbox.closing {
   animation: backdrop-out var(--motion-exit) var(--ease-fade) both;
   pointer-events: none;
 }
 .closing > .settings-modal,
 .closing > .library-modal,
+.closing > .skills-modal,
 .fig-lightbox.closing img {
   animation: modal-out var(--motion-exit) var(--ease-fade) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-backdrop,
   .library-backdrop,
+  .skills-backdrop,
   .fig-lightbox,
   .settings-modal,
   .library-modal,
+  .skills-modal,
   .fig-lightbox img {
     animation: none;
   }

@@ -112,6 +112,10 @@ features on at once.
   for minimum/maximum beats (default 7–12). Its track spans 1–30, expanding to
   preserve a larger configured maximum. Reset clears both beat overrides.
 - **Every section carries a one-paragraph `blurb`** saying what it is for.
+- **Frontier has its own section** (v9.92.0, Patrick: a Settings section,
+  not a control on the table): how many of a window's newest citers the
+  card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,
+  kept in the browser like the Knowledge Graph's "Lessons at once").
 - **Skylab has its own section** (v9.21.0, Patrick: not in General): the
   folder it keeps notes in (`storage.skylab_dir`) and the reader's own apps
   for a notebook's "Open in…" (`skylab.open_with`). A plain section, no
@@ -125,13 +129,19 @@ features on at once.
   hides one (`skylab.hidden_apps`, remembered across restarts, while an app
   installed later still shows), *Show hidden* brings them back, and their
   command, being Skylab's, isn't edited or moved. **The Skylab folder shows
-  the folder it is** (`SkylabDirInput`): the default written out, not an
+  the folder it is** (`FolderInput`): the default written out, not an
   empty box meaning it; the default, or the box left empty, saves as no
   setting. Its **📁 Browse** button (v9.30.2; "📁 Change", a blue pill, until
   v9.41.0, now the Open-with list's button, blue only on hover) opens the OS folder chooser
   through the same `POST /api/settings/pick` as the config file's Location
   row, with `{kind: "folder"}` — a browser's own picker never reveals an
   absolute path.
+- **Skills has its own section** (2026-12-21, Patrick), beside Skylab's
+  and shaped like it: for now one row, the folder the reader's skills for
+  Nova are kept in (`storage.skills_dir`, default `~/nova-skills`), the same
+  `FolderInput` Skylab's folder uses with its own default. The skills
+  themselves are written in the Skills modal on the rail (`../skills/`),
+  not here; more settings may join the section as they come.
 - **Library is a section of five sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*,

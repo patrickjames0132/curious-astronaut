@@ -338,9 +338,12 @@ same synthesis and never paid for twice; a synthesis needs two or more members
 - **`POST /api/frontier`** (v9.90.0) takes the thread's paper (`id`, plus
   `arxiv_id`, `title`, `url` when known), its `provider`, a window (`since`,
   `until`: ISO dates, both inclusive), and returns `services/frontier.latest`'s
-  card: `{source, since, until, total, capped, papers}`, every paper in the
-  window as a light row (up to 1,000), for the card to sort, search and page
-  itself. `fresh` replaces the cached card (and S2's cached citer pool).
+  card: `{source, since, until, total, capped, related_total, papers}`, every
+  paper in the window as a light row (up to 1,000), for the card to sort,
+  search and page itself. `fresh` replaces the cached card (and S2's cached
+  citer pool and recommendations). `related_from` (v9.92.0, an int, default
+  20) is how many of the window's newest citers S2 is asked for related
+  papers; anything not an int falls back to the default.
 - **`POST /api/frontier/details`** takes `{provider, ids, write?}`: the card's
   `source` (not resolved from settings: the ids are that provider's own) and
   one page of rows' `detail_id`s, at most 100. It returns `{details:
@@ -605,6 +608,20 @@ Every `path` is relative to the Skylab folder. The route maps
 `services/skylab/workspace`'s refusals onto statuses: outside the root 400,
 gone 404, taken or changed on disk 409. The design is in
 `services/skylab/README.md`.
+
+## `skills.py` — the reader's skills for Nova
+
+| Route | What it does |
+|---|---|
+| `GET /api/skills` | the folder and every skill in it, by name: `{folder, folder_path, max_chars, skills: [{id, name, description, enabled, body, version}]}` |
+| `POST /api/skills` | add one from pasted or dropped Markdown, `{text, name?, filename?}`; 201. Named by the typed name, else the header's, else the file's; numbered when the file name is taken |
+| `PUT /api/skills/<id>` | save `{name, body, version}`; **409** when the file changed on disk since `version` (a string, like Skylab's) |
+| `POST /api/skills/<id>/enabled` | switch one on or off, `{enabled}` |
+| `DELETE /api/skills/<id>` | move one to the system Trash |
+
+An `id` is the file's name without `.md`, never a path: anything else is a
+404. An empty or oversized body is a 400. The design is in
+`services/skills/README.md`.
 
 ## `skylab_kernels.py` — Skylab's notebooks (v9.19.0)
 

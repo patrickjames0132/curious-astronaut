@@ -10,6 +10,7 @@ import {
   NO_FILTER,
   dateKey,
   filterPapers,
+  inWindow,
   nextSort,
   pageOf,
   sectionOf,
@@ -36,6 +37,7 @@ function paper(title: string, fields: Partial<FrontierPaper> = {}): FrontierPape
     url: null,
     oa_pdf: null,
     is_survey: null,
+    relation: 'citer',
     ...fields,
   }
 }
@@ -87,6 +89,26 @@ it('searches every word across title, authors and venue, and applies the chips',
   expect(filterPapers(papers, { ...NO_FILTER, query: 'lovelace survey' })).toHaveLength(0)
   expect(filterPapers(papers, { ...NO_FILTER, arxivOnly: true })[0].title).toBe('Deep Q-learning')
   expect(filterPapers(papers, { ...NO_FILTER, surveysOnly: true })[0].title).toBe('A survey of RL')
+})
+
+it('reads a window as the server does', () => {
+  const since = '2026-11-01'
+  const until = '2026-12-19'
+  expect(inWindow(paper('x', { pub_date: '2026-12-19' }), since, until)).toBe(true)
+  expect(inWindow(paper('x', { pub_date: '2026-10-31' }), since, until)).toBe(false)
+  // A month-only date counts from the month's first day.
+  expect(inWindow(paper('x', { pub_date: '2026-11' }), since, until)).toBe(true)
+  // A year-only one only when the whole year is inside.
+  expect(inWindow(paper('x', { pub_date: null, year: 2026 }), since, until)).toBe(false)
+  expect(inWindow(paper('x', { pub_date: null, year: 2025 }), '2025-01-01', until)).toBe(true)
+  expect(inWindow(paper('x', { pub_date: null, year: null }), since, until)).toBe(false)
+})
+
+it('narrows to the citers or the related papers', () => {
+  const papers = [paper('Cites it'), paper('Beside it', { relation: 'related' })]
+  expect(filterPapers(papers, NO_FILTER)).toHaveLength(2)
+  expect(filterPapers(papers, { ...NO_FILTER, relation: 'citer' })[0].title).toBe('Cites it')
+  expect(filterPapers(papers, { ...NO_FILTER, relation: 'related' })[0].title).toBe('Beside it')
 })
 
 it('cuts pages and clamps a page past the end', () => {

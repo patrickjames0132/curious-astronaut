@@ -62,6 +62,12 @@ import {
   useAutoTutorAtOnce,
 } from '../knowledge/autoTutor'
 import { usePresence } from '../ui/usePresence'
+import {
+  RELATED_FROM,
+  RELATED_FROM_MAX,
+  setRelatedFrom,
+  useRelatedFrom,
+} from '../frontier/relatedFrom'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
@@ -122,6 +128,15 @@ const SECTIONS = [
     ],
   },
   {
+    // Its own section since v9.92.0 (Patrick: a new Settings section, not a
+    // control on the table).
+    id: 'frontier',
+    icon: '🌅',
+    label: 'Frontier',
+    blurb:
+      'The Frontier card: what’s new around a paper. Besides the papers that cited it, Semantic Scholar can add related ones, the papers it recommends for the newest citers that came out in the same window without citing the paper.',
+  },
+  {
     id: 'providers',
     icon: '🌐',
     label: 'Data Providers',
@@ -162,6 +177,13 @@ const SECTIONS = [
     blurb:
       'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
   },
+  {
+    id: 'skills',
+    icon: '✎',
+    label: 'Skills',
+    blurb:
+      'Your own instructions for Nova, written in the Skills modal on the rail: where their Markdown files are kept.',
+  },
 ] as const
 
 /** A section id from {@link SECTIONS}. */
@@ -194,36 +216,43 @@ function agentEntry(
 /** Skylab's folder when Settings names none (the server's default). */
 export const DEFAULT_SKYLAB_DIR = '~/skylab'
 
+/** The Skills folder when Settings names none (the server's default). */
+export const DEFAULT_SKILLS_DIR = '~/nova-skills'
+
 /**
- * The Skylab folder, always showing the folder it is (v9.21.0, Patrick):
+ * A folder setting, always showing the folder it is (v9.21.0, Patrick):
  * the default written out rather than an empty box meaning it. Typed text
  * is kept as typed while editing (so it can be cleared to type another);
  * the default itself, or a box left empty, saves as no setting, which is the
  * default. A Browse button beside it opens the OS folder chooser
- * (v9.30.2), like the config file's Location row.
+ * (v9.30.2), like the config file's Location row. Born as Skylab's folder
+ * row; shared since Skills got a folder of its own.
  *
  * @param props Component props.
  * @param props.value The saved folder, or null for the default.
+ * @param props.fallback The default folder, as the server writes it.
  * @param props.onChange Receives the folder, or null for the default.
  * @returns The text box and its browse button.
  */
-export function SkylabDirInput({
+export function FolderInput({
   value,
+  fallback,
   onChange,
 }: {
   value: string | null
+  fallback: string
   onChange: (folder: string | null) => void
 }) {
-  const [text, setText] = useState(value ?? DEFAULT_SKYLAB_DIR)
+  const [text, setText] = useState(value ?? fallback)
   // Follow a change made elsewhere (a discarded draft), not our own edits.
   const [seen, setSeen] = useState(value)
   if (value !== seen) {
     setSeen(value)
-    setText(value ?? DEFAULT_SKYLAB_DIR)
+    setText(value ?? fallback)
   }
   const saved = (typed: string) => {
     const folder = typed.trim()
-    return folder && folder !== DEFAULT_SKYLAB_DIR ? folder : null
+    return folder && folder !== fallback ? folder : null
   }
   const take = (typed: string) => {
     setText(typed)
@@ -252,7 +281,7 @@ export function SkylabDirInput({
         spellCheck={false}
         onChange={(event) => take(event.target.value)}
         onBlur={() => {
-          if (!text.trim()) setText(DEFAULT_SKYLAB_DIR)
+          if (!text.trim()) setText(fallback)
         }}
       />
       <button
@@ -849,6 +878,32 @@ function AutoTutorAtOnce() {
 }
 
 /**
+ * How many of a Frontier window's newest citers are asked for related
+ * papers: whole, 0 to `RELATED_FROM_MAX`, kept in this browser.
+ *
+ * @returns The number input.
+ */
+function FrontierRelatedFrom() {
+  const count = useRelatedFrom()
+  return (
+    <input
+      type="number"
+      min={0}
+      max={RELATED_FROM_MAX}
+      step={1}
+      aria-label="Related papers from the newest citers"
+      value={count}
+      onChange={(event) => {
+        const parsed = Number(event.target.value)
+        // Cleared or not a number: keep the count until a real one is typed.
+        if (event.target.value === '' || Number.isNaN(parsed)) return
+        setRelatedFrom(parsed)
+      }}
+    />
+  )
+}
+
+/**
  * Why a settings page is greyed out, when it is: a page with nothing on it
  * yet carries a `disabled` reason, shown as its tooltip. None does today
  * (the Knowledge Graph's was the last, until v9.50.0), so it's read without
@@ -1110,11 +1165,29 @@ const ROW_DEFS: RowDef[] = [
     label: 'Skylab folder',
     hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or Browse. Changing it starts Skylab in the new folder; move your files over yourself.',
     control: (draft, edit) => (
-      <SkylabDirInput
+      <FolderInput
         value={draft.storage.skylab_dir}
+        fallback={DEFAULT_SKYLAB_DIR}
         onChange={(folder) =>
           edit((next) => {
             next.storage.skylab_dir = folder
+          })
+        }
+      />
+    ),
+  },
+  {
+    key: 'skills-dir',
+    section: 'skills',
+    label: 'Skills folder',
+    hint: 'Where your skills for Nova are kept, one Markdown file each, to open in Finder or any editor. Type a path, or Browse. Changing it reads skills from the new folder; move your files over yourself.',
+    control: (draft, edit) => (
+      <FolderInput
+        value={draft.storage.skills_dir ?? null}
+        fallback={DEFAULT_SKILLS_DIR}
+        onChange={(folder) =>
+          edit((next) => {
+            next.storage.skills_dir = folder
           })
         }
       />
@@ -1215,6 +1288,13 @@ const ROW_DEFS: RowDef[] = [
     label: 'Lessons at once',
     hint: `How many lessons the switch above writes at the same time, 1 to ${AT_ONCE_MAX} (${AUTO_AT_ONCE} by default). Higher fills a big breakdown sooner; each lesson also searches papers and the web for its images, so a keyless Semantic Scholar or a local model may slow down or refuse past a few. Only used while the switch is on.`,
     control: () => <AutoTutorAtOnce />,
+  },
+  {
+    key: 'frontier-related-from',
+    section: 'frontier',
+    label: 'Related papers from the newest citers',
+    hint: `How many of the window’s newest citers Frontier asks Semantic Scholar for related papers, 0 to ${RELATED_FROM_MAX} (${RELATED_FROM} by default, a page of the table). Each is one request, so a higher number finds more related work but loads slower, and may hit the rate limit without a Semantic Scholar key. 0 turns related papers off. OpenAlex has none yet. Kept in this browser, not the config file.`,
+    control: () => <FrontierRelatedFrom />,
   },
   {
     key: 's2-key',
