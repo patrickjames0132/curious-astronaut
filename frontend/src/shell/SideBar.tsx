@@ -37,6 +37,7 @@ import LibraryLetters from './LibraryLetters'
 import { useBusy } from '../tools/busy'
 import { LIBRARY_EMBEDDING_BUSY } from '../library/Sources'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
+import ProviderLogo from '../ui/ProviderLogo'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
 import { needsExtra, useExtraReady } from '../setup/readiness'
@@ -116,6 +117,10 @@ interface ProviderPickerProps {
  * entry it looked like a second control. The browser's list is anchored
  * where readers expect a select's to be.)
  *
+ * **Both states badge the cylinder** with the chosen source's logo, small
+ * in its upper-right corner (v9.88.0, Patrick), so the rail says which
+ * database is live even collapsed, where the name has no room.
+ *
  * **Collapsed** there is no width to show a value in, so the cylinder stands
  * alone and the choice moves into a popup opening to the right of the rail.
  * **One click there selects and closes** — unlike the chat bar's source
@@ -137,8 +142,11 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
   if (labelled)
     return (
       <label className="rail-item rail-provider-row" data-tour="provider" title={title}>
-        <span className="rail-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
+          <span className={`rail-provider-badge is-${provider}`}>
+            <ProviderLogo provider={provider} />
+          </span>
         </span>
         <select
           value={provider}
@@ -172,8 +180,11 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
         title={title}
         aria-label={`Data source: ${PROVIDER_LABEL[provider]}`}
       >
-        <span className="rail-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
+          <span className={`rail-provider-badge is-${provider}`}>
+            <ProviderLogo provider={provider} />
+          </span>
         </span>
       </button>
       {menu.present && (

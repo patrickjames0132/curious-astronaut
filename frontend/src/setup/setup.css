@@ -188,27 +188,14 @@
   color: var(--text-strong);
 }
 
-/* Data providers' logos, at label height. The dark theme is the default;
-   the light theme swaps in the black marks. */
+/* Data providers' logos (ui/ProviderLogo.tsx, which swaps them by theme),
+   at label height. */
 .setup-logo {
   /* Sized by height, the width following each mark's own shape: in a fixed
      square, Semantic Scholar's wide mark shrank to fit the width and looked
      smaller than OpenAlex's round one. */
   height: 16px;
   width: auto;
-  flex: none;
-}
-
-.setup-logo.is-light {
-  display: none;
-}
-
-:root[data-theme='light'] .setup-logo.is-dark {
-  display: none;
-}
-
-:root[data-theme='light'] .setup-logo.is-light {
-  display: inline;
 }
 
 /* OpenAlex's two inputs, under its one label and one hint. */
