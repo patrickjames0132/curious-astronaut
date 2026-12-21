@@ -143,6 +143,19 @@ function ellipsized(ctx: CanvasRenderingContext2D, text: string, width: number):
   return `${cut.trimEnd()}…`
 }
 
+/**
+ * The picture a written lesson leads with: its lead image, or for a lesson
+ * from before leads (v8.32.0) its first. Cards and the Graph view's bubbles
+ * (v9.82.0) both show it.
+ *
+ * @param node The item.
+ * @returns The image's URL, or undefined with no lesson or no picture.
+ */
+export function lessonLead(node: KnowledgeNode): string | undefined {
+  if (!node.lesson) return undefined
+  return (splitLead(node.images).lead ?? node.images?.[0])?.image
+}
+
 /** Layouts by what they show: a card is measured once, not every frame. */
 const LAYOUTS = new Map<string, CardLayout>()
 
@@ -161,8 +174,7 @@ export function cardLayout(
   expanded = false,
 ): CardLayout {
   const summaryText = cardSummary(node)
-  // Its lead image, or for a lesson from before leads (v8.32.0) its first.
-  const image = node.lesson ? (splitLead(node.images).lead ?? node.images?.[0])?.image : undefined
+  const image = lessonLead(node)
   const key = `${node.title}\u0000${summaryText}\u0000${image ?? ''}\u0000${expanded}`
   const known = LAYOUTS.get(key)
   if (known) return known

@@ -22,6 +22,7 @@ knowledge/
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
   cards.ts              — the pyramid's cards: layout, summary, lead-image cache (v9.79.0)
+  bubbles.ts            — the Graph view's speech bubbles: geometry, fade, painting (v9.82.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
   openLesson.ts         — a request from Nova's chat to open a lesson here (v9.71.0)
   courseSelection.ts    — the picked concepts, readable by Nova's asking: its scope (v9.71.0)
@@ -233,28 +234,63 @@ by height above the foundations.
   folded: rows are spaced for the folded size. The open, picked and
   answered marks are its outline; the busy dashes ring it, as a disc's.
   Lead images load once (`cardImage`) and the canvas paints again as each
-  lands. The Graph view keeps its discs.
-- **The check-offs change how it's drawn, never where** (a test pins this).
-  Known items are green as everywhere. What the course **skips** because
-  something known needs it (`skippedItems`: not in `courseOrder` and not
-  known) fades, with the lines into it (`intoSkipped`), so what's left
-  between the green and the paper stands out. A focus (hover, open item,
-  find) takes over the dimming while it lasts. The legend adds **Skipped**.
-- **No summary line.** A top-centre pill ("You know 4 · 7 to learn before
-  the paper · 12 skipped") went in and came out in the same browser round
-  (Patrick): the green and the fading already say it.
-- **The same canvas, keyed apart.** `KnowledgeGraph` draws it (`pyramid`),
-  so clicks, focus, labels, selection and the alt-drag box all carry over.
-  `KnowledgeNetwork` keys it by view, so the pyramid gets its own engine:
-  charge, links and centring off, and `usePyramidForce` pulls each node to
-  its spot every tick (`PYRAMID_PULL`, not scaled by alpha, so nodes reach
-  their rows before the engine cools). Nodes start on their spots, and a new
-  breakdown's concepts glide in from beside what needs them. A node can
-  still be dragged and pins where it's dropped (Patrick, in case a row is
-  wrong); Release sends it back to its row.
-- **Remembered** in the view preference (`ca.knowledge3d`: `'pyramid'`, else
-  2D). The key is named for the 3D view it first remembered; a `'1'` left
-  by 3D now opens 2D.
+  lands. The Graph view keeps its discs, with speech bubbles since v9.82.0
+  (below).
+
+## Speech bubbles on the Graph view (v9.82.0)
+
+Patrick's sketch, filed when the pyramid got its cards: on the Graph view a
+node whose lesson has a picture wears a small speech bubble above and to
+its right, the lesson's lead picture inside (`lessonLead`, shared with the
+cards: the lead, or a lesson from before leads its first), its tail
+pointing down-left to the disc (`bubbles.ts`). Patrick's choices: the
+picture alone (the title stays the label under the disc), always up and
+right.
+
+- **How many: up to seven in view** (Patrick, after the first cut put one on
+  every node: "a lot of clutter"; more zoomed in, fewer zoomed out). In the
+  default **Auto** mode `placeBubbles` shows at most seven
+  (`BUBBLE_LIMIT`: Patrick's first number was five, then ten, then seven
+  once tried) among the bubbles in view, besides the live ones, in order of
+  importance, leaving out any that would overlap one already placed. Zoomed
+  out on the whole course, only the seven that matter most; zoomed in on a
+  few nodes, every one of them. A fixed seven is a stopgap: how many should
+  show depends on the course's size as well as the zoom, and the ones shown
+  should spread evenly over the graph, which is the follow-up ticket's. A second cut let the
+  room alone decide (overlap only), and in practice it barely thinned
+  anything: a course has space for a bubble on nearly every node, and that
+  was the clutter.
+- **What counts as important** (Patrick's hunch, made measurable): what the
+  reader is doing first (the open, hovered, picked and Nova-lit items),
+  then a bubble already showing (it keeps its place, so the settling graph
+  doesn't make them flicker), then what isn't checked off, then how much of
+  the course rests on the item (`courseWeights`: how many items need it,
+  directly or through others, so a foundation outranks a leaf).
+- **Each fades in and out** (`BUBBLE_FADE_MS`, 180ms) rather than popping,
+  a frame asked for while any fade is under way since the canvas otherwise
+  pauses. On top, all of them fade out as the view zooms far out
+  (`bubbleAlpha`: whole at 38px wide on screen, gone under 22px).
+- **The Image bubbles row** in the course controls, on the Graph view only:
+  **Auto** (the default), **All** (every one, the first cut) or **None**,
+  remembered per browser (`ca.knowledgeBubbles`). Named "Image bubbles"
+  rather than the vaguer "Pictures" (Patrick). A count field under Auto
+  ("At most [10] in view", 1 to 25) was built and taken back out: All and
+  None already cover the ends, and no one number suits every course.
+  Named Auto, not Fit: the
+  controls' Fit already fits the course in view. No choice of ranking
+  (Patrick's settings preferences: automatic defaults over explicit
+  choices); if Auto ranks wrong, the ranking changes.
+- **Painted last** (`onRenderFramePost`): the node pass collects each
+  bubble as it draws its disc, and the frame places and paints them after
+  every node and line, so none hides under a neighbour. A dimmed or skipped
+  node's bubble dims with it; its outline is the node's colour.
+- **A fixed size in graph units** (40×30), so it grows and shrinks with the
+  view like the discs; the picture is cover-fit inside.
+- **Only once its picture has loaded** (the cards' image cache,
+  `cardImage`, repaints as it lands): until then the node is no candidate,
+  so a lesson whose image link is dead never shows an empty bubble, nor
+  takes one of Auto's places (Patrick).
+- **Not a target**: a click lands on what is under the bubble.
 
 ## Hiding, deleting, and bringing back (v8.23.0, split in v8.26.0)
 
@@ -543,7 +579,7 @@ appears.
   top-left corner. It is the shared `ui/SlidersGlyph`, on the Citation Graph's
   own `.ctrl-icon` / `.controls` styles, so the two canvases have one corner
   button. Folded by default. Inside are Graph/Pyramid (the Graph named 2D
-  until v9.79.0), the citation
+  until v9.79.0), on the Graph the Image bubbles row (Auto/All/None, v9.82.0), the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
   refetched), and the gesture hints. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all
