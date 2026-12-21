@@ -103,13 +103,11 @@ const CHAT_WITH_NOVA: TourStep = {
   title: 'Chat with Nova',
   body:
     'This is Nova, open beside the view you’re in. Nova talks in the chat you were last ' +
-    'in, so the conversation follows you from tool to tool and paper to paper. The ' +
-    'buttons by its ✕ dock it right or along the bottom, or pop it out as a window you ' +
-    'can drag by its title. Its ✕ folds it back into the astronaut.',
+    'in, so the conversation follows you from tool to tool and paper to paper.',
 }
 
 /**
- * The docked Nova panel, the same in every tool: the turns, which chat it
+ * The docked Nova panel, the same in every tool: its dock buttons, the turns, which chat it
  * talks in, its ⋮ menu (rename, re-summarize, delete), the "Showing:"
  * filter, the chat bar and its 📚 and model buttons. Spread into each tool
  * tour after its own Nova stop, and staged `'assistant'` so the panel is
@@ -118,6 +116,17 @@ const CHAT_WITH_NOVA: TourStep = {
  * out of the walk quietly when absent.
  */
 const NOVA_PANEL_STOPS: TourStep[] = [
+  {
+    // Its own stop since v9.81.0 (Patrick), outlining the dock buttons and
+    // the ✕ together; it was the tail of "Chat with Nova".
+    target: '[data-tour="nova-dock"]',
+    stage: 'assistant',
+    presentIf: NOVA_PRESENT,
+    title: 'Dock it, or pop it out',
+    body:
+      'The buttons by its ✕ dock it right or along the bottom, or pop it out as a window ' +
+      'you can drag by its title. Its ✕ folds it back into the astronaut.',
+  },
   {
     target: '[data-tour="dock-exploration"]',
     stage: 'assistant',
@@ -684,70 +693,6 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'Double-click a node to break it down into what it needs, as deep as you like.',
   },
   {
-    target: '[data-tour="knowledge"]',
-    title: 'Synthesize multiple lessons',
-    body:
-      'Shift-click nodes, or hold Alt and drag a box around them, to pick several. Then ' +
-      '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
-      'combine, taught just before what they build toward; “✓ I know these” checks them ' +
-      'all off; “■ Stop” stops any of their lessons still being written; and Delete hides ' +
-      'them, with whatever only they needed: the bar stays, still working on them, with “Unhide”. While they’re ' +
-      'picked, Nova grounds its answers in their lessons. A node with part ' +
-      'of its breakdown hidden wears a red count: double-click it to bring them back.',
-  },
-  {
-    target: '[data-tour="knowledge-controls"]',
-    stage: 'controls',
-    title: 'The course controls',
-    body:
-      'These controls switch the course between a Graph, where lessons’ pictures float ' +
-      'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
-      'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
-      'foundations at the bottom, the paper on top, each item a card with its lesson’s ' +
-      'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
-      'check-offs let you ' +
-      'skip faded. They also hold ' +
-      'Release (unpin the nodes you dragged), Fit (the whole course in view) and Clear ' +
-      '(drop a selection).',
-  },
-  {
-    target: '[data-tour="tool-back"]',
-    presentIf: '[data-tour="tool-back"]',
-    title: 'Return to menu',
-    body:
-      'The ↑ at the top takes you back up to this paper’s cards and its other tools; the ' +
-      'course stays as you left it, lessons and check-offs included.',
-  },
-  {
-    target: NOVA_SPOT,
-    presentIf: NOVA_PRESENT,
-    title: 'Nova, beside the course',
-    body:
-      'The floating astronaut is Nova: your AI assistant! Click to open Nova beside the course. Nova reads the whole course: every concept, ' +
-      'what each needs, what you have checked off, and the lessons written so far. Ask what a ' +
-      'concept means, how two connect, or what to study next.',
-  },
-  CHAT_WITH_NOVA,
-  ...NOVA_PANEL_STOPS,
-  {
-    target: '[data-tour="knowledge-legend"]',
-    title: 'Reading the graph',
-    body:
-      'The legend names it all: the paper, concepts, the “depends on” arrow, and a ' +
-      'concept’s states — grey and new until its lesson is written or you break it down, ' +
-      'then violet, and ' +
-      'green once you know it. Zoomed out, only the paper and the item you have open ' +
-      'are named; zoom in to name them all, or point at any node for its name.',
-  },
-  {
-    target: '[data-tour="knowledge-find"]',
-    title: 'Find a concept',
-    body:
-      'Type part of a name to spotlight the concepts that match; the rest dim. Enter (or ' +
-      '“select”) picks every match, ready to check off with “✓ I know these”. Esc or ✕ ' +
-      'clears the find.',
-  },
-  {
     target: '[data-tour="lesson-pane"]',
     stage: 'lesson',
     title: 'The lesson',
@@ -806,6 +751,64 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'node does), and “Next lesson ›” goes on in the course’s order.',
   },
   {
+    target: '[data-tour="knowledge"]',
+    title: 'Synthesize multiple lessons',
+    body:
+      'Shift-click nodes, or hold Alt and drag a box around them, to pick several. Then ' +
+      '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
+      'combine, taught just before what they build toward; “✓ I know these” checks them ' +
+      'all off; “■ Stop” stops any of their lessons still being written; and Delete hides ' +
+      'them, with whatever only they needed: the bar stays, still working on them, with “Unhide”. While they’re ' +
+      'picked, Nova grounds its answers in their lessons. A node with part ' +
+      'of its breakdown hidden wears a red count: double-click it to bring them back.',
+  },
+  {
+    target: '[data-tour="knowledge-legend"]',
+    title: 'Reading the graph',
+    body:
+      'The legend names it all: the paper, concepts, the “depends on” arrow, and a ' +
+      'concept’s states — grey and new until its lesson is written or you break it down, ' +
+      'then violet, and ' +
+      'green once you know it. Zoomed out, only the paper and the item you have open ' +
+      'are named; zoom in to name them all, or point at any node for its name.',
+  },
+  {
+    target: '[data-tour="knowledge-help"]',
+    title: 'Hints and Tips',
+    body: 'This ⓘ at the bottom of the graph lists several graph features whenever you need them.',
+    bullets: [
+      'Click a node for its lesson',
+      'Double-click a node to break it down',
+      'Drag a node to pin it',
+      '⇧ Shift-click or ⌥ alt-drag to select several',
+      'Drag to pan, scroll to zoom',
+      'Esc clears the selection and highlights; again, it closes the lesson',
+    ],
+  },
+  {
+    target: '[data-tour="knowledge-find"]',
+    title: 'Find a concept',
+    body:
+      'Type part of a name to spotlight the concepts that match; the rest dim. Enter (or ' +
+      '“select”) picks every match, ready to check off with “✓ I know these”. Esc or ✕ ' +
+      'clears the find.',
+  },
+  {
+    target: '[data-tour="knowledge-controls"]',
+    stage: 'controls',
+    title: 'The course controls',
+    body:
+      'These controls switch the course between a Graph, where lessons’ pictures float ' +
+      'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
+      'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
+      'foundations at the bottom, the paper on top, each item a card with its lesson’s ' +
+      'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
+      'check-offs let you ' +
+      'skip faded. They also hold ' +
+      'Release (unpin the nodes you dragged), Fit (the whole course in view) and Clear ' +
+      '(drop a selection).',
+  },
+  {
     target: '[data-tour="tool-return"][data-return="reader"]',
     presentIf: '[data-tour="tool-return"][data-return="reader"]',
     title: 'Back to reading',
@@ -813,6 +816,25 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'You came here from the Reader to read a lesson. This takes you back to the same ' +
       'place in the paper; the Reader’s own ↑ leads up to the paper’s cards.',
   },
+  {
+    target: '[data-tour="tool-back"]',
+    presentIf: '[data-tour="tool-back"]',
+    title: 'Return to menu',
+    body:
+      'The ↑ at the top takes you back up to this paper’s cards and its other tools; the ' +
+      'course stays as you left it, lessons and check-offs included.',
+  },
+  {
+    target: NOVA_SPOT,
+    presentIf: NOVA_PRESENT,
+    title: 'Nova, beside the course',
+    body:
+      'The floating astronaut is Nova: your AI assistant! Click to open Nova beside the course. Nova reads the whole course: every concept, ' +
+      'what each needs, what you have checked off, and the lessons written so far. Ask what a ' +
+      'concept means, how two connect, or what to study next.',
+  },
+  CHAT_WITH_NOVA,
+  ...NOVA_PANEL_STOPS,
 ]
 
 /**
@@ -947,16 +969,14 @@ export const READER_TOUR: TourStep[] = [
 ]
 
 /**
- * The graph-tools tour, following the eye's path across the screen
- * (re-sequenced with Patrick, v5.22.0): the top-left controls panel walked
- * top-to-bottom through its last row ("Open a paper"), then the
- * bottom-right find control, then the detail panel (a whole-panel overview
- * stop, then its sections), then the teacher — the astronaut that opens it (only
- * while it is tucked away; the Knowledge Graph's course assistant has its own
- * 🎓, introduced by the knowledge tour), the source scope under the ask
- * bar, then the bar itself, which carries two stops: what the researcher does
- * with a question, and how asking for a lecture reaches the other assistant.
- * The walk follows the eye down the panel and ends where the reader types.
+ * The graph-tools tour (reordered with Patrick, v9.81.0, as the Knowledge
+ * Graph's was): the click on a paper, then the detail panel that click opens
+ * (a whole-panel overview stop, then its sections), then what's always on
+ * the canvas — legend, the bottom-center help ⓘ, find — then the folded
+ * controls panel walked top to bottom, the way out, and Nova last: the
+ * astronaut that opens it, its chat, and the ask bar's lecture stops, ending
+ * where the reader types. Until v9.81.0 the detail panel came last of all,
+ * twenty-odd cards after the click that opens it.
  *
  * It used to open on a lecture grid at the top of the panel. That grid became
  * one button in v7.17.0, was folded behind a caret in v7.10.0, became a
@@ -984,6 +1004,111 @@ export const GRAPH_TOUR: TourStep[] = [
       'it’s linked to stays lit and the rest dims, so point at a lit paper to see its ' +
       'links in turn. Click it again, or press Esc, to let go. Double-click a paper to ' +
       're-seed the whole map on it, and drag one to pin it where you drop it.',
+  },
+  {
+    target: '[data-tour="details"]',
+    stage: 'details',
+    title: 'The paper detail panel',
+    body:
+      'Everything about the selected paper lives here: its TL;DR and abstract, links ' +
+      'out, how it’s classified, community code, and the paper’s own figures. ' +
+      'Click any paper on the map to open it — the next stops walk each part.',
+  },
+  {
+    target: '[data-tour="detail-pin"]',
+    stage: 'details',
+    title: 'Pin it in place',
+    body:
+      'The pin holds this paper where you dragged it, so the layout leaves it there. ' +
+      'Click it again to let it drift.',
+  },
+  {
+    target: '[data-tour="detail-more"]',
+    stage: 'details',
+    title: 'Jump off from here',
+    body:
+      'Up in the corner, ⋮ lists the ways out from this paper. Abstract ↗ and PDF ↗ sit ' +
+      'under its summary. On any ' +
+      'paper but the seed, the menu’s “Add its references” or “Add its citers” brings all ' +
+      'its references, or its citers ' +
+      'picked the way the seed’s are, to this map and moves the paper, now pink, out with ' +
+      'them: in Force, a cluster of its ' +
+      'own laid out like the seed’s (references left, citers right), with the papers it ' +
+      'shares with the seed sitting in between; in Timeline, a stream above the seed’s. ' +
+      'The view refits to show where they went. A hop that has run wears a green ✓; ' +
+      'click it again to take those papers back off. “Explore in a new thread” opens a ' +
+      'new map with it as the seed.',
+  },
+  {
+    target: '[data-tour="detail-summary"]',
+    stage: 'details',
+    title: 'TL;DR & abstract',
+    body:
+      'A paper opens on its TL;DR when it has one — Semantic Scholar’s own, or one ' +
+      'written earlier — with the full abstract a click away. When the TL;DR tab shows ' +
+      'a ✦, clicking it asks Claude to write one. That happens once, and the summary ' +
+      'is remembered for good. Math renders properly, subscripts and all.',
+  },
+  {
+    target: '[data-tour="detail-tags"]',
+    stage: 'details',
+    title: 'Field tags',
+    body:
+      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
+      'the data provider’s field-of-study tags, each in its own section.',
+  },
+  {
+    target: '[data-tour="detail-code"]',
+    stage: 'details',
+    title: 'Code & artifacts',
+    body:
+      'What the community built on this paper, via Hugging Face Papers: the linked ' +
+      'GitHub repo (with stars) and the top models, datasets, and Spaces.',
+  },
+  {
+    target: '[data-tour="detail-figures"]',
+    stage: 'details',
+    title: 'The paper’s own figures',
+    body:
+      'Real figures pulled from the paper itself, captions included (click one to ' +
+      'enlarge). Journal papers get theirs mined straight from the open-access PDF — ' +
+      'tables and algorithm boxes included. Nova can pull these same figures ' +
+      'into its answers.',
+  },
+  {
+    target: '[data-tour="legend"]',
+    title: 'Reading the graph',
+    body:
+      'The legend names the colours: the seed in gold, references in blue, citations in ' +
+      'green. Every node but the seed is sized by how often its paper has been cited: ' +
+      'the bigger the circle, the more cited the paper. More entries appear only when they apply: the orange ring of a survey, pink ' +
+      'for a paper you’ve expanded, and a dotted ring for a paper in Nova’s scope that ' +
+      'your filters would otherwise hide. Point at References or Citations for what ' +
+      'their edges mean.',
+  },
+  {
+    target: '[data-tour="graph-help"]',
+    title: 'Hints and Tips',
+    body: 'This ⓘ at the bottom of the graph lists several graph features whenever you need them.',
+    bullets: [
+      'Click a paper to focus it; click again to let go',
+      'Double-click a paper to explore it',
+      'Drag a paper to pin it',
+      '⌥ Alt-drag a box, or ⇧ shift-click, to add papers to Nova’s scope',
+      'Drag any ringed paper to move the whole selection with it',
+      'Esc clears every highlight',
+    ],
+  },
+  {
+    target: '[data-tour="find"]',
+    title: 'Find a paper on screen',
+    body:
+      'Click the 🔍 and type part of a title or author. The matching papers light up ' +
+      'and everything else dims — all on your screen, nothing is fetched. Pressing ' +
+      'Enter (or “select” in the find bar) adds every match to Nova’s ' +
+      'scope. Esc or ✕ clears the find and tucks it away. This only searches what is ' +
+      'already drawn — to pull NEW papers in, expand a paper from its detail panel, or ' +
+      'ask in the chat bar in Nova’s panel.',
   },
   {
     target: '[data-tour="controls-head"]',
@@ -1071,20 +1196,6 @@ export const GRAPH_TOUR: TourStep[] = [
       'same).',
   },
   {
-    target: '[data-tour="selector"]',
-    stage: 'controls',
-    title: 'Hand-pick what it answers over',
-    body:
-      'Hold ⌥ Alt and drag a box around papers to add them to Nova’s scope — ' +
-      'sweep several clusters to build one. ⇧ Shift-click toggles a single paper. ' +
-      'Drag any ringed paper and the whole selection moves with it, pinned where you ' +
-      'drop it. ' +
-      'Lectures and answers then ground in exactly those papers — even ones a filter ' +
-      'later hides, which stay drawn with a dotted ring — unless a message names its own. ' +
-      'The rings show what a turn is about while it runs and clear when the answer lands; ' +
-      'the papers it cited stay lit. Esc clears every highlight at once.',
-  },
-  {
     target: '[data-tour="tool-return"][data-return="reader"]',
     presentIf: '[data-tour="tool-return"][data-return="reader"]',
     title: 'Back to reading',
@@ -1126,9 +1237,7 @@ export const GRAPH_TOUR: TourStep[] = [
     presentIf: NOVA_PRESENT,
     title: 'Answers you can trace',
     body:
-      'Answers come back with numbered citations: click one to light its paper on the ' +
-      'graph. Nova docks on the right or along the bottom; the button beside its ✕ ' +
-      'moves it.',
+      'Answers come back with numbered citations: click one to light its paper on the ' + 'graph.',
   },
   ...NOVA_PANEL_STOPS,
   {
@@ -1175,91 +1284,6 @@ export const GRAPH_TOUR: TourStep[] = [
       'and the lecture reads as a reply in the chat. When it finishes, every paper it ' +
       'covered stays lit. Click a part to light just its papers, then ← and → step ' +
       'through the rest.',
-  },
-  {
-    target: '[data-tour="legend"]',
-    title: 'Reading the graph',
-    body:
-      'The legend names the colours: the seed in gold, references in blue, citations in ' +
-      'green. Every node but the seed is sized by how often its paper has been cited: ' +
-      'the bigger the circle, the more cited the paper. More entries appear only when they apply: the orange ring of a survey, pink ' +
-      'for a paper you’ve expanded, and a dotted ring for a paper in Nova’s scope that ' +
-      'your filters would otherwise hide. Point at References or Citations for what ' +
-      'their edges mean.',
-  },
-  {
-    target: '[data-tour="find"]',
-    title: 'Find a paper on screen',
-    body:
-      'Click the 🔍 and type part of a title or author. The matching papers light up ' +
-      'and everything else dims — all on your screen, nothing is fetched. Pressing ' +
-      'Enter (or “select” in the find bar) adds every match to Nova’s ' +
-      'scope. Esc or ✕ clears the find and tucks it away. This only searches what is ' +
-      'already drawn — to pull NEW papers in, expand a paper from its detail panel, or ' +
-      'ask in the chat bar in Nova’s panel.',
-  },
-  {
-    target: '[data-tour="details"]',
-    stage: 'details',
-    title: 'The paper detail panel',
-    body:
-      'Everything about the selected paper lives here: its TL;DR and abstract, links ' +
-      'out, how it’s classified, community code, and the paper’s own figures. ' +
-      'Click any paper on the map to open it — the next stops walk each part.',
-  },
-  {
-    target: '[data-tour="detail-summary"]',
-    stage: 'details',
-    title: 'TL;DR & abstract',
-    body:
-      'A paper opens on its TL;DR when it has one — Semantic Scholar’s own, or one ' +
-      'written earlier — with the full abstract a click away. When the TL;DR tab shows ' +
-      'a ✦, clicking it asks Claude to write one. That happens once, and the summary ' +
-      'is remembered for good. Math renders properly, subscripts and all.',
-  },
-  {
-    target: '[data-tour="detail-tags"]',
-    stage: 'details',
-    title: 'Field tags',
-    body:
-      'How the paper is classified, labeled by who says so — arXiv’s own categories and ' +
-      'the data provider’s field-of-study tags, each in its own section.',
-  },
-  {
-    target: '[data-tour="detail-tools"]',
-    stage: 'details',
-    title: 'Jump off from here',
-    body:
-      'Up in the corner: the pin holds the node where you dragged it (click again to let ' +
-      'it drift), and ⋮ lists the ways out from this paper. Abstract ↗ and PDF ↗ sit ' +
-      'under its summary. On any ' +
-      'paper but the seed, the menu’s “Add its references” or “Add its citers” brings all ' +
-      'its references, or its citers ' +
-      'picked the way the seed’s are, to this map and moves the paper, now pink, out with ' +
-      'them: in Force, a cluster of its ' +
-      'own laid out like the seed’s (references left, citers right), with the papers it ' +
-      'shares with the seed sitting in between; in Timeline, a stream above the seed’s. ' +
-      'The view refits to show where they went. A hop that has run wears a green ✓; ' +
-      'click it again to take those papers back off. “Explore in a new thread” opens a ' +
-      'new map with it as the seed.',
-  },
-  {
-    target: '[data-tour="detail-code"]',
-    stage: 'details',
-    title: 'Code & artifacts',
-    body:
-      'What the community built on this paper, via Hugging Face Papers: the linked ' +
-      'GitHub repo (with stars) and the top models, datasets, and Spaces.',
-  },
-  {
-    target: '[data-tour="detail-figures"]',
-    stage: 'details',
-    title: 'The paper’s own figures',
-    body:
-      'Real figures pulled from the paper itself, captions included (click one to ' +
-      'enlarge). Journal papers get theirs mined straight from the open-access PDF — ' +
-      'tables and algorithm boxes included. Nova can pull these same figures ' +
-      'into its answers.',
   },
 ]
 

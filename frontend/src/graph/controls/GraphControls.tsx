@@ -11,6 +11,10 @@
  * where the panel *starts*: a freshly built graph should be a graph, not a
  * canvas already covered by its own controls.
  *
+ * The gesture hints and the provider's caveat that closed the panel until
+ * v9.81.0 live behind the graph's bottom-center ⓘ now (`GraphHelp`), so the
+ * panel holds only controls.
+ *
  * Purely presentational — all state lives in GraphExplorer; this just renders
  * it and fires the callbacks. The one exception is the collapsed flag, which
  * is local like the find control's own open/closed: nothing else reads it.
@@ -93,9 +97,6 @@ export interface GraphControlsProps {
   onRefresh: () => void
   /** A graph load/refresh is in flight (disables Refresh). */
   refreshing: boolean
-  /** A provider-specific caveat to surface below the controls (e.g. S2's ~10k
-   *  citer-offset limit), or null when the active provider has none. */
-  providerNote?: string | null
   /** The interconnected links (the citations among the papers on the graph,
    *  not just the ones to the seed): whether they're wanted. Optional, like
    *  the caps: without `onLinks` the button isn't rendered (Timeline). */
@@ -119,7 +120,7 @@ export interface GraphControlsProps {
 /**
  * Render the graph's control panel.
  *
- * @returns The declutter panel (toggle, chips, sliders, actions, hint).
+ * @returns The declutter panel (toggle, chips, sliders, actions).
  */
 /**
  * Three papers cited among each other: the interconnect chip's mark, drawn in
@@ -187,7 +188,6 @@ export default function GraphControls({
   onFit,
   onRefresh,
   refreshing,
-  providerNote,
   linksOn = false,
   onLinks,
   linksBusy = false,
@@ -336,104 +336,110 @@ export default function GraphControls({
         </button>
 
         <div className="ctrl-body">
-          <div className="layout-toggle" data-tour="layout">
-            <button
-              type="button"
-              className={layout === 'force' ? 'on' : ''}
-              onClick={() => onLayout('force')}
-            >
-              Force
-            </button>
-            <button
-              type="button"
-              className={layout === 'timeline' ? 'on' : ''}
-              onClick={() => onLayout('timeline')}
-            >
-              Timeline
-            </button>
-          </div>
+          <section className="ctrl-section" data-tour="layout">
+            <h3 className="ctrl-sub">Layout</h3>
+            <div className="layout-toggle">
+              <button
+                type="button"
+                className={layout === 'force' ? 'on' : ''}
+                onClick={() => onLayout('force')}
+              >
+                Force
+              </button>
+              <button
+                type="button"
+                className={layout === 'timeline' ? 'on' : ''}
+                onClick={() => onLayout('timeline')}
+              >
+                Timeline
+              </button>
+            </div>
+          </section>
           {/* Two layouts, one control. With automatic sizing on it's the plain
             wrapping pill row it has always been. With it off, each chip becomes
             the label atop its own count slider — the chip is still the on/off
             toggle (highlighted while on), it just now heads a slider that trims
             how many of that relation show. */}
-          {showRelCaps ? (
-            <div className="rel-caps" data-tour="relations">
-              {CHIP_TYPES.map((type) => {
-                const on = enabled.has(type)
-                const total = relTotals[type] ?? 0
-                // A slider only under a chip that's on and has more than one paper
-                // to trim; otherwise the chip stands alone (still a toggle).
-                const showSlider = on && total > 1
-                const cap = relCaps[type] ?? total
-                return (
-                  <div
-                    key={type}
-                    className="rel-cap-group"
-                    style={{ '--c': REL_COLOR[type] } as CSSProperties}
-                  >
-                    <div className="rel-cap-head">
-                      <button
-                        type="button"
-                        className={`rel-toggle ${on ? 'on' : ''}`}
-                        onClick={() => onToggleType(type)}
-                        title={on ? `Hide ${REL_LABEL[type]}` : `Show ${REL_LABEL[type]}`}
-                      >
-                        <i />
-                        {REL_LABEL[type]}
-                      </button>
+          <section className="ctrl-section" data-tour="relations">
+            <h3 className="ctrl-sub">Filters</h3>
+            {showRelCaps ? (
+              <div className="rel-caps">
+                {CHIP_TYPES.map((type) => {
+                  const on = enabled.has(type)
+                  const total = relTotals[type] ?? 0
+                  // A slider only under a chip that's on and has more than one paper
+                  // to trim; otherwise the chip stands alone (still a toggle).
+                  const showSlider = on && total > 1
+                  const cap = relCaps[type] ?? total
+                  return (
+                    <div
+                      key={type}
+                      className="rel-cap-group"
+                      style={{ '--c': REL_COLOR[type] } as CSSProperties}
+                    >
+                      <div className="rel-cap-head">
+                        <button
+                          type="button"
+                          className={`rel-toggle ${on ? 'on' : ''}`}
+                          onClick={() => onToggleType(type)}
+                          title={on ? `Hide ${REL_LABEL[type]}` : `Show ${REL_LABEL[type]}`}
+                        >
+                          <i />
+                          {REL_LABEL[type]}
+                        </button>
+                        {showSlider && (
+                          <span className="rel-cap-count">
+                            {cap}/{total}
+                          </span>
+                        )}
+                      </div>
                       {showSlider && (
-                        <span className="rel-cap-count">
-                          {cap}/{total}
-                        </span>
+                        <input
+                          className="rel-cap-slider"
+                          type="range"
+                          min={1}
+                          max={total}
+                          value={cap}
+                          // The filled portion up to the thumb, as a CSS var the
+                          // track gradient reads — the single-knob analog of the
+                          // range sliders' `.range-fill`.
+                          style={{ '--fill': `${(cap / total) * 100}%` } as CSSProperties}
+                          onChange={(event) => onRelCap?.(type, Number(event.target.value))}
+                          title={`Show the ${cap} most-cited of ${total} ${REL_LABEL[type]}`}
+                          aria-label={`${REL_LABEL[type]} shown`}
+                        />
                       )}
                     </div>
-                    {showSlider && (
-                      <input
-                        className="rel-cap-slider"
-                        type="range"
-                        min={1}
-                        max={total}
-                        value={cap}
-                        // The filled portion up to the thumb, as a CSS var the
-                        // track gradient reads — the single-knob analog of the
-                        // range sliders' `.range-fill`.
-                        style={{ '--fill': `${(cap / total) * 100}%` } as CSSProperties}
-                        onChange={(event) => onRelCap?.(type, Number(event.target.value))}
-                        title={`Show the ${cap} most-cited of ${total} ${REL_LABEL[type]}`}
-                        aria-label={`${REL_LABEL[type]} shown`}
-                      />
-                    )}
+                  )
+                })}
+                {surveyChip && (
+                  <div className="rel-cap-group" style={{ '--c': SURVEY_COLOR } as CSSProperties}>
+                    <div className="rel-cap-head">{surveyChip}</div>
                   </div>
-                )
-              })}
-              {surveyChip && (
-                <div className="rel-cap-group" style={{ '--c': SURVEY_COLOR } as CSSProperties}>
-                  <div className="rel-cap-head">{surveyChip}</div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="ctrl-rels" data-tour="relations">
-              {CHIP_TYPES.map((type) => {
-                const on = enabled.has(type)
-                return (
-                  <button
-                    type="button"
-                    key={type}
-                    className={`rel-toggle ${on ? 'on' : ''}`}
-                    onClick={() => onToggleType(type)}
-                    style={{ '--c': REL_COLOR[type] } as CSSProperties}
-                    title={on ? `Hide ${REL_LABEL[type]}` : `Show ${REL_LABEL[type]}`}
-                  >
-                    <i />
-                    {REL_LABEL[type]}
-                  </button>
-                )
-              })}
-              {surveyChip}
-            </div>
-          )}
+                )}
+              </div>
+            ) : (
+              <div className="ctrl-rels">
+                {CHIP_TYPES.map((type) => {
+                  const on = enabled.has(type)
+                  return (
+                    <button
+                      type="button"
+                      key={type}
+                      className={`rel-toggle ${on ? 'on' : ''}`}
+                      onClick={() => onToggleType(type)}
+                      style={{ '--c': REL_COLOR[type] } as CSSProperties}
+                      title={on ? `Hide ${REL_LABEL[type]}` : `Show ${REL_LABEL[type]}`}
+                    >
+                      <i />
+                      {REL_LABEL[type]}
+                    </button>
+                  )
+                })}
+                {surveyChip}
+              </div>
+            )}
+          </section>
 
           {onLinks && (
             <div className="ctrl-links" data-tour="links">
@@ -483,8 +489,11 @@ export default function GraphControls({
 
           {showYears && (
             <div className="years" data-tour="years">
-              <div className="years-label">
-                Years <b>{yearLo}</b> – <b>{yearHi}</b>
+              <div className="range-head">
+                <h3 className="ctrl-sub">Years</h3>
+                <span className="range-values">
+                  <b>{yearLo}</b> – <b>{yearHi}</b>
+                </span>
               </div>
               <div className="range-dual">
                 <div className="range-track" />
@@ -517,9 +526,11 @@ export default function GraphControls({
 
           {showCitations && (
             <div className="cites" data-tour="citations">
-              <div className="cites-label">
-                Citations <b>{loCitations.toLocaleString()}</b> –{' '}
-                <b>{hiCitations.toLocaleString()}</b>
+              <div className="range-head">
+                <h3 className="ctrl-sub">Citations</h3>
+                <span className="range-values">
+                  <b>{loCitations.toLocaleString()}</b> – <b>{hiCitations.toLocaleString()}</b>
+                </span>
               </div>
               <div className="range-dual">
                 <div className="range-track" />
@@ -550,9 +561,9 @@ export default function GraphControls({
             </div>
           )}
 
-          <div className="ctrl-foot">
-            <span className="count-readout">{countReadout}</span>
-            <div className="ctrl-btns" data-tour="actions">
+          <section className="ctrl-section" data-tour="actions">
+            <h3 className="ctrl-sub">Actions</h3>
+            <div className="ctrl-btns">
               <button
                 type="button"
                 className="mini-btn"
@@ -588,24 +599,13 @@ export default function GraphControls({
                 Clear
               </button>
             </div>
-          </div>
-          <div className="ctrl-select" data-tour="selector">
-            <span
-              className="select-hint"
-              title="Hand-pick papers to scope Nova's lectures and answers to them"
-            >
-              ⌥ alt-drag to add papers to Nova's scope · ⇧ shift-click one · esc clears all
-              highlights
-            </span>
-          </div>
+          </section>
 
-          <div className="ctrl-hint" data-tour="hint">
-            {layout === 'timeline'
-              ? 'papers placed left→right by year · click to focus, again to let go · double-click to explore'
-              : 'drag to pin · click to focus, again to let go · double-click to explore'}
+          {/* The panel's footer: what the filters leave on screen, or what's
+              picked (v9.81.0, Patrick: its own line at the bottom, in bold). */}
+          <div className="ctrl-foot">
+            <span className="count-readout">{countReadout}</span>
           </div>
-
-          {providerNote && <div className="provider-note">ⓘ {providerNote}</div>}
         </div>
       </div>
     </>

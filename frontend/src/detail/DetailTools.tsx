@@ -198,11 +198,12 @@ export default function DetailTools({
   const working = HOPS.some(({ hop }) => expansion?.[hop]?.state === 'busy')
 
   return (
-    <div className="detail-tools" data-tour="detail-tools">
+    <div className="detail-tools">
       {onTogglePin && (
         <button
           type="button"
           className={`detail-tool${isPinned ? ' on' : ''}`}
+          data-tour="detail-pin"
           aria-label={isPinned ? 'Unpin' : 'Pin'}
           aria-pressed={isPinned}
           title={
@@ -221,7 +222,7 @@ export default function DetailTools({
         </button>
       )}
       {hasMenu && (
-        <div className="detail-more" ref={moreRef}>
+        <div className="detail-more" ref={moreRef} data-tour="detail-more">
           <button
             type="button"
             className={`detail-tool${working ? ' working' : ''}`}

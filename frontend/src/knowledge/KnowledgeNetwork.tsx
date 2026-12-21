@@ -67,6 +67,7 @@ import {
   type ThreadRecord,
 } from '../store/explorations'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
+import GraphHelp from '../graph/controls/GraphHelp'
 import { usePresence } from '../ui/usePresence'
 import { useBoxSelect } from '../ui/useBoxSelect'
 import { useEscapeClear } from '../graph/hooks/useEscapeClear'
@@ -972,6 +973,17 @@ export default function KnowledgeNetwork({
           <KnowledgeLegend
             hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
             pyramid={view === 'pyramid'}
+          />
+          <GraphHelp
+            label="Knowledge graph help"
+            tour="knowledge-help"
+            tips={[
+              'Click a node for its lesson · double-click to break it down',
+              'Drag a node to pin it',
+              '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, hide them or stop their lessons, or ask Nova about just them',
+              'Drag to pan · scroll to zoom',
+              'Esc clears the selection and highlights; again, it closes the lesson',
+            ]}
           />
           <FindBar
             query={findQuery}

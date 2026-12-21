@@ -33,7 +33,7 @@ app never queries a half-built corpus.
 Long citations runs **recycle their worker process** every
 :data:`_SHARDS_PER_WORKER` shards: the partitioned write slows down as a
 process ages (~3x across the first full release — per *process*, not per
-connection, tree, or shard size; see the constant's docs and docs/bugs.md),
+connection, tree, or shard size; see the constant's docs and docs/bugs/),
 so the shard loop runs in a single-worker pool whose child is periodically
 replaced, holding every shard near cold-start speed.
 
@@ -107,7 +107,7 @@ INGEST_DATASETS: tuple[str, ...] = ("papers", "citations", "contexts")
 #: writers rather than anything DuckDB tracks. Recycling every 16 shards
 #: bounds the accumulated slowdown at ~1-2s/shard for ~0.3s of respawn cost
 #: per cycle (measured; spawn re-imports this module, so keep its imports
-#: lean-ish). See docs/bugs.md.
+#: lean-ish). See docs/bugs/.
 _SHARDS_PER_WORKER = 16
 
 #: The recycled worker's cached DuckDB connection (one per worker process,

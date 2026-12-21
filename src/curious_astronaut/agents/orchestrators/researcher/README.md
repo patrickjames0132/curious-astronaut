@@ -375,7 +375,7 @@ and that they aren't a citation graph. No graph is built for it (Patrick,
   — strictly worse than the ungrounded answer being prevented, which
   provenance reports honestly anyway. So `_unconsulted` checks the step budget
   and each source's own remaining budget (v7.1.0; see
-  [`docs/bugs.md`](../../../../../docs/bugs.md)). `_doomed` shares that
+  [`docs/bugs/`](../../../../../docs/bugs/README.md)). `_doomed` shares that
   function rather than restating it, so what streams and what passes can't
   drift apart.
 - **`sequential=True` on every tool.** PydanticAI runs a turn's tool calls

@@ -90,7 +90,7 @@ frontend opens Skylab at the top instead.
   nanosecond time is 19 digits, past the 2^53 a JavaScript number holds
   exactly, so the browser rounded it and every save named a time the file
   never had: a false conflict on every keystroke (v9.17.0's first browser
-  test; `docs/bugs.md`). The route refuses a numeric version with a 400
+  test; `docs/bugs/`). The route refuses a numeric version with a 400
   rather than guess.
 - **Writes are atomic**: a temporary file beside the note, then
   `os.replace`, so a crash mid-save never leaves half a note. The temporary

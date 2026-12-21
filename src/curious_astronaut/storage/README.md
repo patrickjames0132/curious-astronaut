@@ -163,7 +163,7 @@ list backed by it would work all afternoon and then quietly empty overnight.
   something the reader made, and it is in a different table. `clear()` returns
   the row count it removed so the UI can report a real number rather than
   claiming success blankly.
-- **A prefix scan is a *silent* reader — see `docs/bugs.md`.** `scan()` can't
+- **A prefix scan is a *silent* reader — see `docs/bugs/`.** `scan()` can't
   fail loudly: when the shape of a key changes under it, it doesn't raise, it
   just stops matching, and "nothing cached" is exactly what a healthy empty
   cache looks like. That is how `local_search` went blind for two releases

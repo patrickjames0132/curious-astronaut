@@ -458,7 +458,7 @@ def test_a_solo_scope_is_not_era_banded():
 
 
 def test_gemini_writes_its_beats_as_text():
-    # Its function calls arrive whole (docs/bugs.md), so its output tool can't
+    # Its function calls arrive whole (docs/bugs/), so its output tool can't
     # stream; every other vendor's can.
     gemini = GoogleModel("gemini-flash-latest", provider=GoogleProvider(api_key="test"))
     assert lecturer_main._writes_beats_as_text(gemini)

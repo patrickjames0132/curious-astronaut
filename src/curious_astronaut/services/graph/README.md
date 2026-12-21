@@ -136,7 +136,7 @@ cache hit, a deliberate trade.
    same keys to find papers you have already explored, kept its own hardcoded
    `graph:<provider>:`, and silently matched nothing for two releases — a scan
    that finds nothing looks exactly like an empty cache. One writer of the key
-   format, one reader. See `docs/bugs.md`.
+   format, one reader. See `docs/bugs/`.
 
 2. **Resolve the seed + traverse, per provider.** `build_graph` dispatches to
    `_traverse_s2` or `_traverse_openalex`, each returning the same payload:

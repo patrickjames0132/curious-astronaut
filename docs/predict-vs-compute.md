@@ -20,7 +20,7 @@ below (pool, reachable, label, the two rules, `tau`, the three senses of
 [`../OnePager.md`](../OnePager.md) (Backlog → Citations & graph data: the
 corpus-models ticket and the live-path age-origin ticket); the history
 behind the examples is in [`history/`](history/README.md) (v4.5.0, v4.6.0, v5.5.0)
-and [`bugs.md`](bugs.md).
+and [`bugs/`](bugs/README.md).
 
 ## One rule, two regimes
 
@@ -136,7 +136,7 @@ data-driven and, where the distribution is local, strictly more accurate.
 
 ## Receipts
 
-- [`bugs.md`](bugs.md) → "The cite-budget model was sizing a pool it was
+- [`bugs/`](bugs/README.md) → "The cite-budget model was sizing a pool it was
   never trained on" — what happens when a prediction is applied to a
   distribution it wasn't trained on (and could have been replaced by exact
   computation).

@@ -213,7 +213,7 @@ def local_search(
     # them straight into `DiscoveredNode`s, which requires the full shape.
     # Returning the search list's display fields instead used to make every
     # cache hit raise a `ValidationError` inside `find_papers`, retry once, and
-    # kill the entire answer (see `docs/bugs.md`). The wire shape belongs at
+    # kill the entire answer (see `docs/bugs/`). The wire shape belongs at
     # the wire: `display_hits` does that projection for the route.
     return [
         {
