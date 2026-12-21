@@ -142,7 +142,7 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
   if (labelled)
     return (
       <label className="rail-item rail-provider-row" data-tour="provider" title={title}>
-        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
           <span className={`rail-provider-badge is-${provider}`}>
             <ProviderLogo provider={provider} />
@@ -180,7 +180,7 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
         title={title}
         aria-label={`Data source: ${PROVIDER_LABEL[provider]}`}
       >
-        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
           <span className={`rail-provider-badge is-${provider}`}>
             <ProviderLogo provider={provider} />
@@ -598,7 +598,7 @@ export default function SideBar({
           onClick={onStartTour}
           title="A quick guided tour of the tools on screen"
         >
-          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in help-glyph" aria-hidden="true">
             ?
           </span>
           {open && <span className="rail-label">Help</span>}

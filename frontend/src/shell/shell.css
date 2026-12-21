@@ -122,6 +122,11 @@
 .rail-glyph.settings-glyph {
   font-size: 18px;
 }
+/* Help's "?" at the regular weight looked spindly beside the other
+   glyphs (v9.89.1, Patrick). */
+.rail-glyph.help-glyph {
+  font-weight: 700;
+}
 .rail-glyph svg {
   width: 16px;
   height: 16px;
@@ -448,6 +453,18 @@
 .rail.is-entering .rail-glyph-in,
 .rail.is-entering .theme-glyph {
   animation-fill-mode: backwards;
+}
+/* The data source's glyph is a different element in each rail state, so it
+   remounts on every collapse and expand; carrying `.rail-glyph-in` it spun
+   in each time (fixed v9.89.1). It takes the entrance only here, inside the
+   load's window, first in the cascade. */
+.rail.is-entering .rail-provider-glyph {
+  animation: theme-glyph-in 280ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail.is-entering .rail-provider-glyph {
+    animation: none;
+  }
 }
 .rail.is-entering [data-tour='skylab-btn'] .rail-glyph-in {
   animation-delay: 60ms;

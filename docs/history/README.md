@@ -259,6 +259,7 @@
 
 ## UI & rendering polish
 
+- `v9.89.1` [The data-source glyph stops spinning on every fold, and Help's "?" gets bolder](ui-polish/v9.89.1-the-data-source-glyph-stops-spinning.md)
 - `v9.89.0` [The rail's icons cascade in on load](ui-polish/v9.89.0-the-rail-s-icons-cascade-in-on.md)
 - `v9.88.0` [The rail's data source wears its logo as a badge](ui-polish/v9.88.0-the-rail-s-data-source-wears-its.md)
 - `v9.87.0` [A warning card on setup's last page when no data key was given](ui-polish/v9.87.0-a-warning-card-on-setup-s-last.md)
