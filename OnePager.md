@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.85.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.86.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -944,11 +944,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **A slightly bigger Nova in the setup modal** — `.setup-nova` on the
-      Nova page (`setup/setup.css`, 52px tall today) should be a little
-      larger. The data page's cylinder is sized against him (see the comment
-      there), so check the two still sit well together. *(Patrick,
-      2026-12-20.)*
 - [ ] **A warning card on setup's last page when no data key was given** —
       when neither a Semantic Scholar nor an OpenAlex key was entered,
       `SetupModal`'s page three shows only a quiet `setup-later` line
