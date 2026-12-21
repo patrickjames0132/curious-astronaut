@@ -50,6 +50,22 @@ export function libraryPlace(
   }
 }
 
+/** A paper's arXiv page, as a paper's figure links it. */
+const ARXIV_ABS = /^https?:\/\/(?:www\.)?arxiv\.org\/abs\/([^?#]+?)(?:v\d+)?\/?(?:[?#].*)?$/
+
+/**
+ * The paper an arXiv page link names, for a paper's figure saved without its
+ * paper (v9.83.0): a lesson written before lesson images carried one, whose
+ * label then led to the arXiv page in a new tab rather than the Reader.
+ *
+ * @param link The figure's link.
+ * @returns The arXiv id, or null for any other link.
+ */
+export function arxivPaper(link: string): string | null {
+  const match = ARXIV_ABS.exec(link)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
 /**
  * Where in its paper's Reader a figure's label points, as `reader/paperRefs`
  * reads it: "Figure 3" → `figure:3`, "Table 2" → `table:2`.

@@ -720,26 +720,37 @@ const slice = createSlice({
       const { threadId, nodeIds, known } = action.payload
       updateKnowledge(state, threadId, (map) => withKnown(map, nodeIds, known))
     },
-    /** Clear a lesson to be written again (v8.24.0, ↻ "Rewrite this lesson"):
-     * its text, images, grounding and what its closing section was written for go, and
-     * it is marked `freshLesson`, so it is written past the server's cache.
+    /** Clear lessons to be written again (v8.24.0, "Rewrite this lesson";
+     * several at once since v9.83.0, the selection bar's Rewrite): each one's
+     * text, images, grounding and what its closing section was written for
+     * go, and it is marked `freshLesson`, so it is written past the server's
+     * cache. An item with no lesson is left as it is.
      * @param state Exploration state.
-     * @param action The thread and the item.
+     * @param action The thread and the items.
      */
-    knowledgeLessonCleared(state, action: PayloadAction<{ threadId: string; nodeId: string }>) {
-      const { threadId, nodeId } = action.payload
+    knowledgeLessonCleared(
+      state,
+      action: PayloadAction<{ threadId: string; nodeIds: readonly string[] }>,
+    ) {
+      const { threadId, nodeIds } = action.payload
       updateKnowledge(state, threadId, (map) => {
-        const node = map.nodes[nodeId]
-        if (!node?.lesson) return map
-        const {
-          lesson: _lesson,
-          fitFor: _fitFor,
-          images: _images,
-          grounding: _grounding,
-          summary: _summary,
-          ...rest
-        } = node
-        return { ...map, nodes: { ...map.nodes, [nodeId]: { ...rest, freshLesson: true } } }
+        const nodes = { ...map.nodes }
+        let changed = false
+        for (const nodeId of nodeIds) {
+          const node = nodes[nodeId]
+          if (!node?.lesson) continue
+          const {
+            lesson: _lesson,
+            fitFor: _fitFor,
+            images: _images,
+            grounding: _grounding,
+            summary: _summary,
+            ...rest
+          } = node
+          nodes[nodeId] = { ...rest, freshLesson: true }
+          changed = true
+        }
+        return changed ? { ...map, nodes } : map
       })
     },
     /** Open an item's lesson (marking it visited), or close the panel with null.

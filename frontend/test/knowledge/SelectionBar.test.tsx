@@ -50,7 +50,9 @@ function props(width: number): SelectionBarProps {
     synthesisError: null,
     writingCount: 2,
     onStop: vi.fn(),
-    canHide: true,
+    rewriteCount: 2,
+    onRewrite: vi.fn(),
+    hideCount: 3,
     onHide: vi.fn(),
     onClear: vi.fn(),
     width,
@@ -74,9 +76,11 @@ it('folds to its icons when it does not, named all the same, and unfolds with ro
   expect(screen.queryByText('✓ I know these')).toBeNull()
   // Folded, each is still named, for a tooltip and a screen reader.
   fireEvent.click(screen.getByRole('button', { name: '✓ I know these' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Stop 2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Rewrite, 2 of 3' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop, 2 of 3' }))
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
   expect(bar.onKnown).toHaveBeenCalled()
+  expect(bar.onRewrite).toHaveBeenCalled()
   expect(bar.onStop).toHaveBeenCalled()
   expect(bar.onHide).toHaveBeenCalled()
 
@@ -84,4 +88,44 @@ it('folds to its icons when it does not, named all the same, and unfolds with ro
   rerender(<SelectionBar {...bar} width={828} />)
   expect(screen.getByRole('toolbar').classList.contains('compact')).toBe(false)
   expect(screen.getByText('3 selected')).toBeTruthy()
+})
+
+it('offers Rewrite while any picked lesson isn’t being written (v9.83.0)', () => {
+  room = 800
+  const { rerender } = render(<SelectionBar {...props(828)} rewriteCount={1} />)
+  expect(screen.getByRole('button', { name: 'Rewrite, 1 of 3' })).toBeTruthy()
+  rerender(<SelectionBar {...props(828)} rewriteCount={0} />)
+  expect(screen.queryByRole('button', { name: /^Rewrite/ })).toBeNull()
+})
+
+it('badges a pill with how many it acts on, only when fewer than the selection (v9.83.0)', () => {
+  room = 800
+  const { container, rerender } = render(
+    <SelectionBar
+      {...props(828)}
+      knownCount={2}
+      synthesisCount={3}
+      rewriteCount={3}
+      writingCount={1}
+      hideCount={2}
+    />,
+  )
+  const badges = () =>
+    [...container.querySelectorAll('.knowledge-selection-badge')].map((badge) => [
+      badge.closest('button')?.getAttribute('aria-label'),
+      badge.textContent,
+    ])
+  // Never the count in the words: ✓ I know these checks off the 2 not yet
+  // known, Stop the 1 writing, Hide all but the paper; Synthesize and
+  // Rewrite act on all 3, and carry none.
+  expect(screen.getByText('✓ I know these')).toBeTruthy()
+  expect(screen.queryByText(/Rewrite \d|Stop \d/)).toBeNull()
+  expect(badges()).toEqual([
+    ['✓ I know these, 2 of 3', '2'],
+    ['Stop, 1 of 3', '1'],
+    ['Hide, 2 of 3', '2'],
+  ])
+  // Every one known: the action takes them all back, unbadged.
+  rerender(<SelectionBar {...props(828)} allKnown knownCount={3} writingCount={0} />)
+  expect(screen.getByRole('button', { name: 'Not known' })).toBeTruthy()
 })

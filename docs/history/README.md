@@ -73,6 +73,7 @@
 
 ## AI teacher & lectures
 
+- `v9.83.0` [Rewrite a selection's lessons, a badged selection bar, and lesson figures open the Reader](nova-and-lectures/v9.83.0-rewrite-a-selection-and-lesson-figures-open-the-reader.md)
 - `v9.82.0` [Speech bubbles on the Graph view](nova-and-lectures/v9.82.0-speech-bubbles-on-the-graph-view.md)
 - `v9.80.0` [The course paper's own figures, in Nova's answers](nova-and-lectures/v9.80.0-the-course-paper-s-own-figures.md)
 - `v9.79.0` [Pyramid nodes as cards](nova-and-lectures/v9.79.0-pyramid-nodes-as-cards.md)
