@@ -420,6 +420,18 @@ export const seedPaper = createAsyncThunk<
   const state = getState()
   const record = state.explorations.byId[state.explorations.activeId]
   const active = record?.threads.find((thread) => thread.id === record.activeThreadId)
+  // The paper of the thread already on screen (v9.91.0): opening it again
+  // went nowhere, as `[1]` did in the Knowledge Graph's chat, its course's
+  // paper. Its cards, then, where any other paper's lands.
+  const here = [
+    active?.paper?.id,
+    active?.data.graph_ref?.seed.id,
+    active?.data.graph_ref?.seed_ref,
+  ]
+  if (active && here.includes(arg.seed) && threadTool(active) !== 'graph') {
+    await dispatch(openTool('cards'))
+    return
+  }
   if (state.workspace.graph && threadTool(active) === 'graph') await dispatch(loadGraph(arg))
   else await dispatch(openPaper(arg))
   if (!active || active.identity) return

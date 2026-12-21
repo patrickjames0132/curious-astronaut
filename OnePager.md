@@ -942,18 +942,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **A read chip on the paper already open goes nowhere** — in Nova's
-      steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
-      paper, in the Reader (v9.41.0), but only when it is a different paper
-      from the one whose views are open. On the paper you're already in (as
-      in the Knowledge Graph's chat since v9.80.0, where the course's paper is
-      `[1]`) the click does nothing visible, and it should take you to that
-      paper's Reader. Where to start: `TraceLine` in
-      `teacher/transcript/ChatMessage.tsx` calls `found.onPaper`, which over a
-      graph spotlights the node (`onRefClick`) and without one re-seeds the
-      paper (`onPaperSeed`); re-seeding the paper already open is likely the
-      no-op. Check `[n]` citation chips for the same paper too, since they go
-      the same way. *(Patrick, 2026-12-20, found testing v9.80.0.)*
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →

@@ -12,7 +12,8 @@ figures/
   FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0)
   openFigure.ts  — where it leads: `libraryPlace`, the paper's thread here
                  (`paperThread`), its Reader at the figure (`figureTarget`,
-                 `openFigureInReader`)
+                 `openFigureInReader`); and since v9.91.0 a read chip's
+                 paper, its Reader or its cards (`openPaperAt`)
   split.ts     — the interleaver: pairs <<FIG n>> markers with attached figures
   Lightbox.tsx — the enlarged view, over the shell's middle (see below)
   figureLayer.ts — where it goes: the layer the shell provides over its middle

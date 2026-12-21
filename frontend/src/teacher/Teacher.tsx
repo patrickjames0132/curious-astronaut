@@ -61,6 +61,7 @@ import {
   type BorrowedThread,
   type ChatMsg,
   type MentionPaper,
+  type Provider,
   type SearchOptions,
   type Source,
   type TurnTag,
@@ -127,6 +128,7 @@ import { DRAFT_EVENT, draftWaiting, takeDraft } from './composerDraft'
 import ModelPicker from './ModelPicker'
 import { useFeatureReady } from '../setup/readiness'
 import Lightbox from '../figures/Lightbox'
+import { openPaperAt } from '../figures/openFigure'
 import ChatMessage from './transcript/ChatMessage'
 import { useConversation } from './useConversation'
 import { useResizablePanel } from '../ui/useResizablePanel'
@@ -471,6 +473,20 @@ export default function Teacher({
     // opens (`chats.searchOnly`), and there's no conversation to keep.
     if (!chat.every((turn) => turn.role !== 'user' || turn.searched)) leaving()
     seedPaper(...args)
+  }
+  // A read chip (v9.91.0): "full text" opens the paper's Reader, "summary"
+  // its cards, the abstract, in its thread here (the one on screen too) or
+  // one of its own; a paper that can't be had opens its page.
+  const onPaperRead = (
+    nodeId: string,
+    surface: 'reader' | 'cards',
+    refProvider?: Provider,
+    url?: string,
+  ) => {
+    leaving()
+    dispatch(openPaperAt(nodeId, refProvider ?? provider, surface)).catch(() => {
+      if (url) window.open(url, '_blank', 'noreferrer')
+    })
   }
   const tags = useTurnTags(activeKey, landing, leaving)
   // Where a question asked here is tagged (v9.0.0): the view's paper and tool,
@@ -2035,6 +2051,7 @@ export default function Teacher({
                   : undefined
               }
               onPaperSeed={onPaperSeed}
+              onPaperRead={onPaperRead}
               provider={viewProvider}
               onEnlarge={setLightbox}
               askInstead={placedInstead(message, index)}
@@ -2087,6 +2104,7 @@ export default function Teacher({
         }
         onRefClick={onRefClick}
         onPaperSeed={onPaperSeed}
+        onPaperRead={onPaperRead}
         provider={provider}
         onEnlarge={setLightbox}
         // A lecture answered in the chat: this turn's beats, lit one at a

@@ -48,6 +48,10 @@ export interface FoundActions {
   /** Open a paper: a spotlight, a new thread, or its page. `refProvider`
    *  is the backend that minted its id, when the step recorded one. */
   onPaper?: (paper: FoundPaper, refProvider?: Provider) => void
+  /** Open a paper from a read chip (v9.91.0): "full text" to its Reader,
+   *  "summary" to its cards, the abstract. Without it the chip opens the
+   *  paper as `onPaper` does. */
+  onRead?: (paper: FoundPaper, detail: 'full' | 'summary', refProvider?: Provider) => void
   /** The backend the list's papers came from, passed on to `onPaper`. */
   provider?: Provider
   /** The turn's `[Sn]` index, for a source to open through. */

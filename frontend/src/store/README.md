@@ -88,7 +88,10 @@ button always lands on the paper; `GraphExplorer` clears it once it has acted.
 
 `seedPaper` is the router for "open this paper": into `loadGraph` when the
 reader is on the graph tool (wandering the map stays on the map), otherwise
-into `openPaper`. `activateThread` and the exploration reopen in
+into `openPaper`. Asked for the paper of the thread already on screen, off
+its graph, it shows that thread's cards (v9.91.0): `openPaper` resumed the
+thread in place, so `[1]` for the course's paper in the Knowledge Graph's
+chat went nowhere. `activateThread` and the exploration reopen in
 `shell/useExplorations.ts` rebuild a graph only for a thread on its graph
 tool. `loadGraph` means "show me the graph" only to a reader still on it:
 it sets the target thread's tool to `'graph'` when the reader was on the

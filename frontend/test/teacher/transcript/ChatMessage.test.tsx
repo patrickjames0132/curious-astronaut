@@ -932,6 +932,44 @@ it('leads a figure chip’s “source” to the figure’s own place (v9.41.0)',
   )
 })
 
+it('opens a read chip’s paper in its Reader for “full text”, on its cards for “summary” (v9.91.0)', () => {
+  const onPaperRead = vi.fn()
+  render(
+    <ChatMessage
+      message={turn({
+        text: 'Answer.',
+        trace: [
+          { action: 'read', ok: true, index: 1, title: 'DQN', detail: 'full', paper: 'p1' },
+          {
+            action: 'read',
+            ok: true,
+            index: 2,
+            title: 'PPO',
+            detail: 'summary',
+            paper: 'p2',
+            url: 'https://example.org/ppo',
+          },
+        ],
+      })}
+      active={false}
+      streaming={false}
+      provider="openalex"
+      onEnlarge={() => {}}
+      onPaperSeed={vi.fn()}
+      onPaperRead={onPaperRead}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /\d+ steps?/ }))
+  const full = screen.getByRole('button', { name: 'full text' })
+  expect(full.getAttribute('title')).toBe('Open DQN in its Reader')
+  fireEvent.click(full)
+  fireEvent.click(screen.getByRole('button', { name: 'summary' }))
+  expect(onPaperRead.mock.calls).toEqual([
+    ['p1', 'reader', 'openalex', undefined],
+    ['p2', 'cards', 'openalex', 'https://example.org/ppo'],
+  ])
+})
+
 it('opens the paper from a read chip’s “full text”, and leaves an old one plain (v9.41.0)', () => {
   const onPaperSeed = vi.fn()
   render(

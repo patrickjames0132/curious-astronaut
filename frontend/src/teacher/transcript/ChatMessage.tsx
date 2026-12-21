@@ -327,21 +327,32 @@ function TraceLine({
     <div className={`trace-line ${trace.ok ? '' : 'fail'}`}>
       📖 {trace.ok ? 'Read' : 'Tried'} <b>{trace.title || `paper #${trace.index}`}</b>
       <em>
-        {/* Opens the paper as its [n] would (v9.41.0); reads saved before
-            then carry no id and stay plain. */}
-        {trace.paper && actions.onPaper ? (
+        {/* Opens the paper (v9.41.0): since v9.91.0 "full text" in its
+            Reader and "summary" on its cards, the abstract, even on the
+            paper already open, where opening it as its [n] would went
+            nowhere. Reads saved before v9.41.0 carry no id and stay plain. */}
+        {trace.paper && (actions.onRead || actions.onPaper) ? (
           <button
             type="button"
             className="found-toggle"
-            title={`Open ${trace.title ?? 'the paper'}`}
+            title={
+              actions.onRead
+                ? trace.detail === 'full'
+                  ? `Open ${trace.title ?? 'the paper'} in its Reader`
+                  : `Open ${trace.title ?? 'the paper'}’s abstract, on its cards`
+                : `Open ${trace.title ?? 'the paper'}`
+            }
             onClick={(event) => {
               event.stopPropagation()
-              actions.onPaper?.({
+              const paper = {
                 node_id: trace.paper ?? '',
                 idx: trace.index,
                 title: trace.title ?? '',
                 url: trace.url ?? undefined,
-              })
+              }
+              if (actions.onRead)
+                actions.onRead(paper, trace.detail === 'full' ? 'full' : 'summary')
+              else actions.onPaper?.(paper)
             }}
           >
             {trace.detail === 'full' ? 'full text' : 'summary'}
@@ -474,6 +485,7 @@ export default function ChatMessage({
   onRetry,
   onRefClick,
   onPaperSeed,
+  onPaperRead,
   onThreadOpen,
   provider,
   onEnlarge,
@@ -514,6 +526,14 @@ export default function ChatMessage({
   onThreadOpen?: (thread: BorrowedThread) => void
   /** Build a graph seeded on a cited paper (graph-free answers only). */
   onPaperSeed?: (nodeId: string, refProvider?: Provider) => void
+  /** Open a paper from a read chip (v9.91.0): its Reader for "full text",
+   *  its cards for "summary"; `url`, its page, for when it can't be had. */
+  onPaperRead?: (
+    nodeId: string,
+    tool: 'reader' | 'cards',
+    refProvider?: Provider,
+    url?: string,
+  ) => void
   /** The selected backend, so a citation from the other one says so. */
   provider?: Provider
   onEnlarge: (figure: AnswerFigure) => void
@@ -603,6 +623,15 @@ export default function ChatMessage({
           : (paper) => {
               if (paper.url) window.open(paper.url, '_blank', 'noreferrer')
             },
+    onRead: onPaperRead
+      ? (paper, detail, refProvider) =>
+          onPaperRead(
+            paper.node_id,
+            detail === 'full' ? 'reader' : 'cards',
+            refProvider ?? provider,
+            paper.url,
+          )
+      : undefined,
     sourceRefs: message.sourceRefs,
     onConcept,
   }
