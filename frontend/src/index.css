@@ -446,9 +446,11 @@ a:hover {
   animation-timing-function: ease-in-out;
 }
 /* The theme glyph spins in each time it swaps; since v9.89.0 the rail's
-   other bottom glyphs (data source, Skylab, Library, Settings, Help) share
-   the entrance via `.rail-glyph-in`, so on load the whole band arrives
-   together instead of the theme icon alone. They play it on mount only. */
+   other bottom glyphs (Skylab, Library, Settings, Help) share the
+   entrance via `.rail-glyph-in`, so on load the whole band arrives
+   together instead of the theme icon alone. They play it on mount only.
+   (The data source takes it in `shell.css`, only while the rail is
+   entering: it remounts whenever the rail folds.) */
 .theme-glyph,
 .rail-glyph-in {
   animation: theme-glyph-in 280ms ease-out;

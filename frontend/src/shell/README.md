@@ -12,6 +12,10 @@ in `index.css`, v9.89.0), cascading top to bottom from the data source,
 lifts a second after mount: the theme glyph replays its entrance on every
 swap (it's keyed on the theme), and without the lift each swap would wait
 240ms for its place in a cascade that's long over.
+The data-source glyph is a different element in each rail state, so it
+remounts on every collapse and expand. It therefore takes the entrance only
+under `is-entering`, not through `.rail-glyph-in`, or it would spin in each
+time the rail folds (v9.89.1).
 
 The data-source picker sits in the rail's bottom band: a native select when
 the rail is expanded, a popup to the right when collapsed. In both states the
