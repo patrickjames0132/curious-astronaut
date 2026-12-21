@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.92.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.93.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -11,7 +11,8 @@
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
-> which Nova can edit and run), saved sessions & workspaces, a first-run
+> which Nova can edit and run), **Skills** (the reader's own Markdown
+> instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
 > settings modal — with light/dark theming and per-request graph sizing
 > (adaptive or user-tuned).
@@ -523,32 +524,6 @@ than deleted so the plan doesn't get re-proposed.
       turn the useless search costs. Related to "Scope a thread to its own set
       of library sources" above, which would make the library thread-local
       instead. *(From the `todos.md` inbox, 2026-10-20.)*
-
-- [ ] **Skills the reader writes: tell Nova how to work with you** — today
-      Nova's skills (`agents/skills/*.md`: `teaching-voice`, `figures`,
-      `citation-discipline`, the `workflows/`) are ours, fixed in code and
-      wired into each agent's `SKILLS` tuple. Let the reader add their own, so
-      they can say how *they* want Nova to answer: more concise answers, a
-      house coding style for Skylab, a different framing for lectures, or a
-      different way into the literature (e.g. "start from the most recent
-      survey", "favor under-cited work"). **To settle when it's picked up:**
-      - **Where they live and what they are.** Plain Markdown files, like ours
-        (likely a folder beside Skylab's, so they're editable anywhere), with
-        a short header saying which of Nova's jobs each applies to (answers,
-        lectures, Skylab, research) and whether it's always on or switched on
-        per thread.
-      - **Where they're managed.** A Settings sub-page (plain rows,
-        sub-pages over controls on the landing page), plus maybe a quick
-        toggle in Nova's bar.
-      - **Precedence.** A reader's skill shapes *style*; it must not override
-        the grounding rules (`citation-discipline`, `_must_have_looked` —
-        "grounding is the product") unless that's settled deliberately.
-      - **Reuse.** The "Tune the agents' citation-count weighting via a
-        skill" ticket (Enhancements & tech debt) is a natural first skill,
-        and the gap noted under "The guard is gated on a field the model
-        writes" ("answer from your own knowledge, don't search") is one a
-        reader skill would want to express.
-      *(From Patrick, 2026-12-18.)*
 
 ### Knowledge Graph
 
@@ -1667,18 +1642,6 @@ than deleted so the plan doesn't get re-proposed.
       check what's pulling the odd `httpx2` (2.5.0) in the lockfile. *(From a
       session design question, 2026-07-09; staged behind the OpenAlex hybrid
       ship.)*
-- [ ] **Tune the agents' citation-count weighting via a skill** — today a strong
-      preference for highly-cited papers is *implicit*: the graph hands both
-      agents a pool already ranked by citations (references/citations most-cited
-      first in `build.py`; `expand_node` pulls landmark/most-cited neighbors; the
-      lecturer's figure pool is `sorted(by citation_count)[:4]`), while the
-      prompts only *show* the count (`node_lines`) and `teaching-voice` pushes
-      "why it matters" over popularity — no explicit rule either way. Add an
-      optional skill that makes the weighting **explicit and adjustable** (favor
-      or deliberately de-emphasize citation count in what the agents select and
-      narrate), so we can experiment with surfacing under-cited but important
-      work. Low-effort: a skill-file addition wired into the researcher/lecturer
-      `SKILLS` tuples. *(From a session side-question, 2026-07-08.)*
 - [ ] **The search cache is keyed on the literal query, so near-identical
       searches never reuse each other** — `agents/traversal.py:163` builds
       `search:{provider}:{query.strip().lower()}:{years}:{limit}:{fields}`, so

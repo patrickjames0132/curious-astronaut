@@ -55,6 +55,17 @@
   flex-direction: column;
   gap: 3px;
 }
+/* What a skill can't change, as a warning card: the first-run setup's
+   (setup.css's .setup-warn), the seed-ref yellow bar on a soft fill. */
+.skills-blurb .skills-warn {
+  /* Clear of the list above it, so the card reads as its own note. */
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--seed-ref);
+  border-radius: 0 8px 8px 0;
+  background: var(--hover);
+  color: var(--text);
+}
 .skills-blurb b {
   color: var(--text);
   font-weight: 600;
@@ -82,61 +93,52 @@
   padding: 8px 10px;
 }
 
+/* One card per skill, like the Library's sources: the switch, the name and
+   its summary, then Edit and Remove together at the row's end. */
 .skills-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  gap: 6px;
 }
 .skills-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 10px 8px 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
 }
-.skills-row + .skills-row {
-  border-top: 1px solid var(--border);
-}
-.skills-row-text {
+.skills-row-meta {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  padding: 2px 0;
-  cursor: pointer;
 }
 .skills-row-name {
   font-size: 13.5px;
   color: var(--text-strong);
-}
-.skills-row-text:hover .skills-row-name {
-  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .skills-row-summary {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
+  margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* A skill that's off reads as resting, not gone. */
-.skills-row.off .skills-row-text {
+.skills-row.off .skills-row-meta {
   opacity: 0.55;
 }
-.skills-trash {
-  font-size: 13px;
-  opacity: 0.6;
-}
-.skills-trash:hover {
-  opacity: 1;
+.skills-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
 }
 
 .skills-add {

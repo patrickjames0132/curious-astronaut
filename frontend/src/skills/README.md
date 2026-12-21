@@ -19,11 +19,11 @@ file format and why skills shape style but never the grounding, is in
   has a name; **dropping `.md` files** anywhere on the modal (or **⬆ Add
   files**) adds each one as it is, named by its header or its file. A file
   that isn't Markdown is refused by name, and the rest still go in.
-- **Edits one** in the same editor (click its name): a name and the
+- **Edits one** in the same editor (**Edit** on its row): a name and the
   Markdown body, with a character count against the server's cap. A save
   over an edit made in another editor meanwhile is refused (409) with the
   server's message.
-- **Trashes one** (🗑) to the system Trash.
+- **Removes one** (**Remove** on its row) to the system Trash.
 - **Escape** leaves the editor first, then the modal.
 
 The folder is read afresh on every open, so a file edited elsewhere shows
@@ -39,7 +39,9 @@ as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
 - **Changes apply at once**, not on a Save bar like Settings: each switch,
   save or trash is one request, and the next question Nova answers reads the
   folder fresh.
-- **Its shell matches the Library's** (scrim, card, the shared entrance and
+- **It's laid out like the Library** (Patrick): the description, then the
+  add box, then the list, a card per skill with its actions as text at the
+  row's end. The shell matches too (scrim, card, the shared entrance and
   exit animations in `index.css`), with classes of its own (`skills-*`) so it
   doesn't lean on `library/sources.css`.
 

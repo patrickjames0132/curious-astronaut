@@ -27,6 +27,9 @@ Then dig in:
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
   PDFs and the web, and cites its sources. Highlight part of an answer to have
   it explained or simplified, or to ask about it.
+- **Skills**: tell Nova how to work with you, in Markdown files of your own
+  (shorter answers, a way into the literature, a house coding style). Switch
+  each on or off; Nova still searches and cites whatever they say.
 
 It runs on your own machine and pulls papers live from
 [Semantic Scholar](https://www.semanticscholar.org) and

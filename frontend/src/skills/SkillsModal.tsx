@@ -282,45 +282,11 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                   <b>Who you are</b>: your background, so it skips what you already know.
                 </li>
               </ul>
-              <p>
-                * skills shape Nova's prose and dialogue - never its research; it still searches
+              <p className="skills-warn">
+                Skills shape Nova's prose and dialogue - never its research; it still searches
                 before it answers, grounds what it says in sources, and cites them.
               </p>
             </div>
-
-            {folder && folder.skills.length > 0 && (
-              <ul className="skills-list">
-                {folder.skills.map((skill) => (
-                  <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
-                    <Switch
-                      checked={skill.enabled}
-                      label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
-                      onChange={(enabled) => void onToggle(skill, enabled)}
-                    />
-                    <button
-                      type="button"
-                      className="skills-row-text"
-                      onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
-                      title="Edit this skill"
-                    >
-                      <span className="skills-row-name">{skill.name}</span>
-                      <span className="skills-row-summary">{skillSummary(skill)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="link-btn skills-trash"
-                      onClick={() => void onTrash(skill)}
-                      title="Move this skill to the Trash"
-                      aria-label={`Move ${skill.name} to the Trash`}
-                    >
-                      🗑
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {folder && folder.skills.length === 0 && <p className="skills-empty">No skills yet.</p>}
 
             <div className={`skills-add${dragging ? ' dragging' : ''}`}>
               <div className="skills-add-buttons">
@@ -355,6 +321,46 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
               </div>
               <span className="drop-hint">or drop .md files here</span>
             </div>
+
+            {folder && folder.skills.length > 0 && (
+              <ul className="skills-list">
+                {folder.skills.map((skill) => (
+                  <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
+                    <Switch
+                      checked={skill.enabled}
+                      label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
+                      onChange={(enabled) => void onToggle(skill, enabled)}
+                    />
+                    <div className="skills-row-meta">
+                      <div className="skills-row-name">📄 {skill.name}</div>
+                      <div className="skills-row-summary">{skillSummary(skill)}</div>
+                    </div>
+                    <div className="skills-row-actions">
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
+                        title="Edit this skill"
+                        aria-label={`Edit ${skill.name}`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => void onTrash(skill)}
+                        title="Move this skill to the Trash"
+                        aria-label={`Remove ${skill.name}`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {folder && folder.skills.length === 0 && <p className="skills-empty">No skills yet.</p>}
 
             {folder && (
               <p className="skills-folder">

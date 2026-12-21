@@ -80,7 +80,7 @@ it('saves pasted Markdown as a new skill, once it has a name', async () => {
 it('edits a skill at the version it was read', async () => {
   const update = vi.spyOn(api, 'updateSkill').mockResolvedValue(BRIEF)
   render(<SkillsModal open onClose={vi.fn()} />)
-  fireEvent.click(await screen.findByTitle('Edit this skill'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Brief' }))
   fireEvent.change(screen.getByLabelText('Skill instructions'), { target: { value: 'Shorter.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
@@ -105,6 +105,6 @@ it('adds a dropped Markdown file as it is, and refuses anything else', async () 
 it('moves a skill to the Trash', async () => {
   const trash = vi.spyOn(api, 'trashSkill').mockResolvedValue()
   render(<SkillsModal open onClose={vi.fn()} />)
-  fireEvent.click(await screen.findByLabelText('Move Brief to the Trash'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Brief' }))
   await waitFor(() => expect(trash).toHaveBeenCalledWith('brief'))
 })
