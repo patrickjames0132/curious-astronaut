@@ -259,6 +259,7 @@
 
 ## UI & rendering polish
 
+- `v9.85.0` [Nova thinking turns his body as the hover does, the thinking head on top](ui-polish/v9.85.0-nova-thinking-turns-his-body-as.md)
 - `v9.81.0` [The graph tours reordered, and the controls panel titled](ui-polish/v9.81.0-graph-tours-reordered-and-the-controls.md)
 - `v9.81.0` [A graph's hints and tips behind an ⓘ at the bottom-center](ui-polish/v9.81.0-a-graph-s-hints-and-tips-behind-an.md)
 - `v9.81.0` [The rail's carets fold smoothly](ui-polish/v9.81.0-the-rail-s-carets-fold-smoothly.md)

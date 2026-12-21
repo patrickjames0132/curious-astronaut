@@ -34,7 +34,11 @@ it('shows Nova thinking, a star on his forehead, while an answer is still coming
   const onOpen = vi.fn()
   const { container, rerender } = render(<AssistantLauncher onOpen={onOpen} thinking />)
   const button = screen.getByRole('button', { name: 'Open Nova (thinking)' })
-  expect(container.querySelector('img')?.getAttribute('src')).toBe('/nova-thinking.webp')
+  // His thinking head, laid over his resting body.
+  expect(container.querySelector('.assistant-launcher-thinking img')?.getAttribute('src')).toBe(
+    '/nova-thinking.webp',
+  )
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/astronaut-still.png')
   expect(container.querySelector('.nova-think-star')).toBeTruthy()
   // Still a way in: a click opens the chat.
   fireEvent.click(button)
@@ -42,10 +46,11 @@ it('shows Nova thinking, a star on his forehead, while an answer is still coming
   // Done, he's back at rest.
   rerender(<AssistantLauncher onOpen={onOpen} />)
   expect(container.querySelector('img')?.getAttribute('src')).toBe('/astronaut-still.png')
+  expect(container.querySelector('.assistant-launcher-thinking')).toBeNull()
   expect(container.querySelector('.nova-think-star')).toBeNull()
 })
 
-it('turns and bobs while thinking, the one picture moved to each frame’s pose', () => {
+it('turns and bobs while thinking: the sheet’s body, the thinking head moved to each frame’s pose', () => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
   try {
     const { container } = render(<AssistantLauncher onOpen={() => {}} thinking />)
@@ -59,12 +64,14 @@ it('turns and bobs while thinking, the one picture moved to each frame’s pose'
     }
     expect(pose().turn).toBe('0deg')
     fireEvent.pointerEnter(button)
-    // Past the turn in, he stands at the standing pose's angle, and rises.
+    // Past the turn in, his head is turned to face us, and rises.
     act(() => vi.advanceTimersByTime(1000))
-    expect(pose().turn).toBe(`${THINKING_POSES[13][0]}deg`)
+    expect(parseFloat(pose().turn)).toBeGreaterThanOrEqual(THINKING_POSES[13][0])
     expect(pose().rise).toBeLessThan(-30)
-    // Still the thinking picture throughout, never the sheet.
-    expect(container.querySelector('.assistant-launcher-sprite')).toBeNull()
+    // His body is the sheet's own frame, his thinking head laid over it.
+    const body = container.querySelector<HTMLElement>('.assistant-launcher-sprite')
+    expect(body?.style.backgroundImage).toContain('astronaut-frames')
+    expect(container.querySelector('.assistant-launcher-thinking img')).toBeTruthy()
     // Let go, he finishes and turns back to rest.
     fireEvent.pointerLeave(button)
     act(() => vi.advanceTimersByTime(4000))
