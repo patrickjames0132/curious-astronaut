@@ -1,0 +1,818 @@
+/* The Frontier card: a head like Criticisms', its window as a row of
+   pills, then a table in the spirit of v0's digest: a search box and
+   chips, a bar with the count and the pager, sortable column headers (the
+   bar and the headers stay in view while you scroll), date sections, and
+   one row per citing paper, its date set off in the card's sage green.
+   The page scrolls; the shell's overlays sit over it. */
+
+/* The frame holds still; the page scrolls inside it, so the overlays and
+   the button over the page (the ↑, or Back to top) stay put. */
+.frontier {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  animation: fade var(--motion-switch) ease-out both;
+}
+.frontier-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.frontier-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  /* Never sideways: the layout folds columns rather than overflow, and this
+     catches a moment's mismatch (overflow-x on the scroller itself keeps the
+     sticky bar and headers working). */
+  overflow-x: hidden;
+}
+.frontier-inner {
+  --frontier-bar-height: 48px;
+  /* The bar drops its words by the card's own width, not the window's:
+     Nova's panel beside it narrows the card just as much. (The columns
+     fold by the table's width, in columns.ts.) */
+  container: frontier / inline-size;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(32px, 10vh, 96px) 32px 64px;
+  box-sizing: border-box;
+}
+
+/* --- head ----------------------------------------------------------------- */
+
+.frontier-kicker {
+  margin: 0 0 6px;
+  color: var(--frontier-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.frontier-head h1 {
+  margin: 0 0 8px;
+  color: var(--text-strong);
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.frontier-paper-title {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 15px;
+}
+.frontier-hint {
+  max-width: 68ch;
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --- window --------------------------------------------------------------- */
+
+.frontier-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+.frontier-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+}
+.frontier-pill {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    color var(--motion-pop) var(--ease-rise);
+}
+.frontier-pill:hover,
+.frontier-pill:focus-visible {
+  color: var(--text-strong);
+}
+.frontier-pill[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--frontier-ink) 22%, transparent);
+  color: var(--text-strong);
+}
+.frontier-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.frontier-range label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.frontier-range input {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--text);
+  font: inherit;
+  color-scheme: inherit;
+}
+.frontier-range input:focus-visible {
+  border-color: var(--frontier-ink);
+  outline: none;
+}
+.frontier-range-hint {
+  color: var(--muted);
+}
+
+/* --- states ---------------------------------------------------------------- */
+
+.frontier-source {
+  max-width: 68ch;
+  margin: 16px 0 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+.frontier-caveat {
+  max-width: 68ch;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.frontier-loading,
+.frontier-empty,
+.frontier-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 68ch;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.frontier-error button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+/* "Look again": the pill Criticisms' "Gather again" is, lit in green. */
+.frontier-again {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-pop) var(--ease-rise),
+    color var(--motion-pop) var(--ease-rise);
+}
+.frontier-again:hover,
+.frontier-again:focus-visible {
+  border-color: var(--frontier-ink);
+  color: var(--text-strong);
+}
+.frontier-again svg {
+  flex: none;
+}
+
+/* --- search and chips ------------------------------------------------------ */
+
+.frontier-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 14px;
+}
+.frontier-search {
+  flex: 1 1 320px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.frontier-search:focus-within {
+  border-color: var(--frontier-ink);
+}
+.frontier-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14px;
+}
+.frontier-search input::placeholder {
+  color: var(--muted);
+}
+.frontier-count {
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.frontier-chip {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-pop) var(--ease-rise),
+    background var(--motion-pop) var(--ease-rise);
+}
+.frontier-chip:hover,
+.frontier-chip:focus-visible {
+  color: var(--text-strong);
+}
+.frontier-chip[aria-pressed='true'] {
+  border-color: var(--frontier-ink);
+  background: color-mix(in srgb, var(--frontier-ink) 16%, transparent);
+  color: var(--text-strong);
+}
+
+/* --- the bar over the table ---------------------------------------------------
+   It and the column headers stick to the top of the scrolling page, so the
+   pager and the sort are in reach anywhere in a long page. Nothing between
+   them and the page may clip overflow, or the sticking stops. */
+
+.frontier-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  height: var(--frontier-bar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--bg);
+}
+.frontier-range-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.frontier-paging {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.frontier-per-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* --- the Columns menu ------------------------------------------------------- */
+
+.frontier-columns {
+  position: relative;
+}
+/* Auto-summarize: a switch, the checkbox under it doing the work. */
+.frontier-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.frontier-auto input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.frontier-switch {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+  transition: background var(--motion-pop) var(--ease-rise);
+}
+.frontier-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform var(--motion-pop) var(--ease-rise),
+    background var(--motion-pop) var(--ease-rise);
+}
+.frontier-auto input:checked + .frontier-switch {
+  border-color: var(--frontier-ink);
+  background: color-mix(in srgb, var(--frontier-ink) 30%, transparent);
+}
+.frontier-auto input:checked + .frontier-switch::after {
+  background: var(--frontier-ink);
+  transform: translateX(12px);
+}
+.frontier-auto input:focus-visible + .frontier-switch {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.frontier-columns-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.frontier-columns-btn:hover,
+.frontier-columns-btn:focus-visible,
+.frontier-columns-btn[aria-expanded='true'] {
+  border-color: var(--frontier-ink);
+  color: var(--text-strong);
+}
+.frontier-columns-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+.frontier-columns-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.frontier-columns-menu label:hover {
+  background: var(--chip);
+}
+.frontier-columns-menu input {
+  accent-color: var(--frontier-ink);
+}
+.frontier-columns-menu button {
+  margin-top: 6px;
+  padding: 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.frontier-columns-menu button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* The native arrow sat hard against the edge (Patrick), so it's hidden and
+   a chevron drawn in its place, with room either side. */
+.frontier-select {
+  position: relative;
+  display: inline-flex;
+}
+.frontier-select::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.frontier-per-page select {
+  height: 30px;
+  padding: 0 30px 0 10px;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.frontier-per-page select:focus-visible {
+  border-color: var(--frontier-ink);
+  outline: none;
+}
+.frontier-select:hover::after {
+  border-color: var(--text-strong);
+}
+.frontier-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.frontier-pager span {
+  min-width: 86px;
+  text-align: center;
+}
+.frontier-pager button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.frontier-pager button:hover:not(:disabled),
+.frontier-pager button:focus-visible {
+  border-color: var(--frontier-ink);
+  color: var(--text-strong);
+}
+.frontier-pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* --- the table ---------------------------------------------------------------- */
+
+.frontier-table {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--panel);
+  table-layout: fixed;
+}
+/* Column widths sit on the header cells (table-layout: fixed reads the
+   first row), mirrored in columns.ts's DEFAULT_WIDTHS; a dragged one comes
+   inline. Paper and the TL;DR have none
+   until dragged: they share out what the others leave. */
+.frontier-c-date {
+  width: 96px;
+}
+.frontier-c-venue {
+  width: 150px;
+}
+.frontier-c-cites {
+  width: 72px;
+}
+.frontier-table thead th {
+  position: sticky;
+  top: var(--frontier-bar-height);
+  z-index: 2;
+  padding: 0;
+  background: var(--chip);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.frontier-table thead th:not(:has(button)) {
+  padding: 12px 14px;
+}
+/* The resize handle: the header's right edge, lit green on hover or drag. */
+.frontier-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 1;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+.frontier-resize::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  left: 3px;
+  width: 2px;
+  height: 50%;
+  border-radius: 1px;
+  background: var(--border);
+  transition: background var(--motion-pop) var(--ease-rise);
+}
+.frontier-resize:hover::after,
+.frontier-resizing .frontier-resize::after {
+  top: 0;
+  height: 100%;
+  background: var(--frontier-ink);
+}
+.frontier-table thead th:last-child .frontier-resize {
+  right: 0;
+}
+body.frontier-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.frontier-sort {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.frontier-sort:hover,
+.frontier-sort:focus-visible,
+.frontier-sort.active {
+  color: var(--text-strong);
+}
+.frontier-num,
+.frontier-num .frontier-sort,
+.frontier-cites {
+  text-align: right;
+}
+.frontier-arrow {
+  margin-left: 6px;
+  color: var(--frontier-ink);
+}
+.frontier-section th {
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--frontier-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.frontier-section span {
+  margin-left: 10px;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.frontier-row td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.frontier-table tbody:last-of-type .frontier-row:last-child td {
+  border-bottom: 0;
+}
+.frontier-row:hover td {
+  background: color-mix(in srgb, var(--chip) 55%, transparent);
+}
+.frontier-date {
+  color: var(--frontier-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.frontier-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.frontier-title:hover,
+.frontier-title:focus-visible {
+  color: var(--frontier-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.frontier-authors {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.frontier-tag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11.5px;
+}
+.frontier-cites {
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+.frontier-row .frontier-cites.zero {
+  color: var(--muted);
+}
+.frontier-tldr {
+  margin: 0;
+}
+.frontier-quiet {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* The paper's cell is a container of its own, so its Abstract and PDF
+   buttons drop their words when the column is narrow, however it got that
+   way: a narrow card or a wide neighbour. */
+.frontier-paper {
+  container: frontier-paper / inline-size;
+}
+.frontier-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+@container frontier-paper (max-width: 300px) {
+  .frontier-links .paper-link {
+    padding: 4px 6px;
+  }
+  /* Out of sight, not out of reach: the label still names the link. */
+  .frontier-links .paper-link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* --- narrower ------------------------------------------------------------------
+   Folding, not squeezing (Patrick, 2026-12-20: a narrow window wrapped the
+   title a letter a line). Which columns fold into the Paper cell is decided
+   in code (columns.ts, layoutColumns), so the table never keeps a column it
+   doesn't draw; here are only the folded copies' looks, and the tighter
+   spacing of a narrow card. */
+
+.frontier-inline-venue {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-style: italic;
+}
+.frontier-inline-summary {
+  margin-top: 10px;
+}
+.frontier-subhead {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* A folded TL;DR: three lines until Show more, the height sliding between
+   the two measured heights (ClampedTldr), the third line fading out. */
+.frontier-clamped {
+  overflow: hidden;
+  transition: max-height var(--motion-fold) var(--ease-rise);
+}
+.frontier-clamped.clipped {
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .frontier-clamped {
+    transition: none;
+  }
+}
+.frontier-inline-toggle {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+@container frontier (max-width: 640px) {
+  .frontier-row td,
+  .frontier-sort,
+  .frontier-table thead th:not(:has(button)) {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .frontier-range-line,
+  .frontier-per-page-label,
+  .frontier-columns-label,
+  .frontier-auto-label {
+    display: none;
+  }
+  .frontier-bar {
+    justify-content: flex-end;
+  }
+}
+
+/* --- TL;DRs ---------------------------------------------------------------------
+   A written one wears the summarizer's spark; a row without one has a
+   Summarize button, which Auto-summarize presses for the whole page. */
+
+.frontier-written {
+  display: inline-flex;
+  margin-right: 5px;
+  color: var(--frontier-ink);
+  vertical-align: -1px;
+}
+.frontier-summarize {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--frontier-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.frontier-summarize:hover,
+.frontier-summarize:focus-visible {
+  border-color: var(--frontier-ink);
+}

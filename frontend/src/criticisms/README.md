@@ -13,7 +13,7 @@ Criticisms.tsx — the card: loading, error, empty and listed states, in a
                  still frame whose page scrolls under tools/ScrollNav, the
                  contents rail beside it
 criticisms.css — its reading column, the numbers, the glide after the rail,
-                 and the sage (--criticisms-ink) accents
+                 and the orange (--criticisms-ink) accents
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
@@ -43,7 +43,7 @@ conference reviews come (v2), they join this card: they're criticisms too.
 ## Numbers and contents
 
 Each criticism carries its number (1, 2, …, in the card's order, the most
-raised first), in sage before its headline, so one can be named by it. The
+raised first), in orange before its headline, so one can be named by it. The
 **contents rail** is the Reader's (`contents/ContentsRail`, shared): each
 criticism by its number, the one being read lit (the last whose top has
 passed the top third of the page), a click going straight to it and staying

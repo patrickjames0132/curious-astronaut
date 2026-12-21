@@ -713,3 +713,101 @@ def citations(work_id: str, limit: int | None) -> list[dict]:
         limit if limit is not None else UNBOUNDED_LANDMARK_CAP,
         nodes.NEIGHBOR_SELECT,
     )
+
+
+#: What a Frontier row shows of a citer: the neighbor fields plus the primary
+#: location, which names the venue. The abstract waits for :func:`abstracts`.
+FRONTIER_SELECT = nodes.NEIGHBOR_SELECT + ",primary_location"
+
+
+def citers_between(
+    work_id: str, since: str, until: str, *, limit: int
+) -> tuple[list[dict], int]:
+    """The papers citing a work that were published in a date window.
+
+    The Frontier card's OpenAlex source (v9.79.0). Unlike S2, OpenAlex
+    filters and sorts server-side, so this cursor-pages the window newest
+    first, :data:`_PER_PAGE` at a time, and the first page's ``meta.count``
+    is the window's exact total. **Its dating is coarse**: a year-only
+    ``publication_date`` defaults to ``<year>-01-01``, so a short window
+    around New Year can gain or lose such papers; and its citation links lag
+    for arXiv-only works (see ``OnePager.md``, "Latest Publications is thin on
+    arXiv-only seeds"). The card says so rather than correcting for it here.
+
+    Args:
+        work_id: The cited work's bare OpenAlex id (``W…``).
+        since: The window's first day, ``YYYY-MM-DD``.
+        until: Its last day, ``YYYY-MM-DD``.
+        limit: How many to return at most.
+
+    Returns:
+        ``(entries, total)``: up to ``limit`` ``{"node", "influential",
+        "work_id"}`` entries, newest first, and how many citers the window
+        holds. ``work_id`` is the citer's bare ``W…`` id, which
+        :func:`abstracts` takes.
+
+    Raises:
+        client.OpenAlexError: When a request fails after retries.
+    """
+    entries: list[dict] = []
+    seen: set[str] = set()
+    total: int | None = None
+    cursor: str | None = "*"
+    while cursor and len(entries) < limit:
+        params = {
+            "filter": f"cites:{work_id},from_publication_date:{since},to_publication_date:{until}",
+            "sort": "publication_date:desc",
+            "per-page": str(max(1, min(_PER_PAGE, limit - len(entries)))),
+            "cursor": cursor,
+            "select": FRONTIER_SELECT,
+        }
+        data = client.request(client.works_url(params))
+        if not isinstance(data, dict):
+            break
+        meta = data.get("meta") or {}
+        if total is None and isinstance(meta.get("count"), int):
+            total = meta["count"]
+        results = data.get("results") or []
+        for work in results:
+            node = nodes.node(work)
+            if node and node["id"] not in seen:
+                seen.add(node["id"])
+                entries.append({"node": node, "influential": False,
+                                "work_id": nodes.bare_openalex_id(work.get("id"))})
+        cursor = meta.get("next_cursor") if results else None
+    entries = entries[:limit]
+    return entries, total if total is not None else len(entries)
+
+
+def abstracts(work_ids: list[str]) -> dict[str, str | None]:
+    """Many works' abstracts, by bare OpenAlex id.
+
+    The Frontier card's summaries (v9.79.0): one ``openalex_id:`` OR-filter
+    request per :data:`_OR_FILTER_MAX` ids, selecting only the id and the
+    inverted-index abstract, which is the heavy part of a work.
+
+    Args:
+        work_ids: Bare OpenAlex work ids (``W…``).
+
+    Returns:
+        ``{work_id: abstract}`` for the works OpenAlex returned; the abstract
+        is None when the work has none.
+
+    Raises:
+        client.OpenAlexError: When a request fails after retries.
+    """
+    found: dict[str, str | None] = {}
+    for start in range(0, len(work_ids), _OR_FILTER_MAX):
+        chunk = work_ids[start : start + _OR_FILTER_MAX]
+        params = {
+            "filter": "openalex_id:" + "|".join(chunk),
+            "per-page": str(_OR_FILTER_MAX),
+            "select": "id,abstract_inverted_index",
+        }
+        data = client.request(client.works_url(params))
+        results = data.get("results") if isinstance(data, dict) else None
+        for work in results or []:
+            work_id = nodes.bare_openalex_id(work.get("id"))
+            if work_id:
+                found[work_id] = nodes.reconstruct_abstract(work.get("abstract_inverted_index"))
+    return found

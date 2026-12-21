@@ -1,0 +1,421 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ * Description: The Frontier card — its window, its table (sort, search, chips, pages, sections, summaries a page at a time), its states and caveats, and opening a citing paper.
+ * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+import { configureStore } from '@reduxjs/toolkit'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import Frontier, {
+  caveats,
+  emptyReason,
+  forgetFrontier,
+  summaryLine,
+} from '../../src/frontier/Frontier'
+import workspace from '../../src/store/workspace'
+import transcript from '../../src/store/transcript'
+import explorations, {
+  explorationOpened,
+  newExploration,
+  type ThreadRecord,
+} from '../../src/store/explorations'
+import * as api from '../../src/api'
+import type { FrontierCard, FrontierPaper } from '../../src/api'
+
+beforeEach(() => {
+  forgetFrontier()
+  localStorage.clear()
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const THREAD: ThreadRecord = {
+  id: 'dqn',
+  title: 'DQN',
+  identity: 's2:dqn',
+  tool: 'frontier',
+  paper: {
+    id: 'CorpusId:1',
+    arxiv_id: '1312.5602',
+    title: 'Playing Atari with Deep Reinforcement Learning',
+    authors: 'Mnih',
+    year: 2013,
+    citation_count: 1,
+    url: 'https://arxiv.org/abs/1312.5602',
+  },
+  data: {
+    chat: [],
+    layout: 'timeline',
+    provider: 's2',
+    graph_ref: { seed: { id: 'CorpusId:1', title: 'DQN' }, seed_ref: '1312.5602' },
+  },
+}
+
+/** A citing paper.
+ * @param index Which one.
+ * @param arxivId Its arXiv id, if any.
+ * @returns The paper.
+ */
+function citer(index: number, arxivId: string | null = null): FrontierPaper {
+  return {
+    id: `CorpusId:${100 + index}`,
+    detail_id: `CorpusId:${100 + index}`,
+    arxiv_id: arxivId,
+    title: `Citer ${index}`,
+    authors: 'Ada, Grace, Alan, Edsger',
+    year: 2026,
+    pub_date: `2026-12-${String(19 - (index % 19)).padStart(2, '0')}`,
+    venue: index % 2 ? 'NeurIPS' : 'ICML',
+    citation_count: index,
+    url: null,
+    oa_pdf: null,
+    is_survey: index === 3,
+  }
+}
+
+const CARD: FrontierCard = {
+  source: 's2',
+  since: '2026-11-19',
+  until: '2026-12-19',
+  total: 30,
+  capped: false,
+  papers: Array.from({ length: 30 }, (_, index) => citer(index, index === 0 ? '2612.00001' : null)),
+}
+
+/** Every row's summaries, as the server would send them: Citer 0 has S2's
+ * own TL;DR, the rest only an abstract until one is written.
+ * @param source The provider.
+ * @param ids The detail ids asked.
+ * @param write Whether to write the missing TL;DRs.
+ * @returns Their summaries.
+ */
+async function summaries(source: string, ids: string[], write: boolean) {
+  return Object.fromEntries(
+    ids.map((id) => [
+      id,
+      {
+        tldr: id === 'CorpusId:100' ? 'A one-line summary.' : write ? `Written for ${id}.` : null,
+        abstract: `Abstract of ${id}.`,
+        written: id !== 'CorpusId:100' && write,
+      },
+    ]),
+  )
+}
+
+/** The calls that only read summaries, not wrote them.
+ * @param details The spied fetch.
+ * @returns Those calls' arguments.
+ */
+function reads(details: { mock: { calls: unknown[][] } }) {
+  return details.mock.calls.filter((call) => call[2] === false)
+}
+
+/** The calls that wrote TL;DRs.
+ * @param details The spied fetch.
+ * @returns Those calls' arguments.
+ */
+function writes(details: { mock: { calls: unknown[][] } }) {
+  return details.mock.calls.filter((call) => call[2] === true)
+}
+
+/** Mount the card over a store holding the thread.
+ * @returns The store.
+ */
+function mount() {
+  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  const record = newExploration('saved')
+  record.threads.push(THREAD)
+  record.activeThreadId = THREAD.id
+  store.dispatch(explorationOpened(record))
+  render(
+    <Provider store={store}>
+      <Frontier thread={THREAD} />
+    </Provider>,
+  )
+  return store
+}
+
+/** The titles of the rows on screen, top to bottom.
+ * @returns The titles.
+ */
+function titles(): string[] {
+  return screen
+    .getAllByRole('button', { name: /^Citer \d+$/ })
+    .map((button) => button.textContent ?? '')
+}
+
+it('looks over the past month and shows the first page, newest first', async () => {
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  const details = vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  expect(screen.getByText(/Looking for papers that cite it/)).toBeTruthy()
+  await screen.findByText('Citer 0')
+  expect(fetch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      paper: expect.objectContaining({ id: 'CorpusId:1', arxiv_id: '1312.5602' }),
+      provider: 's2',
+    }),
+    false,
+  )
+  expect(
+    screen.getByText('30 papers cited it in the past month · from Semantic Scholar'),
+  ).toBeTruthy()
+  expect(screen.getByText('Showing 1–20 of 30')).toBeTruthy()
+  expect(screen.getByText('Page 1 of 2')).toBeTruthy()
+  expect(titles().length).toBe(20)
+  expect(titles()[0]).toBe('Citer 0')
+  // The summaries come for this page only, once.
+  await screen.findAllByText('A one-line summary.')
+  expect(reads(details)).toHaveLength(1)
+  expect(details.mock.calls[0][0]).toBe('s2')
+  expect(details.mock.calls[0][1]).toHaveLength(20)
+  // Auto-summarize then writes only the 19 without S2's own.
+  await waitFor(() => expect(writes(details)).toHaveLength(1))
+  expect(writes(details)[0][1]).toHaveLength(19)
+  expect(writes(details)[0][1]).not.toContain('CorpusId:100')
+  expect(await screen.findAllByText('Written for CorpusId:101.')).toBeTruthy()
+  expect(screen.getAllByText('Ada, Grace, Alan et al.').length).toBe(20)
+})
+
+it('shows a TL;DR, never the abstract, and the paper’s links under its title', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue({
+    ...CARD,
+    papers: [{ ...citer(0, '2612.00001'), url: 'https://arxiv.org/abs/2612.00001' }, citer(1)],
+  })
+  localStorage.setItem('curious_astronaut.frontier.autoSummarize', 'off')
+  const details = vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findAllByText('A one-line summary.')
+  // Auto-summarize off: Citer 1 has an abstract but no TL;DR, and a button.
+  expect(writes(details)).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Summarize' }))
+  expect(await screen.findByText('Written for CorpusId:101.')).toBeTruthy()
+  expect(writes(details)).toEqual([['s2', ['CorpusId:101'], true]])
+  expect(screen.getByLabelText('Written from the abstract:')).toBeTruthy()
+  expect(screen.queryByText(/Abstract of/)).toBeNull()
+  expect(screen.queryByText(/Show abstract/)).toBeNull()
+  expect(screen.getByRole('link', { name: 'Abstract ↗' }).getAttribute('href')).toBe(
+    'https://arxiv.org/abs/2612.00001',
+  )
+  expect(screen.getByRole('link', { name: 'PDF ↗' }).getAttribute('href')).toBe(
+    'https://arxiv.org/pdf/2612.00001',
+  )
+  expect(screen.getAllByRole('link')).toHaveLength(2)
+})
+
+it('pages with the arrows and the per-page choice', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  const details = vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  const previous = screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement
+  expect(previous.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByText('Showing 21–30 of 30')).toBeTruthy()
+  expect(titles().length).toBe(10)
+  await waitFor(() => expect(reads(details)).toHaveLength(2))
+  fireEvent.change(screen.getByLabelText('Per page'), { target: { value: '50' } })
+  expect(screen.getByText('Showing 1–30 of 30')).toBeTruthy()
+  expect(screen.getByText('Page 1 of 1')).toBeTruthy()
+})
+
+it('sorts by a column header, and again the other way', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Cites' }))
+  expect(titles()[0]).toBe('Citer 29')
+  expect(screen.queryByText('This week')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Cites/ }))
+  expect(titles()[0]).toBe('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Date' }))
+  expect(screen.getByText('This week')).toBeTruthy()
+})
+
+it('searches and narrows by the chips', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
+  expect(titles()).toEqual(['Citer 3'])
+  expect(screen.getByText('1 of 30')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
+  fireEvent.change(screen.getByLabelText('Search these papers'), {
+    target: { value: 'neurips' },
+  })
+  expect(screen.getByText('15 of 30')).toBeTruthy()
+  expect(titles().every((title) => Number(title.split(' ')[1]) % 2 === 1)).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'On arXiv' }))
+  expect(screen.getByText('No paper in this window matches the search.')).toBeTruthy()
+})
+
+it('hides a column from the Columns menu, remembers it, and resets widths', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  const details = vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  const heads = () => screen.getAllByRole('columnheader').map((cell) => cell.dataset.column)
+  expect(heads()).toEqual(['date', 'paper', 'venue', 'cites', 'summary'])
+  fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
+  expect((screen.getByRole('button', { name: 'Reset widths' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  )
+  fireEvent.click(screen.getByLabelText('Venue'))
+  // Gone from the table, not just from sight: no phantom column left over.
+  expect(heads()).toEqual(['date', 'paper', 'cites', 'summary'])
+  expect(
+    JSON.parse(localStorage.getItem('curious_astronaut.frontier.columns') ?? '{}').hidden,
+  ).toEqual(['venue'])
+  // Every column can be resized, Paper too.
+  expect(screen.getByRole('separator', { name: 'Resize Paper' })).toBeTruthy()
+  // A hidden TL;DR column asks for no summaries.
+  await waitFor(() => expect(reads(details)).toHaveLength(1))
+  fireEvent.click(screen.getByLabelText('TL;DR'))
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(reads(details)).toHaveLength(1)
+  fireEvent.doubleClick(screen.getByRole('separator', { name: 'Resize Cites' }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('button', { name: 'Reset widths' })).toBeNull()
+})
+
+it('folds the columns into Paper, the TL;DR under its own heading, on a narrow card', async () => {
+  // A measured card: jsdom's width is 0, the narrowest there is.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  localStorage.setItem('curious_astronaut.frontier.autoSummarize', 'off')
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  const heads = screen.getAllByRole('columnheader').map((cell) => cell.dataset.column)
+  expect(heads).toEqual(['paper'])
+  // Date, Venue and Cites on one line under the authors.
+  expect(screen.getByText('Dec 19, 2026 · ICML · 0 citations')).toBeTruthy()
+  // Each row's TL;DR under a heading: a short one whole, no Show more; a
+  // missing one, just its Summarize button.
+  expect(await screen.findByText('A one-line summary.')).toBeTruthy()
+  expect(screen.getAllByText('TL;DR', { selector: '.frontier-subhead' })).toHaveLength(20)
+  expect(screen.getAllByRole('button', { name: 'Summarize' })).toHaveLength(19)
+  expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
+  vi.unstubAllGlobals()
+})
+
+it('cuts a long folded TL;DR to three lines, with Show more and Show fewer', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  // Lines of 20px, and a TL;DR 100px tall: five lines.
+  const computed = window.getComputedStyle
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const style = computed(element)
+    Object.defineProperty(style, 'lineHeight', { value: '20px' })
+    return style
+  })
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100)
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue({ ...CARD, papers: [citer(0)] })
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  const text = (await screen.findByText('A one-line summary.')) as HTMLElement
+  expect(text.style.maxHeight).toBe('60px')
+  fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
+  expect(text.style.maxHeight).toBe('100px')
+  fireEvent.click(screen.getByRole('button', { name: /Show fewer/ }))
+  expect(text.style.maxHeight).toBe('60px')
+  vi.unstubAllGlobals()
+})
+
+it('writes TL;DRs only while Auto-summarize is on', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  const details = vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await waitFor(() => expect(writes(details)).toHaveLength(1))
+  const toggle = screen.getByRole('switch', { name: /Auto-summarize/ }) as HTMLInputElement
+  expect(toggle.checked).toBe(true)
+  fireEvent.click(toggle)
+  expect(localStorage.getItem('curious_astronaut.frontier.autoSummarize')).toBe('off')
+  // The next page is read, not written: its rows offer Summarize instead.
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  await waitFor(() => expect(reads(details)).toHaveLength(2))
+  expect(writes(details)).toHaveLength(1)
+  expect((await screen.findAllByRole('button', { name: 'Summarize' })).length).toBe(10)
+})
+
+it('asks again for another window, and for custom dates', async () => {
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Past year' }))
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  const from = screen.getByLabelText('From') as HTMLInputElement
+  fireEvent.change(from, { target: { value: '2026-01-01' } })
+  await waitFor(() =>
+    expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ since: '2026-01-01' }), false),
+  )
+})
+
+it('offers a retry on failure, and says why a card is empty', async () => {
+  const fetch = vi
+    .spyOn(api, 'fetchFrontier')
+    .mockRejectedValueOnce(new Error('Semantic Scholar didn’t answer.'))
+    .mockResolvedValueOnce({ ...CARD, total: 0, papers: [] })
+  mount()
+  await screen.findByText(/Semantic Scholar didn’t answer/)
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText('No paper cited it in the past month. Try a longer window.')
+  expect(fetch).toHaveBeenLastCalledWith(expect.anything(), true)
+})
+
+it('offers a retry when the summaries fail', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  const details = vi
+    .spyOn(api, 'fetchFrontierDetails')
+    .mockRejectedValueOnce(new Error('down'))
+    .mockImplementation(summaries)
+  mount()
+  await screen.findByText('The summaries didn’t load.')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findAllByText('A one-line summary.')
+  expect(reads(details)).toHaveLength(2)
+})
+
+it('opens a citing paper as its own thread, by arXiv id when it has one', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const seed = vi.spyOn(api, 'fetchPaperDetail').mockRejectedValue(new Error('offline'))
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Citer 0' }))
+  await waitFor(() => expect(seed).toHaveBeenCalledWith('2612.00001', 's2'))
+})
+
+it('words the count and its caveats honestly', () => {
+  const month = { preset: 'month' as const }
+  expect(summaryLine({ ...CARD, capped: true, total: 1 }, month)).toBe(
+    'At least 1 paper cited it in the past month · from Semantic Scholar',
+  )
+  expect(caveats({ ...CARD, capped: true }, true)[0]).toMatch(/~9,000/)
+  expect(caveats({ ...CARD, total: 4000 }, false)).toEqual([
+    'Listing the newest 30; sorting and search cover those. A shorter window lists them all.',
+  ])
+  expect(caveats({ ...CARD, source: 'openalex' }, true)[0]).toMatch(/OpenAlex links citations/)
+  expect(caveats({ ...CARD, source: 'openalex' }, false)).toEqual([])
+  expect(emptyReason({ ...CARD, source: null, papers: [] }, month, 'openalex')).toMatch(
+    /OpenAlex doesn’t know this paper/,
+  )
+})

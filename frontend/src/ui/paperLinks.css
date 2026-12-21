@@ -1,5 +1,8 @@
 /* A paper's Abstract ↗ / PDF ↗ chips (`PaperLinks.tsx`). */
 .paper-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 11px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -9,3 +12,15 @@
     box-shadow var(--motion-pop) var(--ease-rise);
 }
 /* The resting edge and the hover glow are `.glow-btn`'s, in app.css. */
+/* The icon takes the link's colour. */
+.paper-link-icon {
+  flex: none;
+}
+/* The Frontier table's size (PaperLinks `small`). */
+.paper-link-small {
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}

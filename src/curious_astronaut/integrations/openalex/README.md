@@ -262,6 +262,9 @@ generous limits are why it's the more rate-limit-resilient provider of the two.)
   neighbors — weaker than S2's SPECTER2, but the closest analogue) and
   `search_papers` searches via `search_papers`. `related_works` reads the work's
   `related_works` id list, then batch-hydrates via the `openalex_id:` OR filter.
+- **`services/frontier`** (v9.79.0) — the Frontier card: `citers_between`
+  lists a window's citers server-side (each entry carrying its bare `W…`
+  id), and `abstracts` fills in one page's abstracts.
 
 ## Testing
 
@@ -271,6 +274,6 @@ extraction, id priority, topic→field-tag mapping, shape parity), `test_travers
 (arXiv-DOI vs. title-search resolution; `resolve_seed_work` across the
 `W…`/`DOI:`/`ARXIV:`/bare forms; `get_paper` hydration; `references` via
 `cited_by:`; the two disjoint sorted citer queries, cursor paging, caps, and the
-`band_start` chooser), and `test_search.py` (the `search=` relevance query, its
+`band_start` chooser; the Frontier's `citers_between` and `abstracts`), and `test_search.py` (the `search=` relevance query, its
 year-window date filter, unresolvable-work skipping). No network — HTTP is faked
 at `client.request` (or `urlopen` for the client itself).

@@ -7,7 +7,7 @@
  * it, its summary, and its most-cited quote with the paper that wrote it;
  * then **Read in Criticisms**, which opens the Criticisms card at it, with
  * a way back here. Placed and timed like the citation card
- * (`useAnchoredCard`), styled with it, in the Criticisms card's sage.
+ * (`useAnchoredCard`), styled with it, in the Criticisms card's orange.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

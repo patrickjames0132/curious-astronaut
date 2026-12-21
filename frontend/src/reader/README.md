@@ -426,7 +426,7 @@ model call, a card in the Reader.
   are outlined in its gold (`--knowledge-paper-ink`), and a known concept's
   ✓ is its known green (`--knowledge-known-ink`). Only the ✓: a known
   chip keeps its gold outline, since a green-edged chip read as the
-  Criticisms notes' sage (Patrick, 2026-12-14). The ✓ is always in the
+  Criticisms notes' orange (Patrick, 2026-12-14). The ✓ is always in the
   DOM, so checking off and taking back both animate (it grows in with a
   little overshoot, and shrinks away) inside a box a full 1em open, wide
   enough that the bold glyph isn't clipped.
@@ -536,7 +536,7 @@ pointing at **the passage itself**, only **once a card exists**, and a
   the Knowledge Graph notes like any other, and its curve starts in the gap
   beside the column at that line, never across the text. Narrow, it sits
   under its section's heading like the concept notes.
-- **Hover lights the passage** in the card's sage (`.reader-text-lit.
+- **Hover lights the passage** in the card's orange (`.reader-text-lit.
   criticism`), and the curve glows sage: the passage it means is never a
   guess. Both **stay lit while the note's card is open**, previewed or
   pinned, so the pointer can move onto the card, or focus into it, without
@@ -548,11 +548,11 @@ pointing at **the passage itself**, only **once a card exists**, and a
   words by the server (`/pdf-find`, `useCriticismPdfNotes`), so the text's
   pins serve the PDF and nothing is asked of the model twice; each note
   sits beside its page at its passage's line, its curve to the passage's
-  end, its passage lit in sage over the page (`PdfView`'s `marked`). A
+  end, its passage lit in orange over the page (`PdfView`'s `marked`). A
   quote the PDF doesn't have has no note there. A paper with only its PDF
   is pinned in the PDF's own contents (`source: "pdf"`).
 - **A criticism's card** (`CriticismCard`, timed and placed like the
-  citation card, in sage): its number and headline, how many papers raise
+  citation card, in orange): its number and headline, how many papers raise
   it, its summary, its most-cited quote with the paper that wrote it, and
   **Read in Criticisms**, which opens the Criticisms card scrolled to that
   criticism (`criticisms/focus.ts`) with **Back to reading** in its ↑'s

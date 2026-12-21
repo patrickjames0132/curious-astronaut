@@ -333,6 +333,31 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   null, pins: []}` and no model call. 400 for a body without `paper.id` or
   `document` (or a text that isn't on arXiv), 502 when the placer fails.
 
+## `frontier.py` — the Frontier card
+
+- **`POST /api/frontier`** (v9.79.0) takes the thread's paper (`id`, plus
+  `arxiv_id`, `title`, `url` when known), its `provider`, a window (`since`,
+  `until`: ISO dates, both inclusive), and returns `services/frontier.latest`'s
+  card: `{source, since, until, total, capped, papers}`, every paper in the
+  window as a light row (up to 1,000), for the card to sort, search and page
+  itself. `fresh` replaces the cached card (and S2's cached citer pool).
+- **`POST /api/frontier/details`** takes `{provider, ids, write?}`: the card's
+  `source` (not resolved from settings: the ids are that provider's own) and
+  one page of rows' `detail_id`s, at most 100. It returns `{details:
+  {detail_id: {tldr, abstract}}}` (`services/frontier.details`), which the
+  card fetches when it shows a page. `write` (default true) writes the
+  missing TL;DRs: the card reads a page with false first, then writes only
+  the rows still missing one. Each detail carries `written`, whether its
+  TL;DR is the summarizer's.
+- **JSON responses; a model only for the missing TL;DRs** of the page asked
+  (the summarizer, keyless-safe: without one they stay null). A cold S2 pool for a busy paper is up to
+  nine pages of citers (~10–15s with a key, longer without); after that the
+  pool is cached for a day and any window answers at once. OpenAlex is up to
+  five pages.
+- **No papers is a 200.** 400 is a body without `paper.id`, a window that
+  isn't two dates in order, or a details body with an unknown provider or no
+  ids; 502 names the provider that failed.
+
 ## `sessions.py` — explorations
 
 | Endpoint | Job |

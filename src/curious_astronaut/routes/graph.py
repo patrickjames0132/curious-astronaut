@@ -457,10 +457,10 @@ def api_paper_tldr() -> ResponseReturnValue:
 
     The detail panel's TL;DR toggle calls this for a paper that has no
     TL;DR of its own (every OpenAlex paper; the S2 papers S2 never
-    summarized). **This endpoint is the only place a summary is ever
-    generated**, and it runs only on that explicit user gesture — never
-    during builds or hydration — so a paper nobody reads never bills
-    (Patrick's rule). Results cache permanently by node id: each paper
+    summarized). A summary is generated only on a reader's gesture: this
+    toggle, or a page of the Frontier table shown (``services/frontier``,
+    v9.79.0); never during builds or hydration, so a paper nobody reads
+    never bills (Patrick's rule). Results cache permanently by node id: each paper
     costs at most one model call, ever.
 
     The client sends the abstract it already holds (hydrated moments

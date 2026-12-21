@@ -32,11 +32,16 @@
      the Reader's own red, not gold, which the Knowledge Graph's notes use there
      (Patrick). */
   --passage-lit: var(--reader-ink);
-  /* The Criticisms card's accent: sage, a fourth hue beside the blue, gold
-     and coral. */
-  --criticisms-ink: #8cc79b;
+  /* The Criticisms card's accent: orange since v9.79.0, a fourth hue beside
+     the blue, gold and coral (sage until then, which went to Frontier;
+     Patrick). */
+  --criticisms-ink: #ff8a2a;
+  /* The Frontier card's accent (v9.79.0): sage green, Criticisms' until
+     then, a sixth hue beside the blue, gold, coral, orange and purple
+     (Patrick). */
+  --frontier-ink: #8cc79b;
   /* Skylab's accent (v9.17.0): a neon purple that glows, a fifth hue beside
-     the blue, gold, coral and sage (Patrick). */
+     the blue, gold, coral and orange (Patrick). */
   --skylab-ink: #c77dff;
   /* The Library's working glow (Patrick, 2026-12-17): warm parchment, paper
      under a lamp, a sixth hue beside the rail's purple and gold. */
@@ -162,7 +167,8 @@
      the Reader's own red, not gold, which the Knowledge Graph's notes use there
      (Patrick). */
   --passage-lit: var(--reader-ink);
-  --criticisms-ink: #2f7543;
+  --criticisms-ink: #b35400;
+  --frontier-ink: #2f7543;
   /* Deep enough to read on white (6.9:1); the glow does the neon. */
   --skylab-ink: #7b2cbf;
   /* A deeper, browner parchment that reads on the white rail. */

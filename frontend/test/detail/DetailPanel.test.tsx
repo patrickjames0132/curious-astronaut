@@ -73,7 +73,7 @@ describe('the venue line', () => {
     )
     const venueLine = container.querySelector('.detail-venue')
     expect(venueLine).not.toBeNull()
-    expect(venueLine!.textContent).toBe('Publisher: Nature')
+    expect(venueLine!.textContent).toBe('Venue: Nature')
 
     rerender(<DetailPanel {...makeProps({ node: makeNode({ venue: null }) })} />)
     expect(container.querySelector('.detail-venue')).toBeNull()

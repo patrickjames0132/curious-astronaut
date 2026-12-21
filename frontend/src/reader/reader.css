@@ -219,8 +219,8 @@
 }
 
 /* The criticism notes (v8.54.0): the Knowledge Graph notes' shape in the
-   Criticisms card's sage, each chip led by its criticism's number. Tied to
-   a passage rather than a heading (`useMarginNotes`), which lights in sage
+   Criticisms card's orange, each chip led by its criticism's number. Tied to
+   a passage rather than a heading (`useMarginNotes`), which lights in orange
    while the note is hovered. */
 .reader-criticisms.reader-concepts {
   border-left-color: color-mix(in srgb, var(--criticisms-ink) 70%, transparent);
@@ -252,7 +252,7 @@
 .reader-pdf-lit.criticism {
   background: color-mix(in srgb, var(--criticisms-ink) 36%, transparent);
 }
-/* Its card: the citation card in sage, as the concept card is in gold. */
+/* Its card: the citation card in orange, as the concept card is in gold. */
 .reader-cite-card.reader-criticism-card {
   border-color: color-mix(in srgb, var(--criticisms-ink) 45%, var(--border));
 }
@@ -329,7 +329,7 @@
 }
 /* A known concept keeps the Knowledge Graph's gold outline, and only its ✓
    is green (Patrick, 2026-12-14): a green-edged chip read as the Criticisms
-   card's sage. */
+   card's orange. */
 .reader-concept.known {
   color: var(--muted);
 }

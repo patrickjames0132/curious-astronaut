@@ -5,11 +5,11 @@
  * A criticism note beside a passage of the paper (v8.54.0): the criticisms
  * from the paper's Criticisms card that apply there, each by its number and
  * headline, a button opening its card (`CriticismCard`). Outlined in the
- * card's sage, the Knowledge Graph notes' shape (Patrick: "just like we do
+ * card's orange, the Knowledge Graph notes' shape (Patrick: "just like we do
  * for the knowledge graph"), and laid out with them (`useMarginNotes`), but
  * tied to its **passage**, not a heading: the reviewer quoted the words the
  * criticism is about, and the note finds them. Hovering the note lights the
- * passage, in sage, and so does its card being open: the passage stays lit
+ * passage, in orange, and so does its card being open: the passage stays lit
  * while the pointer is on the card or focus is in it (Patrick, 2026-12-14),
  * as the note's curve does (`reader.css`'s `.lit`).
  *

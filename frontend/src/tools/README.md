@@ -56,6 +56,11 @@ keeps its internal names (the `'graph'` tool id, `GraphExplorer`,
   in the paper, quoted from the later papers that raised it. Its tool id is
   `'reviews'` (its first name, kept so saved threads carry over); it has no
   assistant.
+- **Frontier** (v9.79.0) opens `frontier/Frontier`, what's new around the
+  paper: the papers that cited it within a window the reader picks, in a
+  table to sort, search and page through. Its tool
+  id is `'frontier'`. No model is involved, so it carries no `needs` and works
+  keyless.
 - **Skylab** (v9.17.0) is the fifth card and **a doorway, not a tool**. It
   has no `ThreadTool` and `openTool` never sees it: the card calls
   `onOpenSkylab`, and `App.tsx` opens the one global Skylab at this paper's
@@ -64,8 +69,9 @@ keeps its internal names (the `'graph'` tool id, `GraphExplorer`,
   `skylab/README.md`.
 
 The cards use their icon's accent (glass blue for citations, gold for
-knowledge, coral `--reader-ink` for the Reader, sage `--criticisms-ink` for
-Criticisms, neon purple `--skylab-ink` for Skylab)
+knowledge, coral `--reader-ink` for the Reader, orange `--criticisms-ink` for
+Criticisms, sage green `--frontier-ink` for Frontier, neon purple
+`--skylab-ink` for Skylab)
 for a brighter border, tinted surface and soft glow on hover or keyboard focus.
 **Every card glows its colour at rest, too** (Patrick, 2026-12-03): Skylab's
 card shipped with a resting neon glow, and the other four got it to match. A
@@ -139,6 +145,8 @@ What counts as "working", per tool:
   `busy.ts` under `knowledge:<thread id>:` (see `knowledge/README.md`).
 - **Criticisms**: its gather for this paper, under `reviews:<paper id>:`, the
   same id it gathers for (`thread.paper`, else the graph's seed).
+- **Frontier**: its fetch for this paper, under `frontier:<paper id>:`, by
+  the same id.
 - **Reader**: while it reads the paper in (Patrick, at review), under
   `reader:<ref>:` by `reader/askReader`'s `documentRef`. It used to abort the
   fetch on leaving, so there was nothing to show; the read is now shared at

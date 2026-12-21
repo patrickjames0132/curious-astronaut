@@ -109,6 +109,9 @@
 .tool-card:nth-child(5) {
   animation-delay: 220ms;
 }
+.tool-card:nth-child(6) {
+  animation-delay: 260ms;
+}
 .tool-card-knowledge {
   --card-accent: var(--seed-ref);
 }
@@ -117,6 +120,9 @@
 }
 .tool-card-reviews {
   --card-accent: var(--criticisms-ink);
+}
+.tool-card-frontier {
+  --card-accent: var(--frontier-ink);
 }
 /* Skylab's card (v9.17.0): a doorway into the one global Skylab at this
    paper's folder, not a tool of its own, in its neon purple. */

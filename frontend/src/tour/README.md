@@ -59,7 +59,11 @@ put some there), the criticism notes since v8.54.0 (only once a Criticisms
 card has), the ↑ back)
 auto-runs on the first paper read, since v8.37.0; **CRITICISMS_TOUR** (the
 Criticisms card: where its critiques come from, the numbered criticisms and
-their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **SKYLAB_TOUR**
+their real quotes, its contents, the ↑ back) auto-runs on the first one opened; **FRONTIER_TOUR**
+(v9.79.0: the Frontier card, its window, the count and where it comes from,
+the search and chips, the pager, the Columns menu, the sortable columns, one
+citing paper, Look
+again, the ↑ back) the same way; **SKYLAB_TOUR**
 (what Skylab is; the folder on disk, the tree and making things; a note; a
 notebook run; then Nova, the docked panel's stops and, last, its run-mode switch,
 reorganized in v9.49.0, its tree stops staging `'skylab-tree'` so a folded
