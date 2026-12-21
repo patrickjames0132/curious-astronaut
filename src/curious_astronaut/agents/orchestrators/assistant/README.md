@@ -46,7 +46,12 @@ What `run` reads off `request["view"]`; everything else (`question`,
   is `summary`) and `bridge?` (a node: the bridge lecture).
 - **`knowledge`**: `course`, as `context.course_context` reads it: each
   item's `id` (v9.71.0) numbers it `[Cn]` for `read_lesson`, which reads
-  the items `context.course_items` parses from the same field.
+  the items `context.course_items` parses from the same field; and since
+  v9.80.0 `source?`, the paper itself (`{id, title, arxiv_id?, year?,
+  abstract?, authors?, url?}`), which `context.course_paper` lends as the
+  researcher's one numbered paper, `[1]`, so it can read it whole and show
+  its figures. A course without one (or with one missing its id or title)
+  lends no paper.
 - **`reader`**: `paper` (arXiv id or provider id), `section?` (a section id,
   or `page:<n>` in the PDF view), `title?`, `places?` (a PDF highlight),
   `figures?` (boxed figures' image sources), and for a guided read

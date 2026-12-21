@@ -21,6 +21,8 @@ knowledge/
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows, their order, and what the check-offs skip (v8.42.0)
+  cards.ts              — the pyramid's cards: layout, summary, lead-image cache (v9.79.0)
+  bubbles.ts            — the Graph view's speech bubbles: geometry, fade, painting (v9.82.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
   openLesson.ts         — a request from Nova's chat to open a lesson here (v9.71.0)
   courseSelection.ts    — the picked concepts, readable by Nova's asking: its scope (v9.71.0)
@@ -209,28 +211,86 @@ by height above the foundations.
   first, then a few barycentre sweeps, down and back up, sorting each row by
   the mean x of its neighbours on the row just placed, the standard layered
   graph drawing step. Rows are centred under the paper, `COLUMN_GAP` apart,
-  `ROW_GAP` between them. Both are eyeballed, not fitted.
-- **The check-offs change how it's drawn, never where** (a test pins this).
-  Known items are green as everywhere. What the course **skips** because
-  something known needs it (`skippedItems`: not in `courseOrder` and not
-  known) fades, with the lines into it (`intoSkipped`), so what's left
-  between the green and the paper stands out. A focus (hover, open item,
-  find) takes over the dimming while it lasts. The legend adds **Skipped**.
-- **No summary line.** A top-centre pill ("You know 4 · 7 to learn before
-  the paper · 12 skipped") went in and came out in the same browser round
-  (Patrick): the green and the fading already say it.
-- **The same canvas, keyed apart.** `KnowledgeGraph` draws it (`pyramid`),
-  so clicks, focus, labels, selection and the alt-drag box all carry over.
-  `KnowledgeNetwork` keys it by view, so the pyramid gets its own engine:
-  charge, links and centring off, and `usePyramidForce` pulls each node to
-  its spot every tick (`PYRAMID_PULL`, not scaled by alpha, so nodes reach
-  their rows before the engine cools). Nodes start on their spots, and a new
-  breakdown's concepts glide in from beside what needs them. A node can
-  still be dragged and pins where it's dropped (Patrick, in case a row is
-  wrong); Release sends it back to its row.
-- **Remembered** in the view preference (`ca.knowledge3d`: `'pyramid'`, else
-  2D). The key is named for the 3D view it first remembered; a `'1'` left
-  by 3D now opens 2D.
+  `ROW_GAP` between them. Since v9.79.0 both come from the cards: a card's
+  width and a margin, the tallest card and room for the lines.
+- **Each item is a card** (v9.79.0, Patrick; `cards.ts`, `paintCard` in
+  `KnowledgeGraph`): a rounded card washed in the item's colour (violet,
+  green, teal…) and outlined in it, with a written lesson's lead image
+  across the top (its first image for a lesson from before leads), its title
+  and a one-line summary. The summary is the tutor's own plain sentence
+  (`summary`, written with the lesson since v9.79.0), or for a lesson
+  written before, its opening sentence unless that holds LaTeX the canvas
+  can't render. An item whose lesson isn't written is its title alone
+  (Patrick). A summary past three lines is cut with an ellipsis and a
+  expand mark at the card's bottom-right (`onToggle`, `paintResize`: two
+  chevrons pointing out on the y = -x diagonal, in to collapse; Patrick) grows that
+  card to the whole summary and back; the click never opens the item, and the growth is the
+  moment's, never saved. Zoomed out past reading (the summary under
+  `READABLE_PX` on screen, 5px) a card shrinks to its title alone
+  (`heightAt`), so the map spends no room on empty cards (Patrick). Its
+  half-height at the current zoom is its `nodeVal` (the zoom kept from
+  `onZoom`), so lines from the rows above and below end on its edge with
+  their arrows. An expanded card may reach over its neighbours until
+  folded: rows are spaced for the folded size. The open, picked and
+  answered marks are its outline; the busy dashes ring it, as a disc's.
+  Lead images load once (`cardImage`) and the canvas paints again as each
+  lands. The Graph view keeps its discs, with speech bubbles since v9.82.0
+  (below).
+
+## Speech bubbles on the Graph view (v9.82.0)
+
+Patrick's sketch, filed when the pyramid got its cards: on the Graph view a
+node whose lesson has a picture wears a small speech bubble above and to
+its right, the lesson's lead picture inside (`lessonLead`, shared with the
+cards: the lead, or a lesson from before leads its first), its tail
+pointing down-left to the disc (`bubbles.ts`). Patrick's choices: the
+picture alone (the title stays the label under the disc), always up and
+right.
+
+- **How many: up to seven in view** (Patrick, after the first cut put one on
+  every node: "a lot of clutter"; more zoomed in, fewer zoomed out). In the
+  default **Auto** mode `placeBubbles` shows at most seven
+  (`BUBBLE_LIMIT`: Patrick's first number was five, then ten, then seven
+  once tried) among the bubbles in view, besides the live ones, in order of
+  importance, leaving out any that would overlap one already placed. Zoomed
+  out on the whole course, only the seven that matter most; zoomed in on a
+  few nodes, every one of them. A fixed seven is a stopgap: how many should
+  show depends on the course's size as well as the zoom, and the ones shown
+  should spread evenly over the graph, which is the follow-up ticket's. A second cut let the
+  room alone decide (overlap only), and in practice it barely thinned
+  anything: a course has space for a bubble on nearly every node, and that
+  was the clutter.
+- **What counts as important** (Patrick's hunch, made measurable): what the
+  reader is doing first (the open, hovered, picked and Nova-lit items),
+  then a bubble already showing (it keeps its place, so the settling graph
+  doesn't make them flicker), then what isn't checked off, then how much of
+  the course rests on the item (`courseWeights`: how many items need it,
+  directly or through others, so a foundation outranks a leaf).
+- **Each fades in and out** (`BUBBLE_FADE_MS`, 180ms) rather than popping,
+  a frame asked for while any fade is under way since the canvas otherwise
+  pauses. On top, all of them fade out as the view zooms far out
+  (`bubbleAlpha`: whole at 38px wide on screen, gone under 22px).
+- **The Image bubbles row** in the course controls, on the Graph view only:
+  **Auto** (the default), **All** (every one, the first cut) or **None**,
+  remembered per browser (`ca.knowledgeBubbles`). Named "Image bubbles"
+  rather than the vaguer "Pictures" (Patrick). A count field under Auto
+  ("At most [10] in view", 1 to 25) was built and taken back out: All and
+  None already cover the ends, and no one number suits every course.
+  Named Auto, not Fit: the
+  controls' Fit already fits the course in view. No choice of ranking
+  (Patrick's settings preferences: automatic defaults over explicit
+  choices); if Auto ranks wrong, the ranking changes.
+- **Painted last** (`onRenderFramePost`): the node pass collects each
+  bubble as it draws its disc, and the frame places and paints them after
+  every node and line, so none hides under a neighbour. A dimmed or skipped
+  node's bubble dims with it; its outline is the node's colour.
+- **A fixed size in graph units** (40×30), so it grows and shrinks with the
+  view like the discs; the picture is cover-fit inside.
+- **Only once its picture has loaded** (the cards' image cache,
+  `cardImage`, repaints as it lands): until then the node is no candidate,
+  so a lesson whose image link is dead never shows an empty bubble, nor
+  takes one of Auto's places (Patrick).
+- **Not a target**: a click lands on what is under the bubble.
 
 ## Hiding, deleting, and bringing back (v8.23.0, split in v8.26.0)
 
@@ -377,10 +437,24 @@ appears.
   cluttered", five pills sitting on the legend in a see-through fill and
   running under the lesson panel) it lives inside `.knowledge-footer` and
   rises off that row's top, so a legend wrapped to two lines lifts it too.
-  It's opaque, never wider than the canvas, and ranks its actions: the
-  two it is for (✓ I know these, ◆ Synthesize) are pills, while **■ Stop**
-  and **Hide** (the ⋮ menu's crossed-out eye) are quiet marks and Clear is
-  a small ✕. `SelectionBar` folds to its icons when it doesn't fit, each
+  It's opaque, never wider than the canvas, and orders its actions: the
+  two it is for (✓ I know these, ◆ Synthesize) first, then **Rewrite**
+  (v9.83.0, the ⋮ menu's pencil), **■ Stop** and **Hide** (the menu's
+  crossed-out eye), and Clear a small ✕. Stop and Hide were quiet word
+  marks until v9.83.0, when Patrick found them another font and size
+  beside the pills: every action is now a pill of one size, each in its own
+  ink (`--mark-ink`: accent, teal, gold `--seed-ref`, red `--stop-ink`,
+  grey `--muted`), and a click leaves no focus ring (the keyboard's shows).
+  **Counts are badges, never words** (v9.83.0, Patrick, after "Rewrite 3"
+  and "Stop 2"): a pill carries a small round badge in its ink saying how
+  many it acts on, **only when that's fewer than the selection**, which
+  the bar's own count already says. So five picked with three known reads
+  **✓ I know these ②**, the two it will check off (before, nothing said it
+  would change only two); Rewrite counts the written ones, Stop those
+  writing or queued, Hide all but the paper, Synthesize the concepts and
+  syntheses. A pill's accessible name carries it too ("Stop, 2 of 3").
+  A mixed known/unknown selection stays one action, not a split pair: it
+  checks off the rest, then turns to Not known for them all. `SelectionBar` folds to its icons when it doesn't fit, each
   named in its tooltip and accessible name. That's measured, not a
   breakpoint (a first cut guessed 560px and still clipped): on any change
   of canvas width or contents it lays out in full before paint and folds if
@@ -518,9 +592,12 @@ appears.
 - **The controls** (`KnowledgeControls`) fold into a sliders button in the
   top-left corner. It is the shared `ui/SlidersGlyph`, on the Citation Graph's
   own `.ctrl-icon` / `.controls` styles, so the two canvases have one corner
-  button. Folded by default. Inside are 2D/Pyramid, the citation
+  button. Folded by default. Inside are Graph/Pyramid (the Graph named 2D
+  until v9.79.0), on the Graph the Image bubbles row (Auto/All/None, v9.82.0), the citation
   graph's action row **Release · Fit · Clear** (no Refresh: nothing here is
-  refetched), and the gesture hints. Since v8.17.0 a **drag pins** a node
+  refetched). The gesture hints it held moved, in v9.81.0, behind an ⓘ at
+  the canvas's bottom-center (`graph/controls/GraphHelp`, shared with the
+  citation graph), where the 3D view once kept its navigation help. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all
   (through each view's `KnowledgeEngine`); pins live on the view's own node
   objects, so a switch of view starts unpinned. Clear drops the selection.
@@ -718,6 +795,22 @@ branch, the way the assistant shows figures in its answers.
   `knowledgeLessonCleared` drops the lesson, its images and `fitFor` and
   marks it `freshLesson`, so the open-lesson effect writes it again past
   the server's cache (`fresh: true`; a synthesis's route honours it too).
+- **Rewrite, for a selection** (v9.83.0): the selection bar's **Rewrite**
+  (the same pencil as the menu's, badged with how many when that's fewer
+  than the selection), shown while any picked lesson isn't being written.
+  It writes them all from scratch: a written lesson again, past the cache,
+  and an unwritten one for the first time (Patrick: "a little misleading",
+  but one button rather than a Write beside a Rewrite).
+  `knowledgeLessonCleared` takes a list (an unwritten item it leaves as
+  it is), and `KnowledgeNetwork` queues the ids (`rewriteQueue`), starting them **a few at a
+  time**: as many as the reader's count for writing as items arrive (2 by
+  default) leaves room for beside every lesson already being written, the
+  next as each lands. So a dozen picked lessons aren't a dozen runs at once.
+  A queued lesson counts as being written to the bar, so **■ Stop** takes
+  it out of the queue before it starts. The queue is the view's own: leave
+  the tool and what hadn't started stays cleared, to be written when it's
+  opened, as any unwritten lesson is. Not offered on a hidden selection,
+  where nothing would show the lessons being written.
 - **Markers in the lesson, like an answer's.** The tutor writes a
   `<<FIG n>>` line after each image's paragraph, the slot-tagged `images`
   sit on the node, and the panel splits it with the shared `figures/split`

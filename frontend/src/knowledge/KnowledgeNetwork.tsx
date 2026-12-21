@@ -67,6 +67,7 @@ import {
   type ThreadRecord,
 } from '../store/explorations'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
+import GraphHelp from '../graph/controls/GraphHelp'
 import { usePresence } from '../ui/usePresence'
 import { useBoxSelect } from '../ui/useBoxSelect'
 import { useEscapeClear } from '../graph/hooks/useEscapeClear'
@@ -107,6 +108,7 @@ import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
 import { setCourseSelection } from './courseSelection'
 import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
 import { useFeatureReady } from '../setup/readiness'
+import { type BubbleMode } from './bubbles'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
@@ -135,6 +137,19 @@ const MODE_KEY = 'ca.knowledge3d'
 function readView(): KnowledgeView {
   const stored = readPreference(MODE_KEY)
   return stored === 'pyramid' ? 'pyramid' : '2d'
+}
+
+/** localStorage key for which speech bubbles the Graph view shows (v9.82.0). */
+const PICTURES_KEY = 'ca.knowledgeBubbles'
+
+/**
+ * The remembered Image bubbles choice.
+ *
+ * @returns Auto ('fit') unless All or None was chosen last.
+ */
+function readPictures(): BubbleMode {
+  const stored = readPreference(PICTURES_KEY)
+  return stored === 'all' || stored === 'none' ? stored : 'fit'
 }
 
 /** How long the "Deleted …" note stays up, in ms. */
@@ -239,6 +254,7 @@ export default function KnowledgeNetwork({
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
+  const [pictures, setPictures] = useState<BubbleMode>(readPictures)
   const [fitSignal, setFitSignal] = useState(0)
   const { drafts, write, quick, stop, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
@@ -703,11 +719,46 @@ export default function KnowledgeNetwork({
     // `drafts` changes as a lesson starts, streams and lands: the room under
     // the cap is looked at again each time.
   }, [map, autoTutor, autoAtOnce, tutorReady, tourHolds, writing, write, drafts])
+  // The selection's Rewrite (v9.83.0) clears the picked lessons and queues
+  // them here, to be written again past the cache a few at a time (an
+  // unwritten one, which there is nothing to clear of, for the first): the
+  // reader's count for writing as items arrive (2 by default), so a dozen
+  // picked lessons aren't a dozen runs at once. The queue is this view's
+  // own: leave the tool and what hasn't started yet stays cleared, written
+  // when it's opened (or by the switch, if it is on).
+  const [rewriteQueue, setRewriteQueue] = useState<readonly string[]>([])
+  useEffect(() => setRewriteQueue([]), [threadId])
+  const rewriteLessons = useCallback(
+    (nodeIds: readonly string[]) => {
+      if (!nodeIds.length) return
+      dispatch(knowledgeLessonCleared({ threadId, nodeIds }))
+      setRewriteQueue((previous) => [
+        ...previous,
+        ...nodeIds.filter((nodeId) => !previous.includes(nodeId)),
+      ])
+    },
+    [dispatch, threadId],
+  )
+  useEffect(() => {
+    if (!map || !rewriteQueue.length || tourHolds) return
+    // Gone from the course, written again already (as an open one is, by the
+    // open-lesson effect) or being written: out of the queue.
+    const waiting = rewriteQueue.filter(
+      (nodeId) => map.nodes[nodeId] && !map.nodes[nodeId].lesson && !writing(nodeId),
+    )
+    const busy = Object.keys(map.nodes).filter((nodeId) => writing(nodeId)).length
+    const starting = waiting.slice(0, Math.max(autoAtOnce - busy, 0))
+    for (const nodeId of starting) write(map, nodeId)
+    const left = waiting.filter((nodeId) => !starting.includes(nodeId))
+    if (left.length !== rewriteQueue.length) setRewriteQueue(left)
+  }, [map, rewriteQueue, autoAtOnce, tourHolds, writing, write, drafts])
   // Stopping lessons (v9.78.0) counts them as tried, so the switch above
   // doesn't start them again on its own: the reader asks for them again.
+  // It takes them out of the rewrite queue too, before they've started.
   const stopLessons = useCallback(
     (nodeIds: readonly string[]) => {
       for (const nodeId of nodeIds) autoTried.current.ids.add(nodeId)
+      setRewriteQueue((previous) => previous.filter((nodeId) => !nodeIds.includes(nodeId)))
       stop(nodeIds)
     },
     [stop],
@@ -824,8 +875,14 @@ export default function KnowledgeNetwork({
   const synthesisMembers = picked.filter((nodeId) => synthesizable(course, nodeId))
   // Its third deletes them, all but the paper (v8.23.0).
   const deletable = picked.filter((nodeId) => nodeId !== course.rootId)
-  // The picked lessons being written, which the bar can stop at once (v9.78.0).
-  const pickedWriting = picked.filter((nodeId) => writing(nodeId))
+  // The picked lessons being written, which the bar can stop at once
+  // (v9.78.0), and those queued to be written again (v9.83.0).
+  const pickedWriting = picked.filter((nodeId) => writing(nodeId) || rewriteQueue.includes(nodeId))
+  // The picked lessons the bar's Rewrite writes (v9.83.0): again if
+  // written, for the first time if not (Patrick), but none already being
+  // written or waiting to be. Not on a hidden selection: nothing there would
+  // show them.
+  const pickedRewritable = hidden ? [] : picked.filter((nodeId) => !pickedWriting.includes(nodeId))
   // A pick already inside another pick makes the group redundant.
   const redundant = redundancy(course, synthesisMembers)
   const synthesize = () => {
@@ -869,7 +926,12 @@ export default function KnowledgeNetwork({
       <div className="knowledge-canvas" ref={wrapRef}>
         {/* Keyed, so the pyramid gets an engine of its own rather than the
             force view's, with its forces swapped under it. */}
-        <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
+        <KnowledgeGraph
+          key={view}
+          {...graphProps}
+          pyramid={view === 'pyramid'}
+          pictures={pictures}
+        />
 
         <KnowledgeControls
           stagedOpen={tourStage === 'controls'}
@@ -881,6 +943,11 @@ export default function KnowledgeNetwork({
             // would otherwise stay lit until the pointer moved.
             setHoverId(null)
             writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
+          }}
+          pictures={pictures}
+          onPictures={(mode) => {
+            setPictures(mode)
+            writePreference(PICTURES_KEY, mode)
           }}
           onFit={() => setFitSignal((count) => count + 1)}
           pinnedCount={pinned}
@@ -912,6 +979,11 @@ export default function KnowledgeNetwork({
             <SelectionBar
               count={picked.length}
               allKnown={allKnown}
+              knownCount={
+                allKnown
+                  ? picked.length
+                  : picked.filter((nodeId) => !course.known.includes(nodeId)).length
+              }
               hidden={hidden ? { extra: hidden.extra, onUnhide: unhide } : undefined}
               onKnown={() => {
                 if (hidden) {
@@ -923,6 +995,7 @@ export default function KnowledgeNetwork({
                 dispatch(knowledgeKnownSet({ threadId, nodeIds: picked, known: !allKnown }))
               }}
               canSynthesize={synthesisMembers.length >= 2}
+              synthesisCount={synthesisMembers.length}
               synthesizing={synthesizing}
               redundantNote={
                 redundant
@@ -933,7 +1006,9 @@ export default function KnowledgeNetwork({
               synthesisError={synthesisError}
               writingCount={pickedWriting.length}
               onStop={() => stopLessons(pickedWriting)}
-              canHide={deletable.length > 0}
+              rewriteCount={pickedRewritable.length}
+              onRewrite={() => rewriteLessons(pickedRewritable)}
+              hideCount={deletable.length}
               onHide={() => hideItems(picked, true)}
               onClear={clearSelection}
               width={size.width}
@@ -947,6 +1022,17 @@ export default function KnowledgeNetwork({
           <KnowledgeLegend
             hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
             pyramid={view === 'pyramid'}
+          />
+          <GraphHelp
+            label="Knowledge graph help"
+            tour="knowledge-help"
+            tips={[
+              'Click a node for its lesson · double-click to break it down',
+              'Drag a node to pin it',
+              '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, rewrite or stop their lessons, hide them, or ask Nova about just them',
+              'Drag to pan · scroll to zoom',
+              'Esc clears the selection and highlights; again, it closes the lesson',
+            ]}
           />
           <FindBar
             query={findQuery}
@@ -985,7 +1071,7 @@ export default function KnowledgeNetwork({
           onRetry={() => write(map, shownId)}
           onQuick={() => quick(map, shownId)}
           onStop={() => stopLessons([shownId])}
-          onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeId: shownId }))}
+          onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
           onHide={(nodeId) => hideItems([nodeId])}
           onDelete={forgetItem}
           onHover={setPointedId}

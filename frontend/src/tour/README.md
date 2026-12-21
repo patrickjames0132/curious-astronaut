@@ -106,8 +106,9 @@ away. `'assistant'` does both jobs at once as of v7.10.0: it opens the panel
 — folded by default there too, and for the same reason. Entering a step with no stage fires `onStage(undefined)`, which is
 the caller's cue to put drawers away again. **A tour leaves the screen as it
 found it** (2026-11-29): everything a stage opened closes once the walk moves
-off it, or the tour ends — the controls panel re-collapses, the seed the
-detail stops selected is deselected, Nova's panel closes, the lesson closes —
+off it, or the tour ends — the controls panel re-collapses, the paper the
+detail stops selected (the most-cited one on screen but the seed, since
+v9.81.0: the seed's panel has no ⋮ for Jump off) is deselected, Nova's panel closes, the lesson closes —
 but only what the *tour* opened. Each site remembers whether it did the
 opening, so a panel the reader already had open stays open. Consecutive stops
 with the same stage keep it open throughout. A staged step's target may
@@ -127,12 +128,27 @@ surface first (a stop on the canvas itself: the Citation Graph's "Click on a
 paper to open it", the Knowledge Graph's "Click on a node for its lesson"),
 then its controls, then the way out (**Return to menu**, the ↑, titled the
 same in every tool's tour, after any "Back to …" pill), then Nova, then the
-legend, then the find bar, then the panel a click opens. The Citation Graph
+legend, then the find bar, then the panel a click opens (the graph tours
+reordered since, below). The Citation Graph
 was reshaped to it first: its canvas got a `data-tour="graph"` anchor and
 the legend a `data-tour="legend"` one, "Open a paper" (pointed at the
 controls' hint line) became the opening stop, and Nova's chat stops moved
 out; they came back as the shared Nova stops below, which every tool tour
-now carries. The Reader followed: the paper, then what sits on it (Give
+now carries.
+
+**The graphs' panels moved up (Patrick, v9.81.0).** Both graph tours open by
+saying *click something*, and the panel that click opens came 20-odd cards
+later, after the controls and every Nova stop, so the main feature arrived
+last. They now run: the click, **the panel it opens** (the Citation Graph's
+seven detail stops: the panel, then **Pin it in place** on the pin alone and
+**Jump off from here** on the ⋮ alone, once one stop over both, the Knowledge Graph's six lesson stops, then its
+Synthesize stop), what's always on the canvas (**legend → help ⓘ → find**,
+the ⓘ being each graph's bottom-center gesture list, `graph/controls/GraphHelp`,
+its stop titled **Hints and Tips** on both and summing the list up in a step's
+optional `bullets`, the one stop shape that lists rather than tells),
+the folded controls, the way out (any "Back to …", then Return to menu), and
+Nova last, its stops long and the same on every page. The other tool tours
+keep the shared order below. The Reader followed: the paper, then what sits on it (Give
 Lecture On Paper, the margin notes from the Knowledge Graph and Criticisms),
 then reading it (citations, the highlight menu, ⌥-drag boxes, each its own
 short stop), then Contents and Text or PDF, Return to menu, and Nova. Its
@@ -303,4 +319,9 @@ panel is closed, or at the open panel (`NOVA_SPOT`). Gating on the astronaut
 alone dropped every Nova stop when the reader already had the panel open. The
 cards tour's "Meet Nova" points at the astronaut first. Every tour's panel
 stops then open with `CHAT_WITH_NOVA` ("Chat with Nova"), staged
-`'assistant'`, which opens the panel and says what just opened.
+`'assistant'`, which opens the panel and says what just opened. The shared
+`NOVA_PANEL_STOPS` then start with **Dock it, or pop it out** (v9.81.0,
+Patrick: its own card, once the tail of "Chat with Nova"), outlining the
+dock buttons and the ✕ together (`data-tour="nova-dock"` on Teacher's
+`.teacher-head-right`). On the Citation Graph it follows "Answers you can
+trace", on the Reader "Quotes you can trace".

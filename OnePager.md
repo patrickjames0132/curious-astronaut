@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.78.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.89.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -18,7 +18,7 @@
 > This file holds the product vision and the working roadmap — the **Backlog**
 > below is the open work. The full shipped history (every item's story +
 > version tag) lives in [docs/history/](docs/history/README.md); the notable-bugs
-> log in [docs/bugs.md](docs/bugs.md); the per-version chronology in git tags.
+> log in [docs/bugs/](docs/bugs/README.md); the per-version chronology in git tags.
 > Keep all three current as phases ship.
 
 ---
@@ -274,7 +274,10 @@ than deleted so the plan doesn't get re-proposed.
       every one optional, and an install with no AI model is now a working
       app (search, the Citation Graph, the Reader, Skylab) rather than one
       whose every feature fails (see [docs/history/](docs/history/README.md)).
-      What is left is the no-Python path below.
+      What is left is the no-Python path below. **A Docker image shipped in
+      v9.84.0** (`Dockerfile`, [docs/docker.md](docs/docker.md)): it needs
+      no Python, but it does need Docker and a clone until the image is
+      published (see the ticket below).
 
       **The options, kept here in summary:** A **Docker image** is the
       obvious one (a single `docker run`, no toolchain at all) and its cost is
@@ -291,6 +294,42 @@ than deleted so the plan doesn't get re-proposed.
       v7.13.0, so a one-command install no longer has to end at a paid API
       key — a guided first-run should offer the keyless Ollama path.)
       *(Filed 2026-08-16.)*
+
+- [ ] **Read API keys from environment variables, so ECS can supply them**
+      (Patrick, 2026-12-20; follow-up to the Docker image, v9.84.0) — keys
+      live only in `config.json` today; nothing reads them from the
+      environment. On ECS that means entering them in the setup modal once and
+      keeping them in `config.json` on EFS, when the standard AWS shape is
+      task secrets from Secrets Manager arriving as environment variables. To
+      settle while building:
+      - **Which variables.** The vendors' own names (`ANTHROPIC_API_KEY`,
+        `OPENAI_API_KEY`, `S2_API_KEY`, …) are what people already set;
+        `CLAUDE.md`'s caveats still name them, from before keys moved into
+        `config.json`.
+      - **Precedence and saving.** An environment key should win over the
+        file, and a save from Settings must not write it into `config.json`
+        (or the secret ends up on disk after all). Settings should show the
+        key as set by the environment, read-only.
+      - **Keyless and first-run logic** (`configured`, `agent_ready`, the
+        setup modal) must count an environment key as configured, or a
+        deployed copy greets its owner with the setup modal.
+      - **Skylab's kernel must not inherit them.** Notebooks run as child
+        processes of the app, so scrub these variables from the kernel's
+        environment (today no `*KEY*` variable reaches it; keep that true).
+
+- [ ] **Publish the Docker image, so people `docker pull` instead of
+      building** (Patrick, 2026-12-20; follow-up to v9.84.0) — the image is
+      built from a clone today (`docker build -t curious-astronaut .`). Push
+      it from `release.yml` on each `v*` tag, alongside PyPI, most likely to
+      the GitHub Container Registry (`ghcr.io/patrickjames0132/curious-astronaut`,
+      free for a public repo, authenticated by the workflow's own
+      `GITHUB_TOKEN`, so nothing secret is stored). To settle: **both CPU
+      architectures** (`linux/amd64` and `linux/arm64`, via buildx, so it runs
+      on Apple Silicon and Graviton alike); tags (`9.84.0` and `latest`);
+      whether a failed image push should block the release or only report,
+      given the PyPI upload can't be undone; and the README's Docker section
+      switching from `docker build` to `docker pull`. Then `docs/docker.md`'s
+      ECR steps can pull from there rather than build locally.
 
 - [ ] **Nowhere to try it, and nowhere that explains it** — Curious Astronaut is public on
       GitHub with a thorough README, and that reaches developers who already
@@ -381,7 +420,7 @@ than deleted so the plan doesn't get re-proposed.
       real question `conversational` would skip the library unchallenged.
       **Never observed** — it was the first suspect when a v6.7.0 answer
       skipped the search, but the log said `kind=answered` and the real cause
-      was elsewhere (`docs/bugs.md`). Narrowed pre-emptively in v6.7.1
+      was elsewhere (`docs/bugs/`). Narrowed pre-emptively in v6.7.1
       (`answered` is the prompt's default; any question on any subject
       qualifies). Watch with `grep 'answer kind=' data/curious-astronaut.log` — a
       `conversational` line on a turn that clearly asked something is the
@@ -517,14 +556,6 @@ than deleted so the plan doesn't get re-proposed.
 > keeps the parked long-term items (interactive visuals, cross-paper memory,
 > verified resources).
 
-- [ ] **The course paper's own figures, in Nova's answers** — in the
-      Knowledge Graph, Nova can show library figures but not the paper's
-      own: `show_figure` needs a numbered paper, and the `knowledge` view
-      runs with `paper_search=False` and no graph, so the course's paper has
-      no number (still true after v9.71.0, which numbered the course's own
-      items). Number it (as the Reader's view does with its paper, or a
-      one-paper list) so `show_figure` and `read_paper` reach it. Found while
-      answering the "What Nova knows" investigation. *(Patrick, 2026-12-17.)*
 - [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
       practise and check what the reader has learned, not only self-reported
       check-offs. Shape settled with Patrick (2026-12-19):
@@ -549,9 +580,6 @@ than deleted so the plan doesn't get re-proposed.
         "later stage" **challenger agent**, absorbed here), and spaced
         review of missed questions.
       *(Patrick, 2026-12-17; shaped 2026-12-19.)*
-- [ ] **Pyramid nodes as cards** — in the pyramid view, a node may want a
-      new shape: a rectangular card with the lesson's lead image and a short
-      summary of the lesson. *(Patrick, 2026-12-17.)*
 - [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
       is thinking it over (2026-12-17).* Order the concepts from the most
       foundational at the bottom to the most complex at the top. The Pyramid
@@ -563,6 +591,71 @@ than deleted so the plan doesn't get re-proposed.
       graph, not a ranking by how foundational a concept is. The two are not
       equivalent. Decide which the pyramid should show (or whether both, as a
       choice) before changing anything. *(Patrick, 2026-12-17.)*
+- [ ] **Nova shows a lesson's own images** — *built, then parked
+      2026-12-20 while Patrick thinks it over.* Nova reads the course's
+      lessons (v9.71.0: the open one whole, others with `read_lesson`), but
+      as text: `courseContext` strips their `<<FIG n>>` markers and the
+      images never reach the server, so to show a picture a lesson already
+      holds, Nova has to source it again (since v9.80.0 the paper is `[1]`,
+      so a paper figure can be found with `show_figure`; a library or web
+      one can't). Patrick's aim: save that sourcing, the tokens and the
+      searches; Nova can still use the web, the library and the paper.
+
+      **What's built** (gate-green, never tried in the browser): parked as
+      commit `236a02d` at `refs/parked/lesson-images` (local to this Mac's
+      repo, not pushed), on main `f3adb7c` (v9.80.0). Restore with
+      `git switch -c feature/lesson-images refs/parked/lesson-images`, then
+      merge main; delete the ref (`git update-ref -d refs/parked/lesson-images`)
+      once it ships or is dropped.
+      - The frontend sends each written lesson's pictures with its item
+        (`images`, lead first: image, caption, credit, label, link, paper,
+        provider); `context.course_items` keeps at most 8, only our own paths
+        or https URLs (`LessonImage` on `CourseItem`).
+      - `read_lesson` ends with the lesson's pictures, numbered
+        (`lesson_image_list`); lessons the prompt carries whole (the open
+        one, the picked ones) list theirs too.
+      - A new tool, `show_lesson_figure(concept, figure)`, places one with
+        its original credit and link, charges a step and the figure budget,
+        and counts as drawing on the lesson (lights it, grounds the answer).
+        Its chip reads "Showed Figure 6.1 of the lesson on Q-learning" and
+        finds its figure by a new `FigureTrace.slot`.
+      - Tests, READMEs and the tour's "Nova, beside the course" step are
+        updated.
+
+      **The open question** (Patrick): what if there's a good image online
+      that Nova skips in favour of a lesson's image that doesn't actually
+      reflect the question? A real risk, from the wording, not the tool: the
+      built prompt makes the lesson's picture a *default* ("place it with
+      show_lesson_figure rather than finding a picture again… search for
+      one only when no lesson has it"), and a lesson's pictures were chosen
+      for its concept, not for the question's angle on it. Nova judges every
+      picture by its caption (a paper's from the full read, a library's from
+      its passage, the web's from the result), so a lesson picture is no
+      worse to judge; what it saves is real when it is the right one.
+
+      **Where we left off, my recommendation: a shortcut for an exact match,
+      not a default.**
+      - Prompt: "If a lesson's picture shows exactly what the question asks
+        about, show it rather than finding it again. If none fits the
+        question as asked, look in the paper, the library or the web as you
+        would anyway; a lesson's picture is not a substitute for a better
+        one."
+      - The tool's docstring (which the model reads too) says the same,
+        replacing its "use this rather than find it again".
+      - Drop "search for one only when no lesson has it".
+      The worst case then is a search Nova could have skipped, as before
+      this change, never the wrong picture. *(Patrick, 2026-12-19; parked
+      2026-12-20.)*
+- [ ] **Speech bubbles: Auto that suits the course** — the Graph view's
+      speech bubbles shipped in v9.82.0 with Auto capped at seven in view,
+      a stopgap (Patrick: the count "may need to depend not only on zoom,
+      but total number of concepts in the graph view as well. And the chat
+      bubbles need to be evenly spread around the graph"). Make Auto's count
+      follow the course's size as well as the zoom, and spread the ones it
+      shows evenly over the graph rather than letting importance bunch them
+      (`placeBubbles`, `BUBBLE_LIMIT` in `knowledge/bubbles.ts`). A
+      reader-set count was tried and taken out, so this stays automatic.
+      *(Patrick, 2026-12-20.)*
 
 ### Citations & graph data
 
@@ -707,7 +800,7 @@ than deleted so the plan doesn't get re-proposed.
       investigate per provider before deciding: how common, whose date is wrong
       (the seed's or the reference's), and whether the graph should clamp,
       flag, or trust. If it's genuinely upstream, the finding belongs in
-      `docs/bugs.md`'s Upstream half, justifying whatever guard ships. *(From
+      `docs/bugs/`'s Upstream half, justifying whatever guard ships. *(From
       the `todos.md` inbox, 2026-07-17.)*
 - [ ] **Reevaluate how Latest Publications distribute across their bands — the
       spread should read more uniform, without a recency-bias pattern** — the
@@ -851,6 +944,18 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **A read chip on the paper already open goes nowhere** — in Nova's
+      steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
+      paper, in the Reader (v9.41.0), but only when it is a different paper
+      from the one whose views are open. On the paper you're already in (as
+      in the Knowledge Graph's chat since v9.80.0, where the course's paper is
+      `[1]`) the click does nothing visible, and it should take you to that
+      paper's Reader. Where to start: `TraceLine` in
+      `teacher/transcript/ChatMessage.tsx` calls `found.onPaper`, which over a
+      graph spotlights the node (`onRefClick`) and without one re-seeds the
+      paper (`onPaperSeed`); re-seeding the paper already open is likely the
+      no-op. Check `[n]` citation chips for the same paper too, since they go
+      the same way. *(Patrick, 2026-12-20, found testing v9.80.0.)*
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
@@ -1332,7 +1437,7 @@ than deleted so the plan doesn't get re-proposed.
 - [ ] **Publish only from a commit whose CI is green** — filed 2026-10-24
       after v8.36.1 through v8.38.0 published while CI on `main` was red
       (a HIGH CVE in `filelock`, fixed in v8.38.1; the story is in
-      [docs/bugs.md](docs/bugs.md)). Today `release.yml` runs on the `v*`
+      [docs/bugs/](docs/bugs/README.md)). Today `release.yml` runs on the `v*`
       tag alone and never looks at `ci.yml`, so a red gate doesn't stop a
       PyPI upload, and a PyPI version can't be replaced, only yanked.
       Options, roughly in order of preference:
@@ -1423,7 +1528,7 @@ than deleted so the plan doesn't get re-proposed.
       against a corpus whose shards are intact and confirm it reports a clean
       bill, since tonight's evidence that the shards *are* intact came from a
       hand-rolled `gzip -t` sweep rather than from the command itself. See
-      `docs/bugs.md`'s "A dropped connection looks exactly like a finished
+      `docs/bugs/`'s "A dropped connection looks exactly like a finished
       download" for why each path exists. *(Found 2026-08-16.)*
 
 - [ ] **Rename `integrations/` to `providers/`** — `src/curious_astronaut/integrations/`
@@ -1515,7 +1620,7 @@ than deleted so the plan doesn't get re-proposed.
       `docs/predict-vs-compute.md` (its whole regime table is about the rules
       being replaced), the STOP/SKIP/tau rows in `docs/constants.md`, the relevant
       `docs/configuration.md` prose, and the STOP/SKIP-era memories. `history/`
-      and `bugs.md` stay **verbatim** as always. (The 2026-07-22/23 research-reset
+      and `bugs/` stay **verbatim** as always. (The 2026-07-22/23 research-reset
       scrub already retired the *model/pipeline* material; this ticket is the
       *rules* half, which couldn't go until the rules do.) *(Filed 2026-07-23.)*
 - [ ] **Audit every constant in `src/` for config-knob-worthiness — then decide
@@ -1542,7 +1647,7 @@ than deleted so the plan doesn't get re-proposed.
       un-executable since the src-layout migration and nobody noticed, because no
       nox session runs a notebook; `precommit` lints notebook *identifiers*, which
       makes them feel covered while their correctness is checked by no one (see
-      `docs/bugs.md` → "Two of the three research notebooks had been un-executable
+      `docs/bugs/` → "Two of the three research notebooks had been un-executable
       for weeks"). **Carry this forward into the rebuilt research** (the
       `research-reset` restart): whatever notebook lives beside a fitted artifact
       needs a `notebooks` nox session running `jupyter nbconvert --execute` over
@@ -1635,7 +1740,10 @@ than deleted so the plan doesn't get re-proposed.
       paths) shipped in v8.1.0 before it. **So all that remains of this ticket
       is deploy** — and it is the genuinely open one: no target has been chosen,
       and the service needs an LLM vendor (a key, or a local model beside it)
-      and a writable `data/`, so it isn't a static host. *(From the `todos.md`
+      and a writable `data/`, so it isn't a static host. **The first target
+      shipped in v9.84.0**: a Docker image of the app, for local runs and
+      ECR/ECS ([docs/docker.md](docs/docker.md)); keys from the environment
+      and a published image are filed under Reach & access. *(From the `todos.md`
       inbox, 2026-07-20; narrowed 2026-08-09 when CI shipped, and again
       2026-09-27 when publishing did — leaving only deploy.)*
 
@@ -2191,20 +2299,70 @@ than deleted so the plan doesn't get re-proposed.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.
-      7. **Local Docker**: a Jupyter image with the workspace folder mounted.
-         Since stage 5 it has a second purpose: **the real sandbox for
-         Nova's Autonomous mode**, where model-written code can't touch the
-         reader's machine beyond the mounted folder. **When it lands, remove
-         the warning in Nova's run mode switch** ("Nova's code runs on this
-         computer with your permissions…", `skylab/RunModePicker`; Patrick,
-         2026-12-09), or say there what the sandbox does and doesn't reach.
-      8. **The reader's own AWS**, which **starts with a research ticket**:
+      7. **Remote kernels, by URL** (Patrick, 2026-12-20; replaces "Local
+         Docker"). The reader gives Skylab a **Jupyter server URL and token**,
+         and notebooks run there. Local Docker or AWS makes no difference to
+         the app: it is all in the connection details. This is how the field
+         does it: VS Code's "Existing Jupyter Server", Colab's "Connect to a
+         local runtime" (Google ships a Docker image, you paste the URL from
+         its logs) and JupyterLab's own `--gateway-url`. It is also **the
+         real sandbox for Nova's Autonomous mode**: the kernel's container
+         never gets the Anthropic key, `config.json` or `data/`, which is
+         what OpenAI's and Anthropic's agent-sandbox guides both recommend
+         (keep the app's keys outside the environment where model-written
+         code runs). **When it lands, remove the warning in Nova's run mode
+         switch** ("Nova's code runs on this computer with your
+         permissions…", `skylab/RunModePicker`; Patrick, 2026-12-09), or say
+         there what the sandbox does and doesn't reach. *Run with limits*
+         (stage 5's held mode) can arrive with it.
+         - **Speak the kernel gateway API**, not just "a Jupyter server".
+           Plain Jupyter servers and Jupyter **Enterprise Gateway** share it,
+           so one client covers both: a simple setup is one container and its
+           URL; a heavier one points at an Enterprise Gateway that starts
+           **each kernel in its own container** (on Docker or Kubernetes),
+           the per-kernel isolation we built and parked, maintained by
+           someone else.
+         - **A kernel-provider seam comes first.** `services/skylab/kernels.py`
+           builds a local `KernelManager` directly today. Two providers: the
+           local process (today's) and the remote server (REST + WebSocket).
+           The multi-language ticket below needs the same seam: build it
+           once.
+         - **Files are the hard part.** "Files are the app's; kernels are only
+           compute" means a remote kernel can't see the workspace. Locally,
+           mount the folder into the container; remotely, Skylab syncs
+           through Jupyter's contents API or S3/EFS. The notebook's working
+           directory must match the paper's folder, or relative paths break.
+         - **Transport.** Accept `https`/`wss` or a tunnel (SSH, SSM); warn
+           on plain `http` to anything but localhost. The token is remote
+           code execution on that machine, so store it like an API key.
+         - **We ship the kernel image** (Jupyter server, ipykernel, the
+           scientific stack), as a target of the app's Dockerfile (shipped
+           in v9.84.0), so the local recipe is one `docker run`.
+         - **Not a Docker daemon URL.** Pointing the app at a Docker API
+           (`DOCKER_HOST=tcp://…`) was considered and rejected: whoever can
+           reach that API has root on the machine (Docker 26 refuses
+           unauthenticated TCP outright; OWASP says never expose it), and
+           ECS/Fargate expose no Docker API at all.
+         - **Later hardening, not blockers:** restrict the kernel's outbound
+           network (the sandbox guides recommend an egress allowlist, which
+           fights `%pip install`, so it wants a design), and a stronger
+           runtime than a plain container (gVisor, a microVM), since Nova
+           reads papers, which are untrusted input.
+         - **What happened to the first attempt.** A version where the
+           server drove the `docker` CLI, one container per kernel, was
+           built and gate-green, then parked 2026-12-19 and dropped
+           2026-12-20 in favour of this. Its lessons, should any of it come
+           back: Docker Desktop's CLI lives in `~/.docker/bin` (not on PATH)
+           and needs `docker-credential-desktop` beside it; ipykernel binds
+           to the connection file's ip and ignores `--ip`.
+      8. **Running the kernel image on the reader's own AWS**: since stage 7
+         makes the app indifferent to where the kernel runs, this is a
+         recipe, not app code, and it **starts with a research ticket**:
          ECS Fargate vs EC2 (Fargate has no GPUs), signing in via the reader's
          AWS SSO profile and never storing keys, a tunnel such as SSM rather
          than a kernel open to the internet, automatic idle shutdown (a
-         forgotten GPU instance is a real bill), and syncing files to and from
-         the remote machine (S3 or EFS). Only after the local stages have
-         proven the UI.
+         forgotten GPU instance is a real bill), and where the files live (S3
+         or EFS). Only after stage 7 has proven the UI locally.
 
       **Ticket: a visual debugger, built only if notebook use calls for it.**
       Breakpoints in the gutter, step over/into/out, a variables panel and a

@@ -5,11 +5,12 @@
  * The knowledge graph's controls, folded into a sliders button in the
  * top-left corner exactly as the citation graph's are (and styled by the same
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
- * button): 2D / Pyramid (v8.42.0; a 3D view sat between them until
- * v9.68.0), the citation graph's action row
- * (Release · Fit · Clear; no Refresh, since nothing here is refetched), and
- * the gesture hints. Folded by default, so the canvas is the reader's. Until
- * v8.17.0 it also showed the course's progress and a Next lesson button; the
+ * button): Graph / Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
+ * 3D view sat between them until v9.68.0), the citation graph's action row
+ * (Release · Fit · Clear; no Refresh, since nothing here is refetched).
+ * The gesture hints it held until v9.81.0 live behind the canvas's
+ * bottom-center ⓘ now (`graph/controls/GraphHelp`). Folded by default, so
+ * the canvas is the reader's. Until v8.17.0 it also showed the course's progress and a Next lesson button; the
  * lesson panel's footer keeps Next lesson.
  *
  * Authors:
@@ -19,9 +20,21 @@
 import { useEffect, useRef, useState } from 'react'
 import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
+import { type BubbleMode } from './bubbles'
 
 /** The course's two views: the force layout, or the pyramid. */
 export type KnowledgeView = '2d' | 'pyramid'
+
+/** The Image bubbles row's choices, with what each does. */
+const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
+  {
+    mode: 'fit',
+    label: 'Auto',
+    title: 'Show the most important lesson images in view, up to seven: zoom in for the rest',
+  },
+  { mode: 'all', label: 'All', title: 'Show every lesson’s image in a bubble beside its node' },
+  { mode: 'none', label: 'None', title: 'Show no lesson images on the graph' },
+]
 
 /**
  * Render the folding controls.
@@ -29,6 +42,8 @@ export type KnowledgeView = '2d' | 'pyramid'
  * @param props Component props.
  * @param props.view The view on screen.
  * @param props.onView Switch views.
+ * @param props.pictures Which speech bubbles the Graph view shows (v9.82.0).
+ * @param props.onPictures Change that.
  * @param props.onFit Fit the whole course in view.
  * @param props.pinnedCount Nodes pinned by dragging.
  * @param props.onRelease Unpin them all.
@@ -41,6 +56,8 @@ export type KnowledgeView = '2d' | 'pyramid'
 export default function KnowledgeControls({
   view,
   onView,
+  pictures,
+  onPictures,
   onFit,
   pinnedCount,
   onRelease,
@@ -50,6 +67,8 @@ export default function KnowledgeControls({
 }: {
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
+  pictures: BubbleMode
+  onPictures: (mode: BubbleMode) => void
   onFit: () => void
   pinnedCount: number
   onRelease: () => void
@@ -84,7 +103,7 @@ export default function KnowledgeControls({
           data-tour="knowledge-controls"
           aria-expanded={false}
           onClick={() => setCollapsed(false)}
-          title="Open the course controls — 2D / Pyramid, Release · Fit · Clear"
+          title="Open the course controls — Graph / Pyramid, Release · Fit · Clear"
           aria-label="Open the course controls"
         >
           <SlidersGlyph />
@@ -110,61 +129,81 @@ export default function KnowledgeControls({
         </button>
 
         <div className="ctrl-body">
-          <div className="ctrl-label">View</div>
-          <div className="layout-toggle">
-            <button
-              type="button"
-              className={view === '2d' ? 'on' : ''}
-              onClick={() => onView('2d')}
-            >
-              2D
-            </button>
-            <button
-              type="button"
-              className={view === 'pyramid' ? 'on' : ''}
-              onClick={() => onView('pyramid')}
-              title="Stack the course in rows: foundations at the bottom, the paper on top, and what you know lets you skip faded"
-            >
-              Pyramid
-            </button>
-          </div>
+          <section className="ctrl-section">
+            <h3 className="ctrl-sub">View</h3>
+            <div className="layout-toggle">
+              <button
+                type="button"
+                className={view === '2d' ? 'on' : ''}
+                onClick={() => onView('2d')}
+                title="Lay the course out freely, the paper at the centre and what it builds on around it, a lesson's picture in a bubble beside its node"
+              >
+                Graph
+              </button>
+              <button
+                type="button"
+                className={view === 'pyramid' ? 'on' : ''}
+                onClick={() => onView('pyramid')}
+                title="Stack the course in rows: foundations at the bottom, the paper on top, and what you know lets you skip faded"
+              >
+                Pyramid
+              </button>
+            </div>
+          </section>
+
+          {/* The Graph view's speech bubbles (v9.82.0): only that view has them. */}
+          {view === '2d' && (
+            <section className="ctrl-section">
+              <h3 className="ctrl-sub">Image bubbles</h3>
+              <div className="layout-toggle">
+                {PICTURE_MODES.map(({ mode, label, title }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={pictures === mode ? 'on' : ''}
+                    onClick={() => onPictures(mode)}
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* The citation graph's action row, less Refresh: nothing here is
               fetched that a refetch would change. */}
-          <div className="ctrl-btns knowledge-actions">
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onRelease}
-              disabled={pinnedCount === 0}
-              title="Unpin every node you dragged and let the layout settle"
-            >
-              Release {pinnedCount || ''}
-            </button>
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onFit}
-              title="Fit the course in view"
-            >
-              Fit
-            </button>
-            <button
-              type="button"
-              className="mini-btn"
-              onClick={onClear}
-              disabled={selectedCount === 0}
-              title="Clear the selection (Esc does the same)"
-            >
-              Clear
-            </button>
-          </div>
-
-          <p className="ctrl-hint">
-            Click a node for its lesson · double-click to break it down · drag a node to pin it ·
-            shift-click or alt-drag to select several, then check them off, synthesize, hide them or
-            stop their lessons, or ask Nova about just them · drag to pan, scroll to zoom
-          </p>
+          <section className="ctrl-section">
+            <h3 className="ctrl-sub">Actions</h3>
+            <div className="ctrl-btns">
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onRelease}
+                disabled={pinnedCount === 0}
+                title="Unpin every node you dragged and let the layout settle"
+              >
+                Release {pinnedCount || ''}
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onFit}
+                title="Fit the course in view"
+              >
+                Fit
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={onClear}
+                disabled={selectedCount === 0}
+                title="Clear the selection (Esc does the same)"
+              >
+                Clear
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </>

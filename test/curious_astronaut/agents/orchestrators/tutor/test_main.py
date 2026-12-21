@@ -176,6 +176,27 @@ def test_a_lesson_that_used_no_passage_says_nothing_of_the_library():
     assert tutor_main._library_block([]) == ""
 
 
+def test_a_lesson_ends_with_its_one_line_summary():
+    """v9.79.0: the tutor's plain one-liner comes after the text, for the
+    item's card on the pyramid; a lesson without one sends none."""
+    output = {"text": "TD bootstraps.", "summary": "  Learning from your own guesses.  "}
+    with tutor_main.lesson_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.lesson(DQN, "", [], ""))
+    assert streamed[-1] == tutor.LessonSummary(text="Learning from your own guesses.")
+    assert "Also return `summary`" in tutor_main.LESSON_PROMPT
+
+    output = {"text": "They meet.", "summary": "Two ideas, one update."}
+    with tutor_main.synthesis_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.synthesis_lesson("Bootstrapping", [DQN], DQN, []))
+    assert streamed[-1] == tutor.LessonSummary(text="Two ideas, one update.")
+
+    with tutor_main.lesson_agent.override(
+        model=TestModel(custom_output_args={"text": "TD bootstraps.", "summary": ""})
+    ):
+        streamed = list(tutor.lesson(DQN, "", [], ""))
+    assert not any(isinstance(event, tutor.LessonSummary) for event in streamed)
+
+
 def test_the_library_search_never_raises(monkeypatch):
     def broken(query):
         raise RuntimeError("no sources extra")

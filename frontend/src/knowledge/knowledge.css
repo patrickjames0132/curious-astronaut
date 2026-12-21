@@ -18,17 +18,6 @@
 }
 
 /* --- the controls (graph/graph.css's .ctrl-icon / .controls) and legend --- */
-.ctrl-label {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-/* The Release · Fit · Clear row, spaced like the toggles above it. */
-.knowledge-actions {
-  margin-top: 4px;
-}
 /* Share layout space so the legend and an expanded find never cover each other. */
 .knowledge-footer {
   position: absolute;
@@ -143,23 +132,87 @@
   white-space: nowrap;
   animation: pop var(--motion-pop) var(--ease-rise) both;
 }
+/* Every action a pill of one size, in its own ink (v9.83.0, Patrick: the
+   quiet word-marks beside the pills read as another font, another size): ✓ I
+   know these the accent, ◆ Synthesize the synthesis's teal, Rewrite gold,
+   Stop red, Hide grey. Each sets `--mark-ink`; a hover fills with it. */
 .knowledge-selection-mark {
+  --mark-ink: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 5px 12px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--mark-ink);
   border-radius: 999px;
   background: none;
-  color: var(--accent);
+  color: var(--mark-ink);
   font: inherit;
+  line-height: 1.2;
   cursor: pointer;
 }
 .knowledge-selection-mark:not(:disabled):hover {
-  background: var(--accent);
+  background: var(--mark-ink);
   color: var(--bg);
+}
+/* A click leaves no ring; the keyboard's focus still shows one. */
+.knowledge-selection-mark:focus {
+  outline: none;
+}
+.knowledge-selection-mark:focus-visible {
+  outline: 2px solid var(--mark-ink);
+  outline-offset: 2px;
+}
+.knowledge-selection-mark:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 /* "Synthesize" in the synthesis's teal (v8.23.0). */
 .knowledge-selection-mark.synthesis {
-  border-color: var(--knowledge-synthesis-ink);
-  color: var(--knowledge-synthesis-ink);
+  --mark-ink: var(--knowledge-synthesis-ink);
+}
+.knowledge-selection-mark.rewrite {
+  --mark-ink: var(--seed-ref);
+}
+.knowledge-selection-mark.stop {
+  --mark-ink: var(--stop-ink);
+}
+.knowledge-selection-mark.hide {
+  --mark-ink: var(--muted);
+}
+/* The stop square drawn as Nova's ask button draws it (a ■ character sat on
+   the baseline, below the word's middle); Rewrite and Hide carry the ⋮
+   menu's pencil and crossed-out eye. */
+.knowledge-selection-mark .stop-glyph {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.knowledge-selection-mark .lesson-menu-icon {
+  width: 14px;
+  height: 14px;
+}
+/* A pill's count (v9.83.0): how many it acts on, when fewer than the
+   selection, in a small round badge of its own ink, as a node's hidden
+   count is a badge on the graph. A hover inverts it with the pill. */
+.knowledge-selection-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--mark-ink);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+.knowledge-selection-mark:not(:disabled):hover .knowledge-selection-badge {
+  background: var(--bg);
+  color: var(--mark-ink);
 }
 /* Folded to its icons (v9.78.0): held to its row, wrapping as a last resort,
    its pills squared down to their glyphs. */
@@ -172,38 +225,9 @@
   border-radius: 18px;
 }
 .knowledge-selection.compact .knowledge-selection-mark {
+  justify-content: center;
   min-width: 30px;
   padding: 4px 8px;
-}
-/* Stop and Hide (v9.78.0): quiet marks after the pills, as Quick response
-   is on a working line; what the bar is for stays the loud part. Each an
-   icon and a word: the stop square drawn as Nova's ask button draws it (a ■
-   character sat on the baseline, below the word's middle), Hide the ⋮
-   menu's crossed-out eye. */
-.knowledge-selection-quiet {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 2px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.knowledge-selection-quiet:not(:disabled):hover {
-  color: var(--text-strong);
-}
-.knowledge-selection-quiet .stop-glyph {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.knowledge-selection-quiet .lesson-menu-icon {
-  width: 14px;
-  height: 14px;
-}
-.knowledge-selection-quiet:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 /* ✕ clears, as Esc does: the bar's last mark, small and round. */
 .knowledge-selection-clear {
@@ -220,15 +244,6 @@
 .knowledge-selection-clear:hover {
   background: var(--chip);
   color: var(--text-strong);
-}
-/* A redundant Synthesize. */
-.knowledge-selection-mark:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.knowledge-selection-mark.synthesis:not(:disabled):hover {
-  background: var(--knowledge-synthesis-ink);
-  color: var(--bg);
 }
 /* The note after a deletion sits where the selection bar was. */
 .knowledge-deleted {

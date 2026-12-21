@@ -90,7 +90,7 @@ Four separate walls, and they are not equally hard:
 two ways (repo root in a checkout, a `platformdirs` per-user dir once
 installed), the built frontend is bundled as `curious_astronaut/_frontend/`,
 and the example config is force-included. See
-[history/](history/README.md) for the mechanics and [bugs.md](bugs.md) for the
+[history/](history/README.md) for the mechanics and [bugs/](bugs/README.md) for the
 `parents[2]` anchor that made it necessary. **This option now works** —
 `pip install .` into a clean venv serves the real SPA.
 
@@ -104,6 +104,11 @@ Worth separating: the packaging work is useful immediately, publishing is a
 separate decision.
 
 ### B. Docker image (`docker run`)
+
+> **Built 2026-12-20**: the repo's `Dockerfile`; see [docker.md](docker.md).
+> The dependency split made it about 850 MB uncompressed, without the
+> `sources` extra. Not yet published to a registry, so it's built from a
+> clone.
 
 **Cost:** a Dockerfile, a base image choice, and a published image somewhere.
 The torch question is the whole story — at today's dependency set a Linux

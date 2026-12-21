@@ -51,6 +51,20 @@ describe('Tour', () => {
     expect(screen.getByText('2 / 2')).toBeTruthy()
   })
 
+  it('lists a stop’s bullets under its body', () => {
+    render(
+      <div>
+        <div data-tour="alpha" />
+        <Tour
+          steps={[{ ...STEPS[0], bullets: ['First point', 'Second point'] }]}
+          onClose={vi.fn()}
+        />
+      </div>,
+    )
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['First point', 'Second point'])
+  })
+
   it('walks Back, and Next becomes Done on the last stop', () => {
     const { onClose } = renderTour()
     const backButton = screen.getByText('Back') as HTMLButtonElement

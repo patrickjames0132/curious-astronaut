@@ -115,6 +115,11 @@ test/
     SelectionBar.test.tsx     — the selection bar folds to its icons when it
                                 doesn't fit its row (widths stubbed), stays
                                 named, and unfolds with room (v9.78.0)
+    cards.test.ts             — the pyramid's cards: the summary and its
+                                fallbacks, wrapping, a card's size (v9.79.0)
+    bubbles.test.ts           — the Graph view's speech bubbles: the picture
+                                shown, their place, their fade, the course
+                                weights, and which fit (v9.82.0)
   reader/
     paperRefs.test.ts         — a place found by number or label; the jump
                                 left for one paper's Reader

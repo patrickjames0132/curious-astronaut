@@ -150,12 +150,14 @@ def test_without_ar5iv_the_course_paper_figures_come_from_its_pdf(monkeypatch):
     assert [(candidate.key, candidate.image, candidate.link) for candidate in found] == [
         ("pdf:tok:0", "/api/pdf_figure/tok/0", "https://arxiv.org/pdf/1312.5602#page=2")
     ]
+    # Its paper, for the card to open in the Reader (v9.83.0).
+    assert (found[0].paper, found[0].provider) == ("1312.5602", "s2")
 
 
 def test_searched_papers_give_their_best_matching_figures(monkeypatch):
     hits = [
         {"node": {"title": "No arXiv", "arxiv_id": None}},
-        {"node": {"title": "Dueling DQN", "arxiv_id": "1511.06581"}},
+        {"node": {"id": "dueling", "title": "Dueling DQN", "arxiv_id": "1511.06581"}},
         {"node": {"title": "No render", "arxiv_id": "0000.00000"}},
     ]
     searched = []
@@ -181,6 +183,8 @@ def test_searched_papers_give_their_best_matching_figures(monkeypatch):
     ]
     assert found[0].credit == "Dueling DQN"
     assert found[0].link == "https://arxiv.org/abs/1511.06581"
+    # The paper's node id, under the provider searched (v9.83.0).
+    assert (found[0].paper, found[0].provider) == ("dueling", "s2")
 
     def boom(query, limit):
         raise RuntimeError("429")
@@ -371,6 +375,28 @@ def test_the_tools_keep_to_their_budgets(library, no_web, monkeypatch):
         "Image 1 is already placed: its marker is <<FIG 1>>."
     )
     assert images.show_image(context, 2, "d").startswith("No images left")
+
+
+def test_a_placed_paper_figure_names_its_paper():
+    """v9.83.0: the placed image carries the candidate's paper and provider,
+    so the lesson's card opens the paper's Reader, not its arXiv page."""
+    deps = _deps()
+    deps.candidates = [
+        images.Candidate(
+            key="ar5iv:x",
+            origin="paper",
+            image="/api/figure_proxy?src=x",
+            caption="Figure 2: The dueling architecture.",
+            credit="Dueling DQN",
+            link="https://arxiv.org/abs/1511.06581",
+            paper="dueling",
+            provider="s2",
+        )
+    ]
+    images.show_image(_Context(deps), 1, "")
+    placed = deps.images[0]
+    assert (placed.paper, placed.provider) == ("dueling", "s2")
+    assert placed.link == "https://arxiv.org/abs/1511.06581"
 
 
 def test_a_search_never_offers_the_same_image_twice(library, no_web, monkeypatch):

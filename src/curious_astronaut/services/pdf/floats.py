@@ -342,7 +342,7 @@ def extract_floats(path: str | Path, *, max_floats: int, max_pages: int) -> list
     The caps are the caller's, on purpose: a paper wants paper-sized limits
     (``config.pdf.research_papers``), while an uploaded textbook
     must be mined cover to cover (``config.pdf.library_documents`` — a 550-page book
-    keeps its chapter-12 figures; see docs/bugs.md, the Sarsa(λ) incident).
+    keeps its chapter-12 figures; see docs/bugs/, the Sarsa(λ) incident).
 
     Args:
         path: Filesystem path to the PDF.

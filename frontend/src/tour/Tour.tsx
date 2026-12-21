@@ -38,6 +38,9 @@ export interface TourStep {
   title: string
   /** The bubble's body text. */
   body: string
+  /** Short points listed under the body, one per line (v9.81.0): for a
+   *  stop that sums up several things, like a graph's help ⓘ. */
+  bullets?: string[]
   /** What this step needs the caller to stage first (open a drawer/panel) —
    *  passed to `onStage` on entry. A staged step's target is allowed to be
    *  absent at mount; the tour polls for it briefly after staging. */
@@ -483,6 +486,13 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
           </button>
         </div>
         <p>{step.body}</p>
+        {step.bullets && (
+          <ul className="tour-bullets">
+            {step.bullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
+        )}
         <div className="tour-foot">
           <button type="button" className="tour-skip" onClick={() => onClose(false)}>
             Skip tips

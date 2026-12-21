@@ -20,6 +20,7 @@ import { readSSE } from './sse'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
 import type { CellEvent } from './skylab'
+import type { KnowledgePaper } from './knowledge'
 
 /**
  * Where a question is asked from (v9.0.0), and what that view lends the
@@ -728,6 +729,8 @@ export interface AnswerFigure {
   /**
    * The paper's node id, for a paper's figure (v9.41.0): the link opens its
    * Reader at the figure when this exploration has a thread for the paper.
+   * A lesson's paper figures carry it too since v9.83.0, sometimes as the
+   * paper's arXiv id, which opens the paper just the same.
    */
   paper?: string | null
   /**
@@ -1023,6 +1026,9 @@ export interface ThreadContext {
 export interface CourseContext {
   /** The paper the course is about. */
   paper: string
+  /** That paper itself (v9.80.0), numbered [1] for Nova so it can read it
+   *  whole and show its figures. */
+  source?: KnowledgePaper
   /** The title of the item whose lesson is open, if any. */
   open: string | null
   items: {

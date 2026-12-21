@@ -45,6 +45,8 @@ describe('courseContext', () => {
   it('lists the paper first, then the course in teaching order, with links and check-offs', () => {
     const context = courseContext(course())
     expect(context.paper).toBe('Playing Atari')
+    // The paper itself (v9.80.0), for Nova to number [1] and show figures from.
+    expect(context.source).toEqual({ id: 'dqn', title: 'Playing Atari' })
     expect(context.open).toBe('Q-learning')
     expect(context.items[0]).toMatchObject({
       id: 'playing atari',

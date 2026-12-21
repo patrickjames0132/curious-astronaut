@@ -27,6 +27,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import ThreadList from './ThreadList'
+import Fold from '../ui/Fold'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
@@ -36,6 +37,7 @@ import LibraryLetters from './LibraryLetters'
 import { useBusy } from '../tools/busy'
 import { LIBRARY_EMBEDDING_BUSY } from '../library/Sources'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
+import ProviderLogo from '../ui/ProviderLogo'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
 import { needsExtra, useExtraReady } from '../setup/readiness'
@@ -115,6 +117,10 @@ interface ProviderPickerProps {
  * entry it looked like a second control. The browser's list is anchored
  * where readers expect a select's to be.)
  *
+ * **Both states badge the cylinder** with the chosen source's logo, small
+ * in its upper-right corner (v9.88.0, Patrick), so the rail says which
+ * database is live even collapsed, where the name has no room.
+ *
  * **Collapsed** there is no width to show a value in, so the cylinder stands
  * alone and the choice moves into a popup opening to the right of the rail.
  * **One click there selects and closes** — unlike the chat bar's source
@@ -136,8 +142,11 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
   if (labelled)
     return (
       <label className="rail-item rail-provider-row" data-tour="provider" title={title}>
-        <span className="rail-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
+          <span className={`rail-provider-badge is-${provider}`}>
+            <ProviderLogo provider={provider} />
+          </span>
         </span>
         <select
           value={provider}
@@ -171,8 +180,11 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
         title={title}
         aria-label={`Data source: ${PROVIDER_LABEL[provider]}`}
       >
-        <span className="rail-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
+          <span className={`rail-provider-badge is-${provider}`}>
+            <ProviderLogo provider={provider} />
+          </span>
         </span>
       </button>
       {menu.present && (
@@ -257,6 +269,15 @@ export default function SideBar({
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
   const [expandedId, setExpandedId] = useState(openSessionId)
+  // The bottom band's glyphs cascade in top to bottom on load (v9.89.0).
+  // The stagger lives under `.is-entering` and lifts after a second, so the
+  // theme glyph, which replays its entrance on every swap, doesn't wait its
+  // turn in the cascade each time the theme changes.
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setEntering(false), 1000)
+    return () => clearTimeout(timer)
+  }, [])
   // A question asked lifts its exploration to the top; it slides there.
   const sessionList = useRef<HTMLDivElement>(null)
   useSlide(
@@ -310,12 +331,13 @@ export default function SideBar({
             onResummarize={() => onResummarizeSession(session.id)}
             onDelete={() => onDeleteSession(session.id)}
           />
-          {session.id === openSessionId && expandedId === session.id && (
+          {/* Eases open and shut (`ui/Fold`) rather than snapping. */}
+          <Fold open={session.id === openSessionId && expandedId === session.id}>
             <ThreadList
               explorationId={session.id}
               onNavigate={() => explorationsDialog.current?.close()}
             />
-          )}
+          </Fold>
         </div>
       ))}
       {sessions.length === 0 && (
@@ -329,7 +351,7 @@ export default function SideBar({
 
   return (
     <nav
-      className={`rail${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}`}
+      className={`rail${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}${entering ? ' is-entering' : ''}`}
       data-tour="rail"
       data-explorations={sessions.length}
       aria-label="Main"
@@ -478,7 +500,7 @@ export default function SideBar({
               (Patrick, 2026-12-17), folded or open (v9.75.0), and open, the
               spinner after the name too — seen even if the reader left
               Skylab meanwhile. */}
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             <SkylabIcon size={16} bubbling={!!opening || runningNotebooks.length > 0} />
           </span>
           {open && <span className="rail-label">Skylab</span>}
@@ -524,7 +546,7 @@ export default function SideBar({
               2026-12-17), the sibling of the bubbling beaker and the
               sparkling telescope, folded or open (v9.75.0); open, a pill
               like Skylab's too. */}
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             {libraryWork ? <LibraryLetters /> : '📚'}
           </span>
           {open && <span className="rail-label">Library</span>}
@@ -546,7 +568,7 @@ export default function SideBar({
           onClick={onOpenSettings}
           title="Settings — the app's configuration, editable in place"
         >
-          <span className="rail-glyph settings-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in settings-glyph" aria-hidden="true">
             ⚙
           </span>
           {open && <span className="rail-label">Settings</span>}
@@ -576,7 +598,7 @@ export default function SideBar({
           onClick={onStartTour}
           title="A quick guided tour of the tools on screen"
         >
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             ?
           </span>
           {open && <span className="rail-label">Help</span>}

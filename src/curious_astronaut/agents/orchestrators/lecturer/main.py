@@ -382,7 +382,7 @@ def _writes_beats_as_text(model: Any) -> bool:
     """Whether a model's beats must come as native structured text.
 
     Gemini sends each function call whole, never as argument deltas
-    (docs/bugs.md), so its output tool can't stream; every other vendor
+    (docs/bugs/), so its output tool can't stream; every other vendor
     streams the tool's arguments as they're written.
 
     Args:
@@ -404,7 +404,7 @@ def streamed_beats(
     whatever the partial view hadn't. Shared by the graph lecture and the
     guided read (v8.50.0).
 
-    **Gemini writes the beats as text** (v9.72.0, see docs/bugs.md): its
+    **Gemini writes the beats as text** (v9.72.0, see docs/bugs/): its
     function calls arrive whole, never as argument deltas, so through the
     output tool every beat landed at once when the lecture ended. On Gemini
     the run asks for native structured output instead — the same

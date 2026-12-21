@@ -2192,7 +2192,9 @@ export default function Teacher({
             title={floating ? 'Drag to move Nova' : undefined}
           >
             <span className="teacher-title">{title}</span>
-            <div className="teacher-head-right">
+            {/* The dock buttons and the ✕: the tour's "Dock it, or pop it
+                out" stop outlines them together (v9.81.0). */}
+            <div className="teacher-head-right" data-tour="nova-dock">
               {onDockChange && !floating && (
                 <button
                   type="button"

@@ -57,99 +57,101 @@ const TURN_BACK_END = 75
 /**
  * The thinking Nova's pose at each frame (Patrick, 2026-12-17): there is one
  * thinking painting rather than a sheet, so while he thinks he plays the same
- * choreography by moving that picture as the sheet's frames move him —
+ * choreography with the sheet's frames for his body and that picture's head
+ * moved to each frame's pose —
  * `[turn in degrees, x, y]`, in the 192px frame's pixels: turned about
  * (99, 100), the point the turn-in's turn holds still (`shell.css`'s
  * `.assistant-launcher-thinking`), then shifted.
  *
- * Measured, not drawn: the constellation on his visor was found in every
- * frame (light-blue pixels on the dark glass) and its two ends compared with
- * frame 0's. The turn is those ends' angle, smoothed through the turns
- * (a frame's measure jitters a degree or two) and held at the standing pose's
- * 23.2° through the bob; x and y are where the constellation's middle sits
- * past where that turn alone would put it — y is the bob itself (the rise to
- * 41px up, the hang, the drop to a 15.6px dip and the spring's rebound).
- * Frame 37's sideways 3px, motion blur in the drop, is evened to its
- * neighbours'. A turn can't swing his body round to face us as the painted
- * frames do, but at 96px the turned picture sits on frame 12 almost exactly.
+ * Fitted, not drawn (2026-12-20): his body is the sheet's own frame and only
+ * the thinking head is laid over it, so each pose is the one that sets the
+ * resting helmet on that frame's helmet most exactly. For every frame, the
+ * helmet's rim and ear pieces (a ring 27–40px from (84, 82), leaving out the
+ * visor, whose face changes) were matched to the frame's by least squares
+ * over the turn and both shifts. Fitting the whole rim, rather than reading
+ * the four points of the constellation as the first poses did, takes out the
+ * pixel or so of frame-to-frame jitter that made the head bobble on its body
+ * (Patrick), and holds still through the hang; motion-blurred frames (37, 41)
+ * fit where the eye puts them. The turn settles at about 25.3°: the painted
+ * frames turn his face to us, which a flat turn only approximates.
  */
 export const THINKING_POSES: readonly (readonly [number, number, number])[] = [
-  [0, 0.0, 0.0],
-  [0, 0.0, 0.3],
-  [0, -0.1, 1.0],
-  [0.5, -0.6, 1.7],
-  [3.5, -1.2, 3.7],
-  [5, -1.2, 4.2],
-  [8, -0.2, 3.4],
-  [10.5, -0.7, 2.7],
-  [14, -0.9, 1.7],
-  [17.5, -0.9, 0.4],
-  [20.5, -1.2, 0.5],
-  [22.5, -0.5, -0.5],
-  [23.2, 0.1, 0.0],
-  [23.2, -0.1, -1.0],
-  [23.2, -0.3, -6.9],
-  [23.2, -0.3, -7.7],
-  [23.2, -0.3, -11.7],
-  [23.2, -0.2, -15.8],
-  [23.2, 0.4, -17.9],
-  [23.2, -0.5, -22.0],
-  [23.2, -0.2, -31.5],
-  [23.2, -0.5, -40.0],
-  [23.2, -0.3, -41.4],
-  [23.2, -0.8, -41.0],
-  [23.2, -0.3, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.3, -40.9],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.4, -41.0],
-  [23.2, -0.6, -40.7],
-  [23.2, -0.6, -37.2],
-  [23.2, -0.4, -32.5],
-  [23.2, -0.4, -19.3],
-  [23.2, -0.4, -19.0],
-  [23.2, -0.9, -14.5],
-  [23.2, -0.5, -8.6],
-  [23.2, 0.1, 4.2],
-  [23.2, -0.3, 5.1],
-  [23.2, -0.3, 9.5],
-  [23.2, 0.1, 15.6],
-  [23.2, -0.1, 7.3],
-  [23.2, -1.1, -0.9],
-  [23.2, -1.1, -8.4],
-  [23.2, -1.1, -11.9],
-  [23.2, -1.3, -11.5],
-  [23.2, -1.1, -8.9],
-  [23.2, -0.9, -5.0],
-  [23.2, -1.1, -0.9],
-  [23.2, -1.6, 1.8],
-  [23.2, -1.3, 3.0],
-  [23.2, -1.3, 3.0],
-  [23.2, -1.3, 1.6],
-  [23.2, -1.1, 0.1],
-  [23.2, -1.1, -0.9],
-  [23.2, -1.1, -1.9],
-  [23.2, -1.3, -2.5],
-  [23.2, -1.3, -2.5],
-  [23.2, -1.1, -1.9],
-  [21, -0.4, -0.9],
-  [19, 0.2, -1.1],
-  [17.5, 0.5, -1.3],
-  [16, 1.1, -0.8],
-  [14.5, 1.8, 1.3],
-  [12, 2.6, 2.3],
-  [10, 1.8, 2.0],
-  [7, 0.2, 1.4],
-  [5, -0.2, 0.6],
-  [3, -0.3, 0.7],
-  [1.5, 0.5, 0.4],
-  [0.5, 0.2, 0.2],
-  [0, -0.2, 0.0],
+  [0.0, 0.0, 0.0],
+  [0.93, -0.74, 0.88],
+  [0.08, -0.67, 1.03],
+  [1.27, -1.2, 1.93],
+  [4.23, -1.83, 3.89],
+  [5.83, -1.95, 4.48],
+  [10.56, -1.94, 3.88],
+  [12.39, -1.93, 3.12],
+  [15.79, -1.96, 1.9],
+  [18.82, -1.89, 0.85],
+  [20.92, -1.74, 0.36],
+  [24.05, -1.64, 0.14],
+  [25.42, -1.54, 0.06],
+  [25.05, -1.81, -0.89],
+  [25.37, -2.02, -6.51],
+  [25.44, -2.05, -7.49],
+  [25.69, -2.22, -11.63],
+  [26.15, -2.47, -15.02],
+  [26.25, -2.58, -16.78],
+  [26.57, -2.74, -21.67],
+  [27.07, -3.03, -31.22],
+  [27.33, -3.19, -39.52],
+  [27.3, -3.18, -40.67],
+  [27.29, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.3, -3.16, -40.65],
+  [27.29, -3.16, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.3, -3.17, -40.65],
+  [27.31, -3.17, -40.65],
+  [27.34, -3.19, -40.54],
+  [26.99, -3.07, -36.78],
+  [27.18, -3.18, -32.41],
+  [26.82, -3.03, -23.21],
+  [26.46, -2.84, -18.52],
+  [26.59, -2.86, -13.99],
+  [26.24, -2.68, -8.32],
+  [26.03, -2.44, 0.05],
+  [25.73, -2.12, 5.84],
+  [25.49, -1.87, 9.73],
+  [25.47, -1.67, 15.83],
+  [25.68, -2.12, 7.12],
+  [25.3, -2.38, -1.02],
+  [25.28, -2.38, -8.33],
+  [25.28, -2.37, -11.88],
+  [25.23, -2.35, -11.46],
+  [25.3, -2.38, -8.75],
+  [25.31, -2.39, -4.78],
+  [25.3, -2.38, -1.02],
+  [25.3, -2.38, 1.69],
+  [25.32, -2.39, 2.94],
+  [25.32, -2.39, 2.94],
+  [25.33, -2.4, 1.89],
+  [25.34, -2.4, 0.23],
+  [25.3, -2.38, -1.02],
+  [25.31, -2.39, -2.07],
+  [25.24, -2.36, -2.48],
+  [25.24, -2.36, -2.48],
+  [25.31, -2.39, -2.07],
+  [22.8, -1.71, -1.09],
+  [20.81, -1.21, -1.09],
+  [19.52, -0.95, -1.06],
+  [17.98, -0.21, -0.45],
+  [15.3, 1.27, 1.44],
+  [13.07, 1.81, 2.44],
+  [10.73, 1.22, 2.16],
+  [6.39, -0.08, 1.03],
+  [4.88, -0.45, 0.58],
+  [3.55, -0.32, 0.47],
+  [2.15, -0.16, 0.27],
+  [0.1, -0.02, -0.02],
+  [0.01, -0.05, -0.0],
 ]
 
 /**

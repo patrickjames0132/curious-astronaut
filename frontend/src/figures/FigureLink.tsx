@@ -10,6 +10,10 @@
  * the same exploration — and anything else the link in a new tab
  * (`openFigure`). ⌘/Ctrl/Shift-click stays in the app too (v9.68.0).
  *
+ * A paper's figure saved without its paper (a lesson's, before v9.83.0)
+ * still opens in the Reader when its link is the paper's arXiv page: the
+ * id is read off the link (`arxivPaper`).
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -20,6 +24,7 @@ import { requestSourceOpen } from '../library/viewerRequest'
 import { shallowEqual } from 'react-redux'
 import { useAppDispatch, useAppSelector } from '../store'
 import {
+  arxivPaper,
   figureLabel,
   figureTarget,
   libraryPlace,
@@ -43,7 +48,7 @@ import {
  */
 export default function FigureLink({
   link,
-  paper,
+  paper: given,
   provider,
   label,
   className,
@@ -61,6 +66,7 @@ export default function FigureLink({
 }) {
   const dispatch = useAppDispatch()
   const place = libraryPlace(link)
+  const paper = given ?? (place ? null : arxivPaper(link))
   // The paper's thread in the exploration on screen, if it has one.
   const reader = useAppSelector((state) => (paper ? paperThread(state, paper) : null), shallowEqual)
   const open = (event: MouseEvent) => {

@@ -1360,6 +1360,24 @@ def test_a_course_stands_where_the_graph_would(monkeypatch):
     assert "No citation graph is open" not in prompt
 
 
+def test_the_course_paper_is_numbered_for_its_figures(monkeypatch):
+    """v9.80.0: over a course, the paper is the one numbered paper, and the
+    prompt says how to read it and show its figures."""
+    seen: dict = {}
+    monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+    model = scripted([final("ok", [], kind="conversational")], seen=seen)
+    paper = make_node("dqn", "Playing Atari")
+    with researcher.agent.override(model=model):
+        list(researcher.answer("show the network", course="THE COURSE", nodes=[paper], paper_search=False))
+    prompt = seen["turns"][0][-1].parts[-1].content
+    assert "The course's paper is the one numbered paper" in prompt
+    assert "[1]" in prompt and "Playing Atari" in prompt
+    assert "show_figure(index=1" in prompt
+    assert "there are no numbered papers" not in prompt
+    assert "find_papers" not in seen["tools"]
+    assert "show_figure" in seen["tools"] and "read_paper" in seen["tools"]
+
+
 # --- the course's lessons (v9.71.0) -----------------------------------------
 
 COURSE_ITEMS = [

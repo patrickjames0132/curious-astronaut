@@ -19,13 +19,19 @@
  * because the reader knows what needs it faded, so the gap between the green
  * and the paper stands out. A line spanning several rows curves round what
  * stands between. A node dragged there pins as in 2D; Release sends it back
- * to its row.
+ * to its row. Since v9.79.0 the pyramid draws each item as a **card**
+ * (`cards.ts`): a written lesson's lead image, title and one-line summary, or
+ * the title alone, corner chevrons growing a cut summary; zoomed out past reading,
+ * every card shrinks to its title. Since v9.82.0 the Graph view gives a node
+ * whose lesson has a picture a **speech bubble** (`bubbles.ts`) above and to
+ * its right, the picture inside, painted after every node so it sits on top,
+ * and fading out as the view zooms far out.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ForceGraph2DImport from 'react-force-graph-2d'
 import { ANSWER_GLOW, ANSWER_RING, SELECTION_RING, useCanvasInk } from '../graph/theme'
 import {
@@ -55,6 +61,31 @@ import {
 } from './look'
 import type { KnowledgeMap } from './model'
 import { pyramidLayout, skippedItems } from './pyramid'
+import {
+  CARD_IMAGE_HEIGHT,
+  CARD_LINES,
+  CARD_PAD,
+  SUMMARY_FONT,
+  TITLE_FONT,
+  cardImage,
+  cardLayout,
+  lessonLead,
+  heightAt,
+  onToggle,
+  readableAt,
+  traceCard,
+  type CardLayout,
+} from './cards'
+import {
+  BUBBLE_FADE_MS,
+  bubbleAlpha,
+  bubbleBox,
+  courseWeights,
+  paintBubble,
+  placeBubbles,
+  type Bubble,
+  type BubbleMode,
+} from './bubbles'
 import { inBox, type BoxBounds } from '../ui/useBoxSelect'
 
 // The lib's generic prop typings fight our accessor signatures, as on the
@@ -102,6 +133,9 @@ export interface KnowledgeGraphProps {
   onPinned: (count: number) => void
   /** Draw the pyramid instead of the force layout (2D only, v8.42.0). */
   pyramid?: boolean
+  /** Which speech bubbles the Graph view shows (v9.82.0): Auto ('fit', the
+   *  default), all, or none. */
+  pictures?: BubbleMode
 }
 
 /** What a view offers the network: the nodes inside a box on screen, and Release. */
@@ -109,6 +143,235 @@ export interface KnowledgeEngine {
   nodesIn: (box: BoxBounds) => string[]
   /** Unpin every node and let the layout settle again. */
   release: () => void
+}
+
+/**
+ * How many of an item's breakdown are hidden (v8.26.0, Patrick): a red count
+ * on its top-right, as a notification's on its icon, ringed in the
+ * background so it reads clear of the node.
+ *
+ * @param ctx The canvas.
+ * @param count How many.
+ * @param centreX The badge's centre x.
+ * @param centreY Its centre y.
+ * @param size Its radius.
+ * @param scale The zoom, for a fixed-width ring.
+ * @param dim The node is dimmed.
+ * @param background The canvas's background, for the ring.
+ */
+function paintBadge(
+  ctx: CanvasRenderingContext2D,
+  count: number,
+  centreX: number,
+  centreY: number,
+  size: number,
+  scale: number,
+  dim: boolean,
+  background: string,
+): void {
+  ctx.globalAlpha = dim ? 0.35 : 1
+  ctx.beginPath()
+  ctx.arc(centreX, centreY, size, 0, 2 * Math.PI)
+  ctx.fillStyle = HIDDEN_BADGE
+  ctx.fill()
+  ctx.lineWidth = 1.5 / scale
+  ctx.strokeStyle = background
+  ctx.stroke()
+  ctx.font = `600 ${size * 1.25}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#fff'
+  ctx.fillText(badgeText(count), centreX, centreY + size * 0.08)
+  ctx.globalAlpha = 1
+}
+
+/**
+ * The card's expand or collapse mark: two chevrons on the y = -x diagonal,
+ * no shafts (Patrick), pointing out to the corners (expand) or in to the
+ * centre (collapse).
+ *
+ * @param ctx The canvas.
+ * @param centreX The mark's centre x.
+ * @param centreY Its centre y.
+ * @param collapse Point the arrows in.
+ * @param color Its ink.
+ */
+function paintResize(
+  ctx: CanvasRenderingContext2D,
+  centreX: number,
+  centreY: number,
+  collapse: boolean,
+  color: string,
+): void {
+  const reach = 4.5
+  const gap = 1.5
+  const head = 3
+  ctx.beginPath()
+  for (const sign of [-1, 1]) {
+    const outer = { x: centreX + sign * reach, y: centreY + sign * reach }
+    const inner = { x: centreX + sign * gap, y: centreY + sign * gap }
+    // Each chevron's tip where it points, its arms back along the axes.
+    const tip = collapse ? inner : outer
+    const back = collapse ? sign : -sign
+    ctx.moveTo(tip.x + back * head, tip.y)
+    ctx.lineTo(tip.x, tip.y)
+    ctx.lineTo(tip.x, tip.y + back * head)
+  }
+  ctx.lineWidth = 1.3
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = color
+  ctx.stroke()
+}
+
+/** How a card is to be drawn: its state's colours and marks. */
+interface CardPaint {
+  layout: CardLayout
+  centreX: number
+  centreY: number
+  scale: number
+  /** The item's own colour (violet, green, teal…), dimmed or not. */
+  color: string
+  dim: boolean
+  /** Its outline's colour and whether it is a heavy one (open, picked, used). */
+  outline: string
+  heavy: boolean
+  /** Nova's answer drew on it: the gold glow behind. */
+  used: boolean
+  /** Its breakdown or lesson is being written: the moving dashes. */
+  busy: boolean
+  /** The lead image, once loaded. */
+  image: HTMLImageElement | null
+  ink: ReturnType<typeof useCanvasInk>
+}
+
+/**
+ * Draw one card (v9.79.0): background, a wash of its colour, its lead image
+ * across the top, title and summary, then its outline, and the busy dashes
+ * on a ring of their own. Zoomed out past reading it keeps its size and
+ * shows its title alone, centred.
+ *
+ * @param ctx The canvas.
+ * @param paint What to draw.
+ */
+function paintCard(ctx: CanvasRenderingContext2D, paint: CardPaint): void {
+  const { layout, centreX, centreY, scale, ink } = paint
+  const { width } = layout
+  // Zoomed out past reading, the card shrinks to its title (Patrick).
+  const readable = readableAt(scale)
+  const height = heightAt(layout, scale)
+  const corner = 6
+  const left = centreX - width / 2
+  const top = centreY - height / 2
+  if (paint.used) {
+    ctx.beginPath()
+    traceCard(ctx, centreX, centreY, width + 6, height + 6, corner + 3)
+    ctx.fillStyle = ANSWER_GLOW
+    ctx.fill()
+  }
+  ctx.beginPath()
+  traceCard(ctx, centreX, centreY, width, height, corner)
+  ctx.fillStyle = ink.background
+  ctx.fill()
+  ctx.globalAlpha = paint.dim ? 0.1 : 0.16
+  ctx.fillStyle = paint.color
+  ctx.fill()
+  ctx.globalAlpha = paint.dim ? 0.4 : 1
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = ink.ink
+  if (!readable) {
+    // The title alone, in the card shrunk to it.
+    ctx.font = `600 ${TITLE_FONT}px sans-serif`
+    layout.title.forEach((line, index) =>
+      ctx.fillText(line, left + CARD_PAD, top + CARD_PAD + index * CARD_LINES.title),
+    )
+  } else {
+    let cursor = top + CARD_PAD
+    if (layout.image) {
+      ctx.save()
+      ctx.beginPath()
+      traceCard(
+        ctx,
+        centreX,
+        cursor + CARD_IMAGE_HEIGHT / 2,
+        width - 2 * CARD_PAD,
+        CARD_IMAGE_HEIGHT,
+        3,
+      )
+      ctx.clip()
+      if (paint.image) {
+        // Cover the band, cropping what overflows, centred.
+        const band = { width: width - 2 * CARD_PAD, height: CARD_IMAGE_HEIGHT }
+        const fit = Math.max(
+          band.width / paint.image.naturalWidth,
+          band.height / paint.image.naturalHeight,
+        )
+        const drawnWidth = paint.image.naturalWidth * fit
+        const drawnHeight = paint.image.naturalHeight * fit
+        ctx.drawImage(
+          paint.image,
+          left + CARD_PAD + (band.width - drawnWidth) / 2,
+          cursor + (band.height - drawnHeight) / 2,
+          drawnWidth,
+          drawnHeight,
+        )
+      } else {
+        ctx.fillStyle = ink.outlineDim
+        ctx.fillRect(left + CARD_PAD, cursor, width - 2 * CARD_PAD, CARD_IMAGE_HEIGHT)
+      }
+      ctx.restore()
+      cursor += CARD_IMAGE_HEIGHT + CARD_PAD
+    }
+    ctx.fillStyle = ink.ink
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = `600 ${TITLE_FONT}px sans-serif`
+    for (const line of layout.title) {
+      ctx.fillText(line, left + CARD_PAD, cursor)
+      cursor += CARD_LINES.title
+    }
+    if (layout.summary.length) {
+      cursor += CARD_LINES.gap
+      ctx.font = `${SUMMARY_FONT}px sans-serif`
+      ctx.fillStyle = ink.soft
+      for (const line of layout.summary) {
+        ctx.fillText(line, left + CARD_PAD, cursor)
+        cursor += CARD_LINES.summary
+      }
+    }
+    if (layout.cut) {
+      // Bottom-right, on the y = -x diagonal (Patrick): chevrons out to
+      // grow the card to its whole summary, in to fold it back.
+      paintResize(
+        ctx,
+        left + width - CARD_PAD - 5,
+        // At the row's foot, clear of the summary above (Patrick).
+        top + height - CARD_PAD - 4.5,
+        layout.expanded,
+        ink.soft,
+      )
+    }
+  }
+  ctx.globalAlpha = 1
+
+  ctx.beginPath()
+  traceCard(ctx, centreX, centreY, width, height, corner)
+  ctx.lineWidth = (paint.heavy ? 2 : 1.2) / scale
+  ctx.strokeStyle = paint.outline
+  ctx.stroke()
+  if (paint.busy) {
+    const gap = 3 / scale
+    ctx.beginPath()
+    traceCard(ctx, centreX, centreY, width + 2 * gap, height + 2 * gap, corner + gap)
+    ctx.lineWidth = 1.5 / scale
+    ctx.strokeStyle = ink.soft
+    ctx.setLineDash([3 / scale, 2.5 / scale])
+    ctx.lineDashOffset = -performance.now() / 60 / scale
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
 }
 
 /**
@@ -149,6 +412,7 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   const { map, width, height, expanding, focus, fitSignal, lit, anchorId, answered } = props
   const { selected, onOpen, onExpand, onSelect, onClose, engineRef, onPinned, onHover } = props
   const pyramid = !!props.pyramid
+  const pictures = props.pictures ?? 'fit'
   const ink = useCanvasInk()
   const hidden = useMemo(() => hiddenCounts(map), [map])
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -174,6 +438,60 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   const onNodeClick = useNodeClicks(map.openId, onOpen, onExpand, onSelect, onClose)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const fgRef = useRef<any>(null)
+  // The pyramid's cards (v9.79.0): measured on a canvas of their own, once
+  // per card, and painted again as their lead images land.
+  const measure = useMemo(
+    () => (pyramid ? document.createElement('canvas').getContext('2d') : null),
+    [pyramid],
+  )
+  // The Graph view's bubbles (v9.82.0): gathered as the nodes are drawn,
+  // painted after them all, so no disc or line covers one.
+  const bubbles = useRef<Bubble[]>([])
+  // How much of the course rests on each item, for which bubbles fit.
+  const weights = useMemo(
+    () => courseWeights(map),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the weights read edges and nodes only
+    [map.nodes, map.edges],
+  )
+  // Each bubble's fade (0 to 1), the ones placed last frame, when that
+  // frame was, and whether a frame is already asked for to carry a fade on.
+  const fades = useRef(new Map<string, number>())
+  const placed = useRef(new Set<string>())
+  const lastFrame = useRef(0)
+  const fading = useRef(false)
+  // Cards grown to their whole summary by their expand mark: a moment's view,
+  // never saved.
+  const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(new Set())
+  const layoutOf = (nodeId: string): CardLayout | null => {
+    const item = map.nodes[nodeId]
+    return measure && item ? cardLayout(measure, item, expandedCards.has(nodeId)) : null
+  }
+  // The zoom, for the engine's sizes: a card shrunk to its title zoomed out
+  // is shorter, and the arrows into it end on its edge.
+  const zoomRef = useRef(1)
+  // A click on a card's expand mark grows or folds it rather than opening it.
+  const clickNode = (node: CanvasNode, event?: MouseEvent) => {
+    const card = layoutOf(node.id)
+    const engine = fgRef.current
+    if (card?.cut && event && engine && node.x !== undefined && node.y !== undefined) {
+      const point = engine.screen2GraphCoords(event.offsetX, event.offsetY)
+      if (readableAt(zoomRef.current) && onToggle(card, node.x, node.y, point.x, point.y)) {
+        setExpandedCards((previous) => {
+          const next = new Set(previous)
+          if (!next.delete(node.id)) next.add(node.id)
+          return next
+        })
+        return
+      }
+    }
+    onNodeClick(node, event)
+  }
+  const repaint = useCallback(() => {
+    const engine = fgRef.current
+    if (engine?.zoom) engine.zoom(engine.zoom())
+  }, [])
+  // A card grown or folded paints at once, even with the canvas paused.
+  useEffect(repaint, [expandedCards, repaint])
   const fitted = useRef(false)
 
   // The alt-drag box reads the nodes on screen through this.
@@ -234,9 +552,66 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
       nodeRelSize={1}
       nodeVal={(node: CanvasNode) => {
         const item = map.nodes[node.id]
+        // A card's half-height, so a line from the row above or below ends
+        // at its edge, the arrow on it.
+        const card = layoutOf(node.id)
+        if (card) return (heightAt(card, zoomRef.current) / 2) ** 2
         return item ? nodeRadius(map, item) ** 2 : 1
       }}
-      onNodeClick={onNodeClick}
+      onNodeClick={clickNode}
+      onRenderFramePost={(ctx: CanvasRenderingContext2D, scale: number) => {
+        const now = performance.now()
+        const step = lastFrame.current ? Math.min(1, (now - lastFrame.current) / BUBBLE_FADE_MS) : 1
+        lastFrame.current = now
+        const drawn = bubbles.current
+        bubbles.current = []
+        // Auto: the most important few in view; All: every one.
+        const engine = fgRef.current
+        const corner = engine?.screen2GraphCoords?.(0, 0)
+        const far = engine?.screen2GraphCoords?.(width, height)
+        const view =
+          corner && far ? { left: corner.x, top: corner.y, right: far.x, bottom: far.y } : null
+        const wanted =
+          pictures === 'fit'
+            ? placeBubbles(
+                drawn.map((bubble) => ({
+                  id: bubble.id,
+                  box: bubbleBox(bubble.nodeX, bubble.nodeY, bubble.radius),
+                  live: bubble.live,
+                  shown: placed.current.has(bubble.id),
+                  known: bubble.known,
+                  weight: weights.get(bubble.id) ?? 0,
+                })),
+                view,
+              )
+            : new Set(drawn.map((bubble) => bubble.id))
+        placed.current = wanted
+        const alpha = bubbleAlpha(scale)
+        const seen = new Map<string, number>()
+        let moving = false
+        for (const bubble of drawn) {
+          const target = wanted.has(bubble.id) ? 1 : 0
+          const current = fades.current.get(bubble.id) ?? 0
+          const next = current + Math.max(-step, Math.min(step, target - current))
+          seen.set(bubble.id, next)
+          if (next !== target) moving = true
+          if (next > 0) paintBubble(ctx, bubble, scale, alpha * next, ink)
+        }
+        fades.current = seen
+        // A fade carries on over the next frames, even with the canvas paused.
+        if (moving && !fading.current) {
+          fading.current = true
+          requestAnimationFrame(() => {
+            fading.current = false
+            repaint()
+          })
+        }
+      }}
+      // `k` is d3-zoom's own name for the scale, not ours.
+      // oxlint-disable-next-line id-length
+      onZoom={(transform: { k: number }) => {
+        zoomRef.current = transform.k
+      }}
       onNodeHover={(node: CanvasNode | null) => {
         setHoverId(node ? node.id : null)
         onHover?.(node ? node.id : null)
@@ -294,6 +669,46 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         const dim = lit ? !lit.has(item.id) : faded
         const used = !dim && !!answered?.has(item.id)
 
+        const card = layoutOf(item.id)
+        if (card) {
+          const open = map.openId === item.id
+          paintCard(ctx, {
+            layout: card,
+            centreX: nodeX,
+            centreY: nodeY,
+            scale,
+            color: dim ? dimLook(map, item) : color,
+            dim,
+            outline: picked
+              ? SELECTION_RING
+              : used
+                ? ANSWER_RING
+                : open
+                  ? ink.hard
+                  : dim
+                    ? dimLook(map, item)
+                    : color,
+            heavy: picked || used || open,
+            used,
+            busy: expanding.has(item.id),
+            image: card.image ? cardImage(card.image, repaint) : null,
+            ink,
+          })
+          const count = hidden.get(item.id)
+          if (count)
+            paintBadge(
+              ctx,
+              count,
+              nodeX + card.width / 2 - 2,
+              nodeY - heightAt(card, scale) / 2 + 2,
+              Math.max(6, 7 / scale),
+              scale,
+              dim,
+              ink.background,
+            )
+          return
+        }
+
         // Glow behind what Nova's answer drew on (v9.71.0), as on the
         // citation graph, but 3 wide rather than its 5: a course's nodes are
         // smaller and shown closer, so 5 read as a bigger halo (Patrick).
@@ -347,30 +762,41 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
           ctx.setLineDash([])
         }
 
-        // How many of its breakdown are hidden (v8.26.0, Patrick): a red
-        // count on its top-right, as a notification's on its icon, ringed in
-        // the background so it reads clear of the node. About a fixed size
-        // on screen, between half and most of the node.
+        // How many of its breakdown are hidden (v8.26.0, `paintBadge`).
         const count = hidden.get(item.id)
         if (count) {
+          // About a fixed size on screen, between half and most of the node.
           const badge = Math.min(radius * 0.8, Math.max(radius * 0.45, 6 / scale))
-          const badgeX = nodeX + radius * 0.75
-          const badgeY = nodeY - radius * 0.75
-          ctx.globalAlpha = dim ? 0.35 : 1
-          ctx.beginPath()
-          ctx.arc(badgeX, badgeY, badge, 0, 2 * Math.PI)
-          ctx.fillStyle = HIDDEN_BADGE
-          ctx.fill()
-          ctx.lineWidth = 1.5 / scale
-          ctx.strokeStyle = ink.background
-          ctx.stroke()
-          ctx.font = `600 ${badge * 1.25}px sans-serif`
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'middle'
-          ctx.fillStyle = '#fff'
-          ctx.fillText(badgeText(count), badgeX, badgeY + badge * 0.08)
-          ctx.globalAlpha = 1
+          paintBadge(
+            ctx,
+            count,
+            nodeX + radius * 0.75,
+            nodeY - radius * 0.75,
+            badge,
+            scale,
+            dim,
+            ink.background,
+          )
         }
+
+        // Its speech bubble (v9.82.0), when its lesson has a picture that
+        // has loaded: until then, and for good if the link is dead, it is
+        // no candidate, so it neither shows empty nor takes a place.
+        const lead = lessonLead(item)
+        const leadImage =
+          lead && pictures !== 'none' && bubbleAlpha(scale) > 0 ? cardImage(lead, repaint) : null
+        if (leadImage)
+          bubbles.current.push({
+            id: item.id,
+            live: map.openId === item.id || hoverId === item.id || picked || used,
+            known: map.known.includes(item.id),
+            nodeX,
+            nodeY,
+            radius,
+            color: dim ? dimLook(map, item) : color,
+            dim: dim || faded,
+            image: leadImage,
+          })
 
         // Every name once zoomed in, as on the citation graph; zoomed out,
         // only the paper, the open item, picked items and the hovered one. A
@@ -390,7 +816,10 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         if (!item || node.x === undefined || node.y === undefined) return
         ctx.fillStyle = color
         ctx.beginPath()
-        ctx.arc(node.x, node.y, nodeRadius(map, item) + 3, 0, 2 * Math.PI)
+        const card = layoutOf(node.id)
+        if (card)
+          traceCard(ctx, node.x, node.y, card.width + 4, heightAt(card, zoomRef.current) + 4, 6)
+        else ctx.arc(node.x, node.y, nodeRadius(map, item) + 3, 0, 2 * Math.PI)
         ctx.fill()
       }}
     />

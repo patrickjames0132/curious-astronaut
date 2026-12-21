@@ -137,7 +137,7 @@ def resolve_page_figure(source_id: str, page: int, figure: int) -> tuple[dict | 
         # List the nearby candidates WITH captions, so the model can judge
         # whether any is actually the figure it wants — a bare page list
         # invites grabbing an unrelated figure and mislabeling it
-        # (docs/bugs.md: the backup-diagrams incident). Nearest pages first:
+        # (docs/bugs/: the backup-diagrams incident). Nearest pages first:
         # in a 500-page textbook the useful candidates are the ones around
         # the cited page, not chapter 1's.
         nearby = _miss_candidates(source_id, page)

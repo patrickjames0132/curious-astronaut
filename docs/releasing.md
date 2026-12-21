@@ -164,4 +164,4 @@ Worth stating because each one has already cost something:
 
 Related: `CLAUDE.md` ("Release mechanics", "Quality gate"),
 [history/](history/README.md) for why the pipeline is shaped this way, and
-[bugs.md](bugs.md) for the tag-vs-branch trap.
+[bugs/](bugs/README.md) for the tag-vs-branch trap.

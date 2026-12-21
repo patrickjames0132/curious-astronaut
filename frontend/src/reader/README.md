@@ -301,7 +301,7 @@ stay lit until something else is chosen.
   Custom Highlight API, which paints every glyph's own box: an equation lit
   as a patchwork of KaTeX's spans, tall and short (Patrick, 2026-10-25). The
   boxes touch no element of KaTeX's or React's, as the Highlight API didn't
-  (the vanishing equation highlight, `docs/bugs.md`), and are measured again
+  (the vanishing equation highlight, `docs/bugs/`), and are measured again
   when the column reflows. **Ranges are one per text node, each just its
   matched words**, never one from the quote's start to its end, so what lies
   between two matched words in the DOM isn't lit.
@@ -586,7 +586,7 @@ the leaving one already gone; the switch's thumb slides between its buttons.
   screen's pixel ratio, and pdf.js's transparent text layer over it) within
   a screen or so of view and is never torn down, so a selection in it can't
   vanish under a redraw (the lesson of the vanishing equation highlight,
-  `docs/bugs.md`). **Zoom** (v8.44.0, Patrick: a small window shrank pages
+  `docs/bugs/`). **Zoom** (v8.44.0, Patrick: a small window shrank pages
   past reading): − and + in the same capsule as the Text/PDF switch, past a
   thin divider (two pills side by side looked like a pair). Switching to the
   PDF grows the zoom out of the switch, left to right, and switching back

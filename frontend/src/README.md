@@ -91,6 +91,7 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │  │                              pyramid, v8.42.0)
    │  ├─ legend                    knowledge/KnowledgeLegend.tsx
    │  ├─ find control (🔍 → pill)  graph/controls/FindBar.tsx (shared)
+   │  ├─ help ⓘ (bottom-center)    graph/controls/GraphHelp.tsx (shared)
    │  ├─ lesson panel (on click)   knowledge/KnowledgePanel.tsx
    │  │  ├─ lesson images          figures/FigCard.tsx (shared, v8.24.0)
    │  │  └─ highlight menu         selection/SelectionMenu.tsx (shared:
@@ -110,6 +111,7 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │  │                              the paper's cards  (App.tsx)
    │  ├─ controls panel (folded)   graph/controls/GraphControls.tsx
    │  ├─ find control (🔍 → pill)  graph/controls/FindBar.tsx
+   │  ├─ help ⓘ (bottom-center)    graph/controls/GraphHelp.tsx
    │  ├─ the canvas                graph/canvas/GraphCanvas.tsx
    │  ├─ legend                    graph/controls/Legend.tsx
    │  ├─ detail panel (on select)  detail/DetailPanel.tsx

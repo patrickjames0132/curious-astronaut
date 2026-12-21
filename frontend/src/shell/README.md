@@ -5,6 +5,25 @@ parent navigation; `SessionRow.tsx` supplies the shared rows and menus; `ThreadL
 threads beneath the active exploration. A row selects that discussion and its
 graph together. The ellipsis opens Rename/Delete, with inline editing after Rename. Running conversations show a working indicator even off-screen.
 
+The bottom band's glyphs (data source, Skylab, Library, Settings, theme,
+Help) all spin in on mount with the theme glyph's entrance (`.rail-glyph-in`
+in `index.css`, v9.89.0), cascading top to bottom from the data source,
+60ms apart. The stagger sits under the rail's `is-entering` class, which
+lifts a second after mount: the theme glyph replays its entrance on every
+swap (it's keyed on the theme), and without the lift each swap would wait
+240ms for its place in a cascade that's long over.
+
+The data-source picker sits in the rail's bottom band: a native select when
+the rail is expanded, a popup to the right when collapsed. In both states the
+database cylinder wears the chosen source's logo as a small badge in its
+upper-right corner (`ui/ProviderLogo.tsx`, v9.88.0), so the rail shows which
+database is live even when collapsed and there's no room for its name. The
+badge is the white mark on an accent disc, with a thin notch cut out of the
+cylinder around it by a CSS mask. A bare logo over a notch looked like a bite
+out of the icon; the disc makes it read as a badge and gives the notch a
+round edge to hug. A mask rather than a ring in the panel colour, because the
+row's hover fill is translucent and a ring would show as a patch.
+
 The list is ordered by when each exploration last held a conversation: a
 question asked lifts it to the top, and opening one leaves it where it is (the
 backend's `save_session` decides, v9.8.0). `useSlide.ts` animates that move.
@@ -76,7 +95,8 @@ an exploration can hold several chats now — and once it could, a flat list
 mixing them with paper threads stopped saying which row was which.
 `ThreadList` groups them: **Chats** (threads with no paper) then **Papers**
 (one per paper opened; the header shows once there is one), each header a
-caret that folds the group and a ＋ on hover.
+caret that folds the group and a ＋ on hover. The group eases open and shut
+through `ui/Fold`, as the exploration's whole list does.
 
 - **A thread's group is what it is**, never what's typed in it. The
   Papers ＋ opens a chat with `@` typed (`newGeneralChat({ forPaper })`,
@@ -108,7 +128,8 @@ caret that folds the group and a ＋ on hover.
   the paper's, though they rename like any thread.
 
 Each exploration has a caret. Only the active, expanded exploration renders
-its thread list; a fresh unsaved exploration never appends an orphan General
+its thread list, inside a `ui/Fold` so it eases open and shut and its caret
+turns with it, rather than snapping; a fresh unsaved exploration never appends an orphan General
 beneath another session. `SideBar.test.tsx` verifies collapse, new-exploration
 navigation, rename and active-thread deletion.
 

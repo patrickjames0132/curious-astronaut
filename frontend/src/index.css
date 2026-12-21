@@ -82,6 +82,8 @@
   --knowledge-concept-ink: #b197fc;
   --knowledge-known-ink: #22c55e;
   --knowledge-synthesis-ink: #38d9a9;
+  /* Stop, on the knowledge graph's selection bar (v9.83.0): a plain red. */
+  --stop-ink: #f06b6b;
   /* A finished action's ✓ (the detail panel's Expand buttons). */
   --done-ink: #4ade80;
   --shadow: rgba(0, 0, 0, 0.45);
@@ -204,6 +206,7 @@
   --knowledge-concept-ink: #7048d4;
   --knowledge-known-ink: #15803d;
   --knowledge-synthesis-ink: #0c8a66;
+  --stop-ink: #c0392b;
   --done-ink: #15803d;
   /* Softer on light — a 0.45 black shadow reads as grime on white. */
   --shadow: rgba(11, 21, 36, 0.12);
@@ -448,7 +451,12 @@ a:hover {
   animation-duration: 280ms;
   animation-timing-function: ease-in-out;
 }
-.theme-glyph {
+/* The theme glyph spins in each time it swaps; since v9.89.0 the rail's
+   other bottom glyphs (data source, Skylab, Library, Settings, Help) share
+   the entrance via `.rail-glyph-in`, so on load the whole band arrives
+   together instead of the theme icon alone. They play it on mount only. */
+.theme-glyph,
+.rail-glyph-in {
   animation: theme-glyph-in 280ms ease-out;
 }
 @keyframes theme-glyph-in {
@@ -462,7 +470,8 @@ a:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .theme-glyph {
+  .theme-glyph,
+  .rail-glyph-in {
     animation: none;
   }
   ::view-transition-old(root),

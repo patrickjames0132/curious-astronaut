@@ -66,7 +66,9 @@ the whole root.) See
 
 Skylab's workspace folder (v9.17.0): your notes as plain Markdown files, a
 folder per exploration and a subfolder per paper. Defaults to `null`, which
-means **`~/Documents/Skylab`**. It is deliberately **not** under `data_dir`:
+means **`~/skylab`** (`~/Documents/Skylab` before v9.84.0; the
+old folder isn't read, so move your notes or point this at it). It is
+deliberately **not** under `data_dir`:
 `data/` is the app's own disposable and private state, and these are your
 files, to open in Finder or any editor, back up with your documents, and keep
 after the app is gone. Settings → General edits it. Changing it starts Skylab
@@ -367,7 +369,7 @@ are not — is written up in [pdf-mining.md](pdf-mining.md).
   sub-object per corpus, because limits tuned for papers were silent data
   loss on books: they truncated Sutton & Barto at page 80 / 12 figures,
   making chapter 12's figures unaddressable (the Sarsa(λ) incident in
-  `docs/bugs.md`). A 548-page book mines cover-to-cover in ~6 s, once,
+  `docs/bugs/`). A 548-page book mines cover-to-cover in ~6 s, once,
   cached.
 - **`render_dpi: 150`** — mined floats are served as page-region renders
   (vector figures have no embedded image to extract); 150 dpi reads crisply

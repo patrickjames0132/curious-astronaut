@@ -83,24 +83,25 @@
 }
 
 /* Nova in the Nova page's top-right corner. The cut-out is transparent, so
-   it sits straight on the card. */
+   it sits straight on the card. 58px tall (Patrick, 2026-12-20: a little
+   bigger than the 52 he had; 64 was too far). */
 .setup-nova {
-  height: 52px;
+  height: 58px;
   width: auto;
   flex: none;
 }
 
 /* The data providers' page: the rail's data-source cylinder in the same
-   corner, in the rail's own colour. A 44px box draws it about 29 by 34px,
-   beside Nova's figure at about 41 by 50 (Patrick: a bit smaller than it
-   was at 52). Centred where Nova is: Nova's picture is 43px wide and 52
-   tall, so 4px above and below keep its height (the header doesn't jump
-   between pages), and no side margin puts both centres about 22px in from
-   the right edge. */
+   corner, in the rail's own colour. A 44px box draws it about 29 by 34px
+   (Patrick: a bit smaller than it was at 52), and stays that size beside
+   Nova's bigger 58px picture. Centred where Nova is: Nova's picture is 48px
+   wide and 58 tall, so 7px above and below keep its height (the header
+   doesn't jump between pages), and 2px on the right puts both centres
+   about 24px in from the right edge. */
 .setup-db {
   height: 44px;
   width: 44px;
-  margin: 4px 0;
+  margin: 7px 2px 7px 0;
   flex: none;
   color: var(--text);
 }
@@ -187,27 +188,14 @@
   color: var(--text-strong);
 }
 
-/* Data providers' logos, at label height. The dark theme is the default;
-   the light theme swaps in the black marks. */
+/* Data providers' logos (ui/ProviderLogo.tsx, which swaps them by theme),
+   at label height. */
 .setup-logo {
   /* Sized by height, the width following each mark's own shape: in a fixed
      square, Semantic Scholar's wide mark shrank to fit the width and looked
      smaller than OpenAlex's round one. */
   height: 16px;
   width: auto;
-  flex: none;
-}
-
-.setup-logo.is-light {
-  display: none;
-}
-
-:root[data-theme='light'] .setup-logo.is-dark {
-  display: none;
-}
-
-:root[data-theme='light'] .setup-logo.is-light {
-  display: inline;
 }
 
 /* OpenAlex's two inputs, under its one label and one hint. */

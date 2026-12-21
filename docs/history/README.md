@@ -5,7 +5,7 @@
 > This page is the index, one line per item, newest first within each theme.
 > The tags carry the true chronology; the themes are for finding things.
 > Open work lives in [OnePager.md](../../OnePager.md)'s Backlog; notable bugs
-> in [bugs.md](../bugs.md).
+> in [bugs.md](../bugs/README.md).
 >
 > **Adding an entry** (the ship's doc step, see `CLAUDE.md`): write
 > `<theme>/vX.Y.Z-<short-slug>.md`, starting with the back-link line the
@@ -18,6 +18,7 @@
 
 ## Reach & access
 
+- `v9.84.0` [The app as a Docker image, to run locally and on AWS (ECR/ECS); Skylab's folder moves to `~/skylab`](reach/v9.84.0-the-app-as-a-docker-image.md)
 - `v9.48.0` [The Library steps aside without its extra, and says why it's unavailable](reach/v9.48.0-the-library-steps-aside-without-its-extra.md)
 - `v9.45.0` [A first-run setup, and an app that works without an AI model](reach/v9.45.0-a-first-run-setup-and-an-app-that.md)
 - `v7.15.0` [The heavy capabilities became optional extras — a 1.0 GB install is now 83 MB](reach/v7.15.0-the-heavy-capabilities-became-optional-extras-a.md)
@@ -73,6 +74,10 @@
 
 ## AI teacher & lectures
 
+- `v9.83.0` [Rewrite a selection's lessons, a badged selection bar, and lesson figures open the Reader](nova-and-lectures/v9.83.0-rewrite-a-selection-and-lesson-figures-open-the-reader.md)
+- `v9.82.0` [Speech bubbles on the Graph view](nova-and-lectures/v9.82.0-speech-bubbles-on-the-graph-view.md)
+- `v9.80.0` [The course paper's own figures, in Nova's answers](nova-and-lectures/v9.80.0-the-course-paper-s-own-figures.md)
+- `v9.79.0` [Pyramid nodes as cards](nova-and-lectures/v9.79.0-pyramid-nodes-as-cards.md)
 - `v9.78.0` [Stop a lesson mid-write, and a selection bar that fits](nova-and-lectures/v9.78.0-stop-a-lesson-mid-write-and-a.md)
 - `v9.76.0` [Where the tutor's lessons come from: your library first](nova-and-lectures/v9.76.0-where-the-tutor-s-lessons-come-from.md)
 - `v9.71.0` [Nova reads the course: its lessons, its nodes, and the gold they light](nova-and-lectures/v9.71.0-nova-reads-the-course-its-lessons-its.md)
@@ -254,6 +259,14 @@
 
 ## UI & rendering polish
 
+- `v9.89.0` [The rail's icons cascade in on load](ui-polish/v9.89.0-the-rail-s-icons-cascade-in-on.md)
+- `v9.88.0` [The rail's data source wears its logo as a badge](ui-polish/v9.88.0-the-rail-s-data-source-wears-its.md)
+- `v9.87.0` [A warning card on setup's last page when no data key was given](ui-polish/v9.87.0-a-warning-card-on-setup-s-last.md)
+- `v9.86.0` [A slightly bigger Nova in the setup modal](ui-polish/v9.86.0-a-slightly-bigger-nova-in-the-setup.md)
+- `v9.85.0` [Nova thinking turns his body as the hover does, the thinking head on top](ui-polish/v9.85.0-nova-thinking-turns-his-body-as.md)
+- `v9.81.0` [The graph tours reordered, and the controls panel titled](ui-polish/v9.81.0-graph-tours-reordered-and-the-controls.md)
+- `v9.81.0` [A graph's hints and tips behind an ⓘ at the bottom-center](ui-polish/v9.81.0-a-graph-s-hints-and-tips-behind-an.md)
+- `v9.81.0` [The rail's carets fold smoothly](ui-polish/v9.81.0-the-rail-s-carets-fold-smoothly.md)
 - `v9.77.0` [Chats an exploration can do without, a bar that follows your question, and a legend that eases](ui-polish/v9.77.0-chats-an-exploration-can-do-without-a.md)
 - `v9.75.0` [The rail's working marks, open as well as folded](ui-polish/v9.75.0-the-rail-s-working-marks-open-as.md)
 - `v9.74.0` [Figure links from the enlarged figure, lectures, and papers with no thread here](ui-polish/v9.74.0-figure-links-from-the-enlarged-figure-lectures.md)
