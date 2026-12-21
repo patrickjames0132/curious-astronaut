@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.86.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.87.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -944,13 +944,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **A warning card on setup's last page when no data key was given** —
-      when neither a Semantic Scholar nor an OpenAlex key was entered,
-      `SetupModal`'s page three shows only a quiet `setup-later` line
-      pointing at Settings → Data Providers. Make it a warning card instead,
-      like the one for running without an AI model: no keys means Semantic
-      Scholar's rate limits and OpenAlex's daily cap apply. *(Patrick,
-      2026-12-20.)*
 - [ ] **A read chip on the paper already open goes nowhere** — in Nova's
       steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
       paper, in the Reader (v9.41.0), but only when it is a different paper

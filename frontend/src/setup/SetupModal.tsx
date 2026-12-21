@@ -424,22 +424,33 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                     <strong>Apply Default Models</strong>.
                   </p>
                 ) : (
-                  <>
-                    <p className="setup-warn">
-                      You’re running without an AI model. The search bar, Citation Graph, Reader and
-                      Skylab are all available. Nova, the Knowledge Graph and Criticisms are
-                      disabled until you add one.
-                    </p>
-                    <p className="setup-later">
-                      You can add an API key, or point at a local Ollama server, any time in{' '}
-                      <strong>Settings → Agents → Model Providers</strong>, in the sidebar.
-                    </p>
-                  </>
+                  <p className="setup-warn">
+                    You’re running without an AI model. The search bar, Citation Graph, Reader and
+                    Skylab are all available. Nova, the Knowledge Graph and Criticisms are disabled
+                    until you add one.
+                  </p>
+                )}
+                {/* No data key either: the same warning card as a missing
+                    model (Patrick, 2026-12-20), since it's what slows or
+                    fails a graph build. The warnings come first, together,
+                    and where to add each comes after them. */}
+                {!outcome?.dataKeyed && (
+                  <p className="setup-warn">
+                    You’re running without a Semantic Scholar or OpenAlex key. Graph builds may be
+                    slow or fail when you hit Semantic Scholar’s rate limits or OpenAlex’s daily
+                    usage cap.
+                  </p>
+                )}
+                {!outcome?.vendor && !outcome?.unreachable && (
+                  <p className="setup-later">
+                    You can add an API key, or point at a local Ollama server, any time in{' '}
+                    <strong>Settings → Agents → Model Providers</strong>, in the sidebar.
+                  </p>
                 )}
                 {!outcome?.dataKeyed && (
                   <p className="setup-later">
-                    Semantic Scholar and OpenAlex keys go under{' '}
-                    <strong>Settings → Data Providers</strong>, whenever you have them.
+                    You can add free keys any time in <strong>Settings → Data Providers</strong>, in
+                    the sidebar.
                   </p>
                 )}
               </>
