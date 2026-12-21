@@ -292,6 +292,43 @@ than deleted so the plan doesn't get re-proposed.
       key — a guided first-run should offer the keyless Ollama path.)
       *(Filed 2026-08-16.)*
 
+- [ ] **Ship the app as a Docker image, to run locally and on AWS
+      (ECR/ECS)** (Patrick, 2026-12-20) — a `Dockerfile` in the repo, so
+      `docker run` starts Curious Astronaut with no Python or Node toolchain
+      on the host, and the same image deploys to ECS from ECR. That makes it
+      both the no-Python path the first-run ticket above still lacks and the
+      first concrete answer to the deploy ticket under Enhancements & tech
+      debt, with every environment pinned in one place. To settle while
+      building:
+      - **A multi-stage build.** Node builds the frontend, then the Python
+        stage installs the package. The bundle must exist before the Python
+        step, the same ordering `release.yml` enforces, or the image quietly
+        serves "Frontend not built yet". A second target
+        (`--target kernel`) can build the Skylab kernel image the remote
+        kernels stage needs (Skylab, stage 7), from the same file.
+      - **Size: torch stays out of the default image.** Leave the `sources`
+        extra out, or use the CPU-only torch index; a Linux resolve pulls the
+        CUDA packages otherwise (see [docs/first-run.md](docs/first-run.md)).
+      - **Settings and keys.** Keys already come from environment variables,
+        which fits ECS task secrets from Secrets Manager. `config.json`
+        doesn't: it needs a mounted file or environment overrides in
+        `config.py`, and since `config.py` is `extra="forbid"` a mounted file
+        that drifts from the image's version fails startup.
+      - **`data/` is a volume.** A named volume locally, EFS on ECS;
+        otherwise the cache, explorations and chats vanish on every restart.
+      - **The app has no login, so a deployed copy must not be public.**
+        Anyone who reaches the URL can spend the owner's API key through Nova
+        and run code in Skylab. The ticket ships with one of: private access
+        only (VPN or an SSM tunnel), or the standard AWS setup of an ALB with
+        built-in sign-in (Cognito or any OIDC provider), the service's
+        security group accepting traffic only from that ALB. Real accounts
+        belong to the hosted-subscription question, not this ticket.
+      - **Skylab inside the container.** Notebooks run as a local process in
+        the same container as the keys and `data/`, so the container protects
+        the host machine but not the keys. Remote kernels (Skylab, stage 7)
+        are the fix; until then the run-mode warning still applies.
+      Do this before stage 7: it is self-contained and useful alone.
+
 - [ ] **Nowhere to try it, and nowhere that explains it** — Curious Astronaut is public on
       GitHub with a thorough README, and that reaches developers who already
       read READMEs. It reaches nobody else. There is **no demo, no screenshot,
@@ -1701,7 +1738,9 @@ than deleted so the plan doesn't get re-proposed.
       paths) shipped in v8.1.0 before it. **So all that remains of this ticket
       is deploy** — and it is the genuinely open one: no target has been chosen,
       and the service needs an LLM vendor (a key, or a local model beside it)
-      and a writable `data/`, so it isn't a static host. *(From the `todos.md`
+      and a writable `data/`, so it isn't a static host. **The first target
+      is filed** under Reach & access: a Docker image of the app, for ECR/ECS
+      and local runs (2026-12-20). *(From the `todos.md`
       inbox, 2026-07-20; narrowed 2026-08-09 when CI shipped, and again
       2026-09-27 when publishing did — leaving only deploy.)*
 
@@ -2257,20 +2296,70 @@ than deleted so the plan doesn't get re-proposed.
       6. **A Pyodide kernel provider**: the no-install path (JupyterLite
          already runs Pyodide behind the Jupyter protocol). Limits: no torch,
          no GPU, packages limited to Pyodide's builds.
-      7. **Local Docker**: a Jupyter image with the workspace folder mounted.
-         Since stage 5 it has a second purpose: **the real sandbox for
-         Nova's Autonomous mode**, where model-written code can't touch the
-         reader's machine beyond the mounted folder. **When it lands, remove
-         the warning in Nova's run mode switch** ("Nova's code runs on this
-         computer with your permissions…", `skylab/RunModePicker`; Patrick,
-         2026-12-09), or say there what the sandbox does and doesn't reach.
-      8. **The reader's own AWS**, which **starts with a research ticket**:
+      7. **Remote kernels, by URL** (Patrick, 2026-12-20; replaces "Local
+         Docker"). The reader gives Skylab a **Jupyter server URL and token**,
+         and notebooks run there. Local Docker or AWS makes no difference to
+         the app: it is all in the connection details. This is how the field
+         does it: VS Code's "Existing Jupyter Server", Colab's "Connect to a
+         local runtime" (Google ships a Docker image, you paste the URL from
+         its logs) and JupyterLab's own `--gateway-url`. It is also **the
+         real sandbox for Nova's Autonomous mode**: the kernel's container
+         never gets the Anthropic key, `config.json` or `data/`, which is
+         what OpenAI's and Anthropic's agent-sandbox guides both recommend
+         (keep the app's keys outside the environment where model-written
+         code runs). **When it lands, remove the warning in Nova's run mode
+         switch** ("Nova's code runs on this computer with your
+         permissions…", `skylab/RunModePicker`; Patrick, 2026-12-09), or say
+         there what the sandbox does and doesn't reach. *Run with limits*
+         (stage 5's held mode) can arrive with it.
+         - **Speak the kernel gateway API**, not just "a Jupyter server".
+           Plain Jupyter servers and Jupyter **Enterprise Gateway** share it,
+           so one client covers both: a simple setup is one container and its
+           URL; a heavier one points at an Enterprise Gateway that starts
+           **each kernel in its own container** (on Docker or Kubernetes),
+           the per-kernel isolation we built and parked, maintained by
+           someone else.
+         - **A kernel-provider seam comes first.** `services/skylab/kernels.py`
+           builds a local `KernelManager` directly today. Two providers: the
+           local process (today's) and the remote server (REST + WebSocket).
+           The multi-language ticket below needs the same seam: build it
+           once.
+         - **Files are the hard part.** "Files are the app's; kernels are only
+           compute" means a remote kernel can't see the workspace. Locally,
+           mount the folder into the container; remotely, Skylab syncs
+           through Jupyter's contents API or S3/EFS. The notebook's working
+           directory must match the paper's folder, or relative paths break.
+         - **Transport.** Accept `https`/`wss` or a tunnel (SSH, SSM); warn
+           on plain `http` to anything but localhost. The token is remote
+           code execution on that machine, so store it like an API key.
+         - **We ship the kernel image** (Jupyter server, ipykernel, the
+           scientific stack), as a target of the app's Dockerfile (Reach &
+           access), so the local recipe is one `docker run`.
+         - **Not a Docker daemon URL.** Pointing the app at a Docker API
+           (`DOCKER_HOST=tcp://…`) was considered and rejected: whoever can
+           reach that API has root on the machine (Docker 26 refuses
+           unauthenticated TCP outright; OWASP says never expose it), and
+           ECS/Fargate expose no Docker API at all.
+         - **Later hardening, not blockers:** restrict the kernel's outbound
+           network (the sandbox guides recommend an egress allowlist, which
+           fights `%pip install`, so it wants a design), and a stronger
+           runtime than a plain container (gVisor, a microVM), since Nova
+           reads papers, which are untrusted input.
+         - **What happened to the first attempt.** A version where the
+           server drove the `docker` CLI, one container per kernel, was
+           built and gate-green, then parked 2026-12-19 and dropped
+           2026-12-20 in favour of this. Its lessons, should any of it come
+           back: Docker Desktop's CLI lives in `~/.docker/bin` (not on PATH)
+           and needs `docker-credential-desktop` beside it; ipykernel binds
+           to the connection file's ip and ignores `--ip`.
+      8. **Running the kernel image on the reader's own AWS**: since stage 7
+         makes the app indifferent to where the kernel runs, this is a
+         recipe, not app code, and it **starts with a research ticket**:
          ECS Fargate vs EC2 (Fargate has no GPUs), signing in via the reader's
          AWS SSO profile and never storing keys, a tunnel such as SSM rather
          than a kernel open to the internet, automatic idle shutdown (a
-         forgotten GPU instance is a real bill), and syncing files to and from
-         the remote machine (S3 or EFS). Only after the local stages have
-         proven the UI.
+         forgotten GPU instance is a real bill), and where the files live (S3
+         or EFS). Only after stage 7 has proven the UI locally.
 
       **Ticket: a visual debugger, built only if notebook use calls for it.**
       Breakpoints in the gutter, step over/into/out, a variables panel and a
