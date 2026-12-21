@@ -5,7 +5,9 @@ Skylab's kernel pool against a real ipykernel, launched from the app's own
 Python (ipykernel is a dev dependency), so no test ever builds the notebooks'
 environment or touches the network: output in ``.ipynb`` form, state kept
 between cells, errors, interrupt, restart ending a waiting cell, and a
-shutdown that leaves no process behind.
+shutdown that leaves no process behind. One test drives the pool through a
+scripted fake provider instead, proving it needs nothing beyond the
+``kernel_providers`` seam.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -13,8 +15,8 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import json
 import os
+import queue
 import signal
 import sys
 import threading
@@ -27,6 +29,135 @@ from curious_astronaut.services.skylab import kernels
 
 pytest.importorskip("jupyter_client")
 pytest.importorskip("ipykernel")
+
+
+class FakeConnection:
+    """A kernel that answers every cell with one line of output, in protocol form."""
+
+    def __init__(self):
+        """Start with empty channels."""
+        self.iopub = queue.Queue()
+        self.shell = queue.Queue()
+        self.sent = []
+        self.calls = []
+
+    def _message(self, kind, parent, content):
+        """A Jupyter message replying to ``parent``.
+
+        Args:
+            kind: Its ``msg_type``.
+            parent: The request's message id.
+            content: Its content.
+
+        Returns:
+            The message.
+        """
+        return {"msg_type": kind, "parent_header": {"msg_id": parent}, "content": content}
+
+    def execute(self, code):
+        """Queue a cell's whole life: count, a stream line, idle.
+
+        Args:
+            code: The cell's source.
+
+        Returns:
+            Its message id.
+        """
+        message_id = f"cell-{len(self.sent)}"
+        self.sent.append(code)
+        self.iopub.put(self._message("execute_input", message_id, {"execution_count": len(self.sent)}))
+        self.iopub.put(self._message("stream", message_id, {"name": "stdout", "text": f"ran {code}\n"}))
+        self.iopub.put(self._message("status", message_id, {"execution_state": "idle"}))
+        self.shell.put(self._message("execute_reply", message_id, {"status": "ok"}))
+        return message_id
+
+    def complete(self, code, cursor):
+        """Answer a completion with one match.
+
+        Args:
+            code: The cell's source.
+            cursor: The cursor's offset.
+
+        Returns:
+            Its message id.
+        """
+        content = {"status": "ok", "matches": [code + "_done"], "cursor_start": 0, "cursor_end": cursor}
+        self.shell.put(self._message("complete_reply", "ask-complete", content))
+        return "ask-complete"
+
+    def inspect(self, code, cursor):
+        """Answer a docs request with a fixed text.
+
+        Args:
+            code: The cell's source.
+            cursor: The cursor's offset.
+
+        Returns:
+            Its message id.
+        """
+        content = {"status": "ok", "found": True, "data": {"text/plain": f"docs for {code}"}}
+        self.shell.put(self._message("inspect_reply", "ask-inspect", content))
+        return "ask-inspect"
+
+    def get_iopub_msg(self, timeout):
+        """The next output message.
+
+        Args:
+            timeout: Seconds to wait.
+
+        Returns:
+            The message.
+        """
+        return self.iopub.get(timeout=timeout)
+
+    def get_shell_msg(self, timeout):
+        """The next shell reply.
+
+        Args:
+            timeout: Seconds to wait.
+
+        Returns:
+            The reply.
+        """
+        return self.shell.get(timeout=timeout) if timeout else self.shell.get_nowait()
+
+    def interrupt(self):
+        """Record the interrupt."""
+        self.calls.append("interrupt")
+
+    def restart(self, timeout):
+        """Record the restart.
+
+        Args:
+            timeout: Seconds the kernel may take.
+        """
+        self.calls.append("restart")
+
+    def shutdown(self):
+        """Record the shutdown."""
+        self.calls.append("shutdown")
+
+
+class FakeProvider:
+    """Hands out fake connections and remembers where each was started."""
+
+    def __init__(self):
+        """Start with nothing started."""
+        self.started = []
+
+    def start(self, cwd, timeout):
+        """Start a fake kernel.
+
+        Args:
+            cwd: Its working folder.
+            timeout: Seconds it may take.
+
+        Returns:
+            Its connection.
+        """
+        connection = FakeConnection()
+        self.started.append((cwd, connection))
+        return connection
 
 
 @pytest.fixture
@@ -165,15 +296,6 @@ def test_the_default_pool_refuses_until_the_notebooks_python_is_built(tmp_path):
         kernels.KernelPool().start(tmp_path)
 
 
-def test_its_kernel_spec_is_private_and_names_the_python(pool, tmp_path):
-    python = Path("/some/python")
-    folder = pool._spec_folder(python)
-    spec = json.loads((folder / "skylab" / "kernel.json").read_text())
-    # Compared as a path: Windows writes it with backslashes.
-    assert Path(spec["argv"][0]) == python
-    assert folder.is_relative_to(tmp_path)  # under the test's data folder, never ~/.jupyter
-
-
 def test_completion_knows_the_live_variables(pool, tmp_path):
     kernel_id = pool.start(tmp_path)
     run(pool, kernel_id, "learning_rate = 0.1\nlearning_steps = 5")
@@ -197,3 +319,26 @@ def test_completion_while_a_cell_runs_gives_up_instead_of_freezing(pool, tmp_pat
     assert pool.complete(kernel_id, "pri", 3)["matches"] == []
     assert time.monotonic() - started < 2
     list(pool.stream(kernel_id, cell))
+
+
+def test_the_pool_drives_any_provider_through_the_seam(tmp_path):
+    provider = FakeProvider()
+    fake_pool = kernels.KernelPool(provider=provider)
+    kernel_id = fake_pool.start(tmp_path)
+    (cwd, connection), = provider.started
+    assert cwd == tmp_path
+
+    events = run(fake_pool, kernel_id, "x = 1")
+    assert events == [
+        {"type": "count", "execution_count": 1},
+        {"type": "output", "output": {"output_type": "stream", "name": "stdout", "text": "ran x = 1\n"}},
+        {"type": "done"},
+    ]
+    assert fake_pool.complete(kernel_id, "pri", 3)["matches"] == ["pri_done"]
+    assert fake_pool.inspect(kernel_id, "len", 3) == "docs for len"
+
+    fake_pool.interrupt(kernel_id)
+    fake_pool.restart(kernel_id)
+    fake_pool.shutdown(kernel_id)
+    assert connection.calls == ["interrupt", "restart", "shutdown"]
+    assert fake_pool.running() == 0

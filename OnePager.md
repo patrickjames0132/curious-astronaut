@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.91.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.91.1 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2311,11 +2311,16 @@ than deleted so the plan doesn't get re-proposed.
            **each kernel in its own container** (on Docker or Kubernetes),
            the per-kernel isolation we built and parked, maintained by
            someone else.
-         - **A kernel-provider seam comes first.** `services/skylab/kernels.py`
-           builds a local `KernelManager` directly today. Two providers: the
-           local process (today's) and the remote server (REST + WebSocket).
-           The multi-language ticket below needs the same seam: build it
-           once.
+         - **The kernel-provider seam: shipped in v9.91.1** (step 1, a pure
+           refactor; see `docs/history/`). `KernelPool` now drives a
+           connection a provider hands it (`services/skylab/kernel_providers/`),
+           and the local process is the only provider so far. **Next, step
+           2:** the remote provider (a Settings row for URL + token, a REST +
+           WebSocket client delivering the same Jupyter message dicts, the
+           kernel image as a second Dockerfile target, the mounted folder
+           only), then dropping the RunModePicker warning. **Step 3:**
+           syncing files for truly remote kernels. The multi-language
+           ticket below reuses the same seam.
          - **Files are the hard part.** "Files are the app's; kernels are only
            compute" means a remote kernel can't see the workspace. Locally,
            mount the folder into the container; remotely, Skylab syncs
