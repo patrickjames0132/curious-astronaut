@@ -108,6 +108,7 @@ import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
 import { setCourseSelection } from './courseSelection'
 import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
 import { useFeatureReady } from '../setup/readiness'
+import { type BubbleMode } from './bubbles'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
@@ -136,6 +137,19 @@ const MODE_KEY = 'ca.knowledge3d'
 function readView(): KnowledgeView {
   const stored = readPreference(MODE_KEY)
   return stored === 'pyramid' ? 'pyramid' : '2d'
+}
+
+/** localStorage key for which speech bubbles the Graph view shows (v9.82.0). */
+const PICTURES_KEY = 'ca.knowledgeBubbles'
+
+/**
+ * The remembered Image bubbles choice.
+ *
+ * @returns Auto ('fit') unless All or None was chosen last.
+ */
+function readPictures(): BubbleMode {
+  const stored = readPreference(PICTURES_KEY)
+  return stored === 'all' || stored === 'none' ? stored : 'fit'
 }
 
 /** How long the "Deleted …" note stays up, in ms. */
@@ -240,6 +254,7 @@ export default function KnowledgeNetwork({
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
+  const [pictures, setPictures] = useState<BubbleMode>(readPictures)
   const [fitSignal, setFitSignal] = useState(0)
   const { drafts, write, quick, stop, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
@@ -870,7 +885,12 @@ export default function KnowledgeNetwork({
       <div className="knowledge-canvas" ref={wrapRef}>
         {/* Keyed, so the pyramid gets an engine of its own rather than the
             force view's, with its forces swapped under it. */}
-        <KnowledgeGraph key={view} {...graphProps} pyramid={view === 'pyramid'} />
+        <KnowledgeGraph
+          key={view}
+          {...graphProps}
+          pyramid={view === 'pyramid'}
+          pictures={pictures}
+        />
 
         <KnowledgeControls
           stagedOpen={tourStage === 'controls'}
@@ -882,6 +902,11 @@ export default function KnowledgeNetwork({
             // would otherwise stay lit until the pointer moved.
             setHoverId(null)
             writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
+          }}
+          pictures={pictures}
+          onPictures={(mode) => {
+            setPictures(mode)
+            writePreference(PICTURES_KEY, mode)
           }}
           onFit={() => setFitSignal((count) => count + 1)}
           pinnedCount={pinned}

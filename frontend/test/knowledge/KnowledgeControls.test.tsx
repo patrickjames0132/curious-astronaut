@@ -22,6 +22,8 @@ function controls(stagedOpen?: boolean) {
     <KnowledgeControls
       view="2d"
       onView={vi.fn()}
+      pictures="fit"
+      onPictures={vi.fn()}
       onFit={vi.fn()}
       pinnedCount={0}
       onRelease={vi.fn()}

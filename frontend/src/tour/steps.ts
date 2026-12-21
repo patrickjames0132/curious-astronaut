@@ -798,7 +798,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'controls',
     title: 'The course controls',
     body:
-      'These controls switch the course between a Graph and a Pyramid: ' +
+      'These controls switch the course between a Graph, where lessons’ pictures float ' +
+      'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
+      'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
       'foundations at the bottom, the paper on top, each item a card with its lesson’s ' +
       'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
       'check-offs let you ' +

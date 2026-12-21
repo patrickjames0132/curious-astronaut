@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.81.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.82.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -607,17 +607,16 @@ than deleted so the plan doesn't get re-proposed.
       The worst case then is a search Nova could have skipped, as before
       this change, never the wrong picture. *(Patrick, 2026-12-19; parked
       2026-12-20.)*
-- [ ] **Speech-bubble nodes on the Graph view** — *later: after the
-      tickets above are done (Patrick, 2026-12-19).* The pyramid's nodes
-      became cards in v9.79.0; give the Graph view (the controls' Graph,
-      named 2D until v9.79.0) its own take: each node with a speech bubble
-      coming off it, the lesson's lead image small inside (Patrick's sketch:
-      a rounded bubble with a tail at its bottom-left). Unlike the pyramid,
-      whose cards sit in fixed rows, the Graph's nodes move, so it needs its
-      own design: bubbles avoiding one another (or showing only for the
-      open, hovered or picked nodes), where the tail points, and how they
-      shrink when zoomed out, as the cards do (`knowledge/cards.ts`).
-      *(Patrick, 2026-12-19.)*
+- [ ] **Speech bubbles: Auto that suits the course** — the Graph view's
+      speech bubbles shipped in v9.82.0 with Auto capped at seven in view,
+      a stopgap (Patrick: the count "may need to depend not only on zoom,
+      but total number of concepts in the graph view as well. And the chat
+      bubbles need to be evenly spread around the graph"). Make Auto's count
+      follow the course's size as well as the zoom, and spread the ones it
+      shows evenly over the graph rather than letting importance bunch them
+      (`placeBubbles`, `BUBBLE_LIMIT` in `knowledge/bubbles.ts`). A
+      reader-set count was tried and taken out, so this stays automatic.
+      *(Patrick, 2026-12-20.)*
 
 ### Citations & graph data
 

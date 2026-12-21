@@ -20,9 +20,21 @@
 import { useEffect, useRef, useState } from 'react'
 import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
+import { type BubbleMode } from './bubbles'
 
 /** The course's two views: the force layout, or the pyramid. */
 export type KnowledgeView = '2d' | 'pyramid'
+
+/** The Image bubbles row's choices, with what each does. */
+const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
+  {
+    mode: 'fit',
+    label: 'Auto',
+    title: 'Show the most important lesson images in view, up to seven: zoom in for the rest',
+  },
+  { mode: 'all', label: 'All', title: 'Show every lesson’s image in a bubble beside its node' },
+  { mode: 'none', label: 'None', title: 'Show no lesson images on the graph' },
+]
 
 /**
  * Render the folding controls.
@@ -30,6 +42,8 @@ export type KnowledgeView = '2d' | 'pyramid'
  * @param props Component props.
  * @param props.view The view on screen.
  * @param props.onView Switch views.
+ * @param props.pictures Which speech bubbles the Graph view shows (v9.82.0).
+ * @param props.onPictures Change that.
  * @param props.onFit Fit the whole course in view.
  * @param props.pinnedCount Nodes pinned by dragging.
  * @param props.onRelease Unpin them all.
@@ -42,6 +56,8 @@ export type KnowledgeView = '2d' | 'pyramid'
 export default function KnowledgeControls({
   view,
   onView,
+  pictures,
+  onPictures,
   onFit,
   pinnedCount,
   onRelease,
@@ -51,6 +67,8 @@ export default function KnowledgeControls({
 }: {
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
+  pictures: BubbleMode
+  onPictures: (mode: BubbleMode) => void
   onFit: () => void
   pinnedCount: number
   onRelease: () => void
@@ -118,7 +136,7 @@ export default function KnowledgeControls({
                 type="button"
                 className={view === '2d' ? 'on' : ''}
                 onClick={() => onView('2d')}
-                title="Lay the course out freely, the paper at the centre and what it builds on around it"
+                title="Lay the course out freely, the paper at the centre and what it builds on around it, a lesson's picture in a bubble beside its node"
               >
                 Graph
               </button>
@@ -132,6 +150,26 @@ export default function KnowledgeControls({
               </button>
             </div>
           </section>
+
+          {/* The Graph view's speech bubbles (v9.82.0): only that view has them. */}
+          {view === '2d' && (
+            <section className="ctrl-section">
+              <h3 className="ctrl-sub">Image bubbles</h3>
+              <div className="layout-toggle">
+                {PICTURE_MODES.map(({ mode, label, title }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={pictures === mode ? 'on' : ''}
+                    onClick={() => onPictures(mode)}
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* The citation graph's action row, less Refresh: nothing here is
               fetched that a refetch would change. */}

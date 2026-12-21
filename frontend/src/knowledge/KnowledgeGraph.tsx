@@ -22,7 +22,10 @@
  * to its row. Since v9.79.0 the pyramid draws each item as a **card**
  * (`cards.ts`): a written lesson's lead image, title and one-line summary, or
  * the title alone, corner chevrons growing a cut summary; zoomed out past reading,
- * every card shrinks to its title.
+ * every card shrinks to its title. Since v9.82.0 the Graph view gives a node
+ * whose lesson has a picture a **speech bubble** (`bubbles.ts`) above and to
+ * its right, the picture inside, painted after every node so it sits on top,
+ * and fading out as the view zooms far out.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -66,12 +69,23 @@ import {
   TITLE_FONT,
   cardImage,
   cardLayout,
+  lessonLead,
   heightAt,
   onToggle,
   readableAt,
   traceCard,
   type CardLayout,
 } from './cards'
+import {
+  BUBBLE_FADE_MS,
+  bubbleAlpha,
+  bubbleBox,
+  courseWeights,
+  paintBubble,
+  placeBubbles,
+  type Bubble,
+  type BubbleMode,
+} from './bubbles'
 import { inBox, type BoxBounds } from '../ui/useBoxSelect'
 
 // The lib's generic prop typings fight our accessor signatures, as on the
@@ -119,6 +133,9 @@ export interface KnowledgeGraphProps {
   onPinned: (count: number) => void
   /** Draw the pyramid instead of the force layout (2D only, v8.42.0). */
   pyramid?: boolean
+  /** Which speech bubbles the Graph view shows (v9.82.0): Auto ('fit', the
+   *  default), all, or none. */
+  pictures?: BubbleMode
 }
 
 /** What a view offers the network: the nodes inside a box on screen, and Release. */
@@ -395,6 +412,7 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   const { map, width, height, expanding, focus, fitSignal, lit, anchorId, answered } = props
   const { selected, onOpen, onExpand, onSelect, onClose, engineRef, onPinned, onHover } = props
   const pyramid = !!props.pyramid
+  const pictures = props.pictures ?? 'fit'
   const ink = useCanvasInk()
   const hidden = useMemo(() => hiddenCounts(map), [map])
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -426,6 +444,21 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
     () => (pyramid ? document.createElement('canvas').getContext('2d') : null),
     [pyramid],
   )
+  // The Graph view's bubbles (v9.82.0): gathered as the nodes are drawn,
+  // painted after them all, so no disc or line covers one.
+  const bubbles = useRef<Bubble[]>([])
+  // How much of the course rests on each item, for which bubbles fit.
+  const weights = useMemo(
+    () => courseWeights(map),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the weights read edges and nodes only
+    [map.nodes, map.edges],
+  )
+  // Each bubble's fade (0 to 1), the ones placed last frame, when that
+  // frame was, and whether a frame is already asked for to carry a fade on.
+  const fades = useRef(new Map<string, number>())
+  const placed = useRef(new Set<string>())
+  const lastFrame = useRef(0)
+  const fading = useRef(false)
   // Cards grown to their whole summary by their expand mark: a moment's view,
   // never saved.
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(new Set())
@@ -526,6 +559,54 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         return item ? nodeRadius(map, item) ** 2 : 1
       }}
       onNodeClick={clickNode}
+      onRenderFramePost={(ctx: CanvasRenderingContext2D, scale: number) => {
+        const now = performance.now()
+        const step = lastFrame.current ? Math.min(1, (now - lastFrame.current) / BUBBLE_FADE_MS) : 1
+        lastFrame.current = now
+        const drawn = bubbles.current
+        bubbles.current = []
+        // Auto: the most important few in view; All: every one.
+        const engine = fgRef.current
+        const corner = engine?.screen2GraphCoords?.(0, 0)
+        const far = engine?.screen2GraphCoords?.(width, height)
+        const view =
+          corner && far ? { left: corner.x, top: corner.y, right: far.x, bottom: far.y } : null
+        const wanted =
+          pictures === 'fit'
+            ? placeBubbles(
+                drawn.map((bubble) => ({
+                  id: bubble.id,
+                  box: bubbleBox(bubble.nodeX, bubble.nodeY, bubble.radius),
+                  live: bubble.live,
+                  shown: placed.current.has(bubble.id),
+                  known: bubble.known,
+                  weight: weights.get(bubble.id) ?? 0,
+                })),
+                view,
+              )
+            : new Set(drawn.map((bubble) => bubble.id))
+        placed.current = wanted
+        const alpha = bubbleAlpha(scale)
+        const seen = new Map<string, number>()
+        let moving = false
+        for (const bubble of drawn) {
+          const target = wanted.has(bubble.id) ? 1 : 0
+          const current = fades.current.get(bubble.id) ?? 0
+          const next = current + Math.max(-step, Math.min(step, target - current))
+          seen.set(bubble.id, next)
+          if (next !== target) moving = true
+          if (next > 0) paintBubble(ctx, bubble, scale, alpha * next, ink)
+        }
+        fades.current = seen
+        // A fade carries on over the next frames, even with the canvas paused.
+        if (moving && !fading.current) {
+          fading.current = true
+          requestAnimationFrame(() => {
+            fading.current = false
+            repaint()
+          })
+        }
+      }}
       // `k` is d3-zoom's own name for the scale, not ours.
       // oxlint-disable-next-line id-length
       onZoom={(transform: { k: number }) => {
@@ -697,6 +778,25 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
             ink.background,
           )
         }
+
+        // Its speech bubble (v9.82.0), when its lesson has a picture that
+        // has loaded: until then, and for good if the link is dead, it is
+        // no candidate, so it neither shows empty nor takes a place.
+        const lead = lessonLead(item)
+        const leadImage =
+          lead && pictures !== 'none' && bubbleAlpha(scale) > 0 ? cardImage(lead, repaint) : null
+        if (leadImage)
+          bubbles.current.push({
+            id: item.id,
+            live: map.openId === item.id || hoverId === item.id || picked || used,
+            known: map.known.includes(item.id),
+            nodeX,
+            nodeY,
+            radius,
+            color: dim ? dimLook(map, item) : color,
+            dim: dim || faded,
+            image: leadImage,
+          })
 
         // Every name once zoomed in, as on the citation graph; zoomed out,
         // only the paper, the open item, picked items and the hovered one. A
