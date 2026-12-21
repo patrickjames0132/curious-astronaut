@@ -942,6 +942,35 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **Don't keep an exploration that was only one paper, opened** — from
+      a New Exploration, searching for a single paper and opening it, with
+      nothing else done, still leaves the exploration saved in the rail. That
+      visit leaves nothing worth coming back to, so it shouldn't persist: keep
+      the exploration only once something is added to it (a chat turn, a
+      second paper, a graph, a note). Check how the rail decides an
+      exploration is worth saving, and what counts as "something else".
+      *(Patrick, 2026-12-20.)*
+- [ ] **Nova's thinking animation: keep the head, move the body as the
+      hover does** — while Nova thinks (v9.x, 2026-12-17), the one thinking
+      painting is turned and shifted to each frame's pose
+      (`launcherFrames.ts`'s `THINKING_POSES`, `shell.css`'s
+      `.assistant-launcher-thinking`), since there is no thinking sprite
+      sheet. The head, with the star on the visor's constellation, stays
+      exactly as it is today. The body should follow the hover animation
+      (the sprite sheet's turn and bob) much more closely than the
+      transformed picture does now. *(Patrick, 2026-12-20.)*
+- [ ] **A slightly bigger Nova in the setup modal** — `.setup-nova` on the
+      Nova page (`setup/setup.css`, 52px tall today) should be a little
+      larger. The data page's cylinder is sized against him (see the comment
+      there), so check the two still sit well together. *(Patrick,
+      2026-12-20.)*
+- [ ] **A warning card on setup's last page when no data key was given** —
+      when neither a Semantic Scholar nor an OpenAlex key was entered,
+      `SetupModal`'s page three shows only a quiet `setup-later` line
+      pointing at Settings → Data Providers. Make it a warning card instead,
+      like the one for running without an AI model: no keys means Semantic
+      Scholar's rate limits and OpenAlex's daily cap apply. *(Patrick,
+      2026-12-20.)*
 - [ ] **A read chip on the paper already open goes nowhere** — in Nova's
       steps, a "📖 Read *Paper* — full text" (or "summary") chip opens that
       paper, in the Reader (v9.41.0), but only when it is a different paper
