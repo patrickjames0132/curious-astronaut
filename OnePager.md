@@ -942,14 +942,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Don't keep an exploration that was only one paper, opened** — from
-      a New Exploration, searching for a single paper and opening it, with
-      nothing else done, still leaves the exploration saved in the rail. That
-      visit leaves nothing worth coming back to, so it shouldn't persist: keep
-      the exploration only once something is added to it (a chat turn, a
-      second paper, a graph, a note). Check how the rail decides an
-      exploration is worth saving, and what counts as "something else".
-      *(Patrick, 2026-12-20.)*
 - [ ] **Nova's thinking animation: keep the head, move the body as the
       hover does** — while Nova thinks (v9.x, 2026-12-17), the one thinking
       painting is turned and shifted to each frame's pose
