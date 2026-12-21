@@ -1,0 +1,21 @@
+/* The copy button (CopyPathButton.tsx): a small square around its glyph.
+   Colours and spacing are each caller's (Skylab's breadcrumb, the Skills
+   modal's folder line), through their own class. */
+.copy-path-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.copy-path-btn svg {
+  width: 14px;
+  height: 14px;
+}

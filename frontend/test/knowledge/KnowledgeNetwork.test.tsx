@@ -1503,6 +1503,23 @@ it('offers the Graph’s Image bubbles row, remembered, and not on the Pyramid (
   localStorage.removeItem('ca.knowledge3d')
 })
 
+it('orders the pyramid by Foundations, with its arrow, or as a Tree, remembered (v9.94.0)', () => {
+  let course = createMap({ id: 'DQN', title: 'Playing Atari' })
+  course = withChildren(course, course.rootId, ROOT_CHILDREN)
+  mount(course)
+  const arrow = () => document.querySelector('.knowledge-depth')
+  expect(arrow()).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pyramid' }))
+  expect(screen.getByRole('button', { name: 'Foundations' }).className).toBe('on')
+  expect(arrow()?.textContent).toBe('AdvancedFoundational')
+  fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
+  expect(arrow()).toBeNull()
+  expect(localStorage.getItem('ca.knowledgePyramidOrder')).toBe('tree')
+  localStorage.removeItem('ca.knowledgePyramidOrder')
+  localStorage.removeItem('ca.knowledge3d')
+})
+
 it('offers Graph and Pyramid only, and opens a remembered 3D view as the Graph', async () => {
   // '1' is what the 3D view (removed in v9.68.0) left in the preference.
   localStorage.setItem('ca.knowledge3d', '1')

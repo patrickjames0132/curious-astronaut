@@ -33,6 +33,7 @@ from pydantic_ai.messages import (
 )
 
 from ..services.graph import Node, Provider
+from ..services.skills import store as skills_store
 from ..services.sources import store as sources_store
 
 SKILLS_DIR = Path(__file__).parent / "skills"
@@ -81,6 +82,24 @@ def today() -> str:
         "source by what it says and who published it, never by its date being "
         "later than you expected."
     )
+
+
+def reader_skills() -> str:
+    """The reader's own skills, as an instruction every answering agent carries.
+
+    The reader writes these in the Skills modal (``services/skills``): how
+    they want Nova to work with them. Passed to ``instructions=`` as the
+    function, like :func:`today`, so a skill switched on or edited applies to
+    the next question without a restart; listed after the static parts, just
+    before ``today``, so a provider's prefix cache over our own prompt and
+    skills survives the reader's changing. The block it returns tells the
+    model these shape style and never the grounding rules.
+
+    Returns:
+        The enabled skills under a framing preamble, or ``""`` when none is
+        on (PydanticAI drops an empty instruction).
+    """
+    return skills_store.render_instructions()
 
 
 def _node_line(number: int, node: Node) -> str:

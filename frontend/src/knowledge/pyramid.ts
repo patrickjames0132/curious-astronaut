@@ -8,8 +8,11 @@
  * bottom row, and every other item sits one row above the highest thing it
  * needs, so the paper ends on top and a shared prerequisite is drawn once, at
  * its natural level. Rows are ordered to keep lines from crossing (a
- * barycentre sweep, as layered graph drawing does). Each item is then raised
- * to sit just under the lowest item that needs it, so lines stay short. The rows ignore the
+ * barycentre sweep, as layered graph drawing does). That is the
+ * **foundations** order: a row says how foundational an item is. The **tree**
+ * order then raises each item to sit just under the lowest item that needs
+ * it, so lines stay short but a row no longer says that; since v9.94.0 the
+ * course controls switch between the two (`PyramidOrder`). The rows ignore the
  * check-offs, so ticking a concept never reshuffles the pyramid: what you know
  * changes how it is drawn (`skippedItems`), not where.
  *
@@ -27,6 +30,11 @@ export interface Spot {
   // oxlint-disable-next-line id-length
   y: number
 }
+
+/** How the pyramid orders its rows (v9.94.0): `foundations`, by height
+ *  above the foundations alone; `tree`, each item raised to just under what
+ *  needs it (the only order from v8.42.0's browser round to v9.91.0). */
+export type PyramidOrder = 'foundations' | 'tree'
 
 /** The gap between the pyramid's rows, in graph units: since v9.79.0 the
  *  tallest card and room for the lines between (80 for discs before). */
@@ -58,11 +66,12 @@ export function beneath(map: KnowledgeMap, nodeId: string): string[] {
 
 /**
  * Each item's row, counted up from the foundations (0). The paper is always
- * the top row on its own. Two passes:
+ * the top row on its own. One pass, or two for the tree order:
  *
  * 1. **Height**: an item that needs nothing starts on row 0, and every other
  *    item one row above the highest thing beneath it.
- * 2. **Raised to what needs it** (Patrick, at the first browser round): from
+ * 2. **Raised to what needs it** (the tree order; Patrick, at the first
+ *    browser round, the only order until v9.94.0): from
  *    the top down, each item rises to sit just one row under the lowest item
  *    that needs it. A foundation needed only near the top used to sit on the
  *    bottom row, its line running straight through whatever stood between.
@@ -70,9 +79,13 @@ export function beneath(map: KnowledgeMap, nodeId: string): string[] {
  *    needed both low and high stays low (the view curves such a line).
  *
  * @param map The course.
+ * @param order Foundations (pass 1 alone) or the tree (both passes).
  * @returns Row per item id.
  */
-export function pyramidRows(map: KnowledgeMap): Map<string, number> {
+export function pyramidRows(
+  map: KnowledgeMap,
+  order: PyramidOrder = 'foundations',
+): Map<string, number> {
   const rows = new Map<string, number>()
   const visiting = new Set<string>()
   const rowOf = (id: string): number => {
@@ -94,6 +107,7 @@ export function pyramidRows(map: KnowledgeMap): Map<string, number> {
     ...[...rows].filter(([id]) => id !== map.rootId).map(([, row]) => row),
   )
   rows.set(map.rootId, Math.max(rows.get(map.rootId) ?? 0, highest + 1))
+  if (order === 'foundations') return rows
 
   const above = new Map<string, string[]>()
   for (const id of rows.keys())
@@ -114,10 +128,14 @@ export function pyramidRows(map: KnowledgeMap): Map<string, number> {
  * foundations along the bottom, each row centred under it.
  *
  * @param map The course.
+ * @param order Foundations or the tree (see {@link pyramidRows}).
  * @returns Spot per item id, in graph units (y grows downward).
  */
-export function pyramidLayout(map: KnowledgeMap): Map<string, Spot> {
-  const rows = pyramidRows(map)
+export function pyramidLayout(
+  map: KnowledgeMap,
+  order: PyramidOrder = 'foundations',
+): Map<string, Spot> {
+  const rows = pyramidRows(map, order)
   const top = rows.get(map.rootId) ?? 0
   const byRow: string[][] = Array.from({ length: top + 1 }, () => [])
   const titled = (id: string) => map.nodes[id]?.title ?? id

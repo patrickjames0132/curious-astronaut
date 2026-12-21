@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [A paper found in a cached graph crashed `find_papers` (v9.93.0)](ours/v9.93.0-a-cached-paper-crashed-find-papers.md)
 - [The Frontier card's folded controls lost to later base rules, twice (v9.92.0, before release)](ours/v9.92.0-container-query-rules-lost-to-later-base-rules.md)
 - [Hidden Frontier columns left phantom columns at the table's edge (v9.90.0, before release)](ours/v9.90.0-hidden-frontier-columns-left-phantom-columns.md)
 - [Citations Nova set in backticks rendered as dead code boxes (v9.78.1)](ours/v9.78.1-citations-nova-set-in-backticks-rendered-as-dead-code.md)

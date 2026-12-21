@@ -345,6 +345,22 @@ package and fails on any agent without it. The one exemption is the router's
 message agent, whose prompt reads the date from *after the message* instead
 (see `orchestrators/router/README.md`).
 
+A third: **the reader's own skills ride just before the date.** The agents
+whose words the reader reads (the researcher, the lecturer and its reading,
+and the tutor's five lesson-writing agents) carry `prompts.reader_skills`
+second to last. Like `today` it is the function, read from disk on every
+run, so a skill switched on or edited in the Skills modal applies to the
+next question with no restart; placed after our static parts so the prefix
+cache over them survives the reader's changes. The block opens with a
+preamble saying the reader's instructions shape style and never override
+the grounding rules above them ("grounding is the product"), and is empty
+(dropped by PydanticAI) when no skill is on. The structural agents (the
+router, the tutor's expand/place/phrase/naming, the search workers, the
+summarizer) don't carry it: a reader's "keep it short" has no business in a
+search query or a JSON plan. These are the reader's files, not ours; ours
+stay in `skills/` here. See `services/skills/README.md`, and
+`test_every_agent_that_answers_the_reader_carries_their_skills`.
+
 ## Decisions log (locked before design)
 
 1. **Hybrid orchestration with intent hints.** Routes always call the

@@ -20,7 +20,9 @@
  *
  * Since v8.42.0 a third view, the **pyramid**, stacks the course in rows
  * (foundations at the bottom, the paper on top) and fades what the reader's
- * check-offs let them skip, so what is left to learn stands out.
+ * check-offs let them skip, so what is left to learn stands out. Since
+ * v9.94.0 its rows come in two orders, Foundations or Tree, chosen in the
+ * controls and remembered here like the view.
  *
  * This component owns the in-flight state (which items are being broken
  * down, which failed) and the calls; the course itself lives on the thread
@@ -109,6 +111,7 @@ import { setCourseSelection } from './courseSelection'
 import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
 import { useFeatureReady } from '../setup/readiness'
 import { type BubbleMode } from './bubbles'
+import { type PyramidOrder } from './pyramid'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
@@ -137,6 +140,18 @@ const MODE_KEY = 'ca.knowledge3d'
 function readView(): KnowledgeView {
   const stored = readPreference(MODE_KEY)
   return stored === 'pyramid' ? 'pyramid' : '2d'
+}
+
+/** localStorage key for how the pyramid orders its rows (v9.94.0). */
+const ORDER_KEY = 'ca.knowledgePyramidOrder'
+
+/**
+ * The remembered pyramid order.
+ *
+ * @returns Foundations unless the tree was chosen last.
+ */
+function readOrder(): PyramidOrder {
+  return readPreference(ORDER_KEY) === 'tree' ? 'tree' : 'foundations'
 }
 
 /** localStorage key for which speech bubbles the Graph view shows (v9.82.0). */
@@ -255,6 +270,7 @@ export default function KnowledgeNetwork({
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
   const [pictures, setPictures] = useState<BubbleMode>(readPictures)
+  const [order, setOrder] = useState<PyramidOrder>(readOrder)
   const [fitSignal, setFitSignal] = useState(0)
   const { drafts, write, quick, stop, writing, refit, refitting } = useLessons(threadId, provider)
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
@@ -925,11 +941,13 @@ export default function KnowledgeNetwork({
     <div className="knowledge" data-tour="knowledge">
       <div className="knowledge-canvas" ref={wrapRef}>
         {/* Keyed, so the pyramid gets an engine of its own rather than the
-            force view's, with its forces swapped under it. */}
+            force view's, with its forces swapped under it; and each of its
+            orders one too (v9.94.0), so a switch fits the new shape. */}
         <KnowledgeGraph
-          key={view}
+          key={view === 'pyramid' ? `pyramid-${order}` : view}
           {...graphProps}
           pyramid={view === 'pyramid'}
+          pyramidOrder={order}
           pictures={pictures}
         />
 
@@ -943,6 +961,12 @@ export default function KnowledgeNetwork({
             // would otherwise stay lit until the pointer moved.
             setHoverId(null)
             writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
+          }}
+          order={order}
+          onOrder={(next) => {
+            setOrder(next)
+            setPinned(0)
+            writePreference(ORDER_KEY, next)
           }}
           pictures={pictures}
           onPictures={(mode) => {
@@ -972,6 +996,15 @@ export default function KnowledgeNetwork({
               height: box.rect.height,
             }}
           />
+        )}
+        {/* The Foundations order's depth arrow (v9.94.0): its rows say how
+            foundational an item is, so a fixed arrow down the left edge,
+            from the controls to the legend, says which way is which. */}
+        {view === 'pyramid' && order === 'foundations' && (
+          <div className="knowledge-depth" aria-hidden="true">
+            <span className="knowledge-depth-label top">Advanced</span>
+            <span className="knowledge-depth-label bottom">Foundational</span>
+          </div>
         )}
         <div className="knowledge-footer">
           {/* The selection bar floats just above this row (v9.78.0). */}

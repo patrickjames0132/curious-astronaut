@@ -329,6 +329,31 @@ def test_a_dead_provider_falls_back_to_papers_already_cached(monkeypatch):
     assert [node["id"] for node in deps.found] == ["cachedA"]
 
 
+def test_a_cached_paper_arrives_without_its_old_graphs_marks(monkeypatch):
+    """The regression (2026-12-21): a snapshot's node carries its graph's
+    `rels` and `is_seed`, and the researcher's `DiscoveredNode(**found,
+    rels=[])` raised "got multiple values for keyword argument 'rels'",
+    failing the whole turn. A cached hit must look like a provider's."""
+    from curious_astronaut.agents import events
+    from curious_astronaut.services.graph import Node
+
+    snapshot_node = Node(
+        id="cachedA", arxiv_id=None, title="A Cached Paper", abstract=None, tldr=None,
+        year=2019, month=None, pub_date=None, citation_count=3, authors=None,
+        url="https://example.org/a", rels=["ref"], is_seed=True,
+    ).model_dump()
+    monkeypatch.setattr(
+        scout, "cached_nodes", lambda *args, **kwargs: [{**snapshot_node, "has_graph": True}]
+    )
+    monkeypatch.setattr(scout.traversal, "search", lambda *args, **kwargs: [])
+    deps = make_deps()
+    scout.search(ctx(deps), "cached")
+    [found] = deps.found
+    assert not {"rels", "is_seed", "has_graph"} & found.keys()
+    discovered = events.DiscoveredNode(**found, rels=[], is_seed=False, idx=1)
+    assert discovered.title == "A Cached Paper"
+
+
 def test_a_dead_provider_with_an_empty_cache_still_reports_the_failure(monkeypatch):
     monkeypatch.setattr(scout, "cached_nodes", lambda *args, **kwargs: [])
     monkeypatch.setattr(

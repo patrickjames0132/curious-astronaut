@@ -30,6 +30,10 @@ ui/
                          animation (below)
   Fold.tsx             — a section that opens and closes by animating its
                          height (below)
+  CopyPathButton.tsx   — ⧉ copy a path to the clipboard, a tick for a
+                         moment once copied: Skylab's breadcrumb and the
+                         Skills modal's folder line, each styling it in
+                         its own bar
   SendGlyph.tsx        — bold upward send chevron, shared by the General,
                          Citation Graph, Knowledge Graph and Reader composers
   MarkIcon.tsx         — a button's leading mark (+, −, ✓, ✕) drawn as one

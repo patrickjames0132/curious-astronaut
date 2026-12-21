@@ -72,6 +72,7 @@ import { passagesLit } from './store/highlight'
 import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
 import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
+import SkillsModal from './skills/SkillsModal'
 import Skylab from './skylab/Skylab'
 import {
   SKYLAB_CLOSE_EVENT,
@@ -152,6 +153,7 @@ export default function App() {
   // expensive, live state, and a visit to either is a detour, not a teardown
   // (the same reasoning that keeps Teacher at one tree position).
   const [showLibrary, setShowLibrary] = useState(false)
+  const [showSkills, setShowSkills] = useState(false)
   // The rail's expanded/collapsed state, remembered — it's a workspace
   // preference, not a per-visit one.
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
@@ -931,6 +933,7 @@ export default function App() {
         open={railOpen}
         onToggle={() => setRailOpen((prev) => !prev)}
         onOpenLibrary={() => setShowLibrary(true)}
+        onOpenSkills={() => setShowSkills(true)}
         onToggleSkylab={() => (skylab ? setSkylab(null) : openSkylab(''))}
         skylabOpen={!!skylab}
         onNewGraph={() => {
@@ -977,6 +980,8 @@ export default function App() {
             void refreshReadiness()
           }}
         />
+
+        <SkillsModal open={showSkills} onClose={() => setShowSkills(false)} />
 
         <Sources
           open={showLibrary}

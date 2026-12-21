@@ -407,6 +407,16 @@ export const HOME_TOUR: TourStep[] = [
       'Nova answers about one, the Library says so here.',
   },
   {
+    target: '[data-tour="skills-btn"]',
+    title: 'Skills',
+    body:
+      'Tell Nova how to work with you: shorter answers, a way of framing lectures, which ' +
+      'papers to lead with. Write a skill here or paste one in, or drop Markdown files on ' +
+      'it; each is a file in a folder of your own, with a switch to turn it on or off. ' +
+      "Skills shape Nova's prose and dialogue, never its research: it still searches " +
+      'before it answers and cites its sources.',
+  },
+  {
     target: '[data-tour="settings-btn"]',
     title: 'Settings',
     body:
@@ -944,7 +954,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'These controls switch the course between a Graph, where lessons’ pictures float ' +
       'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
       'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
-      'foundations at the bottom, the paper on top, each item a card with its lesson’s ' +
+      'foundations at the bottom, the paper on top, an arrow up its side from Foundational to ' +
+      'Advanced (Order switches to a Tree, each item just under what needs it), each item a card with its lesson’s ' +
       'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
       'check-offs let you ' +
       'skip faded. They also hold ' +

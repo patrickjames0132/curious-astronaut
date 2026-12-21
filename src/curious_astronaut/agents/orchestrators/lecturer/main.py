@@ -95,7 +95,7 @@ class LectureBeat(BaseModel):
 # blank config can't stop the app booting and a settings edit needs no restart.
 agent: Agent[None, list[LectureBeat]] = Agent(
     output_type=list[LectureBeat],
-    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.today],
+    instructions=[SYSTEM_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.reader_skills, prompts.today],
 )
 
 

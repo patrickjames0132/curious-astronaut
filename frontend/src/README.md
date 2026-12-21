@@ -13,11 +13,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 <App>                            App.tsx        — the shell
 ├─ left rail (collapsible)         shell/SideBar.tsx
 │  ├─ brand row (the whole row collapses the rail): "Curious Astronaut"
-│  ├─ ✎ New Exploration
+│  ├─ ⊕ New Exploration
 │  ├─ threads (General + papers)   shell/ThreadList.tsx
 │  ├─ explorations (⋮ → rename / delete)  shell/useSessions.ts
 │  │                       autosaved by  shell/useExplorations.ts
-│  └─ data source · Skylab · 📚 Library · ⚙ Settings · theme · ? tour
+│  └─ data source · Skylab · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
@@ -30,6 +30,9 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 ├─ Library viewer                 library/SourceViewer.tsx — a library PDF read
 │                                   in the body, in front of the workspace,
 │                                   Nova beside it (v9.31.0)
+├─ Skills modal (✎)               skills/SkillsModal.tsx — the reader's own
+│                                   instructions for Nova, Markdown files in
+│                                   a folder of their own
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
 ├─ first-run setup                 setup/SetupModal.tsx — data keys, Nova's
 │                                   vendor, then where to add either later;

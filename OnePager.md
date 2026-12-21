@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.92.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.94.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -11,7 +11,8 @@
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
-> which Nova can edit and run), saved sessions & workspaces, a first-run
+> which Nova can edit and run), **Skills** (the reader's own Markdown
+> instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
 > settings modal — with light/dark theming and per-request graph sizing
 > (adaptive or user-tuned).
@@ -524,32 +525,6 @@ than deleted so the plan doesn't get re-proposed.
       of library sources" above, which would make the library thread-local
       instead. *(From the `todos.md` inbox, 2026-10-20.)*
 
-- [ ] **Skills the reader writes: tell Nova how to work with you** — today
-      Nova's skills (`agents/skills/*.md`: `teaching-voice`, `figures`,
-      `citation-discipline`, the `workflows/`) are ours, fixed in code and
-      wired into each agent's `SKILLS` tuple. Let the reader add their own, so
-      they can say how *they* want Nova to answer: more concise answers, a
-      house coding style for Skylab, a different framing for lectures, or a
-      different way into the literature (e.g. "start from the most recent
-      survey", "favor under-cited work"). **To settle when it's picked up:**
-      - **Where they live and what they are.** Plain Markdown files, like ours
-        (likely a folder beside Skylab's, so they're editable anywhere), with
-        a short header saying which of Nova's jobs each applies to (answers,
-        lectures, Skylab, research) and whether it's always on or switched on
-        per thread.
-      - **Where they're managed.** A Settings sub-page (plain rows,
-        sub-pages over controls on the landing page), plus maybe a quick
-        toggle in Nova's bar.
-      - **Precedence.** A reader's skill shapes *style*; it must not override
-        the grounding rules (`citation-discipline`, `_must_have_looked` —
-        "grounding is the product") unless that's settled deliberately.
-      - **Reuse.** The "Tune the agents' citation-count weighting via a
-        skill" ticket (Enhancements & tech debt) is a natural first skill,
-        and the gap noted under "The guard is gated on a field the model
-        writes" ("answer from your own knowledge, don't search") is one a
-        reader skill would want to express.
-      *(From Patrick, 2026-12-18.)*
-
 ### Knowledge Graph
 
 > Gathered 2026-12-17 so the Knowledge Graph's open work sits in one place
@@ -581,17 +556,6 @@ than deleted so the plan doesn't get re-proposed.
         "later stage" **challenger agent**, absorbed here), and spaced
         review of missed questions.
       *(Patrick, 2026-12-17; shaped 2026-12-19.)*
-- [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
-      is thinking it over (2026-12-17).* Order the concepts from the most
-      foundational at the bottom to the most complex at the top. The Pyramid
-      view (v8.42.0, course controls → View → Pyramid, `knowledge/pyramid.ts`)
-      started that way, rows by height above the foundations, but its browser
-      round added a second pass that **raises every item to just under the
-      lowest item that needs it**, so a concept with no prerequisites can now
-      sit high up beside the one thing that uses it: a tree shaped by the
-      graph, not a ranking by how foundational a concept is. The two are not
-      equivalent. Decide which the pyramid should show (or whether both, as a
-      choice) before changing anything. *(Patrick, 2026-12-17.)*
 - [ ] **Nova shows a lesson's own images** — *built, then parked
       2026-12-20 while Patrick thinks it over.* Nova reads the course's
       lessons (v9.71.0: the open one whole, others with `read_lesson`), but
@@ -1667,18 +1631,6 @@ than deleted so the plan doesn't get re-proposed.
       check what's pulling the odd `httpx2` (2.5.0) in the lockfile. *(From a
       session design question, 2026-07-09; staged behind the OpenAlex hybrid
       ship.)*
-- [ ] **Tune the agents' citation-count weighting via a skill** — today a strong
-      preference for highly-cited papers is *implicit*: the graph hands both
-      agents a pool already ranked by citations (references/citations most-cited
-      first in `build.py`; `expand_node` pulls landmark/most-cited neighbors; the
-      lecturer's figure pool is `sorted(by citation_count)[:4]`), while the
-      prompts only *show* the count (`node_lines`) and `teaching-voice` pushes
-      "why it matters" over popularity — no explicit rule either way. Add an
-      optional skill that makes the weighting **explicit and adjustable** (favor
-      or deliberately de-emphasize citation count in what the agents select and
-      narrate), so we can experiment with surfacing under-cited but important
-      work. Low-effort: a skill-file addition wired into the researcher/lecturer
-      `SKILLS` tuples. *(From a session side-question, 2026-07-08.)*
 - [ ] **The search cache is keyed on the literal query, so near-identical
       searches never reuse each other** — `agents/traversal.py:163` builds
       `search:{provider}:{query.strip().lower()}:{years}:{limit}:{fields}`, so
@@ -2010,15 +1962,49 @@ than deleted so the plan doesn't get re-proposed.
         fixed-variance theme) or a stricter judge prompt. Patrick's call.
       - **Extraction artifacts** in quotes: "(cid:15)" for ε, ligatures
         ("ﬁ"). The ligatures are a cheap normalisation; the cid codes aren't.
-      - **Images on each criticism** (Patrick, 2026-12-21): a criticism shows
-        a figure when one is available, and nothing when none is.
-      - **How the citing paper addresses it** (Patrick, 2026-12-21): often
-        the paper raising a weakness is the one that fixes it (*Linformer*,
-        *FlashAttention*). Where that holds, a criticism says how, and says
-        nothing where the citer only complains.
-      - **Smooth Show more / Show fewer** (Patrick, 2026-12-21): a
-        criticism's extra quotes slide open and closed instead of popping
-        in and out.
+- [ ] **Criticisms redesign: problem → ways addressed** — sketched with
+      Patrick 2026-12-21 on a design canvas
+      (https://claude.ai/artifact/3cE2SpjJN3rAjzVjfnS4ef, artboard A), since
+      the card read as "very bland" and "a straight rip off the Reader".
+      Replaces three tickets filed the same morning: images on each criticism
+      (dropped), how the citing paper addresses it, and smooth Show more /
+      Show fewer (both folded in here).
+      **The shape.** Each criticism is a pair: the problem on the left (its
+      number, name, "Raised by N papers, 2020–2023", summary, **one** quote,
+      the rest behind a sliding Show more / Show fewer), an arrow, and on the
+      right **the ways it was addressed**, each its own approach, how it
+      works, its **trade-off**, and the paper, the first shown and the rest
+      behind the same sliding Show more (teal, folding apart from the
+      quotes). A criticism no citer addresses gets a dashed **Not yet
+      addressed** box. Above the pairs, **one lane chart** replaces the
+      contents rail: a row per criticism over 2017 → today, an orange dot per
+      paper raising it, a teal dot per paper addressing it, the line running
+      on to today (dashed if unaddressed), the right edge saying "2 ways
+      addressed" or "not yet addressed"; a click goes to its pair. Filters:
+      All / Addressed / Not yet addressed. Every paper on the card (quoting
+      or addressing) gets the same line: its title opens it in a new
+      Exploration (as Frontier's does), then **Abstract ↗ / PDF ↗**
+      (`ui/PaperLinks`) and **Show in Citation Graph**.
+      **Patrick's wording rule:** "addressed", never "answered" or "solved":
+      addressing isn't settling. A fix carries its own downsides and a
+      criticism can be met several ways and stay live, so the chart's line
+      never ends at a fix and the right side is plural. (Squares sized by
+      paper count were tried for the overview and dropped as redundant with
+      the pairs; the lane chart shows what the pairs don't, *when*.)
+      - **Release 1: the layout, on today's data.** Pairs (right side
+        "Not yet addressed" until release 2 supplies ways), the lane chart
+        from the quotes' years, the filters, sliding Show more, the
+        per-paper line; the contents rail goes. Tour, hints and READMEs in
+        the same change.
+      - **Release 2: the ways (the reviewer's new job).** Pick each
+        criticism's addressing papers from its own citers (checked in code to
+        be real citers, as quotes are) and write each way from that paper's
+        abstract. A trade-off only where a source states one (the paper's
+        own limitations, or a later citer criticising the fix), else none.
+        Bumps the card's cache version.
+      - **Release 3: polish.** Keep every critique's year (not only the
+        quoted papers') so the chart counts every paper raising it, plus
+        whatever the browser test turns up.
 - [ ] **Phase 6 — Slides from the lecture** — a deck built by the existing
       agent crew from lecture beats + already-mined paper figures.
       *(Renumbered from the retired audio phase, 2026-08-16. Patrick,
@@ -2598,13 +2584,17 @@ than deleted so the plan doesn't get re-proposed.
         scout for news.
       Also covers the brainstorm's "What's new since you last looked".
 
-- [ ] **Related Works: a card of its own, in hot pink** *(From Patrick,
+- [ ] **Related Works: a card of its own, glowing white** *(From Patrick,
       2026-12-21; not yet shaped.)* A new card on the paper's home for the
       seed paper's similar papers, from the selected provider (S2
       recommendations, OpenAlex related works). Distinct from Frontier
       stage 2, which runs the same search on the recent *citers*. Shape
-      it with Patrick before building; check the hot pink against the
-      graph's pink, which marks search and earlier-hop nodes.
+      it with Patrick before building. **Its colour (Patrick, 2026-12-21,
+      replacing the hot pink first filed):** a glowing hot white in dark
+      mode, and in light mode a slightly greyer hue that still glows (pure
+      white would vanish on a light page). Not hot pink, which stays the
+      Frontier table's related-paper dots and is too close to the graph's
+      pink for search and earlier-hop nodes.
 
 - ~~Phase 6 — Audio lecture (Podcastfy / Edge TTS / ElevenLabs)~~ and
   ~~Phase 7 — Polished media (AutoContent API)~~ — **retired 2026-08-16**,

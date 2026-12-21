@@ -617,6 +617,20 @@ Every `path` is relative to the Skylab folder. The route maps
 gone 404, taken or changed on disk 409. The design is in
 `services/skylab/README.md`.
 
+## `skills.py` — the reader's skills for Nova
+
+| Route | What it does |
+|---|---|
+| `GET /api/skills` | the folder and every skill in it, by name: `{folder, folder_path, max_chars, skills: [{id, name, description, enabled, body, version}]}` |
+| `POST /api/skills` | add one from pasted or dropped Markdown, `{text, name?, filename?}`; 201. Named by the typed name, else the header's, else the file's; numbered when the file name is taken |
+| `PUT /api/skills/<id>` | save `{name, body, version}`; **409** when the file changed on disk since `version` (a string, like Skylab's) |
+| `POST /api/skills/<id>/enabled` | switch one on or off, `{enabled}` |
+| `DELETE /api/skills/<id>` | move one to the system Trash |
+
+An `id` is the file's name without `.md`, never a path: anything else is a
+404. An empty or oversized body is a 400. The design is in
+`services/skills/README.md`.
+
 ## `skylab_kernels.py` — Skylab's notebooks (v9.19.0)
 
 | Endpoint | Job |

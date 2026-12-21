@@ -92,23 +92,9 @@ button.skylab-crumb:focus-visible {
 .skylab-crumb-file {
   color: var(--text-strong);
 }
+/* The copy button's shape is ui/copyPath.css; its place and ink are here. */
 .skylab-crumb-copy {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
   margin-left: 4px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.skylab-crumb-copy svg {
-  width: 14px;
-  height: 14px;
 }
 .skylab-crumb-copy:hover,
 .skylab-crumb-copy:focus-visible {
