@@ -338,9 +338,12 @@ same synthesis and never paid for twice; a synthesis needs two or more members
 - **`POST /api/frontier`** (v9.90.0) takes the thread's paper (`id`, plus
   `arxiv_id`, `title`, `url` when known), its `provider`, a window (`since`,
   `until`: ISO dates, both inclusive), and returns `services/frontier.latest`'s
-  card: `{source, since, until, total, capped, papers}`, every paper in the
-  window as a light row (up to 1,000), for the card to sort, search and page
-  itself. `fresh` replaces the cached card (and S2's cached citer pool).
+  card: `{source, since, until, total, capped, related_total, papers}`, every
+  paper in the window as a light row (up to 1,000), for the card to sort,
+  search and page itself. `fresh` replaces the cached card (and S2's cached
+  citer pool and recommendations). `related_from` (v9.92.0, an int, default
+  20) is how many of the window's newest citers S2 is asked for related
+  papers; anything not an int falls back to the default.
 - **`POST /api/frontier/details`** takes `{provider, ids, write?}`: the card's
   `source` (not resolved from settings: the ids are that provider's own) and
   one page of rows' `detail_id`s, at most 100. It returns `{details:

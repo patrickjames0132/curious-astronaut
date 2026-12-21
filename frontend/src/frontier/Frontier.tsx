@@ -12,6 +12,13 @@
  * A row's title opens it as its own thread. Only the TL;DRs a provider
  * lacks need a model; without one, the rest works as is.
  *
+ * Stage 2 (v9.92.0) widens the field: on Semantic Scholar, the papers S2
+ * recommends for the window's newest citers join the table when they fall
+ * in the window but don't cite the paper (Patrick, 2026-12-21: same vertical,
+ * just no citation). A green dot marks a citer, a hot-pink one a related
+ * paper; two chips keep one kind. How many citers are asked is a setting
+ * (Settings → Frontier, `relatedFrom.ts`).
+ *
  * The server sends the whole window once, as light rows; the TL;DRs are
  * fetched a page at a time, when that page is shown, and written by the
  * summarizer where the provider has none.
@@ -44,6 +51,7 @@ import {
   NO_FILTER,
   PER_PAGE_OPTIONS,
   filterPapers,
+  inWindow,
   nextSort,
   pageOf,
   sectionsOf,
@@ -80,6 +88,7 @@ import {
   type ColumnLayout,
   type ColumnSetup,
 } from './columns'
+import { useRelatedFrom } from './relatedFrom'
 import './frontier.css'
 
 /** Authors named on a row before "et al.". */
@@ -269,6 +278,10 @@ function ColumnsMenu({
  */
 const FETCHED = new Map<string, Promise<FrontierCard>>()
 
+/** The cards that came back this session, by the same key, with what was
+ *  asked: what a new window can start from before its own answer comes. */
+const RESOLVED = new Map<string, { query: FrontierQuery; card: FrontierCard }>()
+
 /** Summaries fetched this session, by provider and detail id. */
 const DETAILS = new Map<string, FrontierDetails>()
 
@@ -288,15 +301,64 @@ const UNWRITTEN = new Set<string>()
  * @returns The card.
  */
 function look(query: FrontierQuery, fresh: boolean): Promise<FrontierCard> {
-  const key = [query.provider, query.paper.id, query.since, query.until].join('|')
+  const key = [query.provider, query.paper.id, query.since, query.until, query.related_from].join(
+    '|',
+  )
   const known = FETCHED.get(key)
   if (known && !fresh) return known
   // Held busy for the card home's spinner, since leaving doesn't stop it.
   const request = trackBusy(`frontier:${query.paper.id}:`, fetchFrontier(query, fresh))
   FETCHED.set(key, request)
+  request.then((card) => RESOLVED.set(key, { query, card })).catch(() => {})
   // A failure isn't remembered, so "Try again" asks again.
   request.catch(() => FETCHED.delete(key))
   return request
+}
+
+/**
+ * What a window can show before its own answer comes, from a card already
+ * fetched for the same paper (Patrick, 2026-12-21: why rerun what's already
+ * here?). A wider card that listed every citer it counted holds the whole
+ * narrower window: cut it down, and it's all there (`'subset'`; the real
+ * answer still comes, quietly, for the related papers, which come from the
+ * window's own newest citers). Otherwise the widest card inside the new
+ * window is a start (`'start'`), shown while the rest is looked for.
+ *
+ * @param query The window asked for.
+ * @returns The card to show meanwhile and how whole it is, or null.
+ */
+export function headStart(
+  query: FrontierQuery,
+): { card: FrontierCard; partial: 'subset' | 'start' } | null {
+  const same = (asked: FrontierQuery) =>
+    asked.provider === query.provider &&
+    asked.paper.id === query.paper.id &&
+    asked.related_from === query.related_from
+  const cut = (card: FrontierCard): FrontierCard => {
+    const papers = card.papers.filter((paper) => inWindow(paper, query.since, query.until))
+    const related = papers.filter((paper) => paper.relation === 'related').length
+    return {
+      ...card,
+      since: query.since,
+      until: query.until,
+      total: papers.length - related,
+      related_total: related,
+      papers,
+    }
+  }
+  let start: FrontierCard | null = null
+  for (const { query: asked, card } of RESOLVED.values()) {
+    if (!same(asked) || !card.source) continue
+    const listedAll =
+      card.papers.filter((paper) => paper.relation !== 'related').length >= card.total
+    if (asked.since <= query.since && query.until <= asked.until && listedAll)
+      return { card: cut(card), partial: 'subset' }
+    if (query.since <= asked.since && asked.until <= query.until)
+      if (!start || card.papers.length > start.papers.length) start = card
+  }
+  // A start with nothing in it would read as an empty window; wait instead.
+  const begun = start ? cut(start) : null
+  return begun && begun.papers.length ? { card: begun, partial: 'start' } : null
 }
 
 /** Where the reader was in each paper's card this session. */
@@ -324,6 +386,7 @@ const START: Place = {
 /** Forget every fetched card, summary and place (the tests' isolation). */
 export function forgetFrontier() {
   FETCHED.clear()
+  RESOLVED.clear()
   DETAILS.clear()
   WRITING.clear()
   UNWRITTEN.clear()
@@ -341,8 +404,12 @@ export function summaryLine(card: FrontierCard, period: FrontierWindow): string 
   const count = `${card.capped ? 'At least ' : ''}${card.total.toLocaleString()}`
   const papers = card.total === 1 ? 'paper' : 'papers'
   const when = windowPhrase(period, card)
+  const relatedCount = card.related_total ?? 0
+  const related = relatedCount
+    ? `, and ${relatedCount.toLocaleString()} related ${relatedCount === 1 ? 'paper' : 'papers'} came out`
+    : ''
   const from = card.source ? ` · from ${PROVIDER_NAMES[card.source]}` : ''
-  return `${count} ${papers} cited it ${when}${from}`
+  return `${count} ${papers} cited it${related} ${when}${from}`
 }
 
 /**
@@ -637,21 +704,23 @@ function PaperRow({
         return (
           <td key={column}>
             <div className="frontier-paper">
-              <button
-                type="button"
-                className="frontier-title"
-                onClick={() => onOpen(paper)}
-                title="Open this paper as its own thread, on its card home"
-              >
-                {paper.title}
-              </button>
+              <div className="frontier-title-line">
+                <RowDots paper={paper} />
+                <button
+                  type="button"
+                  className="frontier-title"
+                  onClick={() => onOpen(paper)}
+                  title="Open this paper as its own thread, on its card home"
+                >
+                  {paper.title}
+                </button>
+              </div>
               {paper.authors && (
                 <p className="frontier-authors" title={paper.authors}>
                   {shortAuthors(paper.authors)}
                 </p>
               )}
               {meta.length > 0 && <p className="frontier-inline-venue">{meta.join(' · ')}</p>}
-              {paper.is_survey && <span className="frontier-tag">Survey</span>}
               {(paper.url || pdfUrl(paper)) && (
                 <p className="frontier-links">
                   <PaperLinks paper={paper} small />
@@ -672,6 +741,102 @@ function PaperRow({
     <tr className="frontier-row" data-tour={first ? 'frontier-first' : undefined}>
       {layout.shown.map(cell)}
     </tr>
+  )
+}
+
+/**
+ * "Page [n] of N", the n a box to type a page into (Patrick, 2026-12-21:
+ * the arrows alone take a while on a long table). Enter or leaving the box
+ * goes there, clamped to the pages there are; Escape puts the page back.
+ *
+ * @param props Component props.
+ * @param props.page The page shown.
+ * @param props.pages How many there are.
+ * @param props.onGo Go to a page.
+ * @returns The box and its words.
+ */
+function PageBox({
+  page,
+  pages,
+  onGo,
+}: {
+  page: number
+  pages: number
+  onGo: (page: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const wanted = Number(draft)
+    setDraft(null)
+    if (draft.trim() === '' || Number.isNaN(wanted)) return
+    const next = Math.min(Math.max(1, Math.round(wanted)), pages)
+    if (next !== page) onGo(next)
+  }
+  return (
+    <span className="frontier-page-of">
+      Page
+      <input
+        type="text"
+        inputMode="numeric"
+        className="frontier-page-input"
+        aria-label="Page"
+        title={`Type a page, 1 to ${pages}, then Enter`}
+        value={draft ?? String(page)}
+        size={Math.max(2, String(pages).length)}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ''))}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commit()
+          if (event.key === 'Escape') setDraft(null)
+        }}
+      />
+      of {pages}
+    </span>
+  )
+}
+
+/**
+ * The dots before a row's title, stacked in a fixed order so each kind is
+ * always in the same place (Patrick, 2026-12-21): first green for a citer
+ * or hot pink for a related paper (its tooltip says how many citers it came
+ * from; the pink one is to open the Related Works card, when there is one),
+ * then blue when it's on arXiv, then orange (the Citation Graph's survey
+ * ring) when it's a survey. The chips wear the same dots, so they're the
+ * legend.
+ *
+ * @param props Component props.
+ * @param props.paper The row's paper.
+ * @returns The stack.
+ */
+function RowDots({ paper }: { paper: FrontierPaper }) {
+  const related = paper.relation === 'related'
+  const count = paper.recommended_by ?? 1
+  return (
+    <span className="frontier-dots">
+      <span
+        className={`frontier-dot ${related ? 'related' : 'citer'}`}
+        role="img"
+        aria-label={related ? 'Related paper' : 'Citer'}
+        title={
+          related
+            ? `Related: doesn’t cite this paper, but Semantic Scholar recommends it for ${count} of its newest citers`
+            : 'Cites this paper'
+        }
+      />
+      {paper.arxiv_id && (
+        <span className="frontier-dot arxiv" role="img" aria-label="On arXiv" title="On arXiv" />
+      )}
+      {paper.is_survey && (
+        <span
+          className="frontier-dot survey"
+          role="img"
+          aria-label="Survey"
+          title="A survey or review, as the data source marks it"
+        />
+      )}
+    </span>
   )
 }
 
@@ -706,14 +871,29 @@ export default function Frontier({
   const [perPage, setPerPage] = useState(place.perPage)
   const [page, setPage] = useState(place.page)
   const dates = useMemo(() => windowDates(period), [period])
+  const relatedFrom = useRelatedFrom()
   const query = useMemo<FrontierQuery | null>(
     () =>
-      id && dates ? { paper: { id, arxiv_id: arxivId, title, url }, provider, ...dates } : null,
-    [id, arxivId, title, url, provider, dates],
+      id && dates
+        ? {
+            paper: { id, arxiv_id: arxivId, title, url },
+            provider,
+            ...dates,
+            related_from: relatedFrom,
+          }
+        : null,
+    [id, arxivId, title, url, provider, dates, relatedFrom],
   )
   const [state, setState] = useState<
     | { status: 'loading' }
-    | { status: 'ready'; card: FrontierCard; period: FrontierWindow }
+    | {
+        status: 'ready'
+        card: FrontierCard
+        period: FrontierWindow
+        /** Shown from another window's card while this one's comes: all of
+         *  it (`subset`), or a start on it (`start`). */
+        partial?: 'subset' | 'start'
+      }
     | { status: 'error'; message: string }
   >({ status: 'loading' })
   // Bumped when summaries land, so the rows read them from DETAILS.
@@ -777,13 +957,23 @@ export default function Frontier({
     (fresh: boolean) => {
       if (!query) return () => {}
       let cancelled = false
-      setState({ status: 'loading' })
       const asked = period
+      const early = fresh ? null : headStart(query)
+      setState(
+        early
+          ? { status: 'ready', card: early.card, period: asked, partial: early.partial }
+          : { status: 'loading' },
+      )
       look(query, fresh)
         .then((card) => !cancelled && setState({ status: 'ready', card, period: asked }))
-        .catch(
-          (error: Error) => !cancelled && setState({ status: 'error', message: error.message }),
-        )
+        .catch((error: Error) => {
+          if (cancelled) return
+          // A whole window cut from another card stands on its own; only a
+          // start gives way to the error.
+          if (early?.partial === 'subset')
+            setState({ status: 'ready', card: early.card, period: asked })
+          else setState({ status: 'error', message: error.message })
+        })
       return () => {
         cancelled = true
       }
@@ -901,12 +1091,22 @@ export default function Frontier({
     // Custom starts from the dates on screen, so there's something to edit.
     const next: FrontierWindow =
       preset === 'custom' ? { preset, ...(dates ?? windowDates(DEFAULT_WINDOW)) } : { preset }
+    setDraft({})
     setPeriod(next)
     setPage(1)
     remember({ period: next, page: 1, scrollTop: 0 })
   }
-  const setRange = (change: { since?: string; until?: string }) => {
-    const next = { ...period, ...change }
+  // Custom dates are a draft until Search (Patrick, 2026-12-21: change both
+  // dates without a search starting on each).
+  const [draft, setDraft] = useState<{ since?: string; until?: string }>({})
+  const draftSince = draft.since ?? period.since ?? ''
+  const draftUntil = draft.until ?? period.until ?? ''
+  const draftValid = Boolean(draftSince && draftUntil && draftSince <= draftUntil)
+  const draftChanged = draftSince !== period.since || draftUntil !== period.until
+  const search = () => {
+    if (!draftValid || !draftChanged) return
+    const next: FrontierWindow = { preset: 'custom', since: draftSince, until: draftUntil }
+    setDraft({})
     setPeriod(next)
     setPage(1)
     remember({ period: next, page: 1 })
@@ -959,28 +1159,40 @@ export default function Frontier({
               </p>
             </header>
             <div className="frontier-controls">
-              <div
-                className="frontier-pills"
-                role="group"
-                aria-label="Time window"
-                data-tour="frontier-window"
-              >
-                {PRESETS.map(({ preset, label }) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className="frontier-pill"
-                    aria-pressed={period.preset === preset}
-                    onClick={() => pick(preset)}
-                    title={
-                      preset === 'custom'
-                        ? 'Pick your own dates'
-                        : `Papers that cited it in the ${label.toLowerCase()}`
-                    }
+              <div className="frontier-window" data-tour="frontier-window">
+                <div className="frontier-pills" role="group" aria-label="Time window">
+                  {PRESETS.map(({ preset, label }) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="frontier-pill"
+                      aria-pressed={period.preset === preset}
+                      onClick={() => pick(preset)}
+                      title={
+                        preset === 'custom'
+                          ? 'Pick your own dates'
+                          : `Papers that cited it in the ${label.toLowerCase()}`
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {/* On a narrow card the pills fold into this (Patrick, 2026-12-21:
+                  the wrapped pills were clutter); CSS shows one or the other. */}
+                <span className="frontier-select frontier-window-select">
+                  <select
+                    aria-label="Window"
+                    value={period.preset}
+                    onChange={(event) => pick(event.target.value as WindowPreset)}
                   >
-                    {label}
-                  </button>
-                ))}
+                    {PRESETS.map(({ preset, label }) => (
+                      <option key={preset} value={preset}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </span>
               </div>
               {card && card.source !== null && (
                 <button
@@ -988,7 +1200,8 @@ export default function Frontier({
                   className="frontier-again"
                   data-tour="frontier-again"
                   onClick={() => load(true)}
-                  title="Ask the provider again instead of using today’s saved list"
+                  aria-label="Look again"
+                  title="Look again: ask the provider anew instead of using today’s saved list"
                 >
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path
@@ -999,35 +1212,54 @@ export default function Frontier({
                       strokeLinejoin="round"
                     />
                   </svg>
-                  Look again
+                  <span className="frontier-again-label">Look again</span>
                 </button>
               )}
             </div>
             {period.preset === 'custom' && (
-              <div className="frontier-range" data-tour="frontier-range">
+              <form
+                className="frontier-range"
+                data-tour="frontier-range"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  search()
+                }}
+              >
                 <label>
                   From
                   <input
                     type="date"
-                    value={period.since ?? ''}
-                    max={period.until ?? today}
-                    onChange={(event) => setRange({ since: event.target.value })}
+                    value={draftSince}
+                    max={draftUntil || today}
+                    onChange={(event) => setDraft({ ...draft, since: event.target.value })}
                   />
                 </label>
                 <label>
                   To
                   <input
                     type="date"
-                    value={period.until ?? ''}
-                    min={period.since}
+                    value={draftUntil}
+                    min={draftSince}
                     max={today}
-                    onChange={(event) => setRange({ until: event.target.value })}
+                    onChange={(event) => setDraft({ ...draft, until: event.target.value })}
                   />
                 </label>
-                {!dates && (
+                <button
+                  type="submit"
+                  className="frontier-search-dates"
+                  disabled={!draftValid || !draftChanged}
+                  title={
+                    draftChanged
+                      ? 'Look for papers between these dates'
+                      : 'Change a date, then search'
+                  }
+                >
+                  Search
+                </button>
+                {!draftValid && (
                   <span className="frontier-range-hint">Pick a start before the end.</span>
                 )}
-              </div>
+              </form>
             )}
             {!dates ? null : state.status === 'loading' ? (
               <p className="frontier-loading">
@@ -1050,6 +1282,12 @@ export default function Frontier({
                   <p className="frontier-source" data-tour="frontier-source">
                     {summaryLine(card, state.period)}
                   </p>
+                  {state.partial === 'start' && (
+                    <p className="frontier-loading frontier-filling">
+                      <span className="spin" /> These are the ones already found; looking for the
+                      rest of the window…
+                    </p>
+                  )}
                   {caveats(card, !!arxivId).map((note) => (
                     <p key={note} className="frontier-caveat">
                       {note}
@@ -1092,6 +1330,7 @@ export default function Frontier({
                       onClick={() => narrow({ arxivOnly: !filter.arxivOnly })}
                       title="Only the papers on arXiv"
                     >
+                      <span className="frontier-dot arxiv" aria-hidden="true" />
                       On arXiv
                     </button>
                     <button
@@ -1101,8 +1340,37 @@ export default function Frontier({
                       onClick={() => narrow({ surveysOnly: !filter.surveysOnly })}
                       title="Only the surveys and reviews, where the data source marks them"
                     >
+                      <span className="frontier-dot survey" aria-hidden="true" />
                       Surveys
                     </button>
+                    {(card.related_total ?? 0) > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          className="frontier-chip"
+                          aria-pressed={filter.relation === 'citer'}
+                          onClick={() =>
+                            narrow({ relation: filter.relation === 'citer' ? 'all' : 'citer' })
+                          }
+                          title="Only the papers that cite this one"
+                        >
+                          <span className="frontier-dot citer" aria-hidden="true" />
+                          Citers
+                        </button>
+                        <button
+                          type="button"
+                          className="frontier-chip"
+                          aria-pressed={filter.relation === 'related'}
+                          onClick={() =>
+                            narrow({ relation: filter.relation === 'related' ? 'all' : 'related' })
+                          }
+                          title="Only the related papers: recommended for its newest citers, without citing it"
+                        >
+                          <span className="frontier-dot related" aria-hidden="true" />
+                          Related
+                        </button>
+                      </>
+                    )}
                   </div>
                   <div className="frontier-table-top" ref={tableTop} />
                   <div className="frontier-bar" data-tour="frontier-pager">
@@ -1159,6 +1427,15 @@ export default function Frontier({
                       <div className="frontier-pager" role="group" aria-label="Pages">
                         <button
                           type="button"
+                          onClick={() => goTo(1)}
+                          disabled={shown.page <= 1}
+                          aria-label="First page"
+                          title="First page"
+                        >
+                          «
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => goTo(shown.page - 1)}
                           disabled={shown.page <= 1}
                           aria-label="Previous page"
@@ -1166,9 +1443,7 @@ export default function Frontier({
                         >
                           ‹
                         </button>
-                        <span>
-                          Page {shown.page} of {shown.pages}
-                        </span>
+                        <PageBox page={shown.page} pages={shown.pages} onGo={goTo} />
                         <button
                           type="button"
                           onClick={() => goTo(shown.page + 1)}
@@ -1177,6 +1452,15 @@ export default function Frontier({
                           title="Next page"
                         >
                           ›
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => goTo(shown.pages)}
+                          disabled={shown.page >= shown.pages}
+                          aria-label="Last page"
+                          title="Last page"
+                        >
+                          »
                         </button>
                       </div>
                     </div>

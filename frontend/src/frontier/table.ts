@@ -49,10 +49,17 @@ export interface FrontierFilter {
   query: string
   arxivOnly: boolean
   surveysOnly: boolean
+  /** Only the citers, only the related papers, or both. */
+  relation: 'all' | 'citer' | 'related'
 }
 
 /** No search, no chips. */
-export const NO_FILTER: FrontierFilter = { query: '', arxivOnly: false, surveysOnly: false }
+export const NO_FILTER: FrontierFilter = {
+  query: '',
+  arxivOnly: false,
+  surveysOnly: false,
+  relation: 'all',
+}
 
 /**
  * The order a click on a column header gives: the same column flips, a new
@@ -129,11 +136,34 @@ export function sortPapers(papers: FrontierPaper[], sort: FrontierSort): Frontie
  * @param filter The search and chips.
  * @returns The ones that pass, in the same order.
  */
+/**
+ * Whether a paper falls within a window: the server's own rule
+ * (`services/frontier.in_window`), so a card cut down from a wider one
+ * holds exactly what the server would send for the narrower window. A
+ * dated paper is in when its date is (a month-only date at the month's
+ * first day); a year-only one only when the whole year lies inside.
+ *
+ * @param paper The paper.
+ * @param since The window's first day, `YYYY-MM-DD`.
+ * @param until Its last day.
+ * @returns Whether it's in.
+ */
+export function inWindow(paper: FrontierPaper, since: string, until: string): boolean {
+  if (paper.pub_date && paper.pub_date.length >= 7) {
+    const key = dateKey(paper)
+    return since <= key && key <= until
+  }
+  if (!paper.year) return false
+  const year = String(paper.year).padStart(4, '0')
+  return since <= `${year}-01-01` && `${year}-12-31` <= until
+}
+
 export function filterPapers(papers: FrontierPaper[], filter: FrontierFilter): FrontierPaper[] {
   const words = filter.query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   return papers.filter((paper) => {
     if (filter.arxivOnly && !paper.arxiv_id) return false
     if (filter.surveysOnly && !paper.is_survey) return false
+    if (filter.relation !== 'all' && (paper.relation ?? 'citer') !== filter.relation) return false
     if (!words.length) return true
     const haystack = [paper.title, paper.authors, paper.venue]
       .filter(Boolean)

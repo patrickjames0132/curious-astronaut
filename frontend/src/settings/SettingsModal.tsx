@@ -62,6 +62,12 @@ import {
   useAutoTutorAtOnce,
 } from '../knowledge/autoTutor'
 import { usePresence } from '../ui/usePresence'
+import {
+  RELATED_FROM,
+  RELATED_FROM_MAX,
+  setRelatedFrom,
+  useRelatedFrom,
+} from '../frontier/relatedFrom'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
@@ -120,6 +126,15 @@ const SECTIONS = [
       { id: 'citation', label: 'Citation Graph' },
       { id: 'knowledge', label: 'Knowledge Graph' },
     ],
+  },
+  {
+    // Its own section since v9.92.0 (Patrick: a new Settings section, not a
+    // control on the table).
+    id: 'frontier',
+    icon: '🌅',
+    label: 'Frontier',
+    blurb:
+      'The Frontier card: what’s new around a paper. Besides the papers that cited it, Semantic Scholar can add related ones, the papers it recommends for the newest citers that came out in the same window without citing the paper.',
   },
   {
     id: 'providers',
@@ -849,6 +864,32 @@ function AutoTutorAtOnce() {
 }
 
 /**
+ * How many of a Frontier window's newest citers are asked for related
+ * papers: whole, 0 to `RELATED_FROM_MAX`, kept in this browser.
+ *
+ * @returns The number input.
+ */
+function FrontierRelatedFrom() {
+  const count = useRelatedFrom()
+  return (
+    <input
+      type="number"
+      min={0}
+      max={RELATED_FROM_MAX}
+      step={1}
+      aria-label="Related papers from the newest citers"
+      value={count}
+      onChange={(event) => {
+        const parsed = Number(event.target.value)
+        // Cleared or not a number: keep the count until a real one is typed.
+        if (event.target.value === '' || Number.isNaN(parsed)) return
+        setRelatedFrom(parsed)
+      }}
+    />
+  )
+}
+
+/**
  * Why a settings page is greyed out, when it is: a page with nothing on it
  * yet carries a `disabled` reason, shown as its tooltip. None does today
  * (the Knowledge Graph's was the last, until v9.50.0), so it's read without
@@ -1215,6 +1256,13 @@ const ROW_DEFS: RowDef[] = [
     label: 'Lessons at once',
     hint: `How many lessons the switch above writes at the same time, 1 to ${AT_ONCE_MAX} (${AUTO_AT_ONCE} by default). Higher fills a big breakdown sooner; each lesson also searches papers and the web for its images, so a keyless Semantic Scholar or a local model may slow down or refuse past a few. Only used while the switch is on.`,
     control: () => <AutoTutorAtOnce />,
+  },
+  {
+    key: 'frontier-related-from',
+    section: 'frontier',
+    label: 'Related papers from the newest citers',
+    hint: `How many of the window’s newest citers Frontier asks Semantic Scholar for related papers, 0 to ${RELATED_FROM_MAX} (${RELATED_FROM} by default, a page of the table). Each is one request, so a higher number finds more related work but loads slower, and may hit the rate limit without a Semantic Scholar key. 0 turns related papers off. OpenAlex has none yet. Kept in this browser, not the config file.`,
+    control: () => <FrontierRelatedFrom />,
   },
   {
     key: 's2-key',
