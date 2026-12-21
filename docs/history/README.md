@@ -210,6 +210,7 @@
 
 ## Saved sessions & workspaces
 
+- `v9.92.0` [Frontier card, stage 2: related papers beside the citers, and a quicker table](saved-sessions/v9.92.0-frontier-card-stage-2-related-papers.md)
 - `v9.91.1` [Skylab stage 7, step 1: the kernel-provider seam](saved-sessions/v9.91.1-skylab-stage-7-step-1-the-kernel.md)
 - `v9.90.0` [Frontier card, stage 1: what's new around a paper, as a table](saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md)
 - `v9.52.1` [Skylab stage 5: cells by id](saved-sessions/v9.52.1-skylab-stage-5-cells-by-id.md)
