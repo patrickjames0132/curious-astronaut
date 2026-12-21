@@ -142,7 +142,7 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
   if (labelled)
     return (
       <label className="rail-item rail-provider-row" data-tour="provider" title={title}>
-        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
           <span className={`rail-provider-badge is-${provider}`}>
             <ProviderLogo provider={provider} />
@@ -180,7 +180,7 @@ function ProviderPicker({ provider, onChange, disabled, labelled }: ProviderPick
         title={title}
         aria-label={`Data source: ${PROVIDER_LABEL[provider]}`}
       >
-        <span className="rail-glyph rail-provider-glyph" aria-hidden="true">
+        <span className="rail-glyph rail-glyph-in rail-provider-glyph" aria-hidden="true">
           <DatabaseGlyph />
           <span className={`rail-provider-badge is-${provider}`}>
             <ProviderLogo provider={provider} />
@@ -269,6 +269,15 @@ export default function SideBar({
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
   const [expandedId, setExpandedId] = useState(openSessionId)
+  // The bottom band's glyphs cascade in top to bottom on load (v9.89.0).
+  // The stagger lives under `.is-entering` and lifts after a second, so the
+  // theme glyph, which replays its entrance on every swap, doesn't wait its
+  // turn in the cascade each time the theme changes.
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setEntering(false), 1000)
+    return () => clearTimeout(timer)
+  }, [])
   // A question asked lifts its exploration to the top; it slides there.
   const sessionList = useRef<HTMLDivElement>(null)
   useSlide(
@@ -342,7 +351,7 @@ export default function SideBar({
 
   return (
     <nav
-      className={`rail${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}`}
+      className={`rail${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}${entering ? ' is-entering' : ''}`}
       data-tour="rail"
       data-explorations={sessions.length}
       aria-label="Main"
@@ -491,7 +500,7 @@ export default function SideBar({
               (Patrick, 2026-12-17), folded or open (v9.75.0), and open, the
               spinner after the name too — seen even if the reader left
               Skylab meanwhile. */}
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             <SkylabIcon size={16} bubbling={!!opening || runningNotebooks.length > 0} />
           </span>
           {open && <span className="rail-label">Skylab</span>}
@@ -537,7 +546,7 @@ export default function SideBar({
               2026-12-17), the sibling of the bubbling beaker and the
               sparkling telescope, folded or open (v9.75.0); open, a pill
               like Skylab's too. */}
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             {libraryWork ? <LibraryLetters /> : '📚'}
           </span>
           {open && <span className="rail-label">Library</span>}
@@ -559,7 +568,7 @@ export default function SideBar({
           onClick={onOpenSettings}
           title="Settings — the app's configuration, editable in place"
         >
-          <span className="rail-glyph settings-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in settings-glyph" aria-hidden="true">
             ⚙
           </span>
           {open && <span className="rail-label">Settings</span>}
@@ -589,7 +598,7 @@ export default function SideBar({
           onClick={onStartTour}
           title="A quick guided tour of the tools on screen"
         >
-          <span className="rail-glyph" aria-hidden="true">
+          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
             ?
           </span>
           {open && <span className="rail-label">Help</span>}

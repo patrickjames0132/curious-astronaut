@@ -5,6 +5,14 @@ parent navigation; `SessionRow.tsx` supplies the shared rows and menus; `ThreadL
 threads beneath the active exploration. A row selects that discussion and its
 graph together. The ellipsis opens Rename/Delete, with inline editing after Rename. Running conversations show a working indicator even off-screen.
 
+The bottom band's glyphs (data source, Skylab, Library, Settings, theme,
+Help) all spin in on mount with the theme glyph's entrance (`.rail-glyph-in`
+in `index.css`, v9.89.0), cascading top to bottom from the data source,
+60ms apart. The stagger sits under the rail's `is-entering` class, which
+lifts a second after mount: the theme glyph replays its entrance on every
+swap (it's keyed on the theme), and without the lift each swap would wait
+240ms for its place in a cascade that's long over.
+
 The data-source picker sits in the rail's bottom band: a native select when
 the rail is expanded, a popup to the right when collapsed. In both states the
 database cylinder wears the chosen source's logo as a small badge in its

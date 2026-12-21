@@ -440,6 +440,31 @@
   cursor: not-allowed;
 }
 
+/* On load the bottom band's glyphs cascade in, top to bottom from the data
+   source (v9.89.0, Patrick): the shared spin-in (`index.css`), 60ms apart.
+   `backwards` holds each one at its first frame, hidden, until its turn.
+   Scoped to `.is-entering`, which SideBar lifts after a second, so a theme
+   swap's replay never waits for its slot. */
+.rail.is-entering .rail-glyph-in,
+.rail.is-entering .theme-glyph {
+  animation-fill-mode: backwards;
+}
+.rail.is-entering [data-tour='skylab-btn'] .rail-glyph-in {
+  animation-delay: 60ms;
+}
+.rail.is-entering [data-tour='library-btn'] .rail-glyph-in {
+  animation-delay: 120ms;
+}
+.rail.is-entering [data-tour='settings-btn'] .rail-glyph-in {
+  animation-delay: 180ms;
+}
+.rail.is-entering [data-tour='theme-btn'] .theme-glyph {
+  animation-delay: 240ms;
+}
+.rail.is-entering [data-tour='help-btn'] .rail-glyph-in {
+  animation-delay: 300ms;
+}
+
 /* The chosen source's logo, badged on the cylinder's upper-right corner in
    both rail states (v9.88.0, Patrick): the white mark on an accent disc,
    with a thin notch cut out of the cylinder around it. The disc is what
