@@ -1,0 +1,1300 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * The Frontier card, stage 1 (v9.90.0): what's new around a paper. The papers
+ * that cited it within a window the reader picks (the past week, month,
+ * three months or year, or their own dates), from the thread's provider, as
+ * a table in the spirit of v0's digest (Patrick, 2026-12-20): sortable
+ * columns (date, paper, venue, citations), a search box and two chips, and
+ * pages, with a bar over the table that stays in view while you scroll. Sorted
+ * by date, the rows fall into sections: this week, last week, then by month.
+ * A row's title opens it as its own thread. Only the TL;DRs a provider
+ * lacks need a model; without one, the rest works as is.
+ *
+ * The server sends the whole window once, as light rows; the TL;DRs are
+ * fetched a page at a time, when that page is shown, and written by the
+ * summarizer where the provider has none.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import {
+  fetchFrontier,
+  fetchFrontierDetails,
+  type FrontierCard,
+  type FrontierDetails,
+  type FrontierPaper,
+  type FrontierQuery,
+  type Provider,
+} from '../api'
+import { useAppDispatch } from '../store'
+import type { ThreadRecord } from '../store/explorations'
+import { openPaper } from '../store/workspace'
+import ScrollNav, { useAtTop } from '../tools/ScrollNav'
+import { trackBusy } from '../tools/busy'
+import { useFeatureReady } from '../setup/readiness'
+import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
+import {
+  DEFAULT_PER_PAGE,
+  DEFAULT_SORT,
+  NO_FILTER,
+  PER_PAGE_OPTIONS,
+  filterPapers,
+  nextSort,
+  pageOf,
+  sectionsOf,
+  sortPapers,
+  type FrontierFilter,
+  type FrontierSort,
+  type SortKey,
+  type TableSection,
+} from './table'
+import {
+  DEFAULT_WINDOW,
+  PRESETS,
+  isoDay,
+  publishedOn,
+  windowDates,
+  windowPhrase,
+  type FrontierWindow,
+  type WindowPreset,
+} from './window'
+import {
+  COLUMN_MIN,
+  FILL_COMFORT,
+  OPTIONAL_COLUMNS,
+  PAPER_MIN,
+  clampWidth,
+  fills,
+  layoutColumns,
+  loadAutoSummarize,
+  loadColumns,
+  saveAutoSummarize,
+  saveColumns,
+  toggleColumn,
+  type ColumnId,
+  type ColumnLayout,
+  type ColumnSetup,
+} from './columns'
+import './frontier.css'
+
+/** Authors named on a row before "et al.". */
+const AUTHORS_SHOWN = 3
+
+/** The providers' names, as the card says them. */
+const PROVIDER_NAMES: Record<Provider, string> = {
+  s2: 'Semantic Scholar',
+  openalex: 'OpenAlex',
+}
+
+/** Each column's header: its name, what it sorts by (the TL;DR sorts by
+ *  nothing) and what its tooltip says. */
+const COLUMN_HEADS: Record<ColumnId, { label: string; key?: SortKey; what?: string }> = {
+  date: { label: 'Date', key: 'date', what: 'date' },
+  paper: { label: 'Paper', key: 'title', what: 'title' },
+  venue: {
+    label: 'Venue',
+    key: 'venue',
+    what: 'venue (the journal or conference it appeared in)',
+  },
+  cites: { label: 'Cites', key: 'cites', what: 'citations' },
+  summary: { label: 'TL;DR' },
+}
+
+/**
+ * Drag a column header's edge to resize the column, as in a spreadsheet;
+ * double-click it for the column's default width. Every column has one,
+ * Paper included (Patrick, 2026-12-21). A drag stops where the other
+ * columns would be left less than they keep: a fixed column its width, a
+ * filling one (Paper, the TL;DR, until dragged) the room it reads
+ * comfortably in ({@link FILL_COMFORT}), the same the layout leaves it, so a
+ * drag never folds a column away.
+ *
+ * @param props Component props.
+ * @param props.column The column.
+ * @param props.label Its name, for screen readers.
+ * @param props.onResize Set its width (null: its default); `done` when the drag ends.
+ * @returns The handle.
+ */
+function ResizeHandle({
+  column,
+  label,
+  onResize,
+}: {
+  column: ColumnId
+  label: string
+  onResize: (column: ColumnId, width: number | null, done: boolean) => void
+}) {
+  const start = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const header = event.currentTarget.parentElement
+    const table = header?.closest('table')
+    if (!header || !table) return
+    const startX = event.clientX
+    const startWidth = header.getBoundingClientRect().width
+    let kept = 0
+    table.querySelectorAll<HTMLElement>('thead th[data-column]').forEach((cell) => {
+      if (cell === header) return
+      const id = cell.dataset.column as ColumnId
+      kept +=
+        cell.dataset.fill === 'true'
+          ? (FILL_COMFORT[id] ?? COLUMN_MIN)
+          : cell.getBoundingClientRect().width
+    })
+    const room = table.getBoundingClientRect().width - kept
+    const least = column === 'paper' ? PAPER_MIN : COLUMN_MIN
+    let width = startWidth
+    const move = (moveEvent: PointerEvent) => {
+      width = clampWidth(startWidth + moveEvent.clientX - startX, least, room)
+      onResize(column, width, false)
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      document.body.classList.remove('frontier-resizing')
+      onResize(column, width, true)
+    }
+    document.body.classList.add('frontier-resizing')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+  }
+  return (
+    <span
+      className="frontier-resize"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label}`}
+      title="Drag to resize; double-click for its default width"
+      onPointerDown={start}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        event.stopPropagation()
+        onResize(column, null, true)
+      }}
+    />
+  )
+}
+
+/**
+ * The Columns menu in the bar: a checkbox per column to show or hide it,
+ * and Reset widths.
+ *
+ * @param props Component props.
+ * @param props.columns The reader's columns.
+ * @param props.onToggle Show or hide a column.
+ * @param props.onReset Put every width back.
+ * @returns The button and, open, its menu.
+ */
+function ColumnsMenu({
+  columns,
+  onToggle,
+  onReset,
+}: {
+  columns: ColumnSetup
+  onToggle: (column: ColumnId) => void
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (event: PointerEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('pointerdown', away)
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('pointerdown', away)
+      window.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  const resized = Object.keys(columns.widths).length > 0
+  return (
+    <div className="frontier-columns" ref={box} data-tour="frontier-columns">
+      <button
+        type="button"
+        className="frontier-columns-btn"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((shown) => !shown)}
+        title="Show or hide columns, or reset their widths"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect
+            x="2"
+            y="2.5"
+            width="12"
+            height="11"
+            rx="1.5"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path d="M6 2.5v11M10 2.5v11" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+        <span className="frontier-columns-label">Columns</span>
+      </button>
+      {open && (
+        <div className="frontier-columns-menu" role="group" aria-label="Columns">
+          {OPTIONAL_COLUMNS.map(({ id, label }) => (
+            <label key={id}>
+              <input
+                type="checkbox"
+                checked={!columns.hidden.includes(id)}
+                onChange={() => onToggle(id)}
+              />
+              {label}
+            </label>
+          ))}
+          <button type="button" onClick={onReset} disabled={!resized}>
+            Reset widths
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Cards fetched (or being fetched) this session, by provider, paper and
+ * window. Module-level so leaving mid-fetch and coming back joins the same
+ * request; the server caches the card for a day.
+ */
+const FETCHED = new Map<string, Promise<FrontierCard>>()
+
+/** Summaries fetched this session, by provider and detail id. */
+const DETAILS = new Map<string, FrontierDetails>()
+
+/** The rows whose TL;DR is being written now, by the same key. */
+const WRITING = new Set<string>()
+
+/** The rows a TL;DR was asked for this session and none came (no model, or
+ *  the model failing), by the same key: Auto-summarize doesn't ask again,
+ *  and the row's Summarize button says so. */
+const UNWRITTEN = new Set<string>()
+
+/**
+ * Fetch a card once per session (or again, when asked fresh).
+ *
+ * @param query What to fetch.
+ * @param fresh Skip both caches.
+ * @returns The card.
+ */
+function look(query: FrontierQuery, fresh: boolean): Promise<FrontierCard> {
+  const key = [query.provider, query.paper.id, query.since, query.until].join('|')
+  const known = FETCHED.get(key)
+  if (known && !fresh) return known
+  // Held busy for the card home's spinner, since leaving doesn't stop it.
+  const request = trackBusy(`frontier:${query.paper.id}:`, fetchFrontier(query, fresh))
+  FETCHED.set(key, request)
+  // A failure isn't remembered, so "Try again" asks again.
+  request.catch(() => FETCHED.delete(key))
+  return request
+}
+
+/** Where the reader was in each paper's card this session. */
+interface Place {
+  period: FrontierWindow
+  sort: FrontierSort
+  filter: FrontierFilter
+  perPage: number
+  page: number
+  scrollTop: number
+}
+
+const PLACES = new Map<string, Place>()
+
+/** A card's place before the reader has moved anything. */
+const START: Place = {
+  period: DEFAULT_WINDOW,
+  sort: DEFAULT_SORT,
+  filter: NO_FILTER,
+  perPage: DEFAULT_PER_PAGE,
+  page: 1,
+  scrollTop: 0,
+}
+
+/** Forget every fetched card, summary and place (the tests' isolation). */
+export function forgetFrontier() {
+  FETCHED.clear()
+  DETAILS.clear()
+  WRITING.clear()
+  UNWRITTEN.clear()
+  PLACES.clear()
+}
+
+/**
+ * The line over the table: how many papers, when, and from where.
+ *
+ * @param card The card.
+ * @param period Its window.
+ * @returns The line.
+ */
+export function summaryLine(card: FrontierCard, period: FrontierWindow): string {
+  const count = `${card.capped ? 'At least ' : ''}${card.total.toLocaleString()}`
+  const papers = card.total === 1 ? 'paper' : 'papers'
+  const when = windowPhrase(period, card)
+  const from = card.source ? ` · from ${PROVIDER_NAMES[card.source]}` : ''
+  return `${count} ${papers} cited it ${when}${from}`
+}
+
+/**
+ * The caveats under the line, when there are any: a count that's a lower
+ * bound, a list cut short, and OpenAlex's lag on arXiv-only papers.
+ *
+ * @param card The card.
+ * @param arxivSeed Whether the paper is on arXiv.
+ * @returns Zero or more sentences.
+ */
+export function caveats(card: FrontierCard, arxivSeed: boolean): string[] {
+  const notes: string[] = []
+  if (card.capped)
+    notes.push(
+      'Semantic Scholar serves only a paper’s ~9,000 most recently added citers, and this ' +
+        'paper has more, so a few in this window may be missing.',
+    )
+  if (card.total > card.papers.length)
+    notes.push(
+      `Listing the newest ${card.papers.length.toLocaleString()}; sorting and search cover ` +
+        'those. A shorter window lists them all.',
+    )
+  if (card.source === 'openalex' && arxivSeed)
+    notes.push(
+      'OpenAlex links citations to arXiv papers late, so the newest may be missing here. ' +
+        'Semantic Scholar is usually fuller for them (Settings → Data Sources).',
+    )
+  return notes
+}
+
+/**
+ * Why a card lists nothing, in a sentence.
+ *
+ * @param card A card with no papers.
+ * @param period Its window.
+ * @param provider The thread's provider.
+ * @returns The empty state's text.
+ */
+export function emptyReason(
+  card: FrontierCard,
+  period: FrontierWindow,
+  provider: Provider,
+): string {
+  if (card.source === null)
+    return `${PROVIDER_NAMES[provider]} doesn’t know this paper, so there are no citers to list.`
+  return `No paper cited it ${windowPhrase(period, card)}. Try a longer window.`
+}
+
+/**
+ * A row's authors: the first few, then "et al.".
+ *
+ * @param authors The comma-joined authors.
+ * @returns The short list.
+ */
+function shortAuthors(authors: string): string {
+  const names = authors.split(', ')
+  return names.length > AUTHORS_SHOWN
+    ? `${names.slice(0, AUTHORS_SHOWN).join(', ')} et al.`
+    : authors
+}
+
+/** What a row's summary cell shows, and how it asks for a TL;DR. */
+interface SummaryState {
+  /** The row's summaries; undefined while they load. */
+  details?: FrontierDetails
+  /** Whether loading the page's summaries failed. */
+  failed: boolean
+  /** Whether its TL;DR is being written now. */
+  writing: boolean
+  /** Whether one was asked for and none came. */
+  unwritten: boolean
+  /** Whether a model is set up to write one. */
+  canWrite: boolean
+  /** Write its TL;DR now. */
+  onSummarize: () => void
+}
+
+/**
+ * The summary cell: the TL;DR, S2's own or one the summarizer wrote from
+ * the abstract (marked with a spark). No abstract behind it (Patrick,
+ * 2026-12-21): the row's Abstract button is the paper's own page. A row
+ * without a TL;DR gets a **Summarize** button (Patrick: "the auto-summarize
+ * implies there should be a manual summarize"), which Auto-summarize
+ * presses for every such row on the page.
+ *
+ * @param props The row's {@link SummaryState}.
+ * @returns The cell's contents.
+ */
+function Summary({
+  details,
+  failed,
+  writing,
+  unwritten,
+  canWrite,
+  onSummarize,
+  clamp = false,
+}: SummaryState & { clamp?: boolean }) {
+  if (!details) return <span className="frontier-quiet">{failed ? '—' : 'Loading…'}</span>
+  if (details.tldr) {
+    const text = (
+      <>
+        {details.written && (
+          <span
+            className="frontier-written"
+            title="Written from the abstract by the summarizer"
+            aria-label="Written from the abstract:"
+          >
+            <SparkIcon />
+          </span>
+        )}
+        {details.tldr}
+      </>
+    )
+    return clamp ? (
+      <ClampedTldr text={details.tldr}>{text}</ClampedTldr>
+    ) : (
+      <p className="frontier-tldr">{text}</p>
+    )
+  }
+  if (writing)
+    return (
+      <span className="frontier-quiet">
+        <span className="spin" /> Summarizing…
+      </span>
+    )
+  if (!details.abstract) return <span className="frontier-quiet">No abstract to summarize</span>
+  if (!canWrite)
+    return (
+      <span className="frontier-quiet" title="Set up a model in Settings to have one written">
+        No TL;DR
+      </span>
+    )
+  return (
+    <button
+      type="button"
+      className="frontier-summarize"
+      onClick={onSummarize}
+      title={
+        unwritten
+          ? 'None came last time: is the model in Settings working? Click to try again'
+          : 'Write a TL;DR from its abstract (one model call, kept for good)'
+      }
+    >
+      <SparkIcon />
+      Summarize
+    </button>
+  )
+}
+
+/** The lines a folded TL;DR shows before Show more. */
+const CLAMP_LINES = 3
+
+/**
+ * A folded TL;DR: its first {@link CLAMP_LINES} lines, and Show more /
+ * Show fewer only when there's more than that (measured, so a short one
+ * gets no button). The height slides between the two, on the same timing
+ * as the app's other folds (`--motion-fold`), the cut-off line fading out.
+ *
+ * @param props Component props.
+ * @param props.text The TL;DR, re-measured when it changes.
+ * @param props.children The TL;DR as shown (its spark included).
+ * @returns The text and, when it's cut, its toggle.
+ */
+function ClampedTldr({ text, children }: { text: string; children: ReactNode }) {
+  const box = useRef<HTMLParagraphElement>(null)
+  const [heights, setHeights] = useState<{ cut: number; full: number } | null>(null)
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 0
+      const cut = Math.ceil(lineHeight * CLAMP_LINES)
+      const full = element.scrollHeight
+      const next = cut > 0 && full > cut + 1 ? { cut, full } : null
+      // Unchanged, keep the same object: the slide resizes it every frame.
+      setHeights((known) => (known?.cut === next?.cut && known?.full === next?.full ? known : next))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text])
+  const clipped = heights !== null && !open
+  return (
+    <>
+      <p
+        ref={box}
+        className={`frontier-tldr frontier-clamped${clipped ? ' clipped' : ''}`}
+        style={heights ? { maxHeight: open ? heights.full : heights.cut } : undefined}
+      >
+        {children}
+      </p>
+      {heights && (
+        <button
+          type="button"
+          className="frontier-inline-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((shown) => !shown)}
+        >
+          {open ? 'Show fewer' : 'Show more'} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * The summarizer's mark: a four-pointed spark.
+ *
+ * @returns The icon.
+ */
+function SparkIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M8 1.75c.4 2.9 1.35 3.85 4.25 4.25-2.9.4-3.85 1.35-4.25 4.25-.4-2.9-1.35-3.85-4.25-4.25 2.9-.4 3.85-1.35 4.25-4.25Z"
+        fill="currentColor"
+      />
+      <path
+        d="M12.5 10.5c.18 1.3.6 1.72 1.9 1.9-1.3.18-1.72.6-1.9 1.9-.18-1.3-.6-1.72-1.9-1.9 1.3-.18 1.72-.6 1.9-1.9Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+/**
+ * One citing paper, as a table row of the columns the layout draws. Its
+ * Abstract and PDF buttons sit under the title, and lose their words when
+ * the Paper column is narrow. A narrow card folds columns into the Paper
+ * cell: Venue, Cites and Date onto one line under the authors, the TL;DR
+ * behind Show more.
+ *
+ * @param props Component props.
+ * @param props.paper The citing paper.
+ * @param props.layout The columns drawn, and folded.
+ * @param props.summary What its summary cell shows.
+ * @param props.first Whether it heads the table (the tour's stop).
+ * @param props.onOpen Open it as its own thread.
+ * @returns The row.
+ */
+function PaperRow({
+  paper,
+  layout,
+  summary,
+  first,
+  onOpen,
+}: {
+  paper: FrontierPaper
+  layout: ColumnLayout
+  summary: SummaryState
+  first: boolean
+  onOpen: (paper: FrontierPaper) => void
+}) {
+  const folded = (column: ColumnId) => layout.folded.includes(column)
+  // The folded columns, on one line under the authors.
+  const cites = paper.citation_count ?? 0
+  const meta = [
+    folded('date') ? publishedOn(paper.pub_date, paper.year) : null,
+    folded('venue') ? paper.venue : null,
+    folded('cites') ? `${cites.toLocaleString()} ${cites === 1 ? 'citation' : 'citations'}` : null,
+  ].filter(Boolean)
+  const cell = (column: ColumnId) => {
+    switch (column) {
+      case 'date':
+        return (
+          <td key={column} className="frontier-date">
+            {publishedOn(paper.pub_date, paper.year)}
+          </td>
+        )
+      case 'venue':
+        return (
+          <td key={column} className="frontier-venue">
+            {paper.venue ?? ''}
+          </td>
+        )
+      case 'cites':
+        return (
+          <td key={column} className={`frontier-cites${paper.citation_count ? '' : ' zero'}`}>
+            {paper.citation_count?.toLocaleString() ?? ''}
+          </td>
+        )
+      case 'summary':
+        return (
+          <td key={column} className="frontier-summary">
+            <Summary {...summary} />
+          </td>
+        )
+      case 'paper':
+        return (
+          <td key={column}>
+            <div className="frontier-paper">
+              <button
+                type="button"
+                className="frontier-title"
+                onClick={() => onOpen(paper)}
+                title="Open this paper as its own thread, on its card home"
+              >
+                {paper.title}
+              </button>
+              {paper.authors && (
+                <p className="frontier-authors" title={paper.authors}>
+                  {shortAuthors(paper.authors)}
+                </p>
+              )}
+              {meta.length > 0 && <p className="frontier-inline-venue">{meta.join(' · ')}</p>}
+              {paper.is_survey && <span className="frontier-tag">Survey</span>}
+              {(paper.url || pdfUrl(paper)) && (
+                <p className="frontier-links">
+                  <PaperLinks paper={paper} small />
+                </p>
+              )}
+              {folded('summary') && (
+                <div className="frontier-inline-summary">
+                  <p className="frontier-subhead">TL;DR</p>
+                  <Summary {...summary} clamp />
+                </div>
+              )}
+            </div>
+          </td>
+        )
+    }
+  }
+  return (
+    <tr className="frontier-row" data-tour={first ? 'frontier-first' : undefined}>
+      {layout.shown.map(cell)}
+    </tr>
+  )
+}
+
+/**
+ * Render a paper thread's Frontier card.
+ *
+ * @param props Component props.
+ * @param props.thread The active paper thread.
+ * @param props.children The shell's floating overlays (loading, errors).
+ * @returns The card.
+ */
+export default function Frontier({
+  thread,
+  children,
+}: {
+  thread: ThreadRecord
+  children?: ReactNode
+}) {
+  const dispatch = useAppDispatch()
+  const seed = thread.data.graph_ref?.seed
+  const paperDetails = thread.paper
+  const provider: Provider = thread.data.provider ?? 's2'
+  // The thread's hydrated paper, else its graph's seed: what the server reads.
+  const id = paperDetails?.id ?? seed?.id
+  const arxivId = paperDetails?.arxiv_id ?? seed?.arxiv_id ?? null
+  const title = paperDetails?.title ?? seed?.title ?? null
+  const url = paperDetails?.url ?? null
+  const place = (id && PLACES.get(id)) || START
+  const [period, setPeriod] = useState<FrontierWindow>(place.period)
+  const [sort, setSort] = useState<FrontierSort>(place.sort)
+  const [filter, setFilter] = useState<FrontierFilter>(place.filter)
+  const [perPage, setPerPage] = useState(place.perPage)
+  const [page, setPage] = useState(place.page)
+  const dates = useMemo(() => windowDates(period), [period])
+  const query = useMemo<FrontierQuery | null>(
+    () =>
+      id && dates ? { paper: { id, arxiv_id: arxivId, title, url }, provider, ...dates } : null,
+    [id, arxivId, title, url, provider, dates],
+  )
+  const [state, setState] = useState<
+    | { status: 'loading' }
+    | { status: 'ready'; card: FrontierCard; period: FrontierWindow }
+    | { status: 'error'; message: string }
+  >({ status: 'loading' })
+  // Bumped when summaries land, so the rows read them from DETAILS.
+  const [, setDetailsSeen] = useState(0)
+  const [detailsFailed, setDetailsFailed] = useState(false)
+  const [detailsAsk, setDetailsAsk] = useState(0)
+  const surface = useRef<HTMLDivElement>(null)
+  const tableTop = useRef<HTMLDivElement>(null)
+  const atTop = useAtTop(surface)
+
+  const [columns, setColumns] = useState<ColumnSetup>(loadColumns)
+  const [autoSummarize, setAutoSummarize] = useState(loadAutoSummarize)
+  const canWrite = useFeatureReady('tldr')
+  // The table's width, which decides what folds (layoutColumns). Null until
+  // measured, and where there's no ResizeObserver (taken as wide).
+  const inner = useRef<HTMLDivElement>(null)
+  const [tableWidth, setTableWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const box = inner.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    // The table spans the card's content box: its width less the padding.
+    const measure = () => {
+      const style = getComputedStyle(box)
+      setTableWidth(
+        box.clientWidth -
+          (parseFloat(style.paddingLeft) || 0) -
+          (parseFloat(style.paddingRight) || 0),
+      )
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    measure()
+    return () => observer.disconnect()
+  }, [])
+  const layout = layoutColumns(columns, tableWidth)
+  const summaryWanted = !columns.hidden.includes('summary')
+  const changeColumns = (next: ColumnSetup) => {
+    setColumns(next)
+    saveColumns(next)
+  }
+  const resize = (column: ColumnId, width: number | null, done: boolean) => {
+    setColumns((current) => {
+      const widths = { ...current.widths }
+      if (width === null) delete widths[column]
+      else widths[column] = width
+      const next = { ...current, widths }
+      if (done) saveColumns(next)
+      return next
+    })
+  }
+
+  const remember = useCallback(
+    (change: Partial<Place>) => {
+      if (!id) return
+      PLACES.set(id, { ...(PLACES.get(id) ?? START), ...change })
+    },
+    [id],
+  )
+
+  const load = useCallback(
+    (fresh: boolean) => {
+      if (!query) return () => {}
+      let cancelled = false
+      setState({ status: 'loading' })
+      const asked = period
+      look(query, fresh)
+        .then((card) => !cancelled && setState({ status: 'ready', card, period: asked }))
+        .catch(
+          (error: Error) => !cancelled && setState({ status: 'error', message: error.message }),
+        )
+      return () => {
+        cancelled = true
+      }
+    },
+    [query, period],
+  )
+  useEffect(() => load(false), [load])
+
+  const card = state.status === 'ready' ? state.card : null
+  const today = isoDay(new Date())
+  const listed = useMemo(
+    () => (card ? sortPapers(filterPapers(card.papers, filter), sort) : []),
+    [card, filter, sort],
+  )
+  const shown = pageOf(listed, page, perPage)
+  const sections: TableSection[] =
+    sort.key === 'date'
+      ? sectionsOf(shown, listed, today)
+      : [{ id: 'all', label: '', total: listed.length, continued: false, rows: shown.rows }]
+  const source = card?.source ?? null
+
+  // The summaries for the rows on this page, in two steps (Patrick,
+  // 2026-12-21: the whole page saying "Summarizing…" read as summarizing
+  // everything). First what's there already, S2's own and those written
+  // before, at once; then, with Auto-summarize on, only the rows still
+  // missing one wait on the model. None while the TL;DR column is hidden.
+  const keyOf = useCallback((detailId: string) => `${source}|${detailId}`, [source])
+  const pageIds = shown.rows.map((paper) => paper.detail_id ?? '').join('|')
+  useEffect(() => {
+    if (!source || !pageIds || !summaryWanted) return
+    const wanted = pageIds
+      .split('|')
+      .filter((detailId) => detailId && !DETAILS.has(keyOf(detailId)))
+    if (!wanted.length) return
+    const controller = new AbortController()
+    setDetailsFailed(false)
+    fetchFrontierDetails(source, wanted, false, controller.signal)
+      .then((found) => {
+        for (const detailId of wanted)
+          DETAILS.set(keyOf(detailId), found[detailId] ?? { tldr: null, abstract: null })
+        setDetailsSeen((count) => count + 1)
+      })
+      .catch((error: Error) => {
+        if (error.name !== 'AbortError') setDetailsFailed(true)
+      })
+    return () => controller.abort()
+  }, [source, pageIds, detailsAsk, summaryWanted, keyOf])
+
+  /** Have the summarizer write these rows' TL;DRs. Not cancelled by moving
+   *  on: what it writes is kept, here and on the server. */
+  const summarize = useCallback(
+    (detailIds: string[]) => {
+      if (!source || !detailIds.length) return
+      for (const detailId of detailIds) {
+        WRITING.add(keyOf(detailId))
+        UNWRITTEN.delete(keyOf(detailId))
+      }
+      setDetailsSeen((count) => count + 1)
+      fetchFrontierDetails(source, detailIds, true)
+        .then((found) => {
+          for (const detailId of detailIds) {
+            const details = found[detailId]
+            if (details) DETAILS.set(keyOf(detailId), details)
+            if (!details?.tldr) UNWRITTEN.add(keyOf(detailId))
+          }
+        })
+        .catch(() => detailIds.forEach((detailId) => UNWRITTEN.add(keyOf(detailId))))
+        .finally(() => {
+          detailIds.forEach((detailId) => WRITING.delete(keyOf(detailId)))
+          setDetailsSeen((count) => count + 1)
+        })
+    },
+    [source, keyOf],
+  )
+
+  // Auto-summarize: every row on the page with an abstract and no TL;DR,
+  // once a session (a row none came for keeps its button instead).
+  const missing = shown.rows
+    .map((paper) => paper.detail_id ?? '')
+    .filter((detailId) => {
+      if (!detailId) return false
+      const details = DETAILS.get(keyOf(detailId))
+      const key = keyOf(detailId)
+      return (
+        !!details && !details.tldr && !!details.abstract && !WRITING.has(key) && !UNWRITTEN.has(key)
+      )
+    })
+    .join('|')
+  useEffect(() => {
+    if (autoSummarize && canWrite && summaryWanted && missing) summarize(missing.split('|'))
+  }, [autoSummarize, canWrite, summaryWanted, missing, summarize])
+
+  // Back where the reader left off, once the table is on the page.
+  const ready = state.status === 'ready'
+  useLayoutEffect(() => {
+    const top = id ? PLACES.get(id)?.scrollTop : undefined
+    if (ready && top && surface.current) surface.current.scrollTop = top
+  }, [ready, id])
+
+  /** Bring the table's top back into view, when it's scrolled past. */
+  const toTableTop = () => {
+    const scroller = surface.current
+    const top = tableTop.current
+    if (!scroller || !top) return
+    const above = top.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    if (above < 0) scroller.scrollTop += above
+  }
+
+  const goTo = (next: number) => {
+    setPage(next)
+    remember({ page: next })
+    toTableTop()
+  }
+  const pick = (preset: WindowPreset) => {
+    // Custom starts from the dates on screen, so there's something to edit.
+    const next: FrontierWindow =
+      preset === 'custom' ? { preset, ...(dates ?? windowDates(DEFAULT_WINDOW)) } : { preset }
+    setPeriod(next)
+    setPage(1)
+    remember({ period: next, page: 1, scrollTop: 0 })
+  }
+  const setRange = (change: { since?: string; until?: string }) => {
+    const next = { ...period, ...change }
+    setPeriod(next)
+    setPage(1)
+    remember({ period: next, page: 1 })
+  }
+  const sortBy = (key: SortKey) => {
+    const next = nextSort(sort, key)
+    setSort(next)
+    setPage(1)
+    remember({ sort: next, page: 1 })
+  }
+  const narrow = (change: Partial<FrontierFilter>) => {
+    const next = { ...filter, ...change }
+    setFilter(next)
+    setPage(1)
+    remember({ filter: next, page: 1 })
+  }
+  const onOpen = useCallback(
+    (citer: FrontierPaper) => {
+      // An arXiv id opens under any provider; otherwise the id is the
+      // answering provider's own.
+      void dispatch(
+        citer.arxiv_id
+          ? openPaper({ seed: citer.arxiv_id, provider })
+          : openPaper({ seed: citer.id, provider: source ?? provider }),
+      )
+    },
+    [dispatch, provider, source],
+  )
+
+  const narrowed = card ? listed.length !== card.papers.length : false
+  const rangeLine = listed.length
+    ? `Showing ${(shown.first + 1).toLocaleString()}–${(shown.first + shown.rows.length).toLocaleString()} of ${listed.length.toLocaleString()}`
+    : 'Nothing to show'
+
+  return (
+    <div className="frontier" data-tour="frontier">
+      <div className="frontier-main">
+        <div
+          className="frontier-page"
+          ref={surface}
+          onScroll={(event) => remember({ scrollTop: event.currentTarget.scrollTop })}
+        >
+          <div className="frontier-inner" ref={inner}>
+            <header className="frontier-head">
+              <p className="frontier-kicker">Frontier</p>
+              <h1>What’s new</h1>
+              <p className="frontier-paper-title">{title ?? thread.title}</p>
+              <p className="frontier-hint">
+                The papers that cited this one recently: where the field has taken it since.
+              </p>
+            </header>
+            <div className="frontier-controls">
+              <div
+                className="frontier-pills"
+                role="group"
+                aria-label="Time window"
+                data-tour="frontier-window"
+              >
+                {PRESETS.map(({ preset, label }) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="frontier-pill"
+                    aria-pressed={period.preset === preset}
+                    onClick={() => pick(preset)}
+                    title={
+                      preset === 'custom'
+                        ? 'Pick your own dates'
+                        : `Papers that cited it in the ${label.toLowerCase()}`
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {card && card.source !== null && (
+                <button
+                  type="button"
+                  className="frontier-again"
+                  data-tour="frontier-again"
+                  onClick={() => load(true)}
+                  title="Ask the provider again instead of using today’s saved list"
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77M2.5 2.25v2.5H5"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  Look again
+                </button>
+              )}
+            </div>
+            {period.preset === 'custom' && (
+              <div className="frontier-range" data-tour="frontier-range">
+                <label>
+                  From
+                  <input
+                    type="date"
+                    value={period.since ?? ''}
+                    max={period.until ?? today}
+                    onChange={(event) => setRange({ since: event.target.value })}
+                  />
+                </label>
+                <label>
+                  To
+                  <input
+                    type="date"
+                    value={period.until ?? ''}
+                    min={period.since}
+                    max={today}
+                    onChange={(event) => setRange({ until: event.target.value })}
+                  />
+                </label>
+                {!dates && (
+                  <span className="frontier-range-hint">Pick a start before the end.</span>
+                )}
+              </div>
+            )}
+            {!dates ? null : state.status === 'loading' ? (
+              <p className="frontier-loading">
+                <span className="spin" /> Looking for papers that cite it… A busy paper’s first look
+                can take up to a minute; after that, changing the window is quick.
+              </p>
+            ) : state.status === 'error' ? (
+              <p className="frontier-error">
+                {state.message}{' '}
+                <button type="button" onClick={() => load(true)}>
+                  Try again
+                </button>
+              </p>
+            ) : (
+              card &&
+              (card.papers.length === 0 ? (
+                <p className="frontier-empty">{emptyReason(card, state.period, provider)}</p>
+              ) : (
+                <>
+                  <p className="frontier-source" data-tour="frontier-source">
+                    {summaryLine(card, state.period)}
+                  </p>
+                  {caveats(card, !!arxivId).map((note) => (
+                    <p key={note} className="frontier-caveat">
+                      {note}
+                    </p>
+                  ))}
+                  <div className="frontier-filters" data-tour="frontier-search">
+                    <label className="frontier-search">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+                        <path
+                          d="m10.5 10.5 3 3"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <input
+                        type="search"
+                        value={filter.query}
+                        onChange={(event) => narrow({ query: event.target.value })}
+                        placeholder="Search title, author or venue"
+                        aria-label="Search these papers"
+                      />
+                      {narrowed && (
+                        <span className="frontier-count">
+                          {listed.length.toLocaleString()} of {card.papers.length.toLocaleString()}
+                        </span>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      className="frontier-chip"
+                      aria-pressed={filter.arxivOnly}
+                      onClick={() => narrow({ arxivOnly: !filter.arxivOnly })}
+                      title="Only the papers on arXiv"
+                    >
+                      On arXiv
+                    </button>
+                    <button
+                      type="button"
+                      className="frontier-chip"
+                      aria-pressed={filter.surveysOnly}
+                      onClick={() => narrow({ surveysOnly: !filter.surveysOnly })}
+                      title="Only the surveys and reviews, where the data source marks them"
+                    >
+                      Surveys
+                    </button>
+                  </div>
+                  <div className="frontier-table-top" ref={tableTop} />
+                  <div className="frontier-bar" data-tour="frontier-pager">
+                    <p className="frontier-range-line">{rangeLine}</p>
+                    <div className="frontier-paging">
+                      <label
+                        className="frontier-auto"
+                        data-tour="frontier-auto"
+                        title={
+                          canWrite
+                            ? 'Write a TL;DR for every paper on this page that has none (a model call each, once per paper, kept for good). Off, each such paper has a Summarize button instead.'
+                            : 'Set up a model in Settings to have TL;DRs written'
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          disabled={!canWrite}
+                          checked={autoSummarize && canWrite}
+                          onChange={(event) => {
+                            setAutoSummarize(event.target.checked)
+                            saveAutoSummarize(event.target.checked)
+                          }}
+                        />
+                        <span className="frontier-switch" aria-hidden="true" />
+                        <span className="frontier-auto-label">Auto-summarize</span>
+                      </label>
+                      <ColumnsMenu
+                        columns={columns}
+                        onToggle={(column) => changeColumns(toggleColumn(columns, column))}
+                        onReset={() => changeColumns({ ...columns, widths: {} })}
+                      />
+                      <label className="frontier-per-page">
+                        <span className="frontier-per-page-label">Per page</span>
+                        <span className="frontier-select">
+                          <select
+                            aria-label="Per page"
+                            value={perPage}
+                            onChange={(event) => {
+                              const next = Number(event.target.value)
+                              setPerPage(next)
+                              setPage(1)
+                              remember({ perPage: next, page: 1 })
+                            }}
+                          >
+                            {PER_PAGE_OPTIONS.map((count) => (
+                              <option key={count} value={count}>
+                                {count}
+                              </option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                      <div className="frontier-pager" role="group" aria-label="Pages">
+                        <button
+                          type="button"
+                          onClick={() => goTo(shown.page - 1)}
+                          disabled={shown.page <= 1}
+                          aria-label="Previous page"
+                          title="Previous page"
+                        >
+                          ‹
+                        </button>
+                        <span>
+                          Page {shown.page} of {shown.pages}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => goTo(shown.page + 1)}
+                          disabled={shown.page >= shown.pages}
+                          aria-label="Next page"
+                          title="Next page"
+                        >
+                          ›
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <table className="frontier-table" data-tour="frontier-list">
+                    <thead data-tour="frontier-sort">
+                      <tr>
+                        {layout.shown.map((column) => {
+                          const { label, key, what } = COLUMN_HEADS[column]
+                          const active = key !== undefined && sort.key === key
+                          const filling = fills(layout.widths, column)
+                          return (
+                            <th
+                              key={column}
+                              scope="col"
+                              data-column={column}
+                              data-fill={filling ? 'true' : undefined}
+                              style={{ width: layout.widths[column] }}
+                              className={`frontier-c-${column}${column === 'cites' ? ' frontier-num' : ''}`}
+                              aria-sort={
+                                key === undefined
+                                  ? undefined
+                                  : active
+                                    ? sort.dir === 'desc'
+                                      ? 'descending'
+                                      : 'ascending'
+                                    : 'none'
+                              }
+                            >
+                              {key === undefined ? (
+                                <span className="frontier-head-label">{label}</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={`frontier-sort${active ? ' active' : ''}`}
+                                  onClick={() => sortBy(key)}
+                                  title={`Sort by ${what}${active ? '; click again to reverse' : ''}`}
+                                >
+                                  {label}
+                                  <span className="frontier-arrow" aria-hidden="true">
+                                    {active ? (sort.dir === 'desc' ? '▾' : '▴') : ''}
+                                  </span>
+                                </button>
+                              )}
+                              <ResizeHandle column={column} label={label} onResize={resize} />
+                            </th>
+                          )
+                        })}
+                      </tr>
+                    </thead>
+                    {sections.map((section, sectionIndex) => (
+                      <tbody key={`${section.id}:${sectionIndex}`}>
+                        {section.label && (
+                          <tr className="frontier-section">
+                            <th colSpan={layout.shown.length} scope="rowgroup">
+                              {section.label}
+                              {section.continued ? ' (continued)' : ''}
+                              <span>
+                                {section.total.toLocaleString()}{' '}
+                                {section.total === 1 ? 'paper' : 'papers'}
+                              </span>
+                            </th>
+                          </tr>
+                        )}
+                        {section.rows.map((paper, rowIndex) => (
+                          <PaperRow
+                            key={paper.id}
+                            paper={paper}
+                            layout={layout}
+                            summary={{
+                              details:
+                                source && paper.detail_id
+                                  ? DETAILS.get(keyOf(paper.detail_id))
+                                  : { tldr: null, abstract: null },
+                              failed: detailsFailed,
+                              writing: !!paper.detail_id && WRITING.has(keyOf(paper.detail_id)),
+                              unwritten: !!paper.detail_id && UNWRITTEN.has(keyOf(paper.detail_id)),
+                              canWrite,
+                              onSummarize: () => paper.detail_id && summarize([paper.detail_id]),
+                            }}
+                            first={sectionIndex === 0 && rowIndex === 0}
+                            onOpen={onOpen}
+                          />
+                        ))}
+                      </tbody>
+                    ))}
+                  </table>
+                  {listed.length === 0 && (
+                    <p className="frontier-empty">No paper in this window matches the search.</p>
+                  )}
+                  {detailsFailed && (
+                    <p className="frontier-error">
+                      The summaries didn’t load.{' '}
+                      <button type="button" onClick={() => setDetailsAsk((count) => count + 1)}>
+                        Try again
+                      </button>
+                    </p>
+                  )}
+                </>
+              ))
+            )}
+          </div>
+        </div>
+        {children}
+        <ScrollNav
+          atTop={atTop}
+          thread={thread}
+          tool="frontier"
+          paperTitle={thread.title}
+          topTitle="Back to the top of what’s new"
+          onTop={() => {
+            const page = surface.current
+            if (!page) return
+            if (typeof page.scrollTo === 'function') page.scrollTo({ top: 0, behavior: 'smooth' })
+            else page.scrollTop = 0
+          }}
+        />
+      </div>
+    </div>
+  )
+}

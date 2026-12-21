@@ -54,8 +54,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │                                 remounts it — see teacher/README.md.
    ├─ card home (paper threads)    tools/ToolCards.tsx — the paper, then a
    │                                 card per tool (Citation Graph, Knowledge
-   │                                 Graph, Reader, Criticisms), and the
-   │                                 Skylab card into this paper's folder
+   │                                 Graph, Reader, Criticisms, Frontier), and
+   │                                 the Skylab card into this paper's folder
+   ├─ Frontier                     frontier/Frontier.tsx — the papers that
+   │                                 cited it recently, over a window the
+   │                                 reader picks (v9.90.0)
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
    │  │                              objected to, numbered, quoted from its
    │  │                              citers

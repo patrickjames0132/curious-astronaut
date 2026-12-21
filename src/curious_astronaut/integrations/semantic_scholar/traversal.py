@@ -433,6 +433,30 @@ def _fetch_reachable_pool(paper_id: str) -> tuple[list[dict], bool]:
     return pool, complete
 
 
+def reachable_citers(paper_id: str) -> tuple[list[dict], bool]:
+    """Every citer S2 will serve for a paper, and whether that's all of them.
+
+    The Frontier card's pool (v9.90.0): it filters the pool by publication
+    date itself, because S2's citation list has no date filter and its order
+    is only roughly newest-first (on DQN the first 1,000-citer page held a
+    single citer from the past year), so stopping at the first out-of-window
+    page would miss recent work further down. The same deep pager the graph
+    build uses (:func:`_fetch_reachable_pool`), up to ~9k citers.
+
+    Args:
+        paper_id: An S2 paperId or prefixed id.
+
+    Returns:
+        ``(pool, complete)``: the deduped ``[{"node", "influential"}]`` pool,
+        and whether it's the paper's whole citation history (False when the
+        offset ceiling cut it off).
+
+    Raises:
+        client.S2Error: When the newest page fails.
+    """
+    return _fetch_reachable_pool(paper_id)
+
+
 def citations(paper_id: str, limit: int) -> list[dict]:
     """Fetch the papers that CITE this one, most-cited first (its landmarks).
 

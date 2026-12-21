@@ -1,6 +1,6 @@
 /* The Criticisms card: the contents rail on the left (`contents/`, the
-   Reader's, in sage), then a reading column like the card home's, with each
-   criticism a numbered section and its quotes set off by a sage rule. The
+   Reader's, in orange), then a reading column like the card home's, with each
+   criticism a numbered section and its quotes set off by an orange rule. The
    page scrolls; the shell's overlays sit over it. */
 
 /* The frame holds still; the page scrolls inside it, so the overlays and
@@ -103,7 +103,7 @@
   cursor: pointer;
 }
 /* "Gather again": a pill like the lesson panel's actions, its replay arrow
-   leading, lit in the card's sage on hover. */
+   leading, lit in the card's orange on hover. */
 .criticisms-again {
   display: inline-flex;
   align-items: center;
@@ -149,7 +149,7 @@
   font-weight: 500;
   line-height: 1.3;
 }
-/* Its number, in the card's sage, so a criticism can be named by it and
+/* Its number, in the card's orange, so a criticism can be named by it and
    matches its entry in the contents. */
 .criticism-number {
   flex: none;

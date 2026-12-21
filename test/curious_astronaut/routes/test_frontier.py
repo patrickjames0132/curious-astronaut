@@ -1,0 +1,88 @@
+"""Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+
+Description:
+The Frontier routes (routes/frontier.py): the card for a paper and window,
+the summaries of a page of it, 400s for a bad body, and a 502 per failing
+provider.
+The service is stubbed; its own tests are in ``services/frontier``.
+
+Authors:
+Charles Patrick James <charles.patrick.james@gmail.com>
+"""
+
+from __future__ import annotations
+
+from curious_astronaut.integrations import openalex
+from curious_astronaut.integrations import semantic_scholar as s2
+from curious_astronaut.services import frontier
+
+PAPER = {"id": "CorpusId:1", "arxiv_id": "1312.5602", "title": "Playing Atari"}
+BODY = {"paper": {**PAPER, "abstract": "x"}, "since": "2026-11-01", "until": "2026-12-19"}
+CARD = {"source": "s2", "since": "2026-11-01", "until": "2026-12-19",
+        "total": 0, "capped": False, "papers": []}
+
+
+def test_route_passes_the_paper_window_and_provider(client, monkeypatch):
+    seen = []
+
+    def latest(paper, provider, since, until, *, fresh=False):
+        seen.append((paper, provider, since, until, fresh))
+        return CARD
+
+    monkeypatch.setattr(frontier, "latest", latest)
+    response = client.post("/api/frontier", json={**BODY, "provider": "openalex", "fresh": True})
+    assert response.status_code == 200 and response.get_json() == CARD
+    paper, provider, since, until, fresh = seen[0]
+    assert "abstract" not in paper and paper["arxiv_id"] == "1312.5602"
+    assert (provider, since, until, fresh) == ("openalex", "2026-11-01", "2026-12-19", True)
+
+
+def test_route_rejects_a_missing_paper_or_a_bad_window(client):
+    assert client.post("/api/frontier", json={**BODY, "paper": {}}).status_code == 400
+    assert client.post("/api/frontier", json={**BODY, "since": "soon"}).status_code == 400
+    backwards = {**BODY, "since": "2026-12-19", "until": "2026-11-01"}
+    assert client.post("/api/frontier", json=backwards).status_code == 400
+
+
+def test_route_names_the_provider_that_failed(client, monkeypatch):
+    def s2_down(*args, **kwargs):
+        raise s2.S2Error("down")
+
+    monkeypatch.setattr(frontier, "latest", s2_down)
+    response = client.post("/api/frontier", json=BODY)
+    assert response.status_code == 502 and "Semantic Scholar" in response.get_json()["error"]
+
+    def openalex_down(*args, **kwargs):
+        raise openalex.OpenAlexError("down")
+
+    monkeypatch.setattr(frontier, "latest", openalex_down)
+    response = client.post("/api/frontier", json=BODY)
+    assert response.status_code == 502 and "OpenAlex" in response.get_json()["error"]
+
+
+def test_details_route_passes_the_source_and_ids(client, monkeypatch):
+    seen = []
+
+    def details(provider, ids, *, write):
+        seen.append((provider, ids, write))
+        return {"W7": {"tldr": None, "abstract": "An abstract."}}
+
+    monkeypatch.setattr(frontier, "details", details)
+    response = client.post("/api/frontier/details", json={"provider": "openalex", "ids": ["W7", 3]})
+    assert response.status_code == 200
+    assert response.get_json() == {"details": {"W7": {"tldr": None, "abstract": "An abstract."}}}
+    assert seen == [("openalex", ["W7"], True)]
+    client.post("/api/frontier/details", json={"provider": "s2", "ids": ["A"], "write": False})
+    assert seen[-1] == ("s2", ["A"], False)
+
+
+def test_details_route_rejects_a_bad_body_and_names_a_failing_provider(client, monkeypatch):
+    assert client.post("/api/frontier/details", json={"provider": "x", "ids": ["W7"]}).status_code == 400
+    assert client.post("/api/frontier/details", json={"provider": "s2", "ids": []}).status_code == 400
+
+    def s2_down(*args, **kwargs):
+        raise s2.S2Error("down")
+
+    monkeypatch.setattr(frontier, "details", s2_down)
+    response = client.post("/api/frontier/details", json={"provider": "s2", "ids": ["CorpusId:2"]})
+    assert response.status_code == 502 and "Semantic Scholar" in response.get_json()["error"]

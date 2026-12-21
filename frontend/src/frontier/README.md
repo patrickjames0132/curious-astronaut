@@ -1,0 +1,236 @@
+# `frontier/`
+
+The **Frontier** card (tool id `'frontier'`, v9.90.0): what's new around a
+paper. Stage 1 is **What's new**: the papers that cited it within a window
+the reader picks, from the thread's provider, as a table to sort, search
+and page through. The server does the fetching (`POST /api/frontier` and
+`/api/frontier/details`, `services/frontier`); this folder shows it. A
+model only writes the TL;DRs a provider lacks; keyless, those rows say "No
+TL;DR" and the rest works, so the card carries no `needs`.
+
+```
+Frontier.tsx — the card: window pills, the custom range, Look again, the
+               count and its caveats, the search and chips, the sticky
+               bar (count, Auto-summarize, Columns, per page, pager),
+               the table and its date
+               sections, the summaries a page at a time; loading, error
+               and empty states
+table.ts     — the table's arithmetic, pure and tested apart: sorting by
+               a column, search and chips, a page, date sections
+columns.ts   — the reader's columns: hidden ones and dragged widths,
+               kept in localStorage with the Auto-summarize switch; which
+               columns a card of a given width draws or folds; a drag's
+               limits
+window.ts    — the window: presets to ISO dates (pure, tested apart), the
+               words for a window and a paper's date
+frontier.css — the head, pills, bar and table, in sage green
+               (--frontier-ink)
+```
+
+## Why a table
+
+The first build listed the papers as a column of entries, 25 more at a
+time. Patrick (2026-12-20) wanted to page through, search and organize
+them the way **v0's arxiv-digest table** did, as a tribute to where the
+project started, but in today's style. So the card is a table: Date ·
+Paper (title over authors, then Abstract and PDF buttons) · Venue · Cites ·
+TL;DR. (A Publisher column came and went the same day: the detail panel
+labelled the venue "Publisher:", which it isn't, and once that label said
+"Venue:" Patrick didn't need one.) A design-canvas mockup settled it before the
+build; the Newest / Most cited pills it replaced became the
+Date and Cites column headers.
+
+## The window
+
+Four presets end today: the **past week, month (the default), three months
+and year**, plus **Custom**, two date inputs that start from the dates on
+screen. A month back is clamped to the shorter month's last day (March 31st
+→ February 28th). A custom range that runs backwards asks for nothing and
+says "Pick a start before the end". Each change asks the server; S2's
+citer pool is cached there for a day, so after the first look a change is
+quick. **Look again** sits at the end of the pill row.
+
+## The whole window, in the browser
+
+The server sends **every paper in the window** at once, newest first (up
+to 1,000; a caveat says so past that), as light rows: date, title,
+authors, venue, citation count, links, the survey flag. Sorting, the
+search and the chips then run here (`table.ts`), with no request: sorting
+by citations or finding a venue needs every row in hand, not the first
+page of one order.
+
+* **Sort:** click Date, Paper, Venue or Cites; again to reverse. A new
+  column starts its own way (newest, A–Z, most cited first). Rows missing
+  the value (no venue, no count) go last either way; ties go newest first.
+* **Search:** every word somewhere in the title, authors or venue. The
+  count beside the box ("15 of 30") shows only while it narrows.
+* **Chips:** **On arXiv** (the row has an arXiv id) and **Surveys** (the
+  provider marks it a survey or review). A venue picker was dropped from
+  the mockup as redundant with the Venue column.
+* **Pages:** 10, 20 (the default, as v0), 50 or 100 per page. Any change
+  to the window, sort, search or chips goes back to page 1; a page turn
+  scrolls back to the table's top if it was scrolled past.
+* **Sections**, only while sorted by date: "This week" (the past 7
+  days), "Last week", "Earlier in <month>", then month by month (with the
+  year when it isn't this one), and "Sometime in <year>" for papers dated
+  only by year. A section that began on an earlier page says
+  "(continued)"; its count is the whole list's, not the page's.
+
+## The bar that stays
+
+The count ("Showing 21–40 of 87"), **Per page** and **‹ Page 2 of 5 ›** sit
+in one bar over the table, and the bar and the column headers are `position:
+sticky` inside the scrolling page, so the pager and the sort stay in reach
+anywhere in a long page. Patrick chose that over a second pager at the
+bottom (2026-12-20). Nothing between the table and `.frontier-page` may set
+`overflow`, or the sticking stops.
+
+## Narrower
+
+A narrow card squeezed the Paper column until titles wrapped a letter a
+line (Patrick, 2026-12-20), so the table **folds instead of squeezing**.
+`layoutColumns` measures the table's own width (a ResizeObserver on the
+card: Nova's panel narrows it as much as the window does) and, while the
+columns don't fit, folds the next one into the Paper cell: **Venue, then
+the TL;DR, then Cites, then Date**. A column "fits" at its dragged width,
+else its stylesheet one (`DEFAULT_WIDTHS`, mirroring frontier.css), and
+Paper and the TL;DR at the room they read comfortably in (`FILL_COMFORT`:
+320px and 240px), so a full table wants about 880px. Date, Venue and Cites
+fold onto one line under the authors ("Dec 17, 2026 · ICML · 12
+citations"). The TL;DR folds in under a grey **TL;DR** heading of its
+own (Patrick, 2026-12-21), cut to three lines (`ClampedTldr`): **Show more
+/ Show fewer** appears only when there's more than that (measured, so a
+short one gets none), and the height slides between the two on the app's
+fold timing (`--motion-fold`), the cut-off line fading out. A row without a
+TL;DR shows its Summarize button there directly. (The first fold hid every
+TL;DR behind Show more, which a row without one didn't need.) If even Paper
+alone can't fit at a dragged width,
+the dragged widths are set aside for the defaults. Folded, a column can't
+be sorted by; search still finds it. At 640px the bar also drops its words
+(the count, "Per page", "Columns", "Auto-summarize"), a container query.
+
+**What folds is decided in code, not CSS.** The first build hid cells with
+container queries at fixed widths, which went wrong twice (Patrick,
+2026-12-21). The date-section rows still spanned every column, so the table
+kept the hidden ones as empty columns at its right edge ("a huge space left
+over"). And fixed breakpoints ignored dragged widths: a wide Paper and Date
+left the TL;DR a letter a line, and the table ran past the card and
+scrolled sideways. Now a row renders only the columns the layout draws, a
+section row spans exactly those, and the layout counts dragged widths. The
+page also never scrolls sideways (`overflow-x: hidden` on the scroller
+itself, which keeps the sticky bar working), in case a moment's mismatch
+slips through.
+
+The **Abstract and PDF buttons** sit under the authors (Patrick,
+2026-12-21: they replaced a Links column of bare "abs / pdf"). They're
+`ui/PaperLinks` at its small size, the same component as the card home and
+the detail panel, with the same icons. The Paper cell is a container of its
+own (`.frontier-paper`), so below 300px the buttons drop their words and
+keep the icons, whatever made the column narrow: the card or a wide
+neighbour. The words are hidden visually only, so they still name the
+links.
+
+## Your columns
+
+As in a spreadsheet (Patrick, 2026-12-20): **drag a column name's right
+edge** to resize it (double-click the edge for its usual width), and the
+**Columns** menu in the bar hides or shows any column but Paper, with
+**Reset widths**. **Every column has a handle, Paper included** (Patrick,
+2026-12-21, who asked why it couldn't be sized). Until dragged, Paper and
+the TL;DR **fill**: they have no width of their own and share out what the
+fixed columns leave, so the table always spans the card. A dragged one
+keeps its width, and the spare room goes to whichever still fills. A drag
+stops where the others would be left less than they keep: a fixed column
+its width, a filling one its comfortable room (`FILL_COMFORT`, the same
+the layout leaves it, so a drag never folds a column away), and Paper is
+never dragged under 220px either, so it can't be
+squeezed back to a letter a line. With every column dragged, the browser
+spreads the spare room across them; Reset widths puts them back.
+
+A hidden column is gone from the table entirely, its folded copy too. The
+setup (`columns.ts`) is kept in localStorage under
+`curious_astronaut.frontier.columns`, for every paper's card: it's how the
+reader likes to read, not something about one paper. A saved setup that
+doesn't parse, or names a column that isn't there (the old Links), is
+ignored. Widths sit on the header cells (`table-layout: fixed` reads the
+first row).
+
+## Summaries, a page at a time
+
+The TL;DRs are the heavy part, and most rows are never looked at, so
+they're fetched for **the rows on the page on screen**
+(`fetchFrontierDetails`, by each row's `detail_id`: the answering
+provider's own id), once per session (`DETAILS`). The cell shows only the
+TL;DR (Patrick, 2026-12-21: no "Show abstract"; the Abstract button is the
+paper's own page): Semantic Scholar's own when it has one, else one the
+summarizer wrote from the abstract, kept for good and marked with a spark
+(tooltip: "Written from the abstract by the summarizer"). OpenAlex has no
+TL;DRs, so there that's every row; on Semantic Scholar only the papers it
+never summarized.
+
+**Two steps, so only the missing ones wait.** The page is first read with
+`write: false`: Semantic Scholar's own TL;DRs and any written before show
+at once ("Loading…" until then; a failure offers "Try again" under the
+table). Only then are the rows still without one written, and only they
+say "Summarizing…". The first build did both in one request, so every row
+said "Summarizing…" until the model was done with the last, which read as
+summarizing everything (Patrick, 2026-12-21; the server had in fact
+written 40 of 117 rows, none that had S2's own).
+
+**Summarize and Auto-summarize.** A row with an abstract and no TL;DR has a
+**Summarize** button (Patrick: "the auto-summarize implies there should be
+a manual summarize"), which writes that one. **Auto-summarize**, a switch
+in the bar ("in case the user doesn't want to waste tokens"), presses it
+for every such row on the page; it's on by default and kept in localStorage
+(`curious_astronaut.frontier.autoSummarize`). A row a write gave nothing
+for (`UNWRITTEN`: a model failing) isn't asked again automatically, and
+its button's tooltip says what happened. Writes aren't cancelled by paging
+on: what they write is kept, in `DETAILS` and on the server. Without a
+model (`useFeatureReady('tldr')`) the switch is disabled and such rows say
+"No TL;DR"; a paper with no abstract says so. Hiding the TL;DR column asks
+for no summaries at all.
+
+## Opening a row
+
+**The title opens it as its own thread**, on its card home (Patrick,
+2026-12-19): by arXiv id under the thread's provider when it has one, else
+by the answering provider's own id. Its authors show the first three, then
+"et al." (the full list in the tooltip).
+
+## Remembered
+
+The window, sort, search and chips, rows per page, page and scroll position
+are remembered per paper for the session (`PLACES`), and fetches are shared
+at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
+same request, as Criticisms' gather does. The fetch registers in
+`tools/busy` under `frontier:<paper id>:` for the card home's spinner.
+
+## Saying what it is
+
+The line over the table counts the papers and names the window and
+provider (`summaryLine`). Caveats follow only when they apply (`caveats`):
+a count that's a lower bound (S2's ~9,000-citer ceiling), a list cut to the
+newest 1,000, and **OpenAlex's lag on arXiv papers**, which Patrick chose
+to state rather than patch in stage 1. An empty card says why
+(`emptyReason`): the provider doesn't know the paper, or nothing cited it
+in the window.
+
+## Later stages
+
+There are no tabs yet. The tab bar arrives with stage 4's **What's still
+open**, when there's a second tab to switch to (Patrick, 2026-12-19).
+Stages 2–5 are in `OnePager.md`'s Frontier item.
+
+## Verified by
+
+`test/frontier/window.test.ts` (presets, clamping, custom ranges, words),
+`test/frontier/table.test.ts` (sorting, search and chips, pages, sections),
+`test/frontier/columns.test.ts` (hiding, the saved setup, the layout and
+what fills, Auto-summarize kept, the drag's limits)
+and `test/frontier/Frontier.test.tsx` (the fetch, the first page and its
+summaries, the TL;DR cell and the links, paging and per page, sorting,
+search and chips, window changes, both retries, empty, opening a citer,
+the Columns menu and the columns it leaves, folding on a narrow card, a
+long folded TL;DR's Show more,
+Auto-summarize writing only the rows without a TL;DR, Summarize, the
+wording).

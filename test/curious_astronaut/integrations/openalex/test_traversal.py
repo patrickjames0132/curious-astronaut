@@ -594,3 +594,58 @@ def test_reference_keys_resolves_dois_arxiv_and_bare_ids(monkeypatch):
         "ARXIV:1706.03762": ("W3", []),
         "W2": ("W2", ["W1"]),
     }
+
+
+
+def test_citers_between_pages_the_window_newest_first(monkeypatch):
+    seen = []
+    pages = [
+        {"meta": {"count": 57, "next_cursor": "c2"},
+         "results": [_work("W2", date="2026-12-01"), _work("W2", date="2026-12-01")]},
+        {"meta": {"count": 57, "next_cursor": "c3"},
+         "results": [_work("W3", date="2026-11-01")]},
+        {"meta": {"count": 57, "next_cursor": None}, "results": []},
+    ]
+
+    def fake_request(url):
+        seen.append(_query(url))
+        return pages[len(seen) - 1]
+
+    monkeypatch.setattr(client, "request", fake_request)
+    entries, total = traversal.citers_between("W1", "2026-11-01", "2026-12-19", limit=500)
+    params = seen[0]
+    assert params["filter"] == "cites:W1,from_publication_date:2026-11-01,to_publication_date:2026-12-19"
+    assert params["sort"] == "publication_date:desc" and params["cursor"] == "*"
+    assert params["per-page"] == "200" and "primary_location" in params["select"]
+    assert [query["cursor"] for query in seen] == ["*", "c2", "c3"]
+    assert total == 57 and [entry["node"]["id"] for entry in entries] == ["W2", "W3"]
+    assert [entry["work_id"] for entry in entries] == ["W2", "W3"]
+
+
+def test_citers_between_stops_at_the_limit_and_without_a_count(monkeypatch):
+    seen = []
+
+    def fake_request(url):
+        seen.append(_query(url))
+        return {"meta": {"next_cursor": "more"}, "results": [_work("W2", date="2026-12-01")]}
+
+    monkeypatch.setattr(client, "request", fake_request)
+    entries, total = traversal.citers_between("W1", "2026-12-01", "2026-12-19", limit=1)
+    assert seen[0]["per-page"] == "1" and len(seen) == 1
+    assert total == 1 and len(entries) == 1
+
+
+def test_abstracts_reads_inverted_indexes_by_bare_id(monkeypatch):
+    seen = []
+
+    def fake_request(url):
+        seen.append(_query(url))
+        return {"results": [
+            {"id": "https://openalex.org/W2", "abstract_inverted_index": {"Hello": [0], "world": [1]}},
+            {"id": "https://openalex.org/W3", "abstract_inverted_index": None},
+        ]}
+
+    monkeypatch.setattr(client, "request", fake_request)
+    assert traversal.abstracts(["W2", "W3", "W4"]) == {"W2": "Hello world", "W3": None}
+    assert seen[0]["filter"] == "openalex_id:W2|W3|W4"
+    assert seen[0]["select"] == "id,abstract_inverted_index"

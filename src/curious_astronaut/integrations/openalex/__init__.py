@@ -27,9 +27,11 @@ from .client import OpenAlexError
 from .nodes import DETAIL_SELECT, bare_openalex_id, node
 from .search import search_papers
 from .traversal import (
+    abstracts,
     bare_work_id,
     citation_relations,
     citations,
+    citers_between,
     get_paper,
     landmark_max_year,
     pdf_candidates_for_doi,
@@ -43,10 +45,12 @@ from .traversal import (
 __all__ = [
     "DETAIL_SELECT",
     "OpenAlexError",
+    "abstracts",
     "bare_openalex_id",
     "bare_work_id",
     "citation_relations",
     "citations",
+    "citers_between",
     "get_paper",
     "landmark_max_year",
     "node",

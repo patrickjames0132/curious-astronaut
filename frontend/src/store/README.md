@@ -58,7 +58,7 @@ changes the provider for the next search.
 
 A thread with a seed is a **paper thread**, and it shows one surface at a time:
 its card home or a tool a card opened. `ThreadRecord.tool` remembers which
-(`'cards' | 'graph' | 'knowledge' | 'reader' | 'reviews'`), so a revisit reopens it
+(`'cards' | 'graph' | 'knowledge' | 'reader' | 'reviews' | 'frontier'`), so a revisit reopens it
 (and since v8.40.0 `ThreadRecord.readerView`, the Reader's Text/PDF choice;
 since v8.44.0 `readerPlace`, where the reader was in the paper, and
 `returnTo`, a way back to the tool that opened this one (the Reader, from a

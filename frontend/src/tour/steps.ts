@@ -8,15 +8,16 @@
  * `graph/controls/GraphControls.tsx`, `detail/DetailPanel.tsx`,
  * `teacher/Teacher.tsx`).
  *
- * Six phases, because the app has six first-times: {@link HOME_TOUR}
+ * Seven phases, because the app has seven first-times: {@link HOME_TOUR}
  * covers the search surface and auto-runs on first launch, before any paper
  * is open; {@link CARDS_TOUR} covers a paper thread's card home (and meets Nova) and auto-runs
  * on the first one; {@link GRAPH_TOUR} covers the graph tools and auto-runs
  * on the first graph; {@link KNOWLEDGE_TOUR} covers the knowledge network and
  * auto-runs on the first course; {@link READER_TOUR} covers the Reader and
  * auto-runs on the first paper read; {@link CRITICISMS_TOUR} covers the
- * Criticisms card and auto-runs on the first one opened. `App.tsx` picks the
- * list (and the seen-flag) by which of the six is on screen.
+ * Criticisms card and auto-runs on the first one opened; {@link FRONTIER_TOUR}
+ * covers the Frontier card the same way. `App.tsx` picks the list (and the
+ * seen-flag) by which of the seven is on screen.
  * One more list, {@link SETTINGS_TOUR}, belongs to the settings modal, which
  * mounts it itself (the ? beside its ✕): its steps *stage* the section or
  * sub-page they point at, so the walk drives the modal's own nav.
@@ -44,6 +45,8 @@ export const TOUR_KEYS = {
   /** The Criticisms card — the first one opened. Its key keeps the card's
    *  first name, as its tool id does. */
   reviews: 'curious_astronaut.tour.reviews',
+  /** The Frontier card — the first one opened. */
+  frontier: 'curious_astronaut.tour.frontier',
   /** The graph-tools tour — first graph. */
   graph: 'curious_astronaut.tour.graph',
   /** The settings modal's tour — first time it is opened. */
@@ -422,7 +425,8 @@ export const HOME_TOUR: TourStep[] = [
     title: 'A tour of any page',
     body:
       'Click Help anywhere in the app for a tour of what’s on screen: the paper’s ' +
-      'cards, the Citation Graph, the Knowledge Graph, the Reader, Criticisms or Skylab. ' +
+      'cards, the Citation Graph, the Knowledge Graph, the Reader, Criticisms, Frontier or ' +
+      'Skylab. ' +
       'Settings has its own, from the ? beside its ✕.',
   },
 ]
@@ -448,7 +452,8 @@ export const CARDS_TOUR: TourStep[] = [
       'The Citation Graph maps the papers this one built on and the ones it spawned. The ' +
       'Knowledge Graph is a short course on the ideas you need to ' +
       'know first. The Reader is the paper itself. Criticisms gathers what later papers ' +
-      'objected to in it. The glowing Skylab card opens your notes at this paper’s own ' +
+      'objected to in it. Frontier lists the papers that cited it recently. The glowing ' +
+      'Skylab card opens your notes at this paper’s own ' +
       'folder. A paper reopens on the tool you left it on; clicking it in the ' +
       'sidebar while it is open brings you back to these cards, and so does the ↑ at the top ' +
       'of each tool. A card’s ring lights up and sweeps while its tool is still working in the background.',
@@ -460,7 +465,8 @@ export const CARDS_TOUR: TourStep[] = [
     body:
       'The Knowledge Graph and Criticisms are written by Nova, so they stay greyed out ' +
       'until an AI model is set up: an API key, or a local Ollama server, in Settings → ' +
-      'Agents → Model Providers. The Citation Graph, the Reader and Skylab work without one.',
+      'Agents → Model Providers. The Citation Graph, the Reader, Frontier and Skylab work ' +
+      'without one.',
   },
   {
     target: NOVA_SPOT,
@@ -571,6 +577,121 @@ export const CRITICISMS_TOUR: TourStep[] = [
     body:
       'The floating astronaut is Nova, your AI assistant! Click it to open Nova beside the ' +
       'criticisms, and ask about this paper or about anything its critics raised.',
+  },
+  CHAT_WITH_NOVA,
+  ...NOVA_PANEL_STOPS,
+]
+
+/**
+ * The Frontier card: the card, the window, where the list comes from, the
+ * search and chips, the pager, the Columns menu, the sortable columns, one
+ * citing paper, Look
+ * again, the way back, and Nova.
+ */
+export const FRONTIER_TOUR: TourStep[] = [
+  {
+    target: '[data-tour="frontier"]',
+    title: 'What’s new around this paper',
+    body:
+      'The papers that cited this one recently: where the field has taken it since. No AI ' +
+      'involved: the list comes straight from the paper’s data source.',
+  },
+  {
+    target: '[data-tour="frontier-window"]',
+    title: 'Pick a window',
+    body:
+      'How far back to look: the past week, month, three months or year, ending today. ' +
+      '“Custom” lets you pick your own dates.',
+  },
+  {
+    target: '[data-tour="frontier-source"]',
+    presentIf: '[data-tour="frontier-source"]',
+    title: 'How many, and from where',
+    body:
+      'How many papers cited it in the window, and which data source said so: Semantic ' +
+      'Scholar or OpenAlex, whichever this paper was opened with. Any caveats about the ' +
+      'count follow underneath.',
+  },
+  {
+    target: '[data-tour="frontier-search"]',
+    presentIf: '[data-tour="frontier-search"]',
+    title: 'Search and narrow',
+    body:
+      'Type to find papers by title, author or venue. “On arXiv” keeps only the papers on ' +
+      'arXiv, and “Surveys” only the surveys and reviews, where the data source marks them.',
+  },
+  {
+    target: '[data-tour="frontier-pager"]',
+    presentIf: '[data-tour="frontier-pager"]',
+    title: 'Page through',
+    body:
+      'How many papers you’re seeing, how many to a page, and the arrows to the next and ' +
+      'previous page. The bar and the column names stay at the top as you scroll down.',
+  },
+  {
+    target: '[data-tour="frontier-columns"]',
+    presentIf: '[data-tour="frontier-columns"]',
+    title: 'Your columns',
+    body:
+      'Hide or show columns here, or put their widths back. Drag the right edge of any ' +
+      'column’s name, Paper’s too, to make it wider or narrower, as in a spreadsheet; ' +
+      'double-click the edge for its usual width. Your columns stay as you left them on ' +
+      'every paper’s Frontier card.',
+  },
+  {
+    target: '[data-tour="frontier-auto"]',
+    presentIf: '[data-tour="frontier-auto"]',
+    title: 'Auto-summarize',
+    body:
+      'A paper without a TL;DR has a Summarize button, which writes one from its abstract: ' +
+      'one model call per paper, once, kept for good, marked with a spark. On, this ' +
+      'presses it for every such paper on the page. Hiding the TL;DR column asks for none ' +
+      'at all.',
+  },
+  {
+    target: '[data-tour="frontier-sort"]',
+    presentIf: '[data-tour="frontier-sort"]',
+    title: 'Sort by a column',
+    body:
+      'Click Date, Paper, Venue or Cites to sort by it, and again to reverse. By date, the ' +
+      'papers fall into sections: this week, last week, then by month. Most cited first shows ' +
+      'what the field has already picked up, though a brand-new paper has had little time to ' +
+      'be cited.',
+  },
+  {
+    target: '[data-tour="frontier-first"]',
+    presentIf: '[data-tour="frontier-first"]',
+    title: 'One citing paper',
+    body:
+      'When it came out, who wrote it, where, and how often it’s been cited, with its ' +
+      'one-line TL;DR (Semantic Scholar’s own, or one written from its abstract, marked ' +
+      'with a spark). Click the ' +
+      'title to open it as its own thread, on its card home; Abstract and PDF under it open ' +
+      'its abstract page or PDF.',
+  },
+  {
+    target: '[data-tour="frontier-again"]',
+    presentIf: '[data-tour="frontier-again"]',
+    title: 'Look again',
+    body:
+      'The list is saved for a day. This asks the data source again now, for papers added ' +
+      'since.',
+  },
+  {
+    target: '[data-tour="tool-back"]',
+    presentIf: '[data-tour="tool-back"]',
+    title: 'Return to menu',
+    body:
+      'At the top of the list, the ↑ over it takes you back up to this paper’s cards and ' +
+      'its other tools. Scrolled down, it becomes “Back to top”.',
+  },
+  {
+    target: NOVA_SPOT,
+    presentIf: NOVA_PRESENT,
+    title: 'Nova, beside what’s new',
+    body:
+      'The floating astronaut is Nova, your AI assistant! Click it to open Nova beside the ' +
+      'list, and ask about this paper or the work that followed it.',
   },
   CHAT_WITH_NOVA,
   ...NOVA_PANEL_STOPS,

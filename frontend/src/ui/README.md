@@ -12,7 +12,8 @@ ui/
                          shutting keeps the whole list up until the line
                          reaches the preview's height (v9.73.0), or the
                          text snapped back and only blank space eased
-  PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips, and `pdfUrl`, the
+  PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips with their icons
+                         (a small size for the Frontier table), and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
                          detail panel and the card home (v9.24.0). The
                          chips' glow became the shared `.glow-btn`
