@@ -2474,6 +2474,69 @@ than deleted so the plan doesn't get re-proposed.
       source has a reader, its title bar is one more place a hashed
       filename shows.
 
+- [ ] **A library source gets a card home: Knowledge Graph, Reader and
+      Skylab, in place of the Viewer** *(From Patrick, 2026-12-22; ships as
+      tickets, each its own minor version, in this order)*. Today **Open** on
+      a library PDF opens `library/SourceViewer`, a second PDF reader built
+      beside the Reader's (v9.31.0). Patrick wants a source treated like a
+      paper instead: Open lands on **a cut-down card home** (the paper
+      thread's `tools/ToolCards`) offering only **Knowledge Graph**,
+      **Reader** and **Skylab**. All three should work on a library source,
+      with Nova in **the source's own space**, as the Viewer has it today.
+      **The Viewer goes**, so future work has one PDF reader to extend, not
+      two. **Nothing is added to the rail or shell yet**: the source's home
+      opens from where the Viewer opens today (the Library modal's Open, a
+      `[Sn, p.N]` citation, the dock's 📚 Library section), and stands in
+      front of the exploration as the Viewer does. This follows on from
+      "Read any PDF or web page" (stage 2 made the Viewer and the space per
+      source, both settled).
+
+      **Stage 1: the source's card home and its Reader; the Viewer is
+      deleted.** The home shows the source's header and three cards; the
+      Reader card opens `reader/Reader` in its PDF view only (a source has
+      no HTML render), read through the `source:<id>` routes the Viewer
+      already uses. Everything the Viewer does has to survive the move:
+      a highlight's Explain / Simplify / Chat, ⌥-drag boxes, answers
+      lighting their passages, `[Sn, p.N]` citations opening at the page
+      with their passages or box lit, the page-number capsule, Esc letting
+      go one thing at a time, Nova in the space with the dock's both-ways
+      menu, removing a source closing it. Then `SourceViewer.tsx`,
+      `viewer.css` and their tests go, and `useSourceView` /
+      `viewerRequest` are folded into whatever the Reader uses. The
+      Knowledge Graph and Skylab cards show (locked or "coming soon") until
+      their stages land. **To decide with Patrick at the start:**
+      - what the header says: the source's title and its counts, and what
+        stands in for a paper's TL;DR or abstract;
+      - where a citation lands: on the Reader at the page (as today), or
+        on the home;
+      - where ✕ / Esc / the ↑ go: Reader → home → back where the source
+        was opened from, as a thread's do;
+      - the Reader features keyed on a paper (citation cards, concept and
+        criticism notes, Give Lecture On Paper, the HTML/PDF switch):
+        hidden for a source, or adapted;
+      - a URL source (no PDF): no Reader card, or the home without it,
+        since reading web pages is pinned (stage 3 of "Read any PDF").
+
+      **Stage 2: Skylab for a source.** Skylab's card opens the one global
+      Skylab at a folder of the source's own, as a paper's card opens it at
+      exploration → paper. **To decide:** where that folder lives (a
+      `Library/<source>` folder beside the explorations', or under the
+      space), its name when the title is a hashed filename (see the
+      "rename a source" ticket), and what happens to it when the source is
+      removed.
+
+      **Stage 3: the Knowledge Graph for a source.** The prerequisite course
+      is built from a paper today (its metadata and abstract, keyed on a
+      paper id); a source has only its text. **To decide:** what the agent
+      reads to find the concepts (the opening pages, the outline, the whole
+      text within budget), how a lesson grounds itself in the source
+      (`[Sn, p.N]`, the library search), where it's saved (with the space),
+      and whether the Reader's concept notes come with it.
+
+      **Left out, on purpose:** the Citation Graph, Criticisms and Frontier
+      cards (they need a paper in the citation graph; a source linked to a
+      paper could borrow them later), and any rail entry for sources.
+
 - [ ] **Frontier — what's new and what's still open, a card of its own**
       *(Shaped with Patrick, 2026-12-19; grew out of the "Nova keeps watch"
       brainstorm and absorbs the old `docs/brainstorm.md` Frontier idea.)*
