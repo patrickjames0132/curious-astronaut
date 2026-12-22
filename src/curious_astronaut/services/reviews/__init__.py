@@ -29,7 +29,7 @@ reviewer says which of them address it, how, and at what cost
 (``reviewer.address``). A citer with no abstract can't be one: the how is
 written from it.
 
-**The briefing** (v9.97.0, :func:`briefing_events`): the state of the
+**The briefing** (v9.98.0, :func:`briefing_events`): the state of the
 critique in a paragraph or two, written on the reader's word from a card
 already gathered (``briefer.stream_criticisms``), citing its criticisms by
 number. Kept as long as the card, under a key that digests the card's

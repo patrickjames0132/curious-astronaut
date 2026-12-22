@@ -96,7 +96,7 @@ cached card, pinned by `reviewer.place` to the passages it is about, as
 The sections are `services/reader/sections.py`'s, the same the Knowledge
 Graph placer reads.
 
-## The briefing (v9.97.0)
+## The briefing (v9.98.0)
 
 `briefing_events(paper, fresh=, peek=)` is the card's briefing, the state
 of the critique in a paragraph or two (`briefer.stream_criticisms`), in the

@@ -9,7 +9,7 @@ reviewer and caches the card.
 One plain JSON request, not a stream: the card has nothing to show until
 the themes are grouped (~20-30s the first time), and a cached card answers
 at once. ``/api/reviews/notes`` (v8.54.0) pins a card already gathered to the
-paper, for the Reader's margin notes; ``/api/reviews/briefing`` (v9.97.0)
+paper, for the Reader's margin notes; ``/api/reviews/briefing`` (v9.98.0)
 streams the card's briefing, the state of the critique.
 
 Authors:
@@ -110,7 +110,7 @@ def api_review_notes() -> ResponseReturnValue:
 
 @bp.post("/api/reviews/briefing")
 def api_reviews_briefing() -> ResponseReturnValue:
-    """The Criticisms card's briefing for one paper, streamed (v9.97.0).
+    """The Criticisms card's briefing for one paper, streamed (v9.98.0).
 
     Body:
         ``{paper: {id, title, …}, fresh?, peek?}``: the thread's paper.

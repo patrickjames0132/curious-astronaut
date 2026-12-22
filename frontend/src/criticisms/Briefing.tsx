@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Criticisms card's briefing (v9.97.0): the state of the critique in
+ * The Criticisms card's briefing (v9.98.0): the state of the critique in
  * Nova's lecture voice, what the field objects to most, what has been
  * addressed and at what cost, what stands open. It took the place of the
  * lane chart (Patrick, 2026-12-22). Frontier's briefing panel, in the card's

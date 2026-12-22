@@ -6,7 +6,7 @@
  * concern quoted from the later paper that raised it. The route keeps its
  * first name, `/api/reviews`, as the server's cache does. One JSON request,
  * cached server-side for a month, so reopening the card costs nothing. Its
- * briefing (v9.97.0), the state of the critique, streams from
+ * briefing (v9.98.0), the state of the critique, streams from
  * `/api/reviews/briefing`.
  *
  * Authors:

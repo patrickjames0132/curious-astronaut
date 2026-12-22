@@ -79,7 +79,7 @@ straight rip off the Reader". What it settled:
   remembered (a moment's view, as the Knowledge Graph's grown cards are).
 - **The arrow**: dashed on an unaddressed pair, on the shaft only, so the
   head stays whole; turned downward when the pair stacks.
-- **The briefing, in the lane chart's place** (v9.97.0, `Briefing.tsx`).
+- **The briefing, in the lane chart's place** (v9.98.0, `Briefing.tsx`).
   A chart above the pairs (a row per criticism over the years, an orange
   dot per paper raising it, teal for one that also addressed it) replaced
   the old contents rail, then came out at review (Patrick found it "kind of

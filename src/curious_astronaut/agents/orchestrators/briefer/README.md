@@ -42,7 +42,7 @@ instead, as the lecturer does (docs/bugs/). Each partial passes
 still being typed (`[`, `[1`) held back until it closes, so the reader never
 sees one flicker in and vanish.
 
-## The Criticisms briefing (v9.97.0)
+## The Criticisms briefing (v9.98.0)
 
 A second job, for the Criticisms card (in the lane chart's old place):
 `stream_criticisms(title, criticisms)` sums up **the state of the

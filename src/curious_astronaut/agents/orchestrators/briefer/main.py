@@ -4,7 +4,7 @@ Description:
 The briefer: the Frontier card's briefing (stage 3), a short summary of a
 window's papers in Nova's lecture voice and those papers grouped into a few
 labelled themes, every claim cited; and the Criticisms card's briefing
-(v9.97.0), the state of the critique, citing its criticisms by number.
+(v9.98.0), the state of the critique, citing its criticisms by number.
 
 One call to the researcher's model, over a numbered list of the window's
 papers (which ones is the caller's business: ``services/frontier``). Then
