@@ -16,7 +16,7 @@
  */
 
 import { requestSkylabOpen } from '../skylab/openRequest'
-import { requestSourceOpen, requestViewerClose } from '../library/viewerRequest'
+import { requestSourceOpen, requestSourceClose } from '../library/sourceRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
@@ -693,7 +693,7 @@ export const openTag = createAsyncThunk<
 >('workspace/openTag', async ({ tag, chatId }, { dispatch, getState }) => {
   if (!tag) {
     // Out of the library's viewer too, when the chat is behind it (v9.63.0).
-    requestViewerClose()
+    requestSourceClose()
     await dispatch(activateThread(chatId))
     return
   }
@@ -713,7 +713,7 @@ export const openTag = createAsyncThunk<
   const paper = record?.threads.find((thread) => thread.id === tag.threadId)
   if (!paper) return
   // Out of the library's viewer, even onto the paper already behind it.
-  requestViewerClose()
+  requestSourceClose()
   if (tag.tool === 'across') {
     if (record.activeThreadId !== paper.id || threadTool(paper) !== 'cards')
       await dispatch(openThreadOnCards(paper.id))

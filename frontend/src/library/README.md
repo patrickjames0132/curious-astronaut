@@ -3,143 +3,125 @@
 The Library modal (user-facing label "Library" / "Your library" since
 2026-07-14; the component keeps its original `Sources` name): manage the
 local semantic library the teacher searches — upload PDFs (several at once),
-paste a URL, list, open, re-chunk, remove. And since v9.31.0 the library's viewer, a
-source's PDF read in the app.
+paste a URL, list, open, re-chunk, remove. **Open** puts a PDF source on its
+own card home, with its Reader one card away (2026-12-22; the library's
+viewer from v9.31.0, since gone).
 
 ```
 library/
-  Sources.tsx       — the modal: upload, paste a URL, the list, Open,
+  Sources.tsx       — the modal: upload, paste a URL, the list, Open (PDFs),
                       Re-chunk, Remove
-  SourceViewer.tsx  — the viewer: a library PDF, its contents, zoom, and a
-                      highlight's Explain / Simplify / Chat (v9.31.0), or
-                      an ⌥-drag box's (v9.40.0)
   RechunkForm.tsx   — one source's re-chunk form, opened under its row
   chunking.ts       — strategy/unit names + hints and the size rules,
                       shared with Settings
-  useSourceView.ts  — what the viewer lends Nova: the source on screen, the
-                      page in view, its asking (`askSource`) and its tag
-  viewerRequest.ts  — asking the shell to open the viewer, from anywhere
-  sources.css, viewer.css
+  sourceRequest.ts  — asking the shell to open (or close) a source, from
+                      anywhere (`viewerRequest` until 2026-12-22)
+  sources.css
 ```
 
-## The viewer (v9.31.0)
+## A source's home and Reader (2026-12-22)
 
-Stage 2 of the OnePager's "Read any PDF or web page" plan. **Open** on a
-library row:
+Until 2026-12-22 a PDF source opened in **the library's viewer**
+(`SourceViewer`, v9.31.0): a second PDF reader beside the Reader's, with
+its own asking (`useSourceView`), its own page box and its own Esc rules.
+Patrick asked for a source to be treated like a paper instead, and for the
+viewer to go so there's one reader to extend (the OnePager's "A library
+source gets a card home" ticket). Now:
 
-- **A PDF** opens the viewer, one attached to a paper under v9.27.0 too
-  (Patrick, 2026-12-05: the library reads its own sources, rather than
-  jumping into some exploration's Reader).
-- **A web page** opens in a new tab, until stage 3 gives it a reading view.
+- **A source's thread.** Each source's space (below) holds one thread of
+  the source, beside its chats: id and identity `source:<id>`, the ref the
+  Reader's routes read a source by (`store/explorations`'s
+  `sourceThreadId`, `threadSourceId`, `withSourceThread`). Its place in the
+  PDF, its tool and, later, its course save with the space like a paper
+  thread's. It's never the space's active thread (that's a chat).
+- **Its card home** is `tools/ToolCards` on that thread: the source's title
+  and counts, and only the cards that work on a source (the Knowledge Graph
+  and Skylab, shown as coming soon until their stages ship, and the
+  Reader), with a ✕, since the home is not a place on the rail.
+- **Its Reader** is `reader/Reader` on that thread, in its PDF view alone:
+  the contents, zoom and the page box, a highlight's or an ⌥-drag box's
+  Explain / Simplify / Chat, answers lighting their passages. What keys on
+  a paper (the text, citation cards, concept and criticism notes, an
+  attached PDF, the lecture) is left out. Its asking is the Reader's
+  (`askReader`, `useReaderView`), tagged with the source
+  (`store/chats`'s `paperTag` gives a source's thread the library tag).
+- **Where it opens.** The Library modal's Open lands on the home, with Nova
+  in the source's chats (`requestSourceSpaceOpen`); a `[Sn, p.N]` citation
+  lands in the Reader at its page, its passages or a figure's box lit
+  (`requestSourceOpen(id, page, passages, box)`); a question's tag and the
+  dock's 📚 pick open it where it was left.
+- **Esc goes one step at a time**: in the Reader, a selection, a drawn box,
+  a lit passage or an enlarged figure first, then up to the home
+  (`Reader`'s `onEscape`); on the home, Esc (or ✕) closes the source. The
+  page box's own Esc puts the box back.
+- **A web page has no Open** for now (Patrick): how one gets a home is
+  staged for later. It stays searchable and citable.
 
 **Each source has its own space** (Patrick, 2026-12-04/05): the library
 is global, not one exploration's, so a source's chats shouldn't land in
 whichever exploration happens to be open. A **space** is an exploration
 marked with its source (`store/explorations`'s `LibrarySpace`), never
 listed in the rail: the server keeps it off the list (`saved_sessions`'s
-`source_id`). It holds several chats like any exploration, and is made on
-the first time Nova moves into it and saved with its first question.
-
-**The bottom bar is the Reader's capsule**: zoom, then behind the same thin
-line the page in view, `12 / 340`. Typing a page and pressing Enter goes
-straight there (Patrick: no scroll for this one), clamped to the PDF's
-pages; Esc puts the box back rather than closing the viewer.
-
-**A chat's `[Sn, p.N]` citation opens the viewer at its page** (Patrick),
-in whichever exploration it was cited: `requestSourceOpen(id, page)`, which
-`App` turns into the viewer's `goTo`. Over pages already on screen it
-scrolls smoothly; into a PDF still opening it goes straight there.
-Since v9.61.0 the ask can carry passages too (`requestSourceOpen(id, page,
-passages)`: a search chip's passage, or the passages a citation's turn found
-on its page), which `App` lights once the viewer is open, through
-`store/highlight`'s `passagesLit` as quotes, so the viewer finds them in the
-PDF and glides on to the first, in the Reader's red, as it lights an
-answer's quotes. Esc or a new highlight lets them go. Since v9.67.0 it can
-carry a figure's **box** instead (`requestSourceOpen(id, page, undefined,
-box)`: a library figure Nova showed), lit as a place, the way a box drawn
-and asked about is (`figures/README.md`).
+`source_id`). It holds several chats like any exploration, plus the
+source's thread. **It's held in memory as soon as the source is shown**
+(`shell/useExplorations`'s `loadSpace`: the one in memory, else its save,
+`GET /api/sessions/library/<id>`, else a new one), without Nova moving into
+it, and saved once it has something in it (a question, or a place read).
 
 **No tags in a space** (Patrick): every question there is about its
 source, so `useTurnTags` shows none. Questions are still stamped with the
 source (`libraryTag`), which costs nothing and keeps them self-describing.
-Asked from the viewer into an exploration's chat, the same stamp shows as
-the tag it is anywhere else, so the chat says which book it was asked
-beside, and a click on it opens the book again.
+Asked beside the source into an exploration's chat, the same stamp shows as
+the tag it is anywhere else, so the chat says which source it was asked
+beside, and a click on it opens the source again.
 
-**The viewer stands in front of any exploration** (v9.63.0, Patrick: *"I
-was wrong by not allowing Nova in the Viewer to have access to all the
-Exploration chats"*). From v9.31.0 the viewer *was* the source's space on
-screen: Open made the space the active exploration, and `App` showed the
-viewer while it was one, so Nova beside a book could reach the book's chats
-alone. Now the viewer is `App`'s own state, as Skylab is, and:
+**An open source stands in front of any exploration** (v9.63.0, Patrick:
+*"I was wrong by not allowing Nova in the Viewer to have access to all the
+Exploration chats"*). It's `App`'s own state, as Skylab is, and:
 
 - **A citation opening a source leaves Nova where it is** (Patrick's pick):
-  in the exploration chat it was in, the viewer in front (`viewInFront`, so
+  in the exploration chat it was in, the source in front (`viewInFront`, so
   the dock follows its own chat over a full-screen one, as beside Skylab).
   The Library modal's Open takes Nova into the source's own chats instead
-  (v9.65.0, Patrick: it had landed in an untitled exploration): its
-  `requestSourceSpaceOpen` carries `intoSpace`.
+  (v9.65.0, Patrick: it had landed in an untitled exploration).
 - **The dock's breadcrumb offers both** (`assistant/DockExplorationPicker`'s
   `library`): since v9.65.0 (Patrick) a 📚 Library section of every
   source's own space, over an Explorations section of the rail's, one
   scroll with sticky headers, and ＋ New exploration below it (only
   explorations are made there). Picking a source, from anywhere, opens it
-  in the viewer with Nova in its chats (`App`'s `openBook`); v9.63.0 had
-  listed just the source on screen, pinned, and only beside the viewer. Moving between them there
-  keeps the viewer up (`App`'s `dockMove`); the book's space is opened by
-  `shell/useExplorations`'s `openSpace` (the one in memory, else its save,
-  `GET /api/sessions/library/<id>`, else a new one) and never joins the
-  rail. A chat of the space opened from elsewhere (a mention) goes into the
-  space, the viewer up.
+  with Nova in its chats (`App`'s `openBook`). Moving between them there
+  keeps the source up (`App`'s `dockMove`). A chat of the space opened
+  from elsewhere (a mention) goes into the space, the source up.
 - **Anything else that moves the exploration or thread closes it**, as it
   closes Skylab: the rail, or a paper an answer opens as a thread. A link
   to a place that may already be behind it closes it explicitly
-  (`requestViewerClose`), since that changes nothing to watch: a question's
-  tag (`store/workspace`'s `openTag`, Patrick: it "doesn't exit the
-  viewer"), and a figure's or a place's paper, which close Skylab the same
-  way (`requestSkylabClose`).
-- **✕ or Esc lands where Nova is** (Patrick's pick): in the exploration it
-  was moved to, or, from the book's own space, back where the space was
-  entered from (`closeSpace`).
+  (`requestSourceClose`), since that changes nothing to watch: a question's
+  tag (`store/workspace`'s `openTag`), and a figure's or a place's paper,
+  which close Skylab the same way (`requestSkylabClose`).
+- **✕ or Esc on its home lands where Nova is** (Patrick's pick): in the
+  exploration it was moved to, or, from the source's own space, back where
+  the space was entered from (`closeSpace`).
 
-Skylab stands in front of the viewer, which stays mounted behind it.
-**Removing a source removes its space**, closing its viewer first:
+Skylab stands in front of an open source, which stays mounted behind it.
+**Removing a source removes its space**, closing the source first:
 `dropSpace` leaves the space and settles its pending saves, then the server
 deletes both.
 
-**The Reader's PDF view without the paper.** The source is read through the
-Reader's own routes as `source:<id>` (`/api/paper/source:<id>/pdf`,
-`pdf-contents`, `pdf-passage`), which `services/pdf`'s `paper_pdf_url`
-resolves to the library's file, so the pages, the contents (the outline,
-else the headings found in the text) and a highlight's words in reading
-order are the Reader's. A highlight's **Explain** and **Simplify** ask
-Nova at once, **Chat** attaches the passage to its bar, all through
-`useSourceView`: the `reader` view, the page in view as its section, so
-Nova reads the page and as much of the source as fits, sees a highlighted
-passage pictured, and searches the library for the rest. **⌥-drag boxes
-joined in v9.40.0** (Patrick), the Reader's own (`reader/useBoxDraw`): a
-box over an equation, a figure or a table has its words read at once
-(`pdf-passage` with `places`), and its Explain, Simplify or Chat sends the
-place along, so the server crops it from the book and Nova sees it; a box
-with no words is quoted as `BOXED_AREA` ("the boxed area, pictured"), and
-the controls' ⓘ teaches it, as the Reader's does. **Answers light their
-passage on the page** in the same change (Patrick), the Reader's way: the
-passage a highlight or a box asked about (its places), else the answer's
-quotes, lit when the answer finishes and lit and gone to when it's clicked
-(`assistant/useAnswerPassages`, keyed `source:<id>` in `store/highlight`,
-drawn by `reader/usePdfPassages`). Only the answers to questions asked
-beside this source light anything. **Esc lets go of one thing at a time**:
-the contents, then a drawn box, then the lit passage, then the viewer. It
-is read from a ref in the window's capture phase, because a real keypress
-runs React between listeners: the first fix read the box's state in a
-later listener, saw it already gone, and closed the viewer with it
-(jsdom's synchronous dispatch couldn't show that). Left out because they
-key on a paper: citation cards, Knowledge Graph and criticism notes, and
-the lecture.
+**The Reader's routes, by `source:<id>`.** `/api/paper/source:<id>/pdf`,
+`pdf-contents` and `pdf-passage` resolve through `services/pdf`'s
+`paper_pdf_url` to the library's file, so the pages, the contents (the
+outline, else the headings found in the text) and a highlight's words in
+reading order are the Reader's own. Nova reads the page in view and as much
+of the source as fits, sees a highlighted passage or a box pictured, and
+searches the library for the rest.
 
-Verified by `test/library/` (the viewer with pdf.js stubbed, its asking
-and tag, a box's place, a lit answer's place and the Esc order, the
-modal's Open).
+Verified by `test/reader/Reader.test.tsx` (a source's Reader: its ref, what
+it leaves out, its asking and tag, its Esc order, a citation's page, the
+page box), `test/reader/useReaderView.test.ts` (the source's view and its
+lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
+`test/store/threads.test.ts` (the source's thread), `test/App.test.tsx`
+(opening a source on its home and at a page) and
+`test/library/Sources.test.tsx` (the modal's Open).
 
 ## Design decisions worth knowing
 

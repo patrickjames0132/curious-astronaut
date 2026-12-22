@@ -57,10 +57,11 @@ assistant/
                         can't disagree; rename and delete stay in the rail.
                         Since v9.65.0 a 📚 Library section (`library`) heads
                         it: every source's own space, picked to open the
-                        source in the viewer with Nova in its chats; then
-                        the explorations, one scroll with sticky headers,
-                        ＋ New exploration fixed below. Beside the viewer a
-                        move keeps it up (v9.63.0 pinned just that book).
+                        source with Nova in its chats; then the
+                        explorations, one scroll with sticky headers,
+                        ＋ New exploration fixed below. Beside an open
+                        source a move keeps it up (v9.63.0 pinned just that
+                        book).
   AssistantLauncher.tsx — the astronaut, top-right until dragged of the view's canvas: opens it
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:
@@ -77,7 +78,7 @@ The views' own layers are thin:
 | Reader | `reader/useReaderView` | `askOrGuideReader` (the `reader` view: the paper id and section) | `<paper> › Reader` |
 | Citation Graph, cards, Criticisms, a chat | nothing: `Teacher` asks itself (`useConversation`) | `send` | `<paper> › Citation Graph`, or General |
 | Skylab (v9.21.0) | `skylab/useSkylabView` | `askSkylab` (the `skylab` view: the file as it stands, the cell in focus) | `<file> › Skylab` |
-| Library's viewer (v9.31.0) | `library/useSourceView` | `askSource` (the `reader` view, with `source:<id>` as the paper and the page in view) | `<source> › Library` |
+| A library source's home and Reader (2026-12-22; the viewer's from v9.31.0) | `reader/useReaderView`, on the source's thread | `askOrGuideReader`, which only asks (the `reader` view, with `source:<id>` as the paper and the page in view) | `<source> › Library` |
 
 **Skylab is the one view that isn't a paper** (v9.21.0). Its tag names a
 file (`path`, an empty `threadId`, and the focused `cellId`), so a view now
@@ -93,13 +94,16 @@ things follow, all found by mapping every tag consumer before building:
 The shell keeps Nova mounted by putting Skylab inside the body, beside the
 dock, rather than hiding the body.
 
-**The library's viewer (v9.31.0) is the second**, built on the same three
-rules: its tag names a source (`tool: 'library'`, `sourceId`, an empty
-`threadId`), it isn't placeable, its questions are editable only beside it,
-and a click on its tag opens the viewer again (`openTag` →
-`library/viewerRequest`). On the server it needs nothing of its own: it asks
-through the `reader` view, naming the source as the paper (`source:<id>`),
-which `services/pdf`'s `paper_pdf_url` resolves to the library's file.
+**A library source is the second** (the library's viewer, v9.31.0; since
+2026-12-22 the source's home and Reader, through `useReaderView` on the
+source's own thread), built on the same three rules: its tag names a
+source (`tool: 'library'`, `sourceId`, an empty `threadId`; `store/chats`'s
+`paperTag` gives a source's thread that tag), it isn't placeable, its
+questions are editable only beside it, and a click on its tag opens the
+source again (`openTag` → `library/sourceRequest`). On the server it needs
+nothing of its own: it asks through the `reader` view, naming the source as
+the paper (`source:<id>`), which `services/pdf`'s `paper_pdf_url` resolves
+to the library's file.
 
 All ask the one backend assistant, `POST /api/assistant` (v9.0.0), naming
 the view they ask from (`api/agents.ts`); the view decides what the model

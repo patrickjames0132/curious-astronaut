@@ -114,7 +114,7 @@ export function useTurnTags(
       // Skylab at it.
       // A library question (v9.31.0) names a source: a click opens it again.
       // Only asked in its space, where it isn't shown (above); kept for one
-      // asked beside the viewer before spaces.
+      // asked beside the source before spaces.
       if (tag.tool === 'skylab' || tag.tool === 'library')
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
       // A paper deleted since keeps its label but goes nowhere.

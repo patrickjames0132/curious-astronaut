@@ -63,7 +63,6 @@ import {
   type MentionPaper,
   type Provider,
   type SearchOptions,
-  type Source,
   type TurnTag,
   routeMessage,
   routePlace,
@@ -95,11 +94,15 @@ import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
-import { knowledgeOpened, threadTool } from '../store/explorations'
+import {
+  knowledgeOpened,
+  threadSourceId,
+  threadTool,
+  type ThreadRecord,
+} from '../store/explorations'
 import { useCourseView } from '../knowledge/assistant/useCourseView'
 import { useReaderView } from '../reader/useReaderView'
 import { useSkylabView } from '../skylab/useSkylabView'
-import { useSourceView } from '../library/useSourceView'
 import { PaperRefContext } from './transcript/paperRefContext'
 import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
@@ -305,12 +308,13 @@ export default function Teacher({
   quote = null,
   onQuoteClear,
   skylab = false,
-  source = null,
+  sourceThread = null,
   explorations,
 }: {
-  /** The library source open in the library's viewer (v9.31.0): its view
+  /** The thread of the library source whose home is open in front of the
+   *  shell (2026-12-22; the library's viewer before it, v9.31.0): its view
    *  wins over the paper's behind it, as Skylab's does. */
-  source?: Source | null
+  sourceThread?: ThreadRecord | null
   /** Hidden (but kept mounted, so the conversation survives) when collapsed. */
   collapsed?: boolean
   /**
@@ -358,12 +362,14 @@ export default function Teacher({
   // panel's own (`useConversation`), so their view is null here.
   // Skylab (v9.21.0) is in front of whatever paper is open: its view wins,
   // and the paper's views stand down meanwhile.
-  const tool = landing || skylab || source ? null : threadTool(subject)
+  const tool = landing || skylab || sourceThread ? null : threadTool(subject)
   const course = useCourseView(tool === 'knowledge' ? subject : undefined)
   const reader = useReaderView(tool === 'reader' ? subject : undefined)
   const shellProvider = useAppSelector((state) => state.workspace.provider)
   const skylabView = useSkylabView(skylab, shellProvider)
-  const sourceView = useSourceView(skylab ? null : source, shellProvider)
+  // A source's home and its Reader lend Nova the source alike: the Reader's
+  // view, on the source's thread (`reader/useReaderView`).
+  const sourceView = useReaderView(skylab ? undefined : (sourceThread ?? undefined))
   const view = skylabView ?? sourceView ?? course ?? reader
   const passages = view?.passages
   // The default scope's size — the selection, else what passes the filters
@@ -964,7 +970,10 @@ export default function Teacher({
    * @param askHere Ask it where it was typed.
    */
   const placeOrHere = async (question: string, askHere: () => Promise<unknown>) => {
-    const papers = explorationRecord?.threads.filter((thread) => thread.identity) ?? []
+    // A source's thread isn't a paper to place a question in (2026-12-22).
+    const papers =
+      explorationRecord?.threads.filter((thread) => thread.identity && !threadSourceId(thread)) ??
+      []
     if (!papers.some((paper) => paper.id !== screenTag?.threadId)) {
       await askHere()
       return

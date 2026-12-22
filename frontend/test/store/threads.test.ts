@@ -25,8 +25,13 @@ import explorations, {
   awaitsTitle,
   FIRST_CHAT_KEY,
   legacyTitled,
+  explorationLoaded,
   explorationOpened,
   newExploration,
+  newLibrarySpace,
+  sourceThreadId,
+  threadSourceId,
+  threadToolSetFor,
   type ThreadRecord,
   threadReaderPlaceSet,
   threadRenamed,
@@ -36,7 +41,7 @@ import explorations, {
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
 import { paperTag } from '../../src/store/chats'
-import { VIEWER_CLOSE_EVENT } from '../../src/library/viewerRequest'
+import { SOURCE_CLOSE_EVENT } from '../../src/library/sourceRequest'
 import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
 
 vi.mock('../../src/api', async (original) => ({
@@ -670,7 +675,7 @@ describe('the dock’s chat (v9.0.0)', () => {
     // Each also asks the shell to close the library's viewer (v9.63.0).
     const shell = new EventTarget()
     const closes = vi.fn()
-    shell.addEventListener(VIEWER_CLOSE_EVENT, closes)
+    shell.addEventListener(SOURCE_CLOSE_EVENT, closes)
     vi.stubGlobal('window', shell)
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
@@ -844,5 +849,76 @@ describe('reopening a save after a reload (v9.59.1)', () => {
     const record = migrateExploration(saveWithChat('elsewhere'))
     const body = explorationBody(state, record)
     expect(body.exploration?.threads[0].data.chat).toEqual(turns)
+  })
+})
+
+describe('a library source’s thread (2026-12-22)', () => {
+  const BOOK = { id: 'book1', title: 'Sutton & Barto' }
+
+  it('comes with a new space, on its cards, never the active thread', () => {
+    const space = newLibrarySpace(BOOK)
+    const thread = space.threads.find((item) => item.id === sourceThreadId(BOOK.id))!
+    expect(thread).toMatchObject({
+      identity: 'source:book1',
+      title: 'Sutton & Barto',
+      tool: 'cards',
+      readerView: 'pdf',
+    })
+    expect(threadSourceId(thread)).toBe('book1')
+    expect(space.activeThreadId).not.toBe(thread.id)
+    expect(threadSourceId(space.threads[0])).toBeNull()
+  })
+
+  it('is added to a space saved before it, once', () => {
+    const save = {
+      id: 'space',
+      name: 'Sutton & Barto',
+      data: {
+        layout: 'force',
+        chat: [],
+        exploration: {
+          version: 1,
+          activeThreadId: 'chat',
+          chatId: 'chat',
+          library: { sourceId: 'book1' },
+          threads: [{ id: 'chat', title: 'New chat', identity: null, data: { chat: [] } }],
+        },
+      },
+    } as unknown as SavedSession
+    const record = migrateExploration(save)
+    expect(record.threads.map((thread) => thread.id)).toEqual(['chat', 'source:book1'])
+    // Saved with it, it isn't added twice.
+    const again = migrateExploration({
+      ...save,
+      data: { ...save.data, exploration: { ...save.data.exploration!, threads: record.threads } },
+    })
+    expect(again.threads).toHaveLength(2)
+  })
+
+  it('moves between its tools by id while another exploration is active', () => {
+    const store = makeStore()
+    const active = store.getState().explorations.activeId
+    const space = newLibrarySpace(BOOK)
+    store.dispatch(explorationLoaded(space))
+    expect(store.getState().explorations.activeId).toBe(active)
+    store.dispatch(threadToolSetFor({ id: sourceThreadId(BOOK.id), tool: 'reader' }))
+    const record = store.getState().explorations.byId[space.id]
+    expect(record.threads.find((item) => item.id === sourceThreadId(BOOK.id))?.tool).toBe('reader')
+    expect(record.revision).toBe(1)
+    // Loaded again, the one in memory stands.
+    store.dispatch(explorationLoaded({ ...space, title: 'A stale copy' }))
+    expect(store.getState().explorations.byId[space.id]).toBe(record)
+  })
+
+  it('tags its questions with the source', () => {
+    const thread = newLibrarySpace(BOOK).threads.find(
+      (item) => item.id === sourceThreadId(BOOK.id),
+    )!
+    expect(paperTag(thread, 'reader')).toEqual({
+      threadId: '',
+      title: 'Sutton & Barto',
+      tool: 'library',
+      sourceId: 'book1',
+    })
   })
 })

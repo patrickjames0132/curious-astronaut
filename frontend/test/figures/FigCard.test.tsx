@@ -33,7 +33,7 @@ import highlight from '../../src/store/highlight'
 import library from '../../src/store/library'
 import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/sourceRequest'
 import type { AnswerFigure } from '../../src/api'
 
 const FIGURE: AnswerFigure = {
@@ -161,7 +161,7 @@ describe('paperThread', () => {
 })
 
 describe('FigCard', () => {
-  it('opens a library figure in the library viewer, from its label or its credit', () => {
+  it('opens a library figure in its source’s Reader, from its label or its credit', () => {
     const opened = vi.fn()
     const listener = (event: Event) => opened((event as CustomEvent<SourceOpen>).detail)
     window.addEventListener(SOURCE_OPEN_EVENT, listener)

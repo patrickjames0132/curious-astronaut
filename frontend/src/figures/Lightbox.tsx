@@ -60,7 +60,7 @@ export default function Lightbox({
 
   if (!presence.present || !shown) return null
   // The label and the credit lead where the card's do (v9.68.0): the
-  // paper's Reader at the figure, the library's viewer with its box lit, or
+  // paper's Reader at the figure, a source's Reader with its box lit, or
   // the page it came from; the lightbox closes as it goes.
   const linked = (content: ReactNode) =>
     shown.link ? (

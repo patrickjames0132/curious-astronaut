@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.101.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.102.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2493,7 +2493,7 @@ than deleted so the plan doesn't get re-proposed.
       source, both settled).
 
       **Stage 1: the source's card home and its Reader; the Viewer is
-      deleted.** The home shows the source's header and three cards; the
+      deleted.** *(Shipped v9.102.0: see `docs/history/own-sources/`.)* The home shows the source's header and three cards; the
       Reader card opens `reader/Reader` in its PDF view only (a source has
       no HTML render), read through the `source:<id>` routes the Viewer
       already uses. Everything the Viewer does has to survive the move:

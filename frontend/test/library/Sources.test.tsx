@@ -16,7 +16,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { Source } from '../../src/api'
 import Sources from '../../src/library/Sources'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/sourceRequest'
 import explorations from '../../src/store/explorations'
 import highlight from '../../src/store/highlight'
 import library from '../../src/store/library'
@@ -92,12 +92,10 @@ it('opens a PDF attached to a paper in the viewer too', async () => {
   expect((opened.mock.calls[0][0] as CustomEvent<SourceOpen>).detail.sourceId).toBe('att1')
 })
 
-it('opens a web page in a new tab', async () => {
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
-  const onClose = await mount()
-  fireEvent.click(screen.getByRole('button', { name: 'Open A blog post' }))
-  expect(open).toHaveBeenCalledWith('https://example.com/post', '_blank', 'noreferrer')
-  expect(onClose).not.toHaveBeenCalled()
+it('offers no Open on a web page, for now', async () => {
+  await mount()
+  expect(screen.getByText(/A blog post/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Open A blog post' })).toBeNull()
 })
 
 const STALE = {

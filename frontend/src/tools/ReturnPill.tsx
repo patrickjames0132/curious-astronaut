@@ -13,9 +13,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useAppDispatch } from '../store'
 import type { ThreadTool } from '../store/explorations'
-import { openTool } from '../store/workspace'
+import { useToolNav } from './toolNav'
 
 /** The pill's words, by the tool it returns to: the Reader or Criticisms.
  *  Both reopen where the reader left off. */
@@ -32,7 +31,7 @@ export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: st
  * @returns The button.
  */
 export default function ReturnPill({ to }: { to: ThreadTool }) {
-  const dispatch = useAppDispatch()
+  const openTool = useToolNav()
   const words = RETURN_PILLS[to]
   return (
     <button
@@ -40,7 +39,7 @@ export default function ReturnPill({ to }: { to: ThreadTool }) {
       className="tool-return"
       data-tour="tool-return"
       data-return={to}
-      onClick={() => void dispatch(openTool(to))}
+      onClick={() => openTool(to)}
       title={words?.title ?? 'Back to where you were'}
       aria-label={words?.label ?? 'Back'}
     >

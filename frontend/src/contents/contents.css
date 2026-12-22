@@ -187,10 +187,30 @@
   padding: 0;
   list-style: none;
 }
-.contents-rail ol button {
+/* Subsections sit under their section's title (2026-12-22), folded in and
+   out by `ui/Fold`: indented by their nesting, not by their level. */
+.contents-rail ol ol {
+  padding-left: 14px;
+}
+/* A section's row: its caret (the rail's own `.rail-caret`, shell.css), or
+   the room one takes, then the entry. */
+.contents-rail-row {
   display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+.contents-rail-caret {
+  margin-top: 3px;
+}
+.contents-rail-caret-space {
+  flex-shrink: 0;
+  width: 22px;
+}
+.contents-rail-entry {
+  display: flex;
+  flex: 1;
   gap: 8px;
-  width: 100%;
+  min-width: 0;
   padding: 5px 8px;
   border: 0;
   border-radius: 8px;
@@ -202,19 +222,15 @@
   text-align: left;
   cursor: pointer;
 }
-.contents-rail ol button:hover {
+.contents-rail-entry:hover {
   background: var(--hover);
   color: var(--text);
 }
-.contents-rail ol button.active {
+.contents-rail-entry.active {
   background: color-mix(in srgb, var(--contents-ink) 12%, transparent);
   color: var(--text-strong);
 }
-.contents-rail .contents-rail-level-2 button {
-  padding-left: 20px;
-}
-.contents-rail .contents-rail-level-3 button {
-  padding-left: 32px;
+.contents-rail .contents-rail-level-3 .contents-rail-entry {
   font-size: 12.5px;
 }
 .contents-rail-number {
@@ -223,7 +239,7 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.contents-rail ol button.active .contents-rail-number {
+.contents-rail-entry.active .contents-rail-number {
   color: var(--contents-ink);
 }
 

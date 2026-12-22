@@ -18,12 +18,33 @@ tools/
                   link opened, Back to Skylab in the ↑'s place (v9.21.0)
   ReturnPill.tsx — the way back to the tool this one was opened from, and
                   its words (`RETURN_PILLS`); drawn by App.tsx and ScrollNav
+  toolNav.ts    — how a tool moves its thread to another tool: `openTool` on
+                  the active thread, or a library source's own move, which
+                  `App` provides (2026-12-22)
   tools.css     — the home, the cards, `.tool-nav` holding `.tool-back` (the
                   ↑ a tool shows to get back here, rendered by App.tsx's
                   overlays) or `.tool-return` in its place (back to the
                   tool this one was opened from), and
                   `.tool-surface`'s scroll between the cards and a tool
 ```
+
+## A library source's home (2026-12-22)
+
+The same page serves a library source, on the source's own thread
+(`store/explorations`'s `threadSourceId`), in place of the library's
+viewer: the source's title, then its counts (pages, passages, and "for
+“*paper*”" when it's attached to one), and only the cards that work on a
+source. A card says so with `forSource`, which carries its blurb for a
+source and whether it's still `soon`: the Knowledge Graph (soon, stage 3 of
+the OnePager ticket) and the Reader; Skylab shows as soon too
+(`SKYLAB_FOR_SOURCE_SOON`, stage 2). Drop the flags as those stages ship.
+
+A source's home isn't a place on the rail: it stands in front of the shell
+beside whichever exploration Nova is in, so it has a ✕ (`onClose`, Esc
+too, handled by `App`), and its thread isn't the active one. Its cards move
+it with `onOpen`, and the ↑ and the way-back pills drawn inside its tools
+move it through `toolNav`'s context, which `App` fills with the move by id
+(`threadToolSetFor`); a paper's tools get the default, `openTool`.
 
 ## Arrival
 
@@ -208,7 +229,8 @@ mounted through the move would cost more than the effect is worth.
 
 `test/tools/ToolCards.test.tsx` covers the header, the four cards, the
 one-time fetch and the spinners (on for this thread's and paper's work, off
-for another's); `test/tools/busy.test.ts` the registry's counting and prefixes. `test/store/threads.test.ts` ("card home") covers the
+for another's), and a library source's home (its counts, its three cards,
+the two still soon, its ✕); `test/tools/busy.test.ts` the registry's counting and prefixes. `test/store/threads.test.ts` ("card home") covers the
 navigation underneath: opening onto cards without a build, building in place
 without a twin thread, resuming on the last tool, opening from the rail onto
 the cards without a rebuild, and saving `tool`/`paper`. `ScrollNav` is

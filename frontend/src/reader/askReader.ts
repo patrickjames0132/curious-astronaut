@@ -34,7 +34,7 @@ import {
 } from '../assistant/askAssistant'
 import { isCurrentMap } from '../knowledge/model'
 import type { AppDispatch, RootState } from '../store'
-import type { ThreadRecord } from '../store/explorations'
+import { threadSourceId, type ThreadRecord } from '../store/explorations'
 import { passagesLit } from '../store/highlight'
 import { answerQuotes, questionPassage } from './passages'
 import { labelsInPassage } from './textBox'
@@ -61,6 +61,9 @@ export function setReadingSection(threadId: string, sectionId: string | null): v
  * @returns Its arXiv id, else its seed ref, else null.
  */
 export function documentRef(thread: ThreadRecord): string | null {
+  // A library source's thread is read by its own ref, `source:<id>`, which
+  // the PDF routes resolve to the library's file (2026-12-22).
+  if (threadSourceId(thread)) return thread.identity
   return (
     thread.paper?.arxiv_id ??
     thread.data.graph_ref?.seed.arxiv_id ??
@@ -111,7 +114,7 @@ export function readerMessage(action: keyof typeof VERBS, passage: string, from:
 export const LECTURE_ASK = 'Give me a lecture on this paper'
 
 /** What a box with no words in it (a figure) is quoted as: the model sees
- *  its picture. The Reader's and, since v9.40.0, the library viewer's. */
+ *  its picture. The Reader's, a library source's included. */
 export const BOXED_AREA = 'the boxed area, pictured'
 
 /**
@@ -257,7 +260,9 @@ export function askOrGuideReader(request: AssistantQuestion) {
       !!request.figures?.length ||
       !!request.labels?.length ||
       !!questionPassage(request.question)
-    if (!attached && !request.history && !request.quick) {
+    // A library source has no lecture (2026-12-22): every question is asked.
+    const source = !!threadSourceId({ identity: request.threadId })
+    if (!attached && !request.history && !request.quick && !source) {
       const route = await routeReaderMessage(request.question)
       if (route.target === 'guide') {
         await dispatch(

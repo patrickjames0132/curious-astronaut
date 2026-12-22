@@ -9,6 +9,14 @@
  * Knowledge Graph margin notes and highlight-and-explain build on it (see the
  * OnePager's "Reader card" item).
  *
+ * **A library source's Reader too** (2026-12-22): on a source's thread
+ * (`store/explorations`'s `threadSourceId`) it reads the source's PDF, by
+ * `source:<id>`, with what keys on a paper left out: the text and its
+ * citation cards, the Text/PDF switch, an attached PDF, the concept and
+ * criticism notes, and the lecture. It replaced the library's viewer, so
+ * the library has the Reader's PDF view rather than a copy of it; the
+ * viewer's page box (`12 / 340`) came with it, for every PDF.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -56,6 +64,7 @@ import {
   threadReaderPlaceSet,
   threadReaderViewSet,
   threadReturnSet,
+  threadSourceId,
   type ReaderPlace,
   type ReaderView,
   type ThreadRecord,
@@ -338,6 +347,11 @@ const MENU = [
  *        cards, loading, errors), placed over the reading pane.
  * @param props.tourStage The guided tour's staging: `'contents'` opens a
  *        folded contents rail, folded again once the walk moves on.
+ * @param props.goTo A PDF page to go to (a citation's), new with each `seq`:
+ *        glided to when the pages are open, else jumped to once they are.
+ * @param props.onEscape Esc with nothing else to let go of (a box, a lit
+ *        passage, a selection, an enlarged figure): a library source's
+ *        Reader goes up to its card home. Leave it out while hidden.
  * @returns The Reader.
  */
 export default function Reader({
@@ -345,14 +359,20 @@ export default function Reader({
   onAssistant,
   children,
   tourStage,
+  goTo = null,
+  onEscape,
 }: {
   thread: ThreadRecord
   onAssistant?: (quote?: PassageQuote) => void
   children?: ReactNode
   tourStage?: string
+  goTo?: { page: number; seq: number } | null
+  onEscape?: () => void
 }) {
   const dispatch = useAppDispatch()
   const ref = documentRef(thread)
+  // A library source's thread reads its PDF alone (2026-12-22).
+  const sourceId = threadSourceId(thread)
   const provider = thread.data.provider ?? 's2'
   const articleRef = useRef<HTMLElement>(null)
   const pdfRef = useRef<HTMLDivElement>(null)
@@ -384,7 +404,8 @@ export default function Reader({
   useTourRail(rail, tourStage === 'contents')
 
   useEffect(() => {
-    if (!ref) {
+    // A library source has no text to read, only its PDF.
+    if (!ref || sourceId) {
       setDoc({ available: false, reason: 'not_arxiv' })
       return
     }
@@ -399,21 +420,22 @@ export default function Reader({
     return () => {
       cancelled = true
     }
-  }, [ref, attempt])
+  }, [ref, sourceId, attempt])
 
   // The PDF the reader attached to this paper (v9.27.0): undefined while
   // asking, so the PDF view waits for the answer rather than opening the
   // paper's own PDF and then reopening theirs. Its id goes in the PDF's URL.
   const [attached, setAttached] = useState<Attachment | null | undefined>(undefined)
   useEffect(() => {
-    setAttached(ref ? undefined : null)
-    if (!ref) return
+    // A library source is its own PDF: nothing is attached to it.
+    setAttached(ref && !sourceId ? undefined : null)
+    if (!ref || sourceId) return
     const controller = new AbortController()
     void fetchAttachment(ref, controller.signal).then((attachment) => {
       if (!controller.signal.aborted) setAttached(attachment)
     })
     return () => controller.abort()
-  }, [ref])
+  }, [ref, sourceId])
 
   // Text or PDF: the thread's choice when there's a text to choose; the PDF
   // when the paper has no HTML render. A remembered PDF choice opens at once,
@@ -708,7 +730,9 @@ export default function Reader({
   // No AI model, no Nova (v9.45.0): the lecture button and the highlight
   // menus, all hers, stand aside, and the help says where to add one.
   const nova = useFeatureReady('nova')
-  const lectureButton = nova ? (
+  // No lecture on a library source: it's a paper's (`guideReader`).
+  const lectures = nova && !sourceId
+  const lectureButton = lectures ? (
     <button
       type="button"
       className="reader-lecture"
@@ -759,7 +783,7 @@ export default function Reader({
   }, [view, paperTitle])
   const lectureNote = useMemo<PdfMarginNote | null>(
     () =>
-      nova && view === 'pdf' && titleTop !== null
+      lectures && view === 'pdf' && titleTop !== null
         ? {
             key: 'lecture',
             page: 1,
@@ -779,7 +803,7 @@ export default function Reader({
         : null,
     // `lectureButton` follows `lecturing` and `ref`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [nova, view, titleTop, paperTitle, lecturing, ref],
+    [lectures, view, titleTop, paperTitle, lecturing, ref],
   )
   const conceptNotes = useMemo<PdfMarginNote[]>(() => {
     if (view !== 'pdf' || !course) return []
@@ -945,6 +969,47 @@ export default function Reader({
     pane.addEventListener('scroll', update, { passive: true })
     return () => pane.removeEventListener('scroll', update)
   }, [view, pdfInfo, outline])
+  // A citation's page (a library source's `[Sn, p.N]`, 2026-12-22): glided
+  // to over pages already open, a plain jump into a PDF still opening (it
+  // would glide from the top otherwise).
+  const [seenJump, setSeenJump] = useState<number | null>(null)
+  const [pendingJump, setPendingJump] = useState<{ page: number; smooth: boolean } | null>(null)
+  if (goTo && goTo.seq !== seenJump) {
+    setSeenJump(goTo.seq)
+    setPendingJump({ page: goTo.page, smooth: !!pdfInfo })
+  }
+  useEffect(() => {
+    if (!pendingJump || !pdfInfo || view !== 'pdf') return
+    const element = document.getElementById(pdfPageId(pendingJump.page))
+    const pane = pageRef.current
+    if (element && pane)
+      pane.scrollTo({
+        top: element.offsetTop - 16,
+        behavior: pendingJump.smooth ? 'smooth' : 'auto',
+      })
+    setPendingJump(null)
+  }, [pendingJump, pdfInfo, view])
+  // The page box (the library viewer's, for every PDF since 2026-12-22): the
+  // page in view, and typed, the one to go to; a draft while typing.
+  const [pageDraft, setPageDraft] = useState<string | null>(null)
+  /**
+   * Go to a typed page at once (Patrick: no glide for this one), clamped to
+   * the PDF's pages; anything not a number puts the box back.
+   *
+   * @param typed What was typed.
+   */
+  const goToPage = (typed: string) => {
+    setPageDraft(null)
+    const total = pdfInfo?.pages ?? 0
+    const wanted = Number.parseInt(typed, 10)
+    if (!total || !Number.isFinite(wanted)) return
+    const target = Math.min(Math.max(wanted, 1), total)
+    const element = document.getElementById(pdfPageId(target))
+    const pane = pageRef.current
+    if (!element || !pane) return
+    pane.scrollTo({ top: element.offsetTop - 16, behavior: 'auto' })
+    setPdfPage(target)
+  }
   const shownActiveId = pinnedId ?? (view === 'pdf' ? outlineActive : activeId)
   const railEntries = useMemo(
     () =>
@@ -1155,15 +1220,18 @@ export default function Reader({
   ) => {
     const pictured = figures?.length ? figures : undefined
     const labelled = labels?.length ? labels : undefined
+    // In a library source, the page says which source it's from too, as the
+    // library's viewer said it: the chat holds questions on many.
+    const where = sourceId ? `${from} of ${thread.title}` : from
     if (action === 'chat') {
-      onAssistant?.({ text: passage, from, places, figures: pictured, labels: labelled })
+      onAssistant?.({ text: passage, from: where, places, figures: pictured, labels: labelled })
       return
     }
     onAssistant?.()
     void dispatch(
       askReader({
         threadId: thread.id,
-        question: readerMessage(action, passage, from),
+        question: readerMessage(action, passage, where),
         provider,
         places,
         figures: pictured,
@@ -1271,6 +1339,38 @@ export default function Reader({
     send(action, passage, source.from, where, undefined, labels)
   }
 
+  // **Esc lets go of one thing at a time** (the library viewer's rule, kept
+  // for a source's Reader): a selection, a drawn box, a lit passage or an
+  // enlarged figure first, each by its own listener, and only then
+  // `onEscape`. What's up is read when the key comes, in the capture phase,
+  // ahead of those listeners and of the re-render their letting go causes:
+  // a real keypress runs React between listeners, so state read in a later
+  // one had already moved on (the viewer's first fix closed with the box).
+  const escUp = useRef(false)
+  escUp.current = !!selection || !!boxDone || anyPassages || !!enlarged
+  useEffect(() => {
+    if (!onEscape) return
+    let holding = false
+    const onCapture = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') holding = escUp.current
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || holding || event.defaultPrevented) return
+      // Typing (Nova's bar, a field): Esc is the field's.
+      const target = event.target
+      const typing =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+      if (!typing) onEscape()
+    }
+    window.addEventListener('keydown', onCapture, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onCapture, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onEscape])
+
   const paper = thread.paper
   const title = doc?.available && doc.title.length > 0 ? doc.title : null
   const fallbackTitle = paper?.title ?? thread.data.graph_ref?.seed.title ?? thread.title
@@ -1337,13 +1437,24 @@ export default function Reader({
         onFailed={setPdfFailure}
         notes={pdfNotes}
         // Room for the margin always: the lecture's note is there from the
-        // moment the title is found, and the pages mustn't shift for it.
-        margin={PDF_NOTES_ROOM}
+        // moment the title is found, and the pages mustn't shift for it. A
+        // library source has no notes, so its pages take the room.
+        margin={sourceId ? 0 : PDF_NOTES_ROOM}
         zoom={zoom}
         box={view === 'pdf' ? box : null}
         lit={pdfLit}
         marked={criticismPlaces}
       />
+    )
+  } else if (sourceId) {
+    // A library source's PDF wouldn't open: nothing else to offer.
+    body = (
+      <div className="reader-status reader-unavailable">
+        <h2>Couldn’t open this PDF</h2>
+        <p>
+          Its stored copy is missing or unreadable. Remove it from your library and add it again.
+        </p>
+      </div>
     )
   } else if (view === 'pdf' && doc?.available) {
     // The reader chose the PDF and it wouldn't open: say so, and offer the text.
@@ -1655,42 +1766,45 @@ export default function Reader({
               </p>
             )}
             <div className="reader-controls" data-tour="reader-view-switch">
-              <div
-                className={`reader-view-switch${view === 'pdf' ? ' on-pdf' : ''}`}
-                role="group"
-                aria-label="Show the paper as"
-              >
-                <span className="reader-view-thumb" aria-hidden="true" />
-                <button
-                  type="button"
-                  aria-pressed={view === 'text'}
-                  // Not `disabled`: some browsers show no tooltip on a disabled button.
-                  aria-disabled={!doc.available}
-                  onClick={() => doc.available && chooseView('text')}
-                  title={
-                    doc.available
-                      ? 'Read the paper’s text: typeset equations, live citations'
-                      : NO_TEXT[doc.reason]
-                  }
+              {/* A library source is its PDF alone: no switch to offer. */}
+              {!sourceId && (
+                <div
+                  className={`reader-view-switch${view === 'pdf' ? ' on-pdf' : ''}`}
+                  role="group"
+                  aria-label="Show the paper as"
                 >
-                  Text
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={view === 'pdf'}
-                  onClick={() => chooseView('pdf')}
-                  title="Read the paper as its PDF: the original layout"
-                >
-                  PDF
-                </button>
-              </div>
+                  <span className="reader-view-thumb" aria-hidden="true" />
+                  <button
+                    type="button"
+                    aria-pressed={view === 'text'}
+                    // Not `disabled`: some browsers show no tooltip on a disabled button.
+                    aria-disabled={!doc.available}
+                    onClick={() => doc.available && chooseView('text')}
+                    title={
+                      doc.available
+                        ? 'Read the paper’s text: typeset equations, live citations'
+                        : NO_TEXT[doc.reason]
+                    }
+                  >
+                    Text
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={view === 'pdf'}
+                    onClick={() => chooseView('pdf')}
+                    title="Read the paper as its PDF: the original layout"
+                  >
+                    PDF
+                  </button>
+                </div>
+              )}
               {/* Zoom (v8.44.0, Patrick): a small window shrank the PDF past
                   reading. Steps around fitting the width; the percentage goes
                   back to fitting. Always there, so switching to the PDF can
                   grow it out from the switch, left to right, and switching
                   back fold it away; out of reach while folded. */}
               <div
-                className={`reader-zoom-fold${zoomShown ? ' open' : ''}`}
+                className={`reader-zoom-fold${zoomShown ? ' open' : ''}${sourceId ? ' is-first' : ''}`}
                 inert={!zoomShown}
                 aria-hidden={!zoomShown}
               >
@@ -1721,13 +1835,47 @@ export default function Reader({
                   >
                     +
                   </button>
+                  {/* The page (the library viewer's, Patrick): the one in view,
+                      and typed, the one to go to, behind the zoom's line. */}
+                  {pdfInfo && (
+                    <label
+                      className="reader-page-box"
+                      title="Type a page and press Enter to go to it"
+                    >
+                      <input
+                        className="reader-page-input"
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="Page"
+                        value={pageDraft ?? String(pdfPage)}
+                        size={Math.max(2, String(pdfInfo.pages).length)}
+                        onFocus={(event) => event.currentTarget.select()}
+                        onChange={(event) =>
+                          setPageDraft(event.target.value.replace(/[^0-9]/g, ''))
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            goToPage(event.currentTarget.value)
+                            event.currentTarget.blur()
+                          } else if (event.key === 'Escape') {
+                            // Puts the box back, not the Reader away.
+                            event.preventDefault()
+                            setPageDraft(null)
+                            event.currentTarget.blur()
+                          }
+                        }}
+                        onBlur={() => setPageDraft(null)}
+                      />
+                      <span className="reader-page-total">/ {pdfInfo.pages}</span>
+                    </label>
+                  )}
                 </div>
               </div>
               {/* The controls, said (v8.46.0): ⌥-drag has no button of its
                   own (Patrick), so it's explained here. */}
               {/* Your own PDF (v9.27.0): the paper's copy replaced with one you
                   have, a better scan or the publisher's version. */}
-              {ref && view === 'pdf' && (
+              {ref && view === 'pdf' && !sourceId && (
                 <button
                   type="button"
                   className="reader-attach"
@@ -1762,11 +1910,16 @@ export default function Reader({
                         and ask about it the same way: Nova sees a picture of it.
                       </p>
                     )}
-                    <p>− and + zoom; the percentage fits the page to the width.</p>
                     <p>
-                      📎 reads your own copy of the PDF instead. Click it again to add that copy to
-                      your library, replace it or remove it.
+                      − and + zoom; the percentage fits the page to the width. Type a page in the
+                      box beside them and press Enter to go to it.
                     </p>
+                    {!sourceId && (
+                      <p>
+                        📎 reads your own copy of the PDF instead. Click it again to add that copy
+                        to your library, replace it or remove it.
+                      </p>
+                    )}
                   </>
                 ) : (
                   nova && (

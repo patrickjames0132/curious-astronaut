@@ -17,7 +17,7 @@
  *     that maps that paper instead,
  *   • `[Sn, p.N]` markers, rendered as the library source's real title and
  *     page from the answer's `sourceRefs` map — a link that opens the
- *     source's stored PDF at that page in the library's viewer when it has
+ *     source's stored PDF at that page in its Reader when it has
  *     one (with the turn's passages from that page lit in red, v9.61.0,
  *     through `sourcePassages`), or the web page a URL source was added from,
  *   • ⟦quotes⟧ of the paper being read (the Reader Assistant's, v8.45.0) via
@@ -37,7 +37,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
-import { requestSourceOpen } from '../../library/viewerRequest'
+import { requestSourceOpen } from '../../library/sourceRequest'
 import type { FoundPassage, PaperRef, Provider, SourceRef } from '../../api'
 import { PROVIDER_LABEL } from '../../api'
 import { prepareMath } from '../../notation/prepareMath'
@@ -124,7 +124,7 @@ export default function AnswerMarkdown({
    *  (undefined on old saves, or when the turn cited no library passage). */
   sourceRefs?: Record<string, SourceRef>
   /** `[Sn]` index → the passages the turn's searches found in it (v9.61.0),
-   *  so a `[Sn, p.N]` opens the viewer with that page's passages lit. */
+   *  so a `[Sn, p.N]` opens the source's Reader with that page's passages lit. */
   sourcePassages?: Record<string, FoundPassage[]>
   /** Highlight a cited paper on the current graph. */
   onRefClick?: (nodeId: string) => void
@@ -260,7 +260,7 @@ export default function AnswerMarkdown({
       },
       // A library citation from remarkCite. The model wrote `[S2, p.460]`; the
       // reader gets the source's real title and page, and a source with a
-      // stored PDF opens in the library's viewer at that page (v9.31.0,
+      // stored PDF opens in its Reader at that page (v9.31.0,
       // Patrick; a new tab of the raw PDF before, which ⌘/Ctrl-click still
       // gives); a URL source opens its web page in a new tab. One with
       // neither (an old upload, or a save from before the flags) stays the
@@ -305,7 +305,7 @@ export default function AnswerMarkdown({
               event.preventDefault()
               const pageNumber = page ? Number(page) || undefined : undefined
               // The page's passages the turn's searches found, lit in the
-              // viewer (v9.61.0); a page none of them sat on just opens.
+              // source's Reader (v9.61.0); a page none of them sat on just opens.
               const passages = pageNumber
                 ? (index ? sourcePassages?.[index] : undefined)
                     ?.filter((passage) => passage.page === pageNumber)

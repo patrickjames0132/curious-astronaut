@@ -16,9 +16,8 @@
  */
 
 import { useEffect, useState, type RefObject } from 'react'
-import { useAppDispatch } from '../store'
 import type { ThreadRecord, ThreadTool } from '../store/explorations'
-import { openTool } from '../store/workspace'
+import { useToolNav } from './toolNav'
 import ReturnPill from './ReturnPill'
 import SkylabReturnPill from '../skylab/SkylabReturnPill'
 import { useSkylabTrip } from '../skylab/readerTrip'
@@ -74,7 +73,9 @@ export default function ScrollNav({
   topTitle: string
   onTop: () => void
 }) {
-  const dispatch = useAppDispatch()
+  // The thread's own move to its cards: a library source's isn't the
+  // active thread (`toolNav`).
+  const openTool = useToolNav()
   const trip = useSkylabTrip()
   const fromSkylab = tool === 'reader' && trip?.threadId === thread.id
   return (
@@ -92,7 +93,7 @@ export default function ScrollNav({
           type="button"
           className="tool-back"
           data-tour="tool-back"
-          onClick={() => void dispatch(openTool('cards'))}
+          onClick={() => openTool('cards')}
           title={`Back up to the cards for ${paperTitle}`}
           aria-label="Back to this paper’s cards"
         >

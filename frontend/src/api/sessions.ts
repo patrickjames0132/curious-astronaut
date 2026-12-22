@@ -63,8 +63,8 @@ export interface TurnTag {
   /** The notebook cell in focus when it was asked, by id: what its answer's
    *  "Replace cell" changes (`skylab` only, v9.21.0). */
   cellId?: string
-  /** The library source a question was asked beside, in the library's
-   *  viewer (`library` only, v9.31.0). */
+  /** The library source a question was asked beside, on its home or in its
+   *  Reader (`library` only, v9.31.0). */
   sourceId?: string
 }
 

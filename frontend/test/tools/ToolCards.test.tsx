@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: A paper thread's card home — header, its four tool cards and the Skylab doorway, and the one-time paper fetch.
+ * Description: A paper thread's card home — header, its four tool cards and the Skylab doorway,
+ *   and the one-time paper fetch — and a library source's (2026-12-22): its title and counts, its
+ *   cards, and its ✕.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { setOpening } from '../../src/skylab/readerTrip'
@@ -15,8 +17,11 @@ import transcript from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
   newExploration,
+  newLibrarySpace,
+  sourceThreadId,
   type ThreadRecord,
 } from '../../src/store/explorations'
+import library, { loadLibrary } from '../../src/store/library'
 import * as api from '../../src/api'
 import { forgetBusy, markBusy } from '../../src/tools/busy'
 
@@ -299,4 +304,55 @@ it('greys the cards that need an AI model, and keeps the rest open (v9.45.0)', a
     await readiness.refreshReadiness() // back to unknown, which reads as ready
     vi.unstubAllGlobals()
   }
+})
+
+it('heads a library source’s home with its title and counts, and only its cards', async () => {
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [
+      {
+        id: 'book1',
+        title: 'Sutton & Barto',
+        kind: 'pdf',
+        origin: 'sutton.pdf',
+        pages: 548,
+        n_chunks: 1200,
+        created_at: '2026-12-04',
+        paper: { ref: '1312.5602', title: 'DQN' },
+        chunking: null,
+      },
+    ],
+    default_chunking: null,
+    max_tokens: 254,
+  })
+  const fetch = vi.spyOn(api, 'fetchPaperDetail')
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
+  await store.dispatch(loadLibrary())
+  const space = newLibrarySpace({ id: 'book1', title: 'Sutton & Barto' })
+  store.dispatch(explorationOpened(space))
+  const thread = space.threads.find((item) => item.id === sourceThreadId('book1'))!
+  const onOpen = vi.fn()
+  const onClose = vi.fn()
+  render(
+    <Provider store={store}>
+      <ToolCards thread={thread} onOpen={onOpen} onClose={onClose} />
+    </Provider>,
+  )
+  expect(screen.getByRole('heading', { name: 'Sutton & Barto' })).toBeTruthy()
+  expect(screen.getByText('548 pages · 1200 passages · for “DQN”')).toBeTruthy()
+  // No paper to look up.
+  expect(fetch).not.toHaveBeenCalled()
+  const titles = Array.from(document.querySelectorAll('.tool-card-title')).map(
+    (title) => title.textContent,
+  )
+  expect(titles).toEqual(['Knowledge Graph', 'Reader', 'Skylab'])
+  // The Knowledge Graph and Skylab come in later stages: shown, not open.
+  const knowledge = screen.getByRole('button', { name: /Knowledge Graph/ }) as HTMLButtonElement
+  expect(knowledge.disabled).toBe(true)
+  expect((screen.getByRole('button', { name: /Skylab/ }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/The PDF itself, page by page/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Reader/ }))
+  expect(onOpen).toHaveBeenCalledWith('reader')
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
 })

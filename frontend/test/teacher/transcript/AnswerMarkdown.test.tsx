@@ -14,7 +14,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import AnswerMarkdown from '../../../src/teacher/transcript/AnswerMarkdown'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/sourceRequest'
 
 // Test globals are off, so RTL's auto-cleanup isn't registered — unmount
 // between cases so one test's chips don't leak into the next.

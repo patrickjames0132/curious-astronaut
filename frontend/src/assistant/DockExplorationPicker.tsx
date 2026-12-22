@@ -16,11 +16,11 @@
  * rail's explorations under 🔭, the rail's own mark for them, the two sharing one scroll whose
  * headers stick as it passes, and ＋ New exploration fixed below it, since
  * only explorations are made here (a source's space comes with the
- * source). Picking a source opens it in the viewer with Nova in its chats,
- * from anywhere; beside the viewer, picking an exploration keeps the book
- * on screen. The spaces never join the rail. (v9.63.0 listed just the
- * source on screen, pinned over the explorations, and only beside the
- * viewer.)
+ * source). Picking a source opens it (its home, or its Reader where it was
+ * left) with Nova in its chats, from anywhere; beside an open source,
+ * picking an exploration keeps the source on screen. The spaces never join
+ * the rail. (v9.63.0 listed just the source on screen, pinned over the
+ * explorations, and only beside the library's viewer, since gone.)
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -37,7 +37,7 @@ export interface DockLibrary {
   sources: { id: string; title: string }[]
   /** The source whose own space Nova is in now, if any. */
   activeId: string | null
-  /** Open a source in the viewer with Nova in its own chats. */
+  /** Open a source with Nova in its own chats. */
   onOpen: (sourceId: string) => void
 }
 

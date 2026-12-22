@@ -76,6 +76,16 @@ what opened it.
   Reader's first version animated the panel's margin, which resized the pane
   every frame and re-laid out the whole paper each time; the fold lagged
   (Patrick, 2026-10-24). No glide under reduced motion.
+- **Subsections fold under their section** (Patrick, 2026-12-22). The flat
+  entries become a tree by level (`outlineTree`: each takes the deeper ones
+  after it, a skipped level included). A section with subsections wears the
+  explorer rail's own caret (`.rail-caret`, from `shell/shell.css`, turning
+  as it opens), and its subsections open and shut beneath it through
+  `ui/Fold`, the height-animated section an exploration's threads use. The
+  caret folds; the title still jumps. They start folded, and the branch the
+  reading reaches opens on its own, never closing one the reader opened.
+  Carets take a column only when some section has subsections, so a flat
+  outline keeps its titles at the edge. Subsections indent by nesting.
 - The look is deliberately unlike the sidebar's 56px icon rail, and the
   panel stays at every window width (Patrick, 2026-10-23: hiding it took the
   choice away, and folding is one click).
@@ -96,6 +106,8 @@ does and update it.
 ## Verified by
 
 `test/contents/ContentsRail.test.tsx`: entries by number, the active one, a
-pick, and folding under its own key. Its host's tests cover it in place:
+pick, folding under its own key, and the outline's tree. `test/reader/Reader.test.tsx`
+folds and opens a PDF outline's sections, its branch being read opening on
+its own. Its host's tests cover it in place:
 `test/reader/Reader.test.tsx` (the drag resize and fold, the bump, the PDF
 outline's numbers).

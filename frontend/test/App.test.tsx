@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Shell reconciliation across repeated graph and General thread navigation, and
- * where the assistant docks.
+ * Description: Shell reconciliation across repeated graph and General thread navigation,
+ * where the assistant docks, and a library source's home and Reader in front of the shell
+ * (2026-12-22).
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import type { ReactNode } from 'react'
@@ -14,7 +15,8 @@ import App from '../src/App'
 import workspace, { activateThread, loadGraph, openTool } from '../src/store/workspace'
 import transcript from '../src/store/transcript'
 import explorations, { threadReturnSet } from '../src/store/explorations'
-import library from '../src/store/library'
+import library, { loadLibrary } from '../src/store/library'
+import { requestSourceOpen, requestSourceSpaceOpen } from '../src/library/sourceRequest'
 
 vi.mock('../src/graph/GraphExplorer', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -62,7 +64,27 @@ vi.mock('../src/teacher/Teacher', () => ({
   ),
 }))
 vi.mock('../src/tools/ToolCards', () => ({
-  default: ({ children }: { children: ReactNode }) => <main data-testid="cards">{children}</main>,
+  default: ({
+    children,
+    onOpen,
+    onClose,
+  }: {
+    children: ReactNode
+    onOpen: (tool: 'reader') => void
+    onClose?: () => void
+  }) => (
+    <main data-testid="cards">
+      <button type="button" onClick={() => onOpen('reader')}>
+        Open the reader
+      </button>
+      {onClose && (
+        <button type="button" onClick={onClose}>
+          Close the home
+        </button>
+      )}
+      {children}
+    </main>
+  ),
 }))
 vi.mock('../src/knowledge/KnowledgeNetwork', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -70,7 +92,26 @@ vi.mock('../src/knowledge/KnowledgeNetwork', () => ({
   ),
 }))
 vi.mock('../src/reader/Reader', () => ({
-  default: ({ children }: { children: ReactNode }) => <main data-testid="reader">{children}</main>,
+  default: ({
+    children,
+    thread,
+    goTo,
+    onEscape,
+  }: {
+    children: ReactNode
+    thread: { id: string }
+    goTo?: { page: number } | null
+    onEscape?: () => void
+  }) => (
+    <main data-testid="reader" data-thread={thread.id} data-page={goTo?.page ?? ''}>
+      {onEscape && (
+        <button type="button" onClick={onEscape}>
+          Escape the reader
+        </button>
+      )}
+      {children}
+    </main>
+  ),
 }))
 vi.mock('../src/criticisms/Criticisms', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -81,12 +122,53 @@ vi.mock('../src/shell/SideBar', () => ({ default: () => null }))
 vi.mock('../src/library/Sources', () => ({ default: () => null }))
 vi.mock('../src/settings/SettingsModal', () => ({ default: () => null }))
 vi.mock('../src/tour/Tour', () => ({ default: () => null }))
-vi.mock('../src/shell/useExplorations', () => ({
-  useExplorations: () => ({ sessions: [], working: [] }),
-}))
+// A source's space is held in memory as the real hook holds it (`loadSpace`).
+vi.mock('../src/shell/useExplorations', async () => {
+  const { useAppDispatch, useAppStore } = await import('../src/store')
+  const { explorationLoaded, newLibrarySpace } = await import('../src/store/explorations')
+  return {
+    useExplorations: () => {
+      const dispatch = useAppDispatch()
+      const store = useAppStore()
+      return {
+        sessions: [],
+        working: [],
+        openSpace: async () => {},
+        closeSpace: async () => {},
+        loadSpace: async (source: { id: string; title: string }) => {
+          const known = Object.values(store.getState().explorations.byId).find(
+            (record) => record.library?.sourceId === source.id,
+          )
+          if (known) return known.id
+          const space = newLibrarySpace(source)
+          dispatch(explorationLoaded(space))
+          return space.id
+        },
+      }
+    },
+  }
+})
 vi.mock('../src/api', async (original) => ({
   ...(await original<typeof import('../src/api')>()),
   getSettings: vi.fn().mockRejectedValue(new Error('Offline test')),
+  listSources: vi.fn(async () => ({
+    available: true,
+    sources: [
+      {
+        id: 'book1',
+        title: 'Sutton & Barto',
+        kind: 'pdf',
+        origin: 'sutton.pdf',
+        pages: 548,
+        n_chunks: 1200,
+        created_at: '2026-12-04',
+        paper: null,
+        chunking: null,
+      },
+    ],
+    default_chunking: null,
+    max_tokens: 254,
+  })),
   fetchGraphStream: vi.fn(async (seed: string) => ({
     seed: { id: seed, title: seed },
     nodes: [{ id: seed, rels: [], is_seed: true }],
@@ -335,4 +417,36 @@ it('keeps a background build off the other tools opened from the cards', async (
     await store.dispatch(openTool('graph'))
   })
   expect(screen.getByText('Building graph…')).toBeTruthy()
+})
+
+it('opens a library source on its home, a citation in its Reader at the page (2026-12-22)', async () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>,
+  )
+  await act(async () => {
+    await store.dispatch(loadLibrary())
+  })
+  const active = store.getState().explorations.activeId
+  // The Library's Open: the source's home, its space held beside the
+  // exploration Nova is in.
+  act(() => requestSourceSpaceOpen('book1'))
+  await screen.findByTestId('cards')
+  expect(store.getState().explorations.activeId).toBe(active)
+  // Its Reader card, then the ↑'s move back: the source's thread, by id.
+  fireEvent.click(screen.getByRole('button', { name: 'Open the reader' }))
+  const reader = await screen.findByTestId('reader')
+  expect(reader.dataset.thread).toBe('source:book1')
+  fireEvent.click(screen.getByRole('button', { name: 'Escape the reader' }))
+  await screen.findByTestId('cards')
+  // A citation: straight into the Reader at its page.
+  act(() => requestSourceOpen('book1', 12))
+  expect((await screen.findByTestId('reader')).dataset.page).toBe('12')
+  fireEvent.click(screen.getByRole('button', { name: 'Escape the reader' }))
+  await screen.findByTestId('cards')
+  // Esc on the home closes the source, as it closed the viewer.
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByTestId('cards')).toBeNull()
 })

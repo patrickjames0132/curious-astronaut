@@ -40,6 +40,15 @@ coordinates that list with the live Redux exploration records. Returning to a
 live exploration uses memory, not an older server response. A first server load
 passes through the lazy migration in `store/threadPersistence.ts`.
 
+A library source's space can be **held without being opened**
+(`loadSpace`, 2026-12-22): the one in memory, else its save, else a new
+one, dispatched with `explorationLoaded` so the active exploration doesn't
+change. An open source's home and Reader work on the space's source thread
+from beside whichever exploration Nova is in; `openSpace` loads it the
+same way and then moves into it. The flush saves every record in memory,
+a held space included, but not one whose only content is its untouched
+source thread.
+
 ## Saving without losing background work
 
 Each save takes one immutable state snapshot before any await. It includes all

@@ -11,6 +11,10 @@
  * the one global Skylab at this paper's folder. Frontier (v9.90.0) is what's
  * new around the paper: who cited it recently.
  *
+ * **A library source's home too** (2026-12-22): on a source's thread the
+ * header is the source's title and counts, and only the cards that work on
+ * a source show (`forSource`): the Knowledge Graph, the Reader and Skylab.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -18,7 +22,13 @@
 import { useEffect, type ReactNode } from 'react'
 import { fetchPaperDetail, type PaperDetails } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
-import { threadPaperSet, type ThreadRecord, type ThreadTool } from '../store/explorations'
+import {
+  threadPaperSet,
+  threadSourceId,
+  type ThreadRecord,
+  type ThreadTool,
+} from '../store/explorations'
+import { selectLibrary } from '../store/library'
 import { documentRef } from '../reader/askReader'
 import AuthorList from '../ui/AuthorList'
 import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
@@ -43,7 +53,15 @@ interface ToolCard {
    *  out, with a tooltip saying how to turn it on, while no AI model is set
    *  up (v9.45.0). */
   needs?: Feature
+  /** Shown on a library source's home too (2026-12-22), saying this: what
+   *  the card does for a source rather than a paper. `soon` while its stage
+   *  of the source home hasn't shipped. Absent, the card is a paper's alone. */
+  forSource?: { blurb: string; soon?: boolean }
 }
+
+/** Skylab for a library source is stage 2 of the source home: shown, not
+ *  yet openable. */
+const SKYLAB_FOR_SOURCE_SOON = true
 
 /** A small node-and-edge mark: the citation graph.
  * @returns The icon.
@@ -144,6 +162,12 @@ const CARDS: ToolCard[] = [
       'broken down as far as you want to go.',
     icon: <NetworkIcon />,
     needs: 'knowledge',
+    forSource: {
+      blurb:
+        'A short course on what you need to know first: the ideas this source rests on, ' +
+        'broken down as far as you want to go.',
+      soon: true,
+    },
   },
   {
     tool: 'reader',
@@ -153,6 +177,11 @@ const CARDS: ToolCard[] = [
       'The paper itself, section by section, with its equations typeset and every ' +
       'citation one click from its reference.',
     icon: <BookIcon />,
+    forSource: {
+      blurb:
+        'The PDF itself, page by page: highlight a passage or box a figure, and ask Nova ' +
+        'about it.',
+    },
   },
   {
     tool: 'reviews',
@@ -183,6 +212,8 @@ const CARDS: ToolCard[] = [
  * @param props.thread The active paper thread.
  * @param props.onOpen Switch the thread to a tool.
  * @param props.onOpenSkylab Open Skylab at this paper's folder.
+ * @param props.onClose Close the home (✕): a library source's, which stands
+ *        in front of the shell rather than being a place on the rail.
  * @param props.children The shell's floating overlays (loading, errors).
  * @returns The card home.
  */
@@ -190,14 +221,20 @@ export default function ToolCards({
   thread,
   onOpen,
   onOpenSkylab,
+  onClose,
   children,
 }: {
   thread: ThreadRecord
   onOpen: (tool: ThreadTool) => void
   onOpenSkylab?: () => void
+  onClose?: () => void
   children?: ReactNode
 }) {
   const dispatch = useAppDispatch()
+  const sourceId = threadSourceId(thread)
+  const source = useAppSelector((state) =>
+    sourceId ? selectLibrary(state).sources.find((each) => each.id === sourceId) : undefined,
+  )
   const seedRef = thread.data.graph_ref?.seed_ref
   const provider = thread.data.provider
   const missing = !thread.paper
@@ -247,34 +284,65 @@ export default function ToolCards({
     frontier: looking,
   }
 
+  // A source has the Knowledge Graph and the Reader, each said its own way.
+  const cards = sourceId
+    ? CARDS.flatMap((card) => (card.forSource ? [{ ...card, ...card.forSource }] : []))
+    : CARDS
+  const skylabSoon = !!sourceId && SKYLAB_FOR_SOURCE_SOON
+
   return (
     <div className="tool-home" data-tour="tool-home">
+      {onClose && (
+        <button
+          type="button"
+          className="tool-home-close"
+          onClick={onClose}
+          title="Close (Esc)"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      )}
       <div className="tool-home-inner">
-        <header className="tool-home-paper">
-          <h1>{paper.title ?? thread.data.graph_ref?.seed.title ?? thread.title}</h1>
-          {(paper.authors || paper.year) && (
-            <p className="tool-home-meta">
-              {paper.authors && <AuthorList key={thread.id} authors={paper.authors} />}
-              {paper.authors && paper.year ? ' · ' : ''}
-              {paper.year}
-            </p>
-          )}
-          {summary && (
-            <p className="tool-home-summary">
-              {paper.tldr && <span className="tool-home-label">TL;DR</span>}
-              {summary}
-            </p>
-          )}
-          {/* The paper itself, a click away (v9.24.0, Patrick): the same
+        {sourceId ? (
+          // A source: its title and its counts, the Library's own line.
+          <header className="tool-home-paper">
+            <h1 title={source?.origin ?? undefined}>{source?.title ?? thread.title}</h1>
+            {source && (
+              <p className="tool-home-meta">
+                {source.pages ? `${source.pages} pages · ` : ''}
+                {source.n_chunks} passages
+                {source.paper ? ` · for “${source.paper.title}”` : ''}
+              </p>
+            )}
+          </header>
+        ) : (
+          <header className="tool-home-paper">
+            <h1>{paper.title ?? thread.data.graph_ref?.seed.title ?? thread.title}</h1>
+            {(paper.authors || paper.year) && (
+              <p className="tool-home-meta">
+                {paper.authors && <AuthorList key={thread.id} authors={paper.authors} />}
+                {paper.authors && paper.year ? ' · ' : ''}
+                {paper.year}
+              </p>
+            )}
+            {summary && (
+              <p className="tool-home-summary">
+                {paper.tldr && <span className="tool-home-label">TL;DR</span>}
+                {summary}
+              </p>
+            )}
+            {/* The paper itself, a click away (v9.24.0, Patrick): the same
               Abstract ↗ / PDF ↗ the Citation Graph's detail panel offers. */}
-          {(paper.url || pdfUrl(paper)) && (
-            <p className="tool-home-links">
-              <PaperLinks paper={paper} />
-            </p>
-          )}
-        </header>
+            {(paper.url || pdfUrl(paper)) && (
+              <p className="tool-home-links">
+                <PaperLinks paper={paper} />
+              </p>
+            )}
+          </header>
+        )}
         <div className="tool-cards" data-tour="tool-cards">
-          {CARDS.map((card) => {
+          {cards.map((card) => {
             // Not `disabled`: a disabled button swallows the hover its
             // tooltip needs in some browsers, and the tooltip is the point.
             const locked = !!card.needs && !featureReady(readiness, card.needs)
@@ -320,19 +388,21 @@ export default function ToolCards({
           {/* Not a tool of this thread (it has no ThreadTool and leaves the
               thread where it is): the one global Skylab, opened at this
               paper's folder, made the first time this is clicked. */}
-          {onOpenSkylab && (
+          {(onOpenSkylab || skylabSoon) && (
             <button
               type="button"
               className={`tool-card tool-card-skylab${notebookRunning ? ' is-working' : ''}`}
               data-tour="skylab-card"
+              disabled={skylabSoon}
               onClick={onOpenSkylab}
-              title="Open Skylab at this paper’s folder"
+              title={skylabSoon ? 'Skylab — coming soon' : 'Open Skylab at this paper’s folder'}
             >
               <span className="tool-card-head">
                 <span className="tool-card-icon">
                   <SkylabIcon />
                 </span>
                 <span className="tool-card-title">Skylab</span>
+                {skylabSoon && <span className="tool-card-soon">Coming soon</span>}
                 {/* A place link opening its paper (v9.21.0), seen from here
                     too, if the reader left Skylab meanwhile. */}
                 {opening ? (
@@ -360,8 +430,8 @@ export default function ToolCards({
                 )}
               </span>
               <span className="tool-card-blurb">
-                Your notes and Python notebooks on this paper, as files in its own folder on your
-                machine, with the math typeset as you write.
+                Your notes and Python notebooks on this {sourceId ? 'source' : 'paper'}, as files in
+                its own folder on your machine, with the math typeset as you write.
               </span>
             </button>
           )}

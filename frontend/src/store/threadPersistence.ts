@@ -6,6 +6,7 @@
 import { nanoid } from '@reduxjs/toolkit'
 import type { SavedSession, SaveSessionBody, SessionData, ChatMsg } from '../api'
 import { paperTag } from './chats'
+import { withSourceThread } from './explorations'
 import type { ExplorationRecord, ExplorationsState, ThreadRecord } from './explorations'
 import { DEFAULT_LAYOUT } from './layout'
 import type { TranscriptState } from './transcript'
@@ -22,12 +23,14 @@ import type { WorkspaceState } from './workspace'
  */
 export function migrateExploration(saved: SavedSession): ExplorationRecord {
   if (saved.data.exploration)
-    return chatsOwnTheConversation({
-      id: saved.id,
-      title: saved.name,
-      ...saved.data.exploration,
-      revision: 0,
-    })
+    return withSourceThread(
+      chatsOwnTheConversation({
+        id: saved.id,
+        title: saved.name,
+        ...saved.data.exploration,
+        revision: 0,
+      }),
+    )
   const data = saved.data
   const seed = data.graph_ref?.seed ?? data.seed
   const provider = data.provider ?? 's2'
