@@ -2521,21 +2521,30 @@ than deleted so the plan doesn't get re-proposed.
         go Reader → home → back where the source was opened from, as a
         thread's do.
 
-      **Stage 2: Skylab for a source.** Skylab's card opens the one global
+      **Stage 2: the Knowledge Graph for a source** (moved ahead of Skylab,
+      Patrick, 2026-12-22). The prerequisite course
+      is built from a paper today (its metadata and abstract, keyed on a
+      paper id); a source has only its text.
+      **Settled with Patrick, 2026-12-22:**
+      - **The root reads the outline only**: the PDF's contents headings
+        (or the headings the server finds when it has no outline) stand in
+        for a paper's abstract and reference list.
+      - **A lesson grounds in this source only**: its passages on the
+        lesson's subject, cited `[Sn, p.N]`; the rest of the library stays
+        out of a source's course.
+      - **The Reader's concept notes come with it**: a source's Reader
+        places the course in its PDF's sections, as a paper's PDF view
+        does, and gives the notes their margin back.
+      - **Saved with the space** on the source's thread, as a paper's
+        course is on its thread (nothing new to decide).
+
+      **Stage 3: Skylab for a source.** Skylab's card opens the one global
       Skylab at a folder of the source's own, as a paper's card opens it at
       exploration → paper. **To decide:** where that folder lives (a
       `Library/<source>` folder beside the explorations', or under the
       space), its name when the title is a hashed filename (see the
       "rename a source" ticket), and what happens to it when the source is
       removed.
-
-      **Stage 3: the Knowledge Graph for a source.** The prerequisite course
-      is built from a paper today (its metadata and abstract, keyed on a
-      paper id); a source has only its text. **To decide:** what the agent
-      reads to find the concepts (the opening pages, the outline, the whole
-      text within budget), how a lesson grounds itself in the source
-      (`[Sn, p.N]`, the library search), where it's saved (with the space),
-      and whether the Reader's concept notes come with it.
 
       **Left out, on purpose:** the Citation Graph, Criticisms and Frontier
       cards (they need a paper in the citation graph; a source linked to a
