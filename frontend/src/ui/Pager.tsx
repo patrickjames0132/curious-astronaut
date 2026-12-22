@@ -5,7 +5,7 @@
  * The paging tools a long list carries: « ‹ Page [n] of N › », the n a box
  * to type a page into, and a Per page select. Frontier's table had them
  * first (v9.90.0); the Criticisms card pages its pairs with the same ones
- * (v9.99.0), so they're shared here and can't drift apart. Each card tints
+ * (v9.100.0), so they're shared here and can't drift apart. Each card tints
  * them with its own ink through `--pager-ink` (the app's teal by default).
  *
  * Authors:

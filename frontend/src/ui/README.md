@@ -23,7 +23,7 @@ ui/
                          box to type a page into) and Per page, with
                          `pageOf`; Frontier's table bar's first, shared
                          when the Criticisms card paged its pairs
-                         (v9.99.0), tinted per card by `--pager-ink`
+                         (v9.100.0), tinted per card by `--pager-ink`
   WorkingDots.tsx      — an ellipsis whose dots pulse in turn, after a
                          word saying what's under way: the Citation Graph's
                          working word (v9.73.0) and Frontier's briefing

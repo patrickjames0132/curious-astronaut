@@ -99,7 +99,7 @@ straight rip off the Reader". What it settled:
   again's new card never shows the old card's briefing; a kept one is
   asked for on load (`peek`), so it survives a refresh. It opens unfolded:
   it's what the card leads with.
-- **Paged** (v9.99.0): the pairs come a page at a time, with **the
+- **Paged** (v9.100.0): the pairs come a page at a time, with **the
   paging tools Frontier's table has** (`ui/Pager`, shared, so the two
   can't drift apart): « ‹ Page [n] of N › », the n a box to type a page
   into, and Per page (3, 5 or 10; 5 by default, since the reviewer returns
