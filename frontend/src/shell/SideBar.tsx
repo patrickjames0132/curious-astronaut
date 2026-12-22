@@ -25,11 +25,11 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import ThreadList from './ThreadList'
 import Fold from '../ui/Fold'
 import { useResizablePanel } from '../ui/useResizablePanel'
-import { usePresence } from '../ui/usePresence'
+import { exitsCannotPlay, usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
 import TelescopeSparkles from './TelescopeSparkles'
@@ -271,6 +271,21 @@ export default function SideBar({
   const explorationsDialog = useRef<HTMLDialogElement>(null)
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
+  // The folded rail's explorations popover pops out of its button and fades
+  // back in when it shuts (Patrick, 2026-12-22), as the rail's menus do. A
+  // native <dialog> vanishes the instant `close()` runs, so closing first
+  // plays the exit under `.closing` and calls `close()` when it ends — at
+  // once where no exit can play, and after a fallback if the end is missed.
+  const [explorationsClosing, setExplorationsClosing] = useState(false)
+  const closeExplorations = useCallback(() => {
+    if (exitsCannotPlay()) explorationsDialog.current?.close()
+    else setExplorationsClosing(true)
+  }, [])
+  useEffect(() => {
+    if (!explorationsClosing) return
+    const timer = window.setTimeout(() => explorationsDialog.current?.close(), 600)
+    return () => window.clearTimeout(timer)
+  }, [explorationsClosing])
   const [expandedId, setExpandedId] = useState(openSessionId)
   // The bottom band's glyphs cascade in top to bottom on load (v9.89.0).
   // The stagger lives under `.is-entering` and lifts after a second, so the
@@ -336,10 +351,7 @@ export default function SideBar({
           />
           {/* Eases open and shut (`ui/Fold`) rather than snapping. */}
           <Fold open={session.id === openSessionId && expandedId === session.id}>
-            <ThreadList
-              explorationId={session.id}
-              onNavigate={() => explorationsDialog.current?.close()}
-            />
+            <ThreadList explorationId={session.id} onNavigate={closeExplorations} />
           </Fold>
         </div>
       ))}
@@ -448,13 +460,25 @@ export default function SideBar({
       <dialog
         ref={explorationsDialog}
         id={explorationsDialogId}
-        className="explorations-dialog"
+        className={`explorations-dialog${explorationsClosing ? ' closing' : ''}`}
         style={{ left: `max(8px, min(${collapsed ? 62 : width + 6}px, calc(100vw - 374px)))` }}
         aria-label="Explorations"
-        onClose={() => setQuickChatsOpen(false)}
+        onClose={() => {
+          setQuickChatsOpen(false)
+          setExplorationsClosing(false)
+        }}
         onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {
-          if (event.target === event.currentTarget) explorationsDialog.current?.close()
+          if (event.target === event.currentTarget) closeExplorations()
+        }}
+        onCancel={(event) => {
+          // Esc: play the exit too, rather than the browser's instant close.
+          event.preventDefault()
+          closeExplorations()
+        }}
+        onAnimationEnd={(event) => {
+          if (explorationsClosing && event.target === event.currentTarget)
+            explorationsDialog.current?.close()
         }}
       >
         <div className="explorations-dialog-content">
@@ -465,11 +489,7 @@ export default function SideBar({
               </span>
               Explorations
             </p>
-            <button
-              type="button"
-              aria-label="Close explorations"
-              onClick={() => explorationsDialog.current?.close()}
-            >
+            <button type="button" aria-label="Close explorations" onClick={closeExplorations}>
               ×
             </button>
           </div>
