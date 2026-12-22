@@ -911,6 +911,30 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **The library lives in the rail, under Explorations** *(From Patrick,
+      2026-12-22; ships as v10.0.0)*. Today the Library is a button in the
+      rail's bottom band opening a modal that does everything: upload PDFs,
+      paste a URL, upload and embedding progress, the list with Open /
+      Re-chunk / Remove, and the re-embed banner when the embedding model
+      changes. Each source already has its own space of chats, kept off the
+      rail, which is what an exploration is, so it can sit in the rail the
+      way one does. Patrick's decisions:
+      - **A Library section under Explorations**, a source's row behaving
+        like an exploration's: clicking opens its home, and it folds open
+        (caret, `ui/Fold`) to its chats. A web page is listed with its chats
+        but has no home yet (as since v9.102.0).
+      - **Managing moves onto the rail, and the modal goes.** A + on the
+        Library heading opens a small Add dialog (upload PDFs, paste a URL),
+        progress showing on the new rows; each row's ⋮ menu holds Re-chunk
+        and Remove, like an exploration's Rename and Delete. The re-embed
+        banner moves to Settings → Library. The bottom band's 📚 button
+        goes.
+      - **Folded, 📚 sits beside 🔭** and opens the same kind of popover
+        listing the sources, its letters rising while it works.
+      - **v10.0.0**: the app's main layout changes and a modal goes.
+      - Every help surface follows: the tour's library step, the rail's
+        tooltips, and the READMEs that name the modal.
+
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
