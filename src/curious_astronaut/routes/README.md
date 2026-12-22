@@ -266,6 +266,7 @@ sidecar (see `config.py`).
 | `POST /api/knowledge/fit` | rewrite only a lesson's closing "How it fits in" section for what needs it now (JSON `{text}`, v8.23.0) |
 | `POST /api/knowledge/synthesis` | name a synthesis: what several concepts become together toward an item (JSON `{name, why}`, v8.23.0) |
 | `POST /api/knowledge/synthesis/lesson` | stream a synthesis's lesson: SSE `token` frames, then `done` (v8.23.0); with images or `quick` as for a lesson, and `fresh: true` to skip and replace the cached copy (v8.24.0, ↻ "Rewrite this lesson") |
+| `POST /api/knowledge/widget` | an interactive visual for a concept (v9.107.0): `{concept, lesson?}` → `{source}`, the tutor's visual as a TSX module in the free-form format (a React component inside the house kit), compiled, checked and run by the frontend in its sandbox; `previous` + `problems` ask for a repair of a failed attempt, and `fresh: true` for a new one past the cache (Regenerate). Cached by concept and lesson; a repair or a fresh one replaces the cached visual |
 | `GET /api/web_image/<handle>` | an image a lesson's tutor found on the web, fetched afresh through the guarded fetch and never stored; only a handle a search registered resolves (v8.24.0) |
 
 All are thin over `agents/orchestrators/tutor`. What lives here is the

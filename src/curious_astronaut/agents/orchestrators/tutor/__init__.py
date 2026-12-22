@@ -14,6 +14,10 @@ its prerequisites, and teaches each one as a lesson.
 * ``images`` — a lesson's image tools (v8.24.0): ``find_images`` and
   ``show_image``, which a lesson written with images carries, and
   ``image_bytes`` / ``web_image_url``, which serve what they found.
+* ``widgets`` — interactive visuals (v9.107.0): ``write_widget`` writes, or
+  repairs, a visual for one concept in the free-form format (a React
+  component inside the house kit), from the prompt and the frontend's
+  hand-written examples, read from the built bundle.
 * ``config`` — the agent id, the prompts, and the skill list.
 
 The entry points are re-exported here — callers use ``tutor.expand(...)``
@@ -25,7 +29,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from . import images
+from . import images, widgets
 from .main import (
     Child,
     Lesson,
@@ -71,4 +75,5 @@ __all__ = [
     "name_synthesis",
     "place",
     "synthesis_lesson",
+    "widgets",
 ]

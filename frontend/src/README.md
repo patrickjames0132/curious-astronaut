@@ -27,7 +27,10 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  └─ notebook                     skylab/notebook/NotebookEditor.tsx — Python
 │                                   cells run by a kernel of its own (v9.19.0)
 ├─ (at #visuals, in place of <App>) visuals/Gallery.tsx — the interactive
-│                                   visuals kit's preview page (v9.97.0)
+│                                   visuals kit's preview page (v9.97.0); a
+│                                   tutor-written widget runs in a sandboxed
+│                                   frame, a second page: visual.html →
+│                                   visuals/frame/main.tsx (v9.107.0)
 ├─ Library modal (📚)              library/Sources.tsx
 ├─ Library source (in front)      tools/ToolCards.tsx + reader/Reader.tsx on the
 │                                   source's own thread: its card home and its

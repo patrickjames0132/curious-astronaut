@@ -20,7 +20,7 @@ import logging.handlers
 import threading
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 from flask.json.provider import DefaultJSONProvider
 from flask_cors import CORS
 
@@ -41,6 +41,42 @@ FRONTEND_DIST = (
     if _BUNDLED_FRONTEND.is_dir()
     else (CHECKOUT_ROOT or Path(__file__).resolve().parents[2]) / "frontend" / "dist"
 )
+
+
+#: The sandboxed frame a tutor-written widget runs in (v9.107.0): a second
+#: page of the frontend build, ``frontend/visual.html``.
+WIDGET_FRAME = "visual.html"
+
+
+def widget_frame_policy(host_url: str) -> str:
+    """The widget frame's content-security policy (v9.107.0).
+
+    The frame runs code the tutor wrote, so it may load only this server's
+    own built scripts, styles and fonts, and reach nothing at all: no fetch,
+    no beacons, no images from elsewhere, no forms. ``'unsafe-eval'`` is how
+    the widget's code is built (``new Function``), inside a frame that the
+    ``sandbox`` attribute already keeps from the app. The server's own
+    origin is named rather than ``'self'``, which a sandboxed frame's opaque
+    origin wouldn't match.
+
+    Args:
+        host_url: The request's host URL, e.g. ``http://127.0.0.1:8004/``.
+
+    Returns:
+        The policy.
+    """
+    origin = host_url.rstrip("/")
+    return "; ".join(
+        [
+            "default-src 'none'",
+            f"script-src {origin} 'unsafe-eval'",
+            f"style-src {origin} 'unsafe-inline'",
+            f"font-src {origin} data:",
+            "img-src data: blob:",
+            "form-action 'none'",
+            "base-uri 'none'",
+        ]
+    )
 
 
 def create_app() -> Flask:
@@ -111,7 +147,17 @@ def create_app() -> Flask:
         if FRONTEND_DIST.exists():
             target = FRONTEND_DIST / path
             if path and target.is_file():
-                return send_from_directory(FRONTEND_DIST, path)
+                response = send_from_directory(FRONTEND_DIST, path)
+                if path == WIDGET_FRAME:
+                    response.headers["Content-Security-Policy"] = widget_frame_policy(
+                        request.host_url
+                    )
+                elif path.startswith("assets/"):
+                    # The widget frame is sandboxed, so its origin is opaque
+                    # and its module scripts, styles and fonts load as
+                    # cross-origin requests; the built assets are public.
+                    response.headers["Access-Control-Allow-Origin"] = "*"
+                return response
             return send_from_directory(FRONTEND_DIST, "index.html")
         return Response(
             "Frontend not built yet. Run `npm run build` in the frontend/ folder, "

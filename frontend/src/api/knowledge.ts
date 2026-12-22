@@ -327,3 +327,38 @@ export async function fitLesson(body: {
   if (!res.ok) throw new Error(data.error || `Could not update how this fits in (${res.status})`)
   return (data as { text: string }).text
 }
+
+/** What a widget call sends (v9.107.0): the concept, and for a repair the
+ *  failed attempt and what was wrong with it. */
+export interface WidgetRequest {
+  concept: string
+  /** The concept's lesson, so the widget shows what the course teaches. */
+  lesson?: string
+  previous?: string
+  problems?: string[]
+  /** Skip the cached visual and replace it: Regenerate, or Try again after a failure. */
+  fresh?: boolean
+}
+
+/**
+ * Ask the tutor for an interactive visual (v9.107.0): a TSX module in the
+ * free-form format (a React component inside the house kit), to be run in
+ * the sandbox (`visuals/SandboxedWidget`). Cached on the server by concept
+ * and lesson; a repair replaces the attempt it fixed.
+ *
+ * @param body The concept, and for a repair the attempt and its problems.
+ * @param signal Aborts the request.
+ * @returns The widget's source.
+ * @throws With the server's message when the tutor fails.
+ */
+export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Promise<string> {
+  const res = await fetch('/api/knowledge/widget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `Could not draw this (${res.status})`)
+  return (data as { source: string }).source
+}

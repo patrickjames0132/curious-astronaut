@@ -107,6 +107,72 @@ So a widget says *what* to show (the math, the shapes, the words) and the kit
 decides *how* it looks. The two hand-written widgets in `widgets/` are the
 worked examples, and the bar a generated one has to meet.
 
+## The free-form format, and the tutor writes in it (v9.107.0, step 2)
+
+The template's limit showed as soon as the tutor used it: it puts every
+concept on an x–y plot, so an MDP came out as states on "arbitrary unit"
+axes and a convolution as two signals stacked on one plane. So the tutor
+writes in the **free-form format** instead: a visual is a TSX module whose
+default export is a **React component** that draws its own SVG, with D3 for
+geometry and motion for animation, inside the **house kit** (`house/`),
+which keeps the card, legend, readout, controls and Try this the same
+everywhere. It imports only `react`, `d3`, `motion/react` and `house`.
+
+The two hand-written visuals in `examples/` (an MDP and a convolution) are
+both the bar on the gallery and **the tutor's worked examples**: the build
+copies their source into the bundle as `nova-examples/` (a Vite plugin in
+`vite.config.ts`), where the tutor's prompt reads them, so there is one copy,
+typechecked and linted here. They import `house` by the same name the
+tutor's code does (an alias in `vite.config.ts` and `tsconfig.app.json`).
+`test/visuals/compile.test.tsx` compiles them from their files exactly as
+the sandbox does, presses every Try this, and holds them to its checks.
+
+The tutor (`agents/orchestrators/tutor/widgets.py`, `POST
+/api/knowledge/widget`) writes the module; it runs only in **a sandboxed
+frame**:
+
+- `SandboxedWidget` loads `visual.html` (a second build entry,
+  `frame/main.tsx`) in an `<iframe sandbox="allow-scripts">`: scripts and
+  nothing else, no same-origin, so the code can't reach the app, its
+  storage or its cookies. It gives the frame 20 seconds for a verdict, so a
+  visual stuck in an endless loop fails instead of waiting forever.
+- The server sends the frame with a **content-security policy**
+  (`app.py`'s `widget_frame_policy`): code and styles only from this server,
+  `'unsafe-eval'` for building the visual, and nothing else at all, so no
+  fetch, beacon or remote image. It names the server's origin, since a
+  sandboxed frame's opaque origin matches no `'self'`. For the same reason
+  the built `assets/` carry `Access-Control-Allow-Origin: *`: the frame's
+  modules, styles and fonts load cross-origin.
+- They talk by `postMessage` only (`frame/protocol.ts`): the app sends the
+  source and the theme; the frame says it is ready, shown, or what is
+  wrong, and how tall it is. The app believes only its own frame's window.
+- In the frame, `compileVisual` (`compile.ts`) strips types and compiles JSX
+  and imports with sucrase, and runs the module with a `require` that knows
+  only the four names. The visual is drawn **hidden** and checked
+  (`frame/audit.ts`: the kit's parts only, in order, present and filled;
+  the type scale and the palette, `house/README.md`'s design system; no NaN
+  or undefined; no label outside the stage); then every Try this button is
+  pressed and it is checked again after each; then it is drawn afresh and
+  shown. An error boundary and the window's error events catch a throw,
+  then or later, mid-play.
+
+`TutorWidget` drives a request: write (the wait counts its seconds; a whole
+visual takes a minute or so), check, and on a refusal send the attempt and
+its problems back for **one repair**; a second failure shows a notice with
+Try again. The reader never sees a broken visual. **Regenerate**, under a
+shown visual, asks for a new one; it and Try again send `fresh`, so the
+server skips the cached visual (which, after a failure, is the broken one)
+and replaces it.
+
+For now it is asked for only at `#visuals` (the gallery's "Ask Nova" box,
+with "Show Nova's code" for judging it). Where visuals live in the course is
+step 3. The frame needs the built app (`astronaut serve`); the Vite dev
+server sends no CSP and may refuse the frame's opaque origin.
+
+The template above (data for a Mafs plot) stays for its two widgets on the
+gallery, for now. What made it valuable, a fixed structure and look, now
+lives in the house kit and is enforced on every visual.
+
 ## Files
 
 ```
@@ -116,7 +182,17 @@ format.ts             — shown(): numbers for the reader (true minus, no −0.0
 Plot.tsx              — the plot, on Mafs: shapes, handles, labels, axis names
 Widget.tsx            — the card: title, intro, plot, key, readout, controls, Try this
 visuals.css           — the kit's look, by role
-Gallery.tsx           — the preview page at #visuals (main.tsx mounts it)
+Gallery.tsx           — the preview page at #visuals (main.tsx mounts it), with Ask Nova
+compile.ts            — compileVisual(source): the tutor's module into a component, or a problem
+SandboxedWidget.tsx   — a widget's code run in the sandboxed frame; sized, themed, verdict passed on
+TutorWidget.tsx       — ask the tutor, run it, repair once, or a notice
+house/                — the free-form format's frame: card, legend, readout, controls, playback
+examples/             — hand-written free-form visuals, the tutor's examples: an MDP and a convolution
+frame/                — the sandboxed page (visual.html's entry)
+  main.tsx            — waits for the source; compiles, draws hidden, checks, presses Try this, shows or reports
+  audit.ts            — the checks on a drawn visual
+  protocol.ts         — the messages between app and frame
+  frame.css           — the widget alone, on a transparent page
 widgets/              — hand-written widgets
   gradientDescent.ts  — L(w) = (w − 1)²: every learning-rate regime on one curve, in hops
   linearMap.ts        — drag A's columns; the grid warps; det as the square's area
@@ -145,7 +221,12 @@ widgets/              — hand-written widgets
 
 ## Verified by
 
-`test/visuals/`: the gate (`validate.test.ts`), the card
+`test/visuals/`: the compiler and the tutor's examples (`compile.test.tsx`),
+the sandbox's checks (`frame/audit.test.tsx`), the free-form examples and
+the house kit's playback (`examples/`, `house/`),
+the sandbox host (`SandboxedWidget.test.tsx`: scripts-only sandbox, source
+sent when ready, other windows ignored, a silent frame given up on), the repair flow
+(`TutorWidget.test.tsx`), the gate (`validate.test.ts`), the card
 (`Widget.test.tsx`, with the plot mocked since Mafs measures a real layout:
 explanations shown, experiments, animated steps and Play, a drag restarting
 the iteration, the refusal notice), and the two widgets' math, scenes and

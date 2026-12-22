@@ -1,0 +1,76 @@
+/*
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * The house kit's own pieces, on top of the card's look (visuals.css): the
+ * stage a free-form drawing sits in, the shared SVG inks by role, and the
+ * segmented choice.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+.vis-stage {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.vis-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: inherit;
+  user-select: none;
+}
+
+/*
+ * The type scale inside the picture, in stage units: five classes and
+ * nothing else (the sandbox refuses a font, size or weight set any other
+ * way). All in the app's own font.
+ */
+.vis-stage text {
+  font-family: inherit;
+}
+/* The main things drawn: states, panels, nodes. */
+.vis-stage .vis-name {
+  fill: var(--text-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Smaller things: actions, edges, axis names. */
+.vis-stage .vis-label {
+  fill: var(--text-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* A value. */
+.vis-stage .vis-number {
+  fill: var(--text-strong);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* An annotation or hint. */
+.vis-stage .vis-note {
+  fill: var(--muted);
+  font-size: 12px;
+}
+/* Dense values inside small cells. */
+.vis-stage .vis-small {
+  fill: var(--text-strong);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vis-stage .vis-halo {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* The segmented choice. */
+.vis-choice {
+  display: flex;
+  gap: 6px;
+}

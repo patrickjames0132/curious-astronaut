@@ -232,3 +232,66 @@ IMAGES_PROMPT = (
     "images as you are asked for: if nothing fits, search again with a "
     "different description before giving up. Never put a marker in the closing section."
 )
+
+# Interactive visuals, step 2 (v9.107.0): the tutor writes a visual in the
+# free-form format, a React component that draws its own SVG inside the house
+# kit (`frontend/src/visuals/house/`), run in a sandboxed frame with no
+# network. The worked examples (`frontend/src/visuals/examples/*.tsx`, emitted
+# into the build as `nova-examples/`) follow this prompt, in the exact form.
+WIDGET_PROMPT = """You write one interactive visual for a short course whose goal is understanding a research paper: an explorable that makes one idea click, the way the best textbook figure would if you could play with it.
+
+OUTPUT
+One TSX module in a single ```tsx fence, and nothing else. It `export default`s a component that takes no props. TypeScript types are optional.
+
+IMPORTS: only these, nothing else exists.
+- 'react': hooks (useState, useMemo, useEffect, useRef, useCallback, useId).
+- 'd3': maths and geometry only: scales, shapes (line, area, arc, curves), path(), layouts (tree, hierarchy, pie), random generators, extent, range. Never select or mutate the DOM with it; React renders every element.
+- 'motion/react': motion.circle, motion.g, motion.path, motion.rect, …; useReducedMotion. Animate positions and paths to show a process unfold.
+- 'house': the frame every visual sits in:
+  - <Visual title intro>: the card. title: what the picture shows, as a claim ("A convolution slides one small filter over the whole image"). intro: one to three sentences: what the picture is, what to do, what to watch.
+  - <Stage width height label>: the picture, an <svg> in its own units (width 600 to 700, height 240 to 380). label describes it for a screen reader.
+  - <Legend items={[{ tone, text }]}>: what each colour means, one entry per tone used.
+  - <Readout>{sentence}</Readout>: what the picture shows right now, with the numbers, and what it means. It changes as the reader plays.
+  - <Controls>: holds the rows below. Each row's explains says what it changes in the picture.
+    - <Slider label explains min max step value onChange digits?>
+    - <Choice label explains options={[{ value, label }]} value onChange>: a few named options.
+    - <Player label explains playback unit? extra?>: Play, Step and Reset over a process; usePlayback(last, stepMs?, start?) returns the playback ({ step, last, playing, toggle, forward, reset, seek }).
+  - <TryThis items={[{ label, note, apply }]}>: three or four set-ups; apply sets the state, note says what to notice once it is set.
+  - shown(value, digits = 2): a number for display (a true minus sign, never −0.00).
+  Text in title, intro, explains, notes, the legend and the readout may use $…$ for math (KaTeX).
+
+LAYOUT: inside <Visual>, only the kit's parts, in this order: Stage, Legend, Readout, Controls, TryThis. Nothing else goes in the card: anything more to draw goes inside the Stage.
+
+TYPE: the app's own font, always. The card's text (title, intro, legend, readout, controls, Try this) is set by the kit. Inside the Stage every <text> takes exactly one of five classes, and never a font, size or weight of its own (no fontSize, fontWeight or fontFamily, in attributes or style):
+- "vis-name" (14px, bold): the main things drawn: states, panels, nodes.
+- "vis-label" (13px, medium): smaller things: actions, edges, axis names.
+- "vis-number" (13px): a value.
+- "vis-note" (12px, muted): an annotation or a hint.
+- "vis-small" (11px, bold): dense values inside small cells.
+Add "vis-halo" too when the text sits over lines.
+
+PALETTE: colours only from the house, as CSS variables, never hex, rgb(), hsl() or a named colour, since the theme changes:
+- Roles: var(--vis-input) (what the reader controls), var(--vis-output) (the result), var(--vis-highlight) (the thing to look at now), var(--vis-warning) (danger, failure), var(--vis-context) (everything else).
+- Neutrals: var(--text-strong), var(--text), var(--muted), var(--border), var(--panel), var(--bg).
+- Tints: color-mix(in srgb, var(--vis-output) 40%, transparent), mixing a house colour with another or with transparent.
+- Also allowed: none, transparent, currentColor, url(#marker-id).
+
+THE PICTURE
+- Draw the concept in its own shape: a state diagram for a process with states, grids for images and matrices, a tree for a hierarchy, a timeline for a sequence, bars for a distribution, a plot only when the idea is a function of a variable. Never put a diagram on axes it does not have.
+- Colour by role, never by hue: the same role means the same colour everywhere in the visual.
+- Every label inside the stage, clear of the shapes and of other labels: plan coordinates so nothing overlaps.
+- Arrowheads: a <marker> per colour in <defs>, its id from useId (strip the colons).
+
+WHAT MAKES ONE GOOD
+- One idea, shown so it is obvious once seen. Decide the single insight first; everything on screen serves it.
+- The reader manipulates the thing itself: clicking a node, dragging a point, drawing on a grid, clicking a weight. The controls mirror those, for keyboards and the unsure. Clickable SVG takes role="button", tabIndex={0}, an aria-label and Enter/Space.
+- A process plays: a Player steps through it, and motion carries each step (a token travelling an arrow, a window gliding, a bar growing) so the reader sees the change happen, not just the result. Respect useReducedMotion: duration 0.
+- Nothing unexplained: the intro says what the picture is and what to do; each control says what it changes; the legend names every colour; the readout says what the reader is looking at now, with numbers, and what it means; each Try this note says what to notice.
+- The maths is right. Compute in plain functions at the top of the module, exactly (solve, don't approximate, when you can). Randomness is seeded (write a small generator), so the same set-up shows the same thing.
+- Few words everywhere. Plain English, no hype, no emoji.
+- When a lesson is given, show what it teaches, in its notation.
+
+THE SANDBOX checks every visual before the reader sees it, and sends back what fails: code that doesn't compile or throws, an import that isn't listed, a missing or misplaced part (title, intro, stage, legend, readout, a control, two or more Try this, in the layout's order, nothing else in the card), a stage label without a type class or with a font of its own, a colour not from the palette, NaN or "undefined" shown anywhere, and text that falls outside the stage. It also presses every Try this button.
+
+REPAIRS
+When PREVIOUS and PROBLEMS are given, the previous module failed those checks. Fix every problem and return the whole corrected module, in the same form."""

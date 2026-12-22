@@ -228,6 +228,53 @@ def api_expand() -> ResponseReturnValue:
     return jsonify({"children": dumped})
 
 
+#: The longest concept name a widget is asked for.
+WIDGET_CONCEPT_LIMIT = 200
+
+
+@bp.post("/api/knowledge/widget")
+def api_widget() -> ResponseReturnValue:
+    """Write an interactive visual for a concept (v9.107.0), or repair one.
+
+    The tutor writes the visual as a TSX module in the free-form format
+    (a React component inside the house kit); the frontend compiles, checks
+    and runs it in its sandbox. A failed attempt comes back with ``previous``
+    and ``problems``, and the answer is the repaired visual. Visuals are cached by
+    concept and lesson; a repair replaces the attempt it fixed, and
+    ``fresh: true`` (Regenerate, and Try again after a failure) skips the
+    cached one and replaces it, so asking again never brings a broken or
+    unwanted one back.
+
+    Body:
+        ``{concept, lesson?, previous?, problems?: [str], fresh?: bool}``.
+
+    Returns:
+        ``{source}``; HTTP 400 without a concept, 502 when the model fails.
+    """
+    payload = request.get_json(silent=True) or {}
+    concept = " ".join(str(payload.get("concept") or "").split())[:WIDGET_CONCEPT_LIMIT]
+    if not concept:
+        return jsonify({"error": "concept is required"}), 400
+    lesson = str(payload.get("lesson") or "")
+    previous = str(payload.get("previous") or "")
+    problems = [str(item) for item in payload.get("problems") or [] if str(item).strip()][:40]
+    repair = bool(previous.strip() and problems)
+    fresh = repair or payload.get("fresh") is True
+
+    key = "tutor:widget:v2:" + _digest([concept, lesson[: tutor.widgets.LESSON_LIMIT]])
+    cached = None if fresh else cache.get(key)
+    if isinstance(cached, dict) and isinstance(cached.get("source"), str):
+        return jsonify(cached)
+    try:
+        source = tutor.widgets.write_widget(concept, lesson, previous, problems)
+    except Exception:
+        log.exception("widget writing failed for %r", concept)
+        return jsonify({"error": "Nova couldn't draw this — try again."}), 502
+    result = {"source": source}
+    cache.set(key, result)
+    return jsonify(result)
+
+
 #: The longest highlighted passage the tutor is shown: a phrase or a few
 #: sentences. A reader who selects a whole lesson gets its opening.
 PHRASE_LIMIT = 1200
