@@ -290,7 +290,7 @@ it('opens a criticism in the full view from a click on its cards, and closes it'
   expect(pair.classList.contains('away')).toBe(false)
   // So does the corner mark's way in and a click on the dark around it.
   fireEvent.click(within(pair).getByRole('button', { name: 'Open criticism 1 in full' }))
-  fireEvent.click(document.querySelector('.criticisms-full-stage')!)
+  fireEvent.click(document.querySelector('.full-view-stage')!)
   expect(screen.queryByRole('dialog')).toBeNull()
   // And the ×.
   fireEvent.click(within(pair).getByRole('button', { name: 'Open criticism 1 in full' }))

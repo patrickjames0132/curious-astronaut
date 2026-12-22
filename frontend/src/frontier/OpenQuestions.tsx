@@ -14,7 +14,8 @@
  * own sentence (the server checked it's one it read), scrolling within a
  * card of one height, as the Criticisms card's do. A click on a question
  * opens it over the darkened card, as the Criticisms card's pairs open
- * (Patrick, 2026-12-22, bringing that view over; `ui/openInFull`).
+ * (Patrick, 2026-12-22, bringing that view over; `ui/openInFull`'s
+ * `FullView`, one component for both since v9.104.0).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -23,14 +24,12 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
 import {
   fetchFrontierOpen,
   peekFrontierOpen,
@@ -44,7 +43,7 @@ import {
 import { useFeatureReady } from '../setup/readiness'
 import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
-import { GROW_MS, MOVE_MS, OPEN_EASE, ResizeMark, canAnimate, shiftTo } from '../ui/openInFull'
+import { FullView } from '../ui/openInFull'
 import WorkingDots from '../ui/WorkingDots'
 import { publishedOn } from './window'
 
@@ -357,192 +356,6 @@ function Question({
 }
 
 /**
- * One question in full, over the darkened card, in two steps each way as
- * the Criticisms card's pairs open: the card first slides from its place
- * on the page to the middle as it is, then grows to show its whole summary
- * and every paper's quote, never taller than the window less a margin (past that, it
- * scrolls). A click on the dark, Esc, or the collapse mark plays it
- * backwards: it folds to its page height in place, then slides home.
- *
- * @param props Component props.
- * @param props.number Its place, from 1.
- * @param props.question The question.
- * @param props.byId The card's rows, by id.
- * @param props.host Where the view covers: the Frontier card's main area.
- * @param props.onOpen Open a paper as its own thread.
- * @param props.onClosed Called once it is back on the page.
- * @returns The view.
- */
-function FullQuestion({
-  number,
-  question,
-  byId,
-  host,
-  onOpen,
-  onClosed,
-}: {
-  number: number
-  question: FrontierQuestion
-  byId: Map<string, FrontierPaper>
-  host: HTMLElement
-  onOpen: (paper: FrontierPaper) => void
-  onClosed: () => void
-}) {
-  const card = useRef<HTMLDivElement>(null)
-  const source = useCallback(() => document.getElementById(questionDomId(number)), [number])
-  // The card as it sits on the page, kept: only the height changes.
-  const [frame] = useState(() => {
-    const box = source()?.getBoundingClientRect()
-    return box ? { width: box.width, height: box.height } : null
-  })
-  const [expanded, setExpanded] = useState(false)
-  const [closing, setClosing] = useState(false)
-  // Whether a step is under way (a close waits for the opening to finish).
-  const busy = useRef(true)
-  // The height before it grows, glided from; and what to do once it has
-  // grown or folded.
-  const heightBefore = useRef<number | null>(null)
-  const afterGlide = useRef<(() => void) | null>(null)
-
-  // First step in: slide, as it is, from the page to the middle; then grow.
-  useLayoutEffect(() => {
-    const element = card.current
-    const from = source()
-    const grow = () => {
-      heightBefore.current = card.current?.getBoundingClientRect().height ?? null
-      setExpanded(true)
-    }
-    if (!canAnimate(element) || !from) {
-      grow()
-      return
-    }
-    element
-      .animate([{ transform: shiftTo(from, element) }, { transform: 'none' }], {
-        duration: MOVE_MS,
-        easing: OPEN_EASE,
-      })
-      .finished.then(grow, grow)
-    // Once, as it opens: the view is keyed by its question.
-  }, [source])
-
-  // Growing: from its page height to what it holds.
-  useLayoutEffect(() => {
-    const before = heightBefore.current
-    const after = afterGlide.current
-    heightBefore.current = null
-    afterGlide.current = null
-    if (before === null) {
-      after?.()
-      return
-    }
-    const finish = () => {
-      busy.current = false
-    }
-    const element = card.current
-    if (!canAnimate(element)) {
-      finish()
-      return
-    }
-    element
-      .animate(
-        [{ height: `${before}px` }, { height: `${element.getBoundingClientRect().height}px` }],
-        { duration: GROW_MS, easing: OPEN_EASE },
-      )
-      .finished.then(finish, finish)
-  }, [expanded])
-
-  const close = useCallback(() => {
-    if (busy.current) return
-    busy.current = true
-    setClosing(true)
-    const element = card.current
-    const from = source()
-    // Second step out, once folded back to its page height: slide home.
-    const slideHome = () => {
-      if (!canAnimate(element) || !from) {
-        onClosed()
-        return
-      }
-      element
-        .animate([{ transform: 'none' }, { transform: shiftTo(from, element) }], {
-          duration: MOVE_MS,
-          easing: OPEN_EASE,
-          fill: 'forwards',
-        })
-        .finished.then(onClosed, onClosed)
-    }
-    // First step out: fold, in place, to the page height.
-    const fold =
-      canAnimate(element) && frame
-        ? element.animate(
-            [
-              { height: `${element.getBoundingClientRect().height}px` },
-              { height: `${frame.height}px` },
-            ],
-            { duration: GROW_MS, easing: OPEN_EASE, fill: 'forwards' },
-          )
-        : null
-    const collapse = () => {
-      afterGlide.current = () => {
-        fold?.cancel()
-        slideHome()
-      }
-      setExpanded(false)
-    }
-    if (!fold) collapse()
-    else fold.finished.then(collapse, collapse)
-  }, [frame, onClosed, source])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      close()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [close])
-
-  return createPortal(
-    <div
-      className={`frontier-full${closing ? ' closing' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Open question ${number}: ${question.question}`}
-    >
-      <div className="frontier-full-dim" aria-hidden="true" />
-      <div
-        className="frontier-full-stage"
-        onClick={(event) => {
-          if (!(event.target as HTMLElement).closest('.frontier-question, button, a')) close()
-        }}
-      >
-        <div
-          ref={card}
-          className={`frontier-question full${expanded ? ' expanded' : ''}`}
-          style={
-            frame ? { width: frame.width, height: expanded ? undefined : frame.height } : undefined
-          }
-        >
-          <QuestionBody number={number} question={question} byId={byId} onOpen={onOpen} />
-        </div>
-      </div>
-      <button
-        type="button"
-        className="frontier-full-close"
-        onClick={close}
-        title="Back to every open question (Esc)"
-        aria-label="Close"
-        autoFocus
-      >
-        <ResizeMark collapse />
-      </button>
-    </div>,
-    host,
-  )
-}
-
-/**
  * The What's still open tab.
  *
  * @param props Component props.
@@ -677,7 +490,7 @@ export default function OpenQuestions({
             : 'The problems this window’s papers say they left unsolved, read from their own limitations and future work, by Nova.'}
         </p>
         {state.status === 'asking' ? (
-          <span className="frontier-briefing-writing" aria-live="polite">
+          <span className="briefing-writing" aria-live="polite">
             <span className="spin" />
             {!progress || progress.total === 0
               ? 'Gathering the papers'
@@ -689,7 +502,7 @@ export default function OpenQuestions({
         ) : (
           <button
             type="button"
-            className={answer ? 'frontier-briefing-again' : 'frontier-briefing-write'}
+            className={answer ? 'briefing-again' : 'briefing-write'}
             disabled={!ready}
             onClick={() => start(Boolean(answer))}
             title={
@@ -757,15 +570,26 @@ export default function OpenQuestions({
           </>
         ))}
       {full !== null && answer?.questions[full - 1] && host() && (
-        <FullQuestion
+        // One question in full over the darkened card (ui/openInFull, as the
+        // Criticisms card's pairs open): it slides to the middle as it is,
+        // then grows to its whole summary and every paper's quote.
+        <FullView
           key={full}
-          number={full}
-          question={answer.questions[full - 1]}
-          byId={byId}
+          sourceId={questionDomId(full)}
+          className="frontier-question"
+          keep=".frontier-question"
+          label={`Open question ${full}: ${answer.questions[full - 1].question}`}
+          closeTitle="Back to every open question (Esc)"
           host={host()!}
-          onOpen={onOpen}
           onClosed={closeFull}
-        />
+        >
+          <QuestionBody
+            number={full}
+            question={answer.questions[full - 1]}
+            byId={byId}
+            onOpen={onOpen}
+          />
+        </FullView>
       )}
     </section>
   )

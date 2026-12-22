@@ -1,0 +1,190 @@
+/* The shared briefing panel (BriefingPanel.tsx): Frontier's (v9.95.0) and
+   the Criticisms card's, one since v9.104.0. A panel folded to one line
+   (title, what it read, Write briefing or Write again, the fold), then the
+   summary with its numbered citations. Each card tints it with its own
+   --briefing-ink (Frontier green, Criticisms orange) and places it with
+   its own margin. Its Write / Write again buttons and the "Writing" line
+   stand on their own, so Frontier's What's still open bar wears them too. */
+
+.briefing {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.briefing.open {
+  border-color: color-mix(in srgb, var(--briefing-ink, var(--accent)) 45%, var(--border));
+}
+.briefing-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 4px;
+}
+.briefing-toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.briefing-toggle:disabled {
+  cursor: default;
+}
+.briefing-toggle svg {
+  flex: none;
+  color: var(--briefing-ink, var(--accent));
+}
+.briefing-title {
+  margin-right: 6px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.briefing-meta {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The fold, at the bar's far end, where a reader looks for one (Patrick,
+   2026-12-21: tucked after the title, it went unnoticed). */
+.briefing-fold {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.briefing-fold:hover,
+.briefing-fold:focus-visible {
+  border-color: var(--briefing-ink, var(--accent));
+  outline: none;
+}
+.briefing-caret {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--motion-pop) var(--ease-rise);
+}
+.briefing-caret.open {
+  transform: translateY(1px) rotate(225deg);
+}
+.briefing-fold:hover .briefing-caret,
+.briefing-fold:focus-visible .briefing-caret {
+  border-color: var(--text-strong);
+}
+.briefing-write,
+.briefing-again {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--briefing-ink, var(--accent));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--briefing-ink, var(--accent)) 16%, transparent);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.briefing-again {
+  border-color: var(--border);
+  background: none;
+  color: var(--text);
+}
+.briefing-write:hover:not(:disabled),
+.briefing-write:focus-visible {
+  background: color-mix(in srgb, var(--briefing-ink, var(--accent)) 28%, transparent);
+}
+.briefing-again:hover:not(:disabled),
+.briefing-again:focus-visible {
+  border-color: var(--briefing-ink, var(--accent));
+  color: var(--text-strong);
+}
+.briefing-write:disabled,
+.briefing-again:disabled {
+  border-color: var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+.briefing-writing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Under the title, aligned with its text: the head's 4px + the toggle's
+   8px padding, the 14px icon and the 8px gap. */
+.briefing-error {
+  margin: -2px 16px 12px 34px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.briefing-error button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.briefing-body {
+  padding: 2px 16px 14px;
+}
+.briefing-body p {
+  max-width: 72ch;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.briefing-empty {
+  color: var(--muted);
+}
+/* A citation: its number, a small button that opens what it cites. */
+.briefing-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  margin: 0 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--briefing-ink, var(--accent)) 20%, transparent);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 2px;
+  cursor: pointer;
+}
+.briefing-cite.pending {
+  cursor: default;
+}
+.briefing-cite:not(.pending):hover,
+.briefing-cite:focus-visible {
+  background: color-mix(in srgb, var(--briefing-ink, var(--accent)) 40%, transparent);
+  outline: none;
+}

@@ -1,0 +1,83 @@
+/* The full view (openInFull.tsx's FullView): a card over its darkened page,
+   shared by the Criticisms card's pairs and Frontier's open questions
+   (one since v9.104.0). Each card styles its own element's `.full` and
+   `.full.expanded` states, holding it to the stage with
+   max-height: calc(100cqh - 2 * var(--full-pad)) and sizing to the
+   stage with `@container full-view (…)`. */
+
+.full-view {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+.full-view-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.74);
+  animation: fade 640ms var(--ease-rise) both;
+}
+/* Lifting while the card folds, gone as it lands home: in step with
+   openInFull.tsx's MOVE_MS (the fade) and GROW_MS (the wait). */
+.full-view.closing .full-view-dim {
+  animation: fade-out 640ms 500ms var(--ease-rise) both;
+}
+/* Scrolls when the card is taller than the window. */
+.full-view-stage {
+  --full-pad: 48px;
+  position: absolute;
+  inset: 0;
+  /* Sized, so a card can be held to its height (cqh). */
+  container: full-view / size;
+  display: grid;
+  align-items: safe center;
+  justify-items: center;
+  padding: var(--full-pad) 32px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+/* The card's box in the stage, for its collapse mark to sit on: as wide
+   and tall as the card, so the mark follows it as it grows. */
+.full-view-frame {
+  position: relative;
+  max-width: 100%;
+}
+.full-view-frame > .full {
+  max-width: 100%;
+}
+/* Just above the card's top-right corner, in the stage's margin. */
+.full-view-close {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  animation: fade 640ms var(--ease-rise) both;
+}
+/* Gone first as the card folds and flies home. */
+.full-view.closing .full-view-close {
+  animation: fade-out 200ms var(--ease-rise) both;
+}
+.full-view-close:hover,
+.full-view-close:focus-visible {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .full-view-dim,
+  .full-view-close {
+    animation: none;
+  }
+}
