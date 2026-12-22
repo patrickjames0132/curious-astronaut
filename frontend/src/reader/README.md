@@ -80,6 +80,10 @@ to extend (`library/README.md` tells the story). On a source's thread:
   with only a PDF is (`pdfOnly`, `/api/knowledge/place` on `source:<id>`),
   and a concept card's way to its lesson moves the source's thread
   (`tools/toolNav`). Without a course the pages take the notes' margin. A PDF that won't open says so, with nothing to upload.
+- **Lent to Nova by the page in view and its passages on the question**
+  (2026-12-22, server-side in `assistant/context`): a paper is read whole,
+  being about ten pages; a book's first 60,000 characters on every question
+  cost a lot and were its front matter (Patrick).
 - **Asked about from "page N of *title*"**, tagged with the source
   (`store/chats`'s `paperTag`), and lit in it by `source:<id>` in
   `store/highlight`, which is also the thread's id.

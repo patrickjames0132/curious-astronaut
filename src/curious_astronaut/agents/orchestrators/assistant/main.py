@@ -178,12 +178,13 @@ def _papers(view: dict) -> tuple[Node, list[Node]]:
     return papers[0], papers
 
 
-def _reading(view: dict, provider: Provider) -> str:
+def _reading(view: dict, provider: Provider, question: str = "") -> str:
     """The paper open in the Reader, laid out, or a refusal.
 
     Args:
         view: The request's ``reader`` view.
         provider: Who to ask for a non-arXiv paper's PDF.
+        question: The question, for a library source's passages on it.
 
     Returns:
         The reading block.
@@ -192,7 +193,7 @@ def _reading(view: dict, provider: Provider) -> str:
         RequestError: When the paper has no text the assistant can read.
     """
     reading, error = context.reading_context(
-        view.get("paper"), view.get("section"), provider, view.get("title")
+        view.get("paper"), view.get("section"), provider, view.get("title"), question
     )
     if not reading:
         raise RequestError(error)
@@ -326,7 +327,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         lent["seed"], lent["nodes"] = _papers(view)
         lent["across"] = True
     elif kind == "skylab":
-        lent["workspace"], read = context.skylab_context(view, provider)
+        lent["workspace"], read = context.skylab_context(view, provider, question)
         if not lent["workspace"]:
             raise RequestError("file is required")
         lent["kernel"], lent["notebook"] = context.skylab_kernel(view)
@@ -346,7 +347,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
     elif kind == "reader":
         highlight, images = context.highlight_context(view.get("paper"), provider, view.get("places"))
         boxed, figures = context.boxed_figures(view.get("figures"))
-        lent["reading"] = _reading(view, provider) + highlight + boxed
+        lent["reading"] = _reading(view, provider, question) + highlight + boxed
         lent["images"] = [*images, *figures]
     answer = researcher.answer(
         question=question,

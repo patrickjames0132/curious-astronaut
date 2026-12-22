@@ -22,6 +22,13 @@ an exploration in the app leaves its folder's name alone (Patrick,
 2026-12-02): the files are the reader's, and renaming them behind their back
 would be wrong.
 
+**A library source has a folder too** (2026-12-22, :func:`locate_source`):
+``Library/<source>``, one top-level ``Library`` folder (marker kind
+``library``) holding a folder per source (kind ``source``), found by marker
+like the rest. A file there belongs to the source as a paper's file belongs
+to its paper (:func:`paper_of` gives ``source:<id>`` as its ref), and the
+folder outlives the source: removing it from the library leaves the notes.
+
 **Saves refuse to clobber an edit made elsewhere.** A note is read with its
 modification time, and a save names the time it expects; if the file has
 changed on disk since (an editor, a sync client), the save raises
@@ -50,6 +57,10 @@ from ...config import config
 
 #: The hidden file inside an exploration's or paper's folder naming its owner.
 MARKER = ".skylab.json"
+#: How a library source is addressed, by the Reader and the PDF routes alike.
+SOURCE_PREFIX = "source:"
+#: The top-level folder library sources' folders are made in (2026-12-22).
+LIBRARY_FOLDER = "Library"
 
 #: The file kinds Skylab opens and writes: Markdown notes, and since v9.19.0
 #: notebooks. Everything else in the folder shows in the tree, read-only.
@@ -753,11 +764,23 @@ def _paper_above(folder: Path) -> dict[str, str] | None:
         folder: Where to start looking, upwards.
 
     Returns:
-        ``{id, ref, title, exploration?}``, or None.
+        ``{id, ref, title, exploration?}``, or for a library source's folder
+        ``{id, ref, title, source}`` (``id`` and ``ref`` its ``source:<id>``),
+        or None.
     """
     base = root()
     while folder.is_relative_to(base) and folder != base:
         marker = _marker(folder)
+        if marker and marker.get("kind") == "source":
+            # A library source's folder (2026-12-22): read by the address the
+            # Reader and the PDF routes know it by, owned by no exploration.
+            address = SOURCE_PREFIX + marker["id"]
+            return {
+                "id": address,
+                "ref": address,
+                "title": marker.get("title") or folder.name,
+                "source": marker["id"],
+            }
         if marker and marker.get("kind") == "paper":
             found = {
                 "id": marker["id"],
@@ -975,3 +998,33 @@ def locate(
     return relative_to_root(
         _new_owned_folder(exploration, {**owner, **extra}, paper_title or "", "Untitled paper")
     )
+
+
+def locate_source(source_id: str, source_title: str | None = None) -> str:
+    """The folder a library source owns, made if missing (2026-12-22).
+
+    Patrick's choices: it lives in ``Library/<source>``, one top-level
+    ``Library`` folder for every source's, since a source belongs to the
+    library and not to any exploration; it is named after the source's title
+    as it is (a filename included: the reader renames it, and the marker
+    still finds it); and removing the source leaves it. Both folders are
+    found by their markers wherever the reader has moved them.
+
+    Args:
+        source_id: The library source's id.
+        source_title: Its title now, for a new folder and for Nova.
+
+    Returns:
+        The folder's workspace-relative path.
+    """
+    marked = _marked_folders()
+    for folder, marker in marked:
+        if marker.get("kind") == "source" and marker.get("id") == source_id:
+            if source_title and marker.get("title") != source_title:
+                _mark(folder, {**marker, "title": source_title})
+            return relative_to_root(folder)
+    library = next((folder for folder, marker in marked if marker.get("kind") == "library"), None)
+    if library is None:
+        library = _new_owned_folder(root(), {"kind": "library", "id": "library"}, LIBRARY_FOLDER, LIBRARY_FOLDER)
+    owner = {"kind": "source", "id": source_id, **({"title": source_title} if source_title else {})}
+    return relative_to_root(_new_owned_folder(library, owner, source_title or "", "Untitled source"))

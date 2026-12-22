@@ -147,6 +147,7 @@
 
 ## Bring-your-own sources
 
+- `v9.105.0` [Skylab for a library source; a source lent to Nova by its passages, not whole](own-sources/v9.105.0-skylab-for-a-library-source.md)
 - `v9.103.0` [A library source's Knowledge Graph: a course from its outline, grounded in the source alone](own-sources/v9.103.0-a-library-source-s-knowledge-graph.md)
 - `v9.102.0` [A library source's card home and Reader, in place of the Viewer; the contents' subsections fold](own-sources/v9.102.0-a-library-source-s-card-home-and-reader.md)
 - `v9.66.0` [Cancel a PDF upload while it embeds](own-sources/v9.66.0-cancel-a-pdf-upload-while-it-embeds.md)

@@ -14,7 +14,7 @@ POST /api/skylab/rename   -> rename a file or folder where it sits
 POST /api/skylab/copy     -> copy a file or folder into a folder (v9.54.0)
 POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> move a file or folder to the system Trash
-POST /api/skylab/locate   -> an exploration's (or paper's) folder, made if missing
+POST /api/skylab/locate   -> an exploration's (or paper's, or library source's) folder, made if missing
 GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
 GET  /api/skylab/paper    -> the paper a file's folder belongs to
 
@@ -339,12 +339,16 @@ def api_skylab_locate() -> ResponseReturnValue:
 
     Body:
         ``{exploration: {id, name}, paper?: {id, title, ref?}}``: ``ref``
-        is how Nova reads the paper (v9.21.0).
+        is how Nova reads the paper (v9.21.0). Or ``{source: {id, title?}}``
+        for a library source's folder, ``Library/<source>`` (2026-12-22).
 
     Returns:
         JSON ``{path}`` of the folder.
     """
     payload = _body()
+    source = payload.get("source")
+    if isinstance(source, dict) and _text(source, "id"):
+        return jsonify({"path": workspace.locate_source(str(source["id"]), _text(source, "title"))})
     exploration = payload.get("exploration")
     paper = payload.get("paper")
     if not isinstance(exploration, dict) or not _text(exploration, "id"):

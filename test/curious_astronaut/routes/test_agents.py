@@ -902,7 +902,7 @@ def test_the_skylab_view_shows_the_paper_it_read(client, monkeypatch):
         yield events.Token(text="ok")
 
     patch_agents(monkeypatch, fake_run)
-    monkeypatch.setattr(context, "skylab_context", lambda view, provider: ("The note n.md", "Playing Atari"))
+    monkeypatch.setattr(context, "skylab_context", lambda view, provider, question="": ("The note n.md", "Playing Atari"))
     view = {"kind": "skylab", "file": "n.md", "content": "x"}
     shown = frames(client.post("/api/assistant", json={"question": "what is gamma?", "view": view}))
     assert shown[0] == (

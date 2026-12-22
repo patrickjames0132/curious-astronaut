@@ -60,9 +60,6 @@ interface ToolCard {
   forSource?: { blurb: string; soon?: boolean }
 }
 
-/** Skylab for a library source is stage 2 of the source home: shown, not
- *  yet openable. */
-const SKYLAB_FOR_SOURCE_SOON = true
 
 /** A root branching downward: prerequisites unfolding beneath a paper.
  * @returns The icon.
@@ -242,7 +239,8 @@ export default function ToolCards({
   const reading = useBusy(readRef ? `reader:${readRef}:` : null)
   // A notebook in this paper's Skylab folder still running (stage 5): its
   // session registers the run, the reader's or Nova's, under its path.
-  const notebookRunning = useSkylabRunning(reviewedId)
+  // A library source's folder knows it as `source:<id>` (2026-12-22).
+  const notebookRunning = useSkylabRunning(sourceId ? `source:${sourceId}` : reviewedId)
   const readiness = useReadiness()
   const busy: Record<ToolCard['tool'], boolean> = {
     graph: building,
@@ -256,7 +254,6 @@ export default function ToolCards({
   const cards = sourceId
     ? CARDS.flatMap((card) => (card.forSource ? [{ ...card, ...card.forSource }] : []))
     : CARDS
-  const skylabSoon = !!sourceId && SKYLAB_FOR_SOURCE_SOON
 
   return (
     <div className="tool-home" data-tour="tool-home">
@@ -356,21 +353,19 @@ export default function ToolCards({
           {/* Not a tool of this thread (it has no ThreadTool and leaves the
               thread where it is): the one global Skylab, opened at this
               paper's folder, made the first time this is clicked. */}
-          {(onOpenSkylab || skylabSoon) && (
+          {onOpenSkylab && (
             <button
               type="button"
               className={`tool-card tool-card-skylab${notebookRunning ? ' is-working' : ''}`}
               data-tour="skylab-card"
-              disabled={skylabSoon}
               onClick={onOpenSkylab}
-              title={skylabSoon ? 'Skylab — coming soon' : 'Open Skylab at this paper’s folder'}
+              title={`Open Skylab at this ${sourceId ? 'source' : 'paper'}’s folder`}
             >
               <span className="tool-card-head">
                 <span className="tool-card-icon">
                   <SkylabIcon />
                 </span>
                 <span className="tool-card-title">Skylab</span>
-                {skylabSoon && <span className="tool-card-soon">Coming soon</span>}
                 {/* A place link opening its paper (v9.21.0), seen from here
                     too, if the reader left Skylab meanwhile. */}
                 {opening ? (

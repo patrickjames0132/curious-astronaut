@@ -42,6 +42,22 @@ export interface SourceOpen {
   /** Take Nova into the source's own chats too (v9.65.0): the Library
    *  modal's Open. A citation leaves Nova where it is. */
   intoSpace?: boolean
+  /** Open it in its Reader even with no page to go to (2026-12-22): a place
+   *  link in its Skylab folder, the Reader where it was left. */
+  reader?: boolean
+}
+
+/**
+ * Ask the shell to open a library source in its Reader, where it was left
+ * (2026-12-22: a place link in a file of its Skylab folder, which names no
+ * page the PDF view could find).
+ *
+ * @param sourceId The source's id.
+ */
+export function requestSourceReader(sourceId: string): void {
+  window.dispatchEvent(
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, reader: true } }),
+  )
 }
 
 /**

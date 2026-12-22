@@ -19,7 +19,7 @@
 
 import { fetchSkylabPaper, type SkylabPaper } from '../api'
 import { requestReaderJump } from '../reader/paperRefs'
-import { requestSourceClose } from '../library/sourceRequest'
+import { requestSourceClose, requestSourceReader } from '../library/sourceRequest'
 import { requestSkylabClose } from './openRequest'
 import { setOpening, setSkylabTrip, switchExploration } from './readerTrip'
 
@@ -33,7 +33,7 @@ function nextFrame(): Promise<void> {
 }
 import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, type AppDispatch, type RootState } from '../store'
-import { threadTool } from '../store/explorations'
+import { sourceThreadId, threadTool } from '../store/explorations'
 import { activateThread, openPaper, openTool } from '../store/workspace'
 
 /** Each file's paper, looked up once: a folder's paper doesn't change. */
@@ -95,6 +95,24 @@ export function openPaperRef(path: string, target: string, link?: { href: string
       const from = before.explorations.activeId
       const under = before.explorations.byId[from]
       const underThread = under?.threads.find((each) => each.id === under.activeThreadId)
+      // A library source's folder (2026-12-22): its Reader, in front of
+      // whatever is under Skylab, where it was left. The place a link names
+      // (a section, a figure) is the text view's to find, and a source has
+      // only its PDF, as a paper with only a PDF opens without the jump.
+      if (paper.source) {
+        const threadId = sourceThreadId(paper.source)
+        const shown = Object.values(before.explorations.byId)
+          .flatMap((record) => record.threads)
+          .find((thread) => thread.id === threadId)
+        setSkylabTrip({
+          path,
+          exploration: from,
+          threadId,
+          returnSourceTool: shown?.tool ?? 'cards',
+        })
+        requestSourceReader(paper.source)
+        return
+      }
       // A file in another exploration's folder: that exploration's thread
       // for the paper, not a new one here (Patrick). One deleted since:
       // here after all.

@@ -41,8 +41,8 @@ viewer: the source's title, then its counts (pages, passages, and "for
 “*paper*”" when it's attached to one), and only the cards that work on a
 source. A card says so with `forSource`, which carries its blurb for a
 source and whether it's still `soon`: the Knowledge Graph (since its
-stage 2, 2026-12-22) and the Reader; Skylab shows as soon
-(`SKYLAB_FOR_SOURCE_SOON`, stage 3). Drop the flag as that stage ships.
+stage 2, 2026-12-22) and the Reader. Skylab, not a tool card, opens at the
+source's folder since its stage 3 (`onOpenSkylab`, the same day).
 
 A source's home isn't a place on the rail: it stands in front of the shell
 beside whichever exploration Nova is in, so it has a ✕ (`onClose`, Esc

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.104.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.105.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2474,86 +2474,6 @@ than deleted so the plan doesn't get re-proposed.
       "rename a source (alias)" ticket under UI & rendering polish: once a
       source has a reader, its title bar is one more place a hashed
       filename shows.
-
-- [ ] **A library source gets a card home: Knowledge Graph, Reader and
-      Skylab, in place of the Viewer** *(From Patrick, 2026-12-22; ships as
-      tickets, each its own minor version, in this order)*. Today **Open** on
-      a library PDF opens `library/SourceViewer`, a second PDF reader built
-      beside the Reader's (v9.31.0). Patrick wants a source treated like a
-      paper instead: Open lands on **a cut-down card home** (the paper
-      thread's `tools/ToolCards`) offering only **Knowledge Graph**,
-      **Reader** and **Skylab**. All three should work on a library source,
-      with Nova in **the source's own space**, as the Viewer has it today.
-      **The Viewer goes**, so future work has one PDF reader to extend, not
-      two. **Nothing is added to the rail or shell yet**: the source's home
-      opens from where the Viewer opens today (the Library modal's Open, a
-      `[Sn, p.N]` citation, the dock's 📚 Library section), and stands in
-      front of the exploration as the Viewer does. This follows on from
-      "Read any PDF or web page" (stage 2 made the Viewer and the space per
-      source, both settled).
-
-      **Stage 1: the source's card home and its Reader; the Viewer is
-      deleted.** *(Shipped v9.102.0: see `docs/history/own-sources/`.)* The home shows the source's header and three cards; the
-      Reader card opens `reader/Reader` in its PDF view only (a source has
-      no HTML render), read through the `source:<id>` routes the Viewer
-      already uses. Everything the Viewer does has to survive the move:
-      a highlight's Explain / Simplify / Chat, ⌥-drag boxes, answers
-      lighting their passages, `[Sn, p.N]` citations opening at the page
-      with their passages or box lit, the page-number capsule, Esc letting
-      go one thing at a time, Nova in the space with the dock's both-ways
-      menu, removing a source closing it. Then `SourceViewer.tsx`,
-      `viewer.css` and their tests go, and `useSourceView` /
-      `viewerRequest` are folded into whatever the Reader uses. The
-      Knowledge Graph and Skylab cards show (locked or "coming soon") until
-      their stages land. **Settled with Patrick, 2026-12-22:**
-      - **The header** is the source's title and its counts (pages,
-        passages, and "for “*paper*”" when it's attached to one). No
-        stand-in for a TL;DR: plain, and it needs no model.
-      - **A citation lands on the Reader at the page**, its passages or box
-        lit, as it does in the Viewer today; the ↑ goes up to the home.
-      - **The Reader features keyed on a paper are hidden** for a source
-        (citation cards, concept and criticism notes, Give Lecture On Paper,
-        the HTML/PDF switch), as the Viewer leaves them out. Each can be
-        adapted later as its own ticket.
-      - **A URL source loses its Open button** for now. How a web page
-        gets a home is staged for later (with stage 3 of "Read any PDF").
-      - Still the convention unless Patrick says otherwise: ✕ / Esc / the ↑
-        go Reader → home → back where the source was opened from, as a
-        thread's do.
-
-      **Stage 2: the Knowledge Graph for a source** (moved ahead of Skylab,
-      Patrick, 2026-12-22). *(Shipped v9.103.0: see `docs/history/own-sources/`.)* The prerequisite course
-      is built from a paper today (its metadata and abstract, keyed on a
-      paper id); a source has only its text.
-      **Settled with Patrick, 2026-12-22:**
-      - **The root reads the outline only**: the PDF's contents headings
-        (or the headings the server finds when it has no outline) stand in
-        for a paper's abstract and reference list.
-      - **A lesson grounds in this source only**: its passages on the
-        lesson's subject, cited `[Sn, p.N]`; the rest of the library stays
-        out of a source's course.
-      - **The Reader's concept notes come with it**: a source's Reader
-        places the course in its PDF's sections, as a paper's PDF view
-        does, and gives the notes their margin back.
-      - **Saved with the space** on the source's thread, as a paper's
-        course is on its thread (nothing new to decide).
-
-      **Stage 3: Skylab for a source.** Skylab's card opens the one global
-      Skylab at a folder of the source's own, as a paper's card opens it at
-      exploration → paper. **Settled with Patrick, 2026-12-22:**
-      - **It lives in `Library/<source>`**: one top-level `Library` folder
-        beside the explorations', a folder per source inside it, each found
-        by its hidden marker as paper folders are (moved or renamed, still
-        found). A source belongs to the library, not to an exploration.
-      - **Named after its title as it is**, a filename included; the reader
-        renames it in Skylab or Finder, and the "rename a source" ticket
-        fixes titles at the root.
-      - **Removing the source leaves the folder**: the notes are the
-        reader's, as an exploration's folder outlives the exploration.
-
-      **Left out, on purpose:** the Citation Graph, Criticisms and Frontier
-      cards (they need a paper in the citation graph; a source linked to a
-      paper could borrow them later), and any rail entry for sources.
 
 - [ ] **Frontier — what's new and what's still open, a card of its own**
       *(Shaped with Patrick, 2026-12-19; grew out of the "Nova keeps watch"

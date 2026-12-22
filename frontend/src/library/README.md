@@ -36,8 +36,11 @@ source gets a card home" ticket). Now:
   thread's. It's never the space's active thread (that's a chat).
 - **Its card home** is `tools/ToolCards` on that thread: the source's title
   and counts, and only the cards that work on a source (the Knowledge
-  Graph, the Reader, and Skylab, shown as coming soon until its stage
-  ships), with a ✕, since the home is not a place on the rail.
+  Graph, the Reader, and Skylab), with a ✕, since the home is not a place
+  on the rail.
+- **Its Skylab** (2026-12-22) is the one global Skylab, opened at the
+  source's folder, `Library/<source>`, in front of the source
+  (`skylab/README.md`). Removing the source leaves the folder.
 - **Its Knowledge Graph** (2026-12-22) is `knowledge/KnowledgeNetwork` on
   that thread, a course rooted in the source: its first breakdown reads the
   source's outline, and its lessons and their pictures draw on the source

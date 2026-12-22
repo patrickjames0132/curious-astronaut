@@ -26,6 +26,7 @@ from ....config import config
 from ....integrations import arxiv
 from ....integrations.arxiv import document as arxiv_document
 from ....services import pdf as pdf_service
+from ....services import sources as library
 from ....services.graph import Node, Provider
 from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
@@ -74,7 +75,7 @@ PAGE_PREFIX = "page:"
 
 
 def reading_context(
-    paper: object, section: object, provider: Provider, title: object = None
+    paper: object, section: object, provider: Provider, title: object = None, question: str = ""
 ) -> tuple[str, str]:
     """Lay the paper open in the Reader out for the researcher's prompt.
 
@@ -92,6 +93,8 @@ def reading_context(
             view, or None.
         provider: Who to ask for a non-arXiv paper's open-access PDF.
         title: The paper's title, for a PDF (which carries no reliable one).
+        question: The question asked: a library source (``source:<id>``,
+            2026-12-22) is lent by its passages on it, not whole.
 
     Returns:
         ``(block, error)``: the reading block, or '' with what to tell the
@@ -99,6 +102,8 @@ def reading_context(
     """
     if not isinstance(paper, str) or not paper.strip():
         return "", "This paper has no text Nova can read."
+    if paper.startswith("source:"):
+        return _source_reading(paper, section, title, question)
     in_pdf = isinstance(section, str) and section.startswith(PAGE_PREFIX)
     if not in_pdf:
         block = _document_context(paper, section)
@@ -626,7 +631,76 @@ def _notebook_lines(content: str, focus: object) -> str:
     return "\n\n".join(blocks)
 
 
-def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
+#: How many of a library source's passages a question about it is lent
+#: (2026-12-22): the best for the question, in place of the source whole.
+SOURCE_PASSAGES = 6
+
+
+def _source_passages(source_id: str, title: str, question: str) -> str:
+    """A library source's passages on a question, in place of its whole text (2026-12-22).
+
+    A paper is lent whole: most are ten pages, so it is cheap. A book is not
+    (Patrick: its first 60,000 characters on every question cost a lot, and
+    were its front matter), so it is lent by the passages that best match the
+    question, the library's own search scoped to it. The opening line says
+    they are excerpts, so Nova never takes what it wasn't handed for what the
+    source doesn't say, and searches the library for more when they fall short.
+
+    Args:
+        source_id: The library source's id.
+        title: Its title.
+        question: The question asked.
+
+    Returns:
+        The block, opening with a blank line.
+    """
+    try:
+        hits = library.search(question, top_k=SOURCE_PASSAGES, source_ids=[source_id]) if question else []
+    except Exception:
+        log.warning("source search failed for %s", source_id, exc_info=True)
+        hits = []
+    block = (
+        f"\n\nTHE SOURCE: “{title}”, from the student's library. It is too long to lend "
+        "whole: below are only its passages that best match the question, not all of it. "
+        "Search the library for more of it when they aren't enough."
+    )
+    if not hits:
+        return block + "\n\n(No passage of it matched the question.)"
+    for hit in hits:
+        page = f", p.{hit['page']}" if hit.get("page") else ""
+        block += f"\n\n[{title}{page}]\n{hit.get('text', '')}"
+    return block
+
+
+def _source_reading(ref: str, section: object, title: object, question: str) -> tuple[str, str]:
+    """A library source open in the Reader: the page in view and its passages
+    on the question (2026-12-22), never the whole book.
+
+    Args:
+        ref: ``source:<id>``.
+        section: ``page:<n>`` for the page in view, or None.
+        title: Its title, as the client knows it.
+        question: The question asked.
+
+    Returns:
+        ``(block, error)`` as for ``reading_context``.
+    """
+    name = _clip(title, 300) or "the source"
+    block = ""
+    url = pdf_service.paper_pdf_url(ref, "s2")
+    digits = section[len(PAGE_PREFIX) :] if isinstance(section, str) and section.startswith(PAGE_PREFIX) else ""
+    if url and digits.isdigit() and optional.available("pdf"):
+        pages = pdf_service.get_pdf_pages(url).get("pages") or []
+        opened = int(digits)
+        if 1 <= opened <= len(pages) and pages[opened - 1].strip():
+            block = (
+                f"THE PAGE THEY ARE READING: page {opened} of {name!r}\n\n"
+                f"{pages[opened - 1][:OPEN_SECTION_CHARS]}\n"
+            )
+    return (block + _source_passages(ref[len("source:") :], name, question)).strip(), ""
+
+
+def skylab_context(view: dict, provider: Provider, question: str = "") -> tuple[str, str]:
     """What a question asked in Skylab lends the model (v9.21.0).
 
     The file as it stands on screen (a notebook laid out cell by cell with
@@ -638,6 +712,7 @@ def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
         view: The request's ``skylab`` view: ``file``, ``content``,
             ``focus?`` (a 0-based cell index).
         provider: Who to ask for a non-arXiv paper's PDF.
+        question: The question asked, for a library source's passages on it.
 
     Returns:
         ``(block, read)``: the block for the researcher's prompt, or '' when
@@ -660,6 +735,13 @@ def skylab_context(view: dict, provider: Provider) -> tuple[str, str]:
     paper = skylab_workspace.paper_of(file)
     if not paper:
         return block, ""
+    if paper.get("source"):
+        # Lent by its passages, not read whole: no "Read" step.
+        return block + (
+            f"\n\nThis file sits in the folder of the library source “{paper['title']}”, "
+            "and it is the student's subject."
+            + _source_passages(paper["source"], paper["title"], question)
+        ), ""
     reading, _error = reading_context(paper["ref"], None, provider, paper["title"])
     block += (
         f"\n\nThis file sits in the folder of the paper “{paper['title']}”, "

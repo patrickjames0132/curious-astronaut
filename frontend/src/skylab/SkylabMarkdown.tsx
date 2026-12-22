@@ -49,7 +49,7 @@ export default function SkylabMarkdown({ children }: { children: string }) {
             <a
               href={href}
               className="paper-place"
-              title="Open this in the paper's Reader"
+              title="Open this in the Reader"
               onClick={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
@@ -75,7 +75,7 @@ export default function SkylabMarkdown({ children }: { children: string }) {
           <a
             href="#"
             className="paper-place"
-            title="Open this in the paper's Reader"
+            title="Open this in the Reader"
             onClick={(event) => {
               event.preventDefault()
               event.stopPropagation()

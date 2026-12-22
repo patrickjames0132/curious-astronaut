@@ -324,6 +324,15 @@ searched. This is the reader's explicit, per-message choice, made visibly
 on a slow answer; it doesn't turn the researcher into a general assistant
 by default.
 
+## No paper tools without a numbered paper (2026-12-22)
+
+`read_paper`, `expand_node` and `show_figure` take a paper's `[n]`, so
+they're offered only while some paper is numbered (`_if_papers`, quick
+folded in). A library source's Reader, course and Skylab folder number none,
+and Nova there called `read_paper(1)`, which could only fail: the answer
+showed "Tried paper #1" (Patrick). The gate is checked before every step,
+so a paper `find_papers` numbers mid-answer brings the three back.
+
 ## No paper search over a graph (v8.28.0)
 
 `answer(paper_search=False)` takes `find_papers` away (a `prepare` gate, like
