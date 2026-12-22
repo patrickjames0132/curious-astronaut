@@ -1,0 +1,396 @@
+/*
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ *
+ * Description:
+ * The kit's look, shared by every widget: one card, Mafs themed to the app,
+ * one palette by role, and controls of its own rather than the browser's.
+ * The roles map onto the app's inks so a widget reads as part of it in
+ * either theme: input the accent blue, output the gold the app uses for its
+ * seed, highlight the Reader's coral, warning the stop red, context the muted
+ * grey.
+ *
+ * Authors:
+ * Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+.vis-widget {
+  --vis-input: var(--accent);
+  --vis-output: var(--seed-ref);
+  --vis-highlight: var(--reader-ink);
+  --vis-warning: var(--stop-ink);
+  --vis-context: var(--muted);
+  max-width: 680px;
+  padding: 20px 22px 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.vis-title {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+.vis-intro {
+  margin: 0 0 14px;
+  color: var(--text);
+}
+
+/* The plot: Mafs, themed to the app. */
+.vis-plot {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.vis-plot .MafsView {
+  --mafs-bg: transparent;
+  --mafs-fg: var(--text-strong);
+  --mafs-origin-color: var(--muted);
+  --mafs-line-color: color-mix(in srgb, var(--muted) 34%, transparent);
+  --grid-line-subdivision-color: color-mix(in srgb, var(--muted) 12%, transparent);
+  --mafs-blue: var(--vis-input);
+  --mafs-yellow: var(--vis-output);
+  --mafs-pink: var(--vis-highlight);
+  --mafs-red: var(--vis-warning);
+}
+.vis-plot .MafsView text {
+  fill: var(--muted);
+  font-size: 13px;
+}
+.vis-plot .MafsView text.vis-label {
+  font-style: italic;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+.vis-axis-name {
+  position: absolute;
+  font-size: 12.5px;
+  color: var(--muted);
+  pointer-events: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.vis-axis-y {
+  top: 6px;
+  left: 6px;
+}
+.vis-axis-x {
+  bottom: 6px;
+  right: 6px;
+}
+
+.vis-tone-input {
+  --vis-ink: var(--vis-input);
+}
+.vis-tone-output {
+  --vis-ink: var(--vis-output);
+}
+.vis-tone-highlight {
+  --vis-ink: var(--vis-highlight);
+}
+.vis-tone-warning {
+  --vis-ink: var(--vis-warning);
+}
+.vis-tone-context {
+  --vis-ink: var(--vis-context);
+}
+
+/* The key. */
+.vis-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 2px 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.vis-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vis-swatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--vis-ink);
+}
+
+/* The readout: the narration, right under the picture. */
+.vis-readout {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--chip);
+  border-radius: 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+
+/* The controls. */
+.vis-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vis-group {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vis-control-head {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  align-items: center;
+  gap: 14px;
+}
+.vis-control-label {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.vis-point-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vis-knob {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vis-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vis-ink) 25%, transparent);
+}
+.vis-control-value {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: right;
+}
+.vis-explains {
+  margin: 3px 0 0 164px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.vis-drag-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* A slider of the kit's own: a thin track filled to the value, a round
+   thumb with a soft ring. */
+.vis-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.vis-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--vis-input) var(--vis-fill),
+    color-mix(in srgb, var(--muted) 30%, transparent) var(--vis-fill)
+  );
+}
+.vis-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.vis-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--vis-input);
+}
+.vis-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--vis-input);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vis-input) 22%, transparent);
+  transition: box-shadow 0.15s ease;
+}
+.vis-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vis-input);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vis-input) 22%, transparent);
+}
+.vis-slider:hover::-webkit-slider-thumb,
+.vis-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--vis-input) 28%, transparent);
+}
+.vis-slider:focus-visible {
+  outline: none;
+}
+
+/* A switch, not a checkbox. */
+.vis-toggle {
+  grid-template-columns: 150px auto;
+  justify-content: start;
+  cursor: pointer;
+}
+.vis-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.vis-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--panel);
+  transition: transform 0.18s ease;
+}
+.vis-switch:checked {
+  background: var(--vis-input);
+}
+.vis-switch:checked::after {
+  transform: translateX(14px);
+}
+.vis-switch:focus-visible {
+  outline: 2px solid var(--vis-input);
+  outline-offset: 2px;
+}
+
+/* Pills: the stepper's buttons and Try this. */
+.vis-stepper {
+  display: flex;
+  gap: 6px;
+}
+.vis-pill {
+  padding: 5px 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.vis-pill:hover:not(:disabled) {
+  border-color: var(--vis-input);
+  color: var(--text-strong);
+}
+.vis-pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vis-pill:focus {
+  outline: none;
+}
+.vis-pill:focus-visible {
+  outline: 2px solid var(--vis-input);
+  outline-offset: 2px;
+}
+.vis-play {
+  background: var(--vis-input);
+  border-color: var(--vis-input);
+  color: var(--panel);
+  font-weight: 600;
+}
+.vis-play:hover:not(:disabled) {
+  color: var(--panel);
+  filter: brightness(1.08);
+}
+.vis-pill.on {
+  border-color: var(--vis-input);
+  background: color-mix(in srgb, var(--vis-input) 18%, var(--chip));
+  color: var(--text-strong);
+}
+
+/* Try this. */
+.vis-try {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.vis-try-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vis-try-note {
+  margin: 10px 0 0;
+  min-height: 3em;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+/* A widget the template refused. */
+.vis-broken {
+  color: var(--muted);
+}
+.vis-broken ul {
+  margin: 6px 0 0;
+}
+
+/* The preview gallery (#visuals). */
+.vis-gallery {
+  min-height: 100vh;
+  padding: 36px 24px 72px;
+  background: var(--bg);
+  box-sizing: border-box;
+}
+.vis-gallery-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  max-width: 680px;
+  margin: 0 auto 6px;
+}
+.vis-gallery-head h1 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-strong);
+}
+.vis-gallery-lede {
+  max-width: 680px;
+  margin: 0 auto 24px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.vis-gallery .vis-widget {
+  margin: 0 auto 32px;
+}

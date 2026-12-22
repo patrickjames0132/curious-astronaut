@@ -26,6 +26,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  │                                hidden workspace (v9.17.0)
 │  └─ notebook                     skylab/notebook/NotebookEditor.tsx — Python
 │                                   cells run by a kernel of its own (v9.19.0)
+├─ (at #visuals, in place of <App>) visuals/Gallery.tsx — the interactive
+│                                   visuals kit's preview page (v9.97.0)
 ├─ Library modal (📚)              library/Sources.tsx
 ├─ Library viewer                 library/SourceViewer.tsx — a library PDF read
 │                                   in the body, in front of the workspace,

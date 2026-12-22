@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v9.97.0` [Interactive visuals, step 1: a template and a kit drawn by Mafs](nova-and-lectures/v9.97.0-interactive-visuals-kit.md)
 - `v9.94.0` [The pyramid orders by Foundations or as a Tree, with a depth arrow](nova-and-lectures/v9.94.0-pyramid-foundations-or-tree.md)
 - `v9.93.0` [Nova Skills: the reader's own instructions for Nova, in a folder of their own](nova-and-lectures/v9.93.0-nova-skills-the-readers-own-instructions.md)
 - `v9.91.0` [Read chips open the paper: full text to its Reader, summary to its cards](nova-and-lectures/v9.91.0-read-chips-open-the-paper.md)
