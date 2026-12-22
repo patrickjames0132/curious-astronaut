@@ -21,7 +21,7 @@ criticisms.css — its reading column, the pairs and their full view (stacked on
                  (--accent) sides
 Briefing.tsx   — the briefing: where the critique stands, by Nova,
                  citing the criticisms by number; its panel is the
-                 shared `ui/BriefingPanel` (v9.103.0)
+                 shared `ui/BriefingPanel` (v9.104.0)
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
@@ -62,7 +62,7 @@ straight rip off the Reader". What it settled:
 - **Shared with Frontier** (2026-12-22): the timings, the easing, the
   motion checks and the expand / collapse mark live in
   `ui/openInFull.tsx`, so Frontier's open questions open in full the same
-  way; since v9.103.0 **the view itself** too (`FullView`, with
+  way; since v9.104.0 **the view itself** too (`FullView`, with
   `ui/openInFull.css`'s dim, stage and close), which each card had its own
   copy of. The card hands it the pair (`PairCards`), its page element's id
   to fly from, and `grows=".criticism-card"`: the pair's two cards grow,
@@ -96,7 +96,7 @@ straight rip off the Reader". What it settled:
   useless"); its last version is kept at the local git ref
   `refs/wip/criticisms-chart`, since a timeline may find a use elsewhere.
   In its place, **Frontier's briefing panel in the card's orange** (one
-  component, `ui/BriefingPanel`, since v9.103.0; the Criticisms copy had
+  component, `ui/BriefingPanel`, since v9.104.0; the Criticisms copy had
   missed Frontier's fix for leaving mid-write and coming back, which
   showed the old briefing with no sign it was writing): one
   line ("Briefing", and what it read) with **Write briefing**, written

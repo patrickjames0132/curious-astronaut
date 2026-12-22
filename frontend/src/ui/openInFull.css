@@ -1,6 +1,6 @@
 /* The full view (openInFull.tsx's FullView): a card over its darkened page,
    shared by the Criticisms card's pairs and Frontier's open questions
-   (one since v9.103.0). Each card styles its own element's `.full` and
+   (one since v9.104.0). Each card styles its own element's `.full` and
    `.full.expanded` states, holding it to the stage with
    max-height: calc(100cqh - 2 * var(--full-pad)) and sizing to the
    stage with `@container full-view (…)`. */

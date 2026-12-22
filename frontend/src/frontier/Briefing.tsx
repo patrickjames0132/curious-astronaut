@@ -12,7 +12,7 @@
  * whole arrives. Each citation is a numbered button that opens its paper;
  * each theme a chip that narrows the table to its papers, so the themes
  * double as filters. The panel itself is the shared `ui/BriefingPanel`
- * (v9.103.0, with the Criticisms card's); this is what's Frontier's.
+ * (v9.104.0, with the Criticisms card's); this is what's Frontier's.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

@@ -3,7 +3,7 @@
  *
  * Description:
  * The briefing panel Frontier (v9.95.0) and the Criticisms card (v9.98.0)
- * both carry, one component since v9.103.0 so a fix to one is a fix to both
+ * both carry, one component since v9.104.0 so a fix to one is a fix to both
  * (Patrick, 2026-12-22: Frontier's "leave mid-write and come back" fix
  * hadn't reached the Criticisms copy). A panel folded to one line until
  * opened (the caret at the bar's far end); written on the reader's word

@@ -374,7 +374,7 @@
 
 /* --- the full view: one criticism over the darkened card ------------------
    The view itself is ui/openInFull.css (shared with Frontier's open
-   questions since v9.103.0); here only the pair in it. */
+   questions since v9.104.0); here only the pair in it. */
 /* In the view: first as on the page (collapsed, its page width kept), then
    expanded, every card its whole height, middles level. */
 .criticism.full {

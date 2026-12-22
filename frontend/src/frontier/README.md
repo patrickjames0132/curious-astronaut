@@ -26,7 +26,7 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
                limits
 Briefing.tsx — the briefing panel over the table (stage 3): Write
                briefing, the summary's numbered citations, the themes;
-               its panel is the shared `ui/BriefingPanel` (v9.103.0)
+               its panel is the shared `ui/BriefingPanel` (v9.104.0)
 OpenQuestions.tsx — the What's still open tab (stage 4): Find open
                questions, its progress, each question with who raises it
                and their quotes
@@ -275,7 +275,7 @@ so changing it fetches anew.
 A panel between the caveats and the search (`Briefing.tsx`, which hands
 the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
 paper citations and the theme chips; one panel with the Criticisms card's
-since v9.103.0, so a fix to it lands in both), folded to one
+since v9.104.0, so a fix to it lands in both), folded to one
 line ("Briefing · 4 themes · from 80 of 312 papers") until opened, by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
@@ -334,7 +334,7 @@ remount rejoins).
   held to two lines (the whole text its tooltip), "· N quotes" on the
   who-line, and the quotes scroll beneath, fading at the foot. **A click opens it in
   full** (2026-12-22): the Criticisms card's view, brought over by
-  Patrick, one component with it since v9.103.0 (`ui/openInFull.tsx`'s
+  Patrick, one component with it since v9.104.0 (`ui/openInFull.tsx`'s
   `FullView`, its dim, stage and close in `ui/openInFull.css`); the
   question grows itself, held at its page height until then. Anywhere on the
   card that isn't a button (or a text selection) opens it; from the

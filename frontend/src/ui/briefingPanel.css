@@ -1,5 +1,5 @@
 /* The shared briefing panel (BriefingPanel.tsx): Frontier's (v9.95.0) and
-   the Criticisms card's, one since v9.103.0. A panel folded to one line
+   the Criticisms card's, one since v9.104.0. A panel folded to one line
    (title, what it read, Write briefing or Write again, the fold), then the
    summary with its numbered citations. Each card tints it with its own
    --briefing-ink (Frontier green, Criticisms orange) and places it with

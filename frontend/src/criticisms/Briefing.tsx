@@ -10,7 +10,7 @@
  * briefing", one model call, kept with the card on the server), never on
  * its own, and streamed, the summary filling in as it's written. It cites
  * criticisms, not papers: each `[n]` is a button that opens that criticism
- * in full. The panel itself is the shared `ui/BriefingPanel` (v9.103.0,
+ * in full. The panel itself is the shared `ui/BriefingPanel` (v9.104.0,
  * with Frontier's), which also fixed leaving mid-write and coming back
  * showing the old briefing with no sign it was writing; this is what's the
  * Criticisms card's.

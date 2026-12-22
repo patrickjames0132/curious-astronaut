@@ -170,7 +170,7 @@ What counts as "working", per tool:
   `busy.ts` under `knowledge:<thread id>:` (see `knowledge/README.md`).
 - **Criticisms**: its gather for this paper, under `reviews:<paper id>:`, the
   same id it gathers for (`thread.paper`, else the graph's seed), and since
-  v9.103.0 its briefing being written, under `reviews:<paper id>:briefing`
+  v9.104.0 its briefing being written, under `reviews:<paper id>:briefing`
   (the shared `ui/BriefingPanel` registers it, as Frontier's always did).
 - **Frontier**: its fetch for this paper, under `frontier:<paper id>:`, by
   the same id; its briefing too.

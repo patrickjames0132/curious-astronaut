@@ -516,7 +516,7 @@ span.frontier-quote-paper {
    on a question lifts it to the middle as it is, then grows it to every
    paper's quote, never taller than the window less a margin (scrolling
    past that). Hovered, a question wears the green outline that says it
-   opens. The view itself is ui/openInFull.css (shared since v9.103.0). */
+   opens. The view itself is ui/openInFull.css (shared since v9.104.0). */
 .frontier-question {
   position: relative;
   outline: 1px solid transparent;
@@ -548,7 +548,7 @@ span.frontier-quote-paper {
 }
 
 /* The briefing panel itself is ui/briefingPanel.css (shared with the
-   Criticisms card since v9.103.0); here only its place and ink. */
+   Criticisms card since v9.104.0); here only its place and ink. */
 .frontier-briefing {
   --briefing-ink: var(--frontier-ink);
   margin: 12px 0 4px;

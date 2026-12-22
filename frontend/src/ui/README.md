@@ -23,13 +23,13 @@ ui/
                          numbered citations, the fold, a quiet `peek` on
                          load, and a write still out rejoined (and shown
                          writing) after a remount; Frontier's (v9.95.0)
-                         and the Criticisms card's, one since v9.103.0.
+                         and the Criticisms card's, one since v9.104.0.
                          The card gives its key, writer, wording, what a
                          `[n]` opens and anything under the summary;
                          `--briefing-ink` tints it (`briefingPanel.css`)
   openInFull.tsx       — a card's full view, `FullView` (a click lifts it
                          to the middle over a darkened page, then grows
-                         it; one component since v9.103.0, its dim,
+                         it; one component since v9.104.0, its dim,
                          stage and close in `openInFull.css`), and its
                          pieces: the two steps' timings and easing,
                          `canAnimate`, `shiftTo` and the expand / collapse

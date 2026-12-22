@@ -15,7 +15,7 @@
  * card of one height, as the Criticisms card's do. A click on a question
  * opens it over the darkened card, as the Criticisms card's pairs open
  * (Patrick, 2026-12-22, bringing that view over; `ui/openInFull`'s
- * `FullView`, one component for both since v9.103.0).
+ * `FullView`, one component for both since v9.104.0).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

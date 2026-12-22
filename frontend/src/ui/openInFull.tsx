@@ -8,7 +8,7 @@
  * grow; fold, then slide home), the checks and transform the motion needs,
  * and the pyramid cards' expand / collapse mark. Shared by the Criticisms
  * card's pairs (v9.96.0) and Frontier's open questions (v9.101.0); since
- * v9.103.0 the view itself too (`FullView`), which each had its own copy
+ * v9.104.0 the view itself too (`FullView`), which each had its own copy
  * of, so a fix to its motion lands in both.
  *
  * Authors:
