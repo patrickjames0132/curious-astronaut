@@ -265,9 +265,8 @@
   line-height: 1.5;
 }
 /* --- the briefing (stage 3) --------------------------------------------------
-   A panel over the table: one line until opened (title, what it read, and
-   Write briefing or Write again), then the summary with its numbered
-   citations and the themes as chips that narrow the table. */
+   The panel over the table is the shared ui/BriefingPanel; its place, ink
+   and the themes as chips that narrow the table are below. */
 
 /* --- the tabs (stage 4) ----------------------------------------------------- */
 /* What's new / What's still open, under the header, over the shared window
@@ -319,7 +318,10 @@
 }
 
 /* --- What's still open (stage 4) ------------------------------------------- */
+/* Its Find open questions button and "Reading papers…" wear the briefing
+   panel's (ui/briefingPanel.css), in Frontier's green. */
 .frontier-open {
+  --briefing-ink: var(--frontier-ink);
   margin: 12px 0 0;
 }
 .frontier-open-head {
@@ -514,7 +516,7 @@ span.frontier-quote-paper {
    on a question lifts it to the middle as it is, then grows it to every
    paper's quote, never taller than the window less a margin (scrolling
    past that). Hovered, a question wears the green outline that says it
-   opens. */
+   opens. The view itself is ui/openInFull.css (shared since v9.103.0). */
 .frontier-question {
   position: relative;
   outline: 1px solid transparent;
@@ -530,34 +532,6 @@ span.frontier-quote-paper {
 .frontier-question.away {
   visibility: hidden;
 }
-.frontier-full {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-}
-.frontier-full-dim {
-  position: absolute;
-  inset: 0;
-  background: rgba(4, 8, 16, 0.74);
-  animation: fade 760ms var(--ease-rise) both;
-}
-/* Lifting while the card folds, gone as it lands home. */
-.frontier-full.closing .frontier-full-dim {
-  animation: fade-out 760ms 600ms var(--ease-rise) both;
-}
-.frontier-full-stage {
-  --full-pad: 48px;
-  position: absolute;
-  inset: 0;
-  /* Sized, so the card can be held to its height (cqh) below. */
-  container: frontier-full / size;
-  display: grid;
-  align-items: safe center;
-  justify-items: center;
-  padding: var(--full-pad) 32px;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
 .frontier-question.full {
   max-width: 100%;
   overflow: hidden;
@@ -572,85 +546,13 @@ span.frontier-quote-paper {
 .frontier-question.full.expanded .frontier-question-summary {
   display: block;
 }
-.frontier-full-close {
-  position: absolute;
-  top: 14px;
-  right: 18px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 8px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.85);
-  cursor: pointer;
-  animation: fade 760ms var(--ease-rise) both;
-}
-.frontier-full-close:hover,
-.frontier-full-close:focus-visible {
-  border-color: rgba(255, 255, 255, 0.6);
-  color: #fff;
-}
-@media (prefers-reduced-motion: reduce) {
-  .frontier-full-dim,
-  .frontier-full-close {
-    animation: none;
-  }
-}
 
+/* The briefing panel itself is ui/briefingPanel.css (shared with the
+   Criticisms card since v9.103.0); here only its place and ink. */
 .frontier-briefing {
+  --briefing-ink: var(--frontier-ink);
   margin: 12px 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
 }
-.frontier-briefing.open {
-  border-color: color-mix(in srgb, var(--frontier-ink) 45%, var(--border));
-}
-.frontier-briefing-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 4px;
-}
-.frontier-briefing-toggle {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.frontier-briefing-toggle:disabled {
-  cursor: default;
-}
-.frontier-briefing-toggle svg {
-  flex: none;
-  color: var(--frontier-ink);
-}
-.frontier-briefing-title {
-  margin-right: 6px;
-  color: var(--text-strong);
-  font-weight: 600;
-}
-.frontier-briefing-meta {
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The fold, at the bar's far end, where a reader looks for one (Patrick,
-   2026-12-21: tucked after the title, it went unnoticed). */
 /* The active theme chip: its label wraps on its own, left-aligned, and the ×
    keeps to the chip's right edge, centred on however many lines the label
    takes (Patrick, 2026-12-21: a long theme wrapped and the × rode along
@@ -674,129 +576,6 @@ span.frontier-quote-paper {
   flex: none;
   margin-left: auto;
   margin-right: -2px;
-}
-.frontier-briefing-fold {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: none;
-  cursor: pointer;
-}
-.frontier-briefing-fold:hover,
-.frontier-briefing-fold:focus-visible {
-  border-color: var(--frontier-ink);
-  outline: none;
-}
-.frontier-briefing-caret {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform var(--motion-pop) var(--ease-rise);
-}
-.frontier-briefing-caret.open {
-  transform: translateY(1px) rotate(225deg);
-}
-.frontier-briefing-fold:hover .frontier-briefing-caret,
-.frontier-briefing-fold:focus-visible .frontier-briefing-caret {
-  border-color: var(--text-strong);
-}
-.frontier-briefing-write,
-.frontier-briefing-again {
-  flex: none;
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid var(--frontier-ink);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--frontier-ink) 16%, transparent);
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.frontier-briefing-again {
-  border-color: var(--border);
-  background: none;
-  color: var(--text);
-}
-.frontier-briefing-write:hover:not(:disabled),
-.frontier-briefing-write:focus-visible {
-  background: color-mix(in srgb, var(--frontier-ink) 28%, transparent);
-}
-.frontier-briefing-again:hover:not(:disabled),
-.frontier-briefing-again:focus-visible {
-  border-color: var(--frontier-ink);
-  color: var(--text-strong);
-}
-.frontier-briefing-write:disabled,
-.frontier-briefing-again:disabled {
-  border-color: var(--border);
-  background: none;
-  color: var(--muted);
-  cursor: default;
-}
-.frontier-briefing-writing {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-/* Under the title, aligned with its text: the head's 4px + the toggle's
-   8px padding, the 14px icon and the 8px gap. Scoped under .frontier-briefing
-   to outrank .frontier-error, which comes later in this file. */
-.frontier-briefing .frontier-briefing-error {
-  margin: -2px 16px 12px 34px;
-  font-size: 13px;
-}
-.frontier-briefing-body {
-  padding: 2px 16px 14px;
-}
-.frontier-briefing-body p {
-  max-width: 72ch;
-  margin: 0 0 10px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.frontier-briefing-empty {
-  color: var(--muted);
-}
-/* A citation: its number, a small button that opens the paper. */
-.frontier-cite {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 17px;
-  margin: 0 1px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--frontier-ink) 20%, transparent);
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  vertical-align: 2px;
-  cursor: pointer;
-}
-.frontier-cite.pending {
-  cursor: default;
-}
-.frontier-cite:not(.pending):hover,
-.frontier-cite:focus-visible {
-  background: color-mix(in srgb, var(--frontier-ink) 40%, transparent);
-  outline: none;
 }
 .frontier-themes {
   display: flex;
@@ -990,25 +769,33 @@ span.frontier-quote-paper {
   opacity: 0;
   pointer-events: none;
 }
+/* Off, a track and knob that still read against the dark bar (Patrick,
+   2026-12-22: the border-coloured track all but vanished): a firmer
+   outline, the knob nearly the text's colour, a little larger. */
 .frontier-switch {
   position: relative;
   flex: none;
-  width: 30px;
-  height: 18px;
-  border: 1px solid var(--border);
+  width: 34px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
   border-radius: 999px;
-  background: var(--chip);
-  transition: background var(--motion-pop) var(--ease-rise);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    border-color var(--motion-pop) var(--ease-rise);
+}
+.frontier-auto:hover input:not(:checked) + .frontier-switch {
+  border-color: color-mix(in srgb, var(--text) 65%, transparent);
 }
 .frontier-switch::after {
   content: '';
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--muted);
+  background: color-mix(in srgb, var(--text) 80%, transparent);
   transition:
     transform var(--motion-pop) var(--ease-rise),
     background var(--motion-pop) var(--ease-rise);
@@ -1019,7 +806,7 @@ span.frontier-quote-paper {
 }
 .frontier-auto input:checked + .frontier-switch::after {
   background: var(--frontier-ink);
-  transform: translateX(12px);
+  transform: translateX(14px);
 }
 .frontier-auto input:focus-visible + .frontier-switch {
   outline: 2px solid var(--accent);

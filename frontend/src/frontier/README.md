@@ -25,7 +25,8 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
                columns a card of a given width draws or folds; a drag's
                limits
 Briefing.tsx — the briefing panel over the table (stage 3): Write
-               briefing, the summary's numbered citations, the themes
+               briefing, the summary's numbered citations, the themes;
+               its panel is the shared `ui/BriefingPanel` (v9.103.0)
 OpenQuestions.tsx — the What's still open tab (stage 4): Find open
                questions, its progress, each question with who raises it
                and their quotes
@@ -271,14 +272,19 @@ so changing it fetches anew.
 
 ## The briefing (stage 3)
 
-A panel between the caveats and the search (`Briefing.tsx`), folded to one
+A panel between the caveats and the search (`Briefing.tsx`, which hands
+the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
+paper citations and the theme chips; one panel with the Criticisms card's
+since v9.103.0, so a fix to it lands in both), folded to one
 line ("Briefing · 4 themes · from 80 of 312 papers") until opened, by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
 /api/frontier/briefing`: one model call per window
 on the reader's word (Patrick, 2026-12-21: like Summarize, opt-in), kept
-for the day on the server and for the session here (`BRIEFS`; a write
-still out is joined, as `look` joins a card). Greyed out, with a tooltip,
+for the day on the server and for the session here (the panel's
+`BRIEFS`; a write still out is joined, as `look` joins a card, and wins
+over the briefing it replaces, so leaving mid-Write-again and coming back
+shows it still writing, not the old text). Greyed out, with a tooltip,
 without the researcher's model (`useFeatureReady('briefing')`).
 
 * **Streamed**: the summary fills in as it's written ("Writing" with
@@ -327,8 +333,10 @@ remount rejoins).
   Criticisms card's (Patrick, 2026-12-22): its head stays put, the summary
   held to two lines (the whole text its tooltip), "· N quotes" on the
   who-line, and the quotes scroll beneath, fading at the foot. **A click opens it in
-  full** (`FullQuestion`, 2026-12-22): the Criticisms card's view, brought
-  over by Patrick, with its pieces (`ui/openInFull.tsx`). Anywhere on the
+  full** (2026-12-22): the Criticisms card's view, brought over by
+  Patrick, one component with it since v9.103.0 (`ui/openInFull.tsx`'s
+  `FullView`, its dim, stage and close in `ui/openInFull.css`); the
+  question grows itself, held at its page height until then. Anywhere on the
   card that isn't a button (or a text selection) opens it; from the
   keyboard, Enter on the focused card. In two steps each way, as there:
   the card slides from the page to the middle as it is (its width and

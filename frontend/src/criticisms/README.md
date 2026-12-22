@@ -20,7 +20,8 @@ criticisms.css — its reading column, the pairs and their full view (stacked on
                  narrow card), and the orange (--criticisms-ink) and teal
                  (--accent) sides
 Briefing.tsx   — the briefing: where the critique stands, by Nova,
-                 citing the criticisms by number
+                 citing the criticisms by number; its panel is the
+                 shared `ui/BriefingPanel` (v9.103.0)
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
@@ -51,7 +52,7 @@ straight rip off the Reader". What it settled:
 - **A click opens the pair in full** (Patrick: "sort of like a full screen
   view", after a corner mark per card that grew it over the page proved
   fussy): anywhere on either card that isn't a link or button (or a text
-  selection) opens `FullView` over a darkened card. Hovered, the pair wears
+  selection) opens the full view over a darkened card. Hovered, the pair wears
   the **orange outline** around both cards and the arrow (the one a Reader
   note's criticism lights with; Patrick: "just make it an orange outline",
   after a zoom cursor read too faint and a tinted teal panel too much),
@@ -61,12 +62,17 @@ straight rip off the Reader". What it settled:
 - **Shared with Frontier** (2026-12-22): the timings, the easing, the
   motion checks and the expand / collapse mark live in
   `ui/openInFull.tsx`, so Frontier's open questions open in full the same
-  way.
+  way; since v9.103.0 **the view itself** too (`FullView`, with
+  `ui/openInFull.css`'s dim, stage and close), which each card had its own
+  copy of. The card hands it the pair (`PairCards`), its page element's id
+  to fly from, and `grows=".criticism-card"`: the pair's two cards grow,
+  not the pair. `criticisms.css` keeps only the pair's own `.full` and
+  `.full.expanded` rules, stacking under `@container full-view`.
 - **Two steps each way** (Patrick: "first smoothly move the cards
   unexpanded … then expand what needs expanding"). In: the pair slides
   from its page place to the middle exactly as it was (collapsed, its page
-  width kept; a `translate` from its page box, 760ms), then its cards grow
-  to what they hold (each card's height glided from 240px, 600ms), but
+  width kept; a `translate` from its page box, 640ms), then its cards grow
+  to what they hold (each card's height glided from 240px, 500ms), but
   never past the window less a 48px margin top and bottom (`max-height` in
   `cqh` of the sized stage): a longer card stops there and its list
   scrolls, a short one grows only as far as it needs,
@@ -89,7 +95,10 @@ straight rip off the Reader". What it settled:
   the old contents rail, then came out at review (Patrick found it "kind of
   useless"); its last version is kept at the local git ref
   `refs/wip/criticisms-chart`, since a timeline may find a use elsewhere.
-  In its place, **Frontier's briefing panel in the card's orange**: one
+  In its place, **Frontier's briefing panel in the card's orange** (one
+  component, `ui/BriefingPanel`, since v9.103.0; the Criticisms copy had
+  missed Frontier's fix for leaving mid-write and coming back, which
+  showed the old briefing with no sign it was writing): one
   line ("Briefing", and what it read) with **Write briefing**, written
   only on the reader's word (one model call, kept with the card on the
   server, `POST /api/reviews/briefing`), streamed as it's written, folding
