@@ -40,11 +40,11 @@ ui/
                          chips with the tools' marks (greyed, with
                          why, where the card can't place a paper in the
                          graph); the Criticisms card's quotes and ways and
-                         Frontier's open questions (v9.105.0)
+                         Frontier's open questions (v9.106.0)
   toolIcons.tsx        — the tools' marks (the Citation Graph's nodes and
                          edges, the Reader's open book), sized by the
                          caller: the card home's tool cards and QuoteTools
-                         (moved out of tools/ToolCards in v9.105.0)
+                         (moved out of tools/ToolCards in v9.106.0)
   Pager.tsx            — the paging tools: « ‹ Page [n] of N › » (the n a
                          box to type a page into) and Per page, with
                          `pageOf`; Frontier's table bar's first, shared

@@ -60,7 +60,6 @@ interface ToolCard {
   forSource?: { blurb: string; soon?: boolean }
 }
 
-
 /** A root branching downward: prerequisites unfolding beneath a paper.
  * @returns The icon.
  */

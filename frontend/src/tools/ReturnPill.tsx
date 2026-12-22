@@ -17,7 +17,7 @@ import type { ThreadTool } from '../store/explorations'
 import { useToolNav } from './toolNav'
 
 /** The pill's words, by the tool it returns to: the Reader, Criticisms or
- *  (v9.105.0, from an open question's quote) Frontier. Each reopens where
+ *  (v9.106.0, from an open question's quote) Frontier. Each reopens where
  *  the reader left off. */
 export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: string }>> = {
   reader: { label: 'Back to reading', title: 'Back to where you were in the paper' },

@@ -348,7 +348,7 @@ remount rejoins).
   `.away`) comes back. The view is portalled into `.frontier-main`, since
   `.frontier-inner` is a size container and would trap it. Hovered, a
   question wears a green outline. Not remembered: a moment's view.
-* **A quote's buttons** (v9.105.0; Patrick: the open questions "have none
+* **A quote's buttons** (v9.106.0; Patrick: the open questions "have none
   of the buttons" the Criticisms card's quotes have): under each quote,
   `ui/QuoteTools`, as there: Abstract ↗ / PDF ↗, **Show in Citation
   Graph** and **Open in Reader**, chips with the tools' marks, a little

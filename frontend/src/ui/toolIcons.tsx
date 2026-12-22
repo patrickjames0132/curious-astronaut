@@ -3,7 +3,7 @@
  *
  * Description:
  * The tools' marks, wherever a button opens a tool: the card home's tool
- * cards and, since v9.105.0, the Criticisms and Frontier quote lines' Show
+ * cards and, since v9.106.0, the Criticisms and Frontier quote lines' Show
  * in Citation Graph and Open in Reader buttons, so a button wears the
  * mark of the tool it opens.
  *

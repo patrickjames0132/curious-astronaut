@@ -1142,7 +1142,7 @@ export default function Frontier({
     },
     [dispatch, provider, source],
   )
-  // The open questions' quotes, as the Criticisms card's (v9.105.0):
+  // The open questions' quotes, as the Criticisms card's (v9.106.0):
   // Show in Citation Graph and Open in Reader.
   const graph = useAppSelector((state) => state.workspace.graph)
   const discovered = useAppSelector((state) => state.workspace.discoveredNodes)

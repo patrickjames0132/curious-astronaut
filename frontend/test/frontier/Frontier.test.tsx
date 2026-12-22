@@ -810,7 +810,7 @@ it('shows open questions the server kept, and says why when there are none', asy
   expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
 })
 
-it('gives each open question’s quote the Criticisms card’s buttons (v9.105.0)', async () => {
+it('gives each open question’s quote the Criticisms card’s buttons (v9.106.0)', async () => {
   // Citer 1 is a related paper the graph doesn't draw: it can't be shown
   // there (an edge would say it cites the paper).
   const papers = CARD.papers.map((paper, index) =>

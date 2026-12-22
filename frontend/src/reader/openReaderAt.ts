@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * A paper's Reader, opened at a quote from it (v9.105.0, Patrick: a button
+ * A paper's Reader, opened at a quote from it (v9.106.0, Patrick: a button
  * "taking the user to the Reader where the quote is on the paper"): the
  * Criticisms card's citing sentences and Frontier's open questions' own
  * words. The paper opens as a thread in this exploration (`openPaper`, which

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: A quoted paper's Reader, opened at its quote (v9.105.0): the paper's own
+ * Description: A quoted paper's Reader, opened at its quote (v9.106.0): the paper's own
  *   thread in this exploration, on its Reader, the quote lit and scrolled to.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */

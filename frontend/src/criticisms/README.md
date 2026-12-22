@@ -132,7 +132,7 @@ straight rip off the Reader". What it settled:
   edge, and an outline alone couldn't say which is picked.
 - **Every paper, the same line.** A quoting or addressing paper alike: its
   title opens it in a new Exploration (as Frontier's titles do), then
-  `ui/QuoteTools` (v9.105.0, shared with Frontier's open questions):
+  `ui/QuoteTools` (v9.106.0, shared with Frontier's open questions):
   **Abstract ↗ / PDF ↗** (`ui/PaperLinks`, small), then two chips of
   their shape, each with the mark of the tool it opens (`ui/toolIcons`,
   the card home's own) and its words (icons alone, first, lost them,
@@ -228,8 +228,8 @@ Under each quote and each way, the paper's title, year and citations, and:
   'graph' }`, so the graph shows **Back to Criticisms** in its ↑'s place,
   and back means the same place: the card remembers, per paper for the
   session, how far down it was scrolled and the filter (not the full view).
-  With the graph's mark since v9.105.0, a chip like Abstract's.
-- **Open in Reader** (v9.105.0) — `reader/openReaderAt`: the paper
+  With the graph's mark since v9.106.0, a chip like Abstract's.
+- **Open in Reader** (v9.106.0) — `reader/openReaderAt`: the paper
   opens as `figures/openFigure`'s `openPaperAt` opens a figure's paper (its
   thread here, else its own in this exploration, by the id its title
   opens by), on its Reader, then the quote is lit with `passagesLit` and

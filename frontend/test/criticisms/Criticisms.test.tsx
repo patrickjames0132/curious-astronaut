@@ -255,7 +255,7 @@ it('gives every paper its title, Abstract and PDF links, and the Citation Graph'
   expect(screen.getAllByRole('button', { name: 'Open in Reader' })).toHaveLength(4)
 })
 
-it('opens a quoting paper’s Reader at its quote, here (v9.105.0)', async () => {
+it('opens a quoting paper’s Reader at its quote, here (v9.106.0)', async () => {
   vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchPaperDetail').mockImplementation(async (seed: string) => ({
     id: `s2-${seed}`,

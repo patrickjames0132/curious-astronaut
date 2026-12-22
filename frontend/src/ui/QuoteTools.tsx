@@ -3,7 +3,7 @@
  *
  * Description:
  * What a quoted paper's line can do, on the Criticisms card and Frontier's
- * open questions alike (v9.105.0, Patrick: the open questions "have none
+ * open questions alike (v9.106.0, Patrick: the open questions "have none
  * of the buttons"): its Abstract ↗ and PDF ↗ (`PaperLinks`), then two
  * chips in their style, each the mark of the tool it opens (`ui/toolIcons`)
  * and its words (Patrick, at review: icons alone lost the words):
