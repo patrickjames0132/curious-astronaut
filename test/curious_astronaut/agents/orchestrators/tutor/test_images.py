@@ -69,7 +69,7 @@ def library(monkeypatch):
     """A library of one book whose p.86 passage has figures on pp.85-87 and 120."""
     searched = []
 
-    def search(query, top_k):
+    def search(query, top_k, source_ids=None):
         searched.append(query)
         return [{"source_id": "sutton", "source_title": "Sutton & Barto", "page": 86}]
 
@@ -572,8 +572,30 @@ def test_wikipedia_figures_come_from_the_subjects_article(monkeypatch):
     assert "https://thumb.wikimedia.org/a/500px-KL.svg.png" in fetched
 
 
+def test_a_source_course_searches_only_its_source_for_figures(monkeypatch):
+    """2026-12-22: a library source's own course draws its figures from it alone."""
+    scopes = []
+
+    def search(query, top_k, source_ids=None):
+        scopes.append(source_ids)
+        return []
+
+    monkeypatch.setattr(images.sources, "search", search)
+    monkeypatch.setattr(images, "_searched_paper_candidates", lambda what, subject, provider: [])
+    monkeypatch.setattr(images, "_web_candidates", lambda what, subject, pixels: [])
+    monkeypatch.setattr(
+        images,
+        "_course_paper_candidates",
+        lambda *_args: pytest.fail("a source has no paper PDF to mine"),
+    )
+    deps = _deps(paper_ref="", paper_title="Sutton & Barto", paper_lesson=True)
+    deps.source_ids = ["sutton"]
+    assert images._gather(deps, "a backup diagram") == []
+    assert scopes == [["sutton"]]
+
+
 def test_the_course_papers_figures_are_offered_only_in_its_own_lesson(monkeypatch):
-    monkeypatch.setattr(images, "_library_candidates", lambda what: [])
+    monkeypatch.setattr(images, "_library_candidates", lambda what, source_ids=None: [])
     monkeypatch.setattr(images, "_searched_paper_candidates", lambda what, subject, provider: [])
     monkeypatch.setattr(images, "_web_candidates", lambda what, subject, pixels: [])
     own = images.Candidate(key="ar5iv:x", origin="paper", image="/x", caption="Results", credit="DQN")
@@ -601,7 +623,7 @@ def _named(origin: images.Origin, count: int) -> list[images.Candidate]:
 
 
 def test_every_search_looks_everywhere_and_no_source_outranks_another(monkeypatch):
-    monkeypatch.setattr(images, "_library_candidates", lambda what: _named("library", 1))
+    monkeypatch.setattr(images, "_library_candidates", lambda what, source_ids=None: _named("library", 1))
     monkeypatch.setattr(images, "_searched_paper_candidates", lambda what, subject, provider: _named("paper", 4))
     monkeypatch.setattr(images, "_web_candidates", lambda what, subject, pixels: _named("web", 9))
     found = images._gather(_deps(), "a backup diagram")

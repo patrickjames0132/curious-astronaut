@@ -15,6 +15,7 @@
  */
 
 import { paperTag } from '../../store/chats'
+import { threadSourceId } from '../../store/explorations'
 import { useMemo } from 'react'
 import type { AssistantView } from '../../assistant/views'
 import type { ThreadRecord } from '../../store/explorations'
@@ -41,6 +42,9 @@ export function useCourseView(thread: ThreadRecord | undefined): AssistantView |
         ? {
             tool: 'knowledge',
             tag: paperTag(thread, 'knowledge'),
+            // A library source's course (2026-12-22) stays beside it, as its
+            // Reader's questions do: placed elsewhere, it would lose the source.
+            ...(threadSourceId(thread) && { placeable: false }),
             provider: thread.data.provider ?? 's2',
             thread,
             available: !!thread.knowledge,

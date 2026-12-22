@@ -17,7 +17,7 @@
 
 import { useEffect, useState, type RefObject } from 'react'
 import type { ThreadRecord, ThreadTool } from '../store/explorations'
-import { useToolNav } from './toolNav'
+import { backLabel, useToolNav } from './toolNav'
 import ReturnPill from './ReturnPill'
 import SkylabReturnPill from '../skylab/SkylabReturnPill'
 import { useSkylabTrip } from '../skylab/readerTrip'
@@ -95,7 +95,7 @@ export default function ScrollNav({
           data-tour="tool-back"
           onClick={() => openTool('cards')}
           title={`Back up to the cards for ${paperTitle}`}
-          aria-label="Back to this paper’s cards"
+          aria-label={backLabel(thread)}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path

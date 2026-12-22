@@ -282,6 +282,11 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   itself holds only concepts. A failed fetch degrades quietly (no references,
   no citations) rather than failing the request, and a concept's expansion
   never fetches references.
+- **A library source's own course** (2026-12-22): a root named
+  `source:<id>` (`_source_scope`) fetches no references. Its breakdown reads
+  the source's outline (`_outline`, over `sections.pdf_outline`, degrading to
+  none), and its lessons' passages and pictures search that source alone.
+  `/place` already reads it as a PDF (`paper_pdf_url` resolves the id).
 - **Both results are cached permanently**, like generated TL;DRs, because a
   course re-opened tomorrow should not be paid for twice. The keys include the
   tutor's `children`/`lesson_words` knobs, so a settings change misses the old

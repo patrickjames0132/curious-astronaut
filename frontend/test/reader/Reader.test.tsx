@@ -2144,3 +2144,25 @@ it('folds a section’s subsections under its caret, and opens the branch being 
   fireEvent.click(screen.getByRole('button', { name: /^2\s?Method$/ }))
   expect(document.getElementById('reader-page:2')?.classList.contains('landed')).toBe(true)
 })
+
+it('notes a source’s course in its PDF, placed by its own contents (2026-12-22)', async () => {
+  pdfStub.fail = false
+  pdfStub.outline = [
+    { title: 'Bandits', level: 1, page: 1 },
+    { title: 'Dynamic programming', level: 1, page: 2 },
+  ]
+  vi.spyOn(api, 'fetchPdfContents').mockResolvedValue([
+    { title: 'Bandits', level: 1, page: 1, top: 90 },
+    { title: 'Dynamic programming', level: 1, page: 2, top: 40 },
+  ])
+  const place = vi.spyOn(api, 'placeConcepts').mockResolvedValue({ 'pdf:1': ['Dot product'] })
+  const { knowledge } = courseThread()
+  mount(<SourceHarness />, { ...SOURCE_THREAD, knowledge })
+  const note = await screen.findByRole('complementary', { name: 'From your Knowledge Graph' })
+  expect(note.closest('.reader-pdf-page')?.id).toBe('reader-page:2')
+  expect(place).toHaveBeenCalledWith(
+    { paper: 'source:book1', source: 'pdf', provider: 's2' },
+    expect.arrayContaining(['Dot product']),
+    expect.anything(),
+  )
+})

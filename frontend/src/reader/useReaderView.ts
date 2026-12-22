@@ -47,7 +47,7 @@ export function useReaderView(thread: ThreadRecord | undefined): AssistantView |
   const ownsTag = useCallback(
     (tag: TurnTag | undefined) =>
       sourceId
-        ? tag?.tool === 'library' && tag.sourceId === sourceId
+        ? tag?.tool === 'library' && tag.sourceId === sourceId && !tag.sourceTool
         : tag?.tool === 'reader' && tag.threadId === threadId,
     [threadId, sourceId],
   )

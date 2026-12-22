@@ -186,17 +186,37 @@ export function placeToolName(tool: TurnTool | 'skylab' | 'library'): string {
 }
 
 /**
- * The tag for a question asked in the library's viewer, beside one of its
- * sources (v9.31.0). It names a source, not a paper: its thread id is empty,
- * and a click opens the viewer at the source again (`assistant/useTurnTags`).
+ * A place's tool as the label names it, a library source's Knowledge Graph
+ * by its own name (2026-12-22).
+ *
+ * @param place The place.
+ * @returns Its name.
+ */
+function placeName(place: PaperTag): string {
+  return place.sourceTool === 'knowledge' ? TURN_TOOL_NAMES.knowledge : placeToolName(place.tool)
+}
+
+/**
+ * The tag for a question asked beside a library source (v9.31.0, the
+ * library's viewer; since 2026-12-22 its home, Reader and Knowledge Graph).
+ * It names a source, not a paper: its thread id is empty, and a click opens
+ * the source again (`assistant/useTurnTags`).
  *
  * @param source The source: its id and title.
  * @param source.id Its id.
  * @param source.title Its title.
+ * @param tool The source's tool it was asked in: `knowledge` marks a course
+ *   question (`sourceTool`); anything else is its home or Reader.
  * @returns The tag.
  */
-export function libraryTag(source: { id: string; title: string }): TurnTag {
-  return { threadId: '', title: source.title, tool: 'library', sourceId: source.id }
+export function libraryTag(source: { id: string; title: string }, tool?: TurnTool): TurnTag {
+  return {
+    threadId: '',
+    title: source.title,
+    tool: 'library',
+    sourceId: source.id,
+    ...(tool === 'knowledge' && { sourceTool: 'knowledge' as const }),
+  }
 }
 
 /**
@@ -245,7 +265,7 @@ export function tagLabel(
   const place = shownPlace(tag)
   if (!place) return 'General'
   const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
-  return `${title}${LABEL_SEPARATOR}${placeToolName(place.tool)}`
+  return `${title}${LABEL_SEPARATOR}${placeName(place)}`
 }
 
 /**
@@ -266,7 +286,10 @@ export function placePhrase(
   if (!place) return null
   const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
   if (place.tool === 'skylab') return `${title} in Skylab`
-  if (place.tool === 'library') return `${title} in your library`
+  if (place.tool === 'library')
+    return place.sourceTool === 'knowledge'
+      ? `the Knowledge Graph of ${title}, in your library`
+      : `${title} in your library`
   return place.tool === 'reader'
     ? `${title} in the Reader`
     : `the ${TURN_TOOL_NAMES[place.tool]} of ${title}`
@@ -311,6 +334,6 @@ export function acrossTag(threads: Pick<ThreadRecord, 'id' | 'title'>[]): TurnTa
  */
 export function paperTag(thread: Pick<ThreadRecord, 'id' | 'title'>, tool: TurnTool): TurnTag {
   if (thread.id.startsWith('source:'))
-    return libraryTag({ id: thread.id.slice('source:'.length), title: thread.title })
+    return libraryTag({ id: thread.id.slice('source:'.length), title: thread.title }, tool)
   return { threadId: thread.id, title: thread.title, tool }
 }

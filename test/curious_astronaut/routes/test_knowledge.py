@@ -11,7 +11,9 @@ A lesson is written with images (v8.24.0): its steps and images stream and
 replay from the cache, a quick response is its own lesson without them (as
 is every lesson with the knob at 0), and the web-image proxy serves only a
 handle a search registered. A highlighted passage's concept (v8.25.0) is
-named once and cached, empty when it names the lesson's own item.
+named once and cached, empty when it names the lesson's own item. A library
+source's own course (2026-12-22) breaks down from its outline, never its
+references, and its lessons and pictures read that source alone.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -46,7 +48,7 @@ def test_expand_shows_the_paper_its_references_and_caches(client, monkeypatch):
         fetched.append((paper_id, relation, provider))
         return [{"node": {"id": "ql", "title": "Q-learning", "year": 1992, "extra": "dropped"}}]
 
-    def expand(item, path, references, existing):
+    def expand(item, path, references, existing, outline=None):
         seen["references"] = references
         return [tutor.Child(name="Q-learning", why="w")]
 
@@ -84,7 +86,7 @@ def test_a_failed_reference_fetch_still_expands(client, monkeypatch):
 
     seen = {}
 
-    def expand(item, path, references, existing):
+    def expand(item, path, references, existing, outline=None):
         seen["references"] = references
         return []
 
@@ -186,7 +188,7 @@ def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, mo
         if passages:
             yield grounding
 
-    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject: list(library))
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject, source_ids=None: list(library))
     monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
     body = {"item": {"title": "TD learning", "kind": "concept"}, "path": [], "paper_id": "dqn"}
     _frames(client.post("/api/knowledge/lesson", json=body))
@@ -212,7 +214,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
         yield events.Token(text="TD bootstraps.")
         yield tutor.LessonSummary(text="Learning from your own guesses.")
 
-    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject: [])
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject, source_ids=None: [])
     monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
     body = {"item": {"title": "TD learning", "kind": "concept"}, "path": [], "paper_id": "dqn"}
     first = _frames(client.post("/api/knowledge/lesson", json=body))
@@ -602,3 +604,104 @@ def test_a_pdf_placement_without_the_pdf_extra_is_empty(client, monkeypatch):
     monkeypatch.setattr(sections.pdf_service, "get_pdf_contents", missing)
     body = {"paper": "1412.6980", "concepts": ["Momentum"], "source": "pdf"}
     assert client.post("/api/knowledge/place", json=body).get_json() == {"sections": {}}
+
+
+SOURCE_ITEM = {"title": "Reinforcement Learning", "kind": "paper", "paper_id": "source:sutton"}
+
+
+def test_a_source_course_breaks_down_from_its_outline_not_references(client, monkeypatch):
+    """2026-12-22: a library source has no reference list; its outline stands in."""
+    seen = {}
+
+    def neighbors(*_args):
+        raise AssertionError("a library source has no references to fetch")
+
+    def expand(item, path, references, existing, outline=None):
+        seen.update(references=references, outline=outline)
+        return [tutor.Child(name="Markov decision processes", why="w")]
+
+    asked = []
+    monkeypatch.setattr(knowledge.traversal, "neighbors", neighbors)
+    monkeypatch.setattr(knowledge.tutor, "expand", expand)
+    monkeypatch.setattr(
+        knowledge.sections_service,
+        "pdf_outline",
+        lambda ref, provider: asked.append(ref) or ["Tabular methods", "  Bandits"],
+    )
+    body = {"item": SOURCE_ITEM, "path": [], "existing": [], "provider": "s2"}
+    response = client.post("/api/knowledge/expand", json=body)
+    assert response.status_code == 200
+    assert asked == ["source:sutton"]
+    assert seen == {"references": [], "outline": ["Tabular methods", "  Bandits"]}
+
+
+def test_a_source_whose_outline_fails_still_breaks_down(client, monkeypatch):
+    def outline(*_args):
+        raise RuntimeError("the PDF is gone")
+
+    seen = {}
+
+    def expand(item, path, references, existing, outline=None):
+        seen["outline"] = outline
+        return []
+
+    monkeypatch.setattr(knowledge.sections_service, "pdf_outline", outline)
+    monkeypatch.setattr(knowledge.tutor, "expand", expand)
+    body = {"item": SOURCE_ITEM, "path": [], "existing": [], "provider": "s2"}
+    assert client.post("/api/knowledge/expand", json=body).status_code == 200
+    assert seen == {"outline": []}
+
+
+def test_a_source_lesson_reads_only_that_source(client, monkeypatch):
+    """2026-12-22 (Patrick): its passages and its pictures come from the source
+    alone, and there is no paper PDF to resolve behind ``source:<id>``."""
+    scopes = []
+    given = []
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+        given.append(pictures)
+        yield events.Token(text="An MDP.")
+
+    monkeypatch.setattr(
+        knowledge.tutor,
+        "library_passages",
+        lambda subject, source_ids=None: scopes.append(source_ids) or [],
+    )
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    body = {
+        "item": {"title": "Markov decision processes", "kind": "concept"},
+        "path": [{"title": "Reinforcement Learning", "kind": "paper"}],
+        "paper_id": "source:sutton",
+        "paper": {"id": "source:sutton", "title": "Reinforcement Learning"},
+        "provider": "s2",
+    }
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert scopes == [["sutton"]]
+    assert given == [
+        tutor.Pictures(
+            paper_ref="", paper_title="Reinforcement Learning", provider="s2", source_ids=["sutton"]
+        )
+    ]
+    # A paper's lessons still read the whole library.
+    _frames(client.post("/api/knowledge/lesson", json=LESSON_BODY))
+    assert scopes[-1] is None
+
+
+def test_a_pdf_outline_is_its_headings_indented_by_level(monkeypatch):
+    """2026-12-22: what a library source's first breakdown reads."""
+    monkeypatch.setattr(sections.pdf_service, "paper_pdf_url", lambda ref, provider: "source:sutton")
+    monkeypatch.setattr(
+        sections.pdf_service,
+        "get_pdf_contents",
+        lambda url: {
+            "entries": [
+                {"title": "Tabular  Solution Methods", "level": 1, "page": 3},
+                {"title": "Multi-armed Bandits", "level": 2, "page": 4},
+                {"title": "References", "level": 1, "page": 500},
+            ]
+        },
+    )
+    assert sections.pdf_outline("source:sutton", "s2") == [
+        "Tabular Solution Methods",
+        "  Multi-armed Bandits",
+    ]

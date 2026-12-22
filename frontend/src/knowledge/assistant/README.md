@@ -13,7 +13,9 @@ is `.course-quote` in `teacher/teacher.css`).
 ```
 assistant/
   useCourseView.ts      — what the course lends the one assistant: its words, asking,
-                          what its answers light, and its lesson steps' link
+                          what its answers light, and its lesson steps' link; on a
+                          library source's thread (2026-12-22) the source's tag,
+                          marked `sourceTool: 'knowledge'`, kept beside it
   useAnswerConcepts.ts  — what an answer lights on the course: the concepts it drew on (v9.71.0)
   askCourse.ts          — what the course sends (askCourse), a lesson's messages
   context.ts            — the course as the assistant reads it
