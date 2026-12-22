@@ -27,6 +27,25 @@ A verdict for an id the judge wasn't given is dropped, and an id it skipped
 counts as not a critique. No sentences means no model call; no critiques
 means no grouping call. Model failures propagate, and the route answers 502.
 
+## Ways (the Criticisms redesign, 2026-12-21)
+
+`address(target, criticisms, candidates)` is a third call, after the
+grouping: the researcher's model reads each criticism with its candidates
+(the papers raising it that have an abstract: id, title, year, the abstract
+cut to `ADDRESS_ABSTRACT_CHARS`, and the sentence raising it) and returns,
+for each paper whose abstract shows it **addressing** the criticism, a way:
+an approach headline, how, and a trade-off. Patrick's word is *addressed*,
+never *solved*: a way has its own downsides and a criticism can be met
+several ways and stay live, so the prompt says so, asks for a trade-off
+**only where the abstract or a sentence states one** (else null, never from
+the model's own knowledge), and says a paper that only names the weakness
+and works around it isn't addressing it. A wrong way is worse than none.
+
+`verify_ways` keeps a way only when its paper is **one of that criticism's
+own candidates**, at most `ADDRESS_MAX_WAYS` a criticism and one per paper;
+a blank trade-off becomes None. Like the quotes: the model chooses among
+real papers; the how is its prose, held to the abstract by the prompt.
+
 ## Pins for the Reader (v8.54.0)
 
 `place(criticisms, sections)` is a separate call, for the Reader's criticism
@@ -78,4 +97,8 @@ dropped, the grouper seeing critiques only, ids that aren't critiques
 removed from a theme and a theme left empty dropped, and no call when there
 is nothing to judge or nothing to group; a pin kept only where its quote is
 the section's own words (spacing and case aside), at most two a criticism,
-the placer shown every section and criticism, and no call without either.
+the placer shown every section and criticism, and no call without either;
+a way kept only when its paper raised that criticism (one per paper, at most
+three a criticism, a blank trade-off None), the addresser shown each
+criticism's candidates with their sentences and cut abstracts, and no call
+without a candidate.

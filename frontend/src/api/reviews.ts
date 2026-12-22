@@ -38,6 +38,21 @@ export interface CriticismQuote {
   paper: CitingPaper
 }
 
+/**
+ * One way a paper raising a criticism addressed it. Addressed isn't solved
+ * (Patrick): a way carries its own trade-off, and a criticism can be
+ * addressed several ways and stay live.
+ */
+export interface CriticismWay {
+  /** What the paper does about it, as a headline. */
+  approach: string
+  /** How, written from the paper's abstract. */
+  how: string
+  /** Its own cost or risk, only where a source states one. */
+  tradeoff: string | null
+  paper: CitingPaper
+}
+
 /** One concern the field raised. */
 export interface Criticism {
   name: string
@@ -46,6 +61,9 @@ export interface Criticism {
   papers: number
   /** Its sentences, the most-cited paper's first. */
   quotes: CriticismQuote[]
+  /** The ways papers raising it addressed it, the most direct first; none
+   *  when none did. */
+  ways: CriticismWay[]
 }
 
 /**

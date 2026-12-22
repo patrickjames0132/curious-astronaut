@@ -495,10 +495,10 @@ export const CARDS_TOUR: TourStep[] = [
 
 /**
  * The Criticisms card, in the tool tours' order: the card and where its
- * criticisms come from, then one criticism taken apart (its heading, a quote,
- * the citer's Open and Show buttons, Show more), Gather again at the end,
- * then the contents, the way back, and Nova. The stops on the list scroll to
- * their target and back, as the Reader's do.
+ * criticisms come from, the filters, then one criticism taken
+ * apart (its heading, a quote, a paper's links, its scrolling quotes, the ways it was
+ * addressed), Gather again at the end, then the way back, and Nova. The
+ * stops on the list scroll to their target and back, as the Reader's do.
  */
 export const CRITICISMS_TOUR: TourStep[] = [
   {
@@ -506,7 +506,8 @@ export const CRITICISMS_TOUR: TourStep[] = [
     title: 'What the field objected to',
     body:
       'Not conference reviews: the weaknesses later papers found in this one, gathered from ' +
-      'the sentences in which they cite it, and grouped into criticisms.',
+      'the sentences in which they cite it, grouped into criticisms, and set beside the ways ' +
+      'papers raising them addressed them.',
   },
   {
     target: '[data-tour="criticisms-source"]',
@@ -517,34 +518,50 @@ export const CRITICISMS_TOUR: TourStep[] = [
       'corpus, it’s the most recent citers instead, and the line says so.',
   },
   {
+    target: '[data-tour="criticisms-filters"]',
+    title: 'Addressed or not',
+    body:
+      'Show every criticism, only those some paper has addressed, or only those not yet ' +
+      'addressed: the open problems.',
+  },
+  {
     target: '[data-tour="criticism-first"] h2',
     title: 'One criticism',
     body:
-      'Each criticism is a numbered heading, with how many papers raise it and a short ' +
-      'summary of the objection.',
+      'Each criticism is a numbered heading, with how many papers raise it and in which ' +
+      'years, and a short summary of the objection.',
   },
   {
     target: '[data-tour="criticism-first"] blockquote',
     title: 'Every quote is real',
     body:
-      'Under the summary, each quote is a citing paper’s own sentence, word for word, ' +
-      'with the paper it came from beneath it.',
+      'Under the summary, the quote is a citing paper’s own sentence, word for word, with ' +
+      'the paper it came from beneath it.',
   },
   {
     target: '[data-tour="criticism-actions"]',
-    title: 'Follow up a critic',
+    title: 'Follow up a paper',
     body:
-      '“Open” opens the citing paper as its own thread, on its card home. “Show in ' +
-      'Citation Graph” finds it on this paper’s graph, adding it there if the graph ' +
-      'doesn’t draw it yet. Often the paper that names a weakness is also the one that ' +
-      'fixed it.',
+      'Every paper on this card works the same way. Click its title to open it in a new ' +
+      'Exploration; Abstract and PDF open it outside the app; “Show in Citation Graph” ' +
+      'finds it on this paper’s graph, adding it there if the graph doesn’t draw it yet.',
   },
   {
-    target: '[data-tour="criticism-more"]',
+    target: '[data-tour="criticism-quotes"]',
     title: 'More quotes',
     body:
-      'A criticism shows its first few quotes. “Show more” lists every one, and “Show ' +
-      'fewer” folds them back.',
+      'Every criticism is the same size, so its quotes scroll inside it: scroll the card ' +
+      'for the rest, or click anywhere on either card to open the pair in full, everything ' +
+      'showing, over a darkened page. Click the dark, press Esc or the arrows in its corner to put it back.',
+  },
+  {
+    target: '[data-tour="criticism-ways"]',
+    title: 'How it was addressed',
+    body:
+      'Beside each criticism, the ways papers raising it addressed it: what each one does, ' +
+      'how, and its trade-off where the paper or its critics state one. Addressed isn’t ' +
+      'solved: each way has its own downsides, and a criticism can be met several ways and ' +
+      'stay open. A dashed box means none of the papers raising it shows a way around it.',
   },
   {
     target: '[data-tour="criticisms-again"]',
@@ -552,17 +569,6 @@ export const CRITICISMS_TOUR: TourStep[] = [
     body:
       'At the end of the list, this reads the citing sentences again and regroups them, ' +
       'replacing this card. Worth it when a paper has picked up new citers since.',
-  },
-  {
-    target: '[data-tour="criticisms-contents"]',
-    stage: 'contents',
-    presentIf: '[data-tour="criticisms-contents"]',
-    title: 'Contents',
-    body:
-      'Every criticism by its number, following along as you read. Click one to go straight ' +
-      'there. Drag the panel’s right edge to resize it. The bump on that edge folds it away ' +
-      'to a thin line at the left (so does dragging it narrow enough); the line’s bump brings ' +
-      'it back.',
   },
   {
     target: '[data-tour="tool-return"][data-return="reader"]',

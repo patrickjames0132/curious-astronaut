@@ -2,13 +2,17 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Criticisms card: what the field objected to in a paper. Each criticism
- * is a concern later papers raised, numbered, with the sentences that raise
- * it quoted word for word and the citing paper one click away (its own
- * thread, or its node in this paper's Citation Graph). The contents rail
- * (`contents/`, the Reader's) lists them and follows the reading. Not
- * conference reviews: v1 reads the literature, so the card says where its
- * critiques come from.
+ * The Criticisms card: what the field objected to in a paper, and how it has
+ * been addressed. Each criticism is a pair: the problem (numbered, how many
+ * papers raise it and when, a summary, and its quotes word for word) beside
+ * the ways papers raising it addressed it, each with its trade-off, or a
+ * dashed "Not yet addressed". Every pair is the same height, its quotes and
+ * ways scrolling within it. Addressed isn't settled
+ * (Patrick): a way has its own downsides, and a criticism can be met several
+ * ways and stay live. A click on a pair opens it in full. Every paper on the
+ * card opens in a new Exploration by its title, with Abstract, PDF and Show
+ * in Citation Graph beside it. Not conference reviews: the card reads the
+ * literature, and says where its critiques come from.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -21,7 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -29,41 +33,57 @@ import {
   type CitingPaper,
   type CriticisedPaper,
   type Criticism,
+  type CriticismQuote,
   type CriticismsCard,
+  type CriticismWay,
 } from '../api'
-import ContentsRail, {
-  useContentsRail,
-  useTourRail,
-  usePinnedEntry,
-  type ContentsEntry,
-} from '../contents/ContentsRail'
+import { usePinnedEntry } from '../contents/ContentsRail'
 import { useAppDispatch, useAppSelector } from '../store'
 import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
+import { trackBusy } from '../tools/busy'
+import PaperLinks from '../ui/PaperLinks'
 import { takeFocus } from './focus'
 import './criticisms.css'
-import { trackBusy } from '../tools/busy'
 
-/** Quotes a criticism shows before "Show all". */
-const QUOTES_SHOWN = 3
+/** How long the pair takes to slide between the page and the full view:
+ *  unhurried (Patrick: slow it down). */
+const MOVE_MS = 760
 
-/** Whether the contents rail is open, remembered apart from the Reader's. */
-const CONTENTS_KEY = 'ca.criticismsContentsOpen'
-/** The contents' dragged width, remembered the same way. */
-const CONTENTS_WIDTH_KEY = 'ca.criticismsContentsWidth'
+/** How long the cards take to grow or fold, there. */
+const GROW_MS = 600
 
-/** Room left above a criticism a contents click lands on. */
+/** Ease in and out (cubic): a slow start up to speed, then a slow settle,
+ *  for the slide and the growing alike. */
+const OPEN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
+
+/** Room left above a criticism a Reader note lands on. */
 const HEADING_ROOM = 24
+
+/** Which criticisms show: every one, those addressed, or those not yet. */
+export type CriticismsFilter = 'all' | 'addressed' | 'unaddressed'
 
 /**
  * A criticism's DOM id, by its number.
  *
  * @param number Its number, from 1.
- * @returns The id of its section.
+ * @returns The id of its pair.
  */
 function criticismDomId(number: number): string {
   return `criticism-${number}`
+}
+
+/**
+ * Whether a criticism passes a filter.
+ *
+ * @param criticism The criticism.
+ * @param filter The filter.
+ * @returns Whether it shows.
+ */
+export function passes(criticism: Criticism, filter: CriticismsFilter): boolean {
+  if (filter === 'all') return true
+  return filter === 'addressed' ? criticism.ways.length > 0 : criticism.ways.length === 0
 }
 
 /**
@@ -91,12 +111,21 @@ function gather(paper: CriticisedPaper, fresh: boolean) {
   return request
 }
 
+/** Where the reader was in a paper's card: how far down, and the filter. */
+interface Place {
+  scrollTop: number
+  filter: CriticismsFilter
+}
+
 /**
- * Where the reader was in each paper's card this session: how far down, and
- * which criticisms showed all their quotes. "Show in Citation Graph" offers a
- * way back here, and back should mean the same place, as the Reader's does.
+ * Where the reader was in each paper's card this session. "Show in Citation
+ * Graph" offers a way back here, and back should mean the same place, as the
+ * Reader's does.
  */
-const PLACES = new Map<string, { scrollTop: number; expanded: string[] }>()
+const PLACES = new Map<string, Place>()
+
+/** A card not yet visited: at the top, every criticism. */
+const START: Place = { scrollTop: 0, filter: 'all' }
 
 /** Forget every gathered card and place (the tests' isolation). */
 export function forgetGathered() {
@@ -111,15 +140,15 @@ export function forgetGathered() {
  * @returns The provenance line.
  */
 export function provenance(card: CriticismsCard): string {
-  const papers = `${card.citers} ${card.citers === 1 ? 'paper' : 'papers'}`
-  const read = `${card.sentences} ${card.sentences === 1 ? 'sentence' : 'sentences'}`
+  const read = `Read from ${card.sentences} ${card.sentences === 1 ? 'sentence' : 'sentences'} that cite this paper.`
+  const one = card.citers === 1
   if (card.source === 'live')
     return (
-      `From the ${read} in which the ${papers} citing it most recently cite it. That's ` +
-      'the recent conversation rather than the field’s settled verdict: this paper isn’t ' +
-      'in the offline corpus, which ranks every citer.'
+      `${read} They come from the ${one ? 'most recent paper' : `${card.citers} most recent papers`} ` +
+      'to do so: the recent conversation rather than the field’s settled verdict, since this ' +
+      'paper isn’t in the offline corpus, which ranks every citing paper.'
     )
-  return `From the ${read} in which the ${papers} citing it that are themselves most cited cite it.`
+  return `${read} They come from the ${one ? 'most-cited paper' : `${card.citers} most-cited papers`} to do so.`
 }
 
 /**
@@ -143,26 +172,49 @@ export function emptyReason(card: CriticismsCard): string {
 }
 
 /**
- * One citing paper's line under its quote, with the ways to it.
+ * The years a criticism was raised in, as a span.
+ *
+ * @param criticism The criticism.
+ * @returns "2020–2023", "2021", or "" when no paper raising it has a year.
+ */
+export function raisedSpan(criticism: Criticism): string {
+  const years = criticism.quotes.flatMap((quote) => (quote.paper.year ? [quote.paper.year] : []))
+  if (years.length === 0) return ''
+  const first = Math.min(...years)
+  const last = Math.max(...years)
+  return first === last ? `${first}` : `${first}–${last}`
+}
+
+/** What a paper line can do with its paper. */
+interface PaperActions {
+  /** Whether this paper's Citation Graph draws a paper (undefined while no
+   *  graph is built). */
+  drawn: (paper: CitingPaper) => boolean | undefined
+  /** Open a paper in a new Exploration. */
+  onOpen: (paper: CitingPaper) => void
+  /** Show a paper in this paper's Citation Graph. */
+  onShow: (paper: CitingPaper) => void
+}
+
+/**
+ * A paper on the card, raising or addressing a criticism: its title (which
+ * opens it in a new Exploration, as Frontier's titles do), year and
+ * citations, then Abstract, PDF and Show in Citation Graph.
  *
  * @param props Component props.
- * @param props.paper The citing paper.
- * @param props.drawn Whether this paper's Citation Graph draws it: false when
- *        the graph is built without it, undefined when no graph is built.
- * @param props.onOpen Open it as its own thread.
- * @param props.onShow Show it in this paper's Citation Graph.
+ * @param props.paper The paper.
+ * @param props.actions What the line can do.
+ * @param props.tour Its `data-tour` anchor, on the first one.
  * @returns The line.
  */
-function CitingLine({
+function PaperLine({
   paper,
-  drawn,
-  onOpen,
-  onShow,
+  actions,
+  tour,
 }: {
   paper: CitingPaper
-  drawn: boolean | undefined
-  onOpen: (paper: CitingPaper) => void
-  onShow: (paper: CitingPaper) => void
+  actions: PaperActions
+  tour?: string
 }) {
   const meta = [
     paper.year,
@@ -170,21 +222,26 @@ function CitingLine({
   ]
     .filter(Boolean)
     .join(' · ')
+  const drawn = actions.drawn(paper)
   return (
-    <p className="criticism-citer">
-      <span className="criticism-citer-title">{paper.title}</span>
-      {meta && <span className="criticism-citer-meta"> · {meta}</span>}
-      <span className="criticism-citer-actions" data-tour="criticism-actions">
+    <div className="criticism-paper">
+      <p className="criticism-paper-name">
         <button
           type="button"
-          onClick={() => onOpen(paper)}
-          title="Open this paper as its own thread, on its card home"
+          className="criticism-paper-title"
+          onClick={() => actions.onOpen(paper)}
+          title="Open this paper in a new Exploration"
         >
-          Open
+          {paper.title}
         </button>
+        {meta && <span className="criticism-paper-meta"> · {meta}</span>}
+      </p>
+      <p className="criticism-paper-actions" data-tour={tour}>
+        <PaperLinks paper={paper} small />
         <button
           type="button"
-          onClick={() => onShow(paper)}
+          className="criticism-graph"
+          onClick={() => actions.onShow(paper)}
           title={
             drawn === false
               ? 'Add this paper to this paper’s Citation Graph, among the papers citing it, and show it there'
@@ -193,82 +250,486 @@ function CitingLine({
         >
           Show in Citation Graph
         </button>
-      </span>
-    </p>
+      </p>
+    </div>
   )
 }
 
 /**
- * One criticism, numbered, with its summary and its quotes.
+ * One quote, word for word, with the paper that wrote it.
+ *
+ * @param props Component props.
+ * @param props.quote The quote.
+ * @param props.actions What its paper line can do.
+ * @param props.tour Its paper line's `data-tour` anchor, on the first one.
+ * @returns The quote.
+ */
+function Quote({
+  quote,
+  actions,
+  tour,
+}: {
+  quote: CriticismQuote
+  actions: PaperActions
+  tour?: string
+}) {
+  return (
+    <figure className="criticism-quote">
+      <blockquote>“{quote.text}”</blockquote>
+      <figcaption>
+        <PaperLine paper={quote.paper} actions={actions} tour={tour} />
+      </figcaption>
+    </figure>
+  )
+}
+
+/**
+ * One way a criticism was addressed: the approach, how, its trade-off (only
+ * where a source states one), and the paper.
+ *
+ * @param props Component props.
+ * @param props.way The way.
+ * @param props.actions What its paper line can do.
+ * @returns The way.
+ */
+function Way({ way, actions }: { way: CriticismWay; actions: PaperActions }) {
+  return (
+    <div className="criticism-way">
+      <h3>{way.approach}</h3>
+      <p className="criticism-way-how">{way.how}</p>
+      {way.tradeoff && (
+        <p className="criticism-tradeoff">
+          <span>Trade-off:</span> {way.tradeoff}
+        </p>
+      )}
+      <PaperLine paper={way.paper} actions={actions} />
+    </div>
+  )
+}
+
+/**
+ * The expand or collapse mark, as the Knowledge Graph's pyramid cards draw
+ * it: two chevrons on the diagonal, no shafts, pointing out to the corners
+ * (expand) or in to the centre (collapse).
+ *
+ * @param props Component props.
+ * @param props.collapse Point the chevrons in.
+ * @returns The mark.
+ */
+function ResizeMark({ collapse }: { collapse: boolean }) {
+  const centre = 8
+  const reach = 5.5
+  const gap = 1.5
+  const head = 3.5
+  const path = [-1, 1]
+    .map((sign) => {
+      // Each chevron's tip where it points, its arms back along the axes.
+      const tip = centre + sign * (collapse ? gap : reach)
+      const back = collapse ? sign : -sign
+      return `M${tip + back * head} ${tip}L${tip} ${tip}L${tip} ${tip + back * head}`
+    })
+    .join('')
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d={path}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * The cards of one criticism: the problem, an arrow, and the ways it was
+ * addressed (or not yet). The same markup on the page, where every pair is
+ * one height and each card's list scrolls, and in the full view, where the
+ * cards show everything with their middles level, so the arrow runs centre
+ * to centre.
  *
  * @param props Component props.
  * @param props.criticism The concern.
  * @param props.number Its number, from 1.
- * @param props.drawn Whether this paper's Citation Graph draws a citing paper
- *        (undefined while no graph is built).
- * @param props.onOpen Open a citing paper as its own thread.
- * @param props.onShow Show a node in the Citation Graph.
- * @param props.all Whether every quote shows, not just the first few.
- * @param props.onToggle Show all its quotes, or the first few again.
- * @returns The criticism.
+ * @param props.first Whether it heads the list (the tour's stops).
+ * @param props.actions What its paper lines can do.
+ * @returns The cards.
  */
-function CriticismSection({
+function PairCards({
   criticism,
   number,
-  drawn,
-  onOpen,
-  onShow,
-  all,
-  onToggle,
+  first,
+  actions,
 }: {
   criticism: Criticism
   number: number
-  drawn: (paper: CitingPaper) => boolean | undefined
-  onOpen: (paper: CitingPaper) => void
-  onShow: (paper: CitingPaper) => void
-  all: boolean
-  onToggle: () => void
+  first: boolean
+  actions: PaperActions
 }) {
-  const quotes = all ? criticism.quotes : criticism.quotes.slice(0, QUOTES_SHOWN)
-  const hidden = criticism.quotes.length - QUOTES_SHOWN
+  const span = raisedSpan(criticism)
+  const papers = `${criticism.papers} ${criticism.papers === 1 ? 'paper' : 'papers'}`
+  const quotes = criticism.quotes.length
+  const addressed = criticism.ways.length > 0
   return (
-    <section
-      className="criticism"
-      id={criticismDomId(number)}
-      data-tour={number === 1 ? 'criticism-first' : undefined}
-    >
-      <h2>
-        <span className="criticism-number">{number}</span>
-        {criticism.name}
-      </h2>
-      <p className="criticism-count">
-        Raised by {criticism.papers} {criticism.papers === 1 ? 'paper' : 'papers'}
-      </p>
-      <p className="criticism-summary">{criticism.summary}</p>
-      <ul className="criticism-quotes">
-        {quotes.map((quote, index) => (
-          <li key={`${quote.paper.id}:${index}`}>
-            <blockquote>“{quote.text}”</blockquote>
-            <CitingLine
-              paper={quote.paper}
-              drawn={drawn(quote.paper)}
-              onOpen={onOpen}
-              onShow={onShow}
-            />
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && (
-        <button
-          type="button"
-          className="criticism-more"
-          data-tour="criticism-more"
-          onClick={onToggle}
+    <>
+      <div className="criticism-cell">
+        <section className="criticism-card criticism-problem">
+          <header className="criticism-side-head">
+            <h2>
+              <span className="criticism-number">{number}</span>
+              {criticism.name}
+            </h2>
+            <p className="criticism-count">
+              Raised by {papers}
+              {span && `, ${span}`}
+              {quotes > 1 && ` · ${quotes} quotes`}
+            </p>
+            <p className="criticism-summary" title={criticism.summary}>
+              {criticism.summary}
+            </p>
+          </header>
+          <div
+            className="criticism-scroll"
+            tabIndex={0}
+            aria-label={`Quotes raising criticism ${number}`}
+            data-tour={first ? 'criticism-quotes' : undefined}
+          >
+            {criticism.quotes.map((quote, index) => (
+              <Quote
+                key={`${quote.paper.id}:${index}`}
+                quote={quote}
+                actions={actions}
+                tour={first && index === 0 ? 'criticism-actions' : undefined}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+      <div className="criticism-link">
+        {/* The shaft and the head apart, so an unaddressed pair's dashes stop
+            short of a whole head. */}
+        <svg
+          className="criticism-arrow"
+          viewBox="0 0 40 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          {all ? 'Show fewer' : `Show ${hidden} more`}
-        </button>
-      )}
-    </section>
+          <path className="criticism-arrow-shaft" d="M4 12h28" />
+          <path d="M27 5l7 7-7 7" />
+        </svg>
+      </div>
+      <div className="criticism-cell">
+        {addressed ? (
+          <section
+            className="criticism-card criticism-ways"
+            data-tour={first ? 'criticism-ways' : undefined}
+          >
+            <p className="criticism-ways-kicker">
+              {criticism.ways.length === 1
+                ? 'One way it was addressed'
+                : `${criticism.ways.length} ways it was addressed`}
+            </p>
+            <div
+              className="criticism-scroll"
+              tabIndex={0}
+              aria-label={`Ways criticism ${number} was addressed`}
+            >
+              {criticism.ways.map((way) => (
+                <Way key={way.paper.id} way={way} actions={actions} />
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section
+            className="criticism-card criticism-open"
+            data-tour={first ? 'criticism-ways' : undefined}
+          >
+            <p className="criticism-ways-kicker">Not yet addressed</p>
+            <p>
+              None of the papers raising it shows a way around it: they name the weakness and work
+              within it.
+            </p>
+          </section>
+        )}
+      </div>
+    </>
+  )
+}
+
+/**
+ * One criticism on the page, as a pair of cards. Every pair is the same
+ * height (Patrick: cards of different sizes were "wonky"), each card's list
+ * scrolling inside it. A click anywhere on it that isn't a link or button
+ * (or a selection) opens it in the full view. Hovered, it wears the orange
+ * outline; from the keyboard, an "Open in full" pill on its edge.
+ *
+ * @param props Component props.
+ * @param props.criticism The concern.
+ * @param props.number Its number, from 1.
+ * @param props.first Whether it heads the list (the tour's stops).
+ * @param props.lit Whether a Reader note just asked for it.
+ * @param props.away Whether it's lifted into the full view (left as a gap).
+ * @param props.actions What its paper lines can do.
+ * @param props.onOpen Open it in the full view.
+ * @returns The pair.
+ */
+function CriticismPair({
+  criticism,
+  number,
+  first,
+  lit,
+  away,
+  actions,
+  onOpen,
+}: {
+  criticism: Criticism
+  number: number
+  first: boolean
+  lit: boolean
+  away: boolean
+  actions: PaperActions
+  onOpen: () => void
+}) {
+  const addressed = criticism.ways.length > 0
+  const onClick = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement
+    if (target.closest('button, a') || window.getSelection?.()?.toString()) return
+    onOpen()
+  }
+  return (
+    <article
+      className={`criticism${lit ? ' lit' : ''}${addressed ? '' : ' unaddressed'}${away ? ' away' : ''}`}
+      id={criticismDomId(number)}
+      data-tour={first ? 'criticism-first' : undefined}
+      onClick={onClick}
+    >
+      <PairCards criticism={criticism} number={number} first={first} actions={actions} />
+      <button
+        type="button"
+        className="criticism-open-full"
+        onClick={onOpen}
+        title="See all of this criticism and the ways it was addressed"
+        aria-label={`Open criticism ${number} in full`}
+      >
+        <ResizeMark collapse={false} />
+        <span aria-hidden="true">Open in full</span>
+      </button>
+    </article>
+  )
+}
+
+/**
+ * Whether an element can be animated: not under reduced motion, and only
+ * where the Web Animations API is there (not jsdom).
+ *
+ * @param element The element.
+ * @returns Whether to animate it.
+ */
+function canAnimate(element: HTMLElement | null): element is HTMLElement {
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return !!element && !still && typeof element.animate === 'function'
+}
+
+/**
+ * The move that puts an element where another is, as a transform.
+ *
+ * @param from Where it should seem to be.
+ * @param to The element as laid out.
+ * @returns The translation.
+ */
+function shiftTo(from: HTMLElement, to: HTMLElement): string {
+  const source = from.getBoundingClientRect()
+  const box = to.getBoundingClientRect()
+  return `translate(${source.left - box.left}px, ${source.top - box.top}px)`
+}
+
+/**
+ * One criticism in full, over the darkened card (Patrick: "sort of like a
+ * full screen view"), in two steps each way: the pair first slides from its
+ * place on the page to the middle as it is, collapsed, then its cards grow
+ * to show everything, from their middles, which stay level so the arrow
+ * runs centre to centre. A click on the dark, Esc, or the collapse mark
+ * plays it backwards: the cards fold, then the pair slides home.
+ *
+ * @param props Component props.
+ * @param props.criticism The concern.
+ * @param props.number Its number, from 1.
+ * @param props.actions What its paper lines can do.
+ * @param props.onClosed Called once it is back on the page.
+ * @returns The view.
+ */
+function FullView({
+  criticism,
+  number,
+  actions,
+  onClosed,
+}: {
+  criticism: Criticism
+  number: number
+  actions: PaperActions
+  onClosed: () => void
+}) {
+  const pair = useRef<HTMLElement>(null)
+  const source = useCallback(() => document.getElementById(criticismDomId(number)), [number])
+  // The page pair's width, kept: only the height changes as it opens.
+  const [width] = useState(() => source()?.getBoundingClientRect().width ?? null)
+  const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState(false)
+  // Whether a step is under way (a close waits for the opening to finish).
+  const busy = useRef(true)
+  // The cards' heights before they grow or fold, glided from; and what to
+  // do once they have.
+  const heightsBefore = useRef<number[] | null>(null)
+  const afterGlide = useRef<(() => void) | null>(null)
+  const cards = () =>
+    Array.from(pair.current?.querySelectorAll<HTMLElement>('.criticism-card') ?? [])
+  const heights = () => cards().map((card) => card.getBoundingClientRect().height)
+
+  // First step in: slide, collapsed, from the page to the middle; then grow.
+  useLayoutEffect(() => {
+    const element = pair.current
+    const from = source()
+    const grow = () => {
+      heightsBefore.current = heights()
+      setExpanded(true)
+    }
+    if (!canAnimate(element) || !from) {
+      grow()
+      return
+    }
+    element
+      .animate([{ transform: shiftTo(from, element) }, { transform: 'none' }], {
+        duration: MOVE_MS,
+        easing: OPEN_EASE,
+      })
+      .finished.then(grow, grow)
+    // Once, as it opens: the view is keyed by its criticism.
+  }, [source])
+
+  // The cards growing (or folding): each glides from its old height.
+  useLayoutEffect(() => {
+    const before = heightsBefore.current
+    const after = afterGlide.current
+    heightsBefore.current = null
+    afterGlide.current = null
+    if (!before) {
+      after?.()
+      return
+    }
+    const finish = () => {
+      busy.current = false
+      after?.()
+    }
+    const glides = canAnimate(pair.current)
+      ? cards().map((card, index) =>
+          card.animate(
+            [
+              { height: `${before[index]}px` },
+              { height: `${card.getBoundingClientRect().height}px` },
+            ],
+            { duration: GROW_MS, easing: OPEN_EASE },
+          ),
+        )
+      : []
+    if (!glides.length) finish()
+    else Promise.all(glides.map((glide) => glide.finished)).then(finish, finish)
+  }, [expanded])
+
+  const close = useCallback(() => {
+    if (busy.current) return
+    busy.current = true
+    setClosing(true)
+    // First step out: the cards fold to their page height where they are,
+    // still laid out expanded (middles level, centred), so they shrink in
+    // place: the growing, backwards. Folding in the collapsed layout would
+    // jump each card's top to its row's first.
+    const from = source()
+    const pageHeights = Array.from(
+      from?.querySelectorAll<HTMLElement>('.criticism-card') ?? [],
+      (card) => card.getBoundingClientRect().height,
+    )
+    const folds =
+      canAnimate(pair.current) && pageHeights.length
+        ? cards().map((card, index) =>
+            card.animate(
+              [
+                { height: `${card.getBoundingClientRect().height}px` },
+                { height: `${pageHeights[index]}px` },
+              ],
+              { duration: GROW_MS, easing: OPEN_EASE, fill: 'forwards' },
+            ),
+          )
+        : []
+    // Second step out, once folded and laid out collapsed again: slide home.
+    afterGlide.current = () => {
+      busy.current = true
+      folds.forEach((fold) => fold.cancel())
+      const element = pair.current
+      if (!canAnimate(element) || !from) {
+        onClosed()
+        return
+      }
+      element
+        .animate([{ transform: 'none' }, { transform: shiftTo(from, element) }], {
+          duration: MOVE_MS,
+          easing: OPEN_EASE,
+          fill: 'forwards',
+        })
+        .finished.then(onClosed, onClosed)
+    }
+    const collapse = () => setExpanded(false)
+    if (!folds.length) collapse()
+    else Promise.all(folds.map((fold) => fold.finished)).then(collapse, collapse)
+  }, [onClosed, source])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      close()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [close])
+  const addressed = criticism.ways.length > 0
+  return (
+    <div
+      className={`criticisms-full${closing ? ' closing' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Criticism ${number}: ${criticism.name}`}
+    >
+      <div className="criticisms-full-dim" aria-hidden="true" />
+      <div
+        className="criticisms-full-stage"
+        onClick={(event) => {
+          if (!(event.target as HTMLElement).closest('.criticism-card, button, a')) close()
+        }}
+      >
+        <article
+          ref={pair}
+          className={`criticism full${expanded ? ' expanded' : ''}${addressed ? '' : ' unaddressed'}`}
+          style={width ? { width } : undefined}
+        >
+          <PairCards criticism={criticism} number={number} first={false} actions={actions} />
+        </article>
+      </div>
+      <button
+        type="button"
+        className="criticisms-full-close"
+        onClick={close}
+        title="Back to every criticism (Esc)"
+        aria-label="Close"
+        autoFocus
+      >
+        <ResizeMark collapse />
+      </button>
+    </div>
   )
 }
 
@@ -278,18 +739,14 @@ function CriticismSection({
  * @param props Component props.
  * @param props.thread The active paper thread.
  * @param props.children The shell's floating overlays (loading, errors).
- * @param props.tourStage The guided tour's staging: `'contents'` opens a
- *        folded contents rail, folded again once the walk moves on.
  * @returns The card.
  */
 export default function Criticisms({
   thread,
   children,
-  tourStage,
 }: {
   thread: ThreadRecord
   children?: ReactNode
-  tourStage?: string
 }) {
   const dispatch = useAppDispatch()
   const graph = useAppSelector((state) => state.workspace.graph)
@@ -314,26 +771,23 @@ export default function Criticisms({
     | { status: 'error'; message: string }
   >({ status: 'loading' })
   const surface = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState<string[]>(() => (id && PLACES.get(id)?.expanded) || [])
+  const start = (id && PLACES.get(id)) || START
+  const [filter, setFilter] = useState<CriticismsFilter>(start.filter)
   const remember = useCallback(
-    (place: Partial<{ scrollTop: number; expanded: string[] }>) => {
+    (place: Partial<Place>) => {
       if (!id) return
-      const known = PLACES.get(id) ?? { scrollTop: 0, expanded: [] }
-      PLACES.set(id, { ...known, ...place })
+      PLACES.set(id, { ...(PLACES.get(id) ?? START), ...place })
     },
     [id],
   )
-  const toggle = useCallback(
-    (name: string) =>
-      setExpanded((names) => {
-        const next = names.includes(name)
-          ? names.filter((known) => known !== name)
-          : [...names, name]
-        remember({ expanded: next })
-        return next
-      }),
-    [remember],
-  )
+  // The criticism open in the full view, by number: a moment's view,
+  // never remembered.
+  const [full, setFull] = useState<number | null>(null)
+  const closeFull = useCallback(() => setFull(null), [])
+  const pickFilter = (next: CriticismsFilter) => {
+    setFilter(next)
+    remember({ filter: next })
+  }
   // Back where the reader left off, once the card is on the page.
   const ready = state.status === 'ready'
   const atTop = useAtTop(surface)
@@ -342,66 +796,41 @@ export default function Criticisms({
     if (ready && top && surface.current) surface.current.scrollTop = top
   }, [ready, id])
 
-  // The contents rail: every criticism by its number, the one being read lit.
-  const rail = useContentsRail(CONTENTS_KEY, CONTENTS_WIDTH_KEY)
-  // The tour's Contents stop opens a folded rail, and folds it again after.
-  useTourRail(rail, tourStage === 'contents')
   const criticisms = state.status === 'ready' ? state.card.themes : null
-  const entries = useMemo(
-    () =>
-      (criticisms ?? []).map(
-        (criticism, index): ContentsEntry => ({
-          id: criticismDomId(index + 1),
-          level: 1,
-          number: String(index + 1),
-          title: criticism.name,
-          label: criticism.name,
-        }),
-      ),
-    [criticisms],
-  )
+  // The criticism a Reader note asked for, lit until the reader
+  // scrolls by hand.
   const [pinnedId, setPinnedId] = usePinnedEntry(surface)
-  const [activeId, setActiveId] = useState<string | null>(null)
-  // The active entry is the last criticism whose top has scrolled past the
-  // top third of the page, as in the Reader.
-  useEffect(() => {
-    const page = surface.current
-    if (!page || entries.length === 0) return
-    const update = () => {
-      const line = page.getBoundingClientRect().top + page.clientHeight / 3
-      let current: string | null = entries[0].id
-      for (const entry of entries) {
-        const section = document.getElementById(entry.id)
-        if (section && section.getBoundingClientRect().top <= line) current = entry.id
-        else if (section) break
-      }
-      setActiveId(current)
-    }
-    update()
-    page.addEventListener('scroll', update, { passive: true })
-    return () => page.removeEventListener('scroll', update)
-  }, [entries])
   const jump = useCallback(
-    (target: string) => {
+    (number: number) => {
+      const target = criticismDomId(number)
       setPinnedId(target)
-      const page = surface.current
-      const section = document.getElementById(target)
-      if (!page || !section) return
-      const offset = section.getBoundingClientRect().top - page.getBoundingClientRect().top
-      const top = page.scrollTop + offset - HEADING_ROOM
-      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      if (typeof page.scrollTo === 'function')
-        page.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
-      else page.scrollTop = top
+      // A criticism the filter hides is shown, by showing every one.
+      const criticism = criticisms?.[number - 1]
+      if (criticism && !passes(criticism, filter)) {
+        setFilter('all')
+        remember({ filter: 'all' })
+      }
+      // After the filter's render, so the pair is on the page.
+      requestAnimationFrame(() => {
+        const page = surface.current
+        const pair = document.getElementById(target)
+        if (!page || !pair) return
+        const offset = pair.getBoundingClientRect().top - page.getBoundingClientRect().top
+        const top = page.scrollTop + offset - HEADING_ROOM
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        if (typeof page.scrollTo === 'function')
+          page.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
+        else page.scrollTop = top
+      })
     },
-    [setPinnedId],
+    [setPinnedId, criticisms, filter, remember],
   )
   // Opened from a Reader note's card ("Read in Criticisms"): at that
   // criticism, once the criticisms are on the page.
   useEffect(() => {
     if (!ready || !id) return
     const number = takeFocus(id)
-    if (number) jump(criticismDomId(number))
+    if (number) jump(number)
   }, [ready, id, jump])
 
   const load = useCallback(
@@ -460,32 +889,20 @@ export default function Criticisms({
     },
     [dispatch, thread.id],
   )
+  const actions = useMemo<PaperActions>(() => ({ drawn, onOpen, onShow }), [drawn, onOpen, onShow])
+
+  const addressedCount = (criticisms ?? []).filter((criticism) => criticism.ways.length > 0).length
+  const filters: [CriticismsFilter, string, number][] = [
+    ['all', 'All', criticisms?.length ?? 0],
+    ['addressed', 'Addressed', addressedCount],
+    ['unaddressed', 'Not yet addressed', (criticisms?.length ?? 0) - addressedCount],
+  ]
 
   return (
-    <div
-      className="criticisms"
-      data-tour="criticisms"
-      style={{ '--contents-width': `${rail.panel.width}px` } as CSSProperties}
-    >
-      {entries.length > 0 && (
-        <ContentsRail
-          rail={rail}
-          entries={entries}
-          activeId={pinnedId ?? activeId}
-          onPick={jump}
-          id="criticisms-contents"
-          tour="criticisms-contents"
-        />
-      )}
-      {/* The overlays and the button over the page go over the page, not
-          the whole card, so the ↑ centres over the criticisms, not the
-          contents. */}
-      <div
-        className={`criticisms-main${rail.glide ? ` glide-${rail.glide}` : ''}`}
-        onAnimationEnd={(event) => rail.onGlideEnd(event.animationName)}
-      >
-        {/* The page scrolls inside a frame that doesn't, so the overlays and
-            the button over the page (the ↑, or Back to top) stay put. */}
+    <div className="criticisms" data-tour="criticisms">
+      {/* The overlays and the button over the page go over the page, so the
+          ↑ stays put while the page scrolls under it. */}
+      <div className="criticisms-main">
         <div
           className="criticisms-page"
           ref={surface}
@@ -494,11 +911,13 @@ export default function Criticisms({
           <div className="criticisms-inner">
             <header className="criticisms-head">
               <p className="criticisms-kicker">Criticisms</p>
-              <h1>What the field objected to</h1>
+              <h1>What the field objected to, and how it has been addressed</h1>
               <p className="criticisms-paper">{paper?.title ?? thread.title}</p>
               <p className="criticisms-hint">
                 Not conference reviews: the later literature’s objections, each quoted from the
-                paper that raised it.
+                paper that raised it, beside the ways papers raising it addressed it. Addressed
+                isn’t settled: each way has its own trade-offs, and a criticism can be met several
+                ways and stay live.
               </p>
             </header>
             {state.status === 'loading' && (
@@ -523,19 +942,39 @@ export default function Criticisms({
                     <p className="criticisms-source" data-tour="criticisms-source">
                       {provenance(state.card)}
                     </p>
-                    <div className="criticisms-list" data-tour="criticisms-list">
-                      {state.card.themes.map((criticism, index) => (
-                        <CriticismSection
-                          key={criticism.name}
-                          criticism={criticism}
-                          number={index + 1}
-                          drawn={drawn}
-                          onOpen={onOpen}
-                          onShow={onShow}
-                          all={expanded.includes(criticism.name)}
-                          onToggle={() => toggle(criticism.name)}
-                        />
+                    <div
+                      className="criticisms-filters"
+                      role="group"
+                      aria-label="Which criticisms to show"
+                      data-tour="criticisms-filters"
+                    >
+                      {filters.map(([key, label, count]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`criticisms-filter${filter === key ? ' on' : ''}`}
+                          aria-pressed={filter === key}
+                          onClick={() => pickFilter(key)}
+                        >
+                          {label} <span className="criticisms-filter-count">{count}</span>
+                        </button>
                       ))}
+                    </div>
+                    <div className="criticisms-list" data-tour="criticisms-list">
+                      {state.card.themes.map((criticism, index) =>
+                        passes(criticism, filter) ? (
+                          <CriticismPair
+                            key={criticism.name}
+                            criticism={criticism}
+                            number={index + 1}
+                            first={index === 0}
+                            lit={pinnedId === criticismDomId(index + 1)}
+                            actions={actions}
+                            away={full === index + 1}
+                            onOpen={() => setFull(index + 1)}
+                          />
+                        ) : null,
+                      )}
                     </div>
                   </>
                 ) : (
@@ -580,6 +1019,15 @@ export default function Criticisms({
             else page.scrollTop = 0
           }}
         />
+        {full !== null && criticisms?.[full - 1] && (
+          <FullView
+            key={full}
+            criticism={criticisms[full - 1]}
+            number={full}
+            actions={actions}
+            onClosed={closeFull}
+          />
+        )}
       </div>
     </div>
   )

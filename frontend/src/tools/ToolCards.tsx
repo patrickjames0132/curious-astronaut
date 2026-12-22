@@ -159,8 +159,8 @@ const CARDS: ToolCard[] = [
     working: 'Gathering',
     title: 'Criticisms',
     blurb:
-      'What the field objected to: the weaknesses later papers found, each quoted from ' +
-      'the paper that raised it.',
+      'What the field objected to, and how it has been addressed: the weaknesses later ' +
+      'papers found, each quoted from the paper that raised it.',
     icon: <QuoteIcon />,
     needs: 'reviews',
   },

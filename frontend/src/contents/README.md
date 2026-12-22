@@ -4,7 +4,9 @@ The **contents rail**: a page's sections down its left edge, following the
 reading, one click to any of them. Born in the Reader (v8.37.0) and pulled
 out here when the Criticisms card wanted the same one (2026-10-27, Patrick:
 "a table of contents just like the Reader"), so the two read as one control
-and can't drift apart.
+and can't drift apart. The Criticisms redesign (2026-12-21) dropped the rail
+from that card, so the rail is the Reader's alone again; Criticisms still
+borrows `usePinnedEntry` to keep the criticism a Reader note asked for lit.
 
 ```
 ContentsRail.tsx — the rail (open, or folded to its line) and its hooks:
@@ -22,24 +24,21 @@ level 1–3, a number for the number column, the title as shown and as plain
 text for the tooltip) and **which one is active**, and gets a click back as
 `onPick(id)`. Working out what's being read stays with the host, because only
 it knows its page: the Reader follows headings in the text and places in the
-PDF; Criticisms follows its numbered sections. Both use the same rule, the
-last section whose top has passed the top third of the page.
+PDF, by the rule of the last section whose top has passed the top third of
+the page.
 
 The rail owns the panel, through `useContentsRail(openKey, widthKey)`:
 whether it's open, its width, the slide, and the glide. Each host passes its
-own localStorage keys, so folding the Criticisms contents leaves the Reader's
-open (`ca.readerContentsOpen` / `Width`, `ca.criticismsContentsOpen` /
-`Width`). The host sets **`--contents-ink`**, its accent (the Reader's coral,
-the Criticisms orange), and **`--contents-width`** (the rail's width, for the
-glide) on an ancestor.
+own localStorage keys (the Reader's are `ca.readerContentsOpen` / `Width`).
+The host sets **`--contents-ink`**, its accent (the Reader's coral), and
+**`--contents-width`** (the rail's width, for the glide) on an ancestor.
 
 `usePinnedEntry(pane)` keeps a clicked entry lit until the reader scrolls by
 hand (wheel, touch, pointer or key on the page): two sections close together
 would otherwise light the later one, both having passed the top third once
-the jump lands.
+the jump lands. The Criticisms card uses it for a Reader note's criticism.
 
-`useTourRail(rail, staged)` serves the guided tour's Contents stop in both
-hosts: while `staged`, a folded rail opens so the stop has something to
+`useTourRail(rail, staged)` serves the guided tour's Contents stop: while `staged`, a folded rail opens so the stop has something to
 spotlight, and it folds again once the walk moves on, only if the tour was
 what opened it.
 
@@ -85,20 +84,18 @@ what opened it.
 
 - `reader/Reader.tsx` — the paper's sections (to subsubsections) or its
   PDF's outline.
-- `criticisms/Criticisms.tsx` — the card's criticisms, by number; drawn
-  only when there are some.
+- `criticisms/Criticisms.tsx` — `usePinnedEntry` only, for a Reader note's
+  criticism (the rail itself until the redesign).
 
 ## Help surfaces
 
-Each host's tour has its own Contents step (`tour/steps.ts`, on
-`data-tour="reader-contents"` and `"criticisms-contents"`, passed in as
-`tour`). Change what the rail does and update both.
+The Reader's tour has a Contents step (`tour/steps.ts`, on
+`data-tour="reader-contents"`, passed in as `tour`). Change what the rail
+does and update it.
 
 ## Verified by
 
 `test/contents/ContentsRail.test.tsx`: entries by number, the active one, a
-pick, and folding under its own key. The hosts' tests cover it in place:
+pick, and folding under its own key. Its host's tests cover it in place:
 `test/reader/Reader.test.tsx` (the drag resize and fold, the bump, the PDF
-outline's numbers) and `test/criticisms/Criticisms.test.tsx` (numbered
-entries, a click lighting one, its keys apart from the Reader's, no rail on
-an empty card).
+outline's numbers).

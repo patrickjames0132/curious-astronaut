@@ -20,6 +20,13 @@ for word; the models choose and group, they never write a quote.
 Model failures propagate (the route answers 502); a verdict missing from a
 batch counts as not a critique.
 
+**Ways** (the Criticisms redesign, ``address``): a third pass, after the
+grouping. The strong model reads each criticism's citers' abstracts and
+says which of them *address* the criticism, how, and at what cost; code
+keeps a way only when its paper is one of that criticism's own citers. The
+model writes the how, so it's held to the abstract: addressed is never
+"solved", and a trade-off is given only where a source states one.
+
 **Pins** (v8.54.0, ``place``): a third, separate call for the Reader's margin
 notes, once a card exists. The strong model reads the paper's sections and
 pins a criticism to the passage it is about, quoting it; code keeps a pin
@@ -42,6 +49,10 @@ from pydantic_ai import Agent
 from ... import factory, prompts, streams
 from ..tutor import PaperSection
 from .config import (
+    ADDRESS_ABSTRACT_CHARS,
+    ADDRESS_AGENT_ID,
+    ADDRESS_MAX_WAYS,
+    ADDRESS_SYSTEM_PROMPT,
     GROUP_AGENT_ID,
     GROUP_SYSTEM_PROMPT,
     JUDGE_AGENT_ID,
@@ -153,11 +164,44 @@ class Criticism(BaseModel):
     summary: str
 
 
+class Candidate(BaseModel):
+    """A citer that raised a criticism, as the address pass is told about it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    year: int | None = None
+    abstract: str
+    sentence: str
+
+
+class Way(BaseModel):
+    """One way a criticism was addressed (see ``ADDRESS_SYSTEM_PROMPT``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    criticism: int
+    paper: str
+    approach: str
+    how: str
+    tradeoff: str | None = None
+
+
+class Ways(BaseModel):
+    """The addresser's structured output."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ways: list[Way]
+
+
 # No model at construction: each run passes `factory.model_for`, so a blank
 # config can't stop the app booting and a settings edit needs no restart.
 judge_agent: Agent[None, Judgements] = Agent(output_type=Judgements, instructions=[JUDGE_SYSTEM_PROMPT, prompts.today])
 group_agent: Agent[None, Themes] = Agent(output_type=Themes, instructions=[GROUP_SYSTEM_PROMPT, prompts.today])
 place_agent: Agent[None, Pins] = Agent(output_type=Pins, instructions=[PLACE_SYSTEM_PROMPT, prompts.today])
+address_agent: Agent[None, Ways] = Agent(output_type=Ways, instructions=[ADDRESS_SYSTEM_PROMPT, prompts.today])
 
 
 def _target_line(target: Target) -> str:
@@ -293,6 +337,72 @@ def review(target: Target, sentences: list[Sentence]) -> Review:
     if not sentences:
         return Review(themes=[], critiques=0, judged=0)
     return streams.run(_review(target, sentences))
+
+
+def verify_ways(ways: Ways, candidates: dict[int, list[Candidate]]) -> list[Way]:
+    """Keep only ways whose paper raised that criticism.
+
+    Args:
+        ways: The addresser's output.
+        candidates: Each criticism's citers, by its number, as the model was
+            shown them.
+
+    Returns:
+        Ways whose criticism exists and whose paper is one of its candidates,
+        at most ``ADDRESS_MAX_WAYS`` a criticism and one per paper, in the
+        model's order; a blank trade-off becomes None. Each one dropped is
+        logged.
+    """
+    kept: list[Way] = []
+    seen: set[tuple[int, str]] = set()
+    per_criticism: dict[int, int] = {}
+    for way in ways.ways:
+        allowed = {candidate.id for candidate in candidates.get(way.criticism, [])}
+        if way.paper not in allowed or not way.approach.strip() or not way.how.strip():
+            log.info("reviewer: dropped way %s by %r", way.criticism, way.paper)
+            continue
+        if (way.criticism, way.paper) in seen or per_criticism.get(way.criticism, 0) >= ADDRESS_MAX_WAYS:
+            continue
+        seen.add((way.criticism, way.paper))
+        per_criticism[way.criticism] = per_criticism.get(way.criticism, 0) + 1
+        tradeoff = (way.tradeoff or "").strip() or None
+        kept.append(way.model_copy(update={"tradeoff": tradeoff}))
+    return kept
+
+
+def address(target: Target, criticisms: list[Criticism], candidates: dict[int, list[Candidate]]) -> list[Way]:
+    """The ways a card's criticisms were addressed, by the papers raising them.
+
+    One structured call: each criticism with its candidates (title, year,
+    abstract cut to ``ADDRESS_ABSTRACT_CHARS``, and the sentence raising it),
+    then :func:`verify_ways`.
+
+    Args:
+        target: The paper under review.
+        criticisms: The card's criticisms, numbered as the card numbers them.
+        candidates: Each criticism's citers that have an abstract, by number.
+
+    Returns:
+        The verified ways; none (and no model call) when no criticism has a
+        candidate. A criticism none of its papers addresses has none.
+
+    Raises:
+        Exception: Model failures propagate; the route answers 502.
+    """
+    if not any(candidates.get(criticism.number) for criticism in criticisms):
+        return []
+    parts = [_target_line(target), "\n"]
+    for criticism in criticisms:
+        parts.append(f"\nCRITICISM {criticism.number}. {criticism.name}: {criticism.summary}\n")
+        for candidate in candidates.get(criticism.number, []):
+            abstract = candidate.abstract[:ADDRESS_ABSTRACT_CHARS]
+            parts.append(
+                f"  [{candidate.id}] {candidate.title} ({candidate.year or 'n.d.'})\n"
+                f"    raises it: {candidate.sentence}\n"
+                f"    abstract: {abstract}\n"
+            )
+    result = streams.run(address_agent.run("".join(parts), model=factory.model_for(ADDRESS_AGENT_ID)))
+    return verify_ways(result.output, candidates)
 
 
 def comparable(text: str) -> str:

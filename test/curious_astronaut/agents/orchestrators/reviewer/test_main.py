@@ -181,3 +181,68 @@ def test_place_shows_the_model_every_section_and_criticism():
 def test_place_without_criticisms_or_sections_asks_nothing():
     assert reviewer.place([], SECTIONS) == []
     assert reviewer.place(CRITICISMS, []) == []
+
+
+CANDIDATES = {
+    1: [
+        reviewer.Candidate(id="P1", title="FlashAttention-2", year=2023,
+                           abstract="Exact attention in tiles. " + "x" * 3000, sentence="Attention is quadratic."),
+        reviewer.Candidate(id="P2", title="Restormer", year=2021,
+                           abstract="Attention across channels.", sentence="SA grows with resolution."),
+    ],
+    2: [reviewer.Candidate(id="P3", title="BLOOM", year=2022, abstract="ALiBi.", sentence="Fixed embeddings did worse.")],
+}
+
+ADDRESSED = [
+    reviewer.Criticism(number=1, name="Quadratic cost", summary="Cost grows with length."),
+    reviewer.Criticism(number=2, name="Positional embeddings", summary="Fixed ones underperform."),
+]
+
+
+def test_address_keeps_only_ways_by_a_criticisms_own_citers():
+    prompts: list[str] = []
+
+    def addresser(messages, info):
+        prompts.append(messages[0].parts[-1].content)
+        return answer(info, {"ways": [
+            {"criticism": 1, "paper": "P1", "approach": "Tiled exact attention",
+             "how": "Never writes the full matrix.", "tradeoff": "  "},
+            # The same paper twice for one criticism: kept once.
+            {"criticism": 1, "paper": "P1", "approach": "Again", "how": "Again.", "tradeoff": None},
+            # P3 raised criticism 2, not 1: dropped.
+            {"criticism": 1, "paper": "P3", "approach": "ALiBi", "how": "Biases.", "tradeoff": None},
+            {"criticism": 2, "paper": "P3", "approach": "A distance penalty", "how": "ALiBi.",
+             "tradeoff": "Favours nearby tokens."},
+            # No such criticism, and an invented paper: both dropped.
+            {"criticism": 9, "paper": "P1", "approach": "X", "how": "Y.", "tradeoff": None},
+            {"criticism": 2, "paper": "P9", "approach": "X", "how": "Y.", "tradeoff": None},
+        ]})
+
+    with reviewer_main.address_agent.override(model=FunctionModel(addresser)):
+        ways = reviewer.address(TARGET, ADDRESSED, CANDIDATES)
+
+    assert [(way.criticism, way.paper, way.tradeoff) for way in ways] == [
+        (1, "P1", None), (2, "P3", "Favours nearby tokens.")]
+    [prompt] = prompts
+    # Each criticism with its candidates, their sentences and cut abstracts.
+    assert "CRITICISM 1. Quadratic cost" in prompt and "[P2] Restormer (2021)" in prompt
+    assert "raises it: Fixed embeddings did worse." in prompt
+    assert "x" * 3000 not in prompt
+
+
+def test_address_caps_the_ways_per_criticism():
+    many = {1: [reviewer.Candidate(id=f"P{index}", title=f"Paper {index}", abstract="A fix.", sentence="Bad.")
+                for index in range(1, 6)]}
+    ways = reviewer.Ways(ways=[
+        reviewer.Way(criticism=1, paper=f"P{index}", approach="A fix", how="Fixes it.") for index in range(1, 6)
+    ])
+    assert [way.paper for way in reviewer.verify_ways(ways, many)] == ["P1", "P2", "P3"]
+
+
+def test_no_candidates_means_no_address_call():
+    def never(messages, info):
+        raise AssertionError("the model was called")
+
+    with reviewer_main.address_agent.override(model=FunctionModel(never)):
+        assert reviewer.address(TARGET, ADDRESSED, {}) == []
+        assert reviewer.address(TARGET, ADDRESSED, {1: []}) == []
