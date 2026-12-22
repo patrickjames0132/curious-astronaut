@@ -29,6 +29,8 @@ reader/
   glide.ts        — every scroll the Reader makes itself, kept to its target as the page settles
   paperRefs.ts    — a place an answer names ("Section 4.2"), found in the document and jumped to
                     once the Reader opens (v9.21.0, Nova in Skylab)
+  openReaderAt.ts — a quoted paper's Reader, opened at its quote and lit (v9.105.0:
+                    the Criticisms card's and Frontier's open questions' quotes)
   useAnchoredCard.ts — when a card shows, stays and goes, and where it sits
   selectionText.ts — what a highlight says (formulas as LaTeX) and where it's from
   askReader.ts    — the Reader Assistant's asking: what it sends, the
@@ -576,7 +578,12 @@ pointing at **the passage itself**, only **once a card exists**, and a
   putting them out (Patrick, 2026-12-14). Each note asks by its slot, and
   `Reader` shows the newest request (`lightCriticism`): a card closing can't
   put out a passage another note just lit, and a pinned card's passage
-  comes back once a note hovered over it lets go.
+  comes back once a note hovered over it lets go. Its boxes wear
+  `is-criticism`, not `criticism` (v9.105.0): that is the Criticisms card's
+  pair since v9.96.0, whose `position: relative` won over the box's
+  `absolute`, so every lit passage sat half a line low and off to the side
+  (Patrick). They are also measured again whenever the column reflows (a
+  `ResizeObserver` on the article, as an answer's passages are), not once.
 - **In the PDF view too.** The pins' quotes are found in the PDF's own
   words by the server (`/pdf-find`, `useCriticismPdfNotes`), so the text's
   pins serve the PDF and nothing is asked of the model twice; each note

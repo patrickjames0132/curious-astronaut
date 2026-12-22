@@ -1,0 +1,27 @@
+/* A quoted paper's links and tools (QuoteTools.tsx): Abstract ↗ and PDF ↗
+   at their small size, then Show in Citation Graph and Open in Reader as
+   chips of the same shape (`.paper-link-small`), each with its tool's mark.
+   The glow is `.glow-btn`'s (app.css), as the chips'. */
+.quote-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.quote-tool {
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.quote-tool svg {
+  flex: none;
+}
+.quote-tool:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}

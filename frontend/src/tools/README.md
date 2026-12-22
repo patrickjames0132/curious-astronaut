@@ -5,6 +5,8 @@ when it gets a thread of its own. The paper sits at the top (title, authors and
 year, then the TL;DR or, failing that, the abstract cut to four lines). Below it
 is a grid of cards, one per tool that works on the paper. The layout follows a
 gallery of launchers: an icon tile, a title and a one-line description.
+The Citation Graph's and the Reader's marks live in `ui/toolIcons.tsx`
+(v9.105.0), so the quote lines' buttons that open those tools wear them too.
 
 ```
 tools/
@@ -292,6 +294,8 @@ the Knowledge Graph.
 card's review): a citing paper shown in the Citation Graph from Criticisms
 puts it on the graph, and it returns to the same place in the reviews, which
 keep how far down you were and which themes showed all their quotes. The
-pill's words follow the tool it returns to (`RETURN_PILLS` in `App.tsx`), and
-it carries `data-return` so each tour targets its own: the Knowledge Graph's
-tour explains "Back to reading", the Citation Graph's "Back to Criticisms".
+pill's words follow the tool it returns to (`RETURN_PILLS` in
+`ReturnPill.tsx`), and it carries `data-return` so each tour targets its own:
+the Knowledge Graph's tour explains "Back to reading", the Citation Graph's
+"Back to Criticisms". **"Back to Frontier"** (v9.105.0) is the same, after an
+open question's quote showed its paper in the graph.

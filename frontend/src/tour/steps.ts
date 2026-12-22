@@ -568,8 +568,9 @@ export const CRITICISMS_TOUR: TourStep[] = [
     title: 'Follow up a paper',
     body:
       'Every paper on this card works the same way. Click its title to open it in a new ' +
-      'Exploration; Abstract and PDF open it outside the app; “Show in Citation Graph” ' +
-      'finds it on this paper’s graph, adding it there if the graph doesn’t draw it yet.',
+      'Exploration; Abstract and PDF open it outside the app; the graph button finds it on ' +
+      'this paper’s Citation Graph, adding it there if the graph doesn’t draw it yet; and ' +
+      '“Open in Reader” opens it in the Reader, at the quote, lit.',
   },
   {
     target: '[data-tour="criticism-quotes"]',
@@ -678,7 +679,9 @@ export const FRONTIER_TOUR: TourStep[] = [
       'window’s arXiv papers (up to 30: the most cited, and the related ones most citers ' +
       'recommended) and group what they left unsolved into a few questions. Each shows who ' +
       'raises it, newest first, in their own words; click a question to open it in full, ' +
-      'with every paper’s quote, or a paper to open it; page through them from the bar above. ' +
+      'with every paper’s quote, or a paper to open it. Under each quote, as on the ' +
+      'Criticisms card: Abstract, PDF, “Show in Citation Graph”, and “Open in Reader”, ' +
+      'at that quote. Page through them from the bar above. ' +
       'While it works, the tab spins. One model call ' +
       'per window, kept for the day.',
   },

@@ -250,8 +250,35 @@ it('gives every paper its title, Abstract and PDF links, and the Citation Graph'
   expect(screen.getByRole('link', { name: /PDF/ }).getAttribute('href')).toBe(
     'https://arxiv.org/pdf/2006.04768',
   )
-  // One per paper: all four quotes are on the page.
+  // One per paper: all four quotes are on the page, each with the Reader too.
   expect(screen.getAllByRole('button', { name: 'Show in Citation Graph' })).toHaveLength(4)
+  expect(screen.getAllByRole('button', { name: 'Open in Reader' })).toHaveLength(4)
+})
+
+it('opens a quoting paper’s Reader at its quote, here (v9.105.0)', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchPaperDetail').mockImplementation(async (seed: string) => ({
+    id: `s2-${seed}`,
+    title: 'Linformer',
+    arxiv_id: seed,
+    year: 2020,
+    citation_count: 1,
+    url: null,
+  }))
+  const store = mount()
+  await screen.findByText('Linformer')
+  const [first] = screen.getAllByRole('button', { name: 'Open in Reader' })
+  expect(first.getAttribute('title')).toBe('Open this paper in the Reader, at this quote, lit')
+  fireEvent.click(first)
+  // Linformer's own thread, in this exploration, on its Reader (by its
+  // arXiv id, which opens under any provider).
+  await waitFor(() => {
+    const record = store.getState().explorations
+    const active = record.byId[record.activeId]
+    const opened = active.threads.find((item) => item.id === active.activeThreadId)!
+    expect(opened.identity).toBe('s2:s2-2006.04768')
+    expect(opened.tool).toBe('reader')
+  })
 })
 
 it('pairs a criticism with every way it was addressed', async () => {

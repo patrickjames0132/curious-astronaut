@@ -16,11 +16,13 @@
 import type { ThreadTool } from '../store/explorations'
 import { useToolNav } from './toolNav'
 
-/** The pill's words, by the tool it returns to: the Reader or Criticisms.
- *  Both reopen where the reader left off. */
+/** The pill's words, by the tool it returns to: the Reader, Criticisms or
+ *  (v9.105.0, from an open question's quote) Frontier. Each reopens where
+ *  the reader left off. */
 export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: string }>> = {
   reader: { label: 'Back to reading', title: 'Back to where you were in the paper' },
   reviews: { label: 'Back to Criticisms', title: 'Back to where you were in the criticisms' },
+  frontier: { label: 'Back to Frontier', title: 'Back to where you were in Frontier' },
 }
 
 /**

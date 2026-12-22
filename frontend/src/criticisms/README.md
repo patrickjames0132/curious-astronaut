@@ -128,12 +128,20 @@ straight rip off the Reader". What it settled:
   remembered with the scroll and the filter.
 - **Filters**: All / Addressed / Not yet addressed, with counts. The picked one is teal
   (as an applied Paper filters chip is), since in light mode every pill,
-  Gather again and Show in Citation Graph wear Nova's chat bar's darker
+  Gather again and the quote lines' buttons wear Nova's chat bar's darker
   edge, and an outline alone couldn't say which is picked.
 - **Every paper, the same line.** A quoting or addressing paper alike: its
   title opens it in a new Exploration (as Frontier's titles do), then
-  **Abstract ↗ / PDF ↗** (`ui/PaperLinks`, small) and **Show in Citation
-  Graph**.
+  `ui/QuoteTools` (v9.105.0, shared with Frontier's open questions):
+  **Abstract ↗ / PDF ↗** (`ui/PaperLinks`, small), then two chips of
+  their shape, each with the mark of the tool it opens (`ui/toolIcons`,
+  the card home's own) and its words (icons alone, first, lost them,
+  Patrick at review): **Show in Citation Graph** and **Open in Reader** (Patrick:
+  "taking the user to the Reader where the quote is on the paper",
+  `reader/openReaderAt`): the paper's thread here (or its own, never a new
+  exploration) on its Reader, the quote lit and scrolled to as a Nova
+  answer's quotes are. A way has no quote (it's written from the
+  abstract), so its Open in Reader opens the paper at the top.
 
 ## From the Reader (v8.54.0)
 
@@ -220,6 +228,17 @@ Under each quote and each way, the paper's title, year and citations, and:
   'graph' }`, so the graph shows **Back to Criticisms** in its ↑'s place,
   and back means the same place: the card remembers, per paper for the
   session, how far down it was scrolled and the filter (not the full view).
+  With the graph's mark since v9.105.0, a chip like Abstract's.
+- **Open in Reader** (v9.105.0) — `reader/openReaderAt`: the paper
+  opens as `figures/openFigure`'s `openPaperAt` opens a figure's paper (its
+  thread here, else its own in this exploration, by the id its title
+  opens by), on its Reader, then the quote is lit with `passagesLit` and
+  scrolled to, found by its words in the text view and by the server in
+  the PDF's. It's left once the Reader is mounted, since a light left
+  before only lights. A quote the paper's text doesn't hold (S2's citing
+  sentences are its own extraction) lights nothing, and the paper is
+  still open at the top. No way back is set: it's another paper's thread,
+  and the threads strip leads back.
 
 Often the paper naming a weakness is the one that fixed it (*Linformer*,
 *FlashAttention*), which is why the graph is one click away.

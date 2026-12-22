@@ -248,8 +248,12 @@
   stroke: var(--criticisms-ink);
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--criticisms-ink) 70%, transparent));
 }
-.reader-text-lit.criticism,
-.reader-pdf-lit.criticism {
+/* `is-criticism`, not `criticism`: that's the Criticisms card's pair
+   (v9.96.0), whose `position: relative` won over the box's `absolute` and
+   pushed every lit passage half a line down and off to the side (Patrick,
+   2026-12-22). */
+.reader-text-lit.is-criticism,
+.reader-pdf-lit.is-criticism {
   background: color-mix(in srgb, var(--criticisms-ink) 36%, transparent);
 }
 /* Its card: the citation card in orange, as the concept card is in gold. */

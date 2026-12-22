@@ -893,13 +893,26 @@ export default function Reader({
   const openCriticismNumber = openCriticism ? criticismOf(openCriticism.id) : null
   // A hovered note's passage in the text, as boxes behind it like a lit
   // answer's; in the PDF, as places the pages draw.
-  const criticismBoxes = useMemo(
-    () =>
-      criticismLight && 'ranges' in criticismLight && articleRef.current
-        ? boxesOf(criticismLight.ranges, articleRef.current)
-        : [],
-    [criticismLight],
-  )
+  // A criticism's passage, lit in the text: measured again whenever the
+  // column reflows, as an answer's passages are (the card opening, the notes
+  // moving into the margin, the contents folding). Measured once, it stayed
+  // where the words had been, half a line low and off to the side (Patrick,
+  // 2026-12-22).
+  const [criticismBoxes, setCriticismBoxes] = useState<LitBox[]>([])
+  useLayoutEffect(() => {
+    const article = articleRef.current
+    if (!criticismLight || !('ranges' in criticismLight) || !article) {
+      setCriticismBoxes([])
+      return
+    }
+    const { ranges } = criticismLight
+    const measure = () => setCriticismBoxes(boxesOf(ranges, article))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(article)
+    return () => observer.disconnect()
+  }, [criticismLight])
   const criticismPlaces =
     criticismLight && 'places' in criticismLight ? criticismLight.places : undefined
   const openConcept = conceptCard.card
@@ -1548,7 +1561,7 @@ export default function Reader({
           {criticismBoxes.map((box, index) => (
             <div
               key={`criticism:${index}`}
-              className="reader-text-lit criticism"
+              className="reader-text-lit is-criticism"
               aria-hidden="true"
               style={box}
             />

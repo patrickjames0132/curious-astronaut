@@ -810,6 +810,36 @@ it('shows open questions the server kept, and says why when there are none', asy
   expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
 })
 
+it('gives each open question’s quote the Criticisms card’s buttons (v9.105.0)', async () => {
+  // Citer 1 is a related paper the graph doesn't draw: it can't be shown
+  // there (an edge would say it cites the paper).
+  const papers = CARD.papers.map((paper, index) =>
+    index === 1 ? { ...paper, relation: 'related' as const } : paper,
+  )
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue({ ...CARD, papers })
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  vi.spyOn(api, 'peekFrontierOpen').mockResolvedValue(OPEN)
+  vi.spyOn(api, 'fetchGraph').mockRejectedValue(new Error('offline'))
+  vi.spyOn(api, 'fetchGraphStream').mockRejectedValue(new Error('offline'))
+  const store = mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  await screen.findByText('Long horizons stay hard.')
+  const quotes = screen.getByRole('generic', { name: 'Quotes raising open question 1' })
+  const graphButtons = within(quotes).getAllByRole('button', { name: 'Show in Citation Graph' })
+  expect(within(quotes).getAllByRole('button', { name: 'Open in Reader' })).toHaveLength(2)
+  expect((graphButtons[1] as HTMLButtonElement).disabled).toBe(true)
+  expect(graphButtons[1].getAttribute('title')).toMatch(/a related paper, which doesn’t cite it/)
+  // A citer goes to the graph, with the way back to Frontier, and the
+  // question stays shut.
+  fireEvent.click(graphButtons[0])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const record = store.getState().explorations
+  const thread = record.byId[record.activeId].threads.find((item) => item.id === THREAD.id)!
+  expect(thread.returnTo).toEqual({ tool: 'frontier', from: 'graph' })
+  expect(thread.tool).toBe('graph')
+})
+
 it('says why open questions failed, and tries again', async () => {
   vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)

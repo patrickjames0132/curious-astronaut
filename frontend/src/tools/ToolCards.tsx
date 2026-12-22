@@ -19,6 +19,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { BookIcon, GraphIcon } from '../ui/toolIcons'
 import { useEffect, type ReactNode } from 'react'
 import { fetchPaperDetail, type PaperDetails } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
@@ -63,24 +64,6 @@ interface ToolCard {
  *  yet openable. */
 const SKYLAB_FOR_SOURCE_SOON = true
 
-/** A small node-and-edge mark: the citation graph.
- * @returns The icon.
- */
-function GraphIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-        <path d="M7 7l10 3M7 7l3 10M17 10l-7 7" />
-      </g>
-      <g fill="currentColor">
-        <circle cx="7" cy="7" r="2.6" />
-        <circle cx="17" cy="10" r="2.2" />
-        <circle cx="10" cy="17" r="2.2" />
-      </g>
-    </svg>
-  )
-}
-
 /** A root branching downward: prerequisites unfolding beneath a paper.
  * @returns The icon.
  */
@@ -95,20 +78,6 @@ function NetworkIcon() {
         <circle cx="6" cy="16" r="2.2" />
         <circle cx="18" cy="16" r="2.2" />
         <circle cx="18" cy="20.5" r="1.6" />
-      </g>
-    </svg>
-  )
-}
-
-/** An open book: the paper itself.
- * @returns The icon.
- */
-function BookIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5Z" />
-        <path d="M12 6.5v13" />
       </g>
     </svg>
   )

@@ -487,6 +487,11 @@
   margin-top: 4px;
   font-size: 12.5px;
 }
+/* The quote's links and tools, a little apart from the line naming its
+   paper (Patrick, 2026-12-22: "a little too close for comfort"). */
+.frontier-quote .quote-tools {
+  margin-top: 10px;
+}
 .frontier-quote-paper {
   padding: 0;
   border: 0;

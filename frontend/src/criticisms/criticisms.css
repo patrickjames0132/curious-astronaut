@@ -559,28 +559,6 @@
   color: var(--muted);
   font-size: 12px;
 }
-.criticism-paper-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.criticism-graph {
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-  transition: border-color var(--motion-pop) var(--ease-rise);
-}
-.criticism-graph:hover,
-.criticism-graph:focus-visible {
-  border-color: var(--accent);
-}
-
 /* A darker edge in light mode for the card's pills and buttons, as Nova's
    chat bar has (.bar-toggle, Patrick 2026-12-15): the default border all
    but vanishes on the light page. :where keeps it at the base rules'
@@ -588,7 +566,4 @@
 :where(:root[data-theme='light']) :is(.criticisms-filter, .criticisms-again) {
   border-color: color-mix(in srgb, var(--muted) 45%, transparent);
   box-shadow: var(--composer-shadow);
-}
-:where(:root[data-theme='light']) .criticism-graph {
-  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
 }

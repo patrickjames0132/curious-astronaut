@@ -44,6 +44,7 @@ import { useFeatureReady } from '../setup/readiness'
 import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
 import { FullView } from '../ui/openInFull'
+import QuoteTools from '../ui/QuoteTools'
 import WorkingDots from '../ui/WorkingDots'
 import { publishedOn } from './window'
 
@@ -183,23 +184,37 @@ function emptyReason(answer: FrontierOpen): string {
   return 'The papers read don’t name anything they left open.'
 }
 
+/** What a quoted paper's line can do, from the Frontier card. */
+export interface QuoteActions {
+  /** Open a paper as its own thread. */
+  onOpen: (paper: FrontierPaper) => void
+  /** Whether it can be shown in this paper's Citation Graph. */
+  canShow: (paper: FrontierPaper) => boolean
+  /** Show it there. */
+  onShow: (paper: FrontierPaper) => void
+  /** The Citation Graph button's tooltip: what it does, or why it can't. */
+  showTitle: (paper: FrontierPaper) => string
+  /** Open its Reader at a quote. */
+  onRead: (paper: FrontierPaper, quote: string) => void
+}
+
 /**
  * One paper's quote, and the line that names it.
  *
  * @param props Component props.
  * @param props.raiser The paper and its sentence.
  * @param props.paper Its row, when the card has it.
- * @param props.onOpen Open a paper as its own thread.
+ * @param props.actions What a quoted paper's line can do.
  * @returns The quote.
  */
 function Quote({
   raiser,
   paper,
-  onOpen,
+  actions,
 }: {
   raiser: FrontierRaiser
   paper: FrontierPaper | undefined
-  onOpen: (paper: FrontierPaper) => void
+  actions: QuoteActions
 }) {
   const date = paper ? publishedOn(paper.pub_date, paper.year) : ''
   return (
@@ -210,7 +225,7 @@ function Quote({
           <button
             type="button"
             className="frontier-quote-paper"
-            onClick={() => onOpen(paper)}
+            onClick={() => actions.onOpen(paper)}
             title="Open this paper as its own exploration"
           >
             {paper.title}
@@ -222,6 +237,21 @@ function Quote({
           {[date, raiser.section].filter(Boolean).join(' · ')}
         </span>
       </figcaption>
+      {paper && (
+        // As the Criticisms card's quotes have (Patrick, 2026-12-22: these
+        // had none of the buttons).
+        <QuoteTools
+          paper={paper}
+          show={{
+            title: actions.showTitle(paper),
+            onClick: actions.canShow(paper) ? () => actions.onShow(paper) : null,
+          }}
+          read={{
+            title: 'Open this paper in the Reader, at this quote, lit',
+            onClick: () => actions.onRead(paper, raiser.quote),
+          }}
+        />
+      )}
     </figure>
   )
 }
@@ -247,19 +277,19 @@ function questionDomId(number: number): string {
  * @param props.number Its place, from 1.
  * @param props.question The question.
  * @param props.byId The card's rows, by id.
- * @param props.onOpen Open a paper as its own thread.
+ * @param props.actions What a quoted paper's line can do.
  * @returns The card's contents.
  */
 function QuestionBody({
   number,
   question,
   byId,
-  onOpen,
+  actions,
 }: {
   number: number
   question: FrontierQuestion
   byId: Map<string, FrontierPaper>
-  onOpen: (paper: FrontierPaper) => void
+  actions: QuoteActions
 }) {
   const latest = byId.get(question.raisers[0]?.paper_id ?? '')
   const latestOn = latest ? publishedOn(latest.pub_date, latest.year) : ''
@@ -294,7 +324,7 @@ function QuestionBody({
             key={raiser.paper_id}
             raiser={raiser}
             paper={byId.get(raiser.paper_id)}
-            onOpen={onOpen}
+            actions={actions}
           />
         ))}
       </div>
@@ -312,7 +342,7 @@ function QuestionBody({
  * @param props.byId The card's rows, by id.
  * @param props.away Whether it's lifted into the full view (left as a gap).
  * @param props.onFull Open it in full.
- * @param props.onOpen Open a paper as its own thread.
+ * @param props.actions What a quoted paper's line can do.
  * @returns The question's card.
  */
 function Question({
@@ -321,14 +351,14 @@ function Question({
   byId,
   away,
   onFull,
-  onOpen,
+  actions,
 }: {
   number: number
   question: FrontierQuestion
   byId: Map<string, FrontierPaper>
   away: boolean
   onFull: () => void
-  onOpen: (paper: FrontierPaper) => void
+  actions: QuoteActions
 }) {
   const onClick = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
@@ -350,7 +380,7 @@ function Question({
       onClick={onClick}
       onKeyDown={onKeyDown}
     >
-      <QuestionBody number={number} question={question} byId={byId} onOpen={onOpen} />
+      <QuestionBody number={number} question={question} byId={byId} actions={actions} />
     </li>
   )
 }
@@ -361,17 +391,17 @@ function Question({
  * @param props Component props.
  * @param props.query The paper and window.
  * @param props.papers The card's rows, to name the papers quoted.
- * @param props.onOpen Open a paper as its own thread.
+ * @param props.actions What a quoted paper's line can do.
  * @returns The tab's body.
  */
 export default function OpenQuestions({
   query,
   papers,
-  onOpen,
+  actions,
 }: {
   query: FrontierQuery
   papers: FrontierPaper[]
-  onOpen: (paper: FrontierPaper) => void
+  actions: QuoteActions
 }) {
   const key = keyOf(query)
   const ready = useFeatureReady('open')
@@ -563,7 +593,7 @@ export default function OpenQuestions({
                   byId={byId}
                   away={full === number}
                   onFull={() => setFull(number)}
-                  onOpen={onOpen}
+                  actions={actions}
                 />
               ))}
             </ol>
@@ -587,7 +617,7 @@ export default function OpenQuestions({
             number={full}
             question={answer.questions[full - 1]}
             byId={byId}
-            onOpen={onOpen}
+            actions={actions}
           />
         </FullView>
       )}
