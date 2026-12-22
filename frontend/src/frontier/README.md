@@ -26,6 +26,9 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
                limits
 Briefing.tsx — the briefing panel over the table (stage 3): Write
                briefing, the summary's numbered citations, the themes
+OpenQuestions.tsx — the What's still open tab (stage 4): Find open
+               questions, its progress, each question with who raises it
+               and their quotes
 relatedFrom.ts — how many newest citers are asked for related papers
                (Settings → Frontier), kept in localStorage, live
 window.ts    — the window: presets to ISO dates (pure, tested apart), the
@@ -95,8 +98,9 @@ page of one order.
   a time), each wearing its dot.
 * **Pages:** 10, 20 (the default, as v0), 50 or 100 per page. ‹ › step a
   page, « » jump to the first and last, and "Page [n] of N" takes a typed
-  page (`PageBox`: Enter or leaving the box goes, clamped; Escape puts it
-  back), since the arrows alone take a while on a long table (Patrick,
+  page (Enter or leaving the box goes, clamped; Escape puts it back; since
+  v9.100.0 the tools are `ui/Pager`, shared with the Criticisms card and
+  tinted green here by `--pager-ink`), since the arrows alone take a while on a long table (Patrick,
   2026-12-21). Any change
   to the window, sort, search or chips goes back to page 1; a page turn
   scrolls back to the table's top if it was scrolled past.
@@ -298,11 +302,69 @@ without the researcher's model (`useFeatureReady('briefing')`).
 * Hidden while the table is a start borrowed from another window (stage 2's
   head start), since the briefing is about the window's own papers.
 
-## Later stages
+## Two tabs, and What's still open (stage 4, v9.101.0)
 
-There are no tabs yet. The tab bar arrives with stage 4's **What's still
-open**, when there's a second tab to switch to (Patrick, 2026-12-19).
-Stages 2–5 are in `OnePager.md`'s Frontier item.
+The tab bar arrived with stage 4, when there was a second tab to switch to
+(Patrick, 2026-12-19): **What's new** (the briefing and the table) and
+**What's still open** (`OpenQuestions.tsx`), under the header, whose title
+and hint follow the tab. Both share the window controls and the count line,
+since the open questions read the same window's papers. The tab is part of
+the card's remembered place (`Place.tab`).
+
+What's still open works like the briefing: **Find open questions** on the
+reader's word (`POST /api/frontier/open`; Patrick, 2026-12-21: opt-in, like
+the briefing), answers and requests kept per window (`ANSWERS`, `ASKING`),
+a quiet `peek` on load so a refresh keeps the day's answer, and **Find
+again** for a fresh one (not "Look again": the card's own button already
+says that, and two of them confused the tests, so they'd confuse a reader).
+While it works, a sage progress bar and "Reading papers, 12 of 30" as each
+render arrives, then "Finding the open questions" (`PROGRESS`, a store a
+remount rejoins).
+
+* **A question** (`Question`): its number, the question, "Raised by N
+  papers · latest Dec 10, 2026", one sentence on what's open, and the
+  quotes, newest first. **Every card is one height** (240px), as the
+  Criticisms card's (Patrick, 2026-12-22): its head stays put, the summary
+  held to two lines (the whole text its tooltip), "· N quotes" on the
+  who-line, and the quotes scroll beneath, fading at the foot. **A click opens it in
+  full** (`FullQuestion`, 2026-12-22): the Criticisms card's view, brought
+  over by Patrick, with its pieces (`ui/openInFull.tsx`). Anywhere on the
+  card that isn't a button (or a text selection) opens it; from the
+  keyboard, Enter on the focused card. In two steps each way, as there:
+  the card slides from the page to the middle as it is (its width and
+  height kept) over the darkened card, then grows to its whole summary and
+  every paper's quote,
+  never taller than the window less a 48px margin (past that it scrolls).
+  The dark, Esc or the collapse mark plays it backwards: it folds to its
+  page height in place, then slides home, and the card (a gap meanwhile,
+  `.away`) comes back. The view is portalled into `.frontier-main`, since
+  `.frontier-inner` is a size container and would trap it. Hovered, a
+  question wears a green outline. Not remembered: a moment's view.
+* **Paged** as the Criticisms card's pairs are (Patrick, 2026-12-22): a bar
+  over the questions that sticks to the top, "1–5 of 6 open questions",
+  then `ui/Pager`'s « ‹ Page [n] of N › » and Per page (3, 5 or 10, five
+  at first), tinted green by `--pager-ink`. The numbers run on across the
+  pages; the page and Per page are kept per window for the session, and a
+  fresh search starts at page 1.
+* **Leaving mid-search** (Find again, then away and back) shows the search
+  still under way, not the answer it's replacing; the briefing's Write
+  again likewise (Patrick, 2026-12-22: it showed the old text, and no sign
+  it was writing).
+* **Spinners while it works** (2026-12-22): the briefing's writing and the
+  questions' finding register in `tools/busy` under the paper id the look
+  uses (`frontier:<id>:briefing:…`, `frontier:<id>:open:…`), so the card
+  home's Frontier card spins for them too, and each tab wears a spinner on
+  its label while its own work runs.
+* **A quote** is the paper's own sentence (the server checked it), with the
+  paper's title (a button that opens it as its own thread, as a row does),
+  its date and the section it came from.
+* **Nothing found** says why: no arXiv papers in the window (only those can
+  be read section by section), none with a section to read, or none naming
+  anything open.
+* Waits while the table is a start borrowed from another window, since it
+  reads the window's own papers.
+
+Stage 5 (news from the web scout) is in `OnePager.md`'s Frontier item.
 
 ## Verified by
 
@@ -316,7 +378,12 @@ summaries, the TL;DR cell and the links, paging and per page, sorting,
 search and chips, the briefing (written on the word, citations, themes as
 filters, folding, streaming with its numbers plain until the end, a
 failure and its retry; its client's event stream in
-`test/api/frontier.test.ts`), the dots and the Citers/Related chips, the page box and
+`test/api/frontier.test.ts`), the tabs and What's still open (found on
+the word with progress, quotes, a question opened in full and closed
+by Esc and Close, the tab's and card home's spinners while finding and
+while writing the briefing, opening a quoted paper, a
+kept answer with its empty reason, a failure and its retry; its client's
+stream in the same API test), the dots and the Citers/Related chips, the page box and
 « », window changes and the custom dates' Search, the head start from
 another window's card, both retries, empty, opening a citer,
 the Columns menu and the columns it leaves, folding on a narrow card, a

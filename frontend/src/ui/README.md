@@ -19,10 +19,21 @@ ui/
                          chips' glow became the shared `.glow-btn`
                          (`app.css`, v9.73.0), worn by the graph's
                          Interconnect chip too
+  openInFull.tsx       — the pieces of a card's full view (a click lifts it
+                         to the middle over a darkened page, then grows
+                         it): the two steps' timings and easing,
+                         `canAnimate`, `shiftTo` and the expand / collapse
+                         `ResizeMark`; the Criticisms card's pairs
+                         (v9.96.0) and Frontier's open questions (v9.101.0)
+  Pager.tsx            — the paging tools: « ‹ Page [n] of N › » (the n a
+                         box to type a page into) and Per page, with
+                         `pageOf`; Frontier's table bar's first, shared
+                         when the Criticisms card paged its pairs
+                         (v9.100.0), tinted per card by `--pager-ink`
   WorkingDots.tsx      — an ellipsis whose dots pulse in turn, after a
                          word saying what's under way: the Citation Graph's
                          working word (v9.73.0) and Frontier's briefing
-                         "Writing…" (shared since v9.93.0)
+                         "Writing…" (shared since v9.95.0)
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)

@@ -13,7 +13,9 @@ orchestrators/
   figure_finder/  — one-shot: boxes the figures on one page image (v9.64.0)
   reviewer/       — the Criticisms card: what later papers objected to
   briefer/        — the Frontier card's briefing: a window's papers
-                    summarized and grouped into themes (v9.93.0)
+                    summarized and grouped into themes (v9.95.0)
+  questioner/     — the Frontier card's What's still open (v9.101.0): the problems a
+                    window's papers left unsolved, as open questions
   tutor/          — the knowledge network: prerequisites and their lessons
   router/         — which of the two a typed message wants
 ```

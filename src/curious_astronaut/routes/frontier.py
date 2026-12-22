@@ -22,11 +22,12 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..agents import factory
-from ..agents.orchestrators import briefer
+from ..agents.orchestrators import briefer, questioner
 from ..integrations import openalex
 from ..integrations import semantic_scholar as s2
 from ..services import frontier
 from ..services import graph as graph_service
+from ..services.frontier import still_open
 from .sse import sse, sse_response
 
 log = logging.getLogger(__name__)
@@ -171,5 +172,66 @@ def api_frontier_briefing() -> ResponseReturnValue:
             log.warning("frontier: the briefing of %s failed", paper["id"], exc_info=True)
             yield sse("error", {"message": "The model couldn't write the briefing — try again "
                                            "in a moment."})
+
+    return sse_response(frames())
+
+
+@bp.post("/api/frontier/open")
+def api_frontier_open() -> ResponseReturnValue:
+    """The Frontier card's open questions for one paper and window (stage 4, v9.101.0), streamed.
+
+    Body:
+        As ``POST /api/frontier``: ``{paper, provider?, since, until, fresh?,
+        peek?, related_from?}``; ``fresh`` writes it anew instead of using
+        today's, and ``peek`` asks only for today's: a ``done`` if there is
+        one, else an empty stream, never a model call.
+
+    Returns:
+        A ``text/event-stream`` of ``progress`` events (``{read, total}``,
+        the papers fetched so far), then one ``done`` (``{questions, read,
+        tried, arxiv, total}``, see ``still_open.open_events``) or one ``error``
+        (``{message}``: the provider or the model failed). HTTP 400 for a
+        body with no paper id or a bad window, 503 when the researcher's
+        model isn't set up, both before the stream starts.
+    """
+    payload = request.get_json(silent=True) or {}
+    raw = payload.get("paper")
+    if not isinstance(raw, dict) or not raw.get("id"):
+        return jsonify({"error": "paper.id is required"}), 400
+    try:
+        since, until = frontier.parse_window(payload.get("since"), payload.get("until"))
+    except ValueError:
+        return jsonify({"error": "since and until must be dates, since first"}), 400
+    if not factory.agent_ready(questioner.AGENT_ID):
+        return jsonify({"error": "Set up a model for the researcher in Settings to find "
+                                 "open questions."}), 503
+    paper = {field: raw.get(field) for field in _PAPER_FIELDS}
+    raw_from = payload.get("related_from")
+    related_from = (raw_from if isinstance(raw_from, int) and not isinstance(raw_from, bool)
+                    else frontier.RELATED_FROM)
+    provider = graph_service.resolve_provider(payload.get("provider"))
+    fresh = payload.get("fresh") is True
+    peek = payload.get("peek") is True
+
+    # Everything the stream needs is read above: the generator runs after the
+    # request context is gone (see routes/sse.py).
+    def frames() -> Iterator[str]:
+        try:
+            for kind, value in still_open.open_events(paper, provider, since, until,
+                                                        fresh=fresh, peek=peek,
+                                                        related_from=related_from):
+                yield sse(kind, value)
+        except s2.S2Error:
+            log.warning("frontier: S2 failed for the open questions of %s", paper["id"], exc_info=True)
+            yield sse("error", {"message": "Semantic Scholar didn't answer — try again in a "
+                                           "moment."})
+        except openalex.OpenAlexError:
+            log.warning("frontier: OpenAlex failed for the open questions of %s", paper["id"],
+                        exc_info=True)
+            yield sse("error", {"message": "OpenAlex didn't answer — try again in a moment."})
+        except Exception:
+            log.warning("frontier: the open questions of %s failed", paper["id"], exc_info=True)
+            yield sse("error", {"message": "The model couldn't find the open questions — try "
+                                           "again in a moment."})
 
     return sse_response(frames())

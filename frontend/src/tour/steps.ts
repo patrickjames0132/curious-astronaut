@@ -495,9 +495,10 @@ export const CARDS_TOUR: TourStep[] = [
 
 /**
  * The Criticisms card, in the tool tours' order: the card and where its
- * criticisms come from, the briefing, the filters, then one criticism taken
+ * criticisms come from, the briefing, the filters and the pager, then one criticism taken
  * apart (its heading, a quote, a paper's links, its scrolling quotes, the ways it was
- * addressed), Gather again at the end, then the way back, and Nova. The
+ * addressed), then the way back, and Nova; Gather again comes after where the
+ * criticisms come from, since it sits on that line. The
  * stops on the list scroll to their target and back, as the Reader's do.
  */
 export const CRITICISMS_TOUR: TourStep[] = [
@@ -518,6 +519,13 @@ export const CRITICISMS_TOUR: TourStep[] = [
       'corpus, it’s the most recent citers instead, and the line says so.',
   },
   {
+    target: '[data-tour="criticisms-again"]',
+    title: 'Gather again',
+    body:
+      'Up here at the right, this reads the citing sentences again and regroups them, ' +
+      'replacing this card. Worth it when a paper has picked up new citers since.',
+  },
+  {
     target: '[data-tour="criticisms-briefing"]',
     title: 'Where the critique stands',
     body:
@@ -531,6 +539,15 @@ export const CRITICISMS_TOUR: TourStep[] = [
     body:
       'Show every criticism, only those some paper has addressed, or only those not yet ' +
       'addressed: the open problems.',
+  },
+  {
+    target: '[data-tour="criticisms-pager"]',
+    presentIf: '[data-tour="criticisms-pager"]',
+    title: 'Page through',
+    body:
+      'Which criticisms you’re seeing, how many to a page, and the arrows to the next and ' +
+      'previous page, as Frontier’s table has them. Type a page number in the box and press ' +
+      'Enter to go straight there. The bar stays at the top as you scroll down.',
   },
   {
     target: '[data-tour="criticism-first"] h2',
@@ -570,13 +587,6 @@ export const CRITICISMS_TOUR: TourStep[] = [
       'how, and its trade-off where the paper or its critics state one. Addressed isn’t ' +
       'solved: each way has its own downsides, and a criticism can be met several ways and ' +
       'stay open. A dashed box means none of the papers raising it shows a way around it.',
-  },
-  {
-    target: '[data-tour="criticisms-again"]',
-    title: 'Gather again',
-    body:
-      'At the end of the list, this reads the citing sentences again and regroups them, ' +
-      'replacing this card. Worth it when a paper has picked up new citers since.',
   },
   {
     target: '[data-tour="tool-return"][data-return="reader"]',
@@ -621,6 +631,15 @@ export const FRONTIER_TOUR: TourStep[] = [
       'involved: the list comes straight from the paper’s data source.',
   },
   {
+    target: '[data-tour="frontier-tabs"]',
+    presentIf: '[data-tour="frontier-tabs"]',
+    title: 'Two tabs',
+    body:
+      'What’s new is the window’s papers, in a table. What’s still open is what those papers ' +
+      'say they left unsolved: their limitations and future work, grouped into open questions. ' +
+      'Both share the window below.',
+  },
+  {
     target: '[data-tour="frontier-window"]',
     title: 'Pick a window',
     body:
@@ -649,6 +668,19 @@ export const FRONTIER_TOUR: TourStep[] = [
       'each claim numbered to its paper, plus the few themes they fall into. Click a number ' +
       'to open that paper, or a theme to show only its papers. One model call per window, ' +
       'kept for the day; click the title to fold it away.',
+  },
+  {
+    target: '[data-tour="frontier-open"]',
+    presentIf: '[data-tour="frontier-open"]',
+    title: 'What’s still open',
+    body:
+      'Find open questions has Nova read the limitations and future-work sections of the ' +
+      'window’s arXiv papers (up to 30: the most cited, and the related ones most citers ' +
+      'recommended) and group what they left unsolved into a few questions. Each shows who ' +
+      'raises it, newest first, in their own words; click a question to open it in full, ' +
+      'with every paper’s quote, or a paper to open it; page through them from the bar above. ' +
+      'While it works, the tab spins. One model call ' +
+      'per window, kept for the day.',
   },
   {
     target: '[data-tour="frontier-search"]',

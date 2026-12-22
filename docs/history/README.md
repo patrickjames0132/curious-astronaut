@@ -213,6 +213,8 @@
 
 ## Saved sessions & workspaces
 
+- `v9.101.0` [Frontier card, stage 4: What's still open, open questions from the papers' own limitations and future work](saved-sessions/v9.101.0-frontier-card-stage-4-whats-still-open.md)
+- `v9.100.0` [Criticisms paged with Frontier's pager, the filters on its line, and Gather again up top](saved-sessions/v9.100.0-criticisms-paged.md)
 - `v9.98.0` [Criticisms: Nova's briefing in the lane chart's place](saved-sessions/v9.98.0-criticisms-briefing.md)
 - `v9.96.0` [Criticisms redesign: problem → ways addressed pairs, opening in full](saved-sessions/v9.96.0-criticisms-redesign-problem-ways-addressed.md)
 - `v9.95.0` [Frontier card, stage 3: the briefing, streamed, with themes that filter the table](saved-sessions/v9.95.0-frontier-card-stage-3-briefing.md)

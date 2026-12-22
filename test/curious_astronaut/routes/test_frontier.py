@@ -126,3 +126,35 @@ def test_briefing_route_needs_a_model_and_streams_or_names_what_failed(client, m
     body = client.post("/api/frontier/briefing", json=BODY).get_data(as_text=True)
     assert "event: error" in body and "briefing" in body
     assert client.post("/api/frontier/briefing", json={"since": "x"}).status_code == 400
+
+
+def test_open_route_needs_a_model_and_streams_progress_then_the_answer(client, monkeypatch):
+    from curious_astronaut.agents import factory
+    from curious_astronaut.services.frontier import still_open
+
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
+    assert client.post("/api/frontier/open", json=BODY).status_code == 503
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: True)
+    seen = []
+
+    def open_events(paper, provider, since, until, *, fresh=False, peek=False, related_from=-1):
+        seen.append((provider, fresh, peek, related_from))
+        yield "progress", {"read": 1, "total": 2}
+        yield "done", {"questions": [], "read": 0, "tried": 2, "arxiv": 2, "total": 5}
+
+    monkeypatch.setattr(still_open, "open_events", open_events)
+    response = client.post("/api/frontier/open",
+                           json={**BODY, "fresh": True, "peek": False, "related_from": 3})
+    body = response.get_data(as_text=True)
+    assert response.mimetype == "text/event-stream"
+    assert 'event: progress\ndata: {"read": 1, "total": 2}' in body and "event: done" in body
+    assert seen == [("s2", True, False, 3)]
+
+    def broken(*args, **kwargs):
+        yield "progress", {"read": 0, "total": 2}
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(still_open, "open_events", broken)
+    body = client.post("/api/frontier/open", json=BODY).get_data(as_text=True)
+    assert "event: error" in body and "open questions" in body
+    assert client.post("/api/frontier/open", json={"since": "x"}).status_code == 400

@@ -200,7 +200,7 @@ const CARDS: ToolCard[] = [
     blurb:
       'What’s new around the paper: the papers that cited it recently, and related new work ' +
       'that didn’t, over a window you pick, in a table to sort, search and page through, ' +
-      'with a briefing on where the field went.',
+      'with a briefing on where the field went, and what those papers say is still open.',
     icon: <HorizonIcon />,
   },
 ]
@@ -260,7 +260,8 @@ export default function ToolCards({
   // A spinner on each card whose tool is still working in the background
   // (Patrick, 2026-11-06). The graph's build is a thunk on the workspace,
   // which is this (the active) thread's; the Knowledge Graph's breakdowns
-  // and lessons, Criticisms' gathering and Frontier's looking register in
+  // and lessons, Criticisms' gathering and Frontier's looking (and its
+  // briefing and open questions, under the same prefix) register in
   // `./busy`, the last two by the same paper id they fetch for; the Reader's reading-in of the
   // paper, by the ref it reads by (`documentRef`).
   const building = useAppSelector((state) => state.workspace.loading)

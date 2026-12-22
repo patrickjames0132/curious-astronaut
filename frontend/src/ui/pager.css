@@ -1,0 +1,103 @@
+/* The shared paging tools (Pager.tsx): « ‹ Page [n] of N › » and Per page.
+   Lifted from Frontier's table bar (v9.90.0) when the Criticisms card took
+   them too; each card sets --pager-ink to its own colour for hover and
+   focus. */
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* "Page [n] of N": the n is a box to type a page into. */
+.pager-of {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+.pager-input {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.pager-input:hover,
+.pager-input:focus-visible {
+  border-color: var(--pager-ink, var(--accent));
+  outline: none;
+}
+.pager button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pager button:hover:not(:disabled),
+.pager button:focus-visible {
+  border-color: var(--pager-ink, var(--accent));
+  color: var(--text-strong);
+}
+.pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.per-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* The native arrow sat hard against the edge (Patrick), so it's hidden and
+   a chevron drawn in its place, with room either side. */
+.pager-select {
+  position: relative;
+  display: inline-flex;
+}
+.pager-select::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.pager-select:hover::after {
+  border-color: var(--text-strong);
+}
+.per-page select {
+  height: 30px;
+  padding: 0 30px 0 10px;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.per-page select:focus-visible {
+  border-color: var(--pager-ink, var(--accent));
+  outline: none;
+}

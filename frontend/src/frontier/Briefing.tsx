@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier card's briefing (stage 3, v9.93.0): the window's papers
+ * The Frontier card's briefing (stage 3, v9.95.0): the window's papers
  * summarized in Nova's lecture voice and grouped into a few labelled themes,
  * every claim cited. A panel over the table, folded to one line until
  * opened (the caret at the bar's far end); written on the reader's word
@@ -27,6 +27,7 @@ import {
   type FrontierTheme,
 } from '../api'
 import { useFeatureReady } from '../setup/readiness'
+import { trackBusy } from '../tools/busy'
 import Fold from '../ui/Fold'
 import WorkingDots from '../ui/WorkingDots'
 
@@ -101,7 +102,12 @@ function write(query: FrontierQuery, fresh: boolean): Promise<FrontierBriefing> 
   const out = WRITING.get(key)
   if (out && !fresh) return out
   setLive(key, '')
-  const request = fetchFrontierBriefing(query, fresh, (text) => setLive(key, text))
+  // Registered with the card home's spinner and the tab's, by the paper id
+  // Frontier's look uses (`tools/busy`).
+  const request = trackBusy(
+    `frontier:${query.paper.id}:briefing:${key}`,
+    fetchFrontierBriefing(query, fresh, (text) => setLive(key, text)),
+  )
   WRITING.set(key, request)
   request
     .then((found) => BRIEFS.set(key, found))
@@ -201,9 +207,12 @@ export default function Briefing({
     | { status: 'ready'; briefing: FrontierBriefing }
     | { status: 'error'; message: string }
   >(() => {
+    // A write still out wins over the briefing it's replacing (Patrick,
+    // 2026-12-22: Write again, leave and come back showed the old text,
+    // and no sign it was writing).
+    if (WRITING.has(key)) return { status: 'writing' }
     const known = BRIEFS.get(key)
-    if (known) return { status: 'ready', briefing: known }
-    return WRITING.has(key) ? { status: 'writing' } : { status: 'idle' }
+    return known ? { status: 'ready', briefing: known } : { status: 'idle' }
   })
   const [open, setOpen] = useState(() => OPENED.has(key))
   // The window on screen now, so a write that finishes after the reader
@@ -217,15 +226,15 @@ export default function Briefing({
     let cancelled = false
     const known = BRIEFS.get(key)
     setOpen(OPENED.has(key))
-    if (known) setState({ status: 'ready', briefing: known })
-    else if (WRITING.has(key)) {
+    if (WRITING.has(key)) {
       setState({ status: 'writing' })
       WRITING.get(key)!
         .then((found) => !cancelled && setState({ status: 'ready', briefing: found }))
         .catch(
           (error: Error) => !cancelled && setState({ status: 'error', message: error.message }),
         )
-    } else {
+    } else if (known) setState({ status: 'ready', briefing: known })
+    else {
       setState({ status: 'idle' })
       // After a page refresh this module has forgotten, but the server kept
       // the day's briefing: ask for it, folded, so the caret and Write again

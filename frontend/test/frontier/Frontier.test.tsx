@@ -5,7 +5,7 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Frontier, {
@@ -24,13 +24,16 @@ import explorations, {
 import { inWindow } from '../../src/frontier/table'
 import { windowDates } from '../../src/frontier/window'
 import * as api from '../../src/api'
+import { forgetBusy, isBusy } from '../../src/tools/busy'
 import type { FrontierCard, FrontierPaper } from '../../src/api'
 
 beforeEach(() => {
   forgetFrontier()
+  forgetBusy()
   localStorage.clear()
   // No briefing kept on the server unless a test says so.
   vi.spyOn(api, 'peekFrontierBriefing').mockResolvedValue(null)
+  vi.spyOn(api, 'peekFrontierOpen').mockResolvedValue(null)
 })
 afterEach(() => {
   cleanup()
@@ -548,6 +551,9 @@ it('streams the briefing as it is written, numbers plain until it ends', async (
   // Still writing: the number is plain text, not a button yet.
   expect(screen.queryByRole('button', { name: '1' })).toBeNull()
   expect(screen.getByText(/Writing/)).toBeTruthy()
+  // A spinner on the tab, and on the card home's Frontier card (busy).
+  expect(screen.getByRole('status', { name: 'Writing the briefing' })).toBeTruthy()
+  expect(isBusy('frontier:CorpusId:1:briefing:')).toBe(true)
   finish({
     summary: 'Offline play took off [1].',
     sources: { '1': 'CorpusId:100' },
@@ -557,6 +563,8 @@ it('streams the briefing as it is written, numbers plain until it ends', async (
   })
   expect(await screen.findByRole('button', { name: '1' })).toBeTruthy()
   expect(screen.queryByText(/Writing/)).toBeNull()
+  expect(screen.queryByRole('status', { name: 'Writing the briefing' })).toBeNull()
+  expect(isBusy('frontier:CorpusId:1:briefing:')).toBe(false)
 })
 
 it('shows a briefing the server kept, folded, and Write again writes anew', async () => {
@@ -583,6 +591,32 @@ it('shows a briefing the server kept, folded, and Write again writes anew', asyn
   expect(write).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Write again' }))
   expect(write).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function))
+  expect(await screen.findByText('Written anew.')).toBeTruthy()
+})
+
+it('shows Write again still writing after leaving the card and coming back', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  vi.spyOn(api, 'peekFrontierBriefing').mockResolvedValue({
+    summary: 'Kept from earlier [1].',
+    sources: { '1': 'CorpusId:100' },
+    themes: [],
+    read: 30,
+    total: 30,
+  })
+  let finish: (value: api.FrontierBriefing) => void = () => {}
+  vi.spyOn(api, 'fetchFrontierBriefing').mockImplementation(
+    () => new Promise((resolve) => (finish = resolve)),
+  )
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Write again' }))
+  // Leave mid-write and come back: still writing, not the old briefing.
+  cleanup()
+  mount()
+  expect(await screen.findByText(/Writing/)).toBeTruthy()
+  expect(screen.queryByText(/Kept from earlier/)).toBeNull()
+  expect(screen.getByRole('status', { name: 'Writing the briefing' })).toBeTruthy()
+  finish({ summary: 'Written anew.', sources: {}, themes: [], read: 30, total: 30 })
   expect(await screen.findByText('Written anew.')).toBeTruthy()
 })
 
@@ -651,6 +685,146 @@ it('offers a retry when the summaries fail', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await screen.findAllByText('A one-line summary.')
   expect(reads(details)).toHaveLength(2)
+})
+
+const OPEN: api.FrontierOpen = {
+  questions: [
+    {
+      question: 'Can long horizons be learned?',
+      summary: 'Credit assignment stays hard.',
+      raisers: [
+        { paper_id: 'CorpusId:100', quote: 'Long horizons stay hard.', section: '6 Limitations' },
+        { paper_id: 'CorpusId:101', quote: 'We leave horizons open.', section: 'Conclusion' },
+      ],
+    },
+  ],
+  read: 2,
+  tried: 2,
+  arxiv: 2,
+  total: 30,
+}
+
+it('finds open questions on the word, with progress, quotes and who raised them', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const seed = vi.spyOn(api, 'fetchPaperDetail').mockRejectedValue(new Error('offline'))
+  let finish: (value: api.FrontierOpen) => void = () => {}
+  const find = vi
+    .spyOn(api, 'fetchFrontierOpen')
+    .mockImplementation((_query, _fresh, onProgress) => {
+      onProgress?.({ read: 1, total: 2 })
+      return new Promise((resolve) => (finish = resolve))
+    })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  // The table and the briefing give way; the window controls stay.
+  expect(screen.queryByText('Citer 0')).toBeNull()
+  expect(screen.getByRole('heading', { level: 1, name: 'What’s still open' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Find open questions' }))
+  expect(find).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: 's2' }),
+    false,
+    expect.any(Function),
+  )
+  expect(await screen.findByText(/Reading papers, 1 of 2/)).toBeTruthy()
+  // A spinner on the tab, and on the card home's Frontier card (busy).
+  expect(screen.getByRole('status', { name: 'Finding open questions' })).toBeTruthy()
+  expect(isBusy('frontier:CorpusId:1:open:')).toBe(true)
+  finish(OPEN)
+  expect(await screen.findByText('Can long horizons be learned?')).toBeTruthy()
+  expect(screen.getByText(/Raised by 2 papers · latest Dec 19, 2026/)).toBeTruthy()
+  expect(screen.getByText('Long horizons stay hard.')).toBeTruthy()
+  await waitFor(() => expect(isBusy('frontier:CorpusId:1:open:')).toBe(false))
+  expect(screen.queryByRole('status', { name: 'Finding open questions' })).toBeNull()
+  // Every quote is on the card, scrolling beneath its head.
+  expect(screen.getByText(/· 2 quotes/)).toBeTruthy()
+  const quotes = screen.getByRole('generic', { name: 'Quotes raising open question 1' })
+  expect(within(quotes).getByText('We leave horizons open.')).toBeTruthy()
+  fireEvent.click(screen.getByText('Long horizons stay hard.'))
+  const full = screen.getByRole('dialog', { name: /Can long horizons be learned/ })
+  expect(within(full).getByText('We leave horizons open.')).toBeTruthy()
+  expect(
+    screen.getByRole('listitem', { name: /Open question 1 in full/ }).classList.contains('away'),
+  ).toBe(true)
+  // Esc puts it back; Enter on the question opens it again, Close shuts it.
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.keyDown(screen.getByRole('listitem', { name: /Open question 1 in full/ }), {
+    key: 'Enter',
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // A quoted paper opens as its own thread, without opening the question.
+  fireEvent.click(screen.getByRole('button', { name: 'Citer 0' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(seed).toHaveBeenCalledWith('2612.00001', 's2'))
+  // Back to the table.
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s new' }))
+  expect(await screen.findByText('Citer 1')).toBeTruthy()
+})
+
+it('pages the open questions, five to a page, and opens one on the second page', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  vi.spyOn(api, 'peekFrontierOpen').mockResolvedValue({
+    ...OPEN,
+    questions: Array.from({ length: 6 }, (_, index) => ({
+      question: `Question ${index + 1}?`,
+      summary: `Summary ${index + 1}.`,
+      raisers: [{ paper_id: 'CorpusId:100', quote: `Quote ${index + 1}.`, section: 'Conclusion' }],
+    })),
+  })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  expect(await screen.findByText('1–5 of 6 open questions')).toBeTruthy()
+  expect(screen.getByText('Question 5?')).toBeTruthy()
+  expect(screen.queryByText('Question 6?')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByText('6–6 of 6 open questions')).toBeTruthy()
+  expect(screen.queryByText('Question 1?')).toBeNull()
+  // Numbered across the pages, and it opens in full from there.
+  fireEvent.click(screen.getByText('Summary 6.'))
+  expect(screen.getByRole('dialog', { name: 'Open question 6: Question 6?' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  // Per page: three, back to the first page.
+  fireEvent.change(screen.getByRole('combobox', { name: 'Per page' }), { target: { value: '3' } })
+  expect(screen.getByText('1–3 of 6 open questions')).toBeTruthy()
+})
+
+it('shows open questions the server kept, and says why when there are none', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  vi.spyOn(api, 'peekFrontierOpen').mockResolvedValue({
+    ...OPEN,
+    questions: [],
+    read: 0,
+    tried: 0,
+    arxiv: 0,
+  })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  expect(await screen.findByText(/None of this window’s papers is on arXiv/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
+})
+
+it('says why open questions failed, and tries again', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const find = vi
+    .spyOn(api, 'fetchFrontierOpen')
+    .mockRejectedValueOnce(new Error('The model couldn’t find the open questions.'))
+    .mockResolvedValueOnce(OPEN)
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find open questions' }))
+  expect(await screen.findByText(/couldn’t find the open questions/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Can long horizons be learned?')).toBeTruthy()
+  expect(find).toHaveBeenCalledTimes(2)
 })
 
 it('opens a citing paper as its own thread, by arXiv id when it has one', async () => {
