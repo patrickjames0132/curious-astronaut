@@ -48,6 +48,22 @@ distinct papers raising it. A quote's paper is a trimmed node (`id`,
 `arxiv_id`, `title`, `year`, `authors`, `citation_count`, `url`): enough to
 show the line and open the paper.
 
+## The ways (the Criticisms redesign, 2026-12-21)
+
+Each theme also carries **`ways`**: how some of the papers raising it
+addressed it, `{approach, how, tradeoff, paper}`. `_ways` takes each theme's
+first `ADDRESS_CITERS` distinct papers (the most cited, since quotes are
+ordered by citation count), hydrates their abstracts in one
+`POST /paper/batch` (`s2.get_papers`, the corpus has no abstracts), and
+hands every criticism with its candidates to `reviewer.address`. A citer
+with no abstract isn't a candidate: the how is written from it. Each
+candidate is named to the model as `P1`, `P2`, … and mapped back to its
+trimmed node, so a way's paper is always one of that theme's own quotes'.
+
+No themes, no hydration and no call. A failed hydration propagates like the
+live fetch (the route answers 502) instead of caching a card whose
+criticisms would all read "Not yet addressed" for a month.
+
 ## The cache
 
 Each card is cached for `CACHE_SECONDS` (a month) under the paper's S2 ref.
@@ -89,9 +105,10 @@ reviewer's job, and its only consumer is the route that needs it.
 
 ## Verified by
 
-`test/curious_astronaut/services/reviews/test_reviews.py`, with both sources
-and the reviewer stubbed: `s2_ref`'s order, ids becoming quotes from real
-citers ordered by citation count, the live fallback, a paper S2 can't name
+`test/curious_astronaut/services/reviews/test_reviews.py`, with both sources,
+the abstracts and the reviewer stubbed: `s2_ref`'s order, ids becoming
+quotes from real citers ordered by citation count, the ways asked of the
+citers with abstracts (and none asked without themes), the live fallback, a paper S2 can't name
 (and a 404) answered without a model call, and the cache with `fresh`; the
 notes needing a card already gathered, pinned once per card and source, and
 none for a card without criticisms. The

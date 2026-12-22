@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.95.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.96.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1963,49 +1963,6 @@ than deleted so the plan doesn't get re-proposed.
         fixed-variance theme) or a stricter judge prompt. Patrick's call.
       - **Extraction artifacts** in quotes: "(cid:15)" for ε, ligatures
         ("ﬁ"). The ligatures are a cheap normalisation; the cid codes aren't.
-- [ ] **Criticisms redesign: problem → ways addressed** — sketched with
-      Patrick 2026-12-21 on a design canvas
-      (https://claude.ai/artifact/3cE2SpjJN3rAjzVjfnS4ef, artboard A), since
-      the card read as "very bland" and "a straight rip off the Reader".
-      Replaces three tickets filed the same morning: images on each criticism
-      (dropped), how the citing paper addresses it, and smooth Show more /
-      Show fewer (both folded in here).
-      **The shape.** Each criticism is a pair: the problem on the left (its
-      number, name, "Raised by N papers, 2020–2023", summary, **one** quote,
-      the rest behind a sliding Show more / Show fewer), an arrow, and on the
-      right **the ways it was addressed**, each its own approach, how it
-      works, its **trade-off**, and the paper, the first shown and the rest
-      behind the same sliding Show more (teal, folding apart from the
-      quotes). A criticism no citer addresses gets a dashed **Not yet
-      addressed** box. Above the pairs, **one lane chart** replaces the
-      contents rail: a row per criticism over 2017 → today, an orange dot per
-      paper raising it, a teal dot per paper addressing it, the line running
-      on to today (dashed if unaddressed), the right edge saying "2 ways
-      addressed" or "not yet addressed"; a click goes to its pair. Filters:
-      All / Addressed / Not yet addressed. Every paper on the card (quoting
-      or addressing) gets the same line: its title opens it in a new
-      Exploration (as Frontier's does), then **Abstract ↗ / PDF ↗**
-      (`ui/PaperLinks`) and **Show in Citation Graph**.
-      **Patrick's wording rule:** "addressed", never "answered" or "solved":
-      addressing isn't settling. A fix carries its own downsides and a
-      criticism can be met several ways and stay live, so the chart's line
-      never ends at a fix and the right side is plural. (Squares sized by
-      paper count were tried for the overview and dropped as redundant with
-      the pairs; the lane chart shows what the pairs don't, *when*.)
-      - **Release 1: the layout, on today's data.** Pairs (right side
-        "Not yet addressed" until release 2 supplies ways), the lane chart
-        from the quotes' years, the filters, sliding Show more, the
-        per-paper line; the contents rail goes. Tour, hints and READMEs in
-        the same change.
-      - **Release 2: the ways (the reviewer's new job).** Pick each
-        criticism's addressing papers from its own citers (checked in code to
-        be real citers, as quotes are) and write each way from that paper's
-        abstract. A trade-off only where a source states one (the paper's
-        own limitations, or a later citer criticising the fix), else none.
-        Bumps the card's cache version.
-      - **Release 3: polish.** Keep every critique's year (not only the
-        quoted papers') so the chart counts every paper raising it, plus
-        whatever the browser test turns up.
 - [ ] **Phase 6 — Slides from the lecture** — a deck built by the existing
       agent crew from lecture beats + already-mined paper figures.
       *(Renumbered from the retired audio phase, 2026-08-16. Patrick,

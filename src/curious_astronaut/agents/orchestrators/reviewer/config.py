@@ -2,8 +2,9 @@
 
 Description:
 The reviewer's words and knobs: the agent ids it borrows, its system
-prompts (the judge, the grouper, and the placer that pins a criticism to the
-paper for the Reader's margin notes), and its batch sizes.
+prompts (the judge, the grouper, the addresser that finds the ways each
+criticism was addressed, and the placer that pins a criticism to the paper
+for the Reader's margin notes), and its batch sizes.
 
 **No agent id of its own.** The judge runs on the summarizer's model (the
 crew's cheapest: it reads a few hundred sentences per paper) and the grouping
@@ -28,6 +29,22 @@ GROUP_AGENT_ID = "researcher"
 #: grouper's, since it reads the whole paper and must judge what a
 #: criticism is about.
 PLACE_AGENT_ID = "researcher"
+
+#: The agent whose model finds the ways a criticism was addressed (the
+#: Criticisms redesign): the grouper's, since it writes grounded prose from
+#: what it's shown.
+ADDRESS_AGENT_ID = "researcher"
+
+#: The citers of one criticism the address pass reads, the most cited first:
+#: a criticism raised by many papers is addressed by its strongest ones.
+ADDRESS_CITERS = 6
+
+#: An abstract's characters the address pass reads; an abstract longer than
+#: this is cut.
+ADDRESS_ABSTRACT_CHARS = 2000
+
+#: The most ways one criticism shows.
+ADDRESS_MAX_WAYS = 3
 
 #: The paper's characters the placer reads, shared among its sections; a
 #: section gets at least ``PLACE_MIN_CHARS``. The tutor's placer's budget.
@@ -104,4 +121,31 @@ PLACE_SYSTEM_PROMPT = (
     "tried, or about the field after it, gets no pin. A wrong pin is worse "
     f"than none. At most {PLACE_MAX_PINS} pins per criticism, the most "
     "telling first, and never invent text that isn't in the section."
+)
+
+ADDRESS_SYSTEM_PROMPT = (
+    "Later papers criticised a target paper. For each criticism you are given "
+    "the papers that raised it, each with an id, its title and year, its "
+    "abstract, and the sentence in which it raises the criticism. Some of "
+    "those papers do more than complain: their own work is a way around the "
+    "weakness (a cheaper method, a different design, a fix to a flawed "
+    "practice). For each paper whose abstract shows it addressing the "
+    "criticism, return a way:\n"
+    "- criticism: the criticism's number, as given.\n"
+    "- paper: the paper's id, exactly as given, from that criticism's own "
+    "list.\n"
+    "- approach: what the paper does about it, as a short headline of at "
+    "most 9 words ('Exact attention computed in on-chip tiles').\n"
+    "- how: one or two sentences on how it addresses the criticism, grounded "
+    "only in the abstract and the sentence.\n"
+    "- tradeoff: the approach's own cost, limit or risk, but only when the "
+    "abstract or a sentence you were shown states one. Otherwise null; never "
+    "supply a trade-off from your own knowledge.\n\n"
+    "Addressing is not solving: a way can carry its own downsides, and a "
+    "criticism can be addressed several ways and stay open, so never claim a "
+    "way settles it. Return a way only where the abstract plainly shows it: "
+    "a paper that names the weakness and works around it is not addressing "
+    "it, and a criticism none of its papers addresses gets no ways. A wrong "
+    f"way is worse than none. At most {ADDRESS_MAX_WAYS} ways per criticism, "
+    "the most direct first."
 )

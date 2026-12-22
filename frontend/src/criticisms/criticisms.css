@@ -1,12 +1,12 @@
-/* The Criticisms card: the contents rail on the left (`contents/`, the
-   Reader's, in orange), then a reading column like the card home's, with each
-   criticism a numbered section and its quotes set off by an orange rule. The
-   page scrolls; the shell's overlays sit over it. */
+/* The Criticisms card: a reading column of problem → ways pairs, each
+   opening in a full view on a click. The problem side is
+   the card's orange (--criticisms-ink), the ways side the app's teal
+   (--accent), and an unaddressed criticism a dashed box. The page scrolls;
+   the shell's overlays sit over it. */
 
 /* The frame holds still; the page scrolls inside it, so the overlays and
    the button over the page (the ↑, or Back to top) stay put. */
 .criticisms {
-  --contents-ink: var(--criticisms-ink);
   position: relative;
   flex: 1;
   min-width: 0;
@@ -24,21 +24,9 @@
   min-width: 0;
   overflow-y: auto;
 }
-/* The page's contents glide after the rail as it slides, as the Reader's
-   do (`contents-glide-*`); the page clips sideways meanwhile. */
-.criticisms-main.glide-open > :not(.criticisms-page),
-.criticisms-main.glide-open > .criticisms-page > * {
-  animation: contents-glide-open var(--motion-panel) var(--ease-rise) both;
-}
-.criticisms-main.glide-close > :not(.criticisms-page),
-.criticisms-main.glide-close > .criticisms-page > * {
-  animation: contents-glide-close var(--motion-panel) var(--ease-fade) both;
-}
-.criticisms-main:is(.glide-open, .glide-close) > .criticisms-page {
-  overflow-x: hidden;
-}
 .criticisms-inner {
-  max-width: 780px;
+  container: criticisms / inline-size;
+  max-width: 1160px;
   margin: 0 auto;
   padding: clamp(32px, 10vh, 96px) 32px 64px;
   box-sizing: border-box;
@@ -93,8 +81,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.criticisms-error button,
-.criticism-more {
+.criticisms-error button {
   padding: 0;
   border: 0;
   background: none;
@@ -102,8 +89,9 @@
   font: inherit;
   cursor: pointer;
 }
-/* "Gather again": a pill like the lesson panel's actions, its replay arrow
-   leading, lit in the card's orange on hover. */
+/* "Gather again": a pill like the filters at the top (no fill of its own,
+   which read darker than they do), its replay arrow leading, lit in the
+   card's orange on hover. */
 .criticisms-again {
   display: inline-flex;
   align-items: center;
@@ -112,7 +100,7 @@
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--chip);
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -130,88 +118,473 @@
   flex: none;
 }
 
-/* --- criticisms ------------------------------------------------------------ */
+/* --- filters ------------------------------------------------------------- */
+
+.criticisms-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.criticisms-filter {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    color var(--motion-pop) var(--ease-rise),
+    border-color var(--motion-pop) var(--ease-rise);
+}
+.criticisms-filter:hover {
+  color: var(--text-strong);
+}
+/* The one picked is teal, as an applied Paper filters chip is (.bar-toggle.on),
+   so the darker light-mode edge every pill has can't pass for a selection. */
+.criticisms-filter.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.criticisms-filter-count {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* --- the pairs ------------------------------------------------------------- */
 
 .criticisms-list {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
 }
+/* Problem, arrow, ways: side by side, stacked on a narrow card. Every pair
+   is one height (Patrick: different sizes were "wonky"); each card's list
+   scrolls inside it, and a click opens the pair in the full view. */
 .criticism {
+  --pair-height: 240px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  grid-template-rows: var(--pair-height);
+  border-radius: 14px;
+  outline: 1px solid transparent;
+  outline-offset: 6px;
+  scroll-margin-top: 24px;
+  cursor: pointer;
   animation: rise var(--motion-switch) var(--ease-rise) both;
+  transition: outline-color var(--motion-pop) var(--ease-rise);
 }
+/* Hovered (or its pill focused): the orange outline a Reader note's
+   criticism wears, around both cards and the arrow, so the pair reads as
+   one thing to open (Patrick: "just make it an orange outline"). */
+.criticism:not(.full):hover,
+.criticism:has(.criticism-open-full:focus-visible) {
+  outline-color: color-mix(in srgb, var(--criticisms-ink) 55%, transparent);
+}
+.criticism.lit {
+  outline-color: color-mix(in srgb, var(--criticisms-ink) 55%, transparent);
+}
+/* Lifted into the full view: a gap where it was, for it to fly back to. */
+.criticism.away {
+  visibility: hidden;
+}
+.criticism-cell,
+.criticism-link {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 0;
+}
+.criticism-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 14px 18px 0;
+  border-radius: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition:
+    border-color var(--motion-pop) var(--ease-rise),
+    box-shadow var(--motion-pop) var(--ease-rise);
+}
+.criticism-side-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+/* The quotes or ways, scrolling under the card's head. The foot fades, and
+   the padding lets the last one scroll clear of the fade. */
+.criticism-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin-right: -10px;
+  padding: 2px 10px 24px 0;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+.criticism-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.criticism-problem {
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.criticism-ways {
+  gap: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.criticism-open {
+  justify-content: center;
+  padding-bottom: 14px;
+  border: 1px dashed color-mix(in srgb, var(--muted) 55%, var(--border));
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.criticism-open p {
+  margin: 0;
+}
+.criticism-arrow {
+  justify-self: center;
+  width: 34px;
+  height: 24px;
+  color: var(--accent);
+}
+.criticism.unaddressed .criticism-arrow {
+  color: color-mix(in srgb, var(--muted) 60%, var(--border));
+}
+/* Dashes on the shaft only: on the whole path they broke the head. The
+   shaft ends where the head's arms meet it, so the last dash joins it. */
+.criticism.unaddressed .criticism-arrow-shaft {
+  stroke-dasharray: 3.5 5;
+}
+
+/* "Open in full", a pill on the outline's bottom-right edge, with the
+   Knowledge Graph pyramid cards' expand chevrons: the keyboard's way in,
+   so it shows only when focused (a hover has the outline). */
+.criticism-open-full {
+  position: absolute;
+  right: 18px;
+  bottom: -9px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--criticisms-ink) 55%, transparent);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--criticisms-ink);
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(calc(50% - 3px));
+  transition:
+    opacity var(--motion-pop) var(--ease-rise),
+    transform var(--motion-pop) var(--ease-rise);
+}
+.criticism-open-full:focus-visible {
+  outline: none;
+  opacity: 1;
+  transform: translateY(50%);
+}
+
+/* --- the full view: one criticism over the darkened card ------------------ */
+.criticisms-full {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+.criticisms-full-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.74);
+  animation: fade 760ms var(--ease-rise) both;
+}
+/* Lifting while the pair folds, gone as it lands home. */
+.criticisms-full.closing .criticisms-full-dim {
+  animation: fade-out 760ms 600ms var(--ease-rise) both;
+}
+/* Scrolls when the cards are taller than the window; their middles level,
+   so the arrow runs centre to centre. */
+.criticisms-full-stage {
+  position: absolute;
+  inset: 0;
+  /* Sized, so a card can be held to its height (cqh) below. */
+  container: criticisms-full / size;
+  display: grid;
+  align-items: safe center;
+  justify-items: center;
+  padding: var(--full-pad) 32px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  --full-pad: 48px;
+}
+/* In the view: first as on the page (collapsed, its page width kept), then
+   expanded, every card its whole height, middles level. */
+.criticism.full {
+  max-width: 100%;
+  cursor: auto;
+  animation: none;
+}
+.criticism.full .criticism-card {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+.criticism.full.expanded {
+  grid-template-rows: auto;
+  align-items: center;
+}
+.criticism.full.expanded .criticism-cell {
+  align-items: stretch;
+}
+/* Each card as tall as its content needs, and no taller than the window
+   less a margin top and bottom; past that, its list scrolls as on the page
+   (Patrick: never stretched, never touching the edges). */
+.criticism.full.expanded .criticism-card {
+  height: auto;
+  max-height: calc(100cqh - 2 * var(--full-pad));
+}
+.criticism.full.expanded .criticism-summary {
+  display: block;
+}
+.criticisms-full-close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  animation: fade 760ms var(--ease-rise) both;
+}
+.criticisms-full-close:hover,
+.criticisms-full-close:focus-visible {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+}
+@container criticisms-full (max-width: 760px) {
+  .criticism.full {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--pair-height) 32px calc(var(--pair-height) * 0.8);
+  }
+  .criticism.full.unaddressed {
+    grid-template-rows: var(--pair-height) 32px auto;
+  }
+  .criticism.full.expanded {
+    grid-template-rows: auto 32px auto;
+  }
+  .criticism.full .criticism-arrow {
+    transform: rotate(90deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .criticisms-full-dim,
+  .criticisms-full-close {
+    animation: none;
+  }
+}
+@container criticisms (max-width: 760px) {
+  .criticism {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--pair-height) 32px calc(var(--pair-height) * 0.8);
+  }
+  .criticism.unaddressed {
+    grid-template-rows: var(--pair-height) 32px auto;
+  }
+  .criticism-arrow {
+    transform: rotate(90deg);
+  }
+}
+
 .criticism h2 {
   display: flex;
-  gap: 10px;
-  margin: 0 0 2px;
+  gap: 12px;
+  margin: 0;
   color: var(--text-strong);
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.3;
 }
-/* Its number, in the card's orange, so a criticism can be named by it and
-   matches its entry in the contents. */
+/* Its number, in the card's orange, so a criticism can be named by it. */
 .criticism-number {
   flex: none;
   min-width: 1.4ch;
   color: var(--criticisms-ink);
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
 }
 .criticism-count {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--criticisms-ink);
   font-size: 12px;
 }
+/* Held to two lines, so the quotes keep their room; the full text is its
+   tooltip. */
 .criticism-summary {
-  margin: 0 0 12px;
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
   color: var(--text);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
-.criticism-quotes {
+.criticism-quote {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-}
-.criticism-quotes li {
-  padding-left: 14px;
-  border-left: 3px solid color-mix(in srgb, var(--criticisms-ink) 55%, var(--border));
-}
-.criticism-quotes blockquote {
-  margin: 0 0 4px;
-  color: var(--text);
-  font-size: 14px;
-  font-style: italic;
-  line-height: 1.55;
-}
-.criticism-citer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 6px;
+  gap: 6px;
   margin: 0;
-  color: var(--muted);
+}
+.criticism-quote blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid color-mix(in srgb, var(--criticisms-ink) 45%, var(--border));
+  color: var(--text);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.5;
+}
+.criticism-quote figcaption {
+  padding-left: 16px;
+}
+.criticism-ways-kicker {
+  margin: 0;
+  color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.criticism-citer-title {
+.criticism-open .criticism-ways-kicker {
+  color: var(--muted);
+}
+.criticism-way {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.criticism-way + .criticism-way {
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+}
+.criticism-way h3 {
+  margin: 0;
   color: var(--text-strong);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.35;
 }
-.criticism-citer-actions {
-  display: inline-flex;
-  gap: 10px;
-  margin-left: 4px;
+.criticism-way-how,
+.criticism-tradeoff {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
 }
-.criticism-citer-actions button {
+.criticism-tradeoff {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.criticism-tradeoff span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A paper's line: its title opens it, then year and citations, then the
+   links and the graph. */
+.criticism-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.criticism-paper p {
+  margin: 0;
+}
+.criticism-paper-name {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.criticism-paper-title {
+  display: inline;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--text-strong);
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.criticism-more {
-  font-size: 13px;
+.criticism-paper-title:hover,
+.criticism-paper-title:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.criticism-paper-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.criticism-paper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.criticism-graph {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.criticism-graph:hover,
+.criticism-graph:focus-visible {
+  border-color: var(--accent);
+}
+
+/* A darker edge in light mode for the card's pills and buttons, as Nova's
+   chat bar has (.bar-toggle, Patrick 2026-12-15): the default border all
+   but vanishes on the light page. :where keeps it at the base rules'
+   weight, so hover and the picked filter's teal still win. */
+:where(:root[data-theme='light']) :is(.criticisms-filter, .criticisms-again) {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  box-shadow: var(--composer-shadow);
+}
+:where(:root[data-theme='light']) .criticism-graph {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }

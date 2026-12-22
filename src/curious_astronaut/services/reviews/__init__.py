@@ -23,6 +23,12 @@ Every sentence of every chosen citer goes to the reviewer
 module numbers the sentences, maps the verified ids back to the real
 sentences and citing papers, and caches the card.
 
+**The ways** (the Criticisms redesign): each criticism's most-cited citers
+are hydrated with their abstracts (one ``POST /paper/batch``) and the
+reviewer says which of them address it, how, and at what cost
+(``reviewer.address``). A citer with no abstract can't be one: the how is
+written from it.
+
 **Cached for** :data:`CACHE_SECONDS`. A paper's critiques settle slowly, but
 not never: the corpus refreshes weekly, and a new paper gathers citers fast.
 A **live** card is a stopgap, so it's kept for :data:`LIVE_CACHE_SECONDS`
@@ -43,6 +49,7 @@ import re
 from typing import Any, Literal
 
 from ...agents.orchestrators import reviewer
+from ...agents.orchestrators.reviewer import config as reviewer_config
 from ...integrations import semantic_scholar as s2
 from ...integrations.semantic_scholar.corpus import source as corpus_source
 from ...storage import cache
@@ -64,7 +71,7 @@ CACHE_SECONDS = 30 * 24 * 3600
 LIVE_CACHE_SECONDS = 24 * 3600
 
 #: Bump when the payload's shape or the reviewer's prompts change.
-_CACHE_VERSION = "v1"
+_CACHE_VERSION = "v2"
 
 Source = Literal["corpus", "live"]
 
@@ -149,6 +156,63 @@ def _citer_card(node: dict) -> dict:
     return {field: node.get(field) for field in fields}
 
 
+#: The fields the ways' hydration asks Semantic Scholar for.
+_ABSTRACT_FIELDS = "paperId,externalIds,title,abstract"
+
+
+def _ways(paper: dict, themes: list[dict]) -> list[list[dict]]:
+    """Each theme's ways, from its most-cited citers' abstracts.
+
+    Args:
+        paper: The paper's graph node.
+        themes: The card's themes, quotes already ranked by citation count.
+
+    Returns:
+        One list per theme, in order, of ``{approach, how, tradeoff,
+        paper}``: ``paper`` a trimmed citer node, ``tradeoff`` None when no
+        source states one. Empty lists (and no call) when no citer has an
+        abstract.
+
+    Raises:
+        s2.S2Error: When the abstracts can't be fetched.
+        Exception: Model failures propagate from the reviewer.
+    """
+    raisers: list[list[tuple[dict, str]]] = []
+    for theme in themes:
+        firsts: dict[str, tuple[dict, str]] = {}
+        for quote in theme["quotes"]:
+            firsts.setdefault(quote["paper"]["id"], (quote["paper"], quote["text"]))
+        raisers.append(list(firsts.values())[: reviewer_config.ADDRESS_CITERS])
+    wanted = list(dict.fromkeys(node["id"] for entries in raisers for node, _text in entries))
+    abstracts = {
+        paper_id: (node.get("abstract") or "").strip()
+        for paper_id, node in s2.get_papers(wanted, fields=_ABSTRACT_FIELDS).items()
+    }
+    candidates: dict[int, list[reviewer.Candidate]] = {}
+    by_key: dict[str, dict] = {}
+    for number, entries in enumerate(raisers, start=1):
+        for node, text in entries:
+            if not abstracts.get(node["id"]):
+                continue
+            key = f"P{len(by_key) + 1}"
+            by_key[key] = node
+            candidates.setdefault(number, []).append(reviewer.Candidate(
+                id=key, title=str(node.get("title") or "(untitled)"),
+                year=node.get("year"), abstract=abstracts[node["id"]], sentence=text,
+            ))
+    criticisms = [
+        reviewer.Criticism(number=number, name=theme["name"], summary=theme["summary"])
+        for number, theme in enumerate(themes, start=1)
+    ]
+    ways: list[list[dict]] = [[] for _theme in themes]
+    for way in reviewer.address(_byline(paper), criticisms, candidates):
+        ways[way.criticism - 1].append({
+            "approach": way.approach, "how": way.how, "tradeoff": way.tradeoff,
+            "paper": by_key[way.paper],
+        })
+    return ways
+
+
 def build(paper: dict) -> dict[str, Any]:
     """The Criticisms card for one paper, uncached.
 
@@ -158,9 +222,11 @@ def build(paper: dict) -> dict[str, Any]:
     Returns:
         ``{source, citers, sentences, critiques, themes}``. ``source`` is
         ``"corpus"``, ``"live"`` or None (the paper couldn't be found); each
-        theme is ``{name, summary, papers, quotes: [{text, paper}]}``, its
-        quotes ordered by the citing paper's citation count and ``papers``
-        the number of distinct papers raising it. No themes is an answer, not
+        theme is ``{name, summary, papers, quotes: [{text, paper}], ways:
+        [{approach, how, tradeoff, paper}]}``, its quotes ordered by the
+        citing paper's citation count, ``papers`` the number of distinct
+        papers raising it, and ``ways`` how some of them addressed it (none
+        when none did). No themes is an answer, not
         a failure: the counts say how much was read.
 
     Raises:
@@ -182,7 +248,7 @@ def build(paper: dict) -> dict[str, Any]:
             owners[sentence_id] = entry["node"]
     texts = {sentence.id: sentence.text for sentence in sentences}
     result = reviewer.review(_byline(paper), sentences)
-    themes = []
+    themes: list[dict[str, Any]] = []
     for theme in result.themes:
         ranked = sorted(
             theme.sentence_ids,
@@ -198,6 +264,8 @@ def build(paper: dict) -> dict[str, Any]:
             "papers": len({quote["paper"]["id"] for quote in quotes}),
             "quotes": quotes,
         })
+    for shown, ways in zip(themes, _ways(paper, themes) if themes else [], strict=True):
+        shown["ways"] = ways
     return {
         "source": source,
         "citers": len(citers),

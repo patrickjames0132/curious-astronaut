@@ -1111,11 +1111,7 @@ export default function App() {
                     {overlays}
                   </Reader>
                 ) : tool === 'reviews' && activeThread ? (
-                  <Criticisms
-                    key={`reviews:${epoch}`}
-                    thread={activeThread}
-                    tourStage={tourOpen ? tourStage : undefined}
-                  >
+                  <Criticisms key={`reviews:${epoch}`} thread={activeThread}>
                     {overlays}
                   </Criticisms>
                 ) : tool === 'frontier' && activeThread ? (

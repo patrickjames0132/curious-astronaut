@@ -63,13 +63,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    │                                 cited it recently, over a window the
    │                                 reader picks (v9.90.0)
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
-   │  │                              objected to, numbered, quoted from its
-   │  │                              citers
-   │  └─ contents rail             contents/ContentsRail.tsx (shared with the
-   │                                 Reader)
+   │                                 objected to, quoted from its citers, beside
+   │                                 the ways they addressed it
    ├─ Reader                       reader/Reader.tsx — the paper itself from
    │  │                              its ar5iv render (v8.37.0)
-   │  ├─ contents rail             contents/ContentsRail.tsx (shared;
+   │  ├─ contents rail             contents/ContentsRail.tsx (its own;
    │  │                              follows the reading)
    │  ├─ highlight menu            selection/SelectionMenu.tsx (shared:
    │  │                              Explain · Simplify · Chat, v8.38.0)

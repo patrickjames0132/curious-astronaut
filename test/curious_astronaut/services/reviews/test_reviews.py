@@ -38,7 +38,7 @@ CITERS = [
 @pytest.fixture()
 def calls(monkeypatch):
     """Stub both sources and the reviewer; record what was asked."""
-    seen: dict = {"live": 0, "review": []}
+    seen: dict = {"live": 0, "review": [], "abstracts": [], "address": []}
 
     monkeypatch.setattr(reviews.corpus_source, "citing_sentences",
                         lambda paper, ref, limit: CITERS)
@@ -58,6 +58,20 @@ def calls(monkeypatch):
         )
 
     monkeypatch.setattr(reviews.reviewer, "review", review)
+
+    def get_papers(ids, fields):
+        seen["abstracts"].append(list(ids))
+        # FlashAttention has an abstract; Linformer doesn't.
+        return {"CorpusId:3": {"abstract": "IO-aware exact attention."}, "CorpusId:2": {"abstract": None}}
+
+    monkeypatch.setattr(reviews.s2, "get_papers", get_papers)
+
+    def address(target, criticisms, candidates):
+        seen["address"].append((criticisms, candidates))
+        return [reviewer.Way(criticism=1, paper="P1", approach="Tiled exact attention",
+                             how="Computes it in on-chip tiles.", tradeoff=None)]
+
+    monkeypatch.setattr(reviews.reviewer, "address", address)
     return seen
 
 
@@ -86,6 +100,28 @@ def test_build_turns_verified_ids_into_quotes_from_real_citers(calls):
     assert set(theme["quotes"][0]["paper"]) == {
         "id", "arxiv_id", "title", "year", "authors", "citation_count", "url"
     }
+
+
+def test_build_asks_for_ways_from_the_citers_with_abstracts(calls):
+    [theme] = reviews.build(PAPER)["themes"]
+    assert calls["abstracts"] == [["CorpusId:3", "CorpusId:2"]]
+    [(criticisms, candidates)] = calls["address"]
+    assert [criticism.name for criticism in criticisms] == ["Quadratic cost"]
+    # Only the citer with an abstract is a candidate, with the sentence raising it.
+    [candidate] = candidates[1]
+    assert (candidate.id, candidate.title, candidate.abstract, candidate.sentence) == (
+        "P1", "FlashAttention", "IO-aware exact attention.", "Standard attention [1] is memory-bound.")
+    [way] = theme["ways"]
+    assert (way["approach"], way["how"], way["tradeoff"]) == (
+        "Tiled exact attention", "Computes it in on-chip tiles.", None)
+    assert way["paper"]["title"] == "FlashAttention" and set(way["paper"]) == set(theme["quotes"][0]["paper"])
+
+
+def test_no_themes_asks_for_no_abstracts_or_ways(calls, monkeypatch):
+    monkeypatch.setattr(reviews.reviewer, "review",
+                        lambda target, sentences: reviewer.Review(themes=[], critiques=0, judged=3))
+    assert reviews.build(PAPER)["themes"] == []
+    assert calls["abstracts"] == [] and calls["address"] == []
 
 
 def test_build_falls_back_to_live_when_the_corpus_cannot_serve(calls, monkeypatch):

@@ -5,8 +5,8 @@
  * The contents rail: a page's sections down its left edge, following the
  * reading, one click to any of them. Resized by dragging its right edge,
  * folded away by the bump on that edge (or a drag narrow enough) to a thin
- * line whose own bump brings it back. Shared by the Reader and the
- * Criticisms card, so both read as one control.
+ * line whose own bump brings it back. The Reader's; the Criticisms card had
+ * it too until its redesign, and still borrows `usePinnedEntry`.
  *
  * The host owns what the entries are and which one is active; this owns the
  * panel: open or folded (remembered), its width (remembered), the slide, and

@@ -1,22 +1,96 @@
 # `criticisms/`
 
 The **Criticisms** card (tool id `'reviews'`): what the field objected to
-in a paper. Each criticism is a numbered section: its number and headline,
-how many papers raise it, a short summary, and the sentences that raise it,
-quoted word for word from the citing papers, most-cited first. A contents
-rail on the left lists them by number. The server does the gathering
-(`POST /api/reviews`, `services/reviews` and the `reviewer` agent); this
-folder shows it.
+in a paper, **and how it has been addressed**. Each criticism is a pair: the
+problem (its number and headline, how many papers raise it and in which
+years, a short summary, and the sentences that raise it, quoted word for
+word) beside **the ways papers raising it
+addressed it**, each an approach, how it works, its trade-off and the paper;
+or a dashed **Not yet addressed**. A click on a pair opens it in full. The
+server does
+the gathering (`POST /api/reviews`, `services/reviews` and the `reviewer`
+agent); this folder shows it.
 
 ```
-Criticisms.tsx — the card: loading, error, empty and listed states, in a
-                 still frame whose page scrolls under tools/ScrollNav, the
-                 contents rail beside it
-criticisms.css — its reading column, the numbers, the glide after the rail,
-                 and the orange (--criticisms-ink) accents
+Criticisms.tsx — the card: loading, error, empty and listed states, the
+                 filters and the pairs, in a still frame whose page scrolls
+                 under tools/ScrollNav
+criticisms.css — its reading column, the pairs and their full view (stacked on a
+                 narrow card), and the orange (--criticisms-ink) and teal
+                 (--accent) sides
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
+
+## The redesign (2026-12-21)
+
+Sketched with Patrick on a design canvas, since the first card (a numbered
+reading column with the Reader's contents rail) read as "very bland" and "a
+straight rip off the Reader". What it settled:
+
+- **Problem → ways, side by side.** The left of a pair is the orange
+  problem, the right the teal ways, joined by an arrow (dashed when nothing
+  addressed it). On a narrow card (`@container criticisms`, under 760px) the
+  two stack and the arrow points down.
+- **"Addressed", never "answered" or "solved"** (Patrick): a way carries its
+  own downsides, and a criticism can be met several ways and stay live. So
+  the right side is plural, each way has its **trade-off** (only where a
+  source states one: the server never lets the model supply one from its
+  own knowledge).
+- **Every pair the same height** (`--pair-height`, 240px; 460px at first,
+  halved at review). Shipped first with one quote and a sliding Show more,
+  which made pairs of different heights (Patrick: "wonky"); now each side's
+  head stays put (the summary held to two lines, its whole text the
+  tooltip) and its quotes or ways scroll beneath it (`.criticism-scroll`),
+  fading at the foot, the padding letting the last one scroll clear. The
+  count line says how many quotes there are, so there's a reason to scroll.
+  Stacked, the problem keeps the height and the ways take four fifths of it.
+- **A click opens the pair in full** (Patrick: "sort of like a full screen
+  view", after a corner mark per card that grew it over the page proved
+  fussy): anywhere on either card that isn't a link or button (or a text
+  selection) opens `FullView` over a darkened card. Hovered, the pair wears
+  the **orange outline** around both cards and the arrow (the one a Reader
+  note's criticism lights with; Patrick: "just make it an orange outline",
+  after a zoom cursor read too faint and a tinted teal panel too much),
+  the cursor a pointer. From the keyboard, an **"Open in full" pill** with
+  the pyramid cards' expand chevrons (`ResizeMark`) rises onto the
+  outline's bottom-right edge when focused, lighting the outline too.
+- **Two steps each way** (Patrick: "first smoothly move the cards
+  unexpanded … then expand what needs expanding"). In: the pair slides
+  from its page place to the middle exactly as it was (collapsed, its page
+  width kept; a `translate` from its page box, 760ms), then its cards grow
+  to what they hold (each card's height glided from 240px, 600ms), but
+  never past the window less a 48px margin top and bottom (`max-height` in
+  `cqh` of the sized stage): a longer card stops there and its list
+  scrolls, a short one grows only as far as it needs,
+  both eased in and out (cubic: Patrick asked for a slow start up to
+  speed and a slow settle),
+  from their middles, which stay level, so the arrow runs centre to
+  centre. Out, backwards: the cards fold to their page height
+  while still laid out expanded, so they shrink in place toward their
+  level middles (folding in the collapsed layout jumped each card's top to
+  its row's first, caught at review), then the pair slides home, and
+  only then does the page pair (a gap meanwhile, `.away`) reappear; the
+  dark lifts as it slides. A close waits for an opening to finish. (Stacked on
+  a narrow window, the view itself scrolls.) Still under reduced motion; not
+  remembered (a moment's view, as the Knowledge Graph's grown cards are).
+- **The arrow**: dashed on an unaddressed pair, on the shaft only, so the
+  head stays whole; turned downward when the pair stacks.
+- **The lane chart is set aside** (2026-12-21). A chart above the pairs
+  (a row per criticism over the years, an orange dot per paper raising it,
+  teal for one that also addressed it) replaced the old contents rail, then
+  came out at review (Patrick found it "kind of useless", and is weighing a
+  briefing agent in its place). Its last version is kept at the git ref
+  `refs/wip/criticisms-chart` (`Chart.tsx`, its test, its CSS and tour
+  stop), to bring back if wanted.
+- **Filters**: All / Addressed / Not yet addressed, with counts. The picked one is teal
+  (as an applied Paper filters chip is), since in light mode every pill,
+  Gather again and Show in Citation Graph wear Nova's chat bar's darker
+  edge, and an outline alone couldn't say which is picked.
+- **Every paper, the same line.** A quoting or addressing paper alike: its
+  title opens it in a new Exploration (as Frontier's titles do), then
+  **Abstract ↗ / PDF ↗** (`ui/PaperLinks`, small) and **Show in Citation
+  Graph**.
 
 ## From the Reader (v8.54.0)
 
@@ -25,8 +99,9 @@ card has been gathered (`reader/README.md`, "The criticism notes"). A
 note's card has **Read in Criticisms**: it hands this card the criticism's
 number (`focusCriticism`), sets `returnTo: { tool: 'reader', from:
 'reviews' }` and opens it. Here, once the criticisms are on the page, the
-card takes the number (`takeFocus`, once) and goes to it as a contents click
-would, lit until the reader scrolls; and `ScrollNav` shows **Back to
+card takes the number (`takeFocus`, once) and scrolls to it, lit (the
+orange outline, `usePinnedEntry`) until the reader scrolls (showing every criticism first if the
+filter hid it); and `ScrollNav` shows **Back to
 reading** in the ↑'s place, to the same place in the paper.
 
 ## The name
@@ -40,18 +115,10 @@ its month-long card cache and the tour's seen-flag
 cached cards and a tour already seen all carry over. When OpenReview's
 conference reviews come (v2), they join this card: they're criticisms too.
 
-## Numbers and contents
+## Numbers
 
 Each criticism carries its number (1, 2, …, in the card's order, the most
-raised first), in orange before its headline, so one can be named by it. The
-**contents rail** is the Reader's (`contents/ContentsRail`, shared): each
-criticism by its number, the one being read lit (the last whose top has
-passed the top third of the page), a click going straight to it and staying
-lit until the reader scrolls by hand. It folds, drags and slides as the
-Reader's does, remembered apart from it (`ca.criticismsContentsOpen` /
-`ca.criticismsContentsWidth`), and the page glides after it
-(`.criticisms-main.glide-*`). It's drawn only once there are criticisms: no
-rail while loading, on an error or on an empty card.
+raised first), in orange before its headline, so one can be named by it.
 
 ## Not conference reviews
 
@@ -74,8 +141,8 @@ recent conversation rather than the field's verdict.
 - **Empty**, saying why (`emptyReason`): Semantic Scholar doesn't know the
   paper, no widely cited paper cites it yet, or none of the sentences read
   criticises it. Always shown: the card never hides itself.
-- **Criticisms**, numbered, three quotes each, then "Show N more". "Gather again" at the
-  foot, a pill with a replay arrow, replaces the cached card.
+- **Criticisms**: the filters and the pairs. "Gather again" at
+  the foot, a pill with a replay arrow, replaces the cached card.
 
 Gathered cards live in a module-level map for the session, by paper id, so
 leaving the card mid-gather and coming back joins the same request.
@@ -86,11 +153,14 @@ Criticisms card spins until it lands (Patrick, 2026-11-06).
 
 ## The ways to a citing paper
 
-Under each quote, the citing paper's title, year and citations, and:
+Under each quote and each way, the paper's title, year and citations, and:
 
-- **Open** — the paper as its own thread, on its card home (`openPaper`). By
-  arXiv id when it has one, which opens under either provider; otherwise by
-  its S2 corpus id, which only S2 resolves, so that open uses S2.
+- **Its title** — the paper in a new Exploration, on its card home
+  (`openPaper`). By arXiv id when it has one, which opens under either
+  provider; otherwise by its S2 corpus id, which only S2 resolves, so that
+  open uses S2.
+- **Abstract ↗ / PDF ↗** — `ui/PaperLinks`: arXiv's pages when it's on
+  arXiv, else its Semantic Scholar page and no PDF.
 - **Show in Citation Graph** — `showCiterInGraph` (`store/workspace.ts`):
   build the graph if it isn't, add the citer if the graph lacks it, select
   and centre it, its detail panel open and its links lit, as the Reader's
@@ -104,8 +174,7 @@ Under each quote, the citing paper's title, year and citations, and:
   added. Before switching, it sets `returnTo: { tool: 'reviews', from:
   'graph' }`, so the graph shows **Back to Criticisms** in its ↑'s place,
   and back means the same place: the card remembers, per paper for the
-  session, how far down it was scrolled and which criticisms showed all
-  their quotes.
+  session, how far down it was scrolled and the filter (not the full view).
 
 Often the paper naming a weakness is the one that fixed it (*Linformer*,
 *FlashAttention*), which is why the graph is one click away.
@@ -114,23 +183,27 @@ Often the paper naming a weakness is the one that fixed it (*Linformer*,
 
 The card home's card (`tools/ToolCards.tsx`), the CARDS tour's "Pick a tool"
 step, and the CRITICISMS tour phase (`tour/steps.ts`), which anchors on
-`data-tour="criticisms"`, `"criticisms-source"`, `"criticisms-list"`,
-`"criticisms-contents"`, the first criticism's `"criticism-first"`, the first
-citer's `"criticism-actions"`, the first `"criticism-more"` and
-`"criticisms-again"`, and the Citation Graph tour's "Back to Criticisms"
-step (on the pill's `data-return="reviews"`, the tool id). Change what the
-card does and update those with it. The tour's Contents stop stages
-`'contents'`, which `Criticisms` takes as `tourStage` and hands to
-`contents/`'s `useTourRail`: a folded rail opens for the stop and folds again
-after, as the Reader's does.
+`data-tour="criticisms"`, `"criticisms-source"`,
+`"criticisms-filters"`, the first criticism's `"criticism-first"`, the first
+quote's paper line's `"criticism-actions"`, the first quote list's
+`"criticism-quotes"`,
+the first pair's right side `"criticism-ways"` and `"criticisms-again"`,
+and the Citation Graph tour's "Back to Criticisms" step (on the pill's
+`data-return="reviews"`, the tool id). Change what the card does and update
+those with it.
 
 ## Verified by
 
 `test/criticisms/Criticisms.test.tsx`: the request for the thread's paper, a
-criticism's number, first quotes and "Show N more", the provenance line, the
-error's retry (asked fresh) landing on an honest empty state, Open by arXiv
-id, Show in Citation Graph setting the way back (and the card reopening with
-its criticisms still expanded), each source's and each empty card's wording,
-and the contents: numbered entries, a click lighting one and scrolling to
-it, folding remembered apart from the Reader's, and no rail on an empty card.
+criticism's number, its years and quote count with every quote on the
+page, the
+provenance line, the error's retry (asked fresh) landing on an honest empty
+state, a title opening the paper by arXiv id, a paper's Abstract and PDF
+links, Show in Citation Graph setting the way back (and the card reopening
+where it was scrolled), a click on a card opening the full view (but not
+a click on its links or buttons) and the dark, Esc and the corner mark
+closing it, each source's and each empty card's
+wording, the ways (every one, a trade-off only where there is one, Not yet
+addressed), the filters, none on an empty card, and a Reader note's
+criticism opened lit.
 `test/App.test.tsx` covers the pill itself.

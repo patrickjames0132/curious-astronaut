@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The Criticisms card — its states, its numbered criticisms and quotes, its contents, and the ways to a citing paper.
+ * Description: The Criticisms card — its states, its problem → ways pairs, its filters, the full view, and the ways to a citing paper.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Criticisms, {
@@ -58,8 +58,8 @@ const THREAD: ThreadRecord = {
  * @param arxivId Its arXiv id, if any.
  * @returns The paper.
  */
-function citer(id: string, title: string, arxivId: string | null = null): CitingPaper {
-  return { id, arxiv_id: arxivId, title, year: 2020, authors: 'A', citation_count: 1200, url: null }
+function citer(id: string, title: string, arxivId: string | null = null, year = 2020): CitingPaper {
+  return { id, arxiv_id: arxivId, title, year, authors: 'A', citation_count: 1200, url: null }
 }
 
 const CARD: CriticismsCard = {
@@ -79,8 +79,40 @@ const CARD: CriticismsCard = {
         },
         { text: 'It is memory-bound [1].', paper: citer('CorpusId:3', 'FlashAttention') },
         { text: 'Long inputs are costly [1].', paper: citer('CorpusId:4', 'Longformer') },
-        { text: 'Quadratic again [1].', paper: citer('CorpusId:5', 'Reformer') },
+        { text: 'Quadratic again [1].', paper: citer('CorpusId:5', 'Reformer', null, 2023) },
       ],
+      ways: [],
+    },
+  ],
+}
+
+/** The card with its one criticism addressed two ways, and a second not at all. */
+const ADDRESSED: CriticismsCard = {
+  ...CARD,
+  themes: [
+    {
+      ...CARD.themes[0],
+      ways: [
+        {
+          approach: 'Exact attention in on-chip tiles',
+          how: 'Never writes the full matrix.',
+          tradeoff: 'Tied to particular GPUs.',
+          paper: citer('CorpusId:3', 'FlashAttention'),
+        },
+        {
+          approach: 'A low-rank projection',
+          how: 'Projects keys and values down.',
+          tradeoff: null,
+          paper: citer('CorpusId:2', 'Linformer', '2006.04768'),
+        },
+      ],
+    },
+    {
+      name: 'Positional encodings don’t extrapolate',
+      summary: 'Lengths unseen in training break it.',
+      papers: 1,
+      quotes: [{ text: 'It breaks past 512 [1].', paper: citer('CorpusId:6', 'ALiBi') }],
+      ways: [],
     },
   ],
 }
@@ -111,12 +143,16 @@ it('gathers the card for the thread’s paper and shows its themes and first quo
     expect.objectContaining({ id: 'CorpusId:1', arxiv_id: '1706.03762', year: 2017 }),
     false,
   )
-  expect(screen.getByText('Raised by 4 papers')).toBeTruthy()
-  expect(screen.getByText('“Self-attention is quadratic [1].”')).toBeTruthy()
-  expect(screen.queryByText('“Quadratic again [1].”')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }))
-  expect(screen.getByText('“Quadratic again [1].”')).toBeTruthy()
-  expect(screen.getByText(/310 sentences in which the 200 papers citing it/)).toBeTruthy()
+  expect(screen.getByText('Raised by 4 papers, 2020–2023 · 4 quotes')).toBeTruthy()
+  // Every quote is on the page, scrolling inside its same-sized card.
+  const quotes = screen.getByRole('generic', { name: 'Quotes raising criticism 1' })
+  expect(quotes.querySelectorAll('blockquote')).toHaveLength(4)
+  expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
+  expect(
+    screen.getByText(
+      'Read from 310 sentences that cite this paper. They come from the 200 most-cited papers to do so.',
+    ),
+  ).toBeTruthy()
 })
 
 it('says why there are no themes, and offers a retry on failure', async () => {
@@ -131,18 +167,17 @@ it('says why there are no themes, and offers a retry on failure', async () => {
   expect(fetch).toHaveBeenLastCalledWith(expect.anything(), true)
 })
 
-it('opens a citing paper as its own thread, by arXiv id when it has one', async () => {
+it('opens a citing paper in a new Exploration by its title, by arXiv id when it has one', async () => {
   vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(CARD)
   const seed = vi.spyOn(api, 'fetchPaperDetail').mockRejectedValue(new Error('offline'))
   mount()
-  await screen.findByText('Linformer')
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open' })[0])
+  fireEvent.click(await screen.findByRole('button', { name: 'Linformer' }))
   await waitFor(() => expect(seed).toHaveBeenCalledWith('2006.04768', 's2'))
 })
 
 it('describes each source and each empty card honestly', () => {
   expect(provenance({ ...CARD, source: 'live' })).toMatch(
-    /most recently cite it.*isn’t in the offline corpus/,
+    /the 200 most recent papers to do so: the recent conversation.*isn’t in the offline corpus/,
   )
   expect(emptyReason({ ...CARD, source: null, themes: [] })).toMatch(/doesn’t know this paper/)
   expect(emptyReason({ ...CARD, citers: 0, themes: [] })).toMatch(/No paper cited widely enough/)
@@ -154,18 +189,20 @@ it('shows a citing paper in the Citation Graph with a way back here, and keeps i
   vi.spyOn(api, 'fetchGraphStream').mockRejectedValue(new Error('offline'))
   const store = mount()
   await screen.findByText('Linformer')
-  fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }))
+  const page = document.querySelector<HTMLElement>('.criticisms-page')!
+  page.scrollTop = 320
+  fireEvent.scroll(page)
   fireEvent.click(screen.getAllByRole('button', { name: 'Show in Citation Graph' })[0])
   const record = store.getState().explorations
   const thread = record.byId[record.activeId].threads.find((item) => item.id === 'attn')!
   expect(thread.returnTo).toEqual({ tool: 'reviews', from: 'graph' })
   expect(thread.tool).toBe('graph')
 
-  // Back again: the theme still shows all its quotes.
+  // Back again: at the same place.
   cleanup()
   mount()
-  await screen.findByText('“Quadratic again [1].”')
-  expect(screen.getByRole('button', { name: 'Show fewer' })).toBeTruthy()
+  await screen.findByText('Linformer')
+  expect(document.querySelector<HTMLElement>('.criticisms-page')!.scrollTop).toBe(320)
 })
 
 it('trades the ↑ to the cards for Back to top once scrolled down', async () => {
@@ -186,54 +223,98 @@ it('trades the ↑ to the cards for Back to top once scrolled down', async () =>
   )
 })
 
-it('numbers the criticisms and lists them in the contents, going to one on a click', async () => {
-  localStorage.removeItem('ca.criticismsContentsOpen')
-  const second = {
-    ...CARD.themes[0],
-    name: 'Positional encodings don’t extrapolate',
-    summary: 'Lengths unseen in training break it.',
+it('gives every paper its title, Abstract and PDF links, and the Citation Graph', async () => {
+  const linformer = {
+    ...citer('CorpusId:2', 'Linformer', '2006.04768'),
+    url: 'https://arxiv.org/abs/2006.04768',
   }
-  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue({ ...CARD, themes: [CARD.themes[0], second] })
+  const [theme] = CARD.themes
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue({
+    ...CARD,
+    themes: [
+      { ...theme, quotes: [{ ...theme.quotes[0], paper: linformer }, ...theme.quotes.slice(1)] },
+    ],
+  })
+  mount()
+  await screen.findByRole('button', { name: 'Linformer' })
+  // Linformer is on arXiv: its links are arXiv's.
+  expect(screen.getByRole('link', { name: /Abstract/ }).getAttribute('href')).toBe(
+    'https://arxiv.org/abs/2006.04768',
+  )
+  expect(screen.getByRole('link', { name: /PDF/ }).getAttribute('href')).toBe(
+    'https://arxiv.org/pdf/2006.04768',
+  )
+  // One per paper: all four quotes are on the page.
+  expect(screen.getAllByRole('button', { name: 'Show in Citation Graph' })).toHaveLength(4)
+})
+
+it('pairs a criticism with every way it was addressed', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  mount()
+  await screen.findByText('2 ways it was addressed')
+  expect(screen.getByRole('heading', { name: 'Exact attention in on-chip tiles' })).toBeTruthy()
+  expect(screen.getByText('Tied to particular GPUs.')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'A low-rank projection' })).toBeTruthy()
+  // A way with no trade-off a source states shows none.
+  expect(screen.getAllByText('Trade-off:')).toHaveLength(1)
+  // The second criticism nobody addressed.
+  expect(document.querySelector('#criticism-2 .criticism-open')!.textContent).toMatch(
+    /^Not yet addressed/,
+  )
+})
+
+it('opens a criticism in the full view from a click on its cards, and closes it', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  mount()
+  await screen.findAllByText('Linformer')
+  const pair = document.getElementById('criticism-1')!
+  // A link or button on a card does its own thing, not the view.
+  fireEvent.click(within(pair).getAllByRole('button', { name: 'Show in Citation Graph' })[0])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // Anywhere else on either card opens it, the pair left as a gap.
+  fireEvent.click(pair.querySelector('.criticism-ways .criticism-way-how')!)
+  const view = screen.getByRole('dialog', { name: /Criticism 1:/ })
+  expect(pair.classList.contains('away')).toBe(true)
+  // Everything shows: the summary and every quote and way.
+  expect(within(view).getByText(ADDRESSED.themes[0].summary)).toBeTruthy()
+  expect(view.querySelectorAll('.criticism-way')).toHaveLength(ADDRESSED.themes[0].ways.length)
+  // Esc closes it (nothing to fly back in jsdom, so at once).
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(pair.classList.contains('away')).toBe(false)
+  // So does the corner mark's way in and a click on the dark around it.
+  fireEvent.click(within(pair).getByRole('button', { name: 'Open criticism 1 in full' }))
+  fireEvent.click(document.querySelector('.criticisms-full-stage')!)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // And the ×.
+  fireEvent.click(within(pair).getByRole('button', { name: 'Open criticism 1 in full' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('filters to the criticisms addressed or not', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
   mount()
   await screen.findByRole('heading', { name: '2Positional encodings don’t extrapolate' })
-  const contents = screen.getByRole('navigation', { name: 'Contents' })
-  const entries = Array.from(contents.querySelectorAll('button')).filter(
-    (button) => button.closest('li') !== null,
-  )
-  expect(entries.map((button) => button.textContent)).toEqual([
-    '1Cost grows quadratically with length',
-    '2Positional encodings don’t extrapolate',
-  ])
-  // A click lights the one clicked, whatever the scroll says (jsdom lays
-  // every section at 0), and scrolls the page to it.
-  const page = document.querySelector<HTMLElement>('.criticisms-page')!
-  page.scrollTo = vi.fn()
-  fireEvent.click(entries[0])
-  expect(entries[0].getAttribute('aria-current')).toBe('location')
-  expect(entries[1].getAttribute('aria-current')).toBeNull()
-  expect(page.scrollTo).toHaveBeenCalled()
-  fireEvent.click(entries[1])
-  expect(entries[1].getAttribute('aria-current')).toBe('location')
+  fireEvent.click(screen.getByRole('button', { name: 'Addressed 1' }))
+  expect(
+    screen.queryByRole('heading', { name: '2Positional encodings don’t extrapolate' }),
+  ).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Not yet addressed 1' }))
+  expect(
+    screen.queryByRole('heading', { name: '1Cost grows quadratically with length' }),
+  ).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'All 2' }))
+  expect(
+    screen.getByRole('heading', { name: '1Cost grows quadratically with length' }),
+  ).toBeTruthy()
 })
 
-it('folds the contents away and remembers it, apart from the Reader’s', async () => {
-  localStorage.removeItem('ca.criticismsContentsOpen')
-  localStorage.removeItem('ca.readerContentsOpen')
-  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(CARD)
-  mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'Hide contents' }))
-  expect(localStorage.getItem('ca.criticismsContentsOpen')).toBe('0')
-  expect(localStorage.getItem('ca.readerContentsOpen')).toBeNull()
-  fireEvent.click(await screen.findByRole('button', { name: 'Show contents' }))
-  expect(localStorage.getItem('ca.criticismsContentsOpen')).toBe('1')
-})
-
-it('draws no contents for an empty card', async () => {
+it('draws no filters for an empty card', async () => {
   vi.spyOn(api, 'fetchCriticisms').mockResolvedValue({ ...CARD, themes: [], critiques: 0 })
   mount()
   await screen.findByText(/None of the 310 sentences/)
-  expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Show contents' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^All/ })).toBeNull()
 })
 
 it('opens at the criticism a Reader note asked for, with the way back to reading', async () => {
@@ -254,8 +335,7 @@ it('opens at the criticism a Reader note asked for, with the way back to reading
   )
   await screen.findByRole('heading', { name: '1Cost grows quadratically with length' })
   await waitFor(() => expect(scrollTo).toHaveBeenCalled())
-  const entry = screen.getByTitle('Cost grows quadratically with length')
-  expect(entry.getAttribute('aria-current')).toBe('location')
+  expect(document.getElementById('criticism-1')!.classList.contains('lit')).toBe(true)
   // The way back takes the ↑'s place, and goes back to the paper.
   fireEvent.click(screen.getByRole('button', { name: 'Back to reading' }))
   const saved = store.getState().explorations
