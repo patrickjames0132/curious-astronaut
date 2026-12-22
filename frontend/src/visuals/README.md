@@ -1,0 +1,152 @@
+# `visuals` — interactive visuals, in one template
+
+The kit that draws an interactive visual: a plot you can drag on, sliders,
+toggles and a stepper, a readout in words, and guided experiments. It is the
+restart (v9.97.0) of the parked interactive-visuals ticket (see `OnePager.md`).
+
+## Why a template
+
+The first try (`feature/visuals`, 2026-10, never merged) let the model write
+each widget whole: its own SVG, its own layout, its own controls. Patrick's
+verdict at the browser rounds: "AI slop", inconsistent from one widget to the
+next, with controls that nobody explained and nothing saying what was being
+shown or how it worked. Figure-grounding didn't fix the look.
+
+So the model, when it comes (step 2), writes **data in a fixed shape**, and
+this package owns everything you see. A widget (`types.ts`, `WidgetSpec`)
+must carry:
+
+- **a title and an intro**: the idea, and what is on screen;
+- **a key** (`legend`): what each colour means;
+- **controls, each with a label and an `explains` line** saying what moving it
+  changes (slider, switch, stepper with Play/Step/Reset, or a point dragged on
+  the plot, its row showing the handle's colour);
+- **a readout**: the current state in words, rewritten on every change;
+- **experiments**: "Try this" buttons that set the controls, each with a note
+  on what to watch for.
+
+`validate.ts`'s `problems` is the gate: a widget missing any of that, or
+aiming an experiment or a drag at a control that isn't there, or whose scene
+throws, is refused, and `Widget` shows a plain notice instead.
+
+**Drawn by [Mafs](https://mafs.dev)** (MIT, a React library made for
+interactive math explainers). The kit's first cut drew hand-rolled SVG with
+the browser's own sliders, and Patrick's verdict was "still slop": a settings
+panel, not an explainer. Four causes were named, and each has a fix here:
+
+- **Polish**: Mafs draws smooth function plots, proper arrowheads, a grid
+  with subdivisions, and draggable points with a ring that grows under the
+  pointer (and keyboard moves). The sliders and switches are the kit's own
+  (`visuals.css`), not the browser's.
+- **Picture first, less text**: a widget is manipulated on the plot where it
+  can be (the start of a descent is a ball dragged along the curve; a
+  matrix is the two column arrows, dragged, with no sliders at all), and
+  each control's line is a few words.
+- **Direct manipulation**: `handle` shapes name a point control and may
+  `constrain` it (onto a curve, a line). Dragging one restarts any stepper.
+- **Motion**: a stepper's steps animate. Its value eases from one count to
+  the next (`Widget`'s `step`), so a scene can draw the movement (gradient
+  descent's hop), and Play chains them.
+
+Mafs comes in through `Plot.tsx` alone. The preview page is lazy-loaded
+(`main.tsx`), so Mafs, its own KaTeX and its Computer Modern font stay out of
+the app's bundle until a widget is shown.
+
+Colours go by **role**, not hue (`Tone`): `input` (what you move, the accent
+blue), `output` (what results, the seed gold), `highlight` (the Reader's
+coral), `warning` (the stop red), `context` (muted grey). They map onto the
+app's own inks in `visuals.css`, so both themes work and every widget agrees.
+
+## The template
+
+Every widget is one `WidgetSpec` (`types.ts`). The card (`Widget.tsx`) shows
+its parts in this order, always; the gate (`validate.ts`, `problems`) refuses
+a widget missing anything marked required.
+
+| Part | What it holds | Required |
+|---|---|---|
+| `title` | The idea, as a heading | yes |
+| `intro` | What you're looking at, a sentence or two (may carry `$math$`) | yes |
+| `frame` | The plot's window (`x`, `y` ranges), what each axis measures (`xLabel`, `yLabel`, TeX), grid spacing (`xStep`, `yStep`), `square` for geometry | the window non-empty, both axis names |
+| `scene(values)` | The shapes to draw for the current control values | must draw without throwing |
+| `legend` | What each colour means: `{ tone, text }` | at least one, each with text |
+| `controls` | What the reader can change (below); each has `id`, `label`, **`explains`**, and an optional `group` heading | at least one; unique ids; every one explained |
+| `readout(values)` | The current state in words, rewritten on every change | must say something |
+| `experiments` | "Try this": `{ label, note, set, play? }`; `set` gives control values (steppers left out go back to 0), `play` starts the first stepper | at least one, each with a note, setting only real controls |
+
+**Controls**, four kinds:
+
+- `slider`: a number, `min`/`max`/`step`/`initial`, optional `digits`;
+- `toggle`: on or off, usually a layer of the picture;
+- `stepper`: a count from 0 to `max`, with Play, Step and Reset. Its value
+  eases from one count to the next over `duration` ms, so the scene can draw
+  the motion; readouts round it down;
+- `point`: a position dragged on the plot by a `handle` shape, with a `tone`
+  shown beside its row. Dragging one restarts every stepper.
+
+**Shapes** the scene returns, in the widget's own units:
+
+- `function`: y = f(x), sampled across the window;
+- `curve`: a path through points;
+- `segment`: a line, optionally thin and faint (`weight`, `opacity`) for a grid;
+- `arrow`: a vector, with an optional TeX `label` past its tip;
+- `dot`: a point, with an optional label;
+- `handle`: the draggable form of a point control (`control`, `at`), with an
+  optional `constrain` mapping the pointer onto a curve or line;
+- `polygon`: a translucent fill;
+- `label`: TeX on the plot, beside a point.
+
+A handle must name a `point` control, or the gate refuses the widget.
+
+**Tones** (colours by role, never by hue): `input` what the reader moves
+(accent blue), `output` what results (seed gold), `highlight` what to look at
+(the Reader's coral), `context` the backdrop (muted grey), `warning` something
+going wrong (stop red).
+
+So a widget says *what* to show (the math, the shapes, the words) and the kit
+decides *how* it looks. The two hand-written widgets in `widgets/` are the
+worked examples, and the bar a generated one has to meet.
+
+## Files
+
+```
+types.ts              — the template: controls, shapes, frame, legend, experiments
+validate.ts           — problems(spec): the gate; initialValues
+format.ts             — shown(): numbers for the reader (true minus, no −0.00)
+Plot.tsx              — the plot, on Mafs: shapes, handles, labels, axis names
+Widget.tsx            — the card: title, intro, plot, key, readout, controls, Try this
+visuals.css           — the kit's look, by role
+Gallery.tsx           — the preview page at #visuals (main.tsx mounts it)
+widgets/              — hand-written widgets
+  gradientDescent.ts  — L(w) = (w − 1)²: every learning-rate regime on one curve, in hops
+  linearMap.ts        — drag A's columns; the grid warps; det as the square's area
+```
+
+## Design notes
+
+- **One card order, always**: title, intro, plot, key, readout, controls, Try
+  this. A reader learns it once.
+- **The scene is shapes in the widget's own units** (`function`, `curve`,
+  `segment`, `arrow`, `dot`, `handle`, `polygon`, `label`); `Plot` hands them
+  to Mafs. Labels are TeX, set as Unicode serif italics (`latexToUnicode`)
+  at a fixed pixel gap beside their point; text elsewhere (intro, readout,
+  notes) may carry `$…$` math, typeset by `MathText`.
+- **A stepper is an iteration** (gradient steps): its value is the count,
+  fractional while a step animates; readouts round it down. Play takes the
+  next step a beat after each lands and stops at `max`; an experiment resets
+  every stepper it doesn't set, and `play: true` starts the first one.
+- **The hand-written widgets set the bar** for generated ones: their
+  readouts say what just happened and why ("up from 12.25: the step
+  overshot…"), not just numbers.
+- Step 1 has no model and no sandbox: the widgets are trusted code. When the
+  tutor writes them (step 2) their `scene` and `readout` are generated
+  functions, which need the old branch's sandboxing; the template and the
+  gate stay as they are.
+
+## Verified by
+
+`test/visuals/`: the gate (`validate.test.ts`), the card
+(`Widget.test.tsx`, with the plot mocked since Mafs measures a real layout:
+explanations shown, experiments, animated steps and Play, a drag restarting
+the iteration, the refusal notice), and the two widgets' math, scenes and
+readouts (`widgets/widgets.test.ts`).
