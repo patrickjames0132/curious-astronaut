@@ -363,6 +363,84 @@ it('shows a briefing the server kept, without writing one', async () => {
   expect(write).not.toHaveBeenCalled()
 })
 
+/** A card of seven criticisms, the odd ones addressed: two pages at five. */
+const SEVEN: CriticismsCard = {
+  ...CARD,
+  themes: Array.from({ length: 7 }, (_, index) => ({
+    name: `Criticism ${index + 1}`,
+    summary: `Summary ${index + 1}.`,
+    papers: 1,
+    quotes: [
+      { text: `Quote ${index + 1}.`, paper: citer(`CorpusId:${index + 10}`, `Paper ${index + 1}`) },
+    ],
+    ways:
+      index % 2 === 0
+        ? [
+            {
+              approach: `Way ${index + 1}`,
+              how: 'How.',
+              tradeoff: null,
+              paper: citer('CorpusId:9', 'W'),
+            },
+          ]
+        : [],
+  })),
+}
+
+/** The criticisms on the page, by name.
+ * @returns Their names.
+ */
+function pairNames(): string[] {
+  return Array.from(document.querySelectorAll('.criticisms-list .criticism-problem h2')).map(
+    (heading) => heading.textContent!.replace(/^\d+/, ''),
+  )
+}
+
+it('pages the criticisms, five at a time, with the shared pager', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(SEVEN)
+  mount()
+  await screen.findByText('1–5 of 7 criticisms')
+  expect(pairNames()).toEqual([
+    'Criticism 1',
+    'Criticism 2',
+    'Criticism 3',
+    'Criticism 4',
+    'Criticism 5',
+  ])
+  expect(screen.getByRole('button', { name: 'Previous page' })).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(pairNames()).toEqual(['Criticism 6', 'Criticism 7'])
+  expect(screen.getByText('6–7 of 7 criticisms')).toBeTruthy()
+  // Numbers stay the card's, whatever the page.
+  expect(document.getElementById('criticism-7')).toBeTruthy()
+  // A filter starts at its first page.
+  fireEvent.click(screen.getByRole('button', { name: 'Addressed 4' }))
+  expect(pairNames()).toEqual(['Criticism 1', 'Criticism 3', 'Criticism 5', 'Criticism 7'])
+  expect(screen.getByText('1–4 of 4 criticisms')).toBeTruthy()
+  // Per page.
+  fireEvent.click(screen.getByRole('button', { name: 'All 7' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Per page' }), { target: { value: '3' } })
+  expect(pairNames()).toEqual(['Criticism 1', 'Criticism 2', 'Criticism 3'])
+  // The page box.
+  const box = screen.getByRole('textbox', { name: 'Page' })
+  fireEvent.change(box, { target: { value: '3' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(pairNames()).toEqual(['Criticism 7'])
+})
+
+it('goes to the page of a criticism the briefing cites, and opens it', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(SEVEN)
+  vi.spyOn(api, 'peekCriticismsBriefing').mockResolvedValue({
+    summary: 'The last stands open [7].',
+    cited: [7],
+    read: 7,
+  })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: '7' }))
+  expect(pairNames()).toEqual(['Criticism 6', 'Criticism 7'])
+  expect(screen.getByRole('dialog', { name: /Criticism 7:/ })).toBeTruthy()
+})
+
 it('filters to the criticisms addressed or not', async () => {
   vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
   mount()

@@ -587,6 +587,7 @@
    them and the page may clip overflow, or the sticking stops. */
 
 .frontier-bar {
+  --pager-ink: var(--frontier-ink);
   position: sticky;
   top: 0;
   z-index: 3;
@@ -617,15 +618,8 @@
   align-items: center;
   gap: 14px;
 }
-.frontier-paging > .frontier-pager {
+.frontier-paging > .pager {
   margin-left: auto;
-}
-.frontier-per-page {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
 }
 /* --- the Columns menu ------------------------------------------------------- */
 
@@ -768,77 +762,8 @@
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
-.frontier-per-page select {
-  height: 30px;
-  padding: 0 30px 0 10px;
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.frontier-per-page select:focus-visible {
-  border-color: var(--frontier-ink);
-  outline: none;
-}
 .frontier-select:hover::after {
   border-color: var(--text-strong);
-}
-.frontier-pager {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-/* "Page [n] of N": the n is a box to type a page into. */
-.frontier-page-of {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-}
-.frontier-page-input {
-  height: 26px;
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text-strong);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.frontier-page-input:hover,
-.frontier-page-input:focus-visible {
-  border-color: var(--frontier-ink);
-  outline: none;
-}
-.frontier-pager button {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-.frontier-pager button:hover:not(:disabled),
-.frontier-pager button:focus-visible {
-  border-color: var(--frontier-ink);
-  color: var(--text-strong);
-}
-.frontier-pager button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 /* --- the table ---------------------------------------------------------------- */
@@ -1163,7 +1088,7 @@ body.frontier-resizing {
     padding-right: 10px;
   }
   .frontier-range-line,
-  .frontier-per-page-label,
+  .per-page-label,
   .frontier-columns-label {
     display: none;
   }

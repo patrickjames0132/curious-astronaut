@@ -44,6 +44,7 @@ import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
+import { Pager, PerPage, pageOf } from '../ui/Pager'
 import PaperLinks from '../ui/PaperLinks'
 import Briefing from './Briefing'
 import { takeFocus } from './focus'
@@ -113,11 +114,21 @@ function gather(paper: CriticisedPaper, fresh: boolean) {
   return request
 }
 
-/** Where the reader was in a paper's card: how far down, and the filter. */
+/** Where the reader was in a paper's card: how far down, the filter, and
+ *  the page. */
 interface Place {
   scrollTop: number
   filter: CriticismsFilter
+  page: number
+  perPage: number
 }
+
+/** The Per page choices: at most eight criticisms come back
+ *  (`reviewer.MAX_THEMES`), so small pages. */
+export const PER_PAGE_OPTIONS = [3, 5, 10] as const
+
+/** Criticisms to a page when a card opens. */
+export const DEFAULT_PER_PAGE = 5
 
 /**
  * Where the reader was in each paper's card this session. "Show in Citation
@@ -127,7 +138,7 @@ interface Place {
 const PLACES = new Map<string, Place>()
 
 /** A card not yet visited: at the top, every criticism. */
-const START: Place = { scrollTop: 0, filter: 'all' }
+const START: Place = { scrollTop: 0, filter: 'all', page: 1, perPage: DEFAULT_PER_PAGE }
 
 /** Forget every gathered card and place (the tests' isolation). */
 export function forgetGathered() {
@@ -786,9 +797,12 @@ export default function Criticisms({
   // never remembered.
   const [full, setFull] = useState<number | null>(null)
   const closeFull = useCallback(() => setFull(null), [])
+  const [page, setPage] = useState(start.page)
+  const [perPage, setPerPage] = useState(start.perPage)
   const pickFilter = (next: CriticismsFilter) => {
     setFilter(next)
-    remember({ filter: next })
+    setPage(1)
+    remember({ filter: next, page: 1 })
   }
   // Back where the reader left off, once the card is on the page.
   const ready = state.status === 'ready'
@@ -799,6 +813,22 @@ export default function Criticisms({
   }, [ready, id])
 
   const criticisms = state.status === 'ready' ? state.card.themes : null
+  // The page holding a criticism, by number, showing every criticism first
+  // if the filter hid it: what the Reader's notes and the briefing's
+  // citations go to.
+  const reveal = useCallback(
+    (number: number) => {
+      const criticism = criticisms?.[number - 1]
+      if (!criticisms || !criticism) return
+      const shownFilter = passes(criticism, filter) ? filter : 'all'
+      const listed = criticisms.filter((item) => passes(item, shownFilter))
+      const onPage = Math.floor(listed.indexOf(criticism) / perPage) + 1
+      setFilter(shownFilter)
+      setPage(onPage)
+      remember({ filter: shownFilter, page: onPage })
+    },
+    [criticisms, filter, perPage, remember],
+  )
   // The criticism a Reader note asked for, lit until the reader
   // scrolls by hand.
   const [pinnedId, setPinnedId] = usePinnedEntry(surface)
@@ -806,13 +836,8 @@ export default function Criticisms({
     (number: number) => {
       const target = criticismDomId(number)
       setPinnedId(target)
-      // A criticism the filter hides is shown, by showing every one.
-      const criticism = criticisms?.[number - 1]
-      if (criticism && !passes(criticism, filter)) {
-        setFilter('all')
-        remember({ filter: 'all' })
-      }
-      // After the filter's render, so the pair is on the page.
+      reveal(number)
+      // After the page's render, so the pair is on it.
       requestAnimationFrame(() => {
         const page = surface.current
         const pair = document.getElementById(target)
@@ -825,22 +850,29 @@ export default function Criticisms({
         else page.scrollTop = top
       })
     },
-    [setPinnedId, criticisms, filter, remember],
+    [setPinnedId, reveal],
   )
-  // A briefing's citation opens its criticism in full, the filter first
-  // showing every criticism if it hid that one, so the pair is there to
+  // A briefing's citation opens its criticism in full, on its page first
+  // (every criticism shown if the filter hid it), so the pair is there to
   // fly from.
   const openFromBriefing = useCallback(
     (number: number) => {
-      const criticism = criticisms?.[number - 1]
-      if (criticism && !passes(criticism, filter)) {
-        setFilter('all')
-        remember({ filter: 'all' })
-      }
+      reveal(number)
       setFull(number)
     },
-    [criticisms, filter, remember],
+    [reveal],
   )
+  // The list's top, under the sticky pager: where a new page starts reading.
+  const listTop = useRef<HTMLDivElement>(null)
+  const goTo = (next: number) => {
+    setPage(next)
+    remember({ page: next })
+    const scroller = surface.current
+    const top = listTop.current
+    if (!scroller || !top) return
+    const above = top.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    if (above < 0) scroller.scrollTop += above
+  }
   // Opened from a Reader note's card ("Read in Criticisms"): at that
   // criticism, once the criticisms are on the page.
   useEffect(() => {
@@ -907,6 +939,14 @@ export default function Criticisms({
   )
   const actions = useMemo<PaperActions>(() => ({ drawn, onOpen, onShow }), [drawn, onOpen, onShow])
 
+  const listed = (criticisms ?? [])
+    .map((criticism, index) => ({ criticism, number: index + 1 }))
+    .filter(({ criticism }) => passes(criticism, filter))
+  const shown = pageOf(listed, page, perPage)
+  const rangeLine =
+    listed.length === 0
+      ? ''
+      : `${shown.first + 1}–${shown.first + shown.items.length} of ${listed.length} ${listed.length === 1 ? 'criticism' : 'criticisms'}`
   const addressedCount = (criticisms ?? []).filter((criticism) => criticism.ways.length > 0).length
   const filters: [CriticismsFilter, string, number][] = [
     ['all', 'All', criticisms?.length ?? 0],
@@ -953,11 +993,43 @@ export default function Criticisms({
             )}
             {state.status === 'ready' && (
               <>
-                {state.card.themes.length > 0 ? (
-                  <>
+                {/* What was read on the left, Gather again at the right end,
+                    as Frontier's Look again sits (Patrick). */}
+                <div className="criticisms-top">
+                  {state.card.themes.length > 0 && (
                     <p className="criticisms-source" data-tour="criticisms-source">
                       {provenance(state.card)}
                     </p>
+                  )}
+                  {state.card.source !== null && (
+                    <button
+                      type="button"
+                      className="criticisms-again"
+                      data-tour="criticisms-again"
+                      onClick={() => load(true)}
+                      title="Read the citing sentences again and regroup them, replacing this card"
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77M2.5 2.25v2.5H5"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      Gather again
+                    </button>
+                  )}
+                </div>
+                {state.card.themes.length > 0 ? (
+                  <>
                     {paper && (
                       <Briefing
                         paper={paper}
@@ -965,63 +1037,57 @@ export default function Criticisms({
                         onOpen={openFromBriefing}
                       />
                     )}
-                    <div
-                      className="criticisms-filters"
-                      role="group"
-                      aria-label="Which criticisms to show"
-                      data-tour="criticisms-filters"
-                    >
-                      {filters.map(([key, label, count]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`criticisms-filter${filter === key ? ' on' : ''}`}
-                          aria-pressed={filter === key}
-                          onClick={() => pickFilter(key)}
-                        >
-                          {label} <span className="criticisms-filter-count">{count}</span>
-                        </button>
-                      ))}
+                    <div className="criticisms-list-top" ref={listTop} />
+                    <div className="criticisms-bar">
+                      <div
+                        className="criticisms-filters"
+                        role="group"
+                        aria-label="Which criticisms to show"
+                        data-tour="criticisms-filters"
+                      >
+                        {filters.map(([key, label, count]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`criticisms-filter${filter === key ? ' on' : ''}`}
+                            aria-pressed={filter === key}
+                            onClick={() => pickFilter(key)}
+                          >
+                            {label} <span className="criticisms-filter-count">{count}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="criticisms-paging" data-tour="criticisms-pager">
+                        <p className="criticisms-range">{rangeLine}</p>
+                        <Pager page={shown.page} pages={shown.pages} onGo={goTo} />
+                        <PerPage
+                          value={perPage}
+                          options={PER_PAGE_OPTIONS}
+                          onChange={(next) => {
+                            setPerPage(next)
+                            setPage(1)
+                            remember({ perPage: next, page: 1 })
+                          }}
+                        />
+                      </div>
                     </div>
                     <div className="criticisms-list" data-tour="criticisms-list">
-                      {state.card.themes.map((criticism, index) =>
-                        passes(criticism, filter) ? (
-                          <CriticismPair
-                            key={criticism.name}
-                            criticism={criticism}
-                            number={index + 1}
-                            first={index === 0}
-                            lit={pinnedId === criticismDomId(index + 1)}
-                            actions={actions}
-                            away={full === index + 1}
-                            onOpen={() => setFull(index + 1)}
-                          />
-                        ) : null,
-                      )}
+                      {shown.items.map(({ criticism, number }, index) => (
+                        <CriticismPair
+                          key={criticism.name}
+                          criticism={criticism}
+                          number={number}
+                          first={index === 0}
+                          lit={pinnedId === criticismDomId(number)}
+                          actions={actions}
+                          away={full === number}
+                          onOpen={() => setFull(number)}
+                        />
+                      ))}
                     </div>
                   </>
                 ) : (
                   <p className="criticisms-empty">{emptyReason(state.card)}</p>
-                )}
-                {state.card.source !== null && (
-                  <button
-                    type="button"
-                    className="criticisms-again"
-                    data-tour="criticisms-again"
-                    onClick={() => load(true)}
-                    title="Read the citing sentences again and regroup them, replacing this card"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path
-                        d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77M2.5 2.25v2.5H5"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    Gather again
-                  </button>
                 )}
               </>
             )}

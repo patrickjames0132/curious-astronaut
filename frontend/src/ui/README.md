@@ -19,6 +19,11 @@ ui/
                          chips' glow became the shared `.glow-btn`
                          (`app.css`, v9.73.0), worn by the graph's
                          Interconnect chip too
+  Pager.tsx            — the paging tools: « ‹ Page [n] of N › » (the n a
+                         box to type a page into) and Per page, with
+                         `pageOf`; Frontier's table bar's first, shared
+                         when the Criticisms card paged its pairs
+                         (v9.100.0), tinted per card by `--pager-ink`
   WorkingDots.tsx      — an ellipsis whose dots pulse in turn, after a
                          word saying what's under way: the Citation Graph's
                          working word (v9.73.0) and Frontier's briefing
