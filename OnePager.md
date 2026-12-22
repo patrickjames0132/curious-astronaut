@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.96.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.97.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1894,6 +1894,26 @@ than deleted so the plan doesn't get re-proposed.
         and `feature/visuals`'s widget generator, compare the results side by
         side, and name what makes the better one better before building
         anything.
+
+        **Restarted 2026-12-21: a template, drawn by Mafs. Step 1 shipped in
+        v9.97.0.** Patrick named what made the old widgets slop: inconsistent,
+        with controls nobody explained and nothing saying what was shown or
+        how it worked. The model was designing each widget from a blank
+        page. Now a widget is a fixed template (`frontend/src/visuals/`,
+        written out in its README): a title, an intro, a key, controls that
+        each say what they change, a readout in words, and "Try this"
+        experiments. A gate refuses any widget that leaves one out, and the
+        kit owns the look. A first cut in hand-rolled SVG with the browser's
+        sliders still read as slop, so the kit draws with
+        **[Mafs](https://mafs.dev)** (MIT): picture first, things dragged
+        on the plot, steps animated. Two hand-written widgets (gradient
+        descent, a matrix warping the grid) at `#visuals` set the bar.
+        - **Step 2, next:** the tutor writes widgets in this template.
+          Their `scene` and `readout` are code, so they run sandboxed (an
+          iframe with no network, as on `feature/visuals`), with the kit
+          inside it.
+        - **Step 3:** where they live: inline in a lesson, on the pyramid
+          cards, or both.
 
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):
