@@ -355,14 +355,17 @@ def course_paper(raw: object) -> Node | None:
 
     Returns:
         The paper, or None when the course doesn't name one (a course saved
-        before v9.80.0 still sends none until it is opened again).
+        before v9.80.0 still sends none until it is opened again), or when
+        it is a library source's own course (``source:<id>``, 2026-12-22):
+        that is no paper the paper tools can read, and Nova reaches it
+        through the library.
     """
     source = raw.get("source") if isinstance(raw, dict) else None
     if not isinstance(source, dict):
         return None
     paper_id = _clip(source.get("id"), 200)
     title = _clip(source.get("title"), 300)
-    if not paper_id or not title:
+    if not paper_id or not title or paper_id.startswith("source:"):
         return None
     arxiv_id = _clip(source.get("arxiv_id"), 40) or None
     year = source.get("year")

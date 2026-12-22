@@ -173,6 +173,27 @@ searched for everywhere (below), so they're unchanged.
 - **Syntheses don't search yet**: they're written from the concepts' own
   lessons.
 
+## A library source's own course (2026-12-22)
+
+A library source has a Knowledge Graph of its own (stage 2 of the
+OnePager's "A library source gets a card home"). Its course's root is the
+source, named `source:<id>` where a paper's id would be, and
+`routes/knowledge.py`'s `_source_scope` reads that id. Settled with Patrick:
+
+- **The breakdown reads its outline** (`expand`'s `outline`, the `OUTLINE`
+  block; `EXPAND_PROMPT` says what it is): the source's contents headings,
+  from `services/reader/sections.pdf_outline`, in place of a paper's
+  reference list. No reference fetch is tried: `source:<id>` means nothing
+  to a provider. An outline that can't be read gives a breakdown from the
+  title alone, as a failed reference fetch does.
+- **Its lessons read that source alone**: `library_passages(subject,
+  source_ids)` scopes the library search to it, so a lesson builds on the
+  book's own passages, and the rest of the library stays out.
+- **Its pictures too**: `Pictures.source_ids` reaches `LessonDeps`, and
+  `_library_candidates` searches only the source for figures. There is no
+  paper PDF behind it to mine (`paper_ref` is empty), so the source's own
+  figures arrive through that library search instead.
+
 ## Lesson images
 
 Real images placed in a lesson where they help, each credited and described

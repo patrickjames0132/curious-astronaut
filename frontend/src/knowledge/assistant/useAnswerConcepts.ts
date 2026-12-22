@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { AnswerPassages } from '../../assistant/views'
 import { useAppDispatch, useAppSelector } from '../../store'
 import { conceptsCleared, conceptsLit } from '../../store/highlight'
+import { sourceThreadId } from '../../store/explorations'
 import { selectConversation } from '../../store/transcript'
 
 /** A stable empty transcript, for a course that isn't on screen. */
@@ -46,6 +47,13 @@ export function useAnswerConcepts(threadId: string | undefined): AnswerPassages 
     if (!threadId) return undefined
     const owns = (index: number) => {
       const tag = chat[index - 1]?.tag
+      // A library source's course (2026-12-22) asks under the source's tag.
+      if (tag?.tool === 'library')
+        return (
+          tag.sourceTool === 'knowledge' &&
+          !!tag.sourceId &&
+          sourceThreadId(tag.sourceId) === threadId
+        )
       return tag?.tool === 'knowledge' && tag.threadId === threadId
     }
     const light = (answer: number) => {

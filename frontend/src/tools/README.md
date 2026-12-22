@@ -18,6 +18,9 @@ tools/
                   link opened, Back to Skylab in the ↑'s place (v9.21.0)
   ReturnPill.tsx — the way back to the tool this one was opened from, and
                   its words (`RETURN_PILLS`); drawn by App.tsx and ScrollNav
+  ToolBack.tsx  — the ↑ to the cards (or the way back in its place) over the tools
+                  whose page doesn't scroll: a paper's, and a library source's
+                  Knowledge Graph (2026-12-22; App's own markup until then)
   toolNav.ts    — how a tool moves its thread to another tool: `openTool` on
                   the active thread, or a library source's own move, which
                   `App` provides (2026-12-22)
@@ -35,15 +38,16 @@ The same page serves a library source, on the source's own thread
 viewer: the source's title, then its counts (pages, passages, and "for
 “*paper*”" when it's attached to one), and only the cards that work on a
 source. A card says so with `forSource`, which carries its blurb for a
-source and whether it's still `soon`: the Knowledge Graph (soon, stage 3 of
-the OnePager ticket) and the Reader; Skylab shows as soon too
-(`SKYLAB_FOR_SOURCE_SOON`, stage 2). Drop the flags as those stages ship.
+source and whether it's still `soon`: the Knowledge Graph (since its
+stage 2, 2026-12-22) and the Reader; Skylab shows as soon
+(`SKYLAB_FOR_SOURCE_SOON`, stage 3). Drop the flag as that stage ships.
 
 A source's home isn't a place on the rail: it stands in front of the shell
 beside whichever exploration Nova is in, so it has a ✕ (`onClose`, Esc
 too, handled by `App`), and its thread isn't the active one. Its cards move
 it with `onOpen`, and the ↑ and the way-back pills drawn inside its tools
-move it through `toolNav`'s context, which `App` fills with the move by id
+move it through `toolNav`'s context (its Knowledge Graph's ↑ is `ToolBack`,
+which App draws inside the source's surface), which `App` fills with the move by id
 (`threadToolSetFor`); a paper's tools get the default, `openTool`.
 
 ## Arrival

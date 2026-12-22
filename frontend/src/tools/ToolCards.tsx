@@ -166,7 +166,6 @@ const CARDS: ToolCard[] = [
       blurb:
         'A short course on what you need to know first: the ideas this source rests on, ' +
         'broken down as far as you want to go.',
-      soon: true,
     },
   },
   {

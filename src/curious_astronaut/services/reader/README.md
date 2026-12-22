@@ -76,6 +76,12 @@ when the second one needed it.
   PDF: its contents entries as `pdf:<n>`, each with the text of the pages it
   spans (at most `PDF_PAGES`), the reference list left out; empty without a
   PDF, contents or the `pdf` extra.
+- **The outline alone** (`pdf_outline`, 2026-12-22): the same contents as
+  headings, indented two spaces a level, the reference list left out, at
+  most `OUTLINE_LIMIT`. Not a placer's read: it is what a library source's
+  own course starts from (`/api/knowledge/expand` on `source:<id>`), in
+  place of a paper's abstract and reference list (Patrick chose the outline
+  over the opening pages or the whole text). Tested in `test_knowledge.py`.
 
 Its ids are the Reader's own (document section ids, or the n-th entry of
 `/pdf-contents`), which is what lets a note land where it was placed.

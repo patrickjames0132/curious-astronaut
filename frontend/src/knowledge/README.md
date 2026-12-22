@@ -660,6 +660,17 @@ course's concepts beside the sections of the paper that build on them, and a
 concept's card there checks it off through the same `knowledgeKnownToggled`
 and opens it here through `knowledgeOpened`. See `reader/README.md`.
 
+**A library source has a course too** (2026-12-22): this component on the
+source's own thread (`source:<id>`, `library/README.md`), drawn by `App` in
+front of the shell. Nothing here special-cases it: `rootPaper` gives the
+source's id and title as the root, and the server reads `source:<id>` as a
+source (`routes/knowledge.py`'s `_source_scope`): the root's breakdown reads
+its outline instead of references, and its lessons build on that source's
+passages alone, Patrick's choices. Over its course Nova's view
+(`assistant/useCourseView`) tags questions with the source, marked
+`sourceTool: 'knowledge'`, and keeps them beside it (`placeable: false`);
+`useAnswerConcepts` lights concepts for those answers only.
+
 ## Lessons
 
 A lesson is written **the first time its item is opened**, shown in the
@@ -924,6 +935,9 @@ folds it again once the walk moves on, if the tour was what opened it.
 
 ## Verified by
 
+`test/knowledge/assistant/useCourseView.test.ts` covers a library source's
+course view (its tag, kept beside it, lighting only its own answers);
+`test/reader/Reader.test.tsx` its notes in the source's PDF.
 `test/knowledge/model.test.ts` covers identity, node kinds, shared concepts,
 loops, routes, course order, pruning, next-lesson, `lessonText` and
 `findItems`, syntheses (their target, their place in the teaching plan, their

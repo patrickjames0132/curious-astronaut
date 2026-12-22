@@ -15,7 +15,7 @@
 
 import { createContext, useCallback, useContext } from 'react'
 import { useAppDispatch } from '../store'
-import type { ThreadTool } from '../store/explorations'
+import { threadSourceId, type ThreadRecord, type ThreadTool } from '../store/explorations'
 import { openTool } from '../store/workspace'
 
 /** Move the thread on screen to one of its tools. */
@@ -34,4 +34,15 @@ export function useToolNav(): OpenTool {
   const dispatch = useAppDispatch()
   const workspace = useCallback((tool: ThreadTool) => void dispatch(openTool(tool)), [dispatch])
   return provided ?? workspace
+}
+
+/**
+ * The ↑'s name for a screen reader: a paper's cards, or a library source's
+ * (2026-12-22).
+ *
+ * @param thread The thread whose cards it goes up to.
+ * @returns The label.
+ */
+export function backLabel(thread: Pick<ThreadRecord, 'identity'>): string {
+  return threadSourceId(thread) ? 'Back to this source’s cards' : 'Back to this paper’s cards'
 }

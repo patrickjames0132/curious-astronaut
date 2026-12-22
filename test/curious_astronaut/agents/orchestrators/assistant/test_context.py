@@ -15,6 +15,7 @@ from curious_astronaut.agents.orchestrators.assistant.context import (
     concept_names,
     course_context,
     course_items,
+    course_paper,
     resumed_history,
     sibling_context,
 )
@@ -290,3 +291,10 @@ def test_skylab_budget_is_the_readers_clamped_with_defaults():
     assert context.skylab_budget(sent) == RunBudget(runs=100, attempts=1, minutes=15)
     # Not a whole number, or a bool: the default stays.
     assert context.skylab_budget({"budget": {"runs": "9", "minutes": True}}) == RunBudget()
+
+
+def test_a_library_sources_course_lends_no_numbered_paper():
+    """2026-12-22: ``source:<id>`` is no paper the paper tools can read."""
+    paper = {"id": "1312.5602", "title": "Playing Atari"}
+    assert course_paper({"source": paper}) is not None
+    assert course_paper({"source": {"id": "source:sutton", "title": "Sutton & Barto"}}) is None

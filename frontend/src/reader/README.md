@@ -73,8 +73,11 @@ to extend (`library/README.md` tells the story). On a source's thread:
   "unavailable", so the view is the PDF) and no attachment is asked for.
 - **Left out**: the Text/PDF switch, 📎, the lecture (`askOrGuideReader`
   only asks), and with no paper behind them the citation cards and the
-  concept and criticism notes. The pages take the margin the notes would
-  have. A PDF that won't open says so, with nothing to upload.
+  criticism notes. **The Knowledge Graph notes do show** (2026-12-22), once
+  the source has a course: placed in the PDF's own contents, as a paper
+  with only a PDF is (`pdfOnly`, `/api/knowledge/place` on `source:<id>`),
+  and a concept card's way to its lesson moves the source's thread
+  (`tools/toolNav`). Without a course the pages take the notes' margin. A PDF that won't open says so, with nothing to upload.
 - **Asked about from "page N of *title*"**, tagged with the source
   (`store/chats`'s `paperTag`), and lit in it by `source:<id>` in
   `store/highlight`, which is also the thread's id.

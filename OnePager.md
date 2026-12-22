@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.102.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.103.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2522,7 +2522,7 @@ than deleted so the plan doesn't get re-proposed.
         thread's do.
 
       **Stage 2: the Knowledge Graph for a source** (moved ahead of Skylab,
-      Patrick, 2026-12-22). The prerequisite course
+      Patrick, 2026-12-22). *(Shipped v9.103.0: see `docs/history/own-sources/`.)* The prerequisite course
       is built from a paper today (its metadata and abstract, keyed on a
       paper id); a source has only its text.
       **Settled with Patrick, 2026-12-22:**

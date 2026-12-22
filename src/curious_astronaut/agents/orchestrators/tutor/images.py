@@ -243,6 +243,10 @@ class LessonDeps:
     """The lesson's search budget (the tutor's ``image_searches`` knob)."""
     searches_left: int = -1
     """What is left of it; starts at ``searches``."""
+    source_ids: list[str] | None = None
+    """The library sources its library figures come from: a library source's
+    own course (2026-12-22) draws only on that source. None for the whole
+    library."""
     paper_figures_offered: bool = False
     lead_searched: bool = False
     """It has searched for a picture of the subject itself (``lead``)."""
@@ -449,18 +453,19 @@ def _searched_paper_candidates(what: str, subject: str, provider: Provider) -> l
     return found
 
 
-def _library_candidates(what: str) -> list[Candidate]:
+def _library_candidates(what: str, source_ids: list[str] | None = None) -> list[Candidate]:
     """Figures from the reader's library near the passages that match.
 
     Args:
         what: The picture asked for.
+        source_ids: Only these sources (a source's own course); None for all.
 
     Returns:
         Figures on or near the best passages' pages, best passage first, each
         once; none without a library or the ``sources`` extra (never raises).
     """
     try:
-        passages = sources.search(what, top_k=LIBRARY_PASSAGES)
+        passages = sources.search(what, top_k=LIBRARY_PASSAGES, source_ids=source_ids)
     except Exception:
         log.warning("library search for images failed", exc_info=True)
         return []
@@ -818,7 +823,7 @@ def _gather(deps: LessonDeps, what: str) -> list[Candidate]:
         offered.update(candidate.key for candidate in kept)
         return kept
 
-    library = unseen(_library_candidates(what))
+    library = unseen(_library_candidates(what, deps.source_ids))
     papers: list[Candidate] = []
     if deps.paper_lesson and deps.paper_ref and not deps.paper_figures_offered:
         deps.paper_figures_offered = True

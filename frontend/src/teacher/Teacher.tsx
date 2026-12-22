@@ -236,7 +236,7 @@ function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean
     tag.tool === 'skylab'
       ? (tag.path ?? '')
       : tag.tool === 'library'
-        ? (tag.sourceId ?? '')
+        ? `${tag.sourceId ?? ''}:${tag.sourceTool ?? ''}`
         : tagPapers(tag)
             .map((paper) => paper.threadId)
             .join()
@@ -363,13 +363,20 @@ export default function Teacher({
   // Skylab (v9.21.0) is in front of whatever paper is open: its view wins,
   // and the paper's views stand down meanwhile.
   const tool = landing || skylab || sourceThread ? null : threadTool(subject)
-  const course = useCourseView(tool === 'knowledge' ? subject : undefined)
+  // An open source's tool, when it's in front: its Knowledge Graph lends the
+  // course's view, its home and Reader the Reader's.
+  const sourceTool = skylab || !sourceThread ? null : sourceThread.tool
+  const course = useCourseView(
+    tool === 'knowledge' ? subject : sourceTool === 'knowledge' ? sourceThread! : undefined,
+  )
   const reader = useReaderView(tool === 'reader' ? subject : undefined)
   const shellProvider = useAppSelector((state) => state.workspace.provider)
   const skylabView = useSkylabView(skylab, shellProvider)
   // A source's home and its Reader lend Nova the source alike: the Reader's
   // view, on the source's thread (`reader/useReaderView`).
-  const sourceView = useReaderView(skylab ? undefined : (sourceThread ?? undefined))
+  const sourceView = useReaderView(
+    sourceTool && sourceTool !== 'knowledge' ? sourceThread! : undefined,
+  )
   const view = skylabView ?? sourceView ?? course ?? reader
   const passages = view?.passages
   // The default scope's size — the selection, else what passes the filters
