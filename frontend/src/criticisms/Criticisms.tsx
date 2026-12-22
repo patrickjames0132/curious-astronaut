@@ -46,7 +46,7 @@ import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
 import PaperLinks from '../ui/PaperLinks'
-import { GROW_MS, MOVE_MS, OPEN_EASE, ResizeMark, canAnimate, shiftTo } from '../ui/openInFull'
+import { FullView, ResizeMark } from '../ui/openInFull'
 import Briefing from './Briefing'
 import { takeFocus } from './focus'
 import './criticisms.css'
@@ -492,191 +492,6 @@ function CriticismPair({
 }
 
 /**
- * One criticism in full, over the darkened card (Patrick: "sort of like a
- * full screen view"), in two steps each way: the pair first slides from its
- * place on the page to the middle as it is, collapsed, then its cards grow
- * to show everything, from their middles, which stay level so the arrow
- * runs centre to centre. A click on the dark, Esc, or the collapse mark
- * plays it backwards: the cards fold, then the pair slides home.
- *
- * @param props Component props.
- * @param props.criticism The concern.
- * @param props.number Its number, from 1.
- * @param props.actions What its paper lines can do.
- * @param props.onClosed Called once it is back on the page.
- * @returns The view.
- */
-function FullView({
-  criticism,
-  number,
-  actions,
-  onClosed,
-}: {
-  criticism: Criticism
-  number: number
-  actions: PaperActions
-  onClosed: () => void
-}) {
-  const pair = useRef<HTMLElement>(null)
-  const source = useCallback(() => document.getElementById(criticismDomId(number)), [number])
-  // The page pair's width, kept: only the height changes as it opens.
-  const [width] = useState(() => source()?.getBoundingClientRect().width ?? null)
-  const [expanded, setExpanded] = useState(false)
-  const [closing, setClosing] = useState(false)
-  // Whether a step is under way (a close waits for the opening to finish).
-  const busy = useRef(true)
-  // The cards' heights before they grow or fold, glided from; and what to
-  // do once they have.
-  const heightsBefore = useRef<number[] | null>(null)
-  const afterGlide = useRef<(() => void) | null>(null)
-  const cards = () =>
-    Array.from(pair.current?.querySelectorAll<HTMLElement>('.criticism-card') ?? [])
-  const heights = () => cards().map((card) => card.getBoundingClientRect().height)
-
-  // First step in: slide, collapsed, from the page to the middle; then grow.
-  useLayoutEffect(() => {
-    const element = pair.current
-    const from = source()
-    const grow = () => {
-      heightsBefore.current = heights()
-      setExpanded(true)
-    }
-    if (!canAnimate(element) || !from) {
-      grow()
-      return
-    }
-    element
-      .animate([{ transform: shiftTo(from, element) }, { transform: 'none' }], {
-        duration: MOVE_MS,
-        easing: OPEN_EASE,
-      })
-      .finished.then(grow, grow)
-    // Once, as it opens: the view is keyed by its criticism.
-  }, [source])
-
-  // The cards growing (or folding): each glides from its old height.
-  useLayoutEffect(() => {
-    const before = heightsBefore.current
-    const after = afterGlide.current
-    heightsBefore.current = null
-    afterGlide.current = null
-    if (!before) {
-      after?.()
-      return
-    }
-    const finish = () => {
-      busy.current = false
-      after?.()
-    }
-    const glides = canAnimate(pair.current)
-      ? cards().map((card, index) =>
-          card.animate(
-            [
-              { height: `${before[index]}px` },
-              { height: `${card.getBoundingClientRect().height}px` },
-            ],
-            { duration: GROW_MS, easing: OPEN_EASE },
-          ),
-        )
-      : []
-    if (!glides.length) finish()
-    else Promise.all(glides.map((glide) => glide.finished)).then(finish, finish)
-  }, [expanded])
-
-  const close = useCallback(() => {
-    if (busy.current) return
-    busy.current = true
-    setClosing(true)
-    // First step out: the cards fold to their page height where they are,
-    // still laid out expanded (middles level, centred), so they shrink in
-    // place: the growing, backwards. Folding in the collapsed layout would
-    // jump each card's top to its row's first.
-    const from = source()
-    const pageHeights = Array.from(
-      from?.querySelectorAll<HTMLElement>('.criticism-card') ?? [],
-      (card) => card.getBoundingClientRect().height,
-    )
-    const folds =
-      canAnimate(pair.current) && pageHeights.length
-        ? cards().map((card, index) =>
-            card.animate(
-              [
-                { height: `${card.getBoundingClientRect().height}px` },
-                { height: `${pageHeights[index]}px` },
-              ],
-              { duration: GROW_MS, easing: OPEN_EASE, fill: 'forwards' },
-            ),
-          )
-        : []
-    // Second step out, once folded and laid out collapsed again: slide home.
-    afterGlide.current = () => {
-      busy.current = true
-      folds.forEach((fold) => fold.cancel())
-      const element = pair.current
-      if (!canAnimate(element) || !from) {
-        onClosed()
-        return
-      }
-      element
-        .animate([{ transform: 'none' }, { transform: shiftTo(from, element) }], {
-          duration: MOVE_MS,
-          easing: OPEN_EASE,
-          fill: 'forwards',
-        })
-        .finished.then(onClosed, onClosed)
-    }
-    const collapse = () => setExpanded(false)
-    if (!folds.length) collapse()
-    else Promise.all(folds.map((fold) => fold.finished)).then(collapse, collapse)
-  }, [onClosed, source])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      close()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [close])
-  const addressed = criticism.ways.length > 0
-  return (
-    <div
-      className={`criticisms-full${closing ? ' closing' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Criticism ${number}: ${criticism.name}`}
-    >
-      <div className="criticisms-full-dim" aria-hidden="true" />
-      <div
-        className="criticisms-full-stage"
-        onClick={(event) => {
-          if (!(event.target as HTMLElement).closest('.criticism-card, button, a')) close()
-        }}
-      >
-        <article
-          ref={pair}
-          className={`criticism full${expanded ? ' expanded' : ''}${addressed ? '' : ' unaddressed'}`}
-          style={width ? { width } : undefined}
-        >
-          <PairCards criticism={criticism} number={number} first={false} actions={actions} />
-        </article>
-      </div>
-      <button
-        type="button"
-        className="criticisms-full-close"
-        onClick={close}
-        title="Back to every criticism (Esc)"
-        aria-label="Close"
-        autoFocus
-      >
-        <ResizeMark collapse />
-      </button>
-    </div>
-  )
-}
-
-/**
  * Render a paper thread's Criticisms card.
  *
  * @param props Component props.
@@ -1039,13 +854,26 @@ export default function Criticisms({
           }}
         />
         {full !== null && criticisms?.[full - 1] && (
+          // One criticism in full over the darkened card (ui/openInFull): the
+          // pair slides to the middle collapsed, then its two cards grow.
           <FullView
             key={full}
-            criticism={criticisms[full - 1]}
-            number={full}
-            actions={actions}
+            sourceId={criticismDomId(full)}
+            as="article"
+            className={`criticism${criticisms[full - 1].ways.length > 0 ? '' : ' unaddressed'}`}
+            grows=".criticism-card"
+            keep=".criticism-card"
+            label={`Criticism ${full}: ${criticisms[full - 1].name}`}
+            closeTitle="Back to every criticism (Esc)"
             onClosed={closeFull}
-          />
+          >
+            <PairCards
+              criticism={criticisms[full - 1]}
+              number={full}
+              first={false}
+              actions={actions}
+            />
+          </FullView>
         )}
       </div>
     </div>

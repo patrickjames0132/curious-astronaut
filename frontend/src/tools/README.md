@@ -169,9 +169,11 @@ What counts as "working", per tool:
 - **Knowledge Graph**: any lesson, refit or breakdown for this thread, held in
   `busy.ts` under `knowledge:<thread id>:` (see `knowledge/README.md`).
 - **Criticisms**: its gather for this paper, under `reviews:<paper id>:`, the
-  same id it gathers for (`thread.paper`, else the graph's seed).
+  same id it gathers for (`thread.paper`, else the graph's seed), and since
+  v9.104.0 its briefing being written, under `reviews:<paper id>:briefing`
+  (the shared `ui/BriefingPanel` registers it, as Frontier's always did).
 - **Frontier**: its fetch for this paper, under `frontier:<paper id>:`, by
-  the same id.
+  the same id; its briefing too.
 - **Reader**: while it reads the paper in (Patrick, at review), under
   `reader:<ref>:` by `reader/askReader`'s `documentRef`. It used to abort the
   fetch on leaving, so there was nothing to show; the read is now shared at
