@@ -10,10 +10,18 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+/* The stage: the page's own ground, lit faintly from above. */
 .vis-stage {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--vis-input) 14%, var(--border));
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      90% 70% at 50% 0%,
+      color-mix(in srgb, var(--vis-input) 7%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-strong) 5%, transparent);
   overflow: hidden;
 }
 .vis-stage svg {
@@ -67,6 +75,24 @@
   stroke: var(--bg);
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+
+/*
+ * Glow (v9.108.0): for the one or two things the eye should follow, the
+ * moving marker, the window, the state now, a soft light in its role's
+ * colour. On everything it would be noise.
+ */
+.vis-stage .vis-glow-input {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vis-input) 75%, transparent));
+}
+.vis-stage .vis-glow-output {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vis-output) 75%, transparent));
+}
+.vis-stage .vis-glow-highlight {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vis-highlight) 75%, transparent));
+}
+.vis-stage .vis-glow-warning {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vis-warning) 75%, transparent));
 }
 
 /* The segmented choice. */

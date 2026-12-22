@@ -13,6 +13,8 @@
  * - the palette: colours only from the house's variables (roles, neutrals,
  *   tints mixed from them), never hex, rgb, hsl or a named colour;
  * - the numbers: nothing showing NaN or undefined;
+ * - the math: none that fails to parse, and no TeX that lost its backslashes on the way through a plain
+ *   JS string ("\\frac" written "\frac" arrives as a form feed and "rac");
  * - the layout: no label spilling out of the stage.
  *
  * Each finding is a sentence the tutor can act on; the frame sends them back
@@ -65,6 +67,15 @@ export function houseColour(value: string): boolean {
     .replace(/color-mix\(|in srgb|in oklab|[\d.]+%|transparent|[,()\s]/gi, '')
   return trimmed.includes('var(--') && bare === ''
 }
+/**
+ * TeX commands that show up bare when a plain JS string ate their
+ * backslash, or the control characters left when it read "\\f", "\\t",
+ * "\\n", "\\b", "\\v" or "\\r" as an escape.
+ */
+const LOST_BACKSLASH =
+  /(?:^|[^\\a-zA-Z])(mathrm|mathbf|mathcal|operatorname|frac|sqrt|cdot|sum|prod|int|alpha|beta|gamma|delta|epsilon|theta|lambda|sigma|infty|leq|geq|approx|propto|times|left|right|text)(?![a-zA-Z])|[\f\t\n\v\b\r]/
+/** Words set as words in TeX, which may say "sum" or "left" freely. */
+const TEX_WORDS = /\\(?:text|textbf|textit|mathrm|operatorname)\{[^}]*\}/g
 /** A label may overhang the stage by this many pixels before it counts. */
 const SLACK = 2
 
@@ -156,6 +167,25 @@ export function audit(root: ParentNode): string[] {
         break
       }
     }
+  }
+
+  // Math whose backslashes a JS string swallowed, or that doesn't parse.
+  const formulas = [
+    ...[...card.querySelectorAll('annotation[encoding="application/x-tex"]')].map((tex) => ({
+      tex: tex.textContent ?? '',
+      error: '',
+    })),
+    ...[...card.querySelectorAll('.katex-error')].map((failed) => ({
+      tex: failed.textContent ?? '',
+      error: (failed.getAttribute('title') ?? '').replace(/^ParseError: KaTeX parse error: /, ''),
+    })),
+  ]
+  for (const { tex, error } of formulas) {
+    if (LOST_BACKSLASH.test(tex.replace(TEX_WORDS, '')))
+      found.push(
+        `The math ${quote(tex)} lost its backslashes: a plain JS string reads "\\f", "\\t", "\\n" as escapes and drops the rest. Write TeX in String.raw\`…\` or double every backslash ("\\\\frac").`,
+      )
+    else if (error) found.push(`The math ${quote(tex)} doesn't parse: ${error.split(' at ')[0]}.`)
   }
 
   // The type scale and the palette.

@@ -432,6 +432,7 @@ export default function MarkovDecision() {
         ))}
 
         <motion.circle
+          className="vis-glow-output"
           r={9}
           initial={false}
           animate={keyframes}

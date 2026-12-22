@@ -338,15 +338,24 @@ export interface WidgetRequest {
   problems?: string[]
   /** Skip the cached visual and replace it: Regenerate, or Try again after a failure. */
   fresh?: boolean
+  /** The visual the reader is looking at, to refine (v9.108.0). */
+  current?: string
+  /** What the reader wants changed; on a repair, what the failed attempt was for. */
+  request?: string
+  /** The reader's earlier requests for this visual, oldest first. */
+  earlier?: string[]
 }
 
 /**
  * Ask the tutor for an interactive visual (v9.107.0): a TSX module in the
  * free-form format (a React component inside the house kit), to be run in
  * the sandbox (`visuals/SandboxedWidget`). Cached on the server by concept
- * and lesson; a repair replaces the attempt it fixed.
+ * and lesson; a repair replaces the attempt it fixed. With `current` and a
+ * `request` it refines the visual (v9.108.0), uncached: `keepWidget` caches
+ * the version the reader settles on.
  *
- * @param body The concept, and for a repair the attempt and its problems.
+ * @param body The concept; for a repair the attempt and its problems; for a
+ *   refinement the current visual and the request.
  * @param signal Aborts the request.
  * @returns The widget's source.
  * @throws With the server's message when the tutor fails.
@@ -361,4 +370,25 @@ export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Pr
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Could not draw this (${res.status})`)
   return (data as { source: string }).source
+}
+
+/**
+ * Keep the version of a visual the reader settled on (v9.108.0): after a
+ * refinement, or stepping back to an earlier version, it becomes the
+ * concept's cached visual. Best-effort: a failure only means the next ask
+ * brings back an older version.
+ *
+ * @param body The concept, its lesson, and the version's source.
+ * @returns Nothing.
+ */
+export async function keepWidget(body: {
+  concept: string
+  lesson?: string
+  source: string
+}): Promise<void> {
+  await fetch('/api/knowledge/widget/keep', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => undefined)
 }

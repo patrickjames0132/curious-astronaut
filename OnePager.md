@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.107.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.108.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1944,16 +1944,18 @@ than deleted so the plan doesn't get re-proposed.
           hand-written examples (an MDP, a convolution) are the prompt's
           worked examples. Asked for at `#visuals` (Ask Nova, Regenerate).
           The story: `docs/history/nova-and-lectures/v9.107.0-nova-writes-interactive-visuals.md`.
-        - **Next: Refine** (Patrick, 2026-12-22): a box under a visual to
-          ask Nova for changes ("make the car slower", "add a graph of the
-          probability distribution alongside this MCMC state graph"). Nova
-          gets the current code and the request, returns the whole revised
-          module through the same checks and repair; versions stack with a
-          "← Previous version"; the kept one becomes the cached visual. The
-          last few requests go in the prompt so "no, the other arrow" makes
-          sense. Whole rewrites first (a minute each); targeted edits, as
-          Skylab's edits-as-tools, if that proves slow.
-        - **Step 3:** where they live: inline in a lesson, on the pyramid
+        - **Refine shipped in v9.108.0**, with the house look sharpened: a
+          box at the foot of a visual asks Nova for a change; versions
+          stack (‹ 2 / 3 ›), the one on screen is kept as the cached
+          visual, and a failed change leaves the visual as it was. It all
+          sits in one card with Nova's bar on top. The kit took one type
+          scale for the card, vivid role colours, glow, and a sandbox check
+          for TeX that lost its backslashes. Whole rewrites (a minute
+          each); targeted edits, as Skylab's edits-as-tools, if that proves
+          slow. The story:
+          `docs/history/nova-and-lectures/v9.108.0-refine-interactive-visuals.md`.
+        - **Next: step 3** (Patrick, 2026-12-22: "let's get to work on
+          integrating this into KG"): where they live: inline in a lesson, on the pyramid
           cards, or both; made on request ("Show me") or with the lesson;
           grounded in the concept's lesson (the route already takes one).
         - **Maybe:** Mafs back as a house part, for concepts that really are

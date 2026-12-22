@@ -7,7 +7,9 @@ whose default export is a React component drawing its own SVG inside the
 house kit (``frontend/src/visuals/house/``). It runs in a sandboxed frame
 with no network, which compiles it, checks it and presses its buttons; when
 it fails, the frontend sends back the attempt and what went wrong, and the
-same call repairs it.
+same call repairs it. The same call refines a visual the reader has seen
+(v9.108.0): the current module and their request, with their earlier
+requests so a follow-up ("no, the other arrow") makes sense.
 
 The prompt (``config.WIDGET_PROMPT``) carries two worked examples, the
 hand-written visuals of ``frontend/src/visuals/examples/``. They live in the
@@ -46,6 +48,10 @@ LESSON_LIMIT = 4000
 #: The most of a previous attempt, and of its problems, sent back for repair.
 SOURCE_LIMIT = 60000
 PROBLEMS_LIMIT = 4000
+#: The longest refine request, and how many earlier ones (each cut) go along.
+REQUEST_LIMIT = 1000
+EARLIER_LIMIT = 4
+EARLIER_EACH = 300
 #: Room for a whole visual: the examples run 5,000 tokens or so.
 SETTINGS = ModelSettings(max_tokens=16000)
 
@@ -129,8 +135,11 @@ def write_widget(
     lesson: str = "",
     previous: str = "",
     problems: list[str] | None = None,
+    current: str = "",
+    request: str = "",
+    earlier: list[str] | None = None,
 ) -> str:
-    """Write, or repair, an interactive visual for one concept.
+    """Write, repair or refine an interactive visual for one concept.
 
     Args:
         concept: The idea to show.
@@ -139,6 +148,12 @@ def write_widget(
         previous: A previous attempt that failed, to repair.
         problems: What was wrong with it: the sandbox's findings, or the
             error it threw.
+        current: The visual the reader is looking at, to refine.
+        request: What the reader wants changed (v9.108.0); with ``current``
+            it asks for a refinement, and with ``previous`` it says what the
+            failed attempt was for.
+        earlier: The reader's earlier requests for this visual, oldest
+            first, already made; the last ``EARLIER_LIMIT`` go along.
 
     Returns:
         The visual's source: a TSX module whose default export is the
@@ -150,12 +165,22 @@ def write_widget(
     parts = [f"CONCEPT: {concept}\n\n"]
     if lesson.strip():
         parts.append(f"ITS LESSON:\n{lesson.strip()[:LESSON_LIMIT]}\n\n")
+    request = request.strip()[:REQUEST_LIMIT]
+    done = [item.strip()[:EARLIER_EACH] for item in earlier or [] if item.strip()][-EARLIER_LIMIT:]
+    if done and request:
+        listed = "\n".join(f"- {item}" for item in done)
+        parts.append(f"EARLIER REQUESTS, oldest first, already made:\n{listed}\n\n")
     if previous.strip() and problems:
+        if request:
+            parts.append(f"REQUEST: {request}\n\n")
         listed = "\n".join(f"- {problem}" for problem in problems)[:PROBLEMS_LIMIT]
         parts.append(
             f"PREVIOUS:\n```tsx\n{previous[:SOURCE_LIMIT]}\n```\n\nPROBLEMS:\n{listed}\n\n"
         )
         parts.append("Fix every problem and return the whole corrected module.")
+    elif current.strip() and request:
+        parts.append(f"CURRENT:\n```tsx\n{current[:SOURCE_LIMIT]}\n```\n\nREQUEST: {request}\n\n")
+        parts.append("Change the visual as asked and return the whole module.")
     else:
         parts.append("Write the visual.")
     result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(AGENT_ID)))

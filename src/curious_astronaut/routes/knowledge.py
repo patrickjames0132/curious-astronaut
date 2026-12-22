@@ -232,47 +232,110 @@ def api_expand() -> ResponseReturnValue:
 WIDGET_CONCEPT_LIMIT = 200
 
 
+def _widget_key(concept: str, lesson: str) -> str:
+    """The cache key of a concept's visual.
+
+    Args:
+        concept: The concept, normalized.
+        lesson: Its lesson, if any.
+
+    Returns:
+        The key.
+    """
+    return "tutor:widget:v2:" + _digest([concept, lesson[: tutor.widgets.LESSON_LIMIT]])
+
+
+def _widget_concept(payload: dict[str, Any]) -> str:
+    """A request's concept, normalized and cut.
+
+    Args:
+        payload: The request body.
+
+    Returns:
+        The concept, or empty.
+    """
+    return " ".join(str(payload.get("concept") or "").split())[:WIDGET_CONCEPT_LIMIT]
+
+
 @bp.post("/api/knowledge/widget")
 def api_widget() -> ResponseReturnValue:
-    """Write an interactive visual for a concept (v9.107.0), or repair one.
+    """Write an interactive visual for a concept (v9.107.0), repair one, or refine one.
 
     The tutor writes the visual as a TSX module in the free-form format
     (a React component inside the house kit); the frontend compiles, checks
     and runs it in its sandbox. A failed attempt comes back with ``previous``
-    and ``problems``, and the answer is the repaired visual. Visuals are cached by
-    concept and lesson; a repair replaces the attempt it fixed, and
-    ``fresh: true`` (Regenerate, and Try again after a failure) skips the
-    cached one and replaces it, so asking again never brings a broken or
-    unwanted one back.
+    and ``problems``, and the answer is the repaired visual. ``current`` with
+    a ``request`` asks for a refinement (v9.108.0), with the reader's
+    ``earlier`` requests; a repair of a refinement carries its ``request``.
+
+    Visuals are cached by concept and lesson. A first draft or its repair is
+    cached here, and ``fresh: true`` (Regenerate, and Try again after a
+    failure) skips the cached one and replaces it, so asking again never
+    brings a broken or unwanted one back. A refinement isn't: the reader may
+    step back from it, so the frontend keeps the version they settle on
+    (``/api/knowledge/widget/keep``).
 
     Body:
-        ``{concept, lesson?, previous?, problems?: [str], fresh?: bool}``.
+        ``{concept, lesson?, previous?, problems?: [str], current?,
+        request?, earlier?: [str], fresh?: bool}``.
 
     Returns:
         ``{source}``; HTTP 400 without a concept, 502 when the model fails.
     """
     payload = request.get_json(silent=True) or {}
-    concept = " ".join(str(payload.get("concept") or "").split())[:WIDGET_CONCEPT_LIMIT]
+    concept = _widget_concept(payload)
     if not concept:
         return jsonify({"error": "concept is required"}), 400
     lesson = str(payload.get("lesson") or "")
     previous = str(payload.get("previous") or "")
     problems = [str(item) for item in payload.get("problems") or [] if str(item).strip()][:40]
+    current = str(payload.get("current") or "")
+    asked = str(payload.get("request") or "").strip()
+    earlier = [str(item) for item in payload.get("earlier") or [] if str(item).strip()][:20]
     repair = bool(previous.strip() and problems)
-    fresh = repair or payload.get("fresh") is True
+    refining = bool(asked and (current.strip() or repair))
+    fresh = repair or refining or payload.get("fresh") is True
 
-    key = "tutor:widget:v2:" + _digest([concept, lesson[: tutor.widgets.LESSON_LIMIT]])
+    key = _widget_key(concept, lesson)
     cached = None if fresh else cache.get(key)
     if isinstance(cached, dict) and isinstance(cached.get("source"), str):
         return jsonify(cached)
     try:
-        source = tutor.widgets.write_widget(concept, lesson, previous, problems)
+        source = tutor.widgets.write_widget(
+            concept, lesson, previous, problems, current, asked if refining else "", earlier
+        )
     except Exception:
         log.exception("widget writing failed for %r", concept)
         return jsonify({"error": "Nova couldn't draw this — try again."}), 502
     result = {"source": source}
-    cache.set(key, result)
+    if not refining:
+        cache.set(key, result)
     return jsonify(result)
+
+
+@bp.post("/api/knowledge/widget/keep")
+def api_widget_keep() -> ResponseReturnValue:
+    """Keep the version of a visual the reader settled on (v9.108.0).
+
+    After a refinement, or stepping back to an earlier version, that version
+    becomes the concept's cached visual, so asking for the concept again
+    brings back what the reader last saw. Only a version the sandbox showed
+    is sent, and any source is checked again in the sandbox whenever it runs.
+
+    Body:
+        ``{concept, lesson?, source}``.
+
+    Returns:
+        ``{kept: true}``; HTTP 400 without a concept or a source.
+    """
+    payload = request.get_json(silent=True) or {}
+    concept = _widget_concept(payload)
+    source = str(payload.get("source") or "")
+    if not concept or not source.strip():
+        return jsonify({"error": "concept and source are required"}), 400
+    lesson = str(payload.get("lesson") or "")
+    cache.set(_widget_key(concept, lesson), {"source": source[: tutor.widgets.SOURCE_LIMIT]})
+    return jsonify({"kept": True})
 
 
 #: The longest highlighted passage the tutor is shown: a phrase or a few

@@ -112,3 +112,34 @@ def test_the_module_comes_out_of_its_fence(built):
     assert widgets.extract_code("```ts\nshort\n```\n```tsx\nthe longer one\n```") == "the longer one"
     assert widgets.extract_code("```tsx\nexport default 1") == "export default 1"
     assert widgets.extract_code("export default 2") == "export default 2"
+
+
+def test_a_refinement_sends_the_visual_the_request_and_the_earlier_requests(built):
+    _, prompt = _prompt_for(
+        concept="MCMC",
+        current="export default 1",
+        request="Add a graph of the distribution beside the state graph.",
+        earlier=["one", "two", "three", "four", "make it slower"],
+    )
+    assert "EARLIER REQUESTS, oldest first, already made:\n- two\n- three\n- four\n- make it slower" in prompt
+    assert "- one" not in prompt
+    assert "CURRENT:\n```tsx\nexport default 1\n```\n\nREQUEST: Add a graph of the distribution" in prompt
+    assert prompt.endswith("Change the visual as asked and return the whole module.")
+
+
+def test_a_refinement_that_failed_is_repaired_with_its_request(built):
+    _, prompt = _prompt_for(
+        concept="MCMC",
+        previous="export default 2",
+        problems=["It shows NaN."],
+        request="Add a graph.",
+    )
+    assert "REQUEST: Add a graph.\n\nPREVIOUS:\n```tsx\nexport default 2\n```" in prompt
+    assert "CURRENT" not in prompt
+    assert prompt.endswith("Fix every problem and return the whole corrected module.")
+
+
+def test_earlier_requests_go_only_with_a_request(built):
+    _, prompt = _prompt_for(concept="MCMC", earlier=["make it slower"])
+    assert "EARLIER" not in prompt
+    assert prompt.endswith("Write the visual.")
