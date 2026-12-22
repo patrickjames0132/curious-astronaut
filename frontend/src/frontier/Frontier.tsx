@@ -48,6 +48,7 @@ import { openPaper } from '../store/workspace'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
 import { useFeatureReady } from '../setup/readiness'
+import { Pager, PerPage } from '../ui/Pager'
 import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
 import {
   DEFAULT_PER_PAGE,
@@ -751,59 +752,6 @@ function PaperRow({
 }
 
 /**
- * "Page [n] of N", the n a box to type a page into (Patrick, 2026-12-21:
- * the arrows alone take a while on a long table). Enter or leaving the box
- * goes there, clamped to the pages there are; Escape puts the page back.
- *
- * @param props Component props.
- * @param props.page The page shown.
- * @param props.pages How many there are.
- * @param props.onGo Go to a page.
- * @returns The box and its words.
- */
-function PageBox({
-  page,
-  pages,
-  onGo,
-}: {
-  page: number
-  pages: number
-  onGo: (page: number) => void
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft === null) return
-    const wanted = Number(draft)
-    setDraft(null)
-    if (draft.trim() === '' || Number.isNaN(wanted)) return
-    const next = Math.min(Math.max(1, Math.round(wanted)), pages)
-    if (next !== page) onGo(next)
-  }
-  return (
-    <span className="frontier-page-of">
-      Page
-      <input
-        type="text"
-        inputMode="numeric"
-        className="frontier-page-input"
-        aria-label="Page"
-        title={`Type a page, 1 to ${pages}, then Enter`}
-        value={draft ?? String(page)}
-        size={Math.max(2, String(pages).length)}
-        onFocus={(event) => event.target.select()}
-        onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ''))}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commit()
-          if (event.key === 'Escape') setDraft(null)
-        }}
-      />
-      of {pages}
-    </span>
-  )
-}
-
-/**
  * The dots before a row's title, stacked in a fixed order so each kind is
  * always in the same place (Patrick, 2026-12-21): first green for a citer
  * or hot pink for a related paper (its tooltip says how many citers it came
@@ -1451,66 +1399,16 @@ export default function Frontier({
                         onToggle={(column) => changeColumns(toggleColumn(columns, column))}
                         onReset={() => changeColumns({ ...columns, widths: {} })}
                       />
-                      <div className="frontier-pager" role="group" aria-label="Pages">
-                        <button
-                          type="button"
-                          onClick={() => goTo(1)}
-                          disabled={shown.page <= 1}
-                          aria-label="First page"
-                          title="First page"
-                        >
-                          «
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => goTo(shown.page - 1)}
-                          disabled={shown.page <= 1}
-                          aria-label="Previous page"
-                          title="Previous page"
-                        >
-                          ‹
-                        </button>
-                        <PageBox page={shown.page} pages={shown.pages} onGo={goTo} />
-                        <button
-                          type="button"
-                          onClick={() => goTo(shown.page + 1)}
-                          disabled={shown.page >= shown.pages}
-                          aria-label="Next page"
-                          title="Next page"
-                        >
-                          ›
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => goTo(shown.pages)}
-                          disabled={shown.page >= shown.pages}
-                          aria-label="Last page"
-                          title="Last page"
-                        >
-                          »
-                        </button>
-                      </div>
-                      <label className="frontier-per-page">
-                        <span className="frontier-per-page-label">Per page</span>
-                        <span className="frontier-select">
-                          <select
-                            aria-label="Per page"
-                            value={perPage}
-                            onChange={(event) => {
-                              const next = Number(event.target.value)
-                              setPerPage(next)
-                              setPage(1)
-                              remember({ perPage: next, page: 1 })
-                            }}
-                          >
-                            {PER_PAGE_OPTIONS.map((count) => (
-                              <option key={count} value={count}>
-                                {count}
-                              </option>
-                            ))}
-                          </select>
-                        </span>
-                      </label>
+                      <Pager page={shown.page} pages={shown.pages} onGo={goTo} />
+                      <PerPage
+                        value={perPage}
+                        options={PER_PAGE_OPTIONS}
+                        onChange={(next) => {
+                          setPerPage(next)
+                          setPage(1)
+                          remember({ perPage: next, page: 1 })
+                        }}
+                      />
                     </div>
                   </div>
                   <table className="frontier-table" data-tour="frontier-list">

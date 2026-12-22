@@ -99,6 +99,20 @@ straight rip off the Reader". What it settled:
   again's new card never shows the old card's briefing; a kept one is
   asked for on load (`peek`), so it survives a refresh. It opens unfolded:
   it's what the card leads with.
+- **Paged** (v9.99.0): the pairs come a page at a time, with **the
+  paging tools Frontier's table has** (`ui/Pager`, shared, so the two
+  can't drift apart): « ‹ Page [n] of N › », the n a box to type a page
+  into, and Per page (3, 5 or 10; 5 by default, since the reviewer returns
+  at most 8 criticisms). Patrick kept the cards, not a table. They share one
+  bar over the pairs with the filters (Patrick: "on the same line as the
+  page tools"): the filters on the left, then "1–5 of 7 criticisms", the
+  pages and Per page on the right, in the card's orange (on a narrow card
+  the paging wraps under the filters), sticky at the top of the scrolling page as Frontier's is. A new
+  page starts at the list's top; a filter starts at its first page; a
+  criticism keeps its card number on any page. A Reader note's criticism
+  and a briefing's citation go to the page holding it first (`reveal`,
+  every criticism shown if the filter hid it). The page and Per page are
+  remembered with the scroll and the filter.
 - **Filters**: All / Addressed / Not yet addressed, with counts. The picked one is teal
   (as an applied Paper filters chip is), since in light mode every pill,
   Gather again and Show in Citation Graph wear Nova's chat bar's darker
@@ -157,8 +171,10 @@ recent conversation rather than the field's verdict.
 - **Empty**, saying why (`emptyReason`): Semantic Scholar doesn't know the
   paper, no widely cited paper cites it yet, or none of the sentences read
   criticises it. Always shown: the card never hides itself.
-- **Criticisms**: the filters and the pairs. "Gather again" at
-  the foot, a pill with a replay arrow, replaces the cached card.
+- **Criticisms**: the filters and the pairs. "Gather again", a pill with
+  a replay arrow at the right end of the provenance line, above the
+  briefing (as Frontier's Look again sits; at the card's foot until
+  v9.100.0), replaces the cached card; on an empty card it's there too.
 
 Gathered cards live in a module-level map for the session, by paper id, so
 leaving the card mid-gather and coming back joins the same request.
@@ -200,7 +216,7 @@ Often the paper naming a weakness is the one that fixed it (*Linformer*,
 The card home's card (`tools/ToolCards.tsx`), the CARDS tour's "Pick a tool"
 step, and the CRITICISMS tour phase (`tour/steps.ts`), which anchors on
 `data-tour="criticisms"`, `"criticisms-source"`, `"criticisms-briefing"`,
-`"criticisms-filters"`, the first criticism's `"criticism-first"`, the first
+`"criticisms-filters"`, `"criticisms-pager"`, the first criticism's `"criticism-first"`, the first
 quote's paper line's `"criticism-actions"`, the first quote list's
 `"criticism-quotes"`,
 the first pair's right side `"criticism-ways"` and `"criticisms-again"`,
@@ -223,5 +239,7 @@ wording, the ways (every one, a trade-off only where there is one, Not yet
 addressed), the briefing (written only on the word, streamed with its
 numbers plain until it ends, its citations opening their criticism in full,
 folding, and a kept one shown without a write), the filters, none on an
-empty card, and a Reader note's criticism opened lit.
+empty card, a Reader note's criticism opened lit, and the paging (five to
+a page, the arrows, the page box, Per page, a filter back to its first
+page, and a briefing's citation going to its criticism's page).
 `test/App.test.tsx` covers the pill itself.

@@ -95,8 +95,9 @@ page of one order.
   a time), each wearing its dot.
 * **Pages:** 10, 20 (the default, as v0), 50 or 100 per page. ‹ › step a
   page, « » jump to the first and last, and "Page [n] of N" takes a typed
-  page (`PageBox`: Enter or leaving the box goes, clamped; Escape puts it
-  back), since the arrows alone take a while on a long table (Patrick,
+  page (Enter or leaving the box goes, clamped; Escape puts it back; since
+  v9.99.0 the tools are `ui/Pager`, shared with the Criticisms card and
+  tinted green here by `--pager-ink`), since the arrows alone take a while on a long table (Patrick,
   2026-12-21). Any change
   to the window, sort, search or chips goes back to page 1; a page turn
   scrolls back to the table's top if it was scrolled past.

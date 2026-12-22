@@ -92,12 +92,28 @@
 /* "Gather again": a pill like the filters at the top (no fill of its own,
    which read darker than they do), its replay arrow leading, lit in the
    card's orange on hover. */
+/* What was read, and Gather again at the row's right end, above the
+   briefing, as Frontier's Look again sits (Patrick). */
+.criticisms-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.criticisms-top .criticisms-source {
+  margin: 0;
+}
 .criticisms-again {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
-  margin-top: 32px;
-  padding: 5px 12px;
+  margin-left: auto;
+  /* As tall as Frontier's Look again (Patrick). */
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
@@ -305,7 +321,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 16px;
 }
 .criticisms-filter {
   padding: 6px 14px;
@@ -335,6 +350,47 @@
   margin-left: 2px;
   font-variant-numeric: tabular-nums;
   opacity: 0.75;
+}
+
+/* --- the pager ---------------------------------------------------------------
+   One bar over the pairs: the filters on the left (Patrick: on the same
+   line as the page tools), then what's shown, the shared paging tools
+   (ui/Pager) as Frontier's table has them, and Per page on the right, in
+   the card's orange. It sticks to the top of the scrolling page, so the
+   filters and pages are in reach anywhere down a long one; on a narrow
+   card the paging wraps under the filters. */
+
+.criticisms-bar {
+  --pager-ink: var(--criticisms-ink);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 -14px 14px;
+  padding: 10px 14px;
+  background: var(--bg);
+}
+.criticisms-paging {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+.criticisms-range {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@container criticisms (max-width: 560px) {
+  .criticisms-range,
+  .criticisms-bar .per-page-label {
+    display: none;
+  }
 }
 
 /* --- the pairs ------------------------------------------------------------- */
