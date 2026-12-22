@@ -35,14 +35,20 @@ source gets a card home" ticket). Now:
   PDF, its tool and, later, its course save with the space like a paper
   thread's. It's never the space's active thread (that's a chat).
 - **Its card home** is `tools/ToolCards` on that thread: the source's title
-  and counts, and only the cards that work on a source (the Knowledge Graph
-  and Skylab, shown as coming soon until their stages ship, and the
-  Reader), with a ✕, since the home is not a place on the rail.
+  and counts, and only the cards that work on a source (the Knowledge
+  Graph, the Reader, and Skylab, shown as coming soon until its stage
+  ships), with a ✕, since the home is not a place on the rail.
+- **Its Knowledge Graph** (2026-12-22) is `knowledge/KnowledgeNetwork` on
+  that thread, a course rooted in the source: its first breakdown reads the
+  source's outline, and its lessons and their pictures draw on the source
+  alone (`knowledge/README.md`). Its questions carry the library tag marked
+  `sourceTool: 'knowledge'`, which tells them from the Reader's.
 - **Its Reader** is `reader/Reader` on that thread, in its PDF view alone:
   the contents, zoom and the page box, a highlight's or an ⌥-drag box's
   Explain / Simplify / Chat, answers lighting their passages. What keys on
-  a paper (the text, citation cards, concept and criticism notes, an
-  attached PDF, the lecture) is left out. Its asking is the Reader's
+  a paper (the text, citation cards, criticism notes, an attached PDF, the
+  lecture) is left out; its course's concept notes show once it has a
+  course. Its asking is the Reader's
   (`askReader`, `useReaderView`), tagged with the source
   (`store/chats`'s `paperTag` gives a source's thread the library tag).
 - **Where it opens.** The Library modal's Open lands on the home, with Nova

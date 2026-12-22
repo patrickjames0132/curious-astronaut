@@ -262,6 +262,9 @@ class Pictures:
     paper_ref: str
     paper_title: str
     provider: Provider
+    source_ids: list[str] | None = None
+    """The library sources its library figures come from (a source's own
+    course, 2026-12-22); None for the whole library."""
 
 
 LessonEvent = (
@@ -271,7 +274,7 @@ LessonEvent = (
 and each image it places, and the library passages it built on."""
 
 
-def library_passages(subject: str) -> list[dict]:
+def library_passages(subject: str, source_ids: list[str] | None = None) -> list[dict]:
     """The reader's library passages on a lesson's subject (v9.76.0).
 
     A search always returns its nearest passages, about the subject or not,
@@ -280,6 +283,8 @@ def library_passages(subject: str) -> list[dict]:
 
     Args:
         subject: The lesson's subject.
+        source_ids: Only these sources' passages (a library source's own
+            course, 2026-12-22); None for the whole library.
 
     Returns:
         The library's best passages for it (``source_id``, ``source_title``,
@@ -287,7 +292,7 @@ def library_passages(subject: str) -> list[dict]:
         (never raises).
     """
     try:
-        return sources.search(subject)
+        return sources.search(subject, source_ids=source_ids)
     except Exception:
         log.warning("library search for a lesson failed", exc_info=True)
         return []
@@ -385,6 +390,20 @@ def _references_block(references: list[dict]) -> str:
     return "REFERENCES:\n" + "\n".join(numbered) + "\n\n"
 
 
+def _outline_block(outline: list[str]) -> str:
+    """A library source's contents headings as a prompt block (2026-12-22).
+
+    Args:
+        outline: The headings, indented by level (``sections.pdf_outline``).
+
+    Returns:
+        The block, or an empty string when there are none.
+    """
+    if not outline:
+        return ""
+    return "OUTLINE:\n" + "\n".join(outline) + "\n\n"
+
+
 def _key(name: str) -> str:
     """Compare names the way the course's concept identity does: case- and space-blind.
 
@@ -398,7 +417,11 @@ def _key(name: str) -> str:
 
 
 def expand(
-    item: Step, path: list[Step], references: list[dict], existing: list[str]
+    item: Step,
+    path: list[Step],
+    references: list[dict],
+    existing: list[str],
+    outline: list[str] | None = None,
 ) -> list[Child]:
     """Break one course item into the concepts it needs.
 
@@ -408,6 +431,8 @@ def expand(
         references: The paper's reference list, when the item is the paper —
             context for which ideas it builds on, never nodes of their own.
         existing: Names already in the course, so a repeat reuses its name.
+        outline: A library source's contents headings, when the item is the
+            source (2026-12-22): what it's known by in place of references.
 
     Returns:
         At most ``children`` concepts, most essential first.
@@ -418,6 +443,7 @@ def expand(
     limit = factory.agent_entry(AGENT_ID).extras["children"]
     parts = [f"ITEM: {item.title} ({item.kind})\n\n", _path_block(path)]
     parts.append(_references_block(references))
+    parts.append(_outline_block(outline or []))
     if existing:
         parts.append("ALREADY IN THE COURSE:\n" + "\n".join(existing) + "\n\n")
     parts.append(f"List at most {limit} prerequisites.")
@@ -574,6 +600,7 @@ def _image_deps(
         least=min(extras["min_images"], limit),
         searches=extras["image_searches"],
         paper_lesson=paper_lesson,
+        source_ids=pictures.source_ids,
     )
 
 

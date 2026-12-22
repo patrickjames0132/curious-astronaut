@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ * Description: The way back up from a tool that doesn't scroll (`ToolBack`, 2026-12-22): on a
+ *   library source's Knowledge Graph its ↑ is named for the source and moves the source's
+ *   thread through `toolNav`, and a way back to the Reader takes the ↑'s place.
+ * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+import { configureStore } from '@reduxjs/toolkit'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { afterEach, expect, it, vi } from 'vitest'
+import explorations, { type ThreadRecord } from '../../src/store/explorations'
+import ToolBack from '../../src/tools/ToolBack'
+import { ToolNavContext } from '../../src/tools/toolNav'
+
+afterEach(cleanup)
+
+const SOURCE: ThreadRecord = {
+  id: 'source:book1',
+  title: 'Sutton & Barto',
+  identity: 'source:book1',
+  tool: 'knowledge',
+  data: { chat: [], layout: 'timeline' },
+}
+
+/**
+ * The nav over a thread, its moves going to `move`.
+ *
+ * @param thread The thread.
+ * @param move What the source's surface does with a move.
+ */
+function show(thread: ThreadRecord, move: (tool: string) => void) {
+  render(
+    <Provider store={configureStore({ reducer: { explorations } })}>
+      <ToolNavContext.Provider value={move}>
+        <ToolBack thread={thread} />
+      </ToolNavContext.Provider>
+    </Provider>,
+  )
+}
+
+it('takes a source’s Knowledge Graph up to the source’s cards', () => {
+  const move = vi.fn()
+  show(SOURCE, move)
+  fireEvent.click(screen.getByRole('button', { name: 'Back to this source’s cards' }))
+  expect(move).toHaveBeenCalledWith('cards')
+})
+
+it('offers the way back to the Reader in the ↑’s place', () => {
+  const move = vi.fn()
+  show({ ...SOURCE, returnTo: { tool: 'reader', from: 'knowledge' } }, move)
+  expect(screen.queryByRole('button', { name: 'Back to this source’s cards' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Back to reading/ }))
+  expect(move).toHaveBeenCalledWith('reader')
+})

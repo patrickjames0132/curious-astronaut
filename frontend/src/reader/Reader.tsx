@@ -85,6 +85,7 @@ import CriticismCard from './CriticismCard'
 import CriticismNote, { criticismOf, type CriticismLight } from './CriticismNote'
 import { useCriticismNotes, useCriticismPdfNotes } from './useCriticismNotes'
 import { focusCriticism } from '../criticisms/focus'
+import { useToolNav } from '../tools/toolNav'
 import { conceptOf, pdfContentsNotes, textNotesInPdf, useConceptNotes } from './useConceptNotes'
 import { useAnchoredCard } from './useAnchoredCard'
 import { useMarginNotes } from './useMarginNotes'
@@ -370,6 +371,9 @@ export default function Reader({
   onEscape?: () => void
 }) {
   const dispatch = useAppDispatch()
+  // Moves this Reader's own thread: the active one's, or a library source's
+  // in front of it (`tools/toolNav`, 2026-12-22).
+  const navigate = useToolNav()
   const ref = documentRef(thread)
   // A library source's thread reads its PDF alone (2026-12-22).
   const sourceId = threadSourceId(thread)
@@ -1439,7 +1443,8 @@ export default function Reader({
         // Room for the margin always: the lecture's note is there from the
         // moment the title is found, and the pages mustn't shift for it. A
         // library source has no notes, so its pages take the room.
-        margin={sourceId ? 0 : PDF_NOTES_ROOM}
+        // A source's PDF has no notes until it has a course (2026-12-22).
+        margin={sourceId && !course ? 0 : PDF_NOTES_ROOM}
         zoom={zoom}
         box={view === 'pdf' ? box : null}
         lit={pdfLit}
@@ -1739,7 +1744,7 @@ export default function Reader({
                     returnTo: { tool: 'reader', from: 'knowledge' },
                   }),
                 )
-                void dispatch(openTool('knowledge'))
+                navigate('knowledge')
               }}
               onClose={closeConcept}
               onEnlarge={setEnlarged}

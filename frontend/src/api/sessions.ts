@@ -66,6 +66,9 @@ export interface TurnTag {
   /** The library source a question was asked beside, on its home or in its
    *  Reader (`library` only, v9.31.0). */
   sourceId?: string
+  /** Asked in the source's Knowledge Graph, over its course (`library`
+   *  only, 2026-12-22); absent for its home and Reader. */
+  sourceTool?: 'knowledge'
 }
 
 export interface ChatMsg {

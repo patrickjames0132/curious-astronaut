@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.102.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.103.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2522,7 +2522,7 @@ than deleted so the plan doesn't get re-proposed.
         thread's do.
 
       **Stage 2: the Knowledge Graph for a source** (moved ahead of Skylab,
-      Patrick, 2026-12-22). The prerequisite course
+      Patrick, 2026-12-22). *(Shipped v9.103.0: see `docs/history/own-sources/`.)* The prerequisite course
       is built from a paper today (its metadata and abstract, keyed on a
       paper id); a source has only its text.
       **Settled with Patrick, 2026-12-22:**
@@ -2540,11 +2540,16 @@ than deleted so the plan doesn't get re-proposed.
 
       **Stage 3: Skylab for a source.** Skylab's card opens the one global
       Skylab at a folder of the source's own, as a paper's card opens it at
-      exploration → paper. **To decide:** where that folder lives (a
-      `Library/<source>` folder beside the explorations', or under the
-      space), its name when the title is a hashed filename (see the
-      "rename a source" ticket), and what happens to it when the source is
-      removed.
+      exploration → paper. **Settled with Patrick, 2026-12-22:**
+      - **It lives in `Library/<source>`**: one top-level `Library` folder
+        beside the explorations', a folder per source inside it, each found
+        by its hidden marker as paper folders are (moved or renamed, still
+        found). A source belongs to the library, not to an exploration.
+      - **Named after its title as it is**, a filename included; the reader
+        renames it in Skylab or Finder, and the "rename a source" ticket
+        fixes titles at the root.
+      - **Removing the source leaves the folder**: the notes are the
+        reader's, as an exploration's folder outlives the exploration.
 
       **Left out, on purpose:** the Citation Graph, Criticisms and Frontier
       cards (they need a paper in the citation graph; a source linked to a

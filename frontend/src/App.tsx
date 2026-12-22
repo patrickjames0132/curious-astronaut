@@ -67,7 +67,7 @@ const DOCK_KEY = 'ca.assistantDock'
  *  the edge, so docking it again goes back to the edge it left. */
 const FLOAT_KEY = 'ca.assistantFloat'
 import GraphExplorer from './graph/GraphExplorer'
-import ReturnPill from './tools/ReturnPill'
+import ToolBack from './tools/ToolBack'
 import Teacher, { type AssistantDock } from './teacher/Teacher'
 import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
@@ -616,7 +616,7 @@ export default function App() {
   // it goes up to the home first (`sourceUp`, the Reader's `onEscape`).
   // Not while typing (Nova's bar), nor behind Skylab.
   const sourceUp = useCallback(() => openSourceTool('cards'), [openSourceTool])
-  const sourceOnHome = !!sourceThread && sourceThread.tool !== 'reader' && !skylab
+  const sourceOnHome = !!sourceThread && threadTool(sourceThread) === 'cards' && !skylab
   const closeSourceNow = useRef(closeSource)
   closeSourceNow.current = closeSource
   useEffect(() => {
@@ -901,8 +901,6 @@ export default function App() {
   // progress, the error. Built once here rather than inline so the graph and
   // landing branches below can't drift apart. (The old "Search for a paper…"
   // hint is gone: the landing chat says what to do by being a chat.)
-  // The way back to the tool a lesson was opened from (v8.44.0).
-  const returnTo = activeThread?.returnTo
   // Nova's astronaut over a source's home or Reader, as over the viewer.
   const sourceLauncher = nova && !assistantOpen && (
     <AssistantLauncher onOpen={() => setAssistantOpen(true)} thinking={novaThinking} />
@@ -927,6 +925,7 @@ export default function App() {
           top below it (Patrick: a lone ↑ floating over a scrolled page read
           as "back to the top"). */}
       {paperThread &&
+        activeThread &&
         tool !== 'cards' &&
         tool !== 'reader' &&
         tool !== 'reviews' &&
@@ -934,35 +933,7 @@ export default function App() {
           // Over the build's scrim while one runs: going back up mid-build is
           // the point now that the card shows it working (it sat under the
           // scrim until then, and looked disabled).
-          <div className={`tool-nav${buildCovering ? ' over-scrim' : ''}`}>
-            {/* Where a tool was opened from another for one thing (a concept's
-              lesson from the Reader, a citing paper from Criticisms), the
-              way back takes the ↑'s place (v8.44.0, Patrick: the two side by
-              side looked like a pair): one click to the same place, which
-              that tool keeps, and its own ↑ leads to the cards. */}
-            {returnTo && tool === returnTo.from ? (
-              <ReturnPill to={returnTo.tool} />
-            ) : (
-              <button
-                type="button"
-                className="tool-back"
-                data-tour="tool-back"
-                onClick={() => void dispatch(openTool('cards'))}
-                title={`Back up to the cards for ${activeThread?.title ?? 'this paper'}`}
-                aria-label="Back to this paper’s cards"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            )}
-          </div>
+          <ToolBack thread={activeThread} overScrim={buildCovering} />
         )}
       {/* A build left running in the background (the reader went back up to
           the cards) shows as its card's spinner, not over the cards, nor
@@ -1118,7 +1089,8 @@ export default function App() {
                 )}
               </Skylab>
             )}
-            {/* A library source (2026-12-22): its card home or its Reader, on
+            {/* A library source (2026-12-22): its card home, its Knowledge
+                Graph or its Reader, on
                 its own thread, in front of the shell as Skylab is (it stays
                 mounted behind Skylab). The ↑ and its cards move that thread,
                 not the active one (`tools/toolNav`). */}
@@ -1141,6 +1113,24 @@ export default function App() {
                     >
                       {sourceLauncher}
                     </Reader>
+                  ) : sourceThread.tool === 'knowledge' ? (
+                    <KnowledgeNetwork
+                      key={`knowledge:${sourceThread.id}`}
+                      thread={sourceThread}
+                      onAssistant={(lesson) => {
+                        setAssistantOpen(true)
+                        if (lesson)
+                          setQuote({
+                            text: lesson.text,
+                            from: lessonSource(lesson.lesson),
+                            threadId: sourceThread.id,
+                            seq: Date.now(),
+                          })
+                      }}
+                    >
+                      {sourceLauncher}
+                      <ToolBack thread={sourceThread} />
+                    </KnowledgeNetwork>
                   ) : (
                     <ToolCards
                       key={`cards:${sourceThread.id}`}

@@ -10,6 +10,9 @@ same ids, so a note lands where it was placed.
   :data:`DEPTH`, each with the text of the deeper ones under it folded in.
 * **The PDF** (``pdf_sections``), for a paper the Reader can only show as a
   PDF: its table of contents, each entry with the text of the pages it spans.
+* **The outline alone** (``pdf_outline``, 2026-12-22): a library source's
+  contents headings, what its Knowledge Graph's first breakdown reads in
+  place of a paper's abstract and reference list.
 
 Moved here from ``routes/knowledge.py`` when the criticism notes needed them
 too.
@@ -33,6 +36,11 @@ from ..graph import Provider
 DEPTH = 3
 #: The most pages one PDF contents entry reads (an appendix can run long).
 PDF_PAGES = 3
+#: The most headings an outline hands the tutor: a textbook's whole
+#: contents, short of an index's worth of subsubsections.
+OUTLINE_LIMIT = 150
+#: The contents entries that are what's cited, not what the reader needs.
+_BACK_MATTER = {"references", "bibliography"}
 
 
 def text_sections(doc: dict[str, Any]) -> list[PaperSection]:
@@ -94,7 +102,7 @@ def pdf_sections(paper: str, provider: Provider) -> list[PaperSection]:
     sections: list[PaperSection] = []
     for index, entry in enumerate(entries):
         # The reference list is what's cited, not what the reader needs.
-        if str(entry["title"]).lower().strip() in {"references", "bibliography"}:
+        if str(entry["title"]).lower().strip() in _BACK_MATTER:
             continue
         first = int(entry["page"])
         following = next((int(later["page"]) for later in entries[index + 1 :] if int(later["page"]) > first), None)
@@ -107,6 +115,39 @@ def pdf_sections(paper: str, provider: Provider) -> list[PaperSection]:
             )
         )
     return sections
+
+
+def pdf_outline(paper: str, provider: Provider) -> list[str]:
+    """A PDF's contents as headings, indented by level (2026-12-22).
+
+    What a library source's course starts from: the outline (else the
+    headings found in its text), Patrick's choice over its opening pages or
+    its whole text. Each heading is indented two spaces a level below the
+    top, so the tutor sees which sections sit inside which.
+
+    Args:
+        paper: ``source:<id>``, or any ref :func:`pdf_service.paper_pdf_url` takes.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+
+    Returns:
+        Up to :data:`OUTLINE_LIMIT` headings, the reference list left out;
+        empty when there's no PDF, no contents or no ``pdf`` extra.
+    """
+    url = pdf_service.paper_pdf_url(paper, provider)
+    if not url:
+        return []
+    try:
+        entries = pdf_service.get_pdf_contents(url).get("entries") or []
+    except optional.MissingExtra:
+        return []
+    headings: list[str] = []
+    for entry in entries:
+        title = " ".join(str(entry.get("title") or "").split())
+        if not title or title.lower() in _BACK_MATTER:
+            continue
+        depth = max(int(entry.get("level") or 1), 1) - 1
+        headings.append("  " * depth + title)
+    return headings[:OUTLINE_LIMIT]
 
 
 def paper_sections(paper: str, source: Literal["text", "pdf"], provider: Provider) -> list[PaperSection]:

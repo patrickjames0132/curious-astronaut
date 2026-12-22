@@ -44,6 +44,10 @@ EXPAND_PROMPT = (
     "- When a REFERENCES list is given, it is the paper's real reference list: "
     "use it to judge which ideas the paper actually builds on, but list the "
     "IDEAS, not the papers.\n"
+    "- When an OUTLINE is given instead, the item is a book or document from "
+    "the reader's library, known only by its contents: use its headings to "
+    "judge what it teaches and builds on, and list the ideas a reader needs "
+    "BEFORE starting it, not its chapters.\n"
     "- When an item matches one in ALREADY IN THE COURSE, reuse that exact "
     "name so the course does not teach it twice.\n"
 

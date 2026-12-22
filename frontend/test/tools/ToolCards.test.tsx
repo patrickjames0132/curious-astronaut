@@ -346,13 +346,15 @@ it('heads a library source’s home with its title and counts, and only its card
     (title) => title.textContent,
   )
   expect(titles).toEqual(['Knowledge Graph', 'Reader', 'Skylab'])
-  // The Knowledge Graph and Skylab come in later stages: shown, not open.
-  const knowledge = screen.getByRole('button', { name: /Knowledge Graph/ }) as HTMLButtonElement
-  expect(knowledge.disabled).toBe(true)
+  // Skylab comes in a later stage: shown, not open. The Knowledge Graph
+  // works on a source since its stage 2 (2026-12-22).
   expect((screen.getByRole('button', { name: /Skylab/ }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/the ideas this source rests on/)).toBeTruthy()
   expect(screen.getByText(/The PDF itself, page by page/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Reader/ }))
   expect(onOpen).toHaveBeenCalledWith('reader')
+  fireEvent.click(screen.getByRole('button', { name: /Knowledge Graph/ }))
+  expect(onOpen).toHaveBeenCalledWith('knowledge')
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalledTimes(1)
 })

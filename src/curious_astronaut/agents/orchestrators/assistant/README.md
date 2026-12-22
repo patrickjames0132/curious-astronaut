@@ -51,7 +51,9 @@ What `run` reads off `request["view"]`; everything else (`question`,
   abstract?, authors?, url?}`), which `context.course_paper` lends as the
   researcher's one numbered paper, `[1]`, so it can read it whole and show
   its figures. A course without one (or with one missing its id or title)
-  lends no paper.
+  lends no paper, and neither does a library source's own course
+  (`source:<id>`, 2026-12-22), which no paper tool can read; Nova reaches
+  that source through the library.
 - **`reader`**: `paper` (arXiv id or provider id), `section?` (a section id,
   or `page:<n>` in the PDF view), `title?`, `places?` (a PDF highlight),
   `figures?` (boxed figures' image sources), and for a guided read

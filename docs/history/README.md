@@ -147,6 +147,7 @@
 
 ## Bring-your-own sources
 
+- `v9.103.0` [A library source's Knowledge Graph: a course from its outline, grounded in the source alone](own-sources/v9.103.0-a-library-source-s-knowledge-graph.md)
 - `v9.102.0` [A library source's card home and Reader, in place of the Viewer; the contents' subsections fold](own-sources/v9.102.0-a-library-source-s-card-home-and-reader.md)
 - `v9.66.0` [Cancel a PDF upload while it embeds](own-sources/v9.66.0-cancel-a-pdf-upload-while-it-embeds.md)
 - `v9.65.0` [The dock's menu lists your library over your explorations, 🔭 marking them](own-sources/v9.65.0-the-dock-s-menu-lists-your-library.md)

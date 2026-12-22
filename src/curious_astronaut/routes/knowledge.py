@@ -154,6 +154,25 @@ def _references(paper_id: str, provider: str) -> list[dict]:
     ]
 
 
+def _outline(source_ref: str) -> list[str]:
+    """A library source's contents headings, or [] when they can't be read.
+
+    Like a failed reference fetch, a PDF that won't open degrades to a
+    breakdown from the title alone rather than an error.
+
+    Args:
+        source_ref: ``source:<id>``.
+
+    Returns:
+        Its headings, indented by level (``sections.pdf_outline``).
+    """
+    try:
+        return sections_service.pdf_outline(source_ref, "s2")
+    except Exception:
+        log.warning("outline read failed for %s", source_ref, exc_info=True)
+        return []
+
+
 @bp.post("/api/knowledge/expand")
 def api_expand() -> ResponseReturnValue:
     """Break one course item into its prerequisites.
@@ -162,7 +181,8 @@ def api_expand() -> ResponseReturnValue:
         ``{item: {title, kind, paper_id?}, path: [{title, kind}], existing:
         [names], provider?, fresh?}``. ``paper_id`` is the provider id of the paper
         item (the course's root); with it, the tutor sees the paper's
-        reference list when judging which ideas it builds on. ``existing``
+        reference list when judging which ideas it builds on, or for a
+        library source's course (``source:<id>``, 2026-12-22) its outline. ``existing``
         lists names already in the course. ``fresh`` (v8.23.0, "Break it
         down again") skips the cached breakdown and replaces it, so a redo
         costs one call on purpose and later opens see the new one.
@@ -193,9 +213,13 @@ def api_expand() -> ResponseReturnValue:
     if cached is not None:
         return jsonify({"children": cached})
 
-    references = _references(str(paper_id), provider) if paper_id else []
+    # A library source's course (2026-12-22) has no reference list: its
+    # breakdown reads the source's outline instead.
+    scope = _source_scope(paper_id)
+    references = _references(str(paper_id), provider) if paper_id and not scope else []
+    outline = _outline(str(paper_id)) if scope else []
     try:
-        children = tutor.expand(item, path, references, existing)
+        children = tutor.expand(item, path, references, existing, outline)
     except Exception:
         log.exception("tutor expansion failed for %r", item.title)
         return jsonify({"error": "Nova couldn't break this down — try again."}), 502
@@ -256,6 +280,30 @@ def api_phrase() -> ResponseReturnValue:
     return jsonify(result)
 
 
+#: How a library source names itself as a course's paper (2026-12-22): its
+#: thread's identity, ``source:<id>``, the PDF routes' address too.
+SOURCE_PREFIX = "source:"
+
+
+def _source_scope(paper_id: object) -> list[str] | None:
+    """The library sources a course is scoped to (2026-12-22).
+
+    A library source's own course (its paper is ``source:<id>``) reads that
+    source only, by Patrick's choice: its lessons build on its passages and
+    its pictures come from its pages, the rest of the library left out.
+
+    Args:
+        paper_id: The course's paper id, as the body gives it.
+
+    Returns:
+        ``[<id>]`` for a source's course; None for a paper's (no scope).
+    """
+    if isinstance(paper_id, str) and paper_id.startswith(SOURCE_PREFIX):
+        source_id = paper_id[len(SOURCE_PREFIX) :]
+        return [source_id] if source_id else None
+    return None
+
+
 def _pictures(payload: dict) -> tutor.Pictures | None:
     """What a lesson written with images needs, or None for a quick response.
 
@@ -272,10 +320,15 @@ def _pictures(payload: dict) -> tutor.Pictures | None:
     raw_paper = payload.get("paper")
     paper: dict = raw_paper if isinstance(raw_paper, dict) else {}
     provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
+    ref = str(paper.get("arxiv_id") or paper.get("id") or "")
+    scope = _source_scope(ref) or _source_scope(payload.get("paper_id"))
     return tutor.Pictures(
-        paper_ref=str(paper.get("arxiv_id") or paper.get("id") or ""),
+        # A source's own figures come through its library search, scoped
+        # to it; no paper PDF to resolve behind ``source:<id>``.
+        paper_ref="" if scope else ref,
         paper_title=str(paper.get("title") or ""),
         provider=provider,
+        source_ids=scope,
     )
 
 
@@ -400,7 +453,8 @@ def api_lesson() -> ResponseReturnValue:
     # The library's passages on the subject (v9.76.0) key the lesson too: a
     # library that now holds the subject writes a new one. Keyed only when
     # there are any, so a reader without a library keeps the cached lessons.
-    passages = tutor.library_passages(item.title)
+    # A library source's own course reads only that source (2026-12-22).
+    passages = tutor.library_passages(item.title, _source_scope(paper_id))
     library = (
         [[[passage["source_id"], passage.get("page"), passage["text"]] for passage in passages]]
         if passages
