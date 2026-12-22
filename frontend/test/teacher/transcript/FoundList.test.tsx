@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FoundSource, TraceEvent } from '../../../src/api'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/sourceRequest'
 import {
   FoundList,
   passagesBySource,

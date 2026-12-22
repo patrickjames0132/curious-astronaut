@@ -105,9 +105,9 @@ transcript/
   the answer's `graphRefs` map (highlight a paper on the current graph) or
   `paperRefs` map (graph icon opens that paper's graph thread directly), and
   `[Sn]` from `sourceRefs` (the real source title and page). A source with a
-  stored PDF (`pdf` on its ref) is a link that opens it in the library's
-  viewer at that page (v9.31.0, Patrick; `library/viewerRequest`), scrolling
-  smoothly when the viewer already shows it. Since v9.61.0 it lights what
+  stored PDF (`pdf` on its ref) is a link that opens it in its Reader at
+  that page (v9.31.0, Patrick, then in the library's viewer;
+  `library/sourceRequest`), scrolling smoothly when it's already open. Since v9.61.0 it lights what
   it cites, too: the passages the turn's source searches found on that page
   of that source (`passagesBySource` over the turn's trace, passed in as
   `sourcePassages`), in the Reader's red, as the chip's rows do. A page none
@@ -160,7 +160,7 @@ transcript/
     a fainter blue (Patrick: a chip's blue status should read as a link).
   - **More chips' blue words lead somewhere (v9.41.0).** A figure chip ends
     in "source", which goes where the figure's caption does (`FigureLink`:
-    the library's viewer, the paper's Reader when it has a thread here, else
+    a source's Reader, the paper's Reader when it has a thread here, else
     its page); a read chip's "full text" / "summary" opens the paper as its
     `[n]` would (`ReadTrace.paper`/`url`). Saves from before keep them plain.
     **Since v9.91.0 a read chip leads where its word says** (`onPaperRead`,
@@ -181,15 +181,14 @@ transcript/
   - **An item opens what its marker would.** A paper is spotlit when the turn
     was asked over a graph (`message.graph` set) and seeded as a thread of its
     own when it wasn't — with the backend the chip recorded, since a paper id
-    means nothing outside it; a library source opens in the library's viewer
-    at its first page, through the turn's `[Sn]` index; a web page opens in a
+    means nothing outside it; a library source opens where it was left, through the turn's `[Sn]` index; a web page opens in a
     new tab. Every click stops at the item, so none also re-lights the answer.
   - **Passages list by source,** with their pages: five passages from one book
     are one book read at five pages, not its title five times.
   - **…and then one by one, under the title** (v9.61.0, Patrick): a source
     search's `FoundSource.hits` are listed as rows of their own, the page
     and the passage's opening words cut to one line (the whole of it, to
-    320 characters, in the tooltip). A row opens the viewer at its page
+    320 characters, in the tooltip). A row opens the source's Reader at its page
     with the passage **lit in the Reader's red**, its words travelling with
     the open (`requestSourceOpen(id, page, [text])`) and found in the PDF
     as an answer's quotes are (`/pdf-find`). Measured before it shipped:

@@ -16,10 +16,10 @@
  * when its exploration is loaded this sitting.
  *
  * Following one, from a question's chip, goes there (Patrick): the shell
- * opens its space, the library's viewer for a source's, with the chat in
+ * opens its space, the source itself for a source's, with the chat in
  * Nova's panel. Whether a space is open is the shell's state (`App.tsx`),
- * so the ask travels as a window event, as the viewer's own does
- * (`library/viewerRequest`).
+ * so the ask travels as a window event, as a source's own does
+ * (`library/sourceRequest`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -158,7 +158,7 @@ export interface ChatOpen {
 
 /**
  * Ask the shell to open a chat in another space: its exploration, or for a
- * library source's, the viewer, with the chat in Nova's panel.
+ * library source's, the source, with the chat in Nova's panel.
  *
  * @param space The space.
  * @param chatId The chat.

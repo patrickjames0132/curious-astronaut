@@ -39,7 +39,7 @@ reader/
   useAttachPdf.tsx — your own PDF attached to the paper (v9.27.0): choose, check, upload;
                     replace, add to the library, remove (v9.30.0)
   attachCheck.ts  — is this PDF the paper? Its first pages searched for the title
-  zoom.ts         — the PDF view's zoom steps, shared with the library's viewer
+  zoom.ts         — the PDF view's zoom steps
   PdfView.tsx     — the PDF view: pages sized up front, drawn near the view,
                     notes in the margin beside them
   pdf.ts          — pdf.js, loaded on first use, and a PDF's outline as pages
@@ -58,6 +58,36 @@ below); (6) an answer lighting up the passage it's about (v8.45.0, below);
 (7) a box drawn over the PDF to ask about (v8.46.0, below); (8) the same
 box in the text view, taking whole elements (v8.48.0, below).
 Read the OnePager entry before extending it.
+
+## A library source's Reader (2026-12-22)
+
+The Reader reads a library source too, on the source's own thread
+(`store/explorations`'s `threadSourceId`: id and identity `source:<id>`).
+It replaced the library's viewer (`library/SourceViewer`, v9.31.0), a copy
+of this PDF view with its own asking and Esc rules, so there is one reader
+to extend (`library/README.md` tells the story). On a source's thread:
+
+- **`documentRef` is `source:<id>`**, which the PDF routes resolve to the
+  library's file, so the pages, the contents and a highlight's words are
+  read exactly as a paper's PDF is. No document is fetched (the doc is
+  "unavailable", so the view is the PDF) and no attachment is asked for.
+- **Left out**: the Text/PDF switch, 📎, the lecture (`askOrGuideReader`
+  only asks), and with no paper behind them the citation cards and the
+  concept and criticism notes. The pages take the margin the notes would
+  have. A PDF that won't open says so, with nothing to upload.
+- **Asked about from "page N of *title*"**, tagged with the source
+  (`store/chats`'s `paperTag`), and lit in it by `source:<id>` in
+  `store/highlight`, which is also the thread's id.
+- **`goTo`** takes a citation's page (`{page, seq}`, from `App`): glided to
+  over open pages, jumped to into a PDF still opening.
+- **`onEscape`** is Esc with nothing else to let go of. What's up (a
+  selection, a drawn box, a lit passage, an enlarged figure) is read in the
+  capture phase, ahead of the listeners that let go of it, so one Esc lets
+  go of one thing; the next goes up to the source's home.
+
+**The page box** came with it, for every PDF: after the zoom, behind the
+same thin line, the page in view, and a typed page plus Enter goes straight
+there (no glide, clamped to the PDF's pages). Its Esc puts the box back.
 
 ## Your own PDF of the paper (v9.27.0)
 
@@ -178,8 +208,8 @@ Conclusion landed **1,000px** short. Two fixes:
 Hold ⌥ (Alt) and drag over a PDF page to draw a box, for what a text
 selection can't grab: an equation, a figure, a table (`useBoxDraw`, which
 draws in either view's frames: the PDF's pages, the text's article). The
-library's viewer draws the same box over a book's pages since v9.40.0
-(`library/SourceViewer`), sharing `BOXED_AREA` from `askReader`. The
+library's sources get the same box: since 2026-12-22 a source's Reader is
+this Reader (the library's viewer drew its own copy from v9.40.0). The
 highlight menu comes up over it (`SelectionMenu`, labelled "Boxed area",
 placed by `pillAnchor`), and it's asked about the way a highlight is,
 because a box is a place (`PdfPlace`, from v8.45.0, below):
@@ -274,7 +304,7 @@ stay lit until something else is chosen.
   its passage ("Explain this passage from …: “…”"), so that's lit too.
 - **What lights it, and when** (`useReaderView`, through
   `assistant/useAnswerPassages` since v9.40.0, when the library's viewer
-  became its second user; `store/highlight`'s `passages`): **an answer stands for the passage its question was asked
+  became its second user, gone since 2026-12-22; `store/highlight`'s `passages`): **an answer stands for the passage its question was asked
   about**, exactly as highlighted, and an answer to a typed question for its
   quotes (Patrick, 2026-10-25: clicking the answer lit bits of its quotes,
   not the passage he'd highlighted). An answer finishing lights that where
@@ -756,7 +786,10 @@ work is `contents/`'s `useTourRail`, which Criticisms shares.
 
 ## Verified by
 
-`test/reader/Reader.test.tsx` renders the Reader over a stubbed document:
+`test/reader/Reader.test.tsx` renders the Reader over a stubbed document
+(and since 2026-12-22 on a library source's thread: its ref, what it leaves
+out, its asking and tag, its Esc order, a citation's page, the page box;
+`test/reader/useReaderView.test.ts` the source's view and its lit answers):
 the text with its math and figure, the contents (paragraph headings left
 out) and its jumps, a citation's card (pinned, previewed on hover, matched
 or not, its actions and its jump to the reference), the Knowledge Graph

@@ -29,9 +29,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 ├─ (at #visuals, in place of <App>) visuals/Gallery.tsx — the interactive
 │                                   visuals kit's preview page (v9.97.0)
 ├─ Library modal (📚)              library/Sources.tsx
-├─ Library viewer                 library/SourceViewer.tsx — a library PDF read
-│                                   in the body, in front of the workspace,
-│                                   Nova beside it (v9.31.0)
+├─ Library source (in front)      tools/ToolCards.tsx + reader/Reader.tsx on the
+│                                   source's own thread: its card home and its
+│                                   PDF, in the body, in front of the workspace,
+│                                   Nova beside it (2026-12-22; the library's
+│                                   viewer from v9.31.0)
 ├─ Skills modal (✎)               skills/SkillsModal.tsx — the reader's own
 │                                   instructions for Nova, Markdown files in
 │                                   a folder of their own

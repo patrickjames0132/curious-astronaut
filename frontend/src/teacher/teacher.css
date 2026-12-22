@@ -1747,7 +1747,7 @@
 }
 /* A source search's passages (v9.61.0), one row each under the source's
    title, past its 📚: the page, then the passage's opening words cut to one
-   line. A click opens the viewer with the passage lit. */
+   line. A click opens the source's Reader with the passage lit. */
 .found-list .found-passages {
   margin: 1px 0 2px 1.6em;
 }

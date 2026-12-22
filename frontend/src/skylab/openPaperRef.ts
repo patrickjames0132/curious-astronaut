@@ -19,7 +19,7 @@
 
 import { fetchSkylabPaper, type SkylabPaper } from '../api'
 import { requestReaderJump } from '../reader/paperRefs'
-import { requestViewerClose } from '../library/viewerRequest'
+import { requestSourceClose } from '../library/sourceRequest'
 import { requestSkylabClose } from './openRequest'
 import { setOpening, setSkylabTrip, switchExploration } from './readerTrip'
 
@@ -125,9 +125,9 @@ export function openPaperRef(path: string, target: string, link?: { href: string
       // and the link again changed nothing (Patrick). The place is left
       // once the Reader shows, since a hidden one can't measure where it is.
       requestSkylabClose()
-      // And the library's viewer, should a place have been followed from
+      // And an open library source, should a place have been followed from
       // beside it (v9.63.0).
-      requestViewerClose()
+      requestSourceClose()
       await nextFrame()
       requestReaderJump(thread?.paper?.id ?? thread?.data.graph_ref?.seed.id ?? paper.id, target)
     } finally {

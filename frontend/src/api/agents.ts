@@ -574,7 +574,7 @@ export interface FoundPaper {
 
 /** A library source a step searched into, or an answer cited (v9.33.0). */
 /** One passage a source search returned (v9.61.0): listed under its
- *  source in the chip, and lit in the viewer by its words. */
+ *  source in the chip, and lit in the source's Reader by its words. */
 export interface FoundPassage {
   /** The 1-based page it sits on; null for a source without pages. */
   page?: number | null
@@ -722,7 +722,7 @@ export interface AnswerFigure {
    * Where the credit (`title`) and the label lead (v8.24.0, lesson images;
    * Nova's figures since v9.35.0): the web page an image came from, the
    * paper's page, or the reader's own book at the figure's page, which
-   * `FigCard` opens in the library's viewer. Absent on saved turns from
+   * `FigCard` opens in that source's Reader. Absent on saved turns from
    * before, whose credit stays plain text.
    */
   link?: string | null

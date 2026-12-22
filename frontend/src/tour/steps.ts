@@ -225,7 +225,7 @@ export const HOME_TOUR: TourStep[] = [
       'on one, onto its cards otherwise. Select a passage of an answer for Explain, ' +
       'Simplify or Chat about it, and click a figure’s caption to open its source with the ' +
       'figure lit: a paper’s figure in its Reader, opening the paper as a thread here if ' +
-      'it has none, a library figure in the library.',
+      'it has none, a library figure in its source’s Reader.',
   },
   {
     target: '[data-tour="assistant-panel"]',
@@ -1089,7 +1089,8 @@ export const READER_TOUR: TourStep[] = [
     presentIf: '[data-tour="reader-contents"]',
     title: 'Contents',
     body:
-      'The sections, following along as you read. Click one to go straight there. Drag ' +
+      'The sections, following along as you read. Click one to go straight there; the ' +
+      'arrow beside a section shows or hides its subsections. Drag ' +
       'the panel’s right edge to resize it. The bump on that edge folds it away to a thin ' +
       'line at the left (so does dragging it narrow enough); the line’s bump brings it back.',
   },

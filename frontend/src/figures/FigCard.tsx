@@ -6,7 +6,7 @@
  * image (v8.24.0) also links its credit to where it came from and carries
  * the tutor's description of what it shows; Nova's figures link theirs too
  * (v9.35.0). The label ("Figure 1.1") leads where the credit does, and a
- * figure from a library PDF opens in the library's own viewer at its page,
+ * figure from a library PDF opens in that source's Reader at its page,
  * as an `[Sn, p.N]` citation does (v9.31.0), not the raw PDF in a new tab;
  * a paper's figure in its Reader when the paper has a thread here
  * (v9.41.0, `FigureLink`).

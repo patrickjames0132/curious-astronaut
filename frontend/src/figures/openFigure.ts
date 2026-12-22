@@ -3,7 +3,7 @@
  *
  * Description:
  * Where a figure Nova showed leads (v9.41.0): a library figure to the
- * library's viewer at its page, and a paper's figure to the paper's Reader
+ * source's Reader at its page, and a paper's figure to the paper's Reader
  * at the figure — its thread here, or since v9.68.0 a thread of its own,
  * opened in the same exploration, when it has none (Patrick, reversing
  * v9.41.0's "never a new thread just for a figure": from the citation graph
@@ -22,7 +22,7 @@ import { activateThread, openPaper, openTool } from '../store/workspace'
 import { passagesLit } from '../store/highlight'
 import { requestReaderJump } from '../reader/paperRefs'
 import { requestSkylabClose } from '../skylab/openRequest'
-import { requestViewerClose } from '../library/viewerRequest'
+import { requestSourceClose } from '../library/sourceRequest'
 
 /** A link to a library source's PDF, at a page and, since v9.67.0, the
  *  figure's box there: what the backend gives a library figure
@@ -144,10 +144,10 @@ export function openFigureInReader(
   return async (dispatch: AppDispatch): Promise<void> => {
     await dispatch(activateThread(threadId))
     await dispatch(openTool('reader'))
-    // A figure in Nova's dock over Skylab or the library's viewer: the
+    // A figure in Nova's dock over Skylab or an open library source: the
     // Reader is behind it.
     requestSkylabClose()
-    requestViewerClose()
+    requestSourceClose()
     // Left once the Reader shows, since a hidden one can't measure where it is.
     await nextFrame()
     if (target) requestReaderJump(paperId, target)
@@ -203,7 +203,7 @@ export function openPaperAt(
     await dispatch(activateThread(found.threadId))
     await dispatch(openTool('cards'))
     requestSkylabClose()
-    requestViewerClose()
+    requestSourceClose()
   }
 }
 

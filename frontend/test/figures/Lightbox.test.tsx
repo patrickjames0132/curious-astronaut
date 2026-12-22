@@ -11,7 +11,7 @@ import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import { store } from '../../src/store'
 import Lightbox from '../../src/figures/Lightbox'
-import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/viewerRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/sourceRequest'
 import { FigureLayerContext } from '../../src/figures/figureLayer'
 
 afterEach(cleanup)

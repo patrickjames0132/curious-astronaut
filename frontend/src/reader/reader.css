@@ -1093,6 +1093,42 @@
 .reader-zoom-level {
   min-width: 52px;
 }
+/* A library source has no Text/PDF switch, so the zoom leads the capsule:
+   no line before it, and nothing to grow out of. */
+.reader-zoom-fold.is-first {
+  margin-left: 0;
+  border-left: 0;
+}
+/* The page box (the library viewer's, v9.31.0; every PDF's since
+   2026-12-22): after the zoom, behind the same thin line. */
+.reader-page-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 0 8px 0 10px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.reader-page-input {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+.reader-page-input:hover {
+  border-color: var(--border);
+}
+.reader-page-input:focus {
+  border-color: var(--reader-ink, var(--accent));
+  outline: none;
+  background: var(--panel);
+}
 .reader-view-switch {
   position: relative;
   display: grid;

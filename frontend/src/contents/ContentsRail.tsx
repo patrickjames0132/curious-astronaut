@@ -12,11 +12,18 @@
  * panel: open or folded (remembered), its width (remembered), the slide, and
  * the glide the host's page plays as the rail makes or gives back room.
  *
+ * **Subsections fold** (Patrick, 2026-12-22): a section with subsections
+ * wears a caret, the rail's own (`.rail-caret`), and its subsections open
+ * and shut under it through `ui/Fold`, as an exploration's threads do. They
+ * start folded, and the branch being read opens as the reading reaches it
+ * (never closing one the reader opened).
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import Fold from '../ui/Fold'
 import { usePresence, type Presence } from '../ui/usePresence'
 import { useResizablePanel, type ResizablePanel } from '../ui/useResizablePanel'
 import './contents.css'
@@ -37,6 +44,42 @@ export interface ContentsEntry {
   title: ReactNode
   /** Its title as plain text, for the tooltip. */
   label: string
+}
+
+/** An entry with the entries beneath it, by level. */
+interface OutlineNode {
+  entry: ContentsEntry
+  children: OutlineNode[]
+}
+
+/**
+ * The flat entries as a tree: each entry holds the deeper ones that follow
+ * it, up to the next at its own level or above. A list that skips a level
+ * (1 then 3) nests the deeper one under the last shallower one all the same.
+ *
+ * @param entries The entries, in reading order.
+ * @returns The top-level nodes, and each entry's ancestors by id.
+ */
+export function outlineTree(entries: ContentsEntry[]): {
+  roots: OutlineNode[]
+  ancestors: Map<string, string[]>
+} {
+  const roots: OutlineNode[] = []
+  const ancestors = new Map<string, string[]>()
+  const stack: OutlineNode[] = []
+  for (const entry of entries) {
+    const node: OutlineNode = { entry, children: [] }
+    while (stack.length && stack[stack.length - 1].entry.level >= entry.level) stack.pop()
+    const parent = stack[stack.length - 1]
+    if (parent) parent.children.push(node)
+    else roots.push(node)
+    ancestors.set(
+      entry.id,
+      stack.map((above) => above.entry.id),
+    )
+    stack.push(node)
+  }
+  return { roots, ancestors }
 }
 
 /** The rail's panel state, from {@link useContentsRail}. */
@@ -223,6 +266,79 @@ export default function ContentsRail({
   tour: string
 }) {
   const { presence, panel } = rail
+  const { roots, ancestors } = useMemo(() => outlineTree(entries), [entries])
+  // Which sections have their subsections showing: none at first, then the
+  // branch the reading reaches opens (and stays open: the reader closes it).
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const activeAncestors = activeId ? ancestors.get(activeId) : undefined
+  useEffect(() => {
+    if (!activeAncestors?.length) return
+    setExpanded((current) =>
+      activeAncestors.every((id) => current.has(id))
+        ? current
+        : new Set([...current, ...activeAncestors]),
+    )
+  }, [activeAncestors])
+  const toggleSection = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  // Carets take a column only where some section has subsections, so a flat
+  // outline keeps its titles at the edge.
+  const branching = roots.some((node) => node.children.length > 0)
+  /**
+   * One section's row and, folded under it, its subsections.
+   *
+   * @param node The section.
+   * @returns Its list item.
+   */
+  const renderNode = (node: OutlineNode): ReactNode => {
+    const { entry, children } = node
+    const open = expanded.has(entry.id)
+    return (
+      <li key={entry.id} className={`contents-rail-level-${entry.level}`}>
+        <div className="contents-rail-row">
+          {children.length > 0 ? (
+            <button
+              type="button"
+              className="rail-caret contents-rail-caret"
+              aria-label={`${open ? 'Collapse' : 'Expand'} ${entry.label}`}
+              aria-expanded={open}
+              onClick={() => toggleSection(entry.id)}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                style={{ transform: open ? 'rotate(90deg)' : undefined }}
+              >
+                <path d="m6 3 5 5-5 5" />
+              </svg>
+            </button>
+          ) : (
+            branching && <span className="contents-rail-caret-space" aria-hidden="true" />
+          )}
+          <button
+            type="button"
+            className={`contents-rail-entry${entry.id === activeId ? ' active' : ''}`}
+            aria-current={entry.id === activeId ? 'location' : undefined}
+            onClick={() => onPick(entry.id)}
+            title={entry.label}
+          >
+            {entry.number && <span className="contents-rail-number">{entry.number}</span>}
+            <span className="contents-rail-title">{entry.title}</span>
+          </button>
+        </div>
+        {children.length > 0 && (
+          <Fold open={open}>
+            <ol>{children.map(renderNode)}</ol>
+          </Fold>
+        )}
+      </li>
+    )
+  }
   if (!presence.present)
     return (
       <button
@@ -264,22 +380,7 @@ export default function ContentsRail({
           the frame's edge stays put however far down the list is. */}
       <div className="contents-rail-scroll">
         <p className="contents-rail-label">Contents</p>
-        <ol>
-          {entries.map((entry) => (
-            <li key={entry.id} className={`contents-rail-level-${entry.level}`}>
-              <button
-                type="button"
-                className={entry.id === activeId ? 'active' : undefined}
-                aria-current={entry.id === activeId ? 'location' : undefined}
-                onClick={() => onPick(entry.id)}
-                title={entry.label}
-              >
-                {entry.number && <span className="contents-rail-number">{entry.number}</span>}
-                <span className="contents-rail-title">{entry.title}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <ol>{roots.map(renderNode)}</ol>
       </div>
       <div
         className="contents-rail-handle"

@@ -223,8 +223,14 @@ chats and summaries are dropped on load (`threadPersistence`'s
 ## A library source's space (v9.31.0)
 
 `ExplorationRecord.library` (`{sourceId}`) marks an exploration as a
-library source's **space**: the chats about that source, opened with the
-library's viewer (`newLibrarySpace`; `library/README.md` tells the story).
+library source's **space**: the chats about that source, and since
+2026-12-22 **the source's own thread** (id and identity `source:<id>`,
+`sourceThreadId` / `threadSourceId`), which its card home and its Reader
+work on (`newLibrarySpace`, and `withSourceThread` for a space saved
+before; `library/README.md` tells the story). That thread is never the
+space's active one: an open source stands in front of whichever exploration
+Nova is in, so its space is held without becoming active
+(`explorationLoaded`) and its tools move by id (`threadToolSetFor`).
 Otherwise it is an ordinary exploration, so nothing here special-cases it:
 `explorationBody` saves the marker in the blob's `exploration`, which the
 server lifts into `saved_sessions.source_id` to keep the space off the

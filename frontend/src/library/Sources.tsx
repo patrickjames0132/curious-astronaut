@@ -29,7 +29,7 @@ import {
 } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
 import { loadLibrary, selectLibrary } from '../store/library'
-import { requestSourceSpaceOpen } from './viewerRequest'
+import { requestSourceSpaceOpen } from './sourceRequest'
 import { markBusy } from '../tools/busy'
 import { usePresence } from '../ui/usePresence'
 import { describeSpec } from './chunking'
@@ -165,16 +165,13 @@ export default function Sources({
   }, [dispatch])
 
   /**
-   * Open a source (v9.31.0): a PDF in the library's viewer, a web page in a
-   * new tab.
+   * Open a PDF source on its card home (2026-12-22; its viewer from
+   * v9.31.0), with Nova in its own chats. A web page has no Open for now
+   * (Patrick): how one gets a home is staged for later.
    *
    * @param source The source.
    */
   const openSource = (source: Source) => {
-    if (source.kind === 'url') {
-      if (source.origin) window.open(source.origin, '_blank', 'noreferrer')
-      return
-    }
     onClose()
     requestSourceSpaceOpen(source.id)
   }
@@ -604,19 +601,17 @@ export default function Sources({
                   </div>
                 </div>
                 <div className="source-actions">
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => openSource(source)}
-                    title={
-                      source.kind === 'url'
-                        ? 'Open the page in a new tab'
-                        : 'Read it here, with Nova beside it'
-                    }
-                    aria-label={`Open ${source.title}`}
-                  >
-                    {source.kind === 'url' ? 'Open ↗' : 'Open'}
-                  </button>
+                  {source.kind === 'pdf' && (
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => openSource(source)}
+                      title="Open its home: read it, with Nova beside it"
+                      aria-label={`Open ${source.title}`}
+                    >
+                      Open
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="link-btn"

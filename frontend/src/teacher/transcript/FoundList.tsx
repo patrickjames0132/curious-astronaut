@@ -40,7 +40,7 @@ import type {
   SourceRef,
   TraceEvent,
 } from '../../api'
-import { requestSourceOpen } from '../../library/viewerRequest'
+import { requestSourceOpen } from '../../library/sourceRequest'
 import Fold from '../../ui/Fold'
 
 /** What the lists need from the turn to make their items open something. */

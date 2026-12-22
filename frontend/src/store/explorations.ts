@@ -190,7 +190,64 @@ export function newExploration(id = nanoid()): ExplorationRecord {
  * @returns The space.
  */
 export function newLibrarySpace(source: { id: string; title: string }): ExplorationRecord {
-  return { ...newExploration(), title: source.title, library: { sourceId: source.id } }
+  return withSourceThread({
+    ...newExploration(),
+    title: source.title,
+    library: { sourceId: source.id },
+  })
+}
+
+/** What a library source's thread is known by (2026-12-22), as its id and its
+ *  identity alike: the ref the Reader's routes read a source by, so the
+ *  passages lit in it and the quotes attached from it need no second key. */
+const SOURCE_PREFIX = 'source:'
+
+/**
+ * The id (and identity) of a library source's thread.
+ *
+ * @param sourceId The source's id.
+ * @returns `source:<id>`.
+ */
+export function sourceThreadId(sourceId: string): string {
+  return `${SOURCE_PREFIX}${sourceId}`
+}
+
+/**
+ * The library source a thread is about, when it is a source's thread
+ * rather than a paper's or a chat.
+ *
+ * @param thread The thread.
+ * @returns The source's id, or null.
+ */
+export function threadSourceId(thread: Pick<ThreadRecord, 'identity'> | undefined): string | null {
+  const identity = thread?.identity
+  return identity?.startsWith(SOURCE_PREFIX) ? identity.slice(SOURCE_PREFIX.length) : null
+}
+
+/**
+ * Give a library source's space its source thread, when it has none: the
+ * thread its card home and its Reader work on (2026-12-22), as a paper
+ * thread is the paper's. It's never the space's active thread (that's a
+ * chat): the source's home stands in front of the shell, as the library's
+ * viewer did, so it's shown from beside any exploration.
+ *
+ * @param record An exploration.
+ * @returns It, with its source thread if it's a space.
+ */
+export function withSourceThread(record: ExplorationRecord): ExplorationRecord {
+  const sourceId = record.library?.sourceId
+  if (!sourceId) return record
+  const id = sourceThreadId(sourceId)
+  if (record.threads.some((thread) => thread.id === id)) return record
+  const thread: ThreadRecord = {
+    id,
+    title: record.title,
+    identity: id,
+    data: { chat: [], layout: DEFAULT_LAYOUT },
+    tool: 'cards',
+    readerView: 'pdf',
+  }
+  return { ...record, threads: [...record.threads, thread] }
 }
 
 /** What a new General chat is called until its first question names it
@@ -254,6 +311,9 @@ export function threadTool(thread: ThreadRecord | undefined): ThreadTool | null 
 }
 
 export const explorationOpened = createAction<ExplorationRecord>('explorations/opened')
+/** An exploration held in memory without becoming the active one: a library
+ *  source's space, whose home is shown in front of another (2026-12-22). */
+export const explorationLoaded = createAction<ExplorationRecord>('explorations/loaded')
 
 /** A Skylab file or folder was renamed or moved (v9.21.0): the questions
  *  asked beside it, or beside anything under it, follow it. */
@@ -438,6 +498,19 @@ const slice = createSlice({
         if (thread.returnTo && thread.returnTo.from !== action.payload) delete thread.returnTo
         record.revision++
       }
+    },
+    /** Switch a given thread between its card home and its tools, active or
+     * not: a library source's thread, shown in front of the shell.
+     * @param state Exploration state.
+     * @param action The thread and the tool to show.
+     */
+    threadToolSetFor(state, action: PayloadAction<{ id: string; tool: ThreadTool }>) {
+      const found = findThread(state, action.payload.id)
+      const thread = found?.thread
+      if (!found || !thread?.identity || thread.tool === action.payload.tool) return
+      thread.tool = action.payload.tool
+      if (thread.returnTo && thread.returnTo.from !== action.payload.tool) delete thread.returnTo
+      found.record.revision++
     },
     /** Offer a way back to a tool from the one about to open (v8.44.0).
      * @param state Exploration state.
@@ -800,6 +873,9 @@ const slice = createSlice({
         state.byId[action.payload.id] = action.payload
         state.activeId = action.payload.id
       })
+      .addCase(explorationLoaded, (state, action) => {
+        state.byId[action.payload.id] ??= action.payload
+      })
       // The saved rows are rewritten by the server; these are the copies
       // held here, which would otherwise save the old paths back.
       .addCase(skylabPathMoved, (state, action) => {
@@ -848,6 +924,7 @@ export const {
   threadRenamed,
   threadSummarized,
   threadToolSet,
+  threadToolSetFor,
   threadCardsShown,
   threadPaperSet,
   threadReaderViewSet,

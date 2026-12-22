@@ -69,7 +69,7 @@ export default function DockChatPicker({
   // The ⋮ menu: Rename, Re-summarize, Delete.
   const [optionsOpen, setOptionsOpen] = useState(false)
   const options = usePresence(optionsOpen)
-  // Esc puts the menu away, and only the menu, not the panel or viewer.
+  // Esc puts the menu away, and only the menu, not the panel or an open source.
   useEffect(() => {
     if (!optionsOpen) return
     const escape = (event: KeyboardEvent) => {
@@ -147,7 +147,7 @@ export default function DockChatPicker({
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur()
                 else if (event.key === 'Escape') {
-                  // Puts the name back, not the panel or viewer away.
+                  // Puts the name back, not the panel or an open source away.
                   event.preventDefault()
                   event.stopPropagation()
                   setRenaming(null)

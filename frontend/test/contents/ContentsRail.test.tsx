@@ -6,7 +6,11 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import ContentsRail, { useContentsRail, type ContentsEntry } from '../../src/contents/ContentsRail'
+import ContentsRail, {
+  outlineTree,
+  useContentsRail,
+  type ContentsEntry,
+} from '../../src/contents/ContentsRail'
 
 const ENTRIES: ContentsEntry[] = [
   { id: 'one', level: 1, number: '1', title: 'Introduction', label: 'Introduction' },
@@ -59,4 +63,28 @@ it('folds to its line and back, remembered under its own key', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show contents' }))
   expect(localStorage.getItem('test.open')).toBe('1')
   expect(screen.getByRole('navigation', { name: 'Contents' })).toBeTruthy()
+})
+
+it('nests each entry under the shallower one before it, a skipped level too', () => {
+  const entry = (id: string, level: number): ContentsEntry => ({
+    id,
+    level,
+    number: '',
+    title: id,
+    label: id,
+  })
+  const { roots, ancestors } = outlineTree([
+    entry('a', 1),
+    entry('a1', 2),
+    entry('a1x', 3),
+    entry('a2', 2),
+    entry('b', 1),
+    entry('b-deep', 3),
+  ])
+  expect(roots.map((node) => node.entry.id)).toEqual(['a', 'b'])
+  expect(roots[0].children.map((node) => node.entry.id)).toEqual(['a1', 'a2'])
+  expect(roots[0].children[0].children.map((node) => node.entry.id)).toEqual(['a1x'])
+  expect(roots[1].children.map((node) => node.entry.id)).toEqual(['b-deep'])
+  expect(ancestors.get('a1x')).toEqual(['a', 'a1'])
+  expect(ancestors.get('b')).toEqual([])
 })

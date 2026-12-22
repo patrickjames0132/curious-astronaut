@@ -122,8 +122,7 @@ Reader, lit. The figure carries the **provider** its paper id belongs to
 use), so it opens under the right one after a switch; if the paper can't be
 had, the arXiv page opens after all. **Cmd/Ctrl/Shift-click stays in the app too**
 (v9.68.0; until then it was left to the browser, as a new tab): a tab would
-only hold the PDF or the arXiv page, less than the viewer or Reader a click
-opens. **Lecture figures link too since
+only hold the PDF or the arXiv page, less than the Reader a click opens. **Lecture figures link too since
 v9.68.0**: their beat figure carries `label`, `link` and `paper`
 (`teacher/transcript/BeatList`'s `asAnswerFigure`), so a lecture's card
 heads with the figure's own designation and leads where an answer's does.

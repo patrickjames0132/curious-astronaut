@@ -39,7 +39,7 @@ export interface AssistantCopy {
 
 /**
  * What an answer can light in the view beside it (v8.45.0): the Reader's
- * passages, since v9.40.0 the library viewer's (`useAnswerPassages`), and
+ * passages, a library source's among them (`useAnswerPassages`), and
  * since v9.71.0 the Knowledge Graph's concepts (`useAnswerConcepts`).
  */
 export interface AnswerPassages {

@@ -3,20 +3,21 @@
  *
  * Description:
  * What an answer lights in the PDF beside it (v8.45.0, the Reader's stage 6;
- * shared with the library's viewer since v9.40.0): the passage its question
+ * a library source's too since v9.40.0): the passage its question
  * was asked about, a highlight's or a box's, else its ⟦quotes⟧; a quote
  * clicked lights just it. On finishing, in place; on a click, there too, and
  * the view goes to it (Patrick). A guided read's beats light one at a time.
  *
  * The lit passage is `store/highlight`'s, keyed by the view's own key (the
- * Reader's thread id, the viewer's `source:<id>`), so the view on screen
+ * Reader's thread id, a source's being `source:<id>`), so the view on screen
  * finds and draws it (`reader/usePdfPassages`) and no other view does. Only
  * the answers to questions asked beside that view light anything: the chat
  * is the dock's, and also holds turns asked beside other views, so the view
  * says which turns are its own by their tags.
  *
  * Moved out of `reader/useReaderView` when the library's viewer became its
- * second user.
+ * second user (v9.40.0); since 2026-12-22 the viewer is gone, and a source's
+ * Reader is the Reader, so `useReaderView` is its only user again.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -36,8 +37,8 @@ const NO_TURNS: never[] = []
 /**
  * An answer's passages, for the view beside the chat.
  *
- * @param key The view's key in `store/highlight` (the Reader's thread id, the
- *   viewer's `source:<id>`), or undefined when it isn't on screen.
+ * @param key The view's key in `store/highlight` (the Reader's thread id, a
+ *   source's `source:<id>`), or undefined when it isn't on screen.
  * @param ownsTag Whether a question's tag was asked beside this view; kept
  *   stable by the caller, or the passages are rebuilt on every render.
  * @returns The passages, or undefined off screen.

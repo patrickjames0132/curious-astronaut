@@ -299,12 +299,18 @@ export function acrossTag(threads: Pick<ThreadRecord, 'id' | 'title'>[]): TurnTa
 }
 
 /**
- * The tag for a question asked beside a paper's tool.
+ * The tag for a question asked beside a paper's tool. A library source's
+ * thread (2026-12-22) is tagged with its source instead, whichever of its
+ * tools it was asked from, as the library's viewer tagged it: a click on it
+ * opens the source again, and its questions are told apart by the source.
+ * Its id is `source:<id>` (`store/explorations`'s `sourceThreadId`).
  *
  * @param thread The paper thread on screen.
  * @param tool The tool it was asked from.
  * @returns The tag.
  */
 export function paperTag(thread: Pick<ThreadRecord, 'id' | 'title'>, tool: TurnTool): TurnTag {
+  if (thread.id.startsWith('source:'))
+    return libraryTag({ id: thread.id.slice('source:'.length), title: thread.title })
   return { threadId: thread.id, title: thread.title, tool }
 }

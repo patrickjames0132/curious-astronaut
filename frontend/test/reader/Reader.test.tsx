@@ -219,7 +219,7 @@ function mount(ui: ReactElement, thread: ThreadRecord = THREAD) {
   })
   const record = newExploration('saved')
   record.threads.push(structuredClone(thread))
-  record.activeThreadId = THREAD.id
+  record.activeThreadId = thread.id
   store.dispatch(explorationOpened(record))
   return { store, ...render(<Provider store={store}>{ui}</Provider>) }
 }
@@ -264,6 +264,22 @@ async function highlight(paragraph: RegExp, phrase: string) {
   })
 }
 
+/**
+ * Open every folded section of the contents, nested ones included
+ * (subsections fold under their section since 2026-12-22).
+ *
+ * @param contents The contents rail.
+ */
+function openFolds(contents: HTMLElement) {
+  for (;;) {
+    const folded = contents.querySelector<HTMLElement>(
+      '.contents-rail-caret[aria-expanded="false"]',
+    )
+    if (!folded) return
+    fireEvent.click(folded)
+  }
+}
+
 it('reads the paper by its arXiv id and renders it', async () => {
   const fetch = vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
   mount(<Reader thread={THREAD} />)
@@ -300,7 +316,8 @@ it('lists sections down to subsubsections in the contents, and jumps', async () 
   vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
   mount(<Reader thread={THREAD} />)
   const contents = await screen.findByRole('navigation', { name: 'Contents' })
-  const entries = Array.from(contents.querySelectorAll('ol button')).map(
+  openFolds(contents)
+  const entries = Array.from(contents.querySelectorAll('.contents-rail-entry')).map(
     (button) => button.textContent,
   )
   expect(entries).toEqual(['1Introduction', '3.2Attention']) // the paragraph heading stays out
@@ -1212,7 +1229,7 @@ it('shows the PDF, with its outline as the contents, when there is no HTML rende
   fireEvent.click(text)
   expect(screen.getByTestId('pdf-view')).toBeTruthy()
   const contents = await screen.findByRole('navigation', { name: 'Contents' })
-  const entries = Array.from(contents.querySelectorAll('ol button')).map(
+  const entries = Array.from(contents.querySelectorAll('.contents-rail-entry')).map(
     (button) => button.textContent,
   )
   expect(entries).toEqual(['Introduction', 'Experiments'])
@@ -1329,8 +1346,10 @@ it('lists the headings the server found when the PDF has no outline, numbers apa
   pdfStub.fail = false
   mount(<Harness />)
   const contents = await screen.findByRole('navigation', { name: 'Contents' })
-  await waitFor(() => expect(contents.querySelectorAll('ol button')).toHaveLength(2))
-  const second = contents.querySelectorAll('ol button')[1]
+  await waitFor(() => expect(contents.querySelector('.contents-rail-caret')).toBeTruthy())
+  openFolds(contents)
+  await waitFor(() => expect(contents.querySelectorAll('.contents-rail-entry')).toHaveLength(2))
+  const second = contents.querySelectorAll('.contents-rail-entry')[1]
   expect(second.querySelector('.contents-rail-number')?.textContent).toBe('3.2')
   expect(second.querySelector('.contents-rail-title')?.textContent).toBe('Attention')
 })
@@ -1351,8 +1370,8 @@ it('jumps to a PDF heading’s place on its page, and keeps the clicked one acti
   pdfStub.fail = false
   mount(<Harness />)
   const contents = await screen.findByRole('navigation', { name: 'Contents' })
-  await waitFor(() => expect(contents.querySelectorAll('ol button')).toHaveLength(2))
-  const [first, second] = Array.from(contents.querySelectorAll('ol button'))
+  await waitFor(() => expect(contents.querySelectorAll('.contents-rail-entry')).toHaveLength(2))
+  const [first, second] = Array.from(contents.querySelectorAll('.contents-rail-entry'))
   // Both headings have passed the line, so the later one lights.
   await waitFor(() => expect(second.classList.contains('active')).toBe(true))
   fireEvent.click(first)
@@ -1951,4 +1970,177 @@ it('notes a criticism in the PDF where the server finds its passage', async () =
   expect(holder.dataset.top).toBe('396')
   expect(note.textContent).toContain('Quadratic cost')
   expect(screen.getAllByRole('complementary', { name: 'From the Criticisms card' })).toHaveLength(1)
+})
+
+// A library source's Reader (2026-12-22): the source's own thread in its
+// space, read by `source:<id>`, the library's viewer's work done by the
+// Reader's PDF view.
+
+const SOURCE_THREAD: ThreadRecord = {
+  id: 'source:book1',
+  title: 'Sutton & Barto',
+  identity: 'source:book1',
+  tool: 'reader',
+  readerView: 'pdf',
+  data: { chat: [], layout: 'timeline' },
+}
+
+/**
+ * The source's Reader, its thread read from the store, as App draws it.
+ *
+ * @param props Component props.
+ * @param props.goTo A citation's page to go to.
+ * @param props.onEscape Esc with nothing left to let go of.
+ * @returns The Reader.
+ */
+function SourceHarness({
+  goTo = null,
+  onEscape,
+}: {
+  goTo?: { page: number; seq: number } | null
+  onEscape?: () => void
+}) {
+  const thread = useSelector(
+    (state: { explorations: { byId: Record<string, { threads: ThreadRecord[] }> } }) =>
+      state.explorations.byId.saved.threads.find((item) => item.id === SOURCE_THREAD.id),
+  )!
+  return <Reader thread={thread} goTo={goTo} onEscape={onEscape} onAssistant={() => {}} />
+}
+
+it('reads a library source’s PDF by its ref, without what keys on a paper', async () => {
+  const documents = vi.spyOn(api, 'fetchDocument')
+  pdfStub.fail = false
+  pdfStub.outline = [{ title: 'Bandits', level: 1, page: 2 }]
+  mount(<SourceHarness />, SOURCE_THREAD)
+  await screen.findByTestId('pdf-view')
+  expect(pdfStub.urls).toEqual(['/api/paper/source%3Abook1/pdf?provider=s2'])
+  // No text to fetch, no attachment to ask for: the source is its PDF.
+  expect(documents).not.toHaveBeenCalled()
+  expect(api.fetchAttachment).not.toHaveBeenCalled()
+  expect(screen.queryByRole('group', { name: 'Show the paper as' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Upload PDF' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Give Lecture On Paper' })).toBeNull()
+  const contents = await screen.findByRole('navigation', { name: 'Contents' })
+  expect(within(contents).getByRole('button', { name: 'Bandits' })).toBeTruthy()
+})
+
+it('asks about a source’s highlight from its page, tagged with the source', async () => {
+  pdfStub.fail = false
+  const ask = vi.spyOn(api, 'streamAskReader').mockResolvedValue()
+  const { store } = mount(<SourceHarness />, SOURCE_THREAD)
+  await highlight(/^Words on page 2/, 'Words on page 2')
+  fireEvent.mouseDown(screen.getByRole('button', { name: 'Explain' }))
+  await waitFor(() => expect(ask).toHaveBeenCalled())
+  expect(ask.mock.calls[0][0]).toMatchObject({
+    paper: 'source:book1',
+    section: 'page:2',
+    title: 'Sutton & Barto',
+    question: 'Explain this passage from page 2 of Sutton & Barto:\n\n“Words on page 2”',
+  })
+  expect(selectConversation(store.getState()).chat[0].tag).toEqual({
+    threadId: '',
+    title: 'Sutton & Barto',
+    tool: 'library',
+    sourceId: 'book1',
+  })
+})
+
+it('says so when a source’s PDF won’t open, offering no upload', async () => {
+  mount(<SourceHarness />, SOURCE_THREAD)
+  expect(await screen.findByRole('heading', { name: 'Couldn’t open this PDF' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Upload PDF/ })).toBeNull()
+})
+
+it('lets go of a lit passage on Esc before going up, and leaves the page box’s Esc alone', async () => {
+  pdfStub.fail = false
+  const onEscape = vi.fn()
+  const { store } = mount(<SourceHarness onEscape={onEscape} />, SOURCE_THREAD)
+  await screen.findByTestId('pdf-view')
+  act(() => {
+    store.dispatch(
+      passagesLit({
+        threadId: 'source:book1',
+        answer: 1,
+        passage: 'J(θ)',
+        places: [{ page: 2, rects: [[10, 20, 110, 70]] }],
+        labels: [],
+        quotes: [],
+        scroll: false,
+      }),
+    )
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(store.getState().highlight.passages).toBeNull()
+  expect(onEscape).not.toHaveBeenCalled()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onEscape).toHaveBeenCalledTimes(1)
+  const box = screen.getByRole('textbox', { name: 'Page' })
+  fireEvent.keyDown(box, { key: 'Escape' })
+  expect(onEscape).toHaveBeenCalledTimes(1)
+})
+
+it('goes to a citation’s page: at once while opening, smoothly once open', async () => {
+  pdfStub.fail = false
+  const scrolls: ScrollToOptions[] = []
+  HTMLElement.prototype.scrollTo = function scrollTo(options?: ScrollToOptions | number) {
+    if (typeof options === 'object') scrolls.push(options)
+  } as typeof HTMLElement.prototype.scrollTo
+  const { rerender, store } = mount(<SourceHarness goTo={{ page: 2, seq: 1 }} />, SOURCE_THREAD)
+  await waitFor(() => expect(scrolls).toHaveLength(1))
+  expect(scrolls[0].behavior).toBe('auto')
+  rerender(
+    <Provider store={store}>
+      <SourceHarness goTo={{ page: 1, seq: 2 }} />
+    </Provider>,
+  )
+  await waitFor(() => expect(scrolls).toHaveLength(2))
+  expect(scrolls[1].behavior).toBe('smooth')
+})
+
+it('goes straight to a typed page in any PDF, clamped to its pages', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  pdfStub.fail = false
+  const scrolls: ScrollToOptions[] = []
+  HTMLElement.prototype.scrollTo = function scrollTo(options?: ScrollToOptions | number) {
+    if (typeof options === 'object') scrolls.push(options)
+  } as typeof HTMLElement.prototype.scrollTo
+  mount(<Harness />)
+  const box = await screen.findByRole('textbox', { name: 'Page' })
+  expect(screen.getByText('/ 2')).toBeTruthy()
+  fireEvent.change(box, { target: { value: '9' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(scrolls.at(-1)?.behavior).toBe('auto')
+  expect((box as HTMLInputElement).value).toBe('2')
+})
+
+it('folds a section’s subsections under its caret, and opens the branch being read', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  vi.spyOn(api, 'fetchPdfContents').mockResolvedValue([
+    { title: '1 Introduction', level: 1, page: 1 },
+    { title: '1.1 Background', level: 2, page: 1 },
+    { title: '2 Method', level: 1, page: 2 },
+    { title: '2.1 Model', level: 2, page: 2 },
+    { title: '2.1.1 Encoder', level: 3, page: 2 },
+  ])
+  pdfStub.fail = false
+  mount(<Harness />)
+  const contents = await screen.findByRole('navigation', { name: 'Contents' })
+  const titles = () =>
+    Array.from(contents.querySelectorAll('.contents-rail-title')).map((title) => title.textContent)
+  // jsdom puts every page at the top, so the reading is in 2.1.1: its branch
+  // opens on its own, the other stays folded.
+  await waitFor(() => expect(titles()).toEqual(['Introduction', 'Method', 'Model', 'Encoder']))
+  const introduction = screen.getByRole('button', { name: 'Expand Introduction' })
+  expect(introduction.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(introduction)
+  expect(titles()).toEqual(['Introduction', 'Background', 'Method', 'Model', 'Encoder'])
+  expect(
+    screen.getByRole('button', { name: 'Collapse Introduction' }).getAttribute('aria-expanded'),
+  ).toBe('true')
+  // Folded again (jsdom plays no exit, so it goes at once).
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Method' }))
+  expect(titles()).toEqual(['Introduction', 'Background', 'Method'])
+  // The caret folds; the title still jumps.
+  fireEvent.click(screen.getByRole('button', { name: /^2\s?Method$/ }))
+  expect(document.getElementById('reader-page:2')?.classList.contains('landed')).toBe(true)
 })

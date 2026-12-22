@@ -4,7 +4,7 @@
  * Description:
  * A link to where a figure came from (v9.35.0, moved out of `FigCard` in
  * v9.41.0 when the figure's trace chip became its second user): the
- * library's viewer at the page for a library figure, with the figure's box
+ * source's Reader at the page for a library figure, with the figure's box
  * lit there (v9.67.0), the paper's Reader at
  * the figure — its thread here, else (v9.68.0) a thread of its own opened in
  * the same exploration — and anything else the link in a new tab
@@ -20,7 +20,7 @@
 
 import type { MouseEvent, ReactNode } from 'react'
 import type { Provider } from '../api'
-import { requestSourceOpen } from '../library/viewerRequest'
+import { requestSourceOpen } from '../library/sourceRequest'
 import { shallowEqual } from 'react-redux'
 import { useAppDispatch, useAppSelector } from '../store'
 import {
@@ -73,8 +73,8 @@ export default function FigureLink({
     // The bubble itself re-lights this answer's papers; this isn't that.
     event.stopPropagation()
     // Every click stays in the app, ⌘/Ctrl/Shift-click included (v9.68.0):
-    // a tab would only hold the PDF or arXiv page, less than the viewer or
-    // Reader the click opens. A web page (no paper, no library place) still
+    // a tab would only hold the PDF or arXiv page, less than the Reader the
+    // click opens. A web page (no paper, no library place) still
     // opens in a tab, the link's own way.
     if (place) {
       event.preventDefault()

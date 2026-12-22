@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The PDF view's zoom steps (v8.44.0), shared by the Reader and, since
- * v9.31.0, the library's viewer (`library/SourceViewer`): − and + step
+ * The PDF view's zoom steps (v8.44.0), the Reader's (shared with the
+ * library's viewer from v9.31.0 until it went, 2026-12-22): − and + step
  * around fitting the pane's width.
  *
  * Authors:
