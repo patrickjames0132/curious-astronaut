@@ -32,6 +32,8 @@ export const FEATURE_AGENTS = {
   tldr: ['summarizer'],
   /** Frontier's and Criticisms' briefings: the researcher's model writes them. */
   briefing: ['researcher'],
+  /** Frontier's open questions: the researcher's model groups them. */
+  open: ['researcher'],
 } as const
 
 /** A model-backed feature, as {@link FEATURE_AGENTS} names it. */

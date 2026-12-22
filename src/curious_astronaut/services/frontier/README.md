@@ -6,8 +6,9 @@ a paper within a date window the reader picks, from the thread's provider.
 and `details(provider, detail_ids)` what `POST /api/frontier/details` calls.
 Only the TL;DRs a provider lacks need a model (below); keyless, the rest
 works as is. Stage 2 (v9.92.0) adds **related papers** on S2 (below).
-Later stages (the period summarized, what's still open, news from the web
-scout) build on this list; see the Frontier item in `OnePager.md`.
+Stage 3 (v9.95.0) adds the **briefing** and stage 4 (v9.101.0) **what's still open**
+(`still_open.py`), both below; stage 5 (news from the web scout) is in the
+Frontier item in `OnePager.md`.
 
 ## Related papers (stage 2)
 
@@ -74,6 +75,40 @@ on the researcher's model), every citation and theme member a real row.
 
 Written only on the reader's word (Write briefing), one model call per
 window; the route answers 503 without the researcher's model.
+
+## What's still open (stage 4, v9.101.0)
+
+`still_open.open_events(paper, provider, since, until, related_from=…)`,
+behind `POST /api/frontier/open`: what the window's papers say they left
+unsolved, read from their own sections and grouped into open questions by
+the `questioner` agent (`agents/orchestrators/questioner`, on the
+researcher's model), every quote a sentence a paper wrote. Its own module,
+since `__init__` was long; it reads the card through `latest`.
+
+* **Which papers**: the window's rows **on arXiv only** (Patrick,
+  2026-12-21): arXiv's HTML render is what gives a paper's sections
+  (`integrations/arxiv/document.get_document`, cached). Picked as the
+  briefing picks (`pick_rows`, shared), at most `MAX_READ` (30), fetched
+  `_WORKERS` (4) at a time.
+* **Which sections** (`passages`): headings that say limitations, future
+  work, open problems, outlook or challenges, read whole with their
+  subsections. A paper with none gives its **conclusion or discussion, but
+  only the sentences that point at something open** (`_OPEN_CUE`: future,
+  remains, however, plan to, …). A conclusion opens by restating the paper
+  ("In this work, we presented the Transformer…"), and on the cached
+  renders the first look found those crowding out its last, forward-looking
+  lines. A venue's checklist (NeurIPS's "Limitations: Answer: [Yes]") is
+  skipped: a form, not the paper's view. At most `SENTENCES_PER_PAPER`
+  (14) a paper, numbered across the window.
+* **Streamed**: `("progress", {read, total})` as each render arrives, then
+  `("done", answer)`: `{questions, read, tried, arxiv, total}`, each
+  question's raisers newest paper first. `read` counts papers that gave
+  sentences, `tried` those fetched, `arxiv` the window's rows on arXiv.
+* **Cached** a day per provider, paper, window and `related_from`
+  (`frontier:v1:open:…`), like the briefing; `peek` answers only that, never
+  reading or asking. **Not cached when a fetch failed**: arXiv down would
+  otherwise read as "nothing open" for a day; the renders that came are
+  cached on their own, so asking again is cheap.
 
 ## Two tiers: the whole window, then a page's summaries
 
@@ -180,6 +215,10 @@ cut, the cached pool, a failed fill-in, unknown papers, both providers'
 summaries and their cache, TL;DRs written once and kept, S2's own never
 rewritten, `write=False`; stage 2's related papers from the newest
 citers, with the pool fallback, `related_from=0` and a failing citer; the
-fill-ins reused across windows), `routes/test_frontier.py`, and
+fill-ins reused across windows; the briefing),
+`test_still_open.py` (dedicated sections whole, a conclusion's forward
+lines only, checklists and missing renders skipped, the arXiv rows read
+with progress, numbered across the window, newest raiser first, cached and
+peeked, and a failed fetch not cached), `routes/test_frontier.py`, and
 `citers_between`'s paging and `abstracts`' query in
 `integrations/openalex/test_traversal.py`.

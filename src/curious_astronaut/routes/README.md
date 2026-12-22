@@ -350,7 +350,7 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   citer pool and recommendations). `related_from` (v9.92.0, an int, default
   20) is how many of the window's newest citers S2 is asked for related
   papers; anything not an int falls back to the default.
-- **`POST /api/frontier/briefing`** (v9.93.0) takes the same body as
+- **`POST /api/frontier/briefing`** (v9.95.0) takes the same body as
   `/api/frontier` and **streams** (SSE, `services/frontier.briefing_events`):
   `summary` events (`{text}`, the summary so far) as it's written, then one
   `done` (`{summary, sources, themes, read, total}`) or one `error`
@@ -358,6 +358,11 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   503 when the researcher's model isn't set up (`factory.agent_ready`),
   both before the stream starts. `peek: true` asks only for the day's kept
   briefing: a `done` if there is one, else an empty stream.
+- **`POST /api/frontier/open`** (stage 4, v9.101.0) takes the same body and streams
+  `services/frontier/still_open.open_events`: `progress` events (`{read,
+  total}`, the arXiv renders fetched so far), then one `done` (`{questions,
+  read, tried, arxiv, total}`) or one `error`. The same 400 and 503 before
+  the stream, and the same `peek`.
 - **`POST /api/frontier/details`** takes `{provider, ids, write?}`: the card's
   `source` (not resolved from settings: the ids are that provider's own) and
   one page of rows' `detail_id`s, at most 100. It returns `{details:

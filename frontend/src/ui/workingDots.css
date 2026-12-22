@@ -1,4 +1,4 @@
-/* The working word's dots, pulsing in turn (v9.73.0; shared since v9.93.0). */
+/* The working word's dots, pulsing in turn (v9.73.0; shared since v9.95.0). */
 .working-dots i {
   font-style: normal;
   animation: working-dot 1.2s ease-in-out infinite;

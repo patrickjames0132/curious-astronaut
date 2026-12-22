@@ -211,6 +211,112 @@ export async function peekFrontierBriefing(
   }
 }
 
+/** A paper naming an open question, quoted (stage 4). */
+export interface FrontierRaiser {
+  /** The row's `id`. */
+  paper_id: string
+  /** Its own sentence naming the problem, word for word. */
+  quote: string
+  /** The section it's from ("6 Limitations"). */
+  section: string
+}
+
+/** One open question: what's left unsolved, and who says so. */
+export interface FrontierQuestion {
+  question: string
+  summary: string
+  /** Newest paper first. */
+  raisers: FrontierRaiser[]
+}
+
+/** A window's open questions (stage 4). */
+export interface FrontierOpen {
+  questions: FrontierQuestion[]
+  /** Papers whose limitations or future work were read. */
+  read: number
+  /** Papers fetched (the window's arXiv rows, at most 30). */
+  tried: number
+  /** The window's rows on arXiv. */
+  arxiv: number
+  /** The card's rows. */
+  total: number
+}
+
+/** How far the reading has got: papers fetched of those to fetch. */
+export interface FrontierOpenProgress {
+  read: number
+  total: number
+}
+
+/**
+ * Ask for a window's open questions, streamed: progress while the papers
+ * are fetched, then the answer. One model call, kept for a day on the server.
+ *
+ * @param query The paper and window, as for {@link fetchFrontier}.
+ * @param fresh Ask anew instead of using today's.
+ * @param onProgress Called as each paper is fetched.
+ * @param signal Aborts the request.
+ * @returns The open questions.
+ */
+export async function fetchFrontierOpen(
+  query: FrontierQuery,
+  fresh = false,
+  onProgress?: (progress: FrontierOpenProgress) => void,
+  signal?: AbortSignal,
+): Promise<FrontierOpen> {
+  const res = await fetch('/api/frontier/open', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...query, fresh }),
+    signal,
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || `Could not find the open questions (${res.status})`)
+  }
+  let found: FrontierOpen | null = null
+  let failure: string | null = null
+  await readSSE(res, (event, data) => {
+    if (event === 'progress') onProgress?.(data as FrontierOpenProgress)
+    else if (event === 'done') found = data as FrontierOpen
+    else if (event === 'error') failure = (data as { message: string }).message
+  })
+  if (failure) throw new Error(failure)
+  if (!found) throw new Error('The search stopped before it was finished — try again.')
+  return found
+}
+
+/**
+ * Today's open questions for a window, if the server kept them: never asks
+ * the model or fetches a paper, so it's free to call on load. Quiet on
+ * failure.
+ *
+ * @param query The paper and window.
+ * @param signal Aborts the request.
+ * @returns The kept answer, or null.
+ */
+export async function peekFrontierOpen(
+  query: FrontierQuery,
+  signal?: AbortSignal,
+): Promise<FrontierOpen | null> {
+  try {
+    const res = await fetch('/api/frontier/open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...query, peek: true }),
+      signal,
+    })
+    if (!res.ok) return null
+    let found: FrontierOpen | null = null
+    await readSSE(res, (event, data) => {
+      if (event === 'done') found = data as FrontierOpen
+    })
+    return found
+  } catch {
+    return null
+  }
+}
+
 export async function fetchFrontierDetails(
   source: Provider,
   ids: string[],

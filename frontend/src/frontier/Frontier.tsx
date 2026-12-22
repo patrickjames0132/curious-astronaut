@@ -19,9 +19,13 @@
  * paper; two chips keep one kind. How many citers are asked is a setting
  * (Settings → Frontier, `relatedFrom.ts`).
  *
- * Stage 3 (v9.93.0) adds the **briefing** over the table (`Briefing.tsx`):
+ * Stage 3 (v9.95.0) adds the **briefing** over the table (`Briefing.tsx`):
  * the window summarized and grouped into themes, on the reader's word; a
  * theme narrows the table (`FrontierFilter.theme`).
+ *
+ * Stage 4 (v9.101.0) adds the tabs: **What's new** (all of the above) and **What's
+ * still open** (`OpenQuestions.tsx`), the problems the window's papers say
+ * they left unsolved. Both share the window controls.
  *
  * The server sends the whole window once, as light rows; the TL;DRs are
  * fetched a page at a time, when that page is shown, and written by the
@@ -46,7 +50,7 @@ import { useAppDispatch } from '../store'
 import type { ThreadRecord } from '../store/explorations'
 import { openPaper } from '../store/workspace'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
-import { trackBusy } from '../tools/busy'
+import { trackBusy, useBusy } from '../tools/busy'
 import { useFeatureReady } from '../setup/readiness'
 import { Pager, PerPage } from '../ui/Pager'
 import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
@@ -94,7 +98,9 @@ import {
   type ColumnSetup,
 } from './columns'
 import { useRelatedFrom } from './relatedFrom'
+import { usePresence } from '../ui/usePresence'
 import Briefing, { forgetBriefings } from './Briefing'
+import OpenQuestions, { forgetOpenQuestions } from './OpenQuestions'
 import './frontier.css'
 
 /** Authors named on a row before "et al.". */
@@ -232,6 +238,8 @@ function ColumnsMenu({
     }
   }, [open])
   const resized = Object.keys(columns.widths).length > 0
+  // Pops in and out like the app's other popovers (Patrick, 2026-12-21).
+  const menu = usePresence(open)
   return (
     <div className="frontier-columns" ref={box} data-tour="frontier-columns">
       <button
@@ -256,8 +264,13 @@ function ColumnsMenu({
         </svg>
         <span className="frontier-columns-label">Columns</span>
       </button>
-      {open && (
-        <div className="frontier-columns-menu" role="group" aria-label="Columns">
+      {menu.present && (
+        <div
+          className={`frontier-columns-menu${menu.closing ? ' closing' : ''}`}
+          role="group"
+          aria-label="Columns"
+          onAnimationEnd={menu.onAnimationEnd}
+        >
           {OPTIONAL_COLUMNS.map(({ id, label }) => (
             <label key={id}>
               <input
@@ -368,7 +381,26 @@ export function headStart(
 }
 
 /** Where the reader was in each paper's card this session. */
+/** The card's two tabs (stage 4, v9.101.0): the window's papers, and what they say
+ *  is still open. */
+type Tab = 'new' | 'open'
+
+/** Each tab's title and the line under it. */
+const TABS: { tab: Tab; label: string; hint: string }[] = [
+  {
+    tab: 'new',
+    label: 'What’s new',
+    hint: 'The papers that cited this one recently: where the field has taken it since.',
+  },
+  {
+    tab: 'open',
+    label: 'What’s still open',
+    hint: 'The problems those papers say they left unsolved, in their own words.',
+  },
+]
+
 interface Place {
+  tab: Tab
   period: FrontierWindow
   sort: FrontierSort
   filter: FrontierFilter
@@ -381,6 +413,7 @@ const PLACES = new Map<string, Place>()
 
 /** A card's place before the reader has moved anything. */
 const START: Place = {
+  tab: 'new',
   period: DEFAULT_WINDOW,
   sort: DEFAULT_SORT,
   filter: NO_FILTER,
@@ -398,6 +431,7 @@ export function forgetFrontier() {
   UNWRITTEN.clear()
   PLACES.clear()
   forgetBriefings()
+  forgetOpenQuestions()
 }
 
 /**
@@ -819,6 +853,7 @@ export default function Frontier({
   const title = paperDetails?.title ?? seed?.title ?? null
   const url = paperDetails?.url ?? null
   const place = (id && PLACES.get(id)) || START
+  const [tab, setTab] = useState<Tab>(place.tab)
   const [period, setPeriod] = useState<FrontierWindow>(place.period)
   const [sort, setSort] = useState<FrontierSort>(place.sort)
   const [filter, setFilter] = useState<FrontierFilter>(place.filter)
@@ -826,6 +861,14 @@ export default function Frontier({
   const [page, setPage] = useState(place.page)
   const dates = useMemo(() => windowDates(period), [period])
   const relatedFrom = useRelatedFrom()
+  // Each tab's work under way, for a spinner on its label (Patrick,
+  // 2026-12-22): What's new's briefing being written, What's still open's
+  // questions being found. Both register in `tools/busy`, which also spins
+  // the card home's Frontier card.
+  const tabBusy: Record<Tab, boolean> = {
+    new: useBusy(id ? `frontier:${id}:briefing:` : null),
+    open: useBusy(id ? `frontier:${id}:open:` : null),
+  }
   const query = useMemo<FrontierQuery | null>(
     () =>
       id && dates
@@ -1142,12 +1185,41 @@ export default function Frontier({
           <div className="frontier-inner" ref={inner}>
             <header className="frontier-head">
               <p className="frontier-kicker">Frontier</p>
-              <h1>What’s new</h1>
+              <h1>{TABS.find((entry) => entry.tab === tab)!.label}</h1>
               <p className="frontier-paper-title">{title ?? thread.title}</p>
-              <p className="frontier-hint">
-                The papers that cited this one recently: where the field has taken it since.
-              </p>
+              <p className="frontier-hint">{TABS.find((entry) => entry.tab === tab)!.hint}</p>
             </header>
+            <div
+              className="frontier-tabs"
+              role="tablist"
+              aria-label="Frontier"
+              data-tour="frontier-tabs"
+            >
+              {TABS.map((entry) => (
+                <button
+                  key={entry.tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === entry.tab}
+                  className={`frontier-tab${tab === entry.tab ? ' active' : ''}`}
+                  onClick={() => {
+                    setTab(entry.tab)
+                    remember({ tab: entry.tab })
+                  }}
+                >
+                  {entry.label}
+                  {tabBusy[entry.tab] && (
+                    <span
+                      className="spin frontier-tab-spin"
+                      role="status"
+                      aria-label={
+                        entry.tab === 'new' ? 'Writing the briefing' : 'Finding open questions'
+                      }
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
             <div className="frontier-controls">
               <div className="frontier-window" data-tour="frontier-window">
                 <div className="frontier-pills" role="group" aria-label="Time window">
@@ -1283,231 +1355,256 @@ export default function Frontier({
                       {note}
                     </p>
                   ))}
-                  {query && state.partial !== 'start' && (
-                    <Briefing
-                      query={query}
-                      papers={card.papers}
-                      theme={filter.theme?.label ?? null}
-                      onTheme={(theme) =>
-                        narrow({
-                          theme: theme ? { label: theme.label, ids: theme.paper_ids } : null,
-                        })
-                      }
-                      onOpen={onOpen}
-                    />
-                  )}
-                  <div className="frontier-filters" data-tour="frontier-search">
-                    <label className="frontier-search">
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
-                        <path
-                          d="m10.5 10.5 3 3"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      <input
-                        type="search"
-                        value={filter.query}
-                        onChange={(event) => narrow({ query: event.target.value })}
-                        placeholder="Search title, author or venue"
-                        aria-label="Search these papers"
-                      />
-                      {narrowed && (
-                        <span className="frontier-count">
-                          {listed.length.toLocaleString()} of {card.papers.length.toLocaleString()}
-                        </span>
-                      )}
-                    </label>
-                    <button
-                      type="button"
-                      className="frontier-chip"
-                      aria-pressed={filter.arxivOnly}
-                      onClick={() => narrow({ arxivOnly: !filter.arxivOnly })}
-                      title="Only the papers on arXiv"
-                    >
-                      <span className="frontier-dot arxiv" aria-hidden="true" />
-                      On arXiv
-                    </button>
-                    <button
-                      type="button"
-                      className="frontier-chip"
-                      aria-pressed={filter.surveysOnly}
-                      onClick={() => narrow({ surveysOnly: !filter.surveysOnly })}
-                      title="Only the surveys and reviews, where the data source marks them"
-                    >
-                      <span className="frontier-dot survey" aria-hidden="true" />
-                      Surveys
-                    </button>
-                    {(card.related_total ?? 0) > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          className="frontier-chip"
-                          aria-pressed={filter.relation === 'citer'}
-                          onClick={() =>
-                            narrow({ relation: filter.relation === 'citer' ? 'all' : 'citer' })
-                          }
-                          title="Only the papers that cite this one"
-                        >
-                          <span className="frontier-dot citer" aria-hidden="true" />
-                          Citers
-                        </button>
-                        <button
-                          type="button"
-                          className="frontier-chip"
-                          aria-pressed={filter.relation === 'related'}
-                          onClick={() =>
-                            narrow({ relation: filter.relation === 'related' ? 'all' : 'related' })
-                          }
-                          title="Only the related papers: recommended for its newest citers, without citing it"
-                        >
-                          <span className="frontier-dot related" aria-hidden="true" />
-                          Related
-                        </button>
-                      </>
-                    )}
-                    {filter.theme && (
-                      <button
-                        type="button"
-                        className="frontier-chip frontier-theme-on"
-                        aria-pressed="true"
-                        onClick={() => narrow({ theme: null })}
-                        aria-label={`Clear theme: ${filter.theme.label}`}
-                        title="The briefing's theme the table is narrowed to: click to show every paper again"
-                      >
-                        {filter.theme.label}
-                        <span className="frontier-theme-clear" aria-hidden="true">
-                          ×
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="frontier-table-top" ref={tableTop} />
-                  <div className="frontier-bar" data-tour="frontier-pager">
-                    <p className="frontier-range-line">{rangeLine}</p>
-                    <div className="frontier-paging">
-                      <ColumnsMenu
-                        columns={columns}
-                        onToggle={(column) => changeColumns(toggleColumn(columns, column))}
-                        onReset={() => changeColumns({ ...columns, widths: {} })}
-                      />
-                      <Pager page={shown.page} pages={shown.pages} onGo={goTo} />
-                      <PerPage
-                        value={perPage}
-                        options={PER_PAGE_OPTIONS}
-                        onChange={(next) => {
-                          setPerPage(next)
-                          setPage(1)
-                          remember({ perPage: next, page: 1 })
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <table className="frontier-table" data-tour="frontier-list">
-                    <thead data-tour="frontier-sort">
-                      <tr>
-                        {layout.shown.map((column) => {
-                          const { label, key, what } = COLUMN_HEADS[column]
-                          const active = key !== undefined && sort.key === key
-                          const filling = fills(layout.widths, column)
-                          return (
-                            <th
-                              key={column}
-                              scope="col"
-                              data-column={column}
-                              data-fill={filling ? 'true' : undefined}
-                              style={{ width: layout.widths[column] }}
-                              className={`frontier-c-${column}${column === 'cites' ? ' frontier-num' : ''}`}
-                              aria-sort={
-                                key === undefined
-                                  ? undefined
-                                  : active
-                                    ? sort.dir === 'desc'
-                                      ? 'descending'
-                                      : 'ascending'
-                                    : 'none'
-                              }
-                            >
-                              {(column === 'summary' ||
-                                (column === 'paper' && layout.folded.includes('summary'))) && (
-                                <span className="frontier-head-auto">{autoSwitch}</span>
-                              )}
-                              {key === undefined ? (
-                                <span className="frontier-head-label">{label}</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className={`frontier-sort${active ? ' active' : ''}`}
-                                  onClick={() => sortBy(key)}
-                                  title={`Sort by ${what}${active ? '; click again to reverse' : ''}`}
-                                >
-                                  {label}
-                                  <span className="frontier-arrow" aria-hidden="true">
-                                    {active ? (sort.dir === 'desc' ? '▾' : '▴') : ''}
-                                  </span>
-                                </button>
-                              )}
-                              <ResizeHandle column={column} label={label} onResize={resize} />
-                            </th>
-                          )
-                        })}
-                      </tr>
-                    </thead>
-                    {sections.map((section, sectionIndex) => (
-                      <tbody key={`${section.id}:${sectionIndex}`}>
-                        {section.label && (
-                          <tr className="frontier-section">
-                            <th colSpan={layout.shown.length} scope="rowgroup">
-                              {section.label}
-                              {section.continued ? ' (continued)' : ''}
-                              <span>
-                                {section.total.toLocaleString()}{' '}
-                                {section.total === 1 ? 'paper' : 'papers'}
-                              </span>
-                            </th>
-                          </tr>
-                        )}
-                        {section.rows.map((paper, rowIndex) => (
-                          <PaperRow
-                            key={paper.id}
-                            paper={paper}
-                            layout={layout}
-                            summary={{
-                              details:
-                                source && paper.detail_id
-                                  ? DETAILS.get(keyOf(paper.detail_id))
-                                  : { tldr: null, abstract: null },
-                              failed: detailsFailed,
-                              writing: !!paper.detail_id && WRITING.has(keyOf(paper.detail_id)),
-                              unwritten: !!paper.detail_id && UNWRITTEN.has(keyOf(paper.detail_id)),
-                              canWrite,
-                              onSummarize: () => paper.detail_id && summarize([paper.detail_id]),
-                            }}
-                            first={sectionIndex === 0 && rowIndex === 0}
-                            onOpen={onOpen}
-                          />
-                        ))}
-                      </tbody>
+                  {tab === 'open' &&
+                    (query && state.partial !== 'start' ? (
+                      <OpenQuestions query={query} papers={card.papers} onOpen={onOpen} />
+                    ) : (
+                      <p className="frontier-loading">
+                        <span className="spin" /> Finding the rest of the window first…
+                      </p>
                     ))}
-                  </table>
-                  {listed.length === 0 && (
-                    <p className="frontier-empty">No paper in this window matches the search.</p>
-                  )}
-                  {detailsFailed && (
-                    <p className="frontier-error">
-                      The summaries didn’t load.{' '}
-                      <button type="button" onClick={() => setDetailsAsk((count) => count + 1)}>
-                        Try again
-                      </button>
-                    </p>
+                  {tab === 'new' && (
+                    <>
+                      {query && state.partial !== 'start' && (
+                        <Briefing
+                          query={query}
+                          papers={card.papers}
+                          theme={filter.theme?.label ?? null}
+                          onTheme={(theme) =>
+                            narrow({
+                              theme: theme ? { label: theme.label, ids: theme.paper_ids } : null,
+                            })
+                          }
+                          onOpen={onOpen}
+                        />
+                      )}
+                      <div className="frontier-filters" data-tour="frontier-search">
+                        <label className="frontier-search">
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx="7"
+                              cy="7"
+                              r="4.75"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                            />
+                            <path
+                              d="m10.5 10.5 3 3"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                          <input
+                            type="search"
+                            value={filter.query}
+                            onChange={(event) => narrow({ query: event.target.value })}
+                            placeholder="Search title, author or venue"
+                            aria-label="Search these papers"
+                          />
+                          {narrowed && (
+                            <span className="frontier-count">
+                              {listed.length.toLocaleString()} of{' '}
+                              {card.papers.length.toLocaleString()}
+                            </span>
+                          )}
+                        </label>
+                        <button
+                          type="button"
+                          className="frontier-chip"
+                          aria-pressed={filter.arxivOnly}
+                          onClick={() => narrow({ arxivOnly: !filter.arxivOnly })}
+                          title="Only the papers on arXiv"
+                        >
+                          <span className="frontier-dot arxiv" aria-hidden="true" />
+                          On arXiv
+                        </button>
+                        <button
+                          type="button"
+                          className="frontier-chip"
+                          aria-pressed={filter.surveysOnly}
+                          onClick={() => narrow({ surveysOnly: !filter.surveysOnly })}
+                          title="Only the surveys and reviews, where the data source marks them"
+                        >
+                          <span className="frontier-dot survey" aria-hidden="true" />
+                          Surveys
+                        </button>
+                        {(card.related_total ?? 0) > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              className="frontier-chip"
+                              aria-pressed={filter.relation === 'citer'}
+                              onClick={() =>
+                                narrow({ relation: filter.relation === 'citer' ? 'all' : 'citer' })
+                              }
+                              title="Only the papers that cite this one"
+                            >
+                              <span className="frontier-dot citer" aria-hidden="true" />
+                              Citers
+                            </button>
+                            <button
+                              type="button"
+                              className="frontier-chip"
+                              aria-pressed={filter.relation === 'related'}
+                              onClick={() =>
+                                narrow({
+                                  relation: filter.relation === 'related' ? 'all' : 'related',
+                                })
+                              }
+                              title="Only the related papers: recommended for its newest citers, without citing it"
+                            >
+                              <span className="frontier-dot related" aria-hidden="true" />
+                              Related
+                            </button>
+                          </>
+                        )}
+                        {filter.theme && (
+                          <button
+                            type="button"
+                            className="frontier-chip frontier-theme-on"
+                            aria-pressed="true"
+                            onClick={() => narrow({ theme: null })}
+                            aria-label={`Clear theme: ${filter.theme.label}`}
+                            title="The briefing's theme the table is narrowed to: click to show every paper again"
+                          >
+                            <span className="frontier-theme-label">{filter.theme.label}</span>
+                            <span className="frontier-theme-clear" aria-hidden="true">
+                              ×
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="frontier-table-top" ref={tableTop} />
+                      <div className="frontier-bar" data-tour="frontier-pager">
+                        <p className="frontier-range-line">{rangeLine}</p>
+                        <div className="frontier-paging">
+                          <ColumnsMenu
+                            columns={columns}
+                            onToggle={(column) => changeColumns(toggleColumn(columns, column))}
+                            onReset={() => changeColumns({ ...columns, widths: {} })}
+                          />
+                          <Pager page={shown.page} pages={shown.pages} onGo={goTo} />
+                          <PerPage
+                            value={perPage}
+                            options={PER_PAGE_OPTIONS}
+                            onChange={(next) => {
+                              setPerPage(next)
+                              setPage(1)
+                              remember({ perPage: next, page: 1 })
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <table className="frontier-table" data-tour="frontier-list">
+                        <thead data-tour="frontier-sort">
+                          <tr>
+                            {layout.shown.map((column) => {
+                              const { label, key, what } = COLUMN_HEADS[column]
+                              const active = key !== undefined && sort.key === key
+                              const filling = fills(layout.widths, column)
+                              return (
+                                <th
+                                  key={column}
+                                  scope="col"
+                                  data-column={column}
+                                  data-fill={filling ? 'true' : undefined}
+                                  style={{ width: layout.widths[column] }}
+                                  className={`frontier-c-${column}${column === 'cites' ? ' frontier-num' : ''}`}
+                                  aria-sort={
+                                    key === undefined
+                                      ? undefined
+                                      : active
+                                        ? sort.dir === 'desc'
+                                          ? 'descending'
+                                          : 'ascending'
+                                        : 'none'
+                                  }
+                                >
+                                  {(column === 'summary' ||
+                                    (column === 'paper' && layout.folded.includes('summary'))) && (
+                                    <span className="frontier-head-auto">{autoSwitch}</span>
+                                  )}
+                                  {key === undefined ? (
+                                    <span className="frontier-head-label">{label}</span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className={`frontier-sort${active ? ' active' : ''}`}
+                                      onClick={() => sortBy(key)}
+                                      title={`Sort by ${what}${active ? '; click again to reverse' : ''}`}
+                                    >
+                                      {label}
+                                      <span className="frontier-arrow" aria-hidden="true">
+                                        {active ? (sort.dir === 'desc' ? '▾' : '▴') : ''}
+                                      </span>
+                                    </button>
+                                  )}
+                                  <ResizeHandle column={column} label={label} onResize={resize} />
+                                </th>
+                              )
+                            })}
+                          </tr>
+                        </thead>
+                        {sections.map((section, sectionIndex) => (
+                          <tbody key={`${section.id}:${sectionIndex}`}>
+                            {section.label && (
+                              <tr className="frontier-section">
+                                <th colSpan={layout.shown.length} scope="rowgroup">
+                                  {section.label}
+                                  {section.continued ? ' (continued)' : ''}
+                                  <span>
+                                    {section.total.toLocaleString()}{' '}
+                                    {section.total === 1 ? 'paper' : 'papers'}
+                                  </span>
+                                </th>
+                              </tr>
+                            )}
+                            {section.rows.map((paper, rowIndex) => (
+                              <PaperRow
+                                key={paper.id}
+                                paper={paper}
+                                layout={layout}
+                                summary={{
+                                  details:
+                                    source && paper.detail_id
+                                      ? DETAILS.get(keyOf(paper.detail_id))
+                                      : { tldr: null, abstract: null },
+                                  failed: detailsFailed,
+                                  writing: !!paper.detail_id && WRITING.has(keyOf(paper.detail_id)),
+                                  unwritten:
+                                    !!paper.detail_id && UNWRITTEN.has(keyOf(paper.detail_id)),
+                                  canWrite,
+                                  onSummarize: () =>
+                                    paper.detail_id && summarize([paper.detail_id]),
+                                }}
+                                first={sectionIndex === 0 && rowIndex === 0}
+                                onOpen={onOpen}
+                              />
+                            ))}
+                          </tbody>
+                        ))}
+                      </table>
+                      {listed.length === 0 && (
+                        <p className="frontier-empty">
+                          No paper in this window matches the search.
+                        </p>
+                      )}
+                      {detailsFailed && (
+                        <p className="frontier-error">
+                          The summaries didn’t load.{' '}
+                          <button type="button" onClick={() => setDetailsAsk((count) => count + 1)}>
+                            Try again
+                          </button>
+                        </p>
+                      )}
+                    </>
                   )}
                 </>
               ))
@@ -1520,7 +1617,11 @@ export default function Frontier({
           thread={thread}
           tool="frontier"
           paperTitle={thread.title}
-          topTitle="Back to the top of what’s new"
+          topTitle={
+            tab === 'open'
+              ? 'Back to the top of what’s still open'
+              : 'Back to the top of what’s new'
+          }
           onTop={() => {
             const page = surface.current
             if (!page) return

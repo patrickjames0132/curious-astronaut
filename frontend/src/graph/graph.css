@@ -312,7 +312,7 @@
   width: 12px;
   justify-content: center;
 }
-/* The working word's dots moved to ui/workingDots.css (v9.93.0). */
+/* The working word's dots moved to ui/workingDots.css (v9.95.0). */
 .ctrl-links-status {
   color: var(--muted);
   font-variant-numeric: tabular-nums;

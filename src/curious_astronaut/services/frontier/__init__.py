@@ -536,19 +536,31 @@ def details(
 
 
 def _briefed(card: dict[str, Any]) -> list[dict[str, Any]]:
-    """The rows a briefing reads: all of them when there are few, else the
-    most cited citers and the related papers most citers recommended.
+    """The rows a briefing reads (:func:`pick_rows`, ``briefer.MAX_PAPERS``).
 
     Args:
         card: The window's card.
 
     Returns:
-        At most ``briefer.MAX_PAPERS`` rows: related papers take up to a
-        quarter of the room (the most recommended first), the citers the rest
-        (the most cited first), and either kind fills what the other leaves.
+        The rows.
     """
-    rows = card["papers"]
-    room = briefer.MAX_PAPERS
+    return pick_rows(card["papers"], briefer.MAX_PAPERS)
+
+
+def pick_rows(rows: list[dict[str, Any]], room: int) -> list[dict[str, Any]]:
+    """The rows a model reads, when it can't read them all: all of them when
+    there are few, else the most cited citers and the related papers most
+    citers recommended. Shared by the briefing and the open questions.
+
+    Args:
+        rows: The rows to pick from.
+        room: The most to pick.
+
+    Returns:
+        At most ``room`` rows: related papers take up to a quarter of the
+        room (the most recommended first), the citers the rest (the most
+        cited first), and either kind fills what the other leaves.
+    """
     if len(rows) <= room:
         return list(rows)
     citers = sorted((row for row in rows if row.get("relation") != "related"),
