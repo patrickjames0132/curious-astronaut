@@ -125,3 +125,62 @@ def test_the_summary_streams_as_it_is_written_then_the_checked_whole():
 def test_a_partial_summary_holds_back_a_citation_being_typed():
     assert briefer.partial_summary("It grew [1", PAPERS) == "It grew"
     assert briefer.partial_summary("It grew [12] and [2]", PAPERS) == "It grew and [2]"
+
+
+CRITICISMS = [
+    briefer.CriticismBrief(
+        name="Quadratic cost", summary="Attention scales with the square of length.", papers=3,
+        years="2019–2021",
+        ways=[briefer.CriticismWay(approach="Sparse attention", how="Attend to a few keys.",
+                                   tradeoff="Misses some long-range pairs.")],
+    ),
+    briefer.CriticismBrief(name="No position extrapolation", summary="Fails past training length.",
+                           papers=1),
+]
+
+
+def test_the_criticisms_prompt_numbers_each_with_its_ways():
+    seen: list[str] = []
+
+    async def write(messages, info):
+        seen.append(messages[0].parts[-1].content)
+        yield {0: DeltaToolCall(name="final_result", json_args='{"summary": "Cost [1]."}')}
+
+    with briefer_main.criticisms_agent.override(model=FunctionModel(stream_function=write)):
+        list(briefer.stream_criticisms("Attention Is All You Need", CRITICISMS))
+    prompt = seen[0]
+    assert prompt.startswith("Paper: Attention Is All You Need\n\nCriticisms:\n")
+    assert ("[1] Quadratic cost (raised by 3 papers, 2019–2021) -- Attention scales with the "
+            "square of length.") in prompt
+    assert ("    Addressed: Sparse attention -- Attend to a few keys. Trade-off: Misses some "
+            "long-range pairs.") in prompt
+    assert "[2] No position extrapolation (raised by 1 paper) -- Fails past training length." in prompt
+    assert "    Not yet addressed by any paper raising it." in prompt
+
+
+def test_the_criticisms_briefing_streams_and_keeps_only_given_numbers():
+    payload = json.dumps({"summary": "Cost leads [1][7], and length stays open [2][1]."})
+
+    async def stream(messages, info):
+        for start in range(0, len(payload), 6):
+            chunk = payload[start:start + 6]
+            yield {0: DeltaToolCall(name="final_result" if start == 0 else None, json_args=chunk)}
+
+    with briefer_main.criticisms_agent.override(model=FunctionModel(stream_function=stream)):
+        items = list(briefer.stream_criticisms("Attention", CRITICISMS))
+    partials = [item for item in items if isinstance(item, str)]
+    final = items[-1]
+    assert isinstance(final, briefer.CriticismsBriefing) and len(partials) > 3
+    assert not any("[7" in text or text.endswith("[") for text in partials)
+    assert final.summary == "Cost leads [1], and length stays open [2][1]."
+    # Each cited number once, in the order first cited.
+    assert final.cited == [1, 2] and final.read == 2
+
+
+def test_no_criticisms_is_no_briefing_call():
+    def never(messages, info):
+        raise AssertionError("called the model")
+
+    with briefer_main.criticisms_agent.override(model=FunctionModel(never)):
+        items = list(briefer.stream_criticisms("Attention", []))
+    assert items == [briefer.CriticismsBriefing(summary="", cited=[], read=0)]

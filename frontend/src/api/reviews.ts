@@ -5,11 +5,15 @@
  * The Criticisms card's call: what the field objected to in a paper, each
  * concern quoted from the later paper that raised it. The route keeps its
  * first name, `/api/reviews`, as the server's cache does. One JSON request,
- * cached server-side for a month, so reopening the card costs nothing.
+ * cached server-side for a month, so reopening the card costs nothing. Its
+ * briefing (v9.98.0), the state of the critique, streams from
+ * `/api/reviews/briefing`.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
+
+import { readSSE } from './sse'
 
 /** The paper a card is about, as the thread holds it. */
 export interface CriticisedPaper {
@@ -152,4 +156,80 @@ export async function fetchCriticismNotes(
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Could not place the criticisms (${res.status})`)
   return data as CriticismNotes
+}
+
+/** A card's briefing: the state of the critique, citing its criticisms. */
+export interface CriticismsBriefing {
+  /** One or two paragraphs; criticisms cited as `[n]`, their numbers. */
+  summary: string
+  /** The criticism numbers it cites, in the order first cited. */
+  cited: number[]
+  /** How many criticisms it read. */
+  read: number
+}
+
+/**
+ * Ask for a card's briefing, streamed: one model call, kept with the card on
+ * the server (a kept one arrives whole at once).
+ *
+ * @param paper The card's paper.
+ * @param fresh Write it anew instead of using the kept one.
+ * @param onSummary Called with the summary so far, each time it grows.
+ * @returns The finished briefing.
+ */
+export async function fetchCriticismsBriefing(
+  paper: CriticisedPaper,
+  fresh = false,
+  onSummary?: (text: string) => void,
+): Promise<CriticismsBriefing> {
+  const res = await fetch('/api/reviews/briefing', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paper, fresh }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || `Could not write the briefing (${res.status})`)
+  }
+  let found: CriticismsBriefing | null = null
+  let failure: string | null = null
+  await readSSE(res, (event, data) => {
+    if (event === 'summary') onSummary?.((data as { text: string }).text)
+    else if (event === 'done') found = data as CriticismsBriefing
+    else if (event === 'error') failure = (data as { message: string }).message
+  })
+  if (failure) throw new Error(failure)
+  if (!found) throw new Error('The briefing stopped before it was finished — try again.')
+  return found
+}
+
+/**
+ * The card's kept briefing, if the server has one: never writes, so it's
+ * free to ask on load. Quiet on failure: no answer just means the Write
+ * briefing button.
+ *
+ * @param paper The card's paper.
+ * @param signal Aborts the request.
+ * @returns The kept briefing, or null.
+ */
+export async function peekCriticismsBriefing(
+  paper: CriticisedPaper,
+  signal?: AbortSignal,
+): Promise<CriticismsBriefing | null> {
+  try {
+    const res = await fetch('/api/reviews/briefing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paper, peek: true }),
+      signal,
+    })
+    if (!res.ok) return null
+    let found: CriticismsBriefing | null = null
+    await readSSE(res, (event, data) => {
+      if (event === 'done') found = data as CriticismsBriefing
+    })
+    return found
+  } catch {
+    return null
+  }
 }

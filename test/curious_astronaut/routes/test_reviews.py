@@ -81,3 +81,36 @@ def test_notes_route_answers_502_when_the_model_fails(client, monkeypatch):
     monkeypatch.setattr(reviews, "notes", notes)
     response = client.post("/api/reviews/notes", json={"paper": PAPER, "document": "1706.03762"})
     assert response.status_code == 502
+
+
+def test_briefing_route_streams_or_names_what_failed(client, monkeypatch):
+    from curious_astronaut.agents import factory
+
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
+    assert client.post("/api/reviews/briefing", json={"paper": PAPER}).status_code == 503
+    seen = []
+
+    def briefing_events(paper, *, fresh=False, peek=False):
+        seen.append((paper["id"], fresh, peek))
+        yield "summary", "So far"
+        yield "done", {"summary": "So far [1].", "cited": [1], "read": 1}
+
+    monkeypatch.setattr(reviews, "briefing_events", briefing_events)
+    # A peek needs no model: it only reads the kept one.
+    client.post("/api/reviews/briefing", json={"paper": PAPER, "peek": True}).get_data()
+    assert seen[-1] == ("CorpusId:1", False, True)
+    monkeypatch.setattr(factory, "agent_ready", lambda agent_id: True)
+    response = client.post("/api/reviews/briefing", json={"paper": PAPER, "fresh": True})
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200 and response.mimetype == "text/event-stream"
+    assert 'event: summary\ndata: {"text": "So far"}' in body and "event: done" in body
+    assert seen[-1] == ("CorpusId:1", True, False)
+
+    def broken(paper, *, fresh=False, peek=False):
+        yield "summary", "Half"
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(reviews, "briefing_events", broken)
+    body = client.post("/api/reviews/briefing", json={"paper": PAPER}).get_data(as_text=True)
+    assert "event: error" in body and "briefing" in body
+    assert client.post("/api/reviews/briefing", json={}).status_code == 400

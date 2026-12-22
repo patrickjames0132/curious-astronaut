@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The Criticisms card — its states, its problem → ways pairs, its filters, the full view, and the ways to a citing paper.
+ * Description: The Criticisms card — its states, its problem → ways pairs, its briefing, its filters, the full view, and the ways to a citing paper.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { configureStore } from '@reduxjs/toolkit'
@@ -13,6 +13,7 @@ import Criticisms, {
   forgetGathered,
   provenance,
 } from '../../src/criticisms/Criticisms'
+import { forgetCriticismsBriefings } from '../../src/criticisms/Briefing'
 import { focusCriticism } from '../../src/criticisms/focus'
 import workspace from '../../src/store/workspace'
 import transcript from '../../src/store/transcript'
@@ -24,7 +25,12 @@ import explorations, {
 import * as api from '../../src/api'
 import type { CitingPaper, CriticismsCard } from '../../src/api'
 
-beforeEach(() => forgetGathered())
+beforeEach(() => {
+  forgetGathered()
+  forgetCriticismsBriefings()
+  // No briefing kept on the server unless a test says so.
+  vi.spyOn(api, 'peekCriticismsBriefing').mockResolvedValue(null)
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -290,6 +296,71 @@ it('opens a criticism in the full view from a click on its cards, and closes it'
   fireEvent.click(within(pair).getByRole('button', { name: 'Open criticism 1 in full' }))
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('writes a briefing on the word, its citations opening their criticism in full', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  const brief = vi.spyOn(api, 'fetchCriticismsBriefing').mockResolvedValue({
+    summary: 'Cost leads the critique [1].\n\nLength stays open [2].',
+    cited: [1, 2],
+    read: 2,
+  })
+  mount()
+  await screen.findAllByText('Linformer')
+  // Nothing is written until asked.
+  expect(brief).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Write briefing' }))
+  expect(await screen.findByText(/Cost leads the critique/)).toBeTruthy()
+  expect(brief).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'CorpusId:1' }),
+    false,
+    expect.any(Function),
+  )
+  expect(screen.getByText('from 2 criticisms')).toBeTruthy()
+  expect(screen.getByText(/Length stays open/)).toBeTruthy()
+  // A citation opens its criticism in full.
+  const cite = screen.getByRole('button', { name: '2' })
+  expect(cite.getAttribute('title')).toBe(
+    '2. Positional encodings don’t extrapolate: open it in full',
+  )
+  fireEvent.click(cite)
+  expect(screen.getByRole('dialog', { name: /Criticism 2:/ })).toBeTruthy()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  // The fold hides the body; Write again stays.
+  fireEvent.click(screen.getByRole('button', { name: 'Fold the briefing' }))
+  expect(screen.queryByText(/Cost leads the critique/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Write again' })).toBeTruthy()
+})
+
+it('streams the briefing, numbers plain until it ends', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  let finish: (value: api.CriticismsBriefing) => void = () => {}
+  vi.spyOn(api, 'fetchCriticismsBriefing').mockImplementation((_paper, _fresh, onSummary) => {
+    onSummary?.('Cost leads [1]')
+    return new Promise((resolve) => (finish = resolve))
+  })
+  mount()
+  await screen.findAllByText('Linformer')
+  fireEvent.click(screen.getByRole('button', { name: 'Write briefing' }))
+  expect(await screen.findByText(/Cost leads/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '1' })).toBeNull()
+  expect(screen.getByText(/Writing/)).toBeTruthy()
+  finish({ summary: 'Cost leads [1].', cited: [1], read: 2 })
+  expect(await screen.findByRole('button', { name: '1' })).toBeTruthy()
+  expect(screen.queryByText(/Writing/)).toBeNull()
+})
+
+it('shows a briefing the server kept, without writing one', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  vi.spyOn(api, 'peekCriticismsBriefing').mockResolvedValue({
+    summary: 'Kept [1].',
+    cited: [1],
+    read: 2,
+  })
+  const write = vi.spyOn(api, 'fetchCriticismsBriefing')
+  mount()
+  expect(await screen.findByText(/Kept/)).toBeTruthy()
+  expect(write).not.toHaveBeenCalled()
 })
 
 it('filters to the criticisms addressed or not', async () => {

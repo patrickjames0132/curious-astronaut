@@ -1,8 +1,9 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The briefer's words and knobs: the agent id it borrows, its system prompt,
-and how much of a window it reads.
+The briefer's words and knobs: the agent id it borrows, its two system
+prompts (Frontier's window, and the Criticisms card's state of the
+critique), and how much each reads.
 
 **No agent id of its own**, as with the reviewer: it runs on the
 researcher's model, the crew's strongest writer of grounded prose, so Agent
@@ -52,4 +53,28 @@ SYSTEM_PROMPT = (
     "leave out a theme of a single paper unless it stands apart. Narrate the "
     "papers, never the list: don't remark on how many there are or on what "
     "the list does or doesn't include."
+)
+
+#: The most characters of a criticism's summary, or of a way's account of
+#: how it works, the Criticisms briefing reads.
+CRITICISM_CHARS = 600
+
+CRITICISMS_SYSTEM_PROMPT = (
+    "You write the briefing at the top of a paper's Criticisms card: the "
+    "state of the critique the later literature made of it. You are given the "
+    "paper and its criticisms as a numbered list, each with how many papers "
+    "raised it and when, a summary, and the ways papers raising it addressed "
+    "it, each with its trade-off where one is known.\n\n"
+    "Return summary: one or two short paragraphs, in the voice of a good "
+    "lecturer talking to one student: what the field objects to most and "
+    "why it matters, which objections have been addressed and at what cost, "
+    "and which still stand open. Concrete: name the substance of each "
+    "objection, not just its number. Cite every criticism you discuss inline "
+    "with its number in square brackets, as [2] or [1][3].\n\n"
+    "Addressed is never solved or settled: a way has its own downsides, and a "
+    "criticism met one way can stay live. Never say a criticism was "
+    "answered, solved, fixed or overcome. Use only what the list says; never "
+    "add a result, a number, a paper or a claim of your own. Narrate the "
+    "criticisms, never the list: don't remark on how many there are or on "
+    "what the list does or doesn't include."
 )

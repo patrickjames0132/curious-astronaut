@@ -495,7 +495,7 @@ export const CARDS_TOUR: TourStep[] = [
 
 /**
  * The Criticisms card, in the tool tours' order: the card and where its
- * criticisms come from, the filters, then one criticism taken
+ * criticisms come from, the briefing, the filters, then one criticism taken
  * apart (its heading, a quote, a paper's links, its scrolling quotes, the ways it was
  * addressed), Gather again at the end, then the way back, and Nova. The
  * stops on the list scroll to their target and back, as the Reader's do.
@@ -516,6 +516,14 @@ export const CRITICISMS_TOUR: TourStep[] = [
       'This line says what was read. Usually that’s the most-cited papers that cite this ' +
       'one, which is where the field’s real answers are; for a paper outside the offline ' +
       'corpus, it’s the most recent citers instead, and the line says so.',
+  },
+  {
+    target: '[data-tour="criticisms-briefing"]',
+    title: 'Where the critique stands',
+    body:
+      'Write briefing has Nova sum up the criticisms below: what the field objects to most, ' +
+      'what has been addressed and at what cost, and what is still open. Each number is a ' +
+      'criticism: click one to open it in full. It’s written once and kept with the card.',
   },
   {
     target: '[data-tour="criticisms-filters"]',

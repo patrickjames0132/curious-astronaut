@@ -29,6 +29,12 @@ reviewer says which of them address it, how, and at what cost
 (``reviewer.address``). A citer with no abstract can't be one: the how is
 written from it.
 
+**The briefing** (v9.98.0, :func:`briefing_events`): the state of the
+critique in a paragraph or two, written on the reader's word from a card
+already gathered (``briefer.stream_criticisms``), citing its criticisms by
+number. Kept as long as the card, under a key that digests the card's
+criticisms, so Gather again's new card never shows the old card's briefing.
+
 **Cached for** :data:`CACHE_SECONDS`. A paper's critiques settle slowly, but
 not never: the corpus refreshes weekly, and a new paper gathers citers fast.
 A **live** card is a stopgap, so it's kept for :data:`LIVE_CACHE_SECONDS`
@@ -46,9 +52,9 @@ import hashlib
 import json
 import logging
 import re
-from typing import Any, Literal
+from typing import Any, Iterator, Literal
 
-from ...agents.orchestrators import reviewer
+from ...agents.orchestrators import briefer, reviewer
 from ...agents.orchestrators.reviewer import config as reviewer_config
 from ...integrations import semantic_scholar as s2
 from ...integrations.semantic_scholar.corpus import source as corpus_source
@@ -424,3 +430,88 @@ def _digest(parts: list[Any]) -> str:
         16 hex characters.
     """
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _years(theme: dict) -> str:
+    """The years a criticism was raised in, as the card shows them.
+
+    Args:
+        theme: One of the card's criticisms.
+
+    Returns:
+        "2020–2023", "2021", or "" when no paper raising it has a year.
+    """
+    years = [quote["paper"].get("year") for quote in theme.get("quotes", [])]
+    known = sorted(year for year in years if isinstance(year, int))
+    if not known:
+        return ""
+    return str(known[0]) if known[0] == known[-1] else f"{known[0]}–{known[-1]}"
+
+
+def _brief_input(theme: dict) -> briefer.CriticismBrief:
+    """One of the card's criticisms, as the briefer reads it.
+
+    Args:
+        theme: The criticism.
+
+    Returns:
+        Its name, summary, paper count, years and ways.
+    """
+    return briefer.CriticismBrief(
+        name=theme["name"],
+        summary=theme.get("summary") or "",
+        papers=theme.get("papers") or len(theme.get("quotes", [])),
+        years=_years(theme),
+        ways=[
+            briefer.CriticismWay(
+                approach=way["approach"], how=way.get("how") or "", tradeoff=way.get("tradeoff")
+            )
+            for way in theme.get("ways", [])
+        ],
+    )
+
+
+def briefing_events(
+    paper: dict, *, fresh: bool = False, peek: bool = False
+) -> Iterator[tuple[str, Any]]:
+    """The Criticisms card's briefing, streamed: the state of the critique.
+
+    Written only from a card already gathered (:func:`cached`); kept as long
+    as the card, keyed by a digest of its criticisms, so a regathered card
+    gets its own.
+
+    Args:
+        paper: The thread's paper.
+        fresh: Write it anew instead of using the kept one.
+        peek: Only the kept one: nothing when there's none, never a write.
+
+    Yields:
+        ``("summary", text)`` as it's written, then ``("done", briefing)``
+        once: ``{summary, cited, read}``. Nothing at all when the paper has
+        no card yet, or when peeking finds none kept.
+
+    Raises:
+        Exception: Model failures propagate.
+    """
+    card = cached(paper)
+    key = cache_key(paper)
+    if card is None or key is None:
+        return
+    themes = card.get("themes") or []
+    brief_key = f"{key}:brief:{_digest([[theme['name'], len(theme.get('ways', []))] for theme in themes])}"
+    if not fresh:
+        kept = cache.get(brief_key, max_age=CACHE_SECONDS)
+        if isinstance(kept, dict):
+            yield "done", kept
+            return
+    if peek:
+        return
+    criticisms = [_brief_input(theme) for theme in themes]
+    for item in briefer.stream_criticisms(paper.get("title") or "", criticisms):
+        if isinstance(item, str):
+            yield "summary", item
+            continue
+        answer = item.model_dump()
+        if criticisms:
+            cache.set(brief_key, answer)
+        yield "done", answer

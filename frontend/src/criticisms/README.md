@@ -6,7 +6,8 @@ problem (its number and headline, how many papers raise it and in which
 years, a short summary, and the sentences that raise it, quoted word for
 word) beside **the ways papers raising it
 addressed it**, each an approach, how it works, its trade-off and the paper;
-or a dashed **Not yet addressed**. A click on a pair opens it in full. The
+or a dashed **Not yet addressed**. A click on a pair opens it in full;
+above the pairs, a **briefing** by Nova says where the critique stands. The
 server does
 the gathering (`POST /api/reviews`, `services/reviews` and the `reviewer`
 agent); this folder shows it.
@@ -18,6 +19,8 @@ Criticisms.tsx — the card: loading, error, empty and listed states, the
 criticisms.css — its reading column, the pairs and their full view (stacked on a
                  narrow card), and the orange (--criticisms-ink) and teal
                  (--accent) sides
+Briefing.tsx   — the briefing: where the critique stands, by Nova,
+                 citing the criticisms by number
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
@@ -76,13 +79,26 @@ straight rip off the Reader". What it settled:
   remembered (a moment's view, as the Knowledge Graph's grown cards are).
 - **The arrow**: dashed on an unaddressed pair, on the shaft only, so the
   head stays whole; turned downward when the pair stacks.
-- **The lane chart is set aside** (2026-12-21). A chart above the pairs
-  (a row per criticism over the years, an orange dot per paper raising it,
-  teal for one that also addressed it) replaced the old contents rail, then
-  came out at review (Patrick found it "kind of useless", and is weighing a
-  briefing agent in its place). Its last version is kept at the git ref
-  `refs/wip/criticisms-chart` (`Chart.tsx`, its test, its CSS and tour
-  stop), to bring back if wanted.
+- **The briefing, in the lane chart's place** (v9.98.0, `Briefing.tsx`).
+  A chart above the pairs (a row per criticism over the years, an orange
+  dot per paper raising it, teal for one that also addressed it) replaced
+  the old contents rail, then came out at review (Patrick found it "kind of
+  useless"); its last version is kept at the local git ref
+  `refs/wip/criticisms-chart`, since a timeline may find a use elsewhere.
+  In its place, **Frontier's briefing panel in the card's orange**: one
+  line ("Briefing", and what it read) with **Write briefing**, written
+  only on the reader's word (one model call, kept with the card on the
+  server, `POST /api/reviews/briefing`), streamed as it's written, folding
+  at the bar's far end. It sums up **where the critique stands**: what the
+  field objects to most, what has been addressed and at what cost, what is
+  still open (the card's wording rule holds: addressed, never solved). It
+  cites **criticisms**, not papers: each `[n]` is a button opening that
+  criticism in full (showing every criticism first if the filter hid it).
+  No theme chips, unlike Frontier's: the criticisms are the groups. Keyed
+  by the paper and its criticisms, here and on the server, so Gather
+  again's new card never shows the old card's briefing; a kept one is
+  asked for on load (`peek`), so it survives a refresh. It opens unfolded:
+  it's what the card leads with.
 - **Filters**: All / Addressed / Not yet addressed, with counts. The picked one is teal
   (as an applied Paper filters chip is), since in light mode every pill,
   Gather again and Show in Citation Graph wear Nova's chat bar's darker
@@ -183,7 +199,7 @@ Often the paper naming a weakness is the one that fixed it (*Linformer*,
 
 The card home's card (`tools/ToolCards.tsx`), the CARDS tour's "Pick a tool"
 step, and the CRITICISMS tour phase (`tour/steps.ts`), which anchors on
-`data-tour="criticisms"`, `"criticisms-source"`,
+`data-tour="criticisms"`, `"criticisms-source"`, `"criticisms-briefing"`,
 `"criticisms-filters"`, the first criticism's `"criticism-first"`, the first
 quote's paper line's `"criticism-actions"`, the first quote list's
 `"criticism-quotes"`,
@@ -204,6 +220,8 @@ where it was scrolled), a click on a card opening the full view (but not
 a click on its links or buttons) and the dark, Esc and the corner mark
 closing it, each source's and each empty card's
 wording, the ways (every one, a trade-off only where there is one, Not yet
-addressed), the filters, none on an empty card, and a Reader note's
-criticism opened lit.
+addressed), the briefing (written only on the word, streamed with its
+numbers plain until it ends, its citations opening their criticism in full,
+folding, and a kept one shown without a write), the filters, none on an
+empty card, and a Reader note's criticism opened lit.
 `test/App.test.tsx` covers the pill itself.

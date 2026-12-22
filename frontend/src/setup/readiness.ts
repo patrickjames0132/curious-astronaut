@@ -30,7 +30,7 @@ export const FEATURE_AGENTS = {
   reviews: ['researcher', 'summarizer'],
   /** The detail panel's generated TL;DR. */
   tldr: ['summarizer'],
-  /** Frontier's briefing: the researcher's model writes it. */
+  /** Frontier's and Criticisms' briefings: the researcher's model writes them. */
   briefing: ['researcher'],
 } as const
 

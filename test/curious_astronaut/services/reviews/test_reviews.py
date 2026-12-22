@@ -215,3 +215,53 @@ def test_a_card_with_no_criticisms_has_no_notes(placing):
     reviews.cache.set(reviews.cache_key(PAPER), {**CARD, "themes": []})
     assert reviews.notes(PAPER, "1706.03762", "text", "s2")["pins"] == []
     assert placing["place"] == []
+
+
+ADDRESSED_CARD = {**CARD, "themes": [{
+    "name": "Quadratic cost", "summary": "It scales badly.", "papers": 2,
+    "quotes": [{"text": "a", "paper": {"id": "CorpusId:7", "year": 2021}},
+               {"text": "b", "paper": {"id": "CorpusId:8", "year": 2019}}],
+    "ways": [{"approach": "Sparse attention", "how": "A few keys.", "tradeoff": None,
+              "paper": {"id": "CorpusId:7"}}],
+}]}
+
+
+@pytest.fixture()
+def briefing(monkeypatch):
+    """Stub the briefer; record what it was given."""
+    seen: list = []
+
+    def stream_criticisms(title, criticisms):
+        seen.append((title, criticisms))
+        yield "Cost"
+        yield reviews.briefer.CriticismsBriefing(summary="Cost [1].", cited=[1], read=1)
+
+    monkeypatch.setattr(reviews.briefer, "stream_criticisms", stream_criticisms)
+    return seen
+
+
+def test_the_briefing_needs_a_card_already_gathered(briefing, calls):
+    assert list(reviews.briefing_events(PAPER)) == []
+    assert briefing == []
+
+
+def test_the_briefing_reads_the_card_and_is_kept_with_it(briefing):
+    reviews.cache.set(reviews.cache_key(PAPER), ADDRESSED_CARD)
+    # Peeking before one is written: nothing, and no write.
+    assert list(reviews.briefing_events(PAPER, peek=True)) == []
+    events = list(reviews.briefing_events(PAPER))
+    assert events == [("summary", "Cost"), ("done", {"summary": "Cost [1].", "cited": [1], "read": 1})]
+    title, criticisms = briefing[0]
+    assert title == "Attention Is All You Need"
+    assert criticisms[0].years == "2019–2021" and criticisms[0].papers == 2
+    assert criticisms[0].ways[0].approach == "Sparse attention"
+    # Kept: a peek or a second ask answers at once, without the briefer.
+    assert list(reviews.briefing_events(PAPER, peek=True)) == [events[-1]]
+    list(reviews.briefing_events(PAPER))
+    assert len(briefing) == 1
+    # Fresh writes it anew; a regathered card with other criticisms has its own.
+    list(reviews.briefing_events(PAPER, fresh=True))
+    assert len(briefing) == 2
+    reviews.cache.set(reviews.cache_key(PAPER), {**ADDRESSED_CARD, "themes": [
+        {**ADDRESSED_CARD["themes"][0], "name": "Memory"}]})
+    assert list(reviews.briefing_events(PAPER, peek=True)) == []

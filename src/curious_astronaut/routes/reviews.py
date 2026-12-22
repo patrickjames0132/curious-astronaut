@@ -9,7 +9,8 @@ reviewer and caches the card.
 One plain JSON request, not a stream: the card has nothing to show until
 the themes are grouped (~20-30s the first time), and a cached card answers
 at once. ``/api/reviews/notes`` (v8.54.0) pins a card already gathered to the
-paper, for the Reader's margin notes.
+paper, for the Reader's margin notes; ``/api/reviews/briefing`` (v9.98.0)
+streams the card's briefing, the state of the critique.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -18,14 +19,18 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Literal
 
 from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
+from ..agents import factory
+from ..agents.orchestrators import briefer
 from ..integrations import arxiv
 from ..integrations import semantic_scholar as s2
 from ..services import reviews
+from .sse import sse, sse_response
 
 log = logging.getLogger(__name__)
 
@@ -101,3 +106,46 @@ def api_review_notes() -> ResponseReturnValue:
     except Exception:
         log.exception("criticism notes failed for %s", paper["id"])
         return jsonify({"error": "The criticisms couldn't be placed in the paper — try again."}), 502
+
+
+@bp.post("/api/reviews/briefing")
+def api_reviews_briefing() -> ResponseReturnValue:
+    """The Criticisms card's briefing for one paper, streamed (v9.98.0).
+
+    Body:
+        ``{paper: {id, title, …}, fresh?, peek?}``: the thread's paper.
+        ``fresh`` writes it anew instead of using the kept one; ``peek`` asks
+        only for the kept one (a ``done`` if there is one, else an empty
+        stream, never a model call).
+
+    Returns:
+        A ``text/event-stream`` of ``summary`` events (``{text}``, the summary
+        so far), then one ``done`` (``{summary, cited, read}``) or one
+        ``error`` (``{message}``). An empty stream when the paper has no card
+        gathered. HTTP 400 for a body with no paper id, 503 when the
+        researcher's model isn't set up (unless peeking), both before the
+        stream starts.
+    """
+    payload = request.get_json(silent=True) or {}
+    raw = payload.get("paper")
+    if not isinstance(raw, dict) or not raw.get("id"):
+        return jsonify({"error": "paper.id is required"}), 400
+    peek = payload.get("peek") is True
+    if not peek and not factory.agent_ready(briefer.AGENT_ID):
+        return jsonify({"error": "Set up a model for the researcher in Settings to write a "
+                                 "briefing."}), 503
+    paper = {field: raw.get(field) for field in _PAPER_FIELDS}
+    fresh = payload.get("fresh") is True
+
+    # Everything the stream needs is read above: the generator runs after the
+    # request context is gone (see routes/sse.py).
+    def frames() -> Iterator[str]:
+        try:
+            for kind, value in reviews.briefing_events(paper, fresh=fresh, peek=peek):
+                yield sse(kind, {"text": value} if kind == "summary" else value)
+        except Exception:
+            log.warning("criticisms: the briefing of %s failed", paper["id"], exc_info=True)
+            yield sse("error", {"message": "The model couldn't write the briefing — try again "
+                                           "in a moment."})
+
+    return sse_response(frames())

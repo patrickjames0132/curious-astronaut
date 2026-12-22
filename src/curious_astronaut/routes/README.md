@@ -332,6 +332,12 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   `services/reviews.notes`. **It never gathers a card**: no card, `{card:
   null, pins: []}` and no model call. 400 for a body without `paper.id` or
   `document` (or a text that isn't on arXiv), 502 when the placer fails.
+- **`POST /api/reviews/briefing`** (v9.98.0) streams the card's briefing,
+  as Frontier's does: `summary` events (`{text}`, the summary so far), then
+  one `done` (`{summary, cited, read}`) or one `error`. `fresh` writes it
+  anew, `peek` returns only a kept one (and needs no model: a 503 for a
+  missing researcher model applies to writing only). An empty stream when
+  the paper has no card gathered: the briefing is written from the card.
 
 ## `frontier.py` — the Frontier card
 
