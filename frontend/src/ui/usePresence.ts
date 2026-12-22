@@ -47,7 +47,7 @@ export interface Presence {
  *
  * @returns True when exits should be skipped.
  */
-function exitsCannotPlay(): boolean {
+export function exitsCannotPlay(): boolean {
   if (typeof window === 'undefined') return true
   if (typeof Element.prototype.getAnimations !== 'function') return true
   return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches

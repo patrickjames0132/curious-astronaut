@@ -242,6 +242,24 @@ target that never lands wholly in the window shows after 1.2s anyway.
 Before this, the box and bubble showed first and the paper slid in behind
 them, the eased spotlight trailing its target.
 
+## Motion (2026-12-22)
+
+The tour **fades in** over the app and **fades out** when it ends: the
+backdrop plays the modals' `backdrop-in` / `backdrop-out` keyframes, and the
+spotlight and bubble ride along as its children. It's opacity only, never a
+transform, because a transformed backdrop would become the containing block
+of its fixed children (the v8.16.0 miss, above). Ending is two steps: Done,
+Skip, ✕ and Esc set `leaving` (how the tour ended), `ui/usePresence` keeps
+the overlay mounted through the exit, and `onClose(completed)` fires once the
+exit is over. Under reduced motion, or in jsdom, that happens at once. A tour
+with no stops at all still closes immediately, since nothing was ever shown.
+
+**Each card fades in where it lands**: on every new stop, and when a
+scrolling stop's target arrives. The fade is a short rise played with
+`element.animate` from a layout effect rather than a CSS class, because
+restarting a CSS animation means remounting the bubble, and that would take
+the keyboard focus off Next. It's skipped under reduced motion.
+
 ## How it's verified
 
 `test/tour/Tour.test.tsx` (jsdom/RTL): absent-target skipping and the honest

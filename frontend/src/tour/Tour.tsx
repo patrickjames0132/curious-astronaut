@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { usePresence } from '../ui/usePresence'
 import './tour.css'
 
 /** One stop on a tour. */
@@ -242,6 +243,18 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
   useLayoutEffect(() => {
     if (bubbleRef.current) setBubbleHeight(bubbleRef.current.offsetHeight)
   }, [index, targetRect])
+  // Quitting fades the whole overlay out before the caller unmounts it
+  // (Patrick, 2026-12-22): `leaving` holds how the tour ended (finished or
+  // not) while the exit plays, and `usePresence` says when it's done — at
+  // once under reduced motion, where no exit plays.
+  const [leaving, setLeaving] = useState<boolean | null>(null)
+  const presence = usePresence(leaving === null)
+  const close = useCallback((completed: boolean) => {
+    setLeaving((current) => current ?? completed)
+  }, [])
+  useEffect(() => {
+    if (!presence.present && leaving !== null) onClose(leaving)
+  }, [presence.present, leaving, onClose])
   useEffect(() => {
     setStops(
       steps.filter((step) => {
@@ -377,9 +390,9 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
 
   const isLast = stops !== null && index === stops.length - 1
   const next = useCallback(() => {
-    if (isLast) onClose(true)
+    if (isLast) close(true)
     else setIndex((current) => current + 1)
-  }, [isLast, onClose])
+  }, [isLast, close])
   const back = useCallback(() => setIndex((current) => Math.max(current - 1, 0)), [])
 
   // Keyboard: Esc quits, arrows navigate — the same contract as the lightbox.
@@ -389,13 +402,32 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLSelectElement && event.key !== 'Escape') return
-      if (event.key === 'Escape') onClose(false)
+      if (event.key === 'Escape') close(false)
       else if (event.key === 'ArrowRight') next()
       else if (event.key === 'ArrowLeft') back()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, next, back])
+  }, [close, next, back])
+
+  // Each card fades in where it lands (Patrick, 2026-12-22): on every new
+  // stop, and on a stop's arrival after its target scrolled into view. Played
+  // through the Web Animations API rather than a CSS class so the bubble stays
+  // mounted — remounting it would drop the focus off Next under a keyboard.
+  const shown = targetRect !== null && arrived
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current
+    if (!shown || !bubble || typeof bubble.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const animation = bubble.animate(
+      [
+        { opacity: 0, transform: 'translateY(4px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 200, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' },
+    )
+    return () => animation.cancel()
+  }, [index, shown])
 
   if (!stops || !step) return null
 
@@ -433,7 +465,12 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
   }
 
   return createPortal(
-    <div className="tour-backdrop" role="dialog" aria-label="Guided tour">
+    <div
+      className={`tour-backdrop${presence.closing ? ' closing' : ''}`}
+      role="dialog"
+      aria-label="Guided tour"
+      onAnimationEnd={presence.onAnimationEnd}
+    >
       {spot &&
         (arrived ? (
           <div className={`tour-spotlight${riding ? ' riding' : ''}`} style={spot} />
@@ -479,7 +516,7 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
           <button
             type="button"
             className="tour-close"
-            onClick={() => onClose(false)}
+            onClick={() => close(false)}
             aria-label="Quit the tour"
           >
             ✕
@@ -494,7 +531,7 @@ export default function Tour({ steps, onClose, onStage }: TourProps) {
           </ul>
         )}
         <div className="tour-foot">
-          <button type="button" className="tour-skip" onClick={() => onClose(false)}>
+          <button type="button" className="tour-skip" onClick={() => close(false)}>
             Skip tips
           </button>
           <span className="tour-count">

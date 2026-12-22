@@ -11,6 +11,21 @@
   position: fixed;
   inset: 0;
   z-index: 70;
+  /* The tour fades in over the app and back out when it ends, dimmer and
+     card together (the modals' own backdrop keyframes, index.css). Opacity
+     only: a transform here would make the backdrop the containing block of
+     the fixed spotlight and bubble, and they'd miss their targets (the
+     v8.16.0 bug, Tour.tsx). Each card's own fade is played from Tour.tsx. */
+  animation: backdrop-in var(--motion-modal) var(--ease-rise) both;
+}
+.tour-backdrop.closing {
+  animation: backdrop-out var(--motion-exit) var(--ease-fade) both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-backdrop {
+    animation: none;
+  }
 }
 
 .tour-spotlight {

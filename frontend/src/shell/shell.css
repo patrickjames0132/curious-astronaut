@@ -1022,6 +1022,22 @@
   box-shadow: 0 12px 40px #0004;
   overflow: auto;
 }
+/* Pops out of the folded rail's 🔭 like the rail's menus, and back in when
+   it shuts: `.closing` comes from SideBar, which calls the dialog's close()
+   once `pop-out` ends (a native <dialog> would otherwise vanish at once). */
+.explorations-dialog[open] {
+  transform-origin: top left;
+  animation: pop var(--motion-pop) var(--ease-rise) both;
+}
+.explorations-dialog.closing {
+  animation: pop-out var(--motion-exit) var(--ease-fade) both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .explorations-dialog[open] {
+    animation: none;
+  }
+}
 .explorations-dialog::backdrop {
   background: transparent;
 }
