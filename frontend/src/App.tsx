@@ -30,7 +30,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getSettings, locateSkylabFolder, type Source } from './api'
+import { getSettings, locateSkylabFolder, locateSourceFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
@@ -47,8 +47,10 @@ import {
 import {
   dockChatSet,
   sourceThreadId,
+  threadSourceId,
   threadTool,
   threadToolSetFor,
+  type ThreadRecord,
   viewInFrontSet,
   type ThreadTool,
 } from './store/explorations'
@@ -500,6 +502,20 @@ export default function App() {
     }
   }
 
+  // Skylab at a library source's folder (2026-12-22): `Library/<source>`,
+  // made the first time; in front of the source, which closing Skylab
+  // comes back to, as a paper's card home is.
+  const openSkylabForSource = async (thread: ThreadRecord) => {
+    const sourceId = threadSourceId(thread)
+    if (!sourceId) return
+    try {
+      const { path } = await locateSourceFolder({ id: sourceId, title: thread.title })
+      openSkylab(path)
+    } catch {
+      openSkylab('')
+    }
+  }
+
   // A library source on screen (v9.31.0 as the library's viewer; since
   // 2026-12-22 its card home and its Reader, on the source's own thread in
   // its space). Opened by the Library modal's Open (on its home), a
@@ -633,7 +649,9 @@ export default function App() {
   const [sourceJump, setSourceJump] = useState<{ page: number; seq: number } | null>(null)
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages, box, intoSpace } = (event as CustomEvent<SourceOpen>).detail
+      const { sourceId, page, passages, box, intoSpace, reader } = (
+        event as CustomEvent<SourceOpen>
+      ).detail
       void dispatch(loadLibrary())
         .unwrap()
         .then(async ({ sources }) => {
@@ -645,7 +663,7 @@ export default function App() {
           // (v9.65.0, Patrick), the source staying up through the move.
           // The Library's Open lands on the source's home, a citation's page
           // in its Reader (Patrick, 2026-12-22), a tag where it was left.
-          showSource(source, page ? 'reader' : intoSpace ? 'cards' : undefined)
+          showSource(source, page || reader ? 'reader' : intoSpace ? 'cards' : undefined)
           if (
             intoSpace &&
             store.getState().explorations.byId[store.getState().explorations.activeId]?.library
@@ -851,6 +869,10 @@ export default function App() {
             await openExploration(trip.exploration)
           if (trip.returnThreadId) await dispatch(activateThread(trip.returnThreadId))
           if (trip.returnTool) await dispatch(openTool(trip.returnTool))
+          // A library source's Reader the link opened (2026-12-22): the
+          // source goes back to the tool it showed under Skylab (its home).
+          if (trip.returnSourceTool)
+            dispatch(threadToolSetFor({ id: trip.threadId, tool: trip.returnSourceTool }))
           setSkylab((prev) => ({ at: trip.path, seq: (prev?.seq ?? 0) + 1 }))
           // Past the renders those changes cause.
           await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
@@ -1136,6 +1158,7 @@ export default function App() {
                       key={`cards:${sourceThread.id}`}
                       thread={sourceThread}
                       onOpen={openSourceTool}
+                      onOpenSkylab={() => void openSkylabForSource(sourceThread)}
                       onClose={closeSource}
                     >
                       {sourceLauncher}

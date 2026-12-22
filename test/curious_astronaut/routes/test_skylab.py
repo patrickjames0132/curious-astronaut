@@ -118,6 +118,12 @@ def test_locate_makes_the_papers_folder(client):
     }
 
 
+def test_locate_makes_a_library_sources_folder(client):
+    """2026-12-22: ``{source}`` instead of an exploration."""
+    body = {"source": {"id": "book1", "title": "Sutton & Barto"}}
+    assert client.post("/api/skylab/locate", json=body).json == {"path": "Library/Sutton & Barto"}
+
+
 def test_refusals_map_to_status_codes(client):
     assert client.get("/api/skylab/note", query_string={"path": "../x.md"}).status_code == 400
     assert client.get("/api/skylab/note", query_string={"path": "gone.md"}).status_code == 404

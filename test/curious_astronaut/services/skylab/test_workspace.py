@@ -434,3 +434,42 @@ def test_a_copied_paper_folder_is_a_plain_folder_whose_notebooks_keep_the_paper(
     assert workspace.paper_of(f"{copied}/old.ipynb")["id"] == "p1"
     # The original is untouched: it still goes by its folder.
     assert "curious_astronaut" not in json.loads(notebook.read_text(encoding="utf-8"))["metadata"]
+
+
+def test_a_library_source_gets_a_folder_in_library_once():
+    """2026-12-22 (Patrick): ``Library/<source>``, named after its title as it is."""
+    path = workspace.locate_source("book1", "sutton_barto_2018.pdf")
+    assert path == "Library/sutton_barto_2018.pdf"
+    library = json.loads((workspace.root() / "Library" / workspace.MARKER).read_text())
+    assert library == {"kind": "library", "id": "library"}
+    marker = json.loads((workspace.root() / path / workspace.MARKER).read_text())
+    assert marker == {"kind": "source", "id": "book1", "title": "sutton_barto_2018.pdf"}
+    # Found again; a second source shares the one Library folder.
+    assert workspace.locate_source("book1", "sutton_barto_2018.pdf") == path
+    assert workspace.locate_source("book2", "Deep Learning") == "Library/Deep Learning"
+
+
+def test_a_source_folder_is_found_wherever_it_was_moved_or_renamed():
+    path = workspace.locate_source("book1", "Sutton & Barto")
+    (workspace.root() / path).rename(workspace.root() / "Library" / "RL book")
+    workspace.create_folder("", "Shelf")
+    moved = workspace.move("Library/RL book", "Shelf")
+    # A new title only refreshes what Nova calls it, not the folder's name.
+    assert workspace.locate_source("book1", "Reinforcement Learning") == moved
+    marker = json.loads((workspace.root() / moved / workspace.MARKER).read_text())
+    assert marker["title"] == "Reinforcement Learning"
+
+
+def test_a_file_in_a_source_folder_belongs_to_the_source():
+    folder = workspace.locate_source("book1", "Sutton & Barto")
+    note = workspace.create_notebook(folder, "bandits")
+    expected = {
+        "id": "source:book1",
+        "ref": "source:book1",
+        "title": "Sutton & Barto",
+        "source": "book1",
+    }
+    assert workspace.paper_of(note.path) == expected
+    # The notebook carries the source from the start, as one made by a paper does.
+    assert json.loads(note.content)["metadata"][workspace.NOTEBOOK_KEY] == {"paper": expected}
+    assert workspace.exploration_of(note.path) is None

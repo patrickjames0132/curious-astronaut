@@ -14,6 +14,7 @@ import transcript from '../../src/store/transcript'
 import workspace from '../../src/store/workspace'
 import { takeReaderJump } from '../../src/reader/paperRefs'
 import { SKYLAB_CLOSE_EVENT } from '../../src/skylab/openRequest'
+import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../src/library/sourceRequest'
 import { openPaperRef, samePaper } from '../../src/skylab/openPaperRef'
 import {
   lendExplorationOpener,
@@ -179,4 +180,34 @@ it('closes Skylab even when its Reader is already the one behind it', async () =
   window.removeEventListener(SKYLAB_CLOSE_EVENT, closed)
   expect(order).toEqual(['closed first'])
   expect(takeReaderJump('Q')).toBe('section:2')
+})
+
+it('opens a library source’s Reader for a file in its folder, leaving the way back', async () => {
+  vi.spyOn(api, 'fetchSkylabPaper').mockResolvedValue({
+    id: 'source:book1',
+    ref: 'source:book1',
+    title: 'Sutton & Barto',
+    source: 'book1',
+  })
+  const detail = vi.spyOn(api, 'fetchPaperDetail')
+  const opened: SourceOpen[] = []
+  const listen = (event: Event) => opened.push((event as CustomEvent<SourceOpen>).detail)
+  window.addEventListener(SOURCE_OPEN_EVENT, listen)
+  const trip = renderHook(() => useSkylabTrip())
+  const store = makeStore()
+  const before = active(store)
+  await store.dispatch(openPaperRef('Library/Sutton & Barto/bandits.ipynb', 'section:2'))
+  window.removeEventListener(SOURCE_OPEN_EVENT, listen)
+  // No paper looked up, no thread made here: the source's own Reader.
+  expect(detail).not.toHaveBeenCalled()
+  expect(active(store)).toEqual(before)
+  expect(opened).toEqual([{ sourceId: 'book1', reader: true }])
+  trip.rerender()
+  expect(trip.result.current).toEqual({
+    path: 'Library/Sutton & Barto/bandits.ipynb',
+    exploration: store.getState().explorations.activeId,
+    threadId: 'source:book1',
+    // Its space isn't loaded here: back to its home.
+    returnSourceTool: 'cards',
+  })
 })

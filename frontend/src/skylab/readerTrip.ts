@@ -50,6 +50,9 @@ export interface SkylabTrip {
    *  Reader the link left behind it. */
   returnThreadId?: string
   returnTool?: ThreadTool | null
+  /** For a library source's Reader (2026-12-22; `threadId` is the source's
+   *  thread): the tool the source showed under Skylab, put back with the rest. */
+  returnSourceTool?: ThreadTool
   /** The reader has scrolled the Reader since the link landed it: Back to
    *  Skylab gives way to Back to top (Patrick: not before). */
   scrolledAway?: boolean

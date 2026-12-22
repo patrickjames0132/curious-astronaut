@@ -67,6 +67,14 @@ it sits beside Library and Settings, not under any one exploration.
   folder for this paper, which is made the first time, then opens Skylab
   there (`at`). An exploration not yet saved has no id to own a folder by,
   so the card opens Skylab at the top instead.
+- **The Skylab card on a library source's home** (2026-12-22) opens Skylab
+  at the source's own folder, `Library/<source>` (`/api/skylab/locate` with
+  `{source}`, `services/skylab/README.md`), in front of the source, so
+  closing Skylab lands back on its home. A place link in a file there
+  (`openPaperRef`, the file's paper carrying `source`) opens the source's
+  Reader where it was left (`requestSourceReader`): the places Nova names
+  are the text view's to find, and a source has only its PDF. Back to
+  Skylab puts the source back on the tool it showed (`returnSourceTool`).
 
 **A full-page view, not a modal.** An editor and a tree need the whole page.
 `App.tsx` renders `<Skylab>` in `shell-main` and hides the workspace

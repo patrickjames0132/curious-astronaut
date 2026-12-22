@@ -54,8 +54,11 @@ What `run` reads off `request["view"]`; everything else (`question`,
   lends no paper, and neither does a library source's own course
   (`source:<id>`, 2026-12-22), which no paper tool can read; Nova reaches
   that source through the library.
-- **`reader`**: `paper` (arXiv id or provider id), `section?` (a section id,
-  or `page:<n>` in the PDF view), `title?`, `places?` (a PDF highlight),
+- **`reader`**: `paper` (arXiv id or provider id; a library source's
+  `source:<id>`, which since 2026-12-22 is lent as the page in view and its
+  passages on the question, never whole: a paper's ten pages are cheap, a
+  book's are not, Patrick), `section?` (a section id, or `page:<n>` in the
+  PDF view), `title?`, `places?` (a PDF highlight),
   `figures?` (boxed figures' image sources), and for a guided read
   `known?` / `learning?` (the course's concepts checked off, and not).
 - **`skylab`** (v9.21.0): `file` (workspace-relative), `content` (the

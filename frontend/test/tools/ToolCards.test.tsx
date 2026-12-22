@@ -333,9 +333,10 @@ it('heads a library source’s home with its title and counts, and only its card
   const thread = space.threads.find((item) => item.id === sourceThreadId('book1'))!
   const onOpen = vi.fn()
   const onClose = vi.fn()
+  const onOpenSkylab = vi.fn()
   render(
     <Provider store={store}>
-      <ToolCards thread={thread} onOpen={onOpen} onClose={onClose} />
+      <ToolCards thread={thread} onOpen={onOpen} onClose={onClose} onOpenSkylab={onOpenSkylab} />
     </Provider>,
   )
   expect(screen.getByRole('heading', { name: 'Sutton & Barto' })).toBeTruthy()
@@ -346,9 +347,10 @@ it('heads a library source’s home with its title and counts, and only its card
     (title) => title.textContent,
   )
   expect(titles).toEqual(['Knowledge Graph', 'Reader', 'Skylab'])
-  // Skylab comes in a later stage: shown, not open. The Knowledge Graph
-  // works on a source since its stage 2 (2026-12-22).
-  expect((screen.getByRole('button', { name: /Skylab/ }) as HTMLButtonElement).disabled).toBe(true)
+  // All three work on a source since 2026-12-22: Skylab at its folder.
+  fireEvent.click(screen.getByRole('button', { name: /Skylab/ }))
+  expect(onOpenSkylab).toHaveBeenCalledTimes(1)
+  expect(screen.getByText(/notebooks on this source/)).toBeTruthy()
   expect(screen.getByText(/the ideas this source rests on/)).toBeTruthy()
   expect(screen.getByText(/The PDF itself, page by page/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Reader/ }))

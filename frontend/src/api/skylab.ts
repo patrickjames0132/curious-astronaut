@@ -220,6 +220,22 @@ export function locateSkylabFolder(
   return call('/api/skylab/locate', { method: 'POST', body: { exploration, paper } })
 }
 
+/**
+ * Find, or make, a library source's folder (2026-12-22): `Library/<source>`,
+ * named after its title as it is.
+ *
+ * @param source The source.
+ * @param source.id Its id.
+ * @param source.title Its title now, for a new folder and for Nova.
+ * @returns The folder's path.
+ */
+export function locateSourceFolder(source: {
+  id: string
+  title: string
+}): Promise<{ path: string }> {
+  return call('/api/skylab/locate', { method: 'POST', body: { source } })
+}
+
 /** The paper a Skylab folder belongs to. */
 export interface SkylabPaper {
   id: string
@@ -228,6 +244,9 @@ export interface SkylabPaper {
   title: string
   /** The exploration whose folder it's in, when known. */
   exploration?: string
+  /** A library source's folder (2026-12-22): the source's id; `id` and
+   *  `ref` are then its `source:<id>`. */
+  source?: string
 }
 
 /**
