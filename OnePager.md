@@ -2504,18 +2504,21 @@ than deleted so the plan doesn't get re-proposed.
       `viewer.css` and their tests go, and `useSourceView` /
       `viewerRequest` are folded into whatever the Reader uses. The
       Knowledge Graph and Skylab cards show (locked or "coming soon") until
-      their stages land. **To decide with Patrick at the start:**
-      - what the header says: the source's title and its counts, and what
-        stands in for a paper's TL;DR or abstract;
-      - where a citation lands: on the Reader at the page (as today), or
-        on the home;
-      - where ✕ / Esc / the ↑ go: Reader → home → back where the source
-        was opened from, as a thread's do;
-      - the Reader features keyed on a paper (citation cards, concept and
-        criticism notes, Give Lecture On Paper, the HTML/PDF switch):
-        hidden for a source, or adapted;
-      - a URL source (no PDF): no Reader card, or the home without it,
-        since reading web pages is pinned (stage 3 of "Read any PDF").
+      their stages land. **Settled with Patrick, 2026-12-22:**
+      - **The header** is the source's title and its counts (pages,
+        passages, and "for “*paper*”" when it's attached to one). No
+        stand-in for a TL;DR: plain, and it needs no model.
+      - **A citation lands on the Reader at the page**, its passages or box
+        lit, as it does in the Viewer today; the ↑ goes up to the home.
+      - **The Reader features keyed on a paper are hidden** for a source
+        (citation cards, concept and criticism notes, Give Lecture On Paper,
+        the HTML/PDF switch), as the Viewer leaves them out. Each can be
+        adapted later as its own ticket.
+      - **A URL source loses its Open button** for now. How a web page
+        gets a home is staged for later (with stage 3 of "Read any PDF").
+      - Still the convention unless Patrick says otherwise: ✕ / Esc / the ↑
+        go Reader → home → back where the source was opened from, as a
+        thread's do.
 
       **Stage 2: Skylab for a source.** Skylab's card opens the one global
       Skylab at a folder of the source's own, as a paper's card opens it at
