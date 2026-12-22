@@ -11,7 +11,13 @@
  */
 
 import { afterEach, expect, it, vi } from 'vitest'
-import { fetchFrontierBriefing, peekFrontierBriefing, type FrontierQuery } from '../../src/api'
+import {
+  fetchFrontierBriefing,
+  fetchFrontierOpen,
+  peekFrontierBriefing,
+  peekFrontierOpen,
+  type FrontierQuery,
+} from '../../src/api'
 
 const QUERY: FrontierQuery = {
   paper: { id: 'CorpusId:1' },
@@ -90,4 +96,33 @@ it('peeks for a kept briefing: it or null, never an error', async () => {
     vi.fn(async () => new Response('{}', { status: 503 })),
   )
   expect(await peekFrontierBriefing(QUERY)).toBeNull()
+})
+
+it('reads open questions: progress as each paper comes, then the answer', async () => {
+  const open = { questions: [], read: 0, tried: 1, arxiv: 1, total: 3 }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      streamed([
+        ['progress', { read: 0, total: 1 }],
+        ['progress', { read: 1, total: 1 }],
+        ['done', open],
+      ]),
+    ),
+  )
+  const seen: number[] = []
+  expect(await fetchFrontierOpen(QUERY, false, (progress) => seen.push(progress.read))).toEqual(
+    open,
+  )
+  expect(seen).toEqual([0, 1])
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => streamed([['error', { message: 'arXiv down.' }]])),
+  )
+  await expect(fetchFrontierOpen(QUERY)).rejects.toThrow('arXiv down.')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => streamed([])),
+  )
+  expect(await peekFrontierOpen(QUERY)).toBeNull()
 })

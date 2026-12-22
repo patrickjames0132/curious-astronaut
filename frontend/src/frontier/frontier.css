@@ -269,8 +269,338 @@
    Write briefing or Write again), then the summary with its numbered
    citations and the themes as chips that narrow the table. */
 
+/* --- the tabs (stage 4) ----------------------------------------------------- */
+/* What's new / What's still open, under the header, over the shared window
+   controls: underlined, the active one in the card's sage. */
+.frontier-tabs {
+  display: flex;
+  gap: 4px;
+  margin: -8px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+.frontier-tab {
+  position: relative;
+  padding: 8px 12px 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--motion-pop) var(--ease-rise);
+}
+.frontier-tab-spin {
+  margin-left: 8px;
+  vertical-align: -1px;
+}
+.frontier-tab::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--frontier-ink);
+  transform: scaleX(0);
+  transition: transform var(--motion-pop) var(--ease-rise);
+}
+.frontier-tab:hover,
+.frontier-tab:focus-visible {
+  color: var(--text-strong);
+  outline: none;
+}
+.frontier-tab.active {
+  color: var(--text-strong);
+}
+.frontier-tab.active::after {
+  transform: scaleX(1);
+}
+
+/* --- What's still open (stage 4) ------------------------------------------- */
+.frontier-open {
+  margin: 12px 0 0;
+}
+.frontier-open-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.frontier-open-meta {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.frontier-open-progress {
+  height: 3px;
+  margin: 8px 2px 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--chip);
+}
+.frontier-open-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--frontier-ink);
+  transition: width var(--motion-pop) var(--ease-rise);
+}
+.frontier-open .frontier-open-error {
+  margin: 10px 0 0 16px;
+  font-size: 13px;
+}
+.frontier-open .frontier-empty {
+  margin: 16px 0 0 16px;
+}
+/* The paging bar over the questions, as the Criticisms card's: it sticks
+   to the top, so the pages are in reach anywhere down a long page. */
+.frontier-open-top {
+  height: 0;
+}
+.frontier-open-bar {
+  --pager-ink: var(--frontier-ink);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 12px -14px 0;
+  padding: 10px 14px;
+  background: var(--bg);
+}
+.frontier-questions {
+  display: flex;
+  flex-direction: column;
+  /* Room for the hover outline (5px out) between cards, and under the
+     sticky bar, whose background would otherwise clip its top. */
+  gap: 16px;
+  margin: 10px 0 0;
+  padding-bottom: 8px;
+  padding: 0;
+  list-style: none;
+}
+/* Every card one height, as the Criticisms card's (Patrick, 2026-12-22):
+   the head stays put and the quotes scroll beneath it, fading at the foot,
+   the padding letting the last one scroll clear. */
+.frontier-question {
+  --question-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: var(--question-height);
+  padding: 16px 18px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-sizing: border-box;
+}
+.frontier-question-top {
+  flex: none;
+}
+.frontier-question-scroll {
+  flex: 1;
+  min-height: 0;
+  margin-right: -10px;
+  padding: 0 10px 24px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+.frontier-question-scroll:focus-visible {
+  outline: 2px solid var(--frontier-ink);
+  outline-offset: 2px;
+}
+.frontier-question-scroll > .frontier-quote:first-child {
+  margin-top: 2px;
+}
+.frontier-question-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.frontier-question-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--frontier-ink) 18%, transparent);
+  color: var(--frontier-ink);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.frontier-question h3 {
+  margin: 1px 0 2px;
+  color: var(--text-strong);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.frontier-question-who {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.frontier-question-summary {
+  display: -webkit-box;
+  margin: 10px 0 0 36px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.frontier-quote {
+  margin: 10px 0 0 36px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid color-mix(in srgb, var(--frontier-ink) 55%, transparent);
+}
+.frontier-quote blockquote {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-style: italic;
+  line-height: 1.5;
+}
+.frontier-quote figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+.frontier-quote-paper {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+button.frontier-quote-paper:hover,
+button.frontier-quote-paper:focus-visible {
+  color: var(--frontier-ink);
+  text-decoration: underline;
+  outline: none;
+}
+span.frontier-quote-paper {
+  color: var(--muted);
+  cursor: default;
+}
+.frontier-quote-meta {
+  color: var(--muted);
+}
+
+/* --- a question in full: one card over the darkened card ----------------------
+   The Criticisms card's view, brought over (Patrick, 2026-12-22): a click
+   on a question lifts it to the middle as it is, then grows it to every
+   paper's quote, never taller than the window less a margin (scrolling
+   past that). Hovered, a question wears the green outline that says it
+   opens. */
+.frontier-question {
+  position: relative;
+  outline: 1px solid transparent;
+  outline-offset: 5px;
+  cursor: pointer;
+  transition: outline-color var(--motion-pop) var(--ease-rise);
+}
+.frontier-question:not(.full):hover,
+.frontier-question:not(.full):focus-visible {
+  outline-color: color-mix(in srgb, var(--frontier-ink) 60%, transparent);
+}
+/* Lifted into the full view: a gap where it was, for it to fly back to. */
+.frontier-question.away {
+  visibility: hidden;
+}
+.frontier-full {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+.frontier-full-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.74);
+  animation: fade 760ms var(--ease-rise) both;
+}
+/* Lifting while the card folds, gone as it lands home. */
+.frontier-full.closing .frontier-full-dim {
+  animation: fade-out 760ms 600ms var(--ease-rise) both;
+}
+.frontier-full-stage {
+  --full-pad: 48px;
+  position: absolute;
+  inset: 0;
+  /* Sized, so the card can be held to its height (cqh) below. */
+  container: frontier-full / size;
+  display: grid;
+  align-items: safe center;
+  justify-items: center;
+  padding: var(--full-pad) 32px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.frontier-question.full {
+  max-width: 100%;
+  overflow: hidden;
+  cursor: auto;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+}
+.frontier-question.full.expanded {
+  height: auto;
+  max-height: calc(100cqh - 2 * var(--full-pad));
+}
+.frontier-question.full.expanded .frontier-question-summary {
+  display: block;
+}
+.frontier-full-close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  animation: fade 760ms var(--ease-rise) both;
+}
+.frontier-full-close:hover,
+.frontier-full-close:focus-visible {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .frontier-full-dim,
+  .frontier-full-close {
+    animation: none;
+  }
+}
+
 .frontier-briefing {
-  max-width: 820px;
   margin: 12px 0 4px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -321,9 +651,28 @@
 }
 /* The fold, at the bar's far end, where a reader looks for one (Patrick,
    2026-12-21: tucked after the title, it went unnoticed). */
-/* The active theme chip's ×, set apart from its label (Patrick, 2026-12-21). */
+/* The active theme chip: its label wraps on its own, left-aligned, and the ×
+   keeps to the chip's right edge, centred on however many lines the label
+   takes (Patrick, 2026-12-21: a long theme wrapped and the × rode along
+   with the centred text). */
+.frontier-chip.frontier-theme-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  min-height: 34px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  text-align: left;
+}
+.frontier-theme-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
 .frontier-theme-clear {
-  margin-left: 8px;
+  flex: none;
+  margin-left: auto;
   margin-right: -2px;
 }
 .frontier-briefing-fold {
@@ -696,10 +1045,14 @@
   border-color: var(--frontier-ink);
   color: var(--text-strong);
 }
+/* Hangs from the button's left edge, since Columns sits at the bar's left
+   (Patrick, 2026-12-21). */
 .frontier-columns-menu {
+  transform-origin: top left;
+  animation: pop var(--motion-pop) var(--ease-rise) both;
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -710,6 +1063,15 @@
   border-radius: 10px;
   background: var(--panel);
   box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+.frontier-columns-menu.closing {
+  animation: pop-out var(--motion-exit) var(--ease-fade) both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .frontier-columns-menu {
+    animation: none;
+  }
 }
 .frontier-columns-menu label {
   display: flex;

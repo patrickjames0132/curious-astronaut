@@ -5,7 +5,7 @@
  * Three dots that pulse in turn, after a word saying what's under way
  * ("Gathering…", "Writing…"). Each keeps its place while it fades, so the
  * word beside them never shifts. Born in the Citation Graph's controls
- * (v9.73.0); shared since v9.93.0, when Frontier's briefing wanted the same
+ * (v9.73.0); shared since v9.95.0, when Frontier's briefing wanted the same
  * "Writing…" (Patrick).
  *
  * Authors:

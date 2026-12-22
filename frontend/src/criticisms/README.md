@@ -58,6 +58,10 @@ straight rip off the Reader". What it settled:
   the cursor a pointer. From the keyboard, an **"Open in full" pill** with
   the pyramid cards' expand chevrons (`ResizeMark`) rises onto the
   outline's bottom-right edge when focused, lighting the outline too.
+- **Shared with Frontier** (2026-12-22): the timings, the easing, the
+  motion checks and the expand / collapse mark live in
+  `ui/openInFull.tsx`, so Frontier's open questions open in full the same
+  way.
 - **Two steps each way** (Patrick: "first smoothly move the cards
   unexpanded … then expand what needs expanding"). In: the pair slides
   from its page place to the middle exactly as it was (collapsed, its page

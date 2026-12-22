@@ -1,6 +1,6 @@
 # `agents.briefer`
 
-The Frontier card's **briefing** (stage 3, v9.93.0): what came out around a
+The Frontier card's **briefing** (stage 3, v9.95.0): what came out around a
 paper in a window, as a short summary in Nova's lecture voice and the
 window's papers grouped into a few labelled themes, every claim cited.
 

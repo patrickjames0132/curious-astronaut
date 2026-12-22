@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.100.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.101.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -8,7 +8,8 @@
 > course, the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
-> briefing whose themes filter it), and **Nova**, the one assistant behind every view (lectures,
+> briefing whose themes filter it, plus the open questions those papers
+> name in their own limitations and future work), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
@@ -2577,11 +2578,16 @@ than deleted so the plan doesn't get re-proposed.
            citers and related), streamed, every `[n]` a real row, with
            themes as chips that filter the table; see
            [docs/history](docs/history/saved-sessions/v9.95.0-frontier-card-stage-3-briefing.md).
-        4. **What's still open.** Mine the future-work and limitations
-           sections of recent citers and cluster them into open questions,
-           each showing who is working on it and how recently. Shares data
-           with the Criticisms card's citation contexts: a citing sentence
-           saying "remains open" is the same signal.
+        4. ~~**What's still open.**~~ **Shipped v9.101.0** as a **second
+           tab**: up to 30 of the window's arXiv papers (citers and
+           related) read section by section, their limitations and future
+           work grouped by the `questioner` agent into open questions,
+           each with who raises it and their own words, opening in full and
+           paged as the Criticisms card's are; see
+           [docs/history](docs/history/saved-sessions/v9.101.0-frontier-card-stage-4-whats-still-open.md).
+           **Still open:** non-arXiv papers (no sections to read), and the
+           citing sentences that say "remains open" (the Criticisms card's
+           signal) as a second source.
         5. **News from the web scout.** Ask the existing web scout
            (`agents/workers/search/web`, budgeted, gated on the vendor's
            `supports_web_search`) for news and articles near the paper —

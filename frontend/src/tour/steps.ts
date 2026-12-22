@@ -631,6 +631,15 @@ export const FRONTIER_TOUR: TourStep[] = [
       'involved: the list comes straight from the paper’s data source.',
   },
   {
+    target: '[data-tour="frontier-tabs"]',
+    presentIf: '[data-tour="frontier-tabs"]',
+    title: 'Two tabs',
+    body:
+      'What’s new is the window’s papers, in a table. What’s still open is what those papers ' +
+      'say they left unsolved: their limitations and future work, grouped into open questions. ' +
+      'Both share the window below.',
+  },
+  {
     target: '[data-tour="frontier-window"]',
     title: 'Pick a window',
     body:
@@ -659,6 +668,19 @@ export const FRONTIER_TOUR: TourStep[] = [
       'each claim numbered to its paper, plus the few themes they fall into. Click a number ' +
       'to open that paper, or a theme to show only its papers. One model call per window, ' +
       'kept for the day; click the title to fold it away.',
+  },
+  {
+    target: '[data-tour="frontier-open"]',
+    presentIf: '[data-tour="frontier-open"]',
+    title: 'What’s still open',
+    body:
+      'Find open questions has Nova read the limitations and future-work sections of the ' +
+      'window’s arXiv papers (up to 30: the most cited, and the related ones most citers ' +
+      'recommended) and group what they left unsolved into a few questions. Each shows who ' +
+      'raises it, newest first, in their own words; click a question to open it in full, ' +
+      'with every paper’s quote, or a paper to open it; page through them from the bar above. ' +
+      'While it works, the tab spins. One model call ' +
+      'per window, kept for the day.',
   },
   {
     target: '[data-tour="frontier-search"]',
