@@ -6,7 +6,8 @@
  * top-left corner exactly as the citation graph's are (and styled by the same
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
  * button): Graph / Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
- * 3D view sat between them until v9.68.0), the citation graph's action row
+ * 3D view sat between them until v9.68.0), the pyramid's Order
+ * (Foundations / Tree, v9.94.0) or the Graph's Image bubbles, the citation graph's action row
  * (Release · Fit · Clear; no Refresh, since nothing here is refetched).
  * The gesture hints it held until v9.81.0 live behind the canvas's
  * bottom-center ⓘ now (`graph/controls/GraphHelp`). Folded by default, so
@@ -21,9 +22,26 @@ import { useEffect, useRef, useState } from 'react'
 import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
 import { type BubbleMode } from './bubbles'
+import { type PyramidOrder } from './pyramid'
 
 /** The course's two views: the force layout, or the pyramid. */
 export type KnowledgeView = '2d' | 'pyramid'
+
+/** The pyramid's Order row (v9.94.0), with what each does. */
+const ORDERS: { order: PyramidOrder; label: string; title: string }[] = [
+  {
+    order: 'foundations',
+    label: 'Foundations',
+    title:
+      'Stack by how foundational each concept is: what needs nothing on the bottom row, the paper on top, an arrow up the side',
+  },
+  {
+    order: 'tree',
+    label: 'Tree',
+    title:
+      'Raise each concept to just under what needs it: shorter lines, but a row no longer says how foundational it is',
+  },
+]
 
 /** The Image bubbles row's choices, with what each does. */
 const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
@@ -42,6 +60,8 @@ const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
  * @param props Component props.
  * @param props.view The view on screen.
  * @param props.onView Switch views.
+ * @param props.order How the pyramid orders its rows (v9.94.0).
+ * @param props.onOrder Change that.
  * @param props.pictures Which speech bubbles the Graph view shows (v9.82.0).
  * @param props.onPictures Change that.
  * @param props.onFit Fit the whole course in view.
@@ -56,6 +76,8 @@ const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
 export default function KnowledgeControls({
   view,
   onView,
+  order,
+  onOrder,
   pictures,
   onPictures,
   onFit,
@@ -67,6 +89,8 @@ export default function KnowledgeControls({
 }: {
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
+  order: PyramidOrder
+  onOrder: (order: PyramidOrder) => void
   pictures: BubbleMode
   onPictures: (mode: BubbleMode) => void
   onFit: () => void
@@ -103,7 +127,7 @@ export default function KnowledgeControls({
           data-tour="knowledge-controls"
           aria-expanded={false}
           onClick={() => setCollapsed(false)}
-          title="Open the course controls — Graph / Pyramid, Release · Fit · Clear"
+          title="Open the course controls — Graph / Pyramid and how each is drawn, Release · Fit · Clear"
           aria-label="Open the course controls"
         >
           <SlidersGlyph />
@@ -144,12 +168,32 @@ export default function KnowledgeControls({
                 type="button"
                 className={view === 'pyramid' ? 'on' : ''}
                 onClick={() => onView('pyramid')}
-                title="Stack the course in rows: foundations at the bottom, the paper on top, and what you know lets you skip faded"
+                title="Stack the course in rows, the paper on top (Order: by how foundational, or as a tree), and what you know lets you skip faded"
               >
                 Pyramid
               </button>
             </div>
           </section>
+
+          {/* The pyramid's order (v9.94.0): only that view has rows. */}
+          {view === 'pyramid' && (
+            <section className="ctrl-section">
+              <h3 className="ctrl-sub">Order</h3>
+              <div className="layout-toggle">
+                {ORDERS.map(({ order: choice, label, title }) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    className={order === choice ? 'on' : ''}
+                    onClick={() => onOrder(choice)}
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* The Graph view's speech bubbles (v9.82.0): only that view has them. */}
           {view === '2d' && (

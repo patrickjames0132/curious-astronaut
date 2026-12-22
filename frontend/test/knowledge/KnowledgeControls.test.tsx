@@ -4,7 +4,8 @@
  *
  * Description:
  * The course controls' tour staging: the 'controls' stop opens a folded panel
- * and folds it again after, but only when the tour was what opened it.
+ * and folds it again after, but only when the tour was what opened it; and
+ * the pyramid's Order row (v9.94.0).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -22,6 +23,8 @@ function controls(stagedOpen?: boolean) {
     <KnowledgeControls
       view="2d"
       onView={vi.fn()}
+      order="foundations"
+      onOrder={vi.fn()}
       pictures="fit"
       onPictures={vi.fn()}
       onFit={vi.fn()}
@@ -51,5 +54,32 @@ describe('KnowledgeControls tour staging', () => {
     rerender(controls(true))
     rerender(controls(false))
     expect(panel().hasAttribute('hidden')).toBe(false)
+  })
+})
+
+describe('the pyramid’s Order row (v9.94.0)', () => {
+  it('shows only in the pyramid, and switches the order', () => {
+    const onOrder = vi.fn()
+    const props = {
+      onView: vi.fn(),
+      order: 'foundations' as const,
+      onOrder,
+      pictures: 'fit' as const,
+      onPictures: vi.fn(),
+      onFit: vi.fn(),
+      pinnedCount: 0,
+      onRelease: vi.fn(),
+      selectedCount: 0,
+      onClear: vi.fn(),
+      stagedOpen: true,
+    }
+    const { rerender } = render(<KnowledgeControls view="2d" {...props} />)
+    expect(screen.queryByRole('button', { name: 'Tree' })).toBeNull()
+    rerender(<KnowledgeControls view="pyramid" {...props} />)
+    expect(screen.getByRole('button', { name: 'Foundations' }).className).toBe('on')
+    fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
+    expect(onOrder).toHaveBeenCalledWith('tree')
+    // The Graph's Image bubbles row isn't the pyramid's.
+    expect(screen.queryByRole('button', { name: 'Auto' })).toBeNull()
   })
 })

@@ -946,3 +946,57 @@
   border-radius: 2px;
   background: currentColor;
 }
+
+/* The pyramid's depth arrow (v9.94.0), Foundations order only: fixed down
+   the canvas's left edge, centred under the controls' button (14px in, 34px
+   wide) and running from just below it to just above the legend, labelled
+   along its left like a chart's axis, read bottom to top. The head and the
+   shaft meet without overlapping, so no seam shows through the translucency. */
+.knowledge-depth {
+  --depth-head: 16px;
+  position: absolute;
+  left: 31px;
+  top: 60px;
+  bottom: 62px;
+  width: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.knowledge-depth::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: var(--depth-head) solid var(--knowledge-edge-lit);
+  opacity: 0.6;
+}
+.knowledge-depth::after {
+  content: '';
+  position: absolute;
+  left: -1.5px;
+  width: 3px;
+  top: var(--depth-head);
+  bottom: 0;
+  border-radius: 0 0 2px 2px;
+  background: var(--knowledge-edge-lit);
+  opacity: 0.6;
+}
+.knowledge-depth-label {
+  position: absolute;
+  right: 10px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--canvas-ink);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+.knowledge-depth-label.top {
+  top: calc(var(--depth-head) + 2px);
+}
+.knowledge-depth-label.bottom {
+  bottom: 0;
+}

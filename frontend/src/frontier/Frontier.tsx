@@ -19,6 +19,10 @@
  * paper; two chips keep one kind. How many citers are asked is a setting
  * (Settings → Frontier, `relatedFrom.ts`).
  *
+ * Stage 3 (v9.93.0) adds the **briefing** over the table (`Briefing.tsx`):
+ * the window summarized and grouped into themes, on the reader's word; a
+ * theme narrows the table (`FrontierFilter.theme`).
+ *
  * The server sends the whole window once, as light rows; the TL;DRs are
  * fetched a page at a time, when that page is shown, and written by the
  * summarizer where the provider has none.
@@ -89,6 +93,7 @@ import {
   type ColumnSetup,
 } from './columns'
 import { useRelatedFrom } from './relatedFrom'
+import Briefing, { forgetBriefings } from './Briefing'
 import './frontier.css'
 
 /** Authors named on a row before "et al.". */
@@ -391,6 +396,7 @@ export function forgetFrontier() {
   WRITING.clear()
   UNWRITTEN.clear()
   PLACES.clear()
+  forgetBriefings()
 }
 
 /**
@@ -1095,6 +1101,14 @@ export default function Frontier({
     setPeriod(next)
     setPage(1)
     remember({ period: next, page: 1, scrollTop: 0 })
+    leaveTheme()
+  }
+  // A theme is the old window's papers; a new window drops it.
+  const leaveTheme = () => {
+    if (!filter.theme) return
+    const next = { ...filter, theme: null }
+    setFilter(next)
+    remember({ filter: next })
   }
   // Custom dates are a draft until Search (Patrick, 2026-12-21: change both
   // dates without a search starting on each).
@@ -1110,6 +1124,7 @@ export default function Frontier({
     setPeriod(next)
     setPage(1)
     remember({ period: next, page: 1 })
+    leaveTheme()
   }
   const sortBy = (key: SortKey) => {
     const next = nextSort(sort, key)
@@ -1137,6 +1152,33 @@ export default function Frontier({
   )
 
   const narrowed = card ? listed.length !== card.papers.length : false
+  // Auto-summarize, in the TL;DR's header, or the Paper's when the TL;DR
+  // folds under the title on a narrow card (Patrick, 2026-12-21: it's the
+  // TL;DR column's switch, so it lives with it).
+  const autoSwitch = (
+    <label
+      className="frontier-auto"
+      data-tour="frontier-auto"
+      title={
+        canWrite
+          ? 'Write a TL;DR for every paper on this page that has none (a model call each, once per paper, kept for good). Off, each such paper has a Summarize button instead.'
+          : 'Set up a model in Settings to have TL;DRs written'
+      }
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        disabled={!canWrite}
+        checked={autoSummarize && canWrite}
+        onChange={(event) => {
+          setAutoSummarize(event.target.checked)
+          saveAutoSummarize(event.target.checked)
+        }}
+      />
+      <span className="frontier-switch" aria-hidden="true" />
+      <span className="frontier-auto-text">Auto-summarize</span>
+    </label>
+  )
   const rangeLine = listed.length
     ? `Showing ${(shown.first + 1).toLocaleString()}–${(shown.first + shown.rows.length).toLocaleString()} of ${listed.length.toLocaleString()}`
     : 'Nothing to show'
@@ -1293,6 +1335,19 @@ export default function Frontier({
                       {note}
                     </p>
                   ))}
+                  {query && state.partial !== 'start' && (
+                    <Briefing
+                      query={query}
+                      papers={card.papers}
+                      theme={filter.theme?.label ?? null}
+                      onTheme={(theme) =>
+                        narrow({
+                          theme: theme ? { label: theme.label, ids: theme.paper_ids } : null,
+                        })
+                      }
+                      onOpen={onOpen}
+                    />
+                  )}
                   <div className="frontier-filters" data-tour="frontier-search">
                     <label className="frontier-search">
                       <svg
@@ -1371,59 +1426,31 @@ export default function Frontier({
                         </button>
                       </>
                     )}
+                    {filter.theme && (
+                      <button
+                        type="button"
+                        className="frontier-chip frontier-theme-on"
+                        aria-pressed="true"
+                        onClick={() => narrow({ theme: null })}
+                        aria-label={`Clear theme: ${filter.theme.label}`}
+                        title="The briefing's theme the table is narrowed to: click to show every paper again"
+                      >
+                        {filter.theme.label}
+                        <span className="frontier-theme-clear" aria-hidden="true">
+                          ×
+                        </span>
+                      </button>
+                    )}
                   </div>
                   <div className="frontier-table-top" ref={tableTop} />
                   <div className="frontier-bar" data-tour="frontier-pager">
                     <p className="frontier-range-line">{rangeLine}</p>
                     <div className="frontier-paging">
-                      <label
-                        className="frontier-auto"
-                        data-tour="frontier-auto"
-                        title={
-                          canWrite
-                            ? 'Write a TL;DR for every paper on this page that has none (a model call each, once per paper, kept for good). Off, each such paper has a Summarize button instead.'
-                            : 'Set up a model in Settings to have TL;DRs written'
-                        }
-                      >
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          disabled={!canWrite}
-                          checked={autoSummarize && canWrite}
-                          onChange={(event) => {
-                            setAutoSummarize(event.target.checked)
-                            saveAutoSummarize(event.target.checked)
-                          }}
-                        />
-                        <span className="frontier-switch" aria-hidden="true" />
-                        <span className="frontier-auto-label">Auto-summarize</span>
-                      </label>
                       <ColumnsMenu
                         columns={columns}
                         onToggle={(column) => changeColumns(toggleColumn(columns, column))}
                         onReset={() => changeColumns({ ...columns, widths: {} })}
                       />
-                      <label className="frontier-per-page">
-                        <span className="frontier-per-page-label">Per page</span>
-                        <span className="frontier-select">
-                          <select
-                            aria-label="Per page"
-                            value={perPage}
-                            onChange={(event) => {
-                              const next = Number(event.target.value)
-                              setPerPage(next)
-                              setPage(1)
-                              remember({ perPage: next, page: 1 })
-                            }}
-                          >
-                            {PER_PAGE_OPTIONS.map((count) => (
-                              <option key={count} value={count}>
-                                {count}
-                              </option>
-                            ))}
-                          </select>
-                        </span>
-                      </label>
                       <div className="frontier-pager" role="group" aria-label="Pages">
                         <button
                           type="button"
@@ -1463,6 +1490,27 @@ export default function Frontier({
                           »
                         </button>
                       </div>
+                      <label className="frontier-per-page">
+                        <span className="frontier-per-page-label">Per page</span>
+                        <span className="frontier-select">
+                          <select
+                            aria-label="Per page"
+                            value={perPage}
+                            onChange={(event) => {
+                              const next = Number(event.target.value)
+                              setPerPage(next)
+                              setPage(1)
+                              remember({ perPage: next, page: 1 })
+                            }}
+                          >
+                            {PER_PAGE_OPTIONS.map((count) => (
+                              <option key={count} value={count}>
+                                {count}
+                              </option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
                     </div>
                   </div>
                   <table className="frontier-table" data-tour="frontier-list">
@@ -1490,6 +1538,10 @@ export default function Frontier({
                                     : 'none'
                               }
                             >
+                              {(column === 'summary' ||
+                                (column === 'paper' && layout.folded.includes('summary'))) && (
+                                <span className="frontier-head-auto">{autoSwitch}</span>
+                              )}
                               {key === undefined ? (
                                 <span className="frontier-head-label">{label}</span>
                               ) : (

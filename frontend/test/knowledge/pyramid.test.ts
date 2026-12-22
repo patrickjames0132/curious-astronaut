@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The pyramid view's rules — rows by height above the foundations, rows ordered under
- * what needs them, and what the reader's check-offs let the course skip.
+ * Description: The pyramid view's rules — rows by height above the foundations (or, in the tree order, raised under
+ * what needs them), rows ordered to keep lines apart, and what the reader's check-offs let the course skip.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { describe, expect, it } from 'vitest'
@@ -52,9 +52,21 @@ function knowing(map: KnowledgeMap, ...names: string[]): KnowledgeMap {
 }
 
 describe('rows', () => {
-  it('puts each item just under what needs it, and the paper on top', () => {
+  it('puts each item by how foundational it is, and the paper on top (v9.94.0)', () => {
     const map = dqnCourse()
-    const rows = pyramidRows(map)
+    const rows = pyramidRows(map, 'foundations')
+    // Needing nothing, so on the ground floor, whatever needs them.
+    for (const name of ['Bellman equations', 'MDPs', 'Experience replay', 'Convolutional networks'])
+      expect(rows.get(nameKey(name))).toBe(0)
+    expect(rows.get(nameKey('Q-learning'))).toBe(1)
+    expect(rows.get(map.rootId)).toBe(2)
+    // The default order.
+    expect(pyramidRows(map)).toEqual(rows)
+  })
+
+  it('in the tree order, puts each item just under what needs it', () => {
+    const map = dqnCourse()
+    const rows = pyramidRows(map, 'tree')
     for (const name of ['Bellman equations', 'MDPs']) expect(rows.get(nameKey(name))).toBe(0)
     // Needing nothing, but needed only by the paper: raised to just under it.
     for (const name of ['Q-learning', 'Experience replay', 'Convolutional networks'])
@@ -70,10 +82,12 @@ describe('rows', () => {
     map = withChildren(map, map.rootId, [concept('Maximum entropy RL')])
     map = withChildren(map, nameKey('Maximum entropy RL'), [concept('MDPs'), concept('Entropy')])
     map = withChildren(map, nameKey('MDPs'), [concept('Discounted return')])
-    const rows = pyramidRows(map)
+    const rows = pyramidRows(map, 'tree')
     expect(rows.get(nameKey('Discounted return'))).toBe(0)
     expect(rows.get(nameKey('MDPs'))).toBe(1)
     expect(rows.get(nameKey('Entropy'))).toBe(1)
+    // Foundations: it needs nothing, so it stays on the ground floor.
+    expect(pyramidRows(map, 'foundations').get(nameKey('Entropy'))).toBe(0)
     expect(rows.get(nameKey('Maximum entropy RL'))).toBe(2)
   })
 
@@ -82,7 +96,7 @@ describe('rows', () => {
     map = withChildren(map, map.rootId, [concept('Deep learning'), concept('Calculus')])
     map = withChildren(map, nameKey('Deep learning'), [concept('Backpropagation')])
     map = withChildren(map, nameKey('Backpropagation'), [concept('Calculus')])
-    const rows = pyramidRows(map)
+    const rows = pyramidRows(map, 'tree')
     expect(rows.get(nameKey('Calculus'))).toBe(0)
     expect(rows.get(nameKey('Backpropagation'))).toBe(1)
   })
@@ -120,7 +134,7 @@ describe('rows', () => {
 describe('layout', () => {
   it('centres the paper on top and each row under it, a column gap apart', () => {
     const map = dqnCourse()
-    const spots = pyramidLayout(map)
+    const spots = pyramidLayout(map, 'tree')
     expect(spots.get(map.rootId)).toEqual({ x: 0, y: 0 })
     const middle = [...spots.values()].filter((spot) => spot.y === ROW_GAP)
     expect(middle).toHaveLength(3)

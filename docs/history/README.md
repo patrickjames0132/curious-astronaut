@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v9.94.0` [The pyramid orders by Foundations or as a Tree, with a depth arrow](nova-and-lectures/v9.94.0-pyramid-foundations-or-tree.md)
 - `v9.93.0` [Nova Skills: the reader's own instructions for Nova, in a folder of their own](nova-and-lectures/v9.93.0-nova-skills-the-readers-own-instructions.md)
 - `v9.91.0` [Read chips open the paper: full text to its Reader, summary to its cards](nova-and-lectures/v9.91.0-read-chips-open-the-paper.md)
 - `v9.83.0` [Rewrite a selection's lessons, a badged selection bar, and lesson figures open the Reader](nova-and-lectures/v9.83.0-rewrite-a-selection-and-lesson-figures-open-the-reader.md)
@@ -211,6 +212,7 @@
 
 ## Saved sessions & workspaces
 
+- `v9.95.0` [Frontier card, stage 3: the briefing, streamed, with themes that filter the table](saved-sessions/v9.95.0-frontier-card-stage-3-briefing.md)
 - `v9.92.0` [Frontier card, stage 2: related papers beside the citers, and a quicker table](saved-sessions/v9.92.0-frontier-card-stage-2-related-papers.md)
 - `v9.91.1` [Skylab stage 7, step 1: the kernel-provider seam](saved-sessions/v9.91.1-skylab-stage-7-step-1-the-kernel.md)
 - `v9.90.0` [Frontier card, stage 1: what's new around a paper, as a table](saved-sessions/v9.90.0-frontier-card-stage-1-what-s-new.md)

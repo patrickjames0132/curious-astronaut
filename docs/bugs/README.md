@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [The date field's calendar icon vanished on hover (v9.95.0, before release)](ours/v9.95.0-calendar-icon-wiped-by-background-shorthand.md)
 - [A paper found in a cached graph crashed `find_papers` (v9.93.0)](ours/v9.93.0-a-cached-paper-crashed-find-papers.md)
 - [The Frontier card's folded controls lost to later base rules, twice (v9.92.0, before release)](ours/v9.92.0-container-query-rules-lost-to-later-base-rules.md)
 - [Hidden Frontier columns left phantom columns at the table's edge (v9.90.0, before release)](ours/v9.90.0-hidden-frontier-columns-left-phantom-columns.md)

@@ -1,13 +1,14 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.93.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.95.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
 > course, the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
-> that didn't cite it, as a sortable table with TL;DRs), and **Nova**, the one assistant behind every view (lectures,
+> that didn't cite it, as a sortable table with TL;DRs and a streamed
+> briefing whose themes filter it), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library, **Skylab** (notes and Python notebooks on disk,
@@ -556,17 +557,6 @@ than deleted so the plan doesn't get re-proposed.
         "later stage" **challenger agent**, absorbed here), and spaced
         review of missed questions.
       *(Patrick, 2026-12-17; shaped 2026-12-19.)*
-- [ ] **The pyramid as the way the course reads** — *lowest priority; Patrick
-      is thinking it over (2026-12-17).* Order the concepts from the most
-      foundational at the bottom to the most complex at the top. The Pyramid
-      view (v8.42.0, course controls → View → Pyramid, `knowledge/pyramid.ts`)
-      started that way, rows by height above the foundations, but its browser
-      round added a second pass that **raises every item to just under the
-      lowest item that needs it**, so a concept with no prerequisites can now
-      sit high up beside the one thing that uses it: a tree shaped by the
-      graph, not a ranking by how foundational a concept is. The two are not
-      equivalent. Decide which the pyramid should show (or whether both, as a
-      choice) before changing anything. *(Patrick, 2026-12-17.)*
 - [ ] **Nova shows a lesson's own images** — *built, then parked
       2026-12-20 while Patrick thinks it over.* Nova reads the course's
       lessons (v9.71.0: the open one whole, others with `read_lesson`), but
@@ -2538,10 +2528,12 @@ than deleted so the plan doesn't get re-proposed.
            judgment, so no derived "unlike the rest" signal and no research
            problem. **Still open:** the OpenAlex twin (its
            `related_works`, run on the citers the same way).
-        3. **The period summarized, and its themes.** A short summary of the
-           window's papers in Nova's lecture voice (the weekly briefing),
-           and the papers clustered into a few labelled themes, every claim
-           cited.
+        3. ~~**The period summarized, and its themes.**~~ **Shipped
+           v9.95.0** as the **briefing**: a panel over the table, written
+           on the reader's word by the `briefer` agent (up to 80 papers,
+           citers and related), streamed, every `[n]` a real row, with
+           themes as chips that filter the table; see
+           [docs/history](docs/history/saved-sessions/v9.95.0-frontier-card-stage-3-briefing.md).
         4. **What's still open.** Mine the future-work and limitations
            sections of recent citers and cluster them into open questions,
            each showing who is working on it and how recently. Shares data

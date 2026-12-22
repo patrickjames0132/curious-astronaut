@@ -66,10 +66,10 @@ from __future__ import annotations
 import datetime
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Literal
+from typing import Any, Iterator, Literal
 
 from ...agents import factory
-from ...agents.orchestrators import summarizer
+from ...agents.orchestrators import briefer, summarizer
 from ...agents.orchestrators.summarizer.config import AGENT_ID as SUMMARIZER_ID
 from ...integrations import openalex
 from ...integrations import semantic_scholar as s2
@@ -533,6 +533,165 @@ def details(
         detail_id: {**found[detail_id], "written": False} for detail_id in asked}
     _write_tldrs(summaries, write=write)
     return summaries
+
+
+def _briefed(card: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows a briefing reads: all of them when there are few, else the
+    most cited citers and the related papers most citers recommended.
+
+    Args:
+        card: The window's card.
+
+    Returns:
+        At most ``briefer.MAX_PAPERS`` rows: related papers take up to a
+        quarter of the room (the most recommended first), the citers the rest
+        (the most cited first), and either kind fills what the other leaves.
+    """
+    rows = card["papers"]
+    room = briefer.MAX_PAPERS
+    if len(rows) <= room:
+        return list(rows)
+    citers = sorted((row for row in rows if row.get("relation") != "related"),
+                    key=lambda row: -(row.get("citation_count") or 0))
+    related = sorted((row for row in rows if row.get("relation") == "related"),
+                     key=lambda row: -(row.get("recommended_by") or 0))
+    related_room = min(len(related), max(room // 4, room - len(citers)))
+    return citers[: room - related_room] + related[:related_room]
+
+
+def _brief_inputs(
+    paper: dict, provider: Provider, since: str, until: str, related_from: int
+) -> tuple[dict[str, Any], briefer.Target, list[briefer.BriefPaper]]:
+    """What a briefing reads: the window's card, and the rows it picks with
+    their summaries.
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        related_from: As for :func:`latest`.
+
+    Returns:
+        ``(card, target, papers)``.
+
+    Raises:
+        s2.S2Error: When Semantic Scholar fails.
+        openalex.OpenAlexError: When OpenAlex fails.
+    """
+    card = latest(paper, provider, since, until, related_from=related_from)
+    rows = _briefed(card)
+    found = (details(card["source"], [row["detail_id"] for row in rows if row.get("detail_id")],
+                     write=False)
+             if card["source"] and rows else {})
+    papers = [
+        briefer.BriefPaper(
+            id=row["id"], title=row.get("title") or "Untitled",
+            relation=row.get("relation") or "citer", venue=row.get("venue"),
+            citation_count=row.get("citation_count"), pub_date=row.get("pub_date"),
+            tldr=found.get(row.get("detail_id") or "", {}).get("tldr"),
+            abstract=found.get(row.get("detail_id") or "", {}).get("abstract"),
+        )
+        for row in rows
+    ]
+    target = briefer.Target(title=paper.get("title") or "this paper", since=since, until=until)
+    return card, target, papers
+
+
+def briefing_events(
+    paper: dict,
+    provider: Provider,
+    since: str,
+    until: str,
+    *,
+    fresh: bool = False,
+    peek: bool = False,
+    related_from: int = RELATED_FROM,
+) -> Iterator[tuple[str, Any]]:
+    """The window's briefing (stage 3), streamed: its papers summarized in
+    Nova's lecture voice and grouped into themes, every claim cited.
+
+    Reads the window's card (cached, see :func:`latest`), picks at most
+    ``briefer.MAX_PAPERS`` rows (:func:`_briefed`), fills in their summaries
+    without writing any (:func:`details`, ``write=False``: S2's TL;DRs and
+    the ones written before, else the abstract), and streams the briefer.
+    The finished briefing is cached for a day per provider, paper, window
+    and ``related_from``, like the card it reads; a cached one comes back
+    whole at once.
+
+    Args:
+        paper: The thread's paper: ``{id, arxiv_id?, title?, url?}``.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        fresh: Write it anew instead of using today's.
+        peek: Only today's, if there is one: nothing else is read or
+            written (the card asks on load, so a kept briefing survives a
+            page refresh without a click).
+        related_from: As for :func:`latest`.
+
+    Yields:
+        ``("summary", text)`` each time the summary so far grows, then
+        ``("done", briefing)`` once: ``{summary, sources, themes, read,
+        total}``, the summary citing rows as ``[n]``, ``sources`` mapping each
+        ``n`` to a row's ``id``, themes as ``{label, summary, paper_ids}``,
+        how many rows were read and how many the card lists.
+
+    Raises:
+        s2.S2Error: When Semantic Scholar fails.
+        openalex.OpenAlexError: When OpenAlex fails.
+        Exception: Model failures propagate.
+    """
+    related_from = max(0, min(RELATED_FROM_MAX, related_from))
+    key = f"frontier:v1:brief:{provider}:{paper['id']}:{since}:{until}:{related_from}"
+    if not fresh:
+        cached = cache.get(key, max_age=CACHE_SECONDS)
+        if isinstance(cached, dict):
+            yield "done", cached
+            return
+    if peek:
+        return
+    card, target, papers = _brief_inputs(paper, provider, since, until, related_from)
+    for item in briefer.stream_brief(target, papers):
+        if isinstance(item, str):
+            yield "summary", item
+            continue
+        answer = {**item.model_dump(), "total": len(card["papers"])}
+        if card["source"] is not None and papers:
+            cache.set(key, answer)
+        yield "done", answer
+
+
+def briefing(
+    paper: dict,
+    provider: Provider,
+    since: str,
+    until: str,
+    *,
+    fresh: bool = False,
+    related_from: int = RELATED_FROM,
+) -> dict[str, Any]:
+    """The window's briefing, whole: :func:`briefing_events`' last.
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        fresh: Write it anew instead of using today's.
+        related_from: As for :func:`latest`.
+
+    Returns:
+        The finished briefing (see :func:`briefing_events`).
+
+    Raises:
+        RuntimeError: When the stream ends without one.
+    """
+    for kind, value in briefing_events(paper, provider, since, until, fresh=fresh,
+                                       related_from=related_from):
+        if kind == "done":
+            return dict(value)
+    raise RuntimeError("the briefing ended without an answer")
 
 
 def _tldr_key(detail_id: str) -> str:

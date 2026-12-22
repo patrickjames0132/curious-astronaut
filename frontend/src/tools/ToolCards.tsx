@@ -170,7 +170,8 @@ const CARDS: ToolCard[] = [
     title: 'Frontier',
     blurb:
       'What’s new around the paper: the papers that cited it recently, and related new work ' +
-      'that didn’t, over a window you pick, in a table to sort, search and page through.',
+      'that didn’t, over a window you pick, in a table to sort, search and page through, ' +
+      'with a briefing on where the field went.',
     icon: <HorizonIcon />,
   },
 ]

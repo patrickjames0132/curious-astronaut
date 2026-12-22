@@ -60,7 +60,7 @@ import {
   type CanvasNode,
 } from './look'
 import type { KnowledgeMap } from './model'
-import { pyramidLayout, skippedItems } from './pyramid'
+import { pyramidLayout, skippedItems, type PyramidOrder } from './pyramid'
 import {
   CARD_IMAGE_HEIGHT,
   CARD_LINES,
@@ -133,6 +133,9 @@ export interface KnowledgeGraphProps {
   onPinned: (count: number) => void
   /** Draw the pyramid instead of the force layout (2D only, v8.42.0). */
   pyramid?: boolean
+  /** How the pyramid orders its rows (v9.94.0): by how foundational an item
+   *  is (the default) or as a tree. */
+  pyramidOrder?: PyramidOrder
   /** Which speech bubbles the Graph view shows (v9.82.0): Auto ('fit', the
    *  default), all, or none. */
   pictures?: BubbleMode
@@ -412,6 +415,7 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   const { map, width, height, expanding, focus, fitSignal, lit, anchorId, answered } = props
   const { selected, onOpen, onExpand, onSelect, onClose, engineRef, onPinned, onHover } = props
   const pyramid = !!props.pyramid
+  const pyramidOrder = props.pyramidOrder ?? 'foundations'
   const pictures = props.pictures ?? 'fit'
   const ink = useCanvasInk()
   const hidden = useMemo(() => hiddenCounts(map), [map])
@@ -420,9 +424,9 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   // The pyramid's spots, and what it fades: the rows follow the course's
   // shape alone, the fading what the reader knows.
   const spots = useMemo(
-    () => (pyramid ? pyramidLayout(map) : null),
+    () => (pyramid ? pyramidLayout(map, pyramidOrder) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the rows read nodes and edges only
-    [pyramid, map.nodes, map.edges],
+    [pyramid, pyramidOrder, map.nodes, map.edges],
   )
   const skipped = useMemo(() => (pyramid ? skippedItems(map) : null), [pyramid, map])
   // An item with no place yet starts on its spot, so opening the pyramid

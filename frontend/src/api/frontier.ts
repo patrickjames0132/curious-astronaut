@@ -13,6 +13,7 @@
  */
 
 import type { Provider } from './graph'
+import { readSSE } from './sse'
 
 /** The paper a card is about, as the thread holds it. */
 export interface FrontierPaperRef {
@@ -120,6 +121,96 @@ export async function fetchFrontier(
  * @returns Each id's summaries.
  * @throws With the server's message when the provider fails.
  */
+/** One of a briefing's themes: a direction the window took. */
+export interface FrontierTheme {
+  label: string
+  summary: string
+  /** The rows in it, by `FrontierPaper.id`. */
+  paper_ids: string[]
+}
+
+/** A window's briefing (stage 3): its papers summarized and grouped. */
+export interface FrontierBriefing {
+  /** One or two paragraphs citing rows as `[n]`. */
+  summary: string
+  /** Each `n` the summary cites, to the row's `id`. */
+  sources: Record<string, string>
+  themes: FrontierTheme[]
+  /** How many rows the briefer read. */
+  read: number
+  /** How many rows the card lists. */
+  total: number
+}
+
+/**
+ * Ask for a window's briefing, streamed: one model call, kept for a day on
+ * the server (a kept one arrives whole at once).
+ *
+ * @param query The paper and window, as for {@link fetchFrontier}.
+ * @param fresh Write it anew instead of using today's.
+ * @param onSummary Called with the summary so far, each time it grows.
+ * @param signal Aborts the request.
+ * @returns The finished briefing.
+ */
+export async function fetchFrontierBriefing(
+  query: FrontierQuery,
+  fresh = false,
+  onSummary?: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<FrontierBriefing> {
+  const res = await fetch('/api/frontier/briefing', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...query, fresh }),
+    signal,
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || `Could not write the briefing (${res.status})`)
+  }
+  let found: FrontierBriefing | null = null
+  let failure: string | null = null
+  await readSSE(res, (event, data) => {
+    if (event === 'summary') onSummary?.((data as { text: string }).text)
+    else if (event === 'done') found = data as FrontierBriefing
+    else if (event === 'error') failure = (data as { message: string }).message
+  })
+  if (failure) throw new Error(failure)
+  if (!found) throw new Error('The briefing stopped before it was finished — try again.')
+  return found
+}
+
+/**
+ * Today's briefing for a window, if the server kept one: never writes, so
+ * it's free to ask on load (a kept briefing then survives a page refresh).
+ * Quiet on failure: no answer just means the Write briefing button.
+ *
+ * @param query The paper and window, as for {@link fetchFrontier}.
+ * @param signal Aborts the request.
+ * @returns The kept briefing, or null.
+ */
+export async function peekFrontierBriefing(
+  query: FrontierQuery,
+  signal?: AbortSignal,
+): Promise<FrontierBriefing | null> {
+  try {
+    const res = await fetch('/api/frontier/briefing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...query, peek: true }),
+      signal,
+    })
+    if (!res.ok) return null
+    let found: FrontierBriefing | null = null
+    await readSSE(res, (event, data) => {
+      if (event === 'done') found = data as FrontierBriefing
+    })
+    return found
+  } catch {
+    return null
+  }
+}
+
 export async function fetchFrontierDetails(
   source: Provider,
   ids: string[],
