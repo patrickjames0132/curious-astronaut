@@ -3,7 +3,8 @@
 Description:
 The briefer: the Frontier card's briefing (stage 3), a short summary of a
 window's papers in Nova's lecture voice and those papers grouped into a few
-labelled themes, every claim cited.
+labelled themes, every claim cited; and the Criticisms card's briefing
+(v9.97.0), the state of the critique, citing its criticisms by number.
 
 One call to the researcher's model, over a numbered list of the window's
 papers (which ones is the caller's business: ``services/frontier``). Then
@@ -46,7 +47,14 @@ from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.run import AgentRunResultEvent
 
 from ... import factory, prompts, streams
-from .config import ABSTRACT_CHARS, AGENT_ID, MAX_THEMES, SYSTEM_PROMPT
+from .config import (
+    ABSTRACT_CHARS,
+    AGENT_ID,
+    CRITICISM_CHARS,
+    CRITICISMS_SYSTEM_PROMPT,
+    MAX_THEMES,
+    SYSTEM_PROMPT,
+)
 
 log = logging.getLogger(__name__)
 
@@ -126,10 +134,60 @@ class Briefing(BaseModel):
     read: int
 
 
+class CriticismWay(BaseModel):
+    """One way a criticism was addressed, as the briefer reads it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approach: str
+    how: str = ""
+    tradeoff: str | None = None
+
+
+class CriticismBrief(BaseModel):
+    """One of the card's criticisms, as the briefer reads it (numbered by
+    its place in the list, as on the card).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    summary: str
+    papers: int
+    years: str = ""
+    ways: list[CriticismWay] = []
+
+
+class CriticismsDraft(BaseModel):
+    """The Criticisms briefing as the model returns it, unverified."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str
+
+
+class CriticismsBriefing(BaseModel):
+    """The verified Criticisms briefing.
+
+    ``summary`` cites criticisms as ``[n]``, their numbers on the card;
+    ``cited`` lists the numbers it still cites, in order. ``read`` counts
+    the criticisms it was given.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str
+    cited: list[int]
+    read: int
+
+
 # No model at construction: each run passes `factory.model_for`, so a blank
 # key fails on the call, not on import.
 brief_agent: Agent[None, Draft] = Agent(
     output_type=Draft, instructions=[SYSTEM_PROMPT, prompts.today]
+)
+criticisms_agent: Agent[None, CriticismsDraft] = Agent(
+    output_type=CriticismsDraft, instructions=[CRITICISMS_SYSTEM_PROMPT, prompts.today]
 )
 
 
@@ -184,12 +242,12 @@ def _clean(summary: str, keep: Any) -> str:
     return re.sub(r"[ \t]{2,}", " ", re.sub(r"[ \t]+([.,;:])", r"\1", struck)).strip()
 
 
-def partial_summary(text: str, papers: list[BriefPaper]) -> str:
+def partial_summary(text: str, papers: list[Any]) -> str:
     """The summary so far, as the reader may see it while it streams.
 
     Args:
         text: The summary as far as the model has written it.
-        papers: The papers it was given.
+        papers: What it was given, numbered from 1 (papers, or criticisms).
 
     Returns:
         The text with citations to unknown numbers struck (quietly: the
@@ -254,24 +312,24 @@ async def _brief(target: Target, papers: list[BriefPaper]) -> Briefing:
     return verify(result.output, papers)
 
 
-def stream_brief(target: Target, papers: list[BriefPaper]) -> Iterator[str | Briefing]:
-    """The briefing, streamed: the summary as it's written, then the whole.
+def _stream(
+    agent: Agent[None, Any], output_type: type[BaseModel], prompt: str, given: list[Any]
+) -> Iterator[str | Any]:
+    """Run a briefing agent, streaming its ``summary`` field as it's written.
 
     Args:
-        target: The paper the window is around, and the window.
-        papers: The papers to read, at most ``MAX_PAPERS``.
+        agent: The agent (its output a model with a ``summary``).
+        output_type: Its output type, for Gemini's native structured text.
+        prompt: The prompt.
+        given: What the prompt numbers, from 1, for :func:`partial_summary`.
 
     Yields:
-        The summary so far (a ``str``, :func:`partial_summary`), each time it
-        grows, then the verified :class:`Briefing`, last and once. No papers
-        yields only an empty briefing, with no model call.
+        The summary so far (a ``str``) each time it grows, then the model's
+        unverified output, last and once.
 
     Raises:
-        Exception: Model failures propagate.
+        RuntimeError: When the run ends without an output.
     """
-    if not papers:
-        yield Briefing(summary="", sources={}, themes=[], read=0)
-        return
     model = factory.model_for(AGENT_ID)
     # Gemini sends a function call whole, never as argument deltas, so its
     # output can't stream as a tool; it writes native structured text instead
@@ -279,12 +337,12 @@ def stream_brief(target: Target, papers: list[BriefPaper]) -> Iterator[str | Bri
     as_text = isinstance(model, GoogleModel)
     options: dict[str, Any] = {"model": model}
     if as_text:
-        options["output_type"] = NativeOutput(Draft)
+        options["output_type"] = NativeOutput(output_type)
     buffer = ""
     output_part: int | None = None
     shown = ""
-    final: Draft | None = None
-    for event in streams.drive(brief_agent, _prompt(target, papers), **options):
+    final: Any = None
+    for event in streams.drive(agent, prompt, **options):
         if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
             if event.part.tool_name == streams.OUTPUT_TOOL:
                 output_part = event.index
@@ -312,13 +370,130 @@ def stream_brief(target: Target, papers: list[BriefPaper]) -> Iterator[str | Bri
             continue
         else:
             continue
-        text = partial_summary(streams.partial_text(buffer, "summary"), papers)
+        text = partial_summary(streams.partial_text(buffer, "summary"), given)
         if text and text != shown:
             shown = text
             yield text
     if final is None:
         raise RuntimeError("the briefer's run ended without an output")
-    yield verify(final, papers)
+    yield final
+
+
+def stream_brief(target: Target, papers: list[BriefPaper]) -> Iterator[str | Briefing]:
+    """The briefing, streamed: the summary as it's written, then the whole.
+
+    Args:
+        target: The paper the window is around, and the window.
+        papers: The papers to read, at most ``MAX_PAPERS``.
+
+    Yields:
+        The summary so far (a ``str``, :func:`partial_summary`), each time it
+        grows, then the verified :class:`Briefing`, last and once. No papers
+        yields only an empty briefing, with no model call.
+
+    Raises:
+        Exception: Model failures propagate.
+    """
+    if not papers:
+        yield Briefing(summary="", sources={}, themes=[], read=0)
+        return
+    for item in _stream(brief_agent, Draft, _prompt(target, papers), papers):
+        yield item if isinstance(item, str) else verify(item, papers)
+
+
+def _criticism_lines(number: int, criticism: CriticismBrief) -> str:
+    """One numbered criticism, with its ways, as the prompt lists it.
+
+    Args:
+        number: Its number on the card, from 1.
+        criticism: The criticism.
+
+    Returns:
+        Its lines.
+    """
+    raised = f"raised by {criticism.papers} {'paper' if criticism.papers == 1 else 'papers'}"
+    if criticism.years:
+        raised += f", {criticism.years}"
+    lines = [
+        f"[{number}] {criticism.name} ({raised}) -- {criticism.summary[:CRITICISM_CHARS]}"
+    ]
+    if not criticism.ways:
+        lines.append("    Not yet addressed by any paper raising it.")
+    for way in criticism.ways:
+        line = f"    Addressed: {way.approach}"
+        if way.how:
+            line += f" -- {way.how[:CRITICISM_CHARS]}"
+        line += f" Trade-off: {way.tradeoff}" if way.tradeoff else " (no trade-off stated)"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _criticisms_prompt(title: str, criticisms: list[CriticismBrief]) -> str:
+    """The Criticisms briefing's prompt.
+
+    Args:
+        title: The paper's title.
+        criticisms: Its criticisms, in the card's order.
+
+    Returns:
+        The prompt.
+    """
+    return f"Paper: {title}\n\nCriticisms:\n" + "\n".join(
+        _criticism_lines(number, criticism) for number, criticism in enumerate(criticisms, 1)
+    )
+
+
+def verify_criticisms(
+    draft: CriticismsDraft, criticisms: list[CriticismBrief]
+) -> CriticismsBriefing:
+    """Keep only citations to criticisms the briefer was given.
+
+    Args:
+        draft: The model's output.
+        criticisms: The criticisms it was given, numbered from 1.
+
+    Returns:
+        The briefing: the summary with any citation to a number it wasn't
+        given struck out (and logged), and ``cited``, the numbers it still
+        cites, each once, in the order first cited.
+    """
+    numbers = {str(number) for number in range(1, len(criticisms) + 1)}
+
+    def keep(match: re.Match[str]) -> str:
+        if match.group(1) in numbers:
+            return match.group(0)
+        log.warning("briefer: the criticisms summary cited [%s], which it wasn't given",
+                    match.group(1))
+        return ""
+
+    summary = _clean(draft.summary, keep)
+    cited = list(dict.fromkeys(int(number) for number in _CITATION.findall(summary)))
+    return CriticismsBriefing(summary=summary, cited=cited, read=len(criticisms))
+
+
+def stream_criticisms(
+    title: str, criticisms: list[CriticismBrief]
+) -> Iterator[str | CriticismsBriefing]:
+    """The Criticisms card's briefing, streamed: the state of the critique.
+
+    Args:
+        title: The paper's title.
+        criticisms: Its criticisms, in the card's order (their numbers).
+
+    Yields:
+        The summary so far (a ``str``) each time it grows, then the verified
+        :class:`CriticismsBriefing`, last and once. No criticisms yields only
+        an empty briefing, with no model call.
+
+    Raises:
+        Exception: Model failures propagate.
+    """
+    if not criticisms:
+        yield CriticismsBriefing(summary="", cited=[], read=0)
+        return
+    prompt = _criticisms_prompt(title, criticisms)
+    for item in _stream(criticisms_agent, CriticismsDraft, prompt, criticisms):
+        yield item if isinstance(item, str) else verify_criticisms(item, criticisms)
 
 
 def brief(target: Target, papers: list[BriefPaper]) -> Briefing:

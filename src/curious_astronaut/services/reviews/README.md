@@ -96,12 +96,27 @@ cached card, pinned by `reviewer.place` to the passages it is about, as
 The sections are `services/reader/sections.py`'s, the same the Knowledge
 Graph placer reads.
 
+## The briefing (v9.97.0)
+
+`briefing_events(paper, fresh=, peek=)` is the card's briefing, the state
+of the critique in a paragraph or two (`briefer.stream_criticisms`), in the
+place the lane chart held. **Only from a card already gathered**
+(`cached`): no card, an empty stream and no model call. Each criticism goes
+to the briefer with its name, summary, paper count, years (from its quotes'
+papers, as the card shows them) and ways with their trade-offs; it cites
+them back by number. **Kept as long as the card**, under the card's key
+plus a digest of its criticisms' names and way counts, so Gather again's new
+card never shows the old card's briefing, while an unchanged card keeps
+its own. `peek` answers only a kept one (the card asks on load, so a
+briefing survives a refresh); `fresh` writes it anew.
+
 ## The one service that imports an agent at the top
 
 `services/search/naming` reaches into `agents/` through a function-local
 import, so the search service's other consumers don't construct an agent.
-This package imports the reviewer at the top: building the card *is* the
-reviewer's job, and its only consumer is the route that needs it.
+This package imports the reviewer (and, for the briefing, the briefer) at
+the top: building the card *is* the reviewer's job, and its only consumer
+is the route that needs it.
 
 ## Verified by
 
@@ -111,5 +126,8 @@ quotes from real citers ordered by citation count, the ways asked of the
 citers with abstracts (and none asked without themes), the live fallback, a paper S2 can't name
 (and a 404) answered without a model call, and the cache with `fresh`; the
 notes needing a card already gathered, pinned once per card and source, and
-none for a card without criticisms. The
+none for a card without criticisms; the briefing needing a card, reading
+its criticisms (years and ways included), kept and peeked, written anew
+when fresh, and a regathered card with other criticisms getting its own.
+The
 route's own tests are in `test/curious_astronaut/routes/test_reviews.py`.

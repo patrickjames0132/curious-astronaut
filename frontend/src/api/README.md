@@ -20,8 +20,8 @@ api/
                  contents, where its passages are (a highlight's words and
                  places, an answer's quotes), and the papers its citations
                  name                                       (routes/graph.py)
-  reviews.ts   — the Criticisms card: what the field objected to
-                                                            (routes/reviews.py)
+  reviews.ts   — the Criticisms card: what the field objected to, and
+                 its briefing, streamed                    (routes/reviews.py)
   frontier.ts  — the Frontier card: the papers that cited a paper within
                  a date window, and a page's summaries     (routes/frontier.py)
   sessions.ts  — saved workspaces                          (routes/sessions.py)

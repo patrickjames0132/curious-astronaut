@@ -118,6 +118,187 @@
   flex: none;
 }
 
+/* --- the briefing (Briefing.tsx) -------------------------------------------
+   Where the lane chart stood: Frontier's briefing panel in the card's
+   orange, one line until written, then the state of the critique with its
+   criticisms cited by number. */
+
+.criticisms-briefing {
+  margin: 0 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.criticisms-briefing.open {
+  border-color: color-mix(in srgb, var(--criticisms-ink) 45%, var(--border));
+}
+.criticisms-briefing-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 4px;
+}
+.criticisms-briefing-toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.criticisms-briefing-toggle:disabled {
+  cursor: default;
+}
+.criticisms-briefing-toggle svg {
+  flex: none;
+  color: var(--criticisms-ink);
+}
+.criticisms-briefing-title {
+  margin-right: 6px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.criticisms-briefing-meta {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The fold, at the bar's far end, where a reader looks for one (Patrick,
+   2026-12-21: tucked after the title, it went unnoticed). */
+.criticisms-briefing-fold {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.criticisms-briefing-fold:hover,
+.criticisms-briefing-fold:focus-visible {
+  border-color: var(--criticisms-ink);
+  outline: none;
+}
+.criticisms-briefing-caret {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--motion-pop) var(--ease-rise);
+}
+.criticisms-briefing-caret.open {
+  transform: translateY(1px) rotate(225deg);
+}
+.criticisms-briefing-fold:hover .criticisms-briefing-caret,
+.criticisms-briefing-fold:focus-visible .criticisms-briefing-caret {
+  border-color: var(--text-strong);
+}
+.criticisms-briefing-write,
+.criticisms-briefing-again {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--criticisms-ink);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--criticisms-ink) 16%, transparent);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.criticisms-briefing-again {
+  border-color: var(--border);
+  background: none;
+  color: var(--text);
+}
+.criticisms-briefing-write:hover:not(:disabled),
+.criticisms-briefing-write:focus-visible {
+  background: color-mix(in srgb, var(--criticisms-ink) 28%, transparent);
+}
+.criticisms-briefing-again:hover:not(:disabled),
+.criticisms-briefing-again:focus-visible {
+  border-color: var(--criticisms-ink);
+  color: var(--text-strong);
+}
+.criticisms-briefing-write:disabled,
+.criticisms-briefing-again:disabled {
+  border-color: var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+.criticisms-briefing-writing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Under the title, aligned with its text: the head's 4px + the toggle's
+   8px padding, the 14px icon and the 8px gap. */
+.criticisms-briefing-error {
+  margin: -2px 16px 12px 34px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.criticisms-briefing-body {
+  padding: 2px 16px 14px;
+}
+.criticisms-briefing-body p {
+  max-width: 72ch;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.criticisms-briefing-empty {
+  color: var(--muted);
+}
+/* A citation: its number, a small button that opens that criticism in
+   full. */
+.criticisms-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  margin: 0 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--criticisms-ink) 20%, transparent);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 2px;
+  cursor: pointer;
+}
+.criticisms-cite.pending {
+  cursor: default;
+}
+.criticisms-cite:not(.pending):hover,
+.criticisms-cite:focus-visible {
+  background: color-mix(in srgb, var(--criticisms-ink) 40%, transparent);
+  outline: none;
+}
+
 /* --- filters ------------------------------------------------------------- */
 
 .criticisms-filters {

@@ -9,7 +9,8 @@
  * dashed "Not yet addressed". Every pair is the same height, its quotes and
  * ways scrolling within it. Addressed isn't settled
  * (Patrick): a way has its own downsides, and a criticism can be met several
- * ways and stay live. A click on a pair opens it in full. Every paper on the
+ * ways and stay live. A click on a pair opens it in full; above the pairs,
+ * Nova's briefing (`Briefing`) says where the critique stands. Every paper on the
  * card opens in a new Exploration by its title, with Abstract, PDF and Show
  * in Citation Graph beside it. Not conference reviews: the card reads the
  * literature, and says where its critiques come from.
@@ -44,6 +45,7 @@ import { openPaper, showCiterInGraph } from '../store/workspace'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
 import PaperLinks from '../ui/PaperLinks'
+import Briefing from './Briefing'
 import { takeFocus } from './focus'
 import './criticisms.css'
 
@@ -825,6 +827,20 @@ export default function Criticisms({
     },
     [setPinnedId, criticisms, filter, remember],
   )
+  // A briefing's citation opens its criticism in full, the filter first
+  // showing every criticism if it hid that one, so the pair is there to
+  // fly from.
+  const openFromBriefing = useCallback(
+    (number: number) => {
+      const criticism = criticisms?.[number - 1]
+      if (criticism && !passes(criticism, filter)) {
+        setFilter('all')
+        remember({ filter: 'all' })
+      }
+      setFull(number)
+    },
+    [criticisms, filter, remember],
+  )
   // Opened from a Reader note's card ("Read in Criticisms"): at that
   // criticism, once the criticisms are on the page.
   useEffect(() => {
@@ -942,6 +958,13 @@ export default function Criticisms({
                     <p className="criticisms-source" data-tour="criticisms-source">
                       {provenance(state.card)}
                     </p>
+                    {paper && (
+                      <Briefing
+                        paper={paper}
+                        criticisms={state.card.themes}
+                        onOpen={openFromBriefing}
+                      />
+                    )}
                     <div
                       className="criticisms-filters"
                       role="group"
