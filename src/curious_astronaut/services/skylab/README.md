@@ -75,6 +75,17 @@ is how Skylab finds the folder again**, so:
 - A name collision never takes over someone else's folder: `locate` numbers
   the new one (`Deep RL 2`).
 
+**A library source's folder** (2026-12-22, `locate_source`, the source
+home's Skylab card): `Library/<source>`. One top-level `Library` folder
+(`{"kind": "library", "id": "library"}`) holds a folder per source
+(`{"kind": "source", "id", "title"}`), both found by marker like the rest,
+so a source folder renamed or dragged out of `Library` is still found, and a
+title that changed refreshes the marker's `title` (what Nova calls it), not
+the folder's name. Patrick's choices: in `Library`, since a source belongs
+to the library and not to an exploration; named after the source's title as
+it is, a filename included; and **removing the source leaves the folder**,
+as an exploration's folder outlives the exploration.
+
 **Folders appear when a paper's Skylab card is opened** (Patrick,
 2026-12-02, loosening the OnePager's "on first write"), never for every
 paper opened, so the tree doesn't fill with empty folders. A card opened in
@@ -163,6 +174,19 @@ into any notebook leaving a paper's folder without one, so a notebook keeps
 its paper wherever it goes. The rename and move routes also rewrite the
 chats asked beside the file (`storage/sessions.move_skylab_paths`). The rare
 cases this leaves are listed in `frontend/src/skylab/README.md`.
+
+**A library source's folder grounds Nova too** (2026-12-22):
+`_paper_above` reads a `source` marker as `{id, ref, title, source}`, its id
+and ref the source's `source:<id>`. It names no exploration. A notebook
+carrying it, copies and moves take it unchanged; the frontend tells it by
+`source`. **But it isn't read whole**, as a paper is: a textbook's first
+60,000 characters on every question cost a lot and were its front matter
+(Patrick, in the first browser test). `assistant/context._source_passages`
+lends its `SOURCE_PASSAGES` best passages for the question (the library's
+search, scoped to the source), said to be excerpts so Nova never reads what
+it wasn't handed as what the book leaves out, with no "Read" step; Nova
+searches the library for more. No table of contents: the search answers
+"where is it covered" too, and the outline cost on every question.
 
 ## Notebooks (v9.19.0)
 

@@ -158,10 +158,21 @@ _read_lesson_tool: Tool[ResearcherDeps] = Tool(read_lesson, prepare=_if_course, 
 # Editing the notebook rides the same gate (v9.36.0): Autonomous only.
 _write_cell_tool: Tool[ResearcherDeps] = Tool(write_cell, prepare=_if_kernel, sequential=True)
 _insert_cell_tool: Tool[ResearcherDeps] = Tool(insert_cell, prepare=_if_kernel, sequential=True)
-# The ungated three are gated by a quick response alone (v8.30.0).
-_read_paper_tool: Tool[ResearcherDeps] = Tool(read_paper, prepare=_unless_quick, sequential=True)
-_expand_node_tool: Tool[ResearcherDeps] = Tool(expand_node, prepare=_unless_quick, sequential=True)
-_show_figure_tool: Tool[ResearcherDeps] = Tool(show_figure, prepare=_unless_quick, sequential=True)
+# The numbered-paper three ride the numbered list (2026-12-22): with no paper
+# numbered they can only fail, and a library source's Reader, course or
+# Skylab folder numbers none, so Nova called read_paper(1) there and the
+# answer showed "Tried paper #1" (Patrick). Checked before every step, so a
+# paper find_papers numbers mid-answer brings them back. Quick has none.
+async def _if_papers(
+    ctx: RunContext[ResearcherDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    """Offer the tools that take a paper's [n] only while some paper is numbered."""
+    return tool_def if ctx.deps.nodes and not ctx.deps.quick else None
+
+
+_read_paper_tool: Tool[ResearcherDeps] = Tool(read_paper, prepare=_if_papers, sequential=True)
+_expand_node_tool: Tool[ResearcherDeps] = Tool(expand_node, prepare=_if_papers, sequential=True)
+_show_figure_tool: Tool[ResearcherDeps] = Tool(show_figure, prepare=_if_papers, sequential=True)
 
 # sequential=True everywhere: PydanticAI runs a turn's tool calls
 # concurrently by default, but these tools mutate shared deps state —

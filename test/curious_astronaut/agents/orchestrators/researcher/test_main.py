@@ -1499,6 +1499,19 @@ def test_read_lesson_is_offered_only_beside_a_course(monkeypatch):
     assert "read_lesson" not in seen["tools"]
 
 
+def test_the_numbered_paper_tools_are_offered_only_with_a_paper_numbered(monkeypatch):
+    """2026-12-22: a library source's views number no paper, and read_paper(1)
+    there could only fail ("Tried paper #1", Patrick)."""
+    for nodes, expected in [(NODES, True), ([], False)]:
+        seen: dict = {}
+        model = scripted([final("ok", [], kind="conversational")], seen=seen)
+        monkeypatch.setattr(researcher.main.store, "list_sources", lambda: [])
+        with researcher.agent.override(model=model):
+            list(researcher.answer("why?", None if not nodes else SEED, nodes))
+        for name in ("read_paper", "expand_node", "show_figure"):
+            assert (name in seen["tools"]) is expected, name
+
+
 # --- what the counts are counting (v9.33.0) ----------------------------------
 
 

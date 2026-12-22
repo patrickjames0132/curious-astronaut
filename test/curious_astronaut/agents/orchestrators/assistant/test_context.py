@@ -11,6 +11,8 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+import pytest
+
 from curious_astronaut.agents.orchestrators.assistant.context import (
     concept_names,
     course_context,
@@ -298,3 +300,49 @@ def test_a_library_sources_course_lends_no_numbered_paper():
     paper = {"id": "1312.5602", "title": "Playing Atari"}
     assert course_paper({"source": paper}) is not None
     assert course_paper({"source": {"id": "source:sutton", "title": "Sutton & Barto"}}) is None
+
+
+def test_skylab_lends_a_library_source_by_its_passages_alone(monkeypatch):
+    """2026-12-22 (Patrick: reading a textbook whole cost too much): never the
+    whole source, no "Read" step; its passages on the question, said to be excerpts."""
+    from curious_astronaut.agents.orchestrators.assistant import context
+    from curious_astronaut.services.skylab import workspace
+
+    folder = workspace.locate_source("book1", "Sutton & Barto")
+    searched = []
+
+    def search(query, top_k=None, source_ids=None):
+        searched.append((query, top_k, source_ids))
+        return [{"source_id": "book1", "page": 32, "text": "A k-armed bandit."}]
+
+    monkeypatch.setattr(context, "reading_context", lambda *_args, **_kwargs: pytest.fail("read whole"))
+    monkeypatch.setattr(context.library, "search", search)
+    block, read = context.skylab_context(
+        {"file": f"{folder}/notes.md", "content": "Bandits."}, "s2", "what is a bandit?"
+    )
+    assert "folder of the library source “Sutton & Barto”" in block
+    assert "only its passages that best match the question" in block
+    assert "[Sutton & Barto, p.32]\nA k-armed bandit." in block
+    assert searched == [("what is a bandit?", context.SOURCE_PASSAGES, ["book1"])]
+    assert read == ""
+
+
+def test_the_reader_lends_a_source_its_page_and_passages_not_the_whole_book(monkeypatch):
+    """2026-12-22: a paper is lent whole; a library source, the page in view
+    and its passages on the question."""
+    from curious_astronaut.agents.orchestrators.assistant import context
+
+    pages = ["Front matter. " * 100, "Bandits are the simplest problem.", "Chapter 3."]
+    monkeypatch.setattr(context.pdf_service, "paper_pdf_url", lambda ref, provider: "source:book1")
+    monkeypatch.setattr(context.pdf_service, "get_pdf_pages", lambda url: {"pages": pages})
+    monkeypatch.setattr(
+        context.library,
+        "search",
+        lambda query, top_k=None, source_ids=None: [{"page": 40, "text": "Action values."}],
+    )
+    block, error = context.reading_context("source:book1", "page:2", "s2", "Sutton & Barto", "why?")
+    assert error == ""
+    assert block.startswith("THE PAGE THEY ARE READING: page 2 of 'Sutton & Barto'")
+    assert "Bandits are the simplest problem." in block
+    assert "[Sutton & Barto, p.40]\nAction values." in block
+    assert "Front matter." not in block and "Chapter 3." not in block

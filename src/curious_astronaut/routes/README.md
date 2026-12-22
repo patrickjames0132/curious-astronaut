@@ -624,7 +624,7 @@ short-circuit is service-level behavior, tested in
 | `POST /api/skylab/rename` | rename a file or folder where it sits; 409 when the name is taken. Saved chats asked beside it follow it (v9.21.0) |
 | `POST /api/skylab/move` | move a file or folder into another folder, `{path, to}` (`""` the top); 409 when the name is taken there, 400 for a folder into itself (v9.18.0, the tree's drag-and-drop). Notebooks leaving a paper's folder take its paper with them, and saved chats follow (v9.21.0) |
 | `POST /api/skylab/trash` | move a file or folder to the system Trash, never a delete for good |
-| `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, made if missing |
+| `POST /api/skylab/locate` | the folder an exploration (and optionally one of its papers) owns, or with `{source}` a library source's (`Library/<source>`, 2026-12-22), made if missing |
 | `GET /api/skylab/paper?path=` | the paper a file's folder belongs to, `{paper: {id, ref, title}}`, `null` outside a paper's folder (v9.21.0: what a section Nova names links to) |
 | `GET /api/skylab/chats?path=` | the explorations whose chats asked Nova about a file, and the one it was made in: `{explorations: [{id, name, questions, chat}], home}` (v9.21.0: Nova's panel points to the chats, since chats are each exploration's and Skylab is global; the banner over the file names `home`) |
 

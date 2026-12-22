@@ -266,8 +266,8 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
               : '')
           : 'Open a note or notebook to ask Nova about it',
         tip:
-          'Nova reads the note or notebook as it stands on screen, and the paper whose folder ' +
-          'it’s in. Highlight a passage, a line of code or an output for Explain, Simplify or ' +
+          'Nova reads the note or notebook as it stands on screen, and the paper or library ' +
+          'source whose folder it’s in. Highlight a passage, a line of code or an output for Explain, Simplify or ' +
           'Chat. On an error, Fix with Nova asks why the cell failed. ' +
           (autonomous
             ? 'In Autonomous it edits and runs the notebook itself, within the budget set ' +
@@ -275,7 +275,7 @@ export function useSkylabView(open: boolean, provider: Provider): AssistantView 
             : 'Its changes are proposals: Accept or Reject each in the file or under the ' +
               'answer, and Undo one accepted. ') +
           'A section, equation or figure of the paper it names is a link into the ' +
-          'paper’s Reader. It talks in the chat you were last in (switch it under the title).',
+          'paper’s Reader (a library source’s opens its Reader). It talks in the chat you were last in (switch it under the title).',
         placeholder: file
           ? `Ask Nova about ${tag.title}…`
           : 'Open a note or notebook to ask Nova about it',
