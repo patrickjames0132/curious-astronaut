@@ -339,6 +339,45 @@ enough to ship.
 The candidate gathering is adapted from `feature/visuals`' `figures.py`,
 which built and reviewed it on 2026-10-16.
 
+## Interactive visuals (v9.107.0)
+
+`widgets.py`'s `write_widget` writes one interactive visual for a concept:
+step 2 of the interactive-visuals ticket. It writes in the frontend's
+**free-form format** (`frontend/src/visuals/README.md`): a TSX module whose
+default export is a React component that draws its own SVG, with D3 for
+geometry and motion for animation, inside the house kit, importing nothing
+else. The prompt (`config.WIDGET_PROMPT`) is that format's API plus the bar
+a visual has to meet: the concept drawn in its own shape, never forced onto
+axes; the thing itself manipulated; a process played step by step with
+motion; nothing unexplained (intro, each control, legend, readout, each Try
+this); the maths exact and the randomness seeded.
+
+It started in the kit's fixed template, data for a plot. The tutor's first
+visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
+
+- **Two worked examples**, the frontend's hand-written visuals
+  (`frontend/src/visuals/examples/`, an MDP and a convolution), follow the
+  prompt, license headers stripped (`examples_block`). They live in the
+  frontend, typechecked, linted and shown on the gallery; the frontend build
+  copies their source into the bundle's `nova-examples/`, and they are read
+  from there (`examples_dir`, the bundle `app.py` serves), in a checkout and
+  an installed wheel alike. An unbuilt frontend means a prompt without
+  examples, and a warning; the app can't run unbuilt anyway.
+- **Plain text out**, the module in a ```tsx fence (`extract_code` takes the
+  longest block): a model writes code better in a fence than escaped inside
+  JSON. Room for 16,000 tokens (`SETTINGS`); the examples run about 5,000.
+- **Repair, not validation, here.** Python can't run the visual, so the
+  frontend's sandbox compiles it, checks it and presses its buttons; a
+  failure comes back as `previous` + `problems` and the same call repairs it
+  (the frontend allows one repair).
+- The house's design system (`frontend/src/visuals/house/README.md`): the
+  card's parts in order, a five-class type scale inside the picture, and a
+  closed palette of the house's colour variables, spelled out in the prompt
+  and enforced by the sandbox, so a visual that strays is repaired.
+- The route (`POST /api/knowledge/widget`) caches by concept and lesson; a
+  repair replaces the cached attempt it fixed, and so does `fresh`
+  (Regenerate, and Try again after a failure).
+
 ## Verified by
 
 `test/curious_astronaut/agents/orchestrators/tutor/test_main.py` covers the
@@ -369,3 +408,9 @@ lesson and a synthesis, and not at all when the tutor left it empty. The routes'
 caching and degradation are tested in `test/curious_astronaut/routes/test_knowledge.py`,
 including a lesson's `sources` and `summary` frames streaming and replaying, and a library
 that gains the subject keying a new lesson.
+
+`test_widgets.py` covers the visual prompt: both examples in it from the
+built bundle, headers stripped, and none (with a warning) when the frontend
+isn't built; a first attempt carrying the concept and its lesson; a repair
+carrying the attempt and its problems; and the module taken out of its
+fence.

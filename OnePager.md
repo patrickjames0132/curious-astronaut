@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.106.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v9.107.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1909,12 +1909,31 @@ than deleted so the plan doesn't get re-proposed.
         **[Mafs](https://mafs.dev)** (MIT): picture first, things dragged
         on the plot, steps animated. Two hand-written widgets (gradient
         descent, a matrix warping the grid) at `#visuals` set the bar.
-        - **Step 2, next:** the tutor writes widgets in this template.
-          Their `scene` and `readout` are code, so they run sandboxed (an
-          iframe with no network, as on `feature/visuals`), with the kit
-          inside it.
+        - **Step 2 shipped in v9.107.0: Nova writes them, free-form.** The
+          tutor's first widgets in the template showed its limit: it puts
+          every concept on an x–y plot, so an MDP came out on axes labelled
+          "arbitrary units". Now a visual is a React component drawing its
+          own SVG (D3, motion) inside the **house kit**, which owns the
+          structure, a five-class type scale and a closed palette; a
+          sandboxed frame compiles it, checks all of that, presses its
+          Try this buttons, and sends failures back for one repair. Two
+          hand-written examples (an MDP, a convolution) are the prompt's
+          worked examples. Asked for at `#visuals` (Ask Nova, Regenerate).
+          The story: `docs/history/nova-and-lectures/v9.107.0-nova-writes-interactive-visuals.md`.
+        - **Next: Refine** (Patrick, 2026-12-22): a box under a visual to
+          ask Nova for changes ("make the car slower", "add a graph of the
+          probability distribution alongside this MCMC state graph"). Nova
+          gets the current code and the request, returns the whole revised
+          module through the same checks and repair; versions stack with a
+          "← Previous version"; the kept one becomes the cached visual. The
+          last few requests go in the prompt so "no, the other arrow" makes
+          sense. Whole rewrites first (a minute each); targeted edits, as
+          Skylab's edits-as-tools, if that proves slow.
         - **Step 3:** where they live: inline in a lesson, on the pyramid
-          cards, or both.
+          cards, or both; made on request ("Show me") or with the lesson;
+          grounded in the concept's lesson (the route already takes one).
+        - **Maybe:** Mafs back as a house part, for concepts that really are
+          a function's graph.
 
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):

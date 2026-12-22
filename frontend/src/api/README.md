@@ -14,8 +14,9 @@ api/
   graph.ts     — graph, expand, links between papers, paper detail, figures,
                  code links, category tags (routes/graph.py)
   knowledge.ts — the knowledge network: expand an item, stream its lesson,
-                 find a written lesson's images, and place the course in the
-                 paper for the Reader's notes (routes/knowledge.py)
+                 find a written lesson's images, place the course in the
+                 paper for the Reader's notes, and ask for an interactive
+                 visual (writeWidget, v9.107.0) (routes/knowledge.py)
   reader.ts    — the Reader card's structured document, its PDF's URL and
                  contents, where its passages are (a highlight's words and
                  places, an answer's quotes), and the papers its citations

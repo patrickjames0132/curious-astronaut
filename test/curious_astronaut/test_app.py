@@ -67,6 +67,26 @@ def test_spa_serves_real_files_and_falls_back(tmp_path, monkeypatch):
     assert b"atlas" in web.get("/some/spa/route").data  # SPA fallback -> index.html
 
 
+def test_the_widget_frame_is_locked_down_and_its_assets_are_shareable(tmp_path, monkeypatch):
+    """Interactive visuals (v9.107.0): the sandboxed frame names this server
+    as the only source of code and reaches nothing; the built assets carry
+    CORS, since the frame's opaque origin loads them cross-origin."""
+    (tmp_path / "visual.html").write_text("<html>frame</html>")
+    (tmp_path / "index.html").write_text("<html>app</html>")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "visual.js").write_text("run()")
+    monkeypatch.setattr(app_module, "FRONTEND_DIST", tmp_path)
+
+    web = client()
+    policy = web.get("/visual.html").headers["Content-Security-Policy"]
+    assert "default-src 'none'" in policy
+    assert "script-src http://localhost 'unsafe-eval'" in policy
+    assert "connect-src" not in policy  # default-src 'none' shuts the network
+    assert web.get("/assets/visual.js").headers["Access-Control-Allow-Origin"] == "*"
+    assert "Content-Security-Policy" not in web.get("/").headers
+    assert "Access-Control-Allow-Origin" not in web.get("/index.html").headers
+
+
 def test_unbuilt_frontend_gets_a_hint(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, "FRONTEND_DIST", tmp_path / "missing")
     response = client().get("/")

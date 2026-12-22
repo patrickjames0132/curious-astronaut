@@ -385,6 +385,15 @@
   font-size: 20px;
   color: var(--text-strong);
 }
+.vis-gallery-section {
+  max-width: 680px;
+  margin: 8px auto 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .vis-gallery-lede {
   max-width: 680px;
   margin: 0 auto 24px;
@@ -393,4 +402,80 @@
 }
 .vis-gallery .vis-widget {
   margin: 0 auto 32px;
+}
+
+/* A tutor-written widget (v9.107.0): its sandboxed frame, where its request
+   stands, and its code on demand. */
+.vis-tutor {
+  max-width: 680px;
+  margin: 0 auto 32px;
+}
+.vis-sandbox {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+.vis-status {
+  padding: 18px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.vis-tutor-tools {
+  display: flex;
+  gap: 14px;
+}
+.vis-status-hint {
+  opacity: 0.7;
+}
+.vis-code-toggle {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.vis-code-toggle:hover {
+  color: var(--text);
+}
+.vis-code {
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px 14px;
+  background: var(--chip);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+.vis-broken .vis-pill {
+  margin-top: 10px;
+}
+
+/* The gallery's ask box. */
+.vis-ask {
+  display: flex;
+  gap: 8px;
+  max-width: 680px;
+  margin: 0 auto 28px;
+}
+.vis-ask input {
+  flex: 1;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14px;
+}
+.vis-ask input:focus {
+  outline: none;
+  border-color: var(--vis-input, var(--accent));
 }

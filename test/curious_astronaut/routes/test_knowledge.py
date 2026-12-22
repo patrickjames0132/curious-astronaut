@@ -606,6 +606,46 @@ def test_a_pdf_placement_without_the_pdf_extra_is_empty(client, monkeypatch):
     assert client.post("/api/knowledge/place", json=body).get_json() == {"sections": {}}
 
 
+def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
+    """Interactive visuals (v9.107.0): cached by concept and lesson; a repair
+    sends the attempt and its problems, and replaces the cached one; so does
+    a fresh one (Regenerate)."""
+    calls = []
+
+    def write_widget(concept, lesson, previous, problems):
+        calls.append((concept, lesson, previous, problems))
+        return f"return {len(calls)}"
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
+    body = {"concept": " Momentum ", "lesson": "It averages."}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+    assert calls == [("Momentum", "It averages.", "", [])]
+
+    repair = {**body, "previous": "return 1", "problems": ["It has no title.", " "]}
+    assert client.post("/api/knowledge/widget", json=repair).get_json() == {"source": "return 2"}
+    assert calls[-1] == ("Momentum", "It averages.", "return 1", ["It has no title."])
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 2"}
+
+    # Regenerate: a fresh one, which replaces the cached one too.
+    fresh = {**body, "fresh": True}
+    assert client.post("/api/knowledge/widget", json=fresh).get_json() == {"source": "return 3"}
+    assert calls[-1] == ("Momentum", "It averages.", "", [])
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 3"}
+    assert len(calls) == 3
+
+
+def test_a_widget_needs_a_concept_and_a_failure_is_a_502(client, monkeypatch):
+    assert client.post("/api/knowledge/widget", json={"concept": "  "}).status_code == 400
+
+    def fail(*args):
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", fail)
+    response = client.post("/api/knowledge/widget", json={"concept": "Momentum"})
+    assert response.status_code == 502
+
+
 SOURCE_ITEM = {"title": "Reinforcement Learning", "kind": "paper", "paper_id": "source:sutton"}
 
 
