@@ -206,7 +206,7 @@ function PdfPage({
       {[...lit, ...marked].map(([left, top, right, bottom], index) => (
         <div
           key={index}
-          className={`reader-pdf-lit${index >= lit.length ? ' criticism' : ''}`}
+          className={`reader-pdf-lit${index >= lit.length ? ' is-criticism' : ''}`}
           aria-hidden="true"
           style={{
             left: left * scale,

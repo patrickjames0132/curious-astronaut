@@ -348,6 +348,20 @@ remount rejoins).
   `.away`) comes back. The view is portalled into `.frontier-main`, since
   `.frontier-inner` is a size container and would trap it. Hovered, a
   question wears a green outline. Not remembered: a moment's view.
+* **A quote's buttons** (v9.106.0; Patrick: the open questions "have none
+  of the buttons" the Criticisms card's quotes have): under each quote,
+  `ui/QuoteTools`, as there: Abstract ↗ / PDF ↗, **Show in Citation
+  Graph** and **Open in Reader**, chips with the tools' marks, a little
+  apart from the line naming the paper (Patrick: "a little too close for
+  comfort"). The card hands them down as `QuoteActions` (with the title's
+  `onOpen`). The graph button sets `returnTo: { tool: 'frontier', from:
+  'graph' }`, so the graph offers **Back to Frontier** (`tools/ReturnPill`),
+  to the same tab and page. A citer is added to the graph when it isn't
+  drawn, as Criticisms adds one; a **related paper** only shows where the
+  graph already draws it, since it doesn't cite this paper (an edge to it
+  would say it did): otherwise the button is greyed out, the tooltip saying
+  why. Open in Reader opens the paper's Reader at the quote (`reader/openReaderAt`,
+  as on the Criticisms card), the quote lit and scrolled to.
 * **Paged** as the Criticisms card's pairs are (Patrick, 2026-12-22): a bar
   over the questions that sticks to the top, "1–5 of 6 open questions",
   then `ui/Pager`'s « ‹ Page [n] of N › » and Per page (3, 5 or 10, five

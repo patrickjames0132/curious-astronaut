@@ -42,10 +42,11 @@ import { usePinnedEntry } from '../contents/ContentsRail'
 import { useAppDispatch, useAppSelector } from '../store'
 import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
+import { openReaderAt } from '../reader/openReaderAt'
+import QuoteTools from '../ui/QuoteTools'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
-import PaperLinks from '../ui/PaperLinks'
 import { FullView, ResizeMark } from '../ui/openInFull'
 import Briefing from './Briefing'
 import { takeFocus } from './focus'
@@ -197,25 +198,32 @@ interface PaperActions {
   onOpen: (paper: CitingPaper) => void
   /** Show a paper in this paper's Citation Graph. */
   onShow: (paper: CitingPaper) => void
+  /** Open a paper's Reader, at its quote when there is one. */
+  onRead: (paper: CitingPaper, quote: string | null) => void
 }
 
 /**
  * A paper on the card, raising or addressing a criticism: its title (which
  * opens it in a new Exploration, as Frontier's titles do), year and
- * citations, then Abstract, PDF and Show in Citation Graph.
+ * citations, then Abstract, PDF, and the Citation Graph's and Reader's
+ * buttons (`ui/QuoteTools`, shared with Frontier's open questions).
  *
  * @param props Component props.
  * @param props.paper The paper.
+ * @param props.quote Its words quoted on the card, for the Reader to open
+ *   at; null for a way (written from the abstract).
  * @param props.actions What the line can do.
  * @param props.tour Its `data-tour` anchor, on the first one.
  * @returns The line.
  */
 function PaperLine({
   paper,
+  quote,
   actions,
   tour,
 }: {
   paper: CitingPaper
+  quote: string | null
   actions: PaperActions
   tour?: string
 }) {
@@ -239,21 +247,23 @@ function PaperLine({
         </button>
         {meta && <span className="criticism-paper-meta"> · {meta}</span>}
       </p>
-      <p className="criticism-paper-actions" data-tour={tour}>
-        <PaperLinks paper={paper} small />
-        <button
-          type="button"
-          className="criticism-graph"
-          onClick={() => actions.onShow(paper)}
-          title={
+      <QuoteTools
+        paper={paper}
+        tour={tour}
+        show={{
+          title:
             drawn === false
               ? 'Add this paper to this paper’s Citation Graph, among the papers citing it, and show it there'
-              : 'Show this paper in this paper’s Citation Graph'
-          }
-        >
-          Show in Citation Graph
-        </button>
-      </p>
+              : 'Show this paper in this paper’s Citation Graph',
+          onClick: () => actions.onShow(paper),
+        }}
+        read={{
+          title: quote
+            ? 'Open this paper in the Reader, at this quote, lit'
+            : 'Open this paper in the Reader',
+          onClick: () => actions.onRead(paper, quote),
+        }}
+      />
     </div>
   )
 }
@@ -280,7 +290,7 @@ function Quote({
     <figure className="criticism-quote">
       <blockquote>“{quote.text}”</blockquote>
       <figcaption>
-        <PaperLine paper={quote.paper} actions={actions} tour={tour} />
+        <PaperLine paper={quote.paper} quote={quote.text} actions={actions} tour={tour} />
       </figcaption>
     </figure>
   )
@@ -305,7 +315,7 @@ function Way({ way, actions }: { way: CriticismWay; actions: PaperActions }) {
           <span>Trade-off:</span> {way.tradeoff}
         </p>
       )}
-      <PaperLine paper={way.paper} actions={actions} />
+      <PaperLine paper={way.paper} quote={null} actions={actions} />
     </div>
   )
 }
@@ -682,7 +692,23 @@ export default function Criticisms({
     },
     [dispatch, thread.id],
   )
-  const actions = useMemo<PaperActions>(() => ({ drawn, onOpen, onShow }), [drawn, onOpen, onShow])
+  const onRead = useCallback(
+    (citer: CitingPaper, quote: string | null) => {
+      // As onOpen picks the id, then the Reader, at the quote.
+      void dispatch(
+        openReaderAt(
+          citer.arxiv_id
+            ? { seed: citer.arxiv_id, provider, quote }
+            : { seed: citer.id, provider: 's2', quote },
+        ),
+      )
+    },
+    [dispatch, provider],
+  )
+  const actions = useMemo<PaperActions>(
+    () => ({ drawn, onOpen, onShow, onRead }),
+    [drawn, onOpen, onShow, onRead],
+  )
 
   const listed = (criticisms ?? [])
     .map((criticism, index) => ({ criticism, number: index + 1 }))

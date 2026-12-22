@@ -46,9 +46,10 @@ import {
   type FrontierQuery,
   type Provider,
 } from '../api'
-import { useAppDispatch } from '../store'
-import type { ThreadRecord } from '../store/explorations'
-import { openPaper } from '../store/workspace'
+import { useAppDispatch, useAppSelector } from '../store'
+import { threadReturnSet, type ThreadRecord } from '../store/explorations'
+import { openPaper, showCiterInGraph } from '../store/workspace'
+import { openReaderAt } from '../reader/openReaderAt'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy, useBusy } from '../tools/busy'
 import { useFeatureReady } from '../setup/readiness'
@@ -100,7 +101,7 @@ import {
 import { useRelatedFrom } from './relatedFrom'
 import { usePresence } from '../ui/usePresence'
 import Briefing, { forgetBriefings } from './Briefing'
-import OpenQuestions, { forgetOpenQuestions } from './OpenQuestions'
+import OpenQuestions, { forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
 import './frontier.css'
 
 /** Authors named on a row before "et al.". */
@@ -1141,6 +1142,65 @@ export default function Frontier({
     },
     [dispatch, provider, source],
   )
+  // The open questions' quotes, as the Criticisms card's (v9.106.0):
+  // Show in Citation Graph and Open in Reader.
+  const graph = useAppSelector((state) => state.workspace.graph)
+  const discovered = useAppSelector((state) => state.workspace.discoveredNodes)
+  const drawn = useCallback(
+    (paper: FrontierPaper) =>
+      graph
+        ? [...graph.nodes, ...discovered].some(
+            (node) =>
+              node.id === paper.id || (!!paper.arxiv_id && node.arxiv_id === paper.arxiv_id),
+          )
+        : undefined,
+    [graph, discovered],
+  )
+  const threadId = thread.id
+  const quoteActions = useMemo<QuoteActions>(
+    () => ({
+      onOpen,
+      // A citer can always be placed, among the papers citing this one; a
+      // related paper only where the graph already draws it, since it
+      // doesn't cite this one (an edge to it would say it did).
+      canShow: (paper) => paper.relation === 'citer' || drawn(paper) === true,
+      showTitle: (paper) =>
+        paper.relation === 'related' && drawn(paper) !== true
+          ? 'Not in this paper’s Citation Graph: a related paper, which doesn’t cite it'
+          : drawn(paper) === false
+            ? 'Add this paper to this paper’s Citation Graph, among the papers citing it, and show it there'
+            : 'Show this paper in this paper’s Citation Graph',
+      onShow: (paper) => {
+        // The Citation Graph then offers the way back here.
+        dispatch(threadReturnSet({ id: threadId, returnTo: { tool: 'frontier', from: 'graph' } }))
+        void dispatch(
+          showCiterInGraph({
+            id: paper.id,
+            arxiv_id: paper.arxiv_id,
+            title: paper.title || '(untitled)',
+            authors: paper.authors,
+            year: paper.year,
+            citation_count: paper.citation_count,
+            url: paper.url,
+            abstract: null,
+            rels: ['citation'],
+            is_seed: false,
+          }),
+        )
+      },
+      onRead: (paper, quote) => {
+        // The id as onOpen picks it, then the Reader, at the quote.
+        void dispatch(
+          openReaderAt(
+            paper.arxiv_id
+              ? { seed: paper.arxiv_id, provider, quote }
+              : { seed: paper.id, provider: source ?? provider, quote },
+          ),
+        )
+      },
+    }),
+    [dispatch, drawn, onOpen, provider, source, threadId],
+  )
 
   const narrowed = card ? listed.length !== card.papers.length : false
   // Auto-summarize, in the TL;DR's header, or the Paper's when the TL;DR
@@ -1357,7 +1417,7 @@ export default function Frontier({
                   ))}
                   {tab === 'open' &&
                     (query && state.partial !== 'start' ? (
-                      <OpenQuestions query={query} papers={card.papers} onOpen={onOpen} />
+                      <OpenQuestions query={query} papers={card.papers} actions={quoteActions} />
                     ) : (
                       <p className="frontier-loading">
                         <span className="spin" /> Finding the rest of the window first…
