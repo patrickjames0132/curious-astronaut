@@ -181,10 +181,12 @@ function Frame() {
     }
   }, [drawn, fail])
 
-  // The app sizes the frame to its content.
+  // The app sizes the frame to its content: the body's own height, since
+  // the document's scroll height never drops below the frame's, so a
+  // shorter version after a taller one would leave the gap (v9.108.0).
   useEffect(() => {
     const observer = new ResizeObserver(() =>
-      tell({ type: 'height', height: Math.ceil(document.documentElement.scrollHeight) }),
+      tell({ type: 'height', height: Math.ceil(document.body.getBoundingClientRect().height) }),
     )
     observer.observe(document.body)
     return () => observer.disconnect()

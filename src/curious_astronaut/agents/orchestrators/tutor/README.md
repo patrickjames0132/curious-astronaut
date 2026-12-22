@@ -370,6 +370,12 @@ visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
   frontend's sandbox compiles it, checks it and presses its buttons; a
   failure comes back as `previous` + `problems` and the same call repairs it
   (the frontend allows one repair).
+- **Refine** (v9.108.0): the same call refines a visual the reader has
+  seen: `current` and their `request`, with their last few `earlier`
+  requests, so a follow-up makes sense; the code itself is the memory. The
+  prompt's REFINING section says to change only what is asked and keep the
+  rest, and that adding a picture means drawing both in the one stage. A
+  repair of a refinement carries its request, so the fix keeps the change.
 - The house's design system (`frontend/src/visuals/house/README.md`): the
   card's parts in order, a five-class type scale inside the picture, and a
   closed palette of the house's colour variables, spelled out in the prompt
@@ -412,5 +418,6 @@ that gains the subject keying a new lesson.
 `test_widgets.py` covers the visual prompt: both examples in it from the
 built bundle, headers stripped, and none (with a warning) when the frontend
 isn't built; a first attempt carrying the concept and its lesson; a repair
-carrying the attempt and its problems; and the module taken out of its
-fence.
+carrying the attempt and its problems; a refinement carrying the visual,
+the request and the last earlier requests, and its repair the request; and
+the module taken out of its fence.

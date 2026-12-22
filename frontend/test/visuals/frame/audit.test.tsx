@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The sandbox's checks on a drawn visual (v9.107.0): a whole visual passes; one
  * outside the kit, one missing its parts or out of order, one off the type scale or the palette,
- * and one showing NaN are each told so.
+ * one showing NaN, and one whose TeX lost its backslashes or doesn't parse (v9.108.0) are each told so.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -97,6 +97,24 @@ describe('audit', () => {
       'It shows NaN in “The area is NaN.”.',
       'A <circle> in the stage has r=“NaN”.',
     ])
+  })
+
+  it('catches math whose backslashes a plain string ate, and passes sound math', () => {
+    const { container, rerender } = render(
+      // What "min(1, w_{\mathrm{new}} / \frac{a}{b})" becomes in a plain JS string.
+      <Small readout={'Accept with $min(1, w_{mathrm{new}} / \frac{a}{b})$.'} />,
+    )
+    const found = audit(container)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/^The math “min\(1, w_\{mathrm\{new\}\}.* lost its backslashes/)
+    rerender(<Small readout={String.raw`Broken $\frac{a}{$ here.`} />)
+    expect(audit(container)).toEqual([expect.stringMatching(/^The math “.*” doesn't parse: /)])
+    rerender(
+      <Small
+        readout={String.raw`Accept with $\min(1, w_{\mathrm{new}} / \frac{a}{b}) + \text{the sum}$.`}
+      />,
+    )
+    expect(audit(container)).toEqual([])
   })
 
   it('holds the picture to the type scale and the palette', () => {

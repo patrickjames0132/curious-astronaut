@@ -612,7 +612,7 @@ def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
     a fresh one (Regenerate)."""
     calls = []
 
-    def write_widget(concept, lesson, previous, problems):
+    def write_widget(concept, lesson, previous, problems, current="", asked="", earlier=None):
         calls.append((concept, lesson, previous, problems))
         return f"return {len(calls)}"
 
@@ -633,6 +633,44 @@ def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
     assert calls[-1] == ("Momentum", "It averages.", "", [])
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 3"}
     assert len(calls) == 3
+
+
+def test_a_refinement_is_written_fresh_and_only_the_kept_version_is_cached(client, monkeypatch):
+    """Refine (v9.108.0): the current visual, the request and the earlier
+    ones go to the tutor; the answer isn't cached, since the reader may step
+    back; the version they keep is."""
+    calls = []
+
+    def write_widget(concept, lesson, previous, problems, current, asked, earlier):
+        calls.append((previous, problems, current, asked, earlier))
+        return f"return {len(calls)}"
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
+    body = {"concept": "MCMC"}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+
+    refine = {**body, "current": "return 1", "request": " Add a graph ", "earlier": ["slower", " "]}
+    assert client.post("/api/knowledge/widget", json=refine).get_json() == {"source": "return 2"}
+    assert calls[-1] == ("", [], "return 1", "Add a graph", ["slower"])
+    # Not cached: the first draft still answers.
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+
+    # Its repair carries the request, and isn't cached either.
+    repair = {**body, "previous": "return 2", "problems": ["NaN"], "request": "Add a graph"}
+    assert client.post("/api/knowledge/widget", json=repair).get_json() == {"source": "return 3"}
+    assert calls[-1] == ("return 2", ["NaN"], "", "Add a graph", [])
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+
+    # A request with nothing to refine is just a first draft's call.
+    stray = {**body, "request": "Add a graph", "fresh": True}
+    assert client.post("/api/knowledge/widget", json=stray).get_json() == {"source": "return 4"}
+    assert calls[-1] == ("", [], "", "", [])
+
+    keep = client.post("/api/knowledge/widget/keep", json={**body, "source": "return 3"})
+    assert keep.get_json() == {"kept": True}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 3"}
+    assert client.post("/api/knowledge/widget/keep", json=body).status_code == 400
+    assert client.post("/api/knowledge/widget/keep", json={"source": "x"}).status_code == 400
 
 
 def test_a_widget_needs_a_concept_and_a_failure_is_a_502(client, monkeypatch):
