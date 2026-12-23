@@ -1304,7 +1304,7 @@ body.frontier-resizing {
   }
 }
 
-/* --- loading: the card's parts, filling in (v9.107.0) ------------------------
+/* --- loading: the card's parts, filling in (v10.3.0) ------------------------
    Not a blank page with a spinner (Patrick): what it's doing in the summary
    line's place, then the tab's parts, waiting. What's new: the briefing bar,
    the search and chips greyed, the bar, and the table's own header over

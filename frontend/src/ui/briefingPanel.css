@@ -12,7 +12,7 @@
   border-radius: 12px;
   background: var(--panel);
 }
-/* **Writing, the ring turns** (v9.107.0, Patrick: "a load animation around
+/* **Writing, the ring turns** (v10.3.0, Patrick: "a load animation around
    its outline, similar to the chat bar"): the chat bar's working ring
    (teacher.css's `.teacher-ask.is-working`) in the card's ink, three faint
    white streaks sweeping round it. An overlay cut to the ring: a conic

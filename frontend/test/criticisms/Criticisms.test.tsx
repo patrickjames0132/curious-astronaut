@@ -140,7 +140,7 @@ function mount() {
   return store
 }
 
-it('keeps the card’s parts on screen while it gathers, shimmering where data goes (v9.107.0)', async () => {
+it('keeps the card’s parts on screen while it gathers, shimmering where data goes (v10.3.0)', async () => {
   let finish: (card: CriticismsCard) => void = () => {}
   vi.spyOn(api, 'fetchCriticisms').mockImplementation(
     () => new Promise((resolve) => (finish = resolve)),

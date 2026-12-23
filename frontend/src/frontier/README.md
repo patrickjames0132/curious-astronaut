@@ -243,7 +243,7 @@ at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
 same request, as Criticisms' gather does. The fetch registers in
 `tools/busy` under `frontier:<paper id>:` for the card home's spinner.
 
-## Loading, in place (v9.107.0)
+## Loading, in place (v10.3.0)
 
 While the card looks, **its parts stay on screen** (`LoadingCard`;
 Patrick: not "the whole page being blank with a spinner and some short
@@ -293,7 +293,7 @@ the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
 paper citations and the theme chips; one panel with the Criticisms card's
 since v9.104.0, so a fix to it lands in both), folded to one
 line ("Briefing · 4 themes · from 80 of 312 papers") until opened (writing,
-its outline wears the chat bar's turning ring, in green, v9.107.0), by the
+its outline wears the chat bar's turning ring, in green, v10.3.0), by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
 /api/frontier/briefing`: one model call per window
@@ -308,7 +308,7 @@ without the researcher's model (`useFeatureReady('briefing')`).
   `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a
   remount mid-write rejoins); its numbers stay plain until the whole
   arrives with their papers, then turn into buttons.
-* **Stop** (v9.107.0, Patrick: "stop a briefing agent in the middle of its
+* **Stop** (v10.3.0, Patrick: "stop a briefing agent in the middle of its
   write"), beside "Writing" while it writes: the request is aborted
   (`fetchFrontierBriefing`'s `signal`), so the dev server, its next frame
   undeliverable, closes the stream and the model call with it. Nothing of

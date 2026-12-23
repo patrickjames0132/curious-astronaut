@@ -668,7 +668,7 @@ it('shows a narrower window at once from a wider card, and a wider one from a st
   expect(fetch).toHaveBeenCalledTimes(3)
 })
 
-it('keeps the card’s parts on screen while it looks, shimmering where data goes (v9.107.0)', async () => {
+it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.3.0)', async () => {
   vi.spyOn(api, 'fetchFrontier').mockImplementation(() => new Promise(() => {}))
   mount()
   expect(screen.getByRole('status').textContent).toMatch(/Looking for papers that cite it/)

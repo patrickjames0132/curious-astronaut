@@ -887,7 +887,7 @@ function OpenLoading() {
 }
 
 /**
- * The card while it looks (v9.107.0, Patrick: not a blank page with a
+ * The card while it looks (v10.3.0, Patrick: not a blank page with a
  * spinner, but the card's parts on screen, filling in): what it's doing in
  * the summary line's place, then the tab's parts. What's new: the briefing
  * bar waiting, the search and chips greyed, the bar, and the table's own

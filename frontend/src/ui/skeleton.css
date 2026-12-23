@@ -1,7 +1,7 @@
 /* The loading shimmer (`.skel`): an anonymous shape holding a late
    arriving value's place, so a surface loads composed rather than blank.
    Born in the detail panel (its summary, tags, code links and figures);
-   shared since v9.107.0 with the Criticisms and Frontier cards, which keep
+   shared since v10.3.0 with the Criticisms and Frontier cards, which keep
    their bars and controls on screen while they load and shimmer where the
    data will land (Patrick: "most of the components should remain
    visible, but with loading indicators to fill in missing data").
