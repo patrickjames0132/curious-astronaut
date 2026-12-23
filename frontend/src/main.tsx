@@ -5,7 +5,7 @@
  * The React entry point — mounts <App> into the DOM inside the Redux
  * <Provider> and React StrictMode. At `#visuals` it mounts the interactive
  * visuals kit's preview page instead (`visuals/Gallery`, v9.97.0). Either
- * way the visuals' checker sits beside it (v9.109.0), so a visual Nova is
+ * way the visuals' checker sits beside it (v10.1.0), so a visual Nova is
  * writing is checked wherever the reader is.
  *
  * Authors:

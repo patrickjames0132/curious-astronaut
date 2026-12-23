@@ -11,7 +11,7 @@ same call repairs it. The same call refines a visual the reader has seen
 (v9.108.0): the current module and their request, with their earlier
 requests so a follow-up ("no, the other arrow") makes sense.
 
-It runs on the **visualizer**'s model (v9.109.0, ``VISUALIZER_ID``), its own
+It runs on the **visualizer**'s model (v10.1.0, ``VISUALIZER_ID``), its own
 entry in ``config.llm.agents``, not the tutor's: the jobs differ, and a
 whole module per draft, refinement or repair makes it the course's costliest
 call, so the reader can pick a model for it alone.

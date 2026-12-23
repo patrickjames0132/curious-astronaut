@@ -10,6 +10,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { ingestResult, type AttachedPaper, type IngestProgress } from './sources'
 
 /** A paper's attached PDF. */
@@ -41,7 +42,7 @@ export async function fetchAttachment(
   signal?: AbortSignal,
 ): Promise<Attachment | null> {
   try {
-    const res = await fetch(`/api/attachments?paper=${encodeURIComponent(ref)}`, { signal })
+    const res = await request(`/api/attachments?paper=${encodeURIComponent(ref)}`, { signal })
     if (!res.ok) return null
     return ((await res.json()) as { attachment: Attachment | null }).attachment
   } catch {
@@ -62,7 +63,7 @@ export async function attachPdf(file: File, paper: AttachedPaper): Promise<Attac
   form.append('file', file)
   form.append('paper_ref', paper.ref)
   form.append('paper_title', paper.title)
-  const res = await fetch('/api/attachments', { method: 'POST', body: form })
+  const res = await request('/api/attachments', { method: 'POST', body: form })
   const body = (await res.json().catch(() => ({}))) as { attachment?: Attachment; error?: string }
   if (!res.ok || !body.attachment) throw new Error(body.error ?? 'Couldn’t attach that PDF.')
   return body.attachment
@@ -77,7 +78,7 @@ export async function attachPdf(file: File, paper: AttachedPaper): Promise<Attac
  */
 export async function removeAttachment(ref: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/attachments?paper=${encodeURIComponent(ref)}`, {
+    const res = await request(`/api/attachments?paper=${encodeURIComponent(ref)}`, {
       method: 'DELETE',
     })
     if (!res.ok) return false
@@ -99,7 +100,7 @@ export async function addAttachmentToLibrary(
   ref: string,
   onProgress?: (progress: IngestProgress) => void,
 ): Promise<Attachment> {
-  const res = await fetch(`/api/attachments/library?paper=${encodeURIComponent(ref)}`, {
+  const res = await request(`/api/attachments/library?paper=${encodeURIComponent(ref)}`, {
     method: 'POST',
   })
   if (!res.ok) throw new Error('This paper has no attached PDF.')

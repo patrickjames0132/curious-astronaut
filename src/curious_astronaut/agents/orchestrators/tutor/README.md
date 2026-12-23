@@ -341,7 +341,7 @@ which built and reviewed it on 2026-10-16.
 
 ## Interactive visuals (v9.107.0)
 
-**Its own agent entry, the visualizer** (v9.109.0). The visuals live in
+**Its own agent entry, the visualizer** (v10.1.0). The visuals live in
 this package but run on `config.VISUALIZER_ID`, the `visualizer` entry in
 `config.llm.agents`, not the tutor's: a long module that must compile and
 pass the sandbox is a different job from a short lesson, and with a whole

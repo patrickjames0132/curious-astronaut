@@ -9,6 +9,13 @@ Route modules are thin: parse/validate the request, call one service or
 integration, map its outcomes onto HTTP. Anything thicker belongs a layer
 down.
 
+**A model's failure always says why** (v10.2.0). Every route that catches a
+Nova call's failure answers with `agents.failures.failure_message` ("Nova
+couldn't break this down: the model provider's rate limit was reached: wait
+a minute and try again."), in its JSON `error` or its stream's `error`
+frame, never a bare "try again", which leaves the reader guessing whether
+trying again can help.
+
 ## `graph.py` — the canvas and the detail panel
 
 | Endpoint | Job |
@@ -266,7 +273,7 @@ sidecar (see `config.py`).
 | `POST /api/knowledge/fit` | rewrite only a lesson's closing "How it fits in" section for what needs it now (JSON `{text}`, v8.23.0) |
 | `POST /api/knowledge/synthesis` | name a synthesis: what several concepts become together toward an item (JSON `{name, why}`, v8.23.0) |
 | `POST /api/knowledge/synthesis/lesson` | stream a synthesis's lesson: SSE `token` frames, then `done` (v8.23.0); with images or `quick` as for a lesson, and `fresh: true` to skip and replace the cached copy (v8.24.0, ↻ "Rewrite this lesson") |
-| `POST /api/knowledge/widget` | an interactive visual for a concept (v9.107.0): `{concept, lesson?}` → `{source}`, the tutor's visual as a TSX module in the free-form format (a React component inside the house kit), compiled, checked and run by the frontend in its sandbox; `previous` + `problems` ask for a repair of a failed attempt, `fresh: true` for a new one past the cache (Regenerate), and `current` + `request` (+ `earlier` requests) for a refinement (Refine, v9.108.0), whose repair carries its `request`. Cached by concept and lesson; a draft, its repair or a fresh one replaces the cached visual, a refinement doesn't. Its `error` always says why (v9.109.0, `agents.failures`): 503 when the visualizer has no model set up, 502 with the reason a call failed |
+| `POST /api/knowledge/widget` | an interactive visual for a concept (v9.107.0): `{concept, lesson?}` → `{source}`, the tutor's visual as a TSX module in the free-form format (a React component inside the house kit), compiled, checked and run by the frontend in its sandbox; `previous` + `problems` ask for a repair of a failed attempt, `fresh: true` for a new one past the cache (Regenerate), and `current` + `request` (+ `earlier` requests) for a refinement (Refine, v9.108.0), whose repair carries its `request`. Cached by concept and lesson; a draft, its repair or a fresh one replaces the cached visual, a refinement doesn't. Its `error` always says why (v10.1.0, `agents.failures`): 503 when the visualizer has no model set up, 502 with the reason a call failed |
 | `POST /api/knowledge/widget/keep` | keep the version of a visual the reader settled on as the concept's cached visual (v9.108.0): `{concept, lesson?, source}` → `{kept: true}`; sent after a refinement is shown and when the reader steps between versions |
 | `GET /api/web_image/<handle>` | an image a lesson's tutor found on the web, fetched afresh through the guarded fetch and never stored; only a handle a search registered resolves (v8.24.0) |
 

@@ -22,6 +22,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..agents import factory
+from ..agents.failures import failure_message
 from ..agents.orchestrators import briefer, questioner
 from ..integrations import openalex
 from ..integrations import semantic_scholar as s2
@@ -168,10 +169,9 @@ def api_frontier_briefing() -> ResponseReturnValue:
             log.warning("frontier: OpenAlex failed for the briefing of %s", paper["id"],
                         exc_info=True)
             yield sse("error", {"message": "OpenAlex didn't answer — try again in a moment."})
-        except Exception:
+        except Exception as error:
             log.warning("frontier: the briefing of %s failed", paper["id"], exc_info=True)
-            yield sse("error", {"message": "The model couldn't write the briefing — try again "
-                                           "in a moment."})
+            yield sse("error", {"message": failure_message("write the briefing", error)})
 
     return sse_response(frames())
 
@@ -229,9 +229,8 @@ def api_frontier_open() -> ResponseReturnValue:
             log.warning("frontier: OpenAlex failed for the open questions of %s", paper["id"],
                         exc_info=True)
             yield sse("error", {"message": "OpenAlex didn't answer — try again in a moment."})
-        except Exception:
+        except Exception as error:
             log.warning("frontier: the open questions of %s failed", paper["id"], exc_info=True)
-            yield sse("error", {"message": "The model couldn't find the open questions — try "
-                                           "again in a moment."})
+            yield sse("error", {"message": failure_message("find the open questions", error)})
 
     return sse_response(frames())

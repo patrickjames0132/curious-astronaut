@@ -46,6 +46,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
 
 from .. import optional
+from ..agents.failures import failure_message
 from ..agents.orchestrators import summarizer
 from ..integrations import arxiv, caps, huggingface, openalex, semantic_scholar
 from ..services import graph as graph_service
@@ -490,12 +491,13 @@ def api_paper_tldr() -> ResponseReturnValue:
     cached = cache.get(key)
     if cached:
         return jsonify({"tldr": cached})
-    tldr = summarizer.summarize(title, abstract)
+    try:
+        tldr = summarizer.summarize(title, abstract)
+    except Exception as error:
+        current_app.logger.warning("TL;DR generation failed for %s", node_id, exc_info=True)
+        return jsonify({"error": failure_message("write a TL;DR", error)}), 502
     if tldr is None:
-        current_app.logger.warning("TL;DR generation failed for %s", node_id)
-        return jsonify(
-            {"error": "Couldn't generate a TL;DR — is a model provider configured in Settings?"}
-        ), 502
+        return jsonify({"error": "Nova couldn't write a TL;DR: the model answered with nothing. Try again."}), 502
     cache.set(key, tldr)
     return jsonify({"tldr": tldr})
 

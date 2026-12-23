@@ -1000,7 +1000,7 @@
 .knowledge-depth-label.bottom {
   bottom: 0;
 }
-/* Show me (v9.109.0): the visual's way in, its ✦ in the accent. */
+/* Show me (v10.1.0): the visual's way in, its ✦ in the accent. */
 .lesson-show {
   display: inline-flex;
   align-items: center;

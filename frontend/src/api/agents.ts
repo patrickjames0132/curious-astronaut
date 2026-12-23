@@ -16,6 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
@@ -149,7 +150,7 @@ async function routeAssistant(
   signal?: AbortSignal,
 ): Promise<AssistantRoute | null> {
   try {
-    const res = await fetch('/api/assistant/route', {
+    const res = await request('/api/assistant/route', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, view: { kind } }),
@@ -164,15 +165,15 @@ async function routeAssistant(
 /**
  * Post one request to the assistant.
  *
- * @param request The view, the workflow and what rides beside them.
+ * @param asked The view, the workflow and what rides beside them.
  * @param signal Aborts the stream.
  * @returns The response, an SSE stream when it's ok.
  */
-async function postAssistant(request: AssistantRequest, signal?: AbortSignal): Promise<Response> {
-  return fetch('/api/assistant', {
+async function postAssistant(asked: AssistantRequest, signal?: AbortSignal): Promise<Response> {
+  return request('/api/assistant', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    body: JSON.stringify(asked),
     signal,
   })
 }
@@ -385,7 +386,7 @@ export async function resolveRoutedPapers(
   signal?: AbortSignal,
 ): Promise<string[]> {
   try {
-    const res = await fetch('/api/assistant/route/papers', {
+    const res = await request('/api/assistant/route/papers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, papers }),
@@ -433,7 +434,7 @@ export async function routePlace(
 ): Promise<PlaceRoute> {
   const here: PlaceRoute = { place: 'here', paper: null, tool: null, papers: [] }
   try {
-    const res = await fetch('/api/assistant/route/place', {
+    const res = await request('/api/assistant/route/place', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, papers, screen }),

@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.2.0` [Every Nova failure says why](nova-and-lectures/v10.2.0-every-nova-failure-says-why.md)
 - `v10.1.0` [Interactive visuals, step 3: in the Knowledge Graph](nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md)
 - `v9.108.0` [Interactive visuals: Refine, and the house look sharpened](nova-and-lectures/v9.108.0-refine-interactive-visuals.md)
 - `v9.107.0` [Interactive visuals, step 2: Nova writes them, free-form, in the house kit](nova-and-lectures/v9.107.0-nova-writes-interactive-visuals.md)

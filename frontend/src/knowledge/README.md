@@ -842,7 +842,7 @@ branch, the way the assistant shows figures in its answers.
   the tool and what hadn't started stays cleared, to be written when it's
   opened, as any unwritten lesson is. Not offered on a hidden selection,
   where nothing would show the lessons being written.
-- **✦ Show me** (v9.109.0, Patrick: in the footer "along with Break it
+- **✦ Show me** (v10.1.0, Patrick: in the footer "along with Break it
   down and Next lesson"; the visual "inline, embedded in the lesson", full
   screen in a modal): in the footer once the lesson is written, until the
   item has a visual, folding to ✦ like the rest. Nova draws the concept as

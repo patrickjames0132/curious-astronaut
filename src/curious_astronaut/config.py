@@ -713,7 +713,7 @@ older file gets (see ``LLMConfig._add_missing_default_agents``)."""
 
 MODEL_FROM: dict[str, str] = {"visualizer": "tutor"}
 """A default agent that takes another agent's model when its entry is
-added, rather than its own default: the visualizer (v9.109.0) split off the
+added, rather than its own default: the visualizer (v10.1.0) split off the
 tutor, so a file from before keeps drawing visuals on the model it already
 chose for the tutor until the reader picks another."""
 
@@ -738,7 +738,7 @@ class LLMConfig(ConfigModel):
         The figure finder arrived in v9.64.0, after every existing config.json
         was written. Without an entry the agent could never run, and Settings
         would show it blank, so the default entry is added here; the next save
-        writes it out. The visualizer (v9.109.0) takes the tutor's model
+        writes it out. The visualizer (v10.1.0) takes the tutor's model
         rather than its own default (``MODEL_FROM``), since it was the tutor's
         until then.
 

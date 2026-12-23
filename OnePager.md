@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.1.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.2.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2060,11 +2060,20 @@ than deleted so the plan doesn't get re-proposed.
           Refine; the visualizer has its own model; a failure always says
           why. The story:
           `docs/history/nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md`.
-        - **Next, maybe:** paging at the foot of a visual too (Patrick
-          unsure); the other Nova routes' failures through
-          `agents/failures.py`.
-        - **Maybe:** Mafs back as a house part, for concepts that really are
-          a function's graph.
+        - **What's left** (listed 2026-12-22, after step 3):
+          1. **Figures as a source**, the recommended next step: show a
+             real figure (the paper's, the library's, the web's) as it is,
+             credited, with ✦ Make it interactive rebuilding it as a visual.
+             The figure-grounded direction parked in October while generated
+             visuals still read as slop; now they don't, it's worth reviving.
+          2. **More than one visual per lesson**, as the long-term vision
+             asked ("as many per lesson as the tutor needs"); today a node
+             keeps one.
+          3. **Visuals on the pyramid cards**, offered in step 3 and not
+             chosen; open if wanted.
+          4. **Maybe:** paging at the foot of a visual too (Patrick unsure);
+             Mafs back as a house part, for concepts that really are a
+             function's graph.
 
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):

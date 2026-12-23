@@ -795,7 +795,7 @@
   color: var(--text-strong);
   font-weight: 600;
 }
-/* The code, under Nova's bar: it slides open and shut (v9.109.0), the
+/* The code, under Nova's bar: it slides open and shut (v10.1.0), the
    row growing from nothing to the code's height. */
 .vis-code-wrap {
   display: grid;
@@ -882,7 +882,7 @@
 }
 
 /*
- * Full screen (v9.109.0): a visual from a Knowledge Graph lesson, centred
+ * Full screen (v10.1.0): a visual from a Knowledge Graph lesson, centred
  * over a dimmed app at the kit's width, scrolling when taller than the
  * window.
  */
@@ -919,7 +919,7 @@
   }
 }
 
-/* Where attempts are checked (v9.109.0): a one-pixel strip in the corner,
+/* Where attempts are checked (v10.1.0): a one-pixel strip in the corner,
    clipped and transparent, so the frames still count as in view. */
 .vis-checker {
   position: fixed;
@@ -936,7 +936,7 @@
   width: 680px;
 }
 
-/* Narrow, as in a Knowledge Graph lesson (v9.109.0): the bar's words give
+/* Narrow, as in a Knowledge Graph lesson (v10.1.0): the bar's words give
    way to their marks, and it wraps rather than squeezing the label out. */
 .vis-shell {
   container: vis-shell / inline-size;
@@ -954,7 +954,7 @@
   }
 }
 
-/* A narrow card, as in a Knowledge Graph lesson (v9.109.0): each control
+/* A narrow card, as in a Knowledge Graph lesson (v10.1.0): each control
    row stacks, its name and value above, the input full width under them,
    and rows of pills wrap rather than running off the edge. */
 .vis-widget {
@@ -986,7 +986,7 @@
   }
 }
 
-/* The button that asked, while Nova works on it (v9.109.0): it spins with
+/* The button that asked, while Nova works on it (v10.1.0): it spins with
    what it is doing, and turns into Stop under the pointer. */
 .vis-stoppable .vis-working,
 .vis-stoppable .vis-stop {

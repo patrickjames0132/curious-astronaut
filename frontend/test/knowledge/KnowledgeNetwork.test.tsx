@@ -78,7 +78,7 @@ vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
   ),
 }))
 
-// A visual's sandbox (v9.109.0): the checker's frame a button that passes
+// A visual's sandbox (v10.1.0): the checker's frame a button that passes
 // it, the lesson's a plain mark of what it shows.
 vi.mock('../../src/visuals/SandboxedWidget', () => ({
   default: ({ source, title, onShown }: { source: string; title: string; onShown?: () => void }) =>

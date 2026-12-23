@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from curious_astronaut.agents import factory
+from curious_astronaut.agents.failures import failure_reason
 from curious_astronaut.config import AgentConfig, config
 
 
@@ -30,8 +31,10 @@ def test_agent_entry_looks_up_by_id(monkeypatch):
 
 def test_unknown_id_raises_with_the_configured_ids(monkeypatch):
     monkeypatch.setattr(config.llm, "agents", [make_entry()])
-    with pytest.raises(LookupError, match="probe"):
+    with pytest.raises(LookupError, match="probe") as caught:
         factory.agent_entry("nope")
+    # And a reason for the reader (v10.2.0), which a route shows.
+    assert failure_reason(caught.value) == "the nope has no model set up: choose one in Settings ▸ Agents"
 
 
 def test_build_model_parses_the_model_string(monkeypatch):
@@ -110,6 +113,10 @@ def test_blank_vendor_is_a_request_time_error_naming_the_alternatives(monkeypatc
     with pytest.raises(ValueError, match="anthropic") as caught:
         factory.build_model("probe")
     assert "google" in str(caught.value)
+    assert failure_reason(caught.value) == (
+        "the probe runs on Google, which isn't set up: add it in Settings ▸ Model Providers, "
+        "or pick another model in Settings ▸ Agents"
+    )
 
 
 @pytest.mark.parametrize(

@@ -72,7 +72,7 @@ from its corners, a thin bar of them along the top, a glow under the card,
 lit buttons on hover and when chosen, a filled gradient Play, the readout's
 lit edge and the legend's glowing dots.
 
-**Narrow** (v9.109.0): in a card under 540px wide, as in a Knowledge
+**Narrow** (v10.1.0): in a card under 540px wide, as in a Knowledge
 Graph lesson, each control row stacks (its name and value above, the input
 full width under them) and rows of pills wrap, by container query, so a
 visual needs nothing of its own to fit the lesson panel.

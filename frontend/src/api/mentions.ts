@@ -25,6 +25,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 import type { Provider } from './graph'
 
@@ -80,7 +81,7 @@ export async function fetchCachedMentions(
 ): Promise<MentionResult> {
   const params = new URLSearchParams({ q: query, provider, source: 'local' })
   try {
-    const res = await fetch(`/api/mentions?${params}`, { signal })
+    const res = await request(`/api/mentions?${params}`, { signal })
     if (!res.ok) return { papers: [], partial: true }
     const data = (await res.json()) as { papers?: MentionPaper[]; partial?: boolean }
     return { papers: data.papers ?? [], partial: data.partial ?? true }
@@ -122,7 +123,7 @@ export async function streamMentions(
 ): Promise<void> {
   const params = new URLSearchParams({ q: query, provider })
   try {
-    const res = await fetch(`/api/mentions?${params}`, { signal: handlers.signal })
+    const res = await request(`/api/mentions?${params}`, { signal: handlers.signal })
     await readSSE(res, (event, data) => {
       if (event === 'step') handlers.onStep?.((data as { label: string }).label)
       else if (event === 'result') handlers.onResult((data as { papers: MentionPaper[] }).papers)

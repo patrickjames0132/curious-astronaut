@@ -24,7 +24,7 @@ from __future__ import annotations
 AGENT_ID = "tutor"
 
 VISUALIZER_ID = "visualizer"
-"""The interactive visuals' own entry in ``config.llm.agents`` (v9.109.0):
+"""The interactive visuals' own entry in ``config.llm.agents`` (v10.1.0):
 a long React module that must compile and pass the sandbox is a different
 job from a short lesson, and the course's costliest call, so it gets a
 model of its own. An older config.json gets the entry with the tutor's

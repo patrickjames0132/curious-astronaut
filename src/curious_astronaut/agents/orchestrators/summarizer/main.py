@@ -69,20 +69,20 @@ def summarize(title: str, abstract: str) -> str | None:
             summarize.
 
     Returns:
-        The TL;DR sentence, or None when the abstract is blank, the model
-        returns nothing usable, or the run fails for **any** reason (no key,
-        network down, rate limit) — the caller surfaces that as an error
-        while the abstract remains available.
+        The TL;DR sentence, or None when the abstract is blank or the model
+        returns nothing usable.
+
+    Raises:
+        Exception: Whatever the run raised (no key, network down, rate
+            limit), since v10.2.0, so the TL;DR route can say why
+            (``agents.failures``); it used to be swallowed into None, and the
+            route could only guess.
     """
     abstract = (abstract or "").strip()
     if not abstract:
         return None
     prompt = f"Title: {(title or '').strip() or '(untitled)'}\n\nAbstract: {abstract}"
-    try:
-        result = streams.run(agent.run(prompt, model=factory.model_for(AGENT_ID)))
-    except Exception:
-        log.warning("TL;DR generation failed", exc_info=True)
-        return None
+    result = streams.run(agent.run(prompt, model=factory.model_for(AGENT_ID)))
     tldr = result.output.tldr.strip()
     return tldr or None
 
