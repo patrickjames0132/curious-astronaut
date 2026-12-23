@@ -11,7 +11,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 from pydantic_ai.exceptions import ContentFilterError, ModelHTTPError, UnexpectedModelBehavior
 
@@ -37,9 +37,9 @@ from curious_astronaut.agents.failures import (
         ),
         (ModelHTTPError(529, "claude", "Overloaded"), "the model provider had an error (HTTP 529) (Overloaded): try again shortly"),
         (ModelHTTPError(400, "gpt", None), "the model provider turned the request down (HTTP 400)"),
-        (httpx.ReadTimeout("slow"), "the model took too long to answer: try again, or pick a faster model in Settings ▸ Agents"),
+        (httpx2.ReadTimeout("slow"), "the model took too long to answer: try again, or pick a faster model in Settings ▸ Agents"),
         (
-            httpx.ConnectError("refused"),
+            httpx2.ConnectError("refused"),
             "couldn't reach the model provider: check the internet connection, or that a local model is running",
         ),
         (ContentFilterError("blocked"), "the model provider's content filter blocked the answer"),
@@ -55,7 +55,7 @@ def test_each_failure_says_why(error, expected):
 
 
 def test_the_message_and_the_stream():
-    assert failure_message("draw this", httpx.ReadTimeout("slow")).startswith(
+    assert failure_message("draw this", httpx2.ReadTimeout("slow")).startswith(
         "Nova couldn't draw this: the model took too long to answer"
     )
     assert failure_message("draw this", RuntimeError("model down")) == "Nova couldn't draw this: model down."
