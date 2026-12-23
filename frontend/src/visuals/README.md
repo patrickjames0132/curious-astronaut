@@ -173,7 +173,19 @@ which goes through the same checks and one repair, the repair told what the
 attempt was for. Versions stack (‹ 2 / 3 › on Nova's bar), and
 Regenerate adds one too; a change made from an earlier version drops the
 ones after it. A refinement that fails leaves the visual as it was, with a
-notice and Try again. Refinements aren't cached by the server, since the
+notice and Try again.
+
+**Nova judges before it draws** (v10.4.0, Patrick, with the highlights'
+judgement in the Knowledge Graph): a concept with no idea in it or nothing
+to picture, or a change that makes no sense for the visual, is declined
+rather than forced into one. The visualizer answers `DECLINE: <reason>` in
+place of a module (the prompt's DECLINING section; never for a repair), the
+route answers `{declined}` uncached, `writeWidget` throws a
+`VisualDeclinedError`, and the job's notice is marked `declined`: "Nova
+didn't draw …" or "Nova didn't make that change …", with the reason and no
+Try again, which would only be judged the same.
+
+Refinements aren't cached by the server, since the
 reader may step back from one: the version on screen is **kept**
 (`POST /api/knowledge/widget/keep`) as the concept's visual, so asking again
 brings back what the reader last saw.

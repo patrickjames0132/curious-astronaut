@@ -158,3 +158,19 @@ def test_it_runs_on_the_visualizers_model_not_the_tutors(built, monkeypatch):
     monkeypatch.setattr(widgets.factory, "model_for", model_for)
     assert widgets.write_widget("Momentum") == "export default function Visual() {}"
     assert asked == ["visualizer"]
+
+
+def test_the_visualizer_declines_what_makes_no_sense_but_never_a_repair(built):
+    """v10.4.0: a "DECLINE:" answer is the reader's reason, not a module."""
+    answer = "DECLINE: “we” is not an idea\nanyone could picture: ask about a concept instead."
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=answer)):
+        with pytest.raises(widgets.VisualDeclined) as caught:
+            widgets.write_widget("we")
+        assert caught.value.reason == "“we” is not an idea anyone could picture: ask about a concept instead."
+        with pytest.raises(widgets.VisualDeclined):
+            widgets.write_widget("MDPs", current="export default 1", request="make it taste better")
+        # A repair is never declined: whatever came back goes to the checks.
+        assert widgets.write_widget("MDPs", previous="export default 1", problems=["boom"]).startswith("DECLINE:")
+    # A module wins over a stray word in prose.
+    assert widgets.declined("DECLINE: no\n```tsx\nexport default 1\n```") is None
+    assert widgets.declined("export default 1") is None

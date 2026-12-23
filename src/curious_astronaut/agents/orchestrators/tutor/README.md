@@ -51,7 +51,12 @@ tutor/
   None when the model names the item itself or something above it (that
   would be a cycle). The frontend hangs it under the lesson's item as a
   breakdown would, so the same name dedup applies, and `existing` lets the
-  model reuse a name already in the course.
+  model reuse a name already in the course. **It judges first** (v10.4.0):
+  the output (`PhraseConcept`) carries a `decline`, and a highlight with no
+  idea worth learning in it (a fragment, filler, an example's particulars,
+  a word the reader knows, something unrelated) comes back `Declined` with
+  the reader-facing reason, as does an answer with no name; the route
+  answers `{child: null, declined}`, cached like a name.
 
 - **`place(sections, concepts)`** (v8.44.0) finds where in the paper each of
   the course's concepts is needed, for the Reader's Knowledge Graph notes:
@@ -340,6 +345,14 @@ The candidate gathering is adapted from `feature/visuals`' `figures.py`,
 which built and reviewed it on 2026-10-16.
 
 ## Interactive visuals (v9.107.0)
+
+**It judges before it draws** (v10.4.0). The prompt's DECLINING section
+lets the visualizer answer `DECLINE: <reason>` instead of a module, for a
+concept with no idea in it or nothing to picture, or a change that makes no
+sense for the visual; `write_widget` raises `VisualDeclined` and the route
+answers `{declined}`, uncached. Never for a repair: a "DECLINE:" there goes
+to the checks like any other answer, and a fenced module always wins over a
+stray "DECLINE:" in prose (`declined`).
 
 **Its own agent entry, the visualizer** (v10.1.0). The visuals live in
 this package but run on `config.VISUALIZER_ID`, the `visualizer` entry in

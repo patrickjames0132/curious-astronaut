@@ -12,7 +12,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 from huggingface_hub.utils import HfHubHTTPError
 
@@ -35,10 +35,11 @@ class _FakeApi:
 
 
 def _http_error(status: int) -> HfHubHTTPError:
-    # huggingface_hub 1.x speaks httpx, so its HfHubHTTPError carries an
-    # httpx.Response (which needs a request set on it to be well-formed).
-    request = httpx.Request("GET", "https://huggingface.co/api/papers/x")
-    response = httpx.Response(status_code=status, request=request)
+    # huggingface_hub speaks httpx2 since 2.x (httpx before), so its
+    # HfHubHTTPError carries an httpx2.Response (which needs a request set on
+    # it to be well-formed).
+    request = httpx2.Request("GET", "https://huggingface.co/api/papers/x")
+    response = httpx2.Response(status_code=status, request=request)
     return HfHubHTTPError(f"HTTP {status}", response=response)
 
 

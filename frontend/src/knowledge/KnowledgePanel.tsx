@@ -71,10 +71,13 @@ export interface PhraseNote {
   /** `working` while the tutor names it; `added`, a new prerequisite;
    *  `linked`, one already there; `self`, the passage names this item or
    *  one above it; `loop`, the concept already needs this item, so it
-   *  can't come before it too; `error`, the tutor failed. */
-  state: 'working' | 'added' | 'linked' | 'self' | 'loop' | 'error'
-  /** The passage while working, the concept's name after, or the error. */
+   *  can't come before it too; `declined`, the tutor judged the passage
+   *  not worth a concept (v10.4.0); `error`, the tutor failed. */
+  state: 'working' | 'added' | 'linked' | 'self' | 'loop' | 'declined' | 'error'
+  /** The passage while working or declined, the concept's name after, or the error. */
   text: string
+  /** Why it was declined, shown on the graph's card. */
+  reason?: string
   /** The concept's id, to open it. */
   childId?: string
 }
@@ -98,6 +101,8 @@ function phraseSentence(phrase: PhraseNote): string {
       return `“${phrase.text}” is what this lesson is about already.`
     case 'loop':
       return `“${phrase.text}” already builds on this, so it can't come before it as well.`
+    case 'declined':
+      return `Not added: “${phrase.text}”. Nova says why above the graph.`
     case 'error':
       return phrase.text
   }
@@ -528,9 +533,13 @@ export default function KnowledgePanel({
   // never smooth: a smooth scroll can't keep up with the stream.
   const scrollRef = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  // Once the lesson scrolls under the header, a hairline marks the edge (v10.4.0).
+  const [scrolled, setScrolled] = useState(false)
   const onScroll = () => {
     const box = scrollRef.current
-    if (box) following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    if (!box) return
+    following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    setScrolled(box.scrollTop > 2)
   }
   // A passage highlighted in the finished lesson (v8.25.0).
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -540,6 +549,7 @@ export default function KnowledgePanel({
   useEffect(() => {
     // A new lesson starts at its top, ready to follow.
     following.current = true
+    setScrolled(false)
   }, [nodeId])
   useEffect(() => {
     const box = scrollRef.current
@@ -633,140 +643,156 @@ export default function KnowledgePanel({
         aria-orientation="vertical"
         aria-label="Resize panel"
       />
-      {/* The header's tools (v8.26.0): Known, the ⋮ menu, ✕. Known moved up
-          from the footer, where it said again what the kicker says. */}
-      <div className="lesson-tools">
-        <button
-          type="button"
-          className={`link-btn lesson-known${known ? ' on' : ''}${
-            justToggled === node.id ? ' pop' : ''
-          }`}
-          aria-label="Known"
-          aria-pressed={known}
-          data-tour="lesson-known"
-          onClick={() => {
-            setJustToggled(node.id)
-            onToggleKnown(node.id)
-          }}
-          title={
-            known
-              ? `Known or familiar ${kindWord}; lesson will be skipped`
-              : `Unknown or unfamiliar ${kindWord}; lesson will not be skipped`
-          }
+      {/* The header (v10.4.0, Patrick): the kicker and the tools in a row of
+          their own above the scroller, so the lesson scrolls beneath them;
+          the tools floated over its text before. */}
+      <header className={`lesson-head${scrolled ? ' scrolled' : ''}`}>
+        <p
+          className={`lesson-kicker ${known ? 'known' : isSynthesis ? 'synthesis' : isRoot ? 'paper' : 'concept'}`}
         >
-          {/* 🤔 while unknown, a 💡 that lights up once it's known (Patrick). */}
-          <span
-            className="lesson-known-mark"
-            aria-hidden="true"
-            // Played once: reopening the item later doesn't replay it.
-            onAnimationEnd={(event) => {
-              event.stopPropagation()
-              setJustToggled(null)
-            }}
-          >
-            {known ? '💡' : '🤔'}
+          {/* "Known" is always in the markup so the switch can animate it in:
+              the word makes room, then rises in (knowledge.css). Hidden from
+              screen readers while it isn't true. */}
+          <span className="kicker-known" aria-hidden={!known}>
+            Known{'\u00a0'}
           </span>
-        </button>
-        {hasMenu && (
+          {isSynthesis ? 'Synthesis' : isRoot ? 'Paper' : 'Concept'}
+        </p>
+        {/* The header's tools (v8.26.0): Known, the ⋮ menu, ✕. Known moved up
+          from the footer, where it said again what the kicker says. */}
+        <div className="lesson-tools">
           <button
             type="button"
-            className="link-btn lesson-more"
-            data-tour="lesson-more"
-            onClick={() => setMenuOpen((previous) => !previous)}
-            aria-label="More actions"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            title="More actions"
+            className={`link-btn lesson-known${known ? ' on' : ''}${
+              justToggled === node.id ? ' pop' : ''
+            }`}
+            aria-label="Known"
+            aria-pressed={known}
+            data-tour="lesson-known"
+            onClick={() => {
+              setJustToggled(node.id)
+              onToggleKnown(node.id)
+            }}
+            title={
+              known
+                ? `Known or familiar ${kindWord}; lesson will be skipped`
+                : `Unknown or unfamiliar ${kindWord}; lesson will not be skipped`
+            }
           >
-            ⋮
-          </button>
-        )}
-        <button type="button" className="link-btn close" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-        {menu.present && (
-          <>
-            {/* A click anywhere else closes it, as the rail's session menu. */}
-            {menuOpen && <div className="rail-menu-scrim" onClick={() => setMenuOpen(false)} />}
-            <div
-              className={`rail-menu lesson-menu${menu.closing ? ' closing' : ''}`}
-              role="menu"
+            {/* 🤔 while unknown, a 💡 that lights up once it's known (Patrick). */}
+            <span
+              className="lesson-known-mark"
+              aria-hidden="true"
+              // Played once: reopening the item later doesn't replay it.
               onAnimationEnd={(event) => {
                 event.stopPropagation()
-                menu.onAnimationEnd(event)
+                setJustToggled(null)
               }}
             >
-              {canRewrite && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={fromMenu(onRewrite)}
-                  title="Write this lesson again, past the cache"
-                >
-                  <MenuIcon name="rewrite" />
-                  Rewrite this lesson
-                </button>
-              )}
-              {canRewrite && (canHide || canUnhide) && (
-                <div className="lesson-menu-rule" role="separator" />
-              )}
-              {canHide && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={fromMenu(() => onHide(node.id))}
-                  title="Hide this, with what only it needs and any synthesis left short. Double-click what needed it (or Unhide in its ⋮) to bring it back as it was"
-                >
-                  <MenuIcon name="hide" />
-                  Hide this node
-                </button>
-              )}
-              {canUnhide && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={fromMenu(() => onExpand(node.id))}
-                  title={`Bring back what was hidden, as it was (or double-click the node): ${missing.map((child) => child.name).join(', ')}`}
-                >
-                  <MenuIcon name="unhide" />
-                  Unhide {missing.length} {missing.length === 1 ? 'child' : 'children'}
-                </button>
-              )}
-              {(canRewrite || canHide || canUnhide) && (canRebreak || canTakeOff) && (
-                <div className="lesson-menu-rule" role="separator" />
-              )}
-              {canRebreak && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
-                  onClick={fromMenu(() => setConfirming({ nodeId: node.id, action: 'again' }))}
-                  title="Ask Nova for a fresh breakdown: everything below this starts over, new, with its lessons rewritten when opened (what something else still needs stays). Check-offs survive"
-                >
-                  <MenuIcon name="again" />
-                  Break it down again…
-                </button>
-              )}
-              {canTakeOff && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
-                  onClick={fromMenu(() => setConfirming({ nodeId: node.id, action: 'delete' }))}
-                  title={
-                    isSynthesis
-                      ? 'Delete this synthesis, and any synthesis that would be left with fewer than two parts'
-                      : 'Delete this for good, with what only it needs: no unhide brings it back'
-                  }
-                >
-                  <MenuIcon name="delete" />
-                  {isSynthesis ? 'Delete…' : 'Delete permanently…'}
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+              {known ? '💡' : '🤔'}
+            </span>
+          </button>
+          {hasMenu && (
+            <button
+              type="button"
+              className="link-btn lesson-more"
+              data-tour="lesson-more"
+              onClick={() => setMenuOpen((previous) => !previous)}
+              aria-label="More actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="More actions"
+            >
+              ⋮
+            </button>
+          )}
+          <button type="button" className="link-btn close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+          {menu.present && (
+            <>
+              {/* A click anywhere else closes it, as the rail's session menu. */}
+              {menuOpen && <div className="rail-menu-scrim" onClick={() => setMenuOpen(false)} />}
+              <div
+                className={`rail-menu lesson-menu${menu.closing ? ' closing' : ''}`}
+                role="menu"
+                onAnimationEnd={(event) => {
+                  event.stopPropagation()
+                  menu.onAnimationEnd(event)
+                }}
+              >
+                {canRewrite && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(onRewrite)}
+                    title="Write this lesson again, past the cache"
+                  >
+                    <MenuIcon name="rewrite" />
+                    Rewrite this lesson
+                  </button>
+                )}
+                {canRewrite && (canHide || canUnhide) && (
+                  <div className="lesson-menu-rule" role="separator" />
+                )}
+                {canHide && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(() => onHide(node.id))}
+                    title="Hide this, with what only it needs and any synthesis left short. Double-click what needed it (or Unhide in its ⋮) to bring it back as it was"
+                  >
+                    <MenuIcon name="hide" />
+                    Hide this node
+                  </button>
+                )}
+                {canUnhide && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(() => onExpand(node.id))}
+                    title={`Bring back what was hidden, as it was (or double-click the node): ${missing.map((child) => child.name).join(', ')}`}
+                  >
+                    <MenuIcon name="unhide" />
+                    Unhide {missing.length} {missing.length === 1 ? 'child' : 'children'}
+                  </button>
+                )}
+                {(canRewrite || canHide || canUnhide) && (canRebreak || canTakeOff) && (
+                  <div className="lesson-menu-rule" role="separator" />
+                )}
+                {canRebreak && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    onClick={fromMenu(() => setConfirming({ nodeId: node.id, action: 'again' }))}
+                    title="Ask Nova for a fresh breakdown: everything below this starts over, new, with its lessons rewritten when opened (what something else still needs stays). Check-offs survive"
+                  >
+                    <MenuIcon name="again" />
+                    Break it down again…
+                  </button>
+                )}
+                {canTakeOff && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    onClick={fromMenu(() => setConfirming({ nodeId: node.id, action: 'delete' }))}
+                    title={
+                      isSynthesis
+                        ? 'Delete this synthesis, and any synthesis that would be left with fewer than two parts'
+                        : 'Delete this for good, with what only it needs: no unhide brings it back'
+                    }
+                  >
+                    <MenuIcon name="delete" />
+                    {isSynthesis ? 'Delete…' : 'Delete permanently…'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </header>
       {/* The confirmations, dropping from the header's menu (v8.26.0). */}
       {confirmingNow === 'again' && (
         <div
@@ -846,17 +872,6 @@ export default function KnowledgePanel({
           handle, sized to the panel, scrolled away with the lesson, leaving
           nothing to grab below the first screenful. */}
       <div className="knowledge-panel-scroll" ref={scrollRef} onScroll={onScroll}>
-        <p
-          className={`lesson-kicker ${known ? 'known' : isSynthesis ? 'synthesis' : isRoot ? 'paper' : 'concept'}`}
-        >
-          {/* "Known" is always in the markup so the switch can animate it in:
-            the word makes room, then rises in (knowledge.css). Hidden from
-            screen readers while it isn't true. */}
-          <span className="kicker-known" aria-hidden={!known}>
-            Known{'\u00a0'}
-          </span>
-          {isSynthesis ? 'Synthesis' : isRoot ? 'Paper' : 'Concept'}
-        </p>
         <h2 className="lesson-title">{node.title}</h2>
         {/* A long author list folds behind the shared disclosure (v8.32.1),
             as on the Citation Graph's detail panel: a large collaboration's
@@ -988,7 +1003,7 @@ export default function KnowledgePanel({
               {
                 label: 'Expand',
                 title:
-                  'Add the idea this names to the graph, as something this lesson’s item needs',
+                  'Add the idea this names to the graph, as something this lesson’s item needs. Nova judges it first: a highlight with no idea in it adds nothing, and Nova says why',
                 onPick: (passage) => {
                   clearSelection()
                   onExpandPhrase(passage)
@@ -1052,6 +1067,8 @@ export default function KnowledgePanel({
             )}
             {phrase.state === 'error' && phrase.text}
             {phrase.state === 'self' && `“${phrase.text}” is what this lesson is about already.`}
+            {phrase.state === 'declined' &&
+              `Not added: “${phrase.text}”. Nova says why above the graph.`}
             {phrase.state === 'loop' &&
               `“${phrase.text}” already builds on this, so it can't come before it as well.`}
             {(phrase.state === 'added' || phrase.state === 'linked') && phrase.childId && (

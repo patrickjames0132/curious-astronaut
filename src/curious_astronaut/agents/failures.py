@@ -24,7 +24,10 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import httpx
+# The model SDKs' HTTP client since pydantic-ai 2.83 (anthropic 2.25, openai):
+# their timeouts and dropped connections are raised as httpx2's, and plain
+# httpx is no longer installed.
+import httpx2
 from pydantic_ai.exceptions import (
     ContentFilterError,
     ModelAPIError,
@@ -110,9 +113,9 @@ def known_reason(error: BaseException) -> str | None:
         if status >= 500:
             return f"the model provider had an error (HTTP {status}){suffix}: try again shortly"
         return f"the model provider turned the request down (HTTP {status}){suffix}"
-    if isinstance(error, httpx.TimeoutException | TimeoutError):
+    if isinstance(error, httpx2.TimeoutException | TimeoutError):
         return "the model took too long to answer: try again, or pick a faster model in Settings ▸ Agents"
-    if isinstance(error, httpx.TransportError | ConnectionError):
+    if isinstance(error, httpx2.TransportError | ConnectionError):
         return "couldn't reach the model provider: check the internet connection, or that a local model is running"
     if isinstance(error, ModelAPIError):
         return f"couldn't reach the model provider ({str(error.message)[:QUOTE_LIMIT]})"

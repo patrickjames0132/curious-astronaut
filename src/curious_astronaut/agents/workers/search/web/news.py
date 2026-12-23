@@ -30,11 +30,10 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, NativeOutput
-from pydantic_ai.capabilities import WebSearch
 
 from .... import factory, prompts, streams
 from .config import AGENT_ID
-from .main import _is_paper_page, _is_real_url
+from .main import _is_paper_page, _is_real_url, _web_search
 
 log = logging.getLogger(__name__)
 
@@ -255,10 +254,11 @@ async def _find(target: Target) -> NewsFindings:
     Returns:
         The model's findings, unchecked.
     """
+    model = factory.model_for(AGENT_ID)
+    # Through `_web_search`: a Gemini model can't apply the budget, and
+    # pydantic-ai 2.83+ refuses the search outright when it's sent (v10.3.1).
     result = await agent.run(
-        _prompt(target),
-        model=factory.model_for(AGENT_ID),
-        capabilities=[WebSearch(max_uses=searches())],
+        _prompt(target), model=model, capabilities=[_web_search(model, searches())]
     )
     return result.output
 

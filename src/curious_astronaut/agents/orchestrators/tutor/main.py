@@ -107,6 +107,29 @@ class Prerequisites(BaseModel):
     items: list[Prerequisite]
 
 
+class PhraseConcept(BaseModel):
+    """The concept behind a highlight, or why there isn't one (v10.4.0).
+
+    The tutor judges a highlight before it grows the graph (Patrick:
+    "non-sensical highlights shouldn't expand the knowledge graph"): a
+    ``decline`` says why nothing is added, in words the reader sees.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    why: str
+    decline: str
+
+
+class Declined(BaseModel):
+    """A highlight the tutor judged not worth a concept, and why (v10.4.0)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+
+
 class Child(BaseModel):
     """A prerequisite concept after cleaning (no cycles, no repeats, capped)."""
 
@@ -212,8 +235,8 @@ lesson_agent: Agent[None, Lesson] = Agent(
     output_type=Lesson,
     instructions=[LESSON_PROMPT, *(prompts.skill(name) for name in SKILLS), prompts.reader_skills, prompts.today],
 )
-phrase_agent: Agent[None, Prerequisite] = Agent(
-    output_type=Prerequisite,
+phrase_agent: Agent[None, PhraseConcept] = Agent(
+    output_type=PhraseConcept,
     instructions=[PHRASE_PROMPT, prompts.today],
 )
 synthesis_name_agent: Agent[None, SynthesisName] = Agent(
@@ -465,7 +488,7 @@ def expand(
 
 def name_phrase(
     phrase: str, item: Step, path: list[Step], existing: list[str]
-) -> Child | None:
+) -> Child | Declined | None:
     """Name the concept behind a passage highlighted in an item's lesson.
 
     The reader's "Expand" on a selection: one structured call, like
@@ -479,8 +502,10 @@ def name_phrase(
         existing: Names already in the course, so a repeat reuses its name.
 
     Returns:
-        The concept and why the item needs it, or None when the model named
-        the item itself or something above it (that would be a cycle).
+        The concept and why the item needs it; ``Declined`` with the reason
+        when the tutor judged the highlight not worth a concept (v10.4.0);
+        None when the model named the item itself or something above it
+        (that would be a cycle).
 
     Raises:
         Exception: Model failures propagate; the route answers 502.
@@ -493,9 +518,13 @@ def name_phrase(
     if existing:
         parts.append("ALREADY IN THE COURSE:\n" + "\n".join(existing) + "\n\n")
     result = streams.run(phrase_agent.run("".join(parts), model=factory.model_for(AGENT_ID)))
+    if result.output.decline.strip():
+        return Declined(reason=result.output.decline.strip())
     name = result.output.name.strip()
+    if not name:
+        return Declined(reason="Nova found no idea in this highlight to add to the course.")
     banned = {_key(item.title), *(_key(step.title) for step in path)}
-    if not name or _key(name) in banned:
+    if _key(name) in banned:
         return None
     return Child(name=name, why=result.output.why)
 

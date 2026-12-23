@@ -81,9 +81,17 @@ export async function expandKnowledge(
   return (data as { children: KnowledgeChild[] }).children
 }
 
+/** A highlight the tutor judged not worth a concept (v10.4.0), and why. */
+export interface PhraseDeclined {
+  /** Why nothing was added, in words for the reader. */
+  declined: string
+}
+
 /**
  * Name the concept behind a passage highlighted in a lesson (v8.25.0, the
- * lesson's "Expand"), to hang under the lesson's item.
+ * lesson's "Expand"), to hang under the lesson's item. The tutor judges the
+ * highlight first (v10.4.0): half a sentence or a stray word comes back
+ * declined, with the reason, and nothing grows.
  *
  * @param body The passage, the lesson's item, the path above it, the names
  *             already in the course, and the course's paper (for the cache).
@@ -92,8 +100,9 @@ export async function expandKnowledge(
  * @param body.path The course path above the item, root first.
  * @param body.existing Names already in the course, so the tutor reuses them.
  * @param body.paper_id The course's paper.
- * @returns The concept and why the item needs it, or null when the passage
- *          names the item itself or something above it.
+ * @returns The concept and why the item needs it; `{declined}` with the
+ *          tutor's reason when it judged the highlight not worth one; null
+ *          when the passage names the item itself or something above it.
  * @throws With the server's message when the tutor fails.
  */
 export async function expandPhrase(body: {
@@ -102,15 +111,17 @@ export async function expandPhrase(body: {
   path: KnowledgeStep[]
   existing: string[]
   paper_id?: string
-}): Promise<KnowledgeChild | null> {
+}): Promise<KnowledgeChild | PhraseDeclined | null> {
   const res = await request('/api/knowledge/phrase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Could not expand this (${res.status})`)
-  return (data as { child: KnowledgeChild | null }).child
+  if (!res.ok) throw new Error(data.error || noReason(res.status))
+  const answer = data as { child: KnowledgeChild | null; declined?: string }
+  if (answer.declined) return { declined: answer.declined }
+  return answer.child
 }
 
 /** What to place a course in (v8.44.0): the paper's text, or its PDF. */
@@ -348,6 +359,19 @@ export interface WidgetRequest {
 }
 
 /**
+ * The visualizer judged a concept or a change not worth drawing (v10.4.0):
+ * one with no idea in it or nothing to picture, a change that makes no
+ * sense for the visual. Its message is the reason, for the reader.
+ */
+export class VisualDeclinedError extends Error {
+  /** @param reason Why, in the visualizer's words. */
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'VisualDeclinedError'
+  }
+}
+
+/**
  * Ask the tutor for an interactive visual (v9.107.0): a TSX module in the
  * free-form format (a React component inside the house kit), to be run in
  * the sandbox (`visuals/SandboxedWidget`). Cached on the server by concept
@@ -359,7 +383,9 @@ export interface WidgetRequest {
  *   refinement the current visual and the request.
  * @param signal Aborts the request.
  * @returns The widget's source.
- * @throws With the server's message when the tutor fails, which says why
+ * @throws `VisualDeclinedError` with the reason when the visualizer judged
+ *   it not worth drawing (v10.4.0);
+ *   with the server's message when the tutor fails, which says why
  *   (v10.1.0); with what a dropped connection means when the server never
  *   answered; the abort itself when the request is stopped.
  */
@@ -372,6 +398,7 @@ export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Pr
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || noReason(res.status))
+  if (typeof data.declined === 'string') throw new VisualDeclinedError(data.declined)
   return (data as { source: string }).source
 }
 

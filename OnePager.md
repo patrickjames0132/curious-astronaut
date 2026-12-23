@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.3.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.4.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -913,6 +913,49 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **Status words on the rail: what each exploration and library source
+      is doing** — from Patrick, 2026-12-22. Like the Library heading's
+      Embedding…, the Explorations heading, each exploration's row (and
+      each thread's under it), and the Library heading and each source's
+      row say what's running: **Chatting** for Nova answering, and
+      everything beyond the chat: Teaching (a Knowledge Graph lesson or
+      breakdown), Drawing (a visual), Briefing (anything of Frontier's),
+      Reviewing (Criticisms), Reading (the Reader reading a paper in), and
+      the library's Embedding (a re-embed), Adding, Re-chunking, Scanning.
+      Patrick's decisions:
+      - **Several at once cycle**, one word at a time, every 2 s, in a fixed
+        order; the tooltip names them all (chosen over a count, a list or a
+        generic "Working…").
+      - **Heading and rows** both: the heading shows everything under it,
+        each row its own, in place of the three dots. "Answering…" on the
+        Library becomes "Chatting…"; the 🔭 sparkles for any of it.
+      - **The change between words is animated**: the current word fades
+        away and the new one fades in from below, out of nothing.
+      - How: `shell/activity.ts` maps a thread to the `tools/busy` keys the
+        paper cards' spinners read (`knowledge:<thread>:`, `…:visual:`,
+        `frontier:<paper>:`, `reviews:<paper>:`, `reader:<ref>:`) plus the
+        transcript's running streams; `useExplorations` builds it per
+        exploration and per source; `ActivityStatus.tsx` cycles;
+        `library/activity.ts` adds the library's own work. Skylab notebook
+        runs are left out (its rail item says Running…; matching a notebook
+        to its paper is a file lookup).
+      - **Built, then parked (2026-12-22, late).** Everything works and the
+        gate is green; **the word-change animation isn't right yet**
+        (Patrick: "not quite right"; it's a 0.4 s rise from 0.6em below with a
+        0.3 s fade-out, both words in one grid cell, each carrying its own
+        shimmer gradient). Not yet confirmed in the browser: uploads saying
+        Adding… rather than Embedding…, and leaving Skylab out. To
+        resume: cut `feature/rail-activity-status` from main, `git stash
+        apply` the stash named `rail-activity-status: …` (by name), rerun
+        the gate, rework the animation with Patrick in the browser.
+
+- [ ] **Better hover colors for the blue buttons in the Skills, embedding
+      and re-chunking modals** — from Patrick, 2026-12-22. Their primary
+      (blue) buttons' hover-on and hover-off highlight colors look off;
+      give them a better hover state, the same in all three (Nova Skills'
+      modal, the embedding-model modal, `library/RechunkDialog`). Not
+      started.
+
 - [ ] **Library groups: Chats and Sources, like an exploration** — from
       Patrick, 2026-12-22, at the review of the library's full-screen chats
       (v10.0.0 follow-up; comes before the per-source embedding model
@@ -957,8 +1000,8 @@ than deleted so the plan doesn't get re-proposed.
         was never tried in the browser. To resume: cut
         `feature/library-groups` from main, `git stash apply` that stash (by
         name: indexes shift), resolve the drift, rerun the gate, hand off.
-        It also holds the pydantic-ai environment variables (below, the web
-        search ticket). Still open: whether Delete on a group, which removes
+        It also holds the pydantic-ai environment variables, which shipped
+        on their own in v10.3.1: keep main's copy. Still open: whether Delete on a group, which removes
         its sources too, asks for a second click. **Data caveat:** its
         backend migrated this worktree's `data/sessions.db` once before
         being stashed (a `library` column, a `library_members` table, and
@@ -1406,27 +1449,6 @@ than deleted so the plan doesn't get re-proposed.
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
 ### Enhancements & tech debt
-
-- [ ] **Web search returns nothing: pydantic-ai 2.83 for Haiku 5.5** —
-      found 2026-12-21 at Patrick's report that Nova's web searches always
-      came back empty. The web scout runs on `anthropic:claude-haiku-5-5`
-      with `NativeOutput`, and pydantic-ai 2.53 doesn't list Haiku 5.5 among
-      the models with native structured output, so it raises `UserError:
-      Native structured output is not supported by this model` before any
-      search goes out, and Nova reads that as zero results. **The fix is
-      built and parked** in the git stash named `web-search-haiku: …`:
-      `pydantic-ai-slim[anthropic,openai,google]>=2.83.0` with the lock
-      upgraded, the Hugging Face test moved from `httpx` to `httpx2`, and
-      the web test checking the joined prompt. The gate passed; Patrick
-      hasn't tried it. To resume: cut `feature/web-search-haiku` from main,
-      apply the stash by name, `uv lock`, rerun the gate, and have Patrick
-      run a web search. **Ship with it** the two environment variables
-      decided 2026-12-22 (Patrick: yes), set in
-      `curious_astronaut/__init__.py` before anything imports pydantic-ai:
-      `PYDANTIC_AI_NO_BANNER=1` and `PYDANTIC_AI_NO_VERSION_CHECK=1` (2.83
-      prints a banner and asks PyPI daily). They're written, with a test
-      (`test/curious_astronaut/test_package.py`), in the library-groups
-      stash: take them from there rather than writing them again.
 
 - [ ] **A source's embedding model, chosen in its Re-chunk dialog** — from
       Patrick, 2026-12-22, at v10.0.0's review; split out so the rail could
@@ -2061,18 +2083,24 @@ than deleted so the plan doesn't get re-proposed.
           Refine; the visualizer has its own model; a failure always says
           why. The story:
           `docs/history/nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md`.
-        - **What's left** (listed 2026-12-22, after step 3):
-          1. **Figures as a source**, the recommended next step: show a
+        - **What's left** (listed 2026-12-22, after step 3). Patrick put
+          two items ahead of the rest ("they are higher priority"); both
+          shipped in v10.4.0, so figures lead now:
+          1. *(Shipped in v10.4.0: Nova judges a highlight before it grows
+             the graph, the visualizer judges too, and the lesson's tools
+             sit in a header. The story:
+             `docs/history/nova-and-lectures/v10.4.0-nova-judges-highlights-and-the-lesson-header.md`.)*
+          2. **Figures as a source**, the recommended next step: show a
              real figure (the paper's, the library's, the web's) as it is,
              credited, with ✦ Make it interactive rebuilding it as a visual.
              The figure-grounded direction parked in October while generated
              visuals still read as slop; now they don't, it's worth reviving.
-          2. **More than one visual per lesson**, as the long-term vision
+          3. **More than one visual per lesson**, as the long-term vision
              asked ("as many per lesson as the tutor needs"); today a node
              keeps one.
-          3. **Visuals on the pyramid cards**, offered in step 3 and not
+          4. **Visuals on the pyramid cards**, offered in step 3 and not
              chosen; open if wanted.
-          4. **Maybe:** paging at the foot of a visual too (Patrick unsure);
+          5. **Maybe:** paging at the foot of a visual too (Patrick unsure);
              Mafs back as a house part, for concepts that really are a
              function's graph.
 

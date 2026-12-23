@@ -11,3 +11,13 @@ version is ``pyproject.toml``.
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
+
+import os
+
+# pydantic-ai (2.83+) prints a banner when imported and asks PyPI once a day
+# whether it is out of date. The app makes no network call its user didn't
+# ask for, and the banner is noise in the server's log (Patrick, 2026-12-22), so
+# both are off unless the environment already says otherwise. Set here, the
+# package's first import, so they're in place before anything loads it.
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
