@@ -10,7 +10,9 @@ workers/search/
   papers/     — the academic-paper source (Semantic Scholar / OpenAlex),
                 searched with reformulation, recency bounding, exact-title
                 recall and a semantic hop
-  web/        — the open web, via a provider-side web-search capability
+  web/        — the open web, via a provider-side web-search capability;
+                its news run (`news.py`, v10.3.0) is the Frontier card's
+                In the news: dated pages inside a window, on its own budget
 ```
 
 Grouped under `search/` because "go look something up somewhere" is one job
@@ -153,7 +155,9 @@ that chose prompting first (v7.1.0).
   unlike every other budget here the model cannot exceed it however it's
   prompted — **on Anthropic**. PydanticAI's OpenAI Responses model never sends
   `max_uses` (checked 2026-12-01), so there the model sets its own number of
-  searches.
+  searches. The news run's `news_searches` (default 4, v10.3.0) is the same
+  kind of budget, on the same terms, and its own: news digs further than an
+  answer's grounding, which the reader waits on.
 - **The web scout's output is `NativeOutput`** (since v9.16.0): the provider's
   structured-output mode guarantees the `WebFindings` JSON. Under the default
   tool output the model wrote the JSON itself into a `final_result` call. When

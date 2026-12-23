@@ -13,8 +13,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   fetchFrontierBriefing,
+  fetchFrontierNews,
   fetchFrontierOpen,
   peekFrontierBriefing,
+  peekFrontierNews,
   peekFrontierOpen,
   type FrontierQuery,
 } from '../../src/api'
@@ -125,4 +127,31 @@ it('reads open questions: progress as each paper comes, then the answer', async 
     vi.fn(async () => streamed([])),
   )
   expect(await peekFrontierOpen(QUERY)).toBeNull()
+})
+
+it('finds the news in one JSON request, says why it failed, and peeks quietly', async () => {
+  const NEWS = { items: [], themes: ['Offline RL'], searches: 4 }
+  const fetcher = vi.fn(async () => Response.json(NEWS))
+  vi.stubGlobal('fetch', fetcher)
+  expect(await fetchFrontierNews(QUERY, true)).toEqual(NEWS)
+  const sent = JSON.parse(
+    (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+  )
+  expect(sent).toMatchObject({ fresh: true, since: '2026-11-01' })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ error: 'No web search here.' }, { status: 503 })),
+  )
+  await expect(fetchFrontierNews(QUERY)).rejects.toThrow('No web search here.')
+  expect(await peekFrontierNews(QUERY)).toBeNull()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(null)),
+  )
+  expect(await peekFrontierNews(QUERY)).toBeNull()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(NEWS)),
+  )
+  expect(await peekFrontierNews(QUERY)).toEqual(NEWS)
 })

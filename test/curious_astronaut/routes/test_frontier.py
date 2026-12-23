@@ -158,3 +158,32 @@ def test_open_route_needs_a_model_and_streams_progress_then_the_answer(client, m
     body = client.post("/api/frontier/open", json=BODY).get_data(as_text=True)
     assert "event: error" in body and "open questions" in body
     assert client.post("/api/frontier/open", json={"since": "x"}).status_code == 400
+
+
+def test_news_route_needs_a_searching_model_and_answers_in_json(client, monkeypatch):
+    from curious_astronaut.agents.workers.search.web import news as web_news
+    from curious_astronaut.services.frontier import news as frontier_news
+
+    monkeypatch.setattr(web_news, "can_search", lambda: False)
+    response = client.post("/api/frontier/news", json=BODY)
+    assert response.status_code == 503 and "search the web" in response.get_json()["error"]
+    seen = []
+
+    def news(paper, provider, since, until, *, fresh=False, peek=False, related_from=-1):
+        seen.append((provider, fresh, peek, related_from))
+        return None if peek else {"items": [], "themes": [], "searches": 4}
+
+    monkeypatch.setattr(frontier_news, "news", news)
+    # A peek never searches, so it needs no searching model.
+    assert client.post("/api/frontier/news", json={**BODY, "peek": True}).get_json() is None
+    monkeypatch.setattr(web_news, "can_search", lambda: True)
+    response = client.post("/api/frontier/news", json={**BODY, "fresh": True, "related_from": 3})
+    assert response.get_json() == {"items": [], "themes": [], "searches": 4}
+    assert seen == [("s2", False, True, 20), ("s2", True, False, 3)]
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("search down")
+
+    monkeypatch.setattr(frontier_news, "news", broken)
+    assert client.post("/api/frontier/news", json=BODY).status_code == 502
+    assert client.post("/api/frontier/news", json={"since": "x"}).status_code == 400

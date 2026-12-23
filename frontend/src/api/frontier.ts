@@ -318,6 +318,78 @@ export async function peekFrontierOpen(
   }
 }
 
+/** One item of news (stage 5): a page about the paper or its field. */
+export interface FrontierNewsItem {
+  title: string
+  url: string
+  /** The date the page states, `YYYY-MM-DD`, inside the window. */
+  published: string
+  /** Who published it: the lab, the outlet, the blog. */
+  source: string
+  /** What the page reports, and its status as the page describes it. */
+  note: string
+  /** `paper` when it's about the paper or its problem, else a briefing theme. */
+  topic: string
+}
+
+/** A window's news: the items, the briefing's themes searched beside the
+ *  paper, and the search budget spent. */
+export interface FrontierNews {
+  items: FrontierNewsItem[]
+  themes: string[]
+  searches: number
+}
+
+/**
+ * Search the web for a window's news (one web-search run, kept for the day).
+ *
+ * @param query The paper and window.
+ * @param fresh Search anew instead of using today's.
+ * @param signal Aborts the request.
+ * @returns The news.
+ */
+export async function fetchFrontierNews(
+  query: FrontierQuery,
+  fresh = false,
+  signal?: AbortSignal,
+): Promise<FrontierNews> {
+  const res = await fetch('/api/frontier/news', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...query, fresh }),
+    signal,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `Could not find the news (${res.status})`)
+  return data as FrontierNews
+}
+
+/**
+ * Today's news for a window, if the server kept it: never searches, so it's
+ * free to call on load. Quiet on failure.
+ *
+ * @param query The paper and window.
+ * @param signal Aborts the request.
+ * @returns The kept news, or null.
+ */
+export async function peekFrontierNews(
+  query: FrontierQuery,
+  signal?: AbortSignal,
+): Promise<FrontierNews | null> {
+  try {
+    const res = await fetch('/api/frontier/news', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...query, peek: true }),
+      signal,
+    })
+    if (!res.ok) return null
+    return ((await res.json()) as FrontierNews | null) ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function fetchFrontierDetails(
   source: Provider,
   ids: string[],
