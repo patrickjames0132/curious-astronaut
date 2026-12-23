@@ -83,7 +83,7 @@ describe('MentionSuggestions', () => {
     expect(onPick).toHaveBeenCalledWith({ kind: 'thread', thread: { id: 't1', title: 'PPO' } })
   })
 
-  it('groups other spaces’ chats under each space’s name, a source’s marked 📚 (v9.32.0)', () => {
+  it('groups other explorations’ chats under each one’s name (v9.32.0)', () => {
     render(
       <MentionSuggestions
         threads={[
@@ -93,10 +93,10 @@ describe('MentionSuggestions', () => {
           {
             id: 't4',
             title: 'Bellman',
-            space: { id: 'y', name: 'Sutton & Barto', sourceId: 'book1' },
+            space: { id: 'y', name: 'Sutton & Barto' },
           },
         ]}
-        ownHeading="Chats on this source"
+        ownHeading="Discussions in this exploration"
         papers={[]}
         highlighted={-1}
         loading={false}
@@ -106,12 +106,12 @@ describe('MentionSuggestions', () => {
     const list = screen.getByRole('listbox')
     const lines = Array.from(list.children).map((child) => child.textContent)
     expect(lines).toEqual([
-      'Chats on this source',
+      'Discussions in this exploration',
       '💬Policy gradients',
       'Deep RL',
       '💬Value iteration',
       '💬Q-learning',
-      '📚 Sutton & Barto',
+      'Sutton & Barto',
       '💬Bellman',
     ])
   })

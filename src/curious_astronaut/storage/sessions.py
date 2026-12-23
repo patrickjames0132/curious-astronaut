@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS saved_sessions (
     data       TEXT NOT NULL,                 -- full JSON blob (graph + transcript)
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
-    source_id  TEXT                           -- a library space's source, else NULL
+    source_id  TEXT                           -- a library space's source (v9.31.0–v10.6), unused since
 );
 """
 
@@ -69,7 +69,12 @@ def _connect() -> Iterator[sqlite3.Connection]:
     """Open a connection to the sessions store (data dir + schema ensured).
 
     A store made before library spaces (v9.31.0) gains ``source_id`` here:
-    ``CREATE TABLE IF NOT EXISTS`` leaves an existing table alone.
+    ``CREATE TABLE IF NOT EXISTS`` leaves an existing table alone. Since
+    sources joined explorations (v10.7.0) the column is unused, and a
+    source's space from before is cleared of it here: it becomes an
+    ordinary exploration, listed in the rail, holding that one source (the
+    frontend turns its blob's ``library.sourceId`` into the source's thread
+    when it loads it). Idempotent: a second pass finds nothing.
 
     Yields:
         The open connection.
@@ -78,22 +83,8 @@ def _connect() -> Iterator[sqlite3.Connection]:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(saved_sessions)")}
         if "source_id" not in columns:
             conn.execute("ALTER TABLE saved_sessions ADD COLUMN source_id TEXT")
+        conn.execute("UPDATE saved_sessions SET source_id = NULL WHERE source_id IS NOT NULL")
         yield conn
-
-
-def _source_of(payload: dict) -> str | None:
-    """The library source an exploration is the space of (v9.31.0).
-
-    Args:
-        payload: The frontend's exploration blob.
-
-    Returns:
-        ``exploration.library.sourceId``, or None for an ordinary exploration.
-    """
-    exploration = payload.get("exploration")
-    library = exploration.get("library") if isinstance(exploration, dict) else None
-    source_id = library.get("sourceId") if isinstance(library, dict) else None
-    return source_id if isinstance(source_id, str) and source_id else None
 
 
 def list_sessions() -> list[dict]:
@@ -104,8 +95,9 @@ def list_sessions() -> list[dict]:
 
     Returns:
         A list of dicts with keys ``id, name, seed_id, seed_title, n_nodes,
-        created_at, updated_at``. A library source's space (v9.31.0) isn't
-        listed: it's opened from the library, never the rail.
+        created_at, updated_at``. Every exploration is listed, those holding
+        library sources included (v10.7.0; a source's own space was hidden
+        from the rail before).
 
     Raises:
         sqlite3.Error: On database failures.
@@ -113,7 +105,7 @@ def list_sessions() -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT id, name, seed_id, seed_title, n_nodes, created_at, updated_at "
-            "FROM saved_sessions WHERE source_id IS NULL ORDER BY updated_at DESC"
+            "FROM saved_sessions ORDER BY updated_at DESC"
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -305,13 +297,12 @@ def save_session(payload: dict, session_id: str | None = None) -> dict:
                 updated_at = existing["updated_at"]
         conn.execute(
             "INSERT INTO saved_sessions "
-            "(id, name, seed_id, seed_title, n_nodes, data, created_at, updated_at, source_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "(id, name, seed_id, seed_title, n_nodes, data, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET "
             "name = excluded.name, seed_id = excluded.seed_id, "
             "seed_title = excluded.seed_title, n_nodes = excluded.n_nodes, "
-            "data = excluded.data, updated_at = excluded.updated_at, "
-            "source_id = excluded.source_id",
+            "data = excluded.data, updated_at = excluded.updated_at",
             (
                 sid,
                 name,
@@ -321,7 +312,6 @@ def save_session(payload: dict, session_id: str | None = None) -> dict:
                 blob,
                 created_at,
                 updated_at,
-                _source_of(payload),
             ),
         )
     return {
@@ -386,45 +376,83 @@ def rename_session(session_id: str, name: str) -> bool:
         return True
 
 
-def library_space(source_id: str) -> str | None:
-    """The space of a library source (v9.31.0): the exploration its chats
-    live in, hidden from the rail.
+SOURCE_THREAD_PREFIX = "source:"
+"""What a library source's thread is known by: its identity (the frontend's
+``sourceIdentity``)."""
+
+
+def _without_source(data: dict, source_id: str) -> bool:
+    """Take a library source out of one exploration's blob, in place.
+
+    Its thread goes (identity ``source:<id>``), and so does a pre-v10.7.0 space's
+    ``library`` mark naming it, which the frontend would otherwise turn back
+    into a thread on load.
+
+    Args:
+        data: A session blob.
+        source_id: The source's id.
+
+    Returns:
+        True when the blob changed.
+    """
+    exploration = data.get("exploration")
+    if not isinstance(exploration, dict):
+        return False
+    changed = False
+    library = exploration.get("library")
+    if isinstance(library, dict) and (
+        library.get("sourceId") == source_id or source_id in (library.get("sourceIds") or [])
+    ):
+        del exploration["library"]
+        changed = True
+    threads = exploration.get("threads")
+    if isinstance(threads, list):
+        identity = f"{SOURCE_THREAD_PREFIX}{source_id}"
+        gone = {
+            thread.get("id")
+            for thread in threads
+            if isinstance(thread, dict) and thread.get("identity") == identity
+        }
+        if gone:
+            kept = [thread for thread in threads if not (isinstance(thread, dict) and thread.get("id") in gone)]
+            exploration["threads"] = kept
+            changed = True
+            if exploration.get("activeThreadId") in gone and kept:
+                exploration["activeThreadId"] = kept[0].get("id")
+    return changed
+
+
+def forget_library_source(source_id: str) -> int:
+    """Take a removed library source out of every exploration that holds it
+    (v10.7.0): its thread there goes, the exploration and its chats stay.
+    Until then a source's own space, chats and all, went with it.
 
     Args:
         source_id: The library source's id.
 
     Returns:
-        The space's id (the newest, should there be two), or None before its
-        first question.
+        How many explorations held it.
 
     Raises:
         sqlite3.Error: On database failures.
     """
+    needle = f"%{source_id}%"
+    changed = 0
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT id FROM saved_sessions WHERE source_id = ? "
-            "ORDER BY updated_at DESC LIMIT 1",
-            (source_id,),
-        ).fetchone()
-    return row["id"] if row else None
-
-
-def delete_library_spaces(source_id: str) -> int:
-    """Remove a library source's space, with its chats: removing the source
-    removes them (Patrick, 2026-12-05).
-
-    Args:
-        source_id: The library source's id.
-
-    Returns:
-        How many were removed.
-
-    Raises:
-        sqlite3.Error: On database failures.
-    """
-    with _connect() as conn:
-        cur = conn.execute("DELETE FROM saved_sessions WHERE source_id = ?", (source_id,))
-        return cur.rowcount
+        rows = conn.execute(
+            "SELECT id, data FROM saved_sessions WHERE data LIKE ?", (needle,)
+        ).fetchall()
+        for row in rows:
+            try:
+                data = json.loads(row["data"])
+            except (TypeError, ValueError):
+                continue
+            if isinstance(data, dict) and _without_source(data, source_id):
+                conn.execute(
+                    "UPDATE saved_sessions SET data = ? WHERE id = ?", (json.dumps(data), row["id"])
+                )
+                changed += 1
+    return changed
 
 
 def _chat_threads(data: object) -> list[dict]:
@@ -461,22 +489,21 @@ def _turns_of(thread: dict) -> list[object]:
 
 
 def all_chats() -> list[dict]:
-    """Every saved chat that has been talked in, in every space: the rail's
-    explorations and the library's sources alike (v9.32.0). This is what a
-    chat's ``@`` offers from another space, both ways (Patrick).
+    """Every saved chat that has been talked in, in every exploration
+    (v9.32.0). This is what a chat's ``@`` offers from another exploration
+    (Patrick).
 
     Returns:
-        ``{space_id, space_name, source_id, chat_id, title, summary}`` per
-        chat, the most recently updated space first, each space's chats in
-        thread order. ``source_id`` is the library source for a space, else
-        None.
+        ``{space_id, space_name, chat_id, title, summary}`` per chat, the
+        most recently updated exploration first, each one's chats in thread
+        order.
 
     Raises:
         sqlite3.Error: On database failures.
     """
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT id, name, source_id, data FROM saved_sessions ORDER BY updated_at DESC"
+            "SELECT id, name, data FROM saved_sessions ORDER BY updated_at DESC"
         ).fetchall()
     found = []
     for row in rows:
@@ -492,7 +519,6 @@ def all_chats() -> list[dict]:
                 {
                     "space_id": row["id"],
                     "space_name": row["name"],
-                    "source_id": row["source_id"],
                     "chat_id": thread["id"],
                     "title": str(thread.get("title") or "Chat"),
                     "summary": summary if isinstance(summary, str) else None,

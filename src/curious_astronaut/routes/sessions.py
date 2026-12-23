@@ -78,20 +78,6 @@ def api_sessions_save() -> ResponseReturnValue:
     return jsonify(record)
 
 
-@bp.get("/api/sessions/library/<source_id>")
-def api_library_space(source_id: str) -> Response:
-    """The space of a library source (v9.31.0), if its chats have begun.
-
-    Args:
-        source_id: The library source's id.
-
-    Returns:
-        JSON ``{id}``: the space's exploration id, or null when it has none
-        yet (it's made on the first question and saved like any other).
-    """
-    return jsonify({"id": sessions_service.library_space(source_id)})
-
-
 @bp.get("/api/sessions/chats")
 def api_all_chats() -> Response:
     """Every chat talked in, in every space (v9.32.0): what a chat's ``@``

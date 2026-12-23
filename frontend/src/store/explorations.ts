@@ -120,21 +120,14 @@ function updateKnowledge(
   found.thread.knowledge = change(found.thread.knowledge)
   found.record.revision++
 }
-/**
- * What makes an exploration a library source's **space** (v9.31.0): the
- * chats about that source, kept with it rather than in whichever
- * exploration was open. A space is an ordinary exploration otherwise, saved
- * like one, but never listed in the rail: the library's viewer opens it.
- */
-export interface LibrarySpace {
-  sourceId: string
-}
-
 export interface ExplorationRecord {
   id: string
   title: string
-  /** Set on a library source's space (v9.31.0). */
-  library?: LibrarySpace
+  /**
+   * Its threads: chats, papers' and (v10.7.0) library sources'. A source is
+   * in an exploration the way a paper is, by having a thread there
+   * (identity `source:<id>`), so `explorationSourceIds` reads them off this.
+   */
   threads: ThreadRecord[]
   activeThreadId: string
   /**
@@ -182,34 +175,49 @@ export function newExploration(id = nanoid()): ExplorationRecord {
   }
 }
 
-/**
- * A library source's new space (v9.31.0), named after the source, with one
- * chat. It's saved once that chat has a question, like any exploration.
- *
- * @param source The source: its id and title.
- * @returns The space.
- */
-export function newLibrarySpace(source: { id: string; title: string }): ExplorationRecord {
-  return withSourceThread({
-    ...newExploration(),
-    title: source.title,
-    library: { sourceId: source.id },
-  })
-}
-
-/** What a library source's thread is known by (2026-12-22), as its id and its
- *  identity alike: the ref the Reader's routes read a source by, so the
- *  passages lit in it and the quotes attached from it need no second key. */
+/** What a library source's thread is known by (2026-12-22): its identity,
+ *  the ref the Reader's routes read a source by. */
 const SOURCE_PREFIX = 'source:'
 
 /**
- * The id (and identity) of a library source's thread.
+ * The identity of a library source's thread: `source:<id>`, the ref the
+ * Reader's routes read it by. Until v10.7.0 it was the thread's id too, a
+ * source then having one thread, in its own space; a space's thread keeps
+ * that id, and one added to an exploration since has an id of its own
+ * (`newSourceThread`), since two explorations can hold the same source.
  *
  * @param sourceId The source's id.
  * @returns `source:<id>`.
  */
-export function sourceThreadId(sourceId: string): string {
+export function sourceIdentity(sourceId: string): string {
   return `${SOURCE_PREFIX}${sourceId}`
+}
+
+/**
+ * Whether a thread id is a library source's thread, by id alone: `source:<id>`
+ * (a space's, from before v10.7.0) or `source:<id>#…`.
+ *
+ * @param threadId The thread's id.
+ * @param sourceId The source's id.
+ * @returns True when it is that source's.
+ */
+export function isSourceThreadId(threadId: string, sourceId: string): boolean {
+  const identity = sourceIdentity(sourceId)
+  return threadId === identity || threadId.startsWith(`${identity}#`)
+}
+
+/**
+ * A library source's thread in an exploration (v10.7.0), when it holds it.
+ *
+ * @param record The exploration.
+ * @param sourceId The source's id.
+ * @returns The thread, or undefined.
+ */
+export function sourceThreadOf(
+  record: ExplorationRecord | undefined,
+  sourceId: string,
+): ThreadRecord | undefined {
+  return record?.threads.find((thread) => thread.identity === sourceIdentity(sourceId))
 }
 
 /**
@@ -225,29 +233,102 @@ export function threadSourceId(thread: Pick<ThreadRecord, 'identity'> | undefine
 }
 
 /**
- * Give a library source's space its source thread, when it has none: the
- * thread its card home and its Reader work on (2026-12-22), as a paper
- * thread is the paper's. It's never the space's active thread (that's a
- * chat): the source's home stands in front of the shell, as the library's
- * viewer did, so it's shown from beside any exploration.
+ * The library sources an exploration holds (v10.7.0): one per source
+ * thread, in thread order (the order they were added).
  *
- * @param record An exploration.
- * @returns It, with its source thread if it's a space.
+ * @param record The exploration.
+ * @returns Their ids.
  */
-export function withSourceThread(record: ExplorationRecord): ExplorationRecord {
-  const sourceId = record.library?.sourceId
-  if (!sourceId) return record
-  const id = sourceThreadId(sourceId)
-  if (record.threads.some((thread) => thread.id === id)) return record
-  const thread: ThreadRecord = {
+export function explorationSourceIds(record: ExplorationRecord | undefined): string[] {
+  return (record?.threads ?? []).flatMap((thread) => {
+    const sourceId = threadSourceId(thread)
+    return sourceId ? [sourceId] : []
+  })
+}
+
+/**
+ * A library source's new thread in an exploration: the one its card home,
+ * its Reader and its Knowledge Graph work on (2026-12-22), as a paper
+ * thread is the paper's. It's never the exploration's active thread (a
+ * chat or a paper is): the source's home stands in front of the shell.
+ *
+ * @param source The source: its id and title.
+ * @param id The thread's id: its own by default, `source:<id>#…`, so two
+ *   explorations' never collide; a space's from before keeps `source:<id>`.
+ * @returns The thread, on its home.
+ */
+export function newSourceThread(
+  source: { id: string; title: string },
+  id = `${sourceIdentity(source.id)}#${nanoid(8)}`,
+): ThreadRecord {
+  return {
     id,
-    title: record.title,
-    identity: id,
+    title: source.title,
+    identity: sourceIdentity(source.id),
     data: { chat: [], layout: DEFAULT_LAYOUT },
     tool: 'cards',
     readerView: 'pdf',
   }
-  return { ...record, threads: [...record.threads, thread] }
+}
+
+/**
+ * Read a library source's space from before v10.7.0 as an ordinary
+ * exploration holding that source. A space was marked `library:
+ * {sourceId}` and, since 2026-12-22, held the source's thread; one saved
+ * before then gets the thread now, titled as the space was (after the
+ * source). The mark goes either way: the exploration is listed in the rail
+ * like any other (the server cleared its `source_id` column).
+ *
+ * @param record An exploration as saved.
+ * @returns It, as an exploration holding its source.
+ */
+export function withSourceThread(record: ExplorationRecord): ExplorationRecord {
+  const { library, ...rest } = record as ExplorationRecord & {
+    library?: { sourceId?: unknown; sourceIds?: unknown }
+  }
+  if (!library) return record
+  const ids = [
+    ...(typeof library.sourceId === 'string' ? [library.sourceId] : []),
+    ...(Array.isArray(library.sourceIds)
+      ? library.sourceIds.filter((each): each is string => typeof each === 'string')
+      : []),
+  ]
+  const missing = [...new Set(ids)].filter(
+    (sourceId) => !rest.threads.some((thread) => threadSourceId(thread) === sourceId),
+  )
+  return {
+    ...rest,
+    threads: [
+      ...rest.threads,
+      // The id a space's thread had (`source:<id>`): one space held each source.
+      ...missing.map((sourceId) =>
+        newSourceThread({ id: sourceId, title: rest.title }, sourceIdentity(sourceId)),
+      ),
+    ],
+  }
+}
+
+/**
+ * Take a library source's thread out of an exploration, keeping a chat in
+ * it: one that held nothing else gets a fresh `New chat`.
+ *
+ * @param record The exploration (draft).
+ * @param sourceId The source's id.
+ * @returns True when it held the source.
+ */
+function dropSourceThread(record: ExplorationRecord, sourceId: string): boolean {
+  const id = sourceThreadOf(record, sourceId)?.id
+  if (!id) return false
+  record.threads = record.threads.filter((thread) => thread.id !== id)
+  if (!record.threads.length) {
+    const fresh = newExploration().threads[0]
+    record.threads.push(fresh)
+    record.chatId = fresh.id
+  }
+  if (record.activeThreadId === id) record.activeThreadId = record.threads[0].id
+  if (record.chatId === id) delete record.chatId
+  record.revision++
+  return true
 }
 
 /** What a new General chat is called until its first question names it
@@ -374,6 +455,42 @@ const slice = createSlice({
      */
     viewInFrontSet(state, action: PayloadAction<boolean>) {
       state.viewInFront = action.payload
+    },
+    /** Add library sources to an exploration (v10.7.0, the Library modal
+     * picking for it): a thread each, after its others, for one it doesn't
+     * hold yet. The thread is never made active (its home stands in front).
+     * @param state Exploration state.
+     * @param action The exploration (the active one when absent) and the
+     *        sources, id and title.
+     */
+    sourcesAdded(
+      state,
+      action: PayloadAction<{ explorationId?: string; sources: { id: string; title: string }[] }>,
+    ) {
+      const record = state.byId[action.payload.explorationId ?? state.activeId]
+      if (!record) return
+      for (const source of action.payload.sources) {
+        if (sourceThreadOf(record, source.id)) continue
+        record.threads.push(newSourceThread(source))
+        record.revision++
+      }
+    },
+    /** Take a library source out of one exploration (v10.7.0, its row's
+     * Remove from this exploration): the source stays in the library.
+     * @param state Exploration state.
+     * @param action The exploration and the source.
+     */
+    sourceLeft(state, action: PayloadAction<{ explorationId: string; sourceId: string }>) {
+      const record = state.byId[action.payload.explorationId]
+      if (record) dropSourceThread(record, action.payload.sourceId)
+    },
+    /** A source removed from the library (v10.7.0) leaves every exploration
+     * in memory holding it; the server takes it out of the saved ones.
+     * @param state Exploration state.
+     * @param action The source's id.
+     */
+    librarySourceForgotten(state, action: PayloadAction<string>) {
+      for (const record of Object.values(state.byId)) dropSourceThread(record, action.payload)
     },
     /** Remove a thread. A General chat goes only while another thread
      * remains (since 2026-12-18 a paper is enough: an exploration can hold
@@ -929,6 +1046,9 @@ const slice = createSlice({
       ),
 })
 export const {
+  sourcesAdded,
+  sourceLeft,
+  librarySourceForgotten,
   threadRemoved,
   searchChatDropped,
   generalChatAdded,

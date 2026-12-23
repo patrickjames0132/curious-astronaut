@@ -93,16 +93,17 @@ question or losing the paper.
   about a thread mention is tracked in the draft: the text is the whole
   reference, and `send` resolves it against the exploration's threads.
 
-  **Other spaces' chats follow, both ways** (v9.32.0, the OnePager's stage
-  2b). Since v9.31.0 a library source's chats live in its own space, apart
-  from the rail's explorations, so `@` reaching only the open space's chats
-  cut a book's chats off from the papers' and the papers' from the book's
-  (Patrick: *"it should go both ways"*). Below this space's chats come every
-  other space's chats that have been talked in, each space under its own
-  name (a library source's marked 📚), the most recently updated first,
-  matched by the chat's title or its space's name and capped at a dozen
-  (`OTHER_SPACE_LIMIT`). Inside a source's space the first head reads
-  "Chats on this source". The list (`GET /api/sessions/chats`) is fetched
+  **Other explorations' chats follow, both ways** (v9.32.0, the OnePager's
+  stage 2b). From v9.31.0 a library source's chats lived in its own space,
+  apart from the rail's explorations, so `@` reaching only the open space's
+  chats cut a book's chats off from the papers' and the papers' from the
+  book's (Patrick: *"it should go both ways"*). Below this exploration's
+  chats ("Discussions in this exploration") come every other one's that
+  have been talked in, each under its exploration's name, the most recently
+  updated first, matched by the chat's title or its exploration's name and
+  capped at a dozen (`OTHER_SPACE_LIMIT`). Since v10.7.0 the spaces are
+  explorations, so the 📚 mark and the "Chats on this source" head went.
+  The list (`GET /api/sessions/chats`) is fetched
   afresh each time `@` opens, so a chat saved a moment ago elsewhere is
   there. Such a pick inserts `@thread[Space › Chat]` (`threadLabel`): the
   space's name keeps it from being taken for a same-named chat here, and

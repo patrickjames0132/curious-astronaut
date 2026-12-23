@@ -826,8 +826,8 @@ export default function Teacher({
   const activeOptions = landing ? searchOptions : DEFAULT_SEARCH_OPTIONS
   const { searching, runSearch } = useDirectSearch(provider, activeOptions, setSearchError)
 
-  // "No scope" (search the whole library) only when every source is checked;
-  // any other state is sent as an explicit id list (empty = search nothing).
+  // Always an explicit id list since v10.7.0: the exploration's checked
+  // sources, empty to search nothing (`useSourceScope`).
   const scopeIds = sources.checkedIds
   const scopeArg = sources.scope
 
@@ -1749,7 +1749,7 @@ export default function Teacher({
   //
   // Every panel shape since v8.28.0. It was graph mode only while the landing
   // chip wore its own count ("2 sources") a centimetre below; now the chip is
-  // just its name, "Library filters", and this line is where the state is
+  // just its name, "Sources", and this line is where the state is
   // spelled out everywhere (docked, the picker is a bare icon in the bar).
   const askContextParts: string[] = []
   if (scopeIds.length > 0) {
@@ -2472,11 +2472,7 @@ export default function Teacher({
           {mentionsPanel.present && (
             <MentionSuggestions
               threads={shownMentions.threads}
-              ownHeading={
-                explorationRecord?.library
-                  ? 'Chats on this source'
-                  : 'Discussions in this exploration'
-              }
+              ownHeading="Discussions in this exploration"
               papers={shownMentions.papers}
               search={shownMentions.search}
               highlighted={shownMentions.highlighted}

@@ -1,6 +1,6 @@
-/* The library's styles: its dialogs (Add, Re-chunk), the re-embed notice
-   Settings shows, and its section of the rail (v10.0.0, when the Library
-   modal went). The dialogs' scrim and card mirror the Settings modal's
+/* The library's styles: the Library modal (back since v10.7.0, in the house
+   dialog's look the v10.0.0 Add and Re-chunk dialogs brought), the re-embed
+   notice Settings shows, and the rail's 📚. The dialogs' scrim and card mirror the Settings modal's
    (settings.css: the same scrim, radius, shadow and centring), only
    narrower, hugging their content. */
 
@@ -159,43 +159,57 @@
   gap: 0;
   overflow: hidden;
 }
-/* The re-chunk form: four fields, two by two, how the chosen strategy cuts
-   under them, and the buttons at the foot, to the right. */
-.rechunk-form {
+/* The re-chunk form (v10.7.0, Patrick: back to 9.x's shape, in the house
+   look): a full line under its row, past a hairline, the four fields side
+   by side with Cancel and Re-chunk at the line's end, and how the chosen
+   strategy cuts in a muted line under it. Fields and buttons are the
+   house's, at the row buttons' small height. */
+.source-row .rechunk-form {
+  flex-basis: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 .rechunk-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
 }
 .rechunk-fields label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
+}
+.rechunk-fields .field {
+  height: 28px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+.rechunk-fields .select-wrap {
+  width: 128px;
+}
+.rechunk-fields input.field {
+  width: 72px;
 }
 .rechunk-hint {
   margin: 0;
-  padding: 9px 11px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.45;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 .rechunk-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 2px;
+  gap: 6px;
+  margin-left: auto;
 }
 .rechunk-progress {
+  flex-basis: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -228,45 +242,77 @@
   width: auto;
 }
 
-/* The section sits right under the explorations. Its heading's top margin
-   (12px, below) puts the 📚 31px under the 🔭 when Explorations is folded,
-   which is where the folded rail has it, so the marks hold still as the rail
-   opens and shuts (Patrick). */
-.rail-library-list {
-  margin-top: 0;
+/* --- the Library modal (v10.7.0) ----------------------------------------- */
+
+/* The 9.x modal's width, in the house dialog's frame (`.library-dialog`):
+   its body scrolls under the header, which stays. */
+.library-dialog.library-wide {
+  width: min(680px, 92vw);
+  max-height: min(760px, 88vh);
+  display: flex;
+  flex-direction: column;
 }
-/* Its heading is a rail section's (`shell/RailSection`) with tools on it:
-   the ＋ (shown on hover, as a thread group's is), and in the folded rail's
-   popover a ×. */
-/* Both classes, to outrank `.rail-heading`'s margin (shell.css loads after
-   this, and at equal weight its 6px won, leaving the 📚 6px high). */
-.rail-heading.library-heading {
-  margin: 12px 0 2px;
+.library-wide .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
 }
-.explorations-dialog .library-heading .rail-more {
-  opacity: 1;
+.library-add {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.library-heading .rail-add.is-locked {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.library-stale .link-btn {
+.library-stale .link-btn,
+.library-add .sources-warn .link-btn {
   padding: 0;
   font-size: inherit;
 }
-
-/* In the folded rail's popover the heading is the popover's header, spaced
-   as the Explorations one is (`.explorations-dialog-header`); its + and ×
-   are that header's × (shell.css), a little apart (Patrick). */
-.explorations-dialog .rail-library-list {
-  margin-top: 0;
+.library-arrivals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
 }
-.explorations-dialog .library-heading {
-  margin: 0;
-  padding: 0 8px 8px;
-  /* The squares sit flush: their glyphs end up a little further apart
-     than the bare glyphs were. */
-  gap: 0;
+/* A row the exploration being picked for holds already. */
+.source-row.is-held {
+  border-color: color-mix(in srgb, var(--library-ink) 45%, var(--border));
+}
+.source-held {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  color: color-mix(in srgb, var(--library-ink) 75%, var(--text-strong));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.source-unadd {
+  margin-left: -4px;
+  width: 28px;
+  padding: 0;
+}
+.source-unadd:hover:not(:disabled) {
+  color: var(--danger, #e06c6c);
+}
+.source-actions .is-danger:hover:not(:disabled) {
+  color: var(--danger, #e06c6c);
+}
+
+/* The rail's Library item while a source embeds: Skylab's running pill, in
+   the library's parchment. */
+.rail-library-working {
+  background: color-mix(in srgb, var(--library-ink) 16%, var(--panel));
+  color: color-mix(in srgb, var(--library-ink) 70%, var(--text-strong));
+}
+.rail-library-working .spin {
+  border-color: color-mix(in srgb, var(--library-ink) 25%, transparent);
+  border-top-color: var(--library-ink);
 }
 
 /* A file or page on its way in: a rail row with its percentage and ✕, a
@@ -307,7 +353,7 @@
   font-size: 11px;
 }
 
-/* The folded rail's 📚, under the 🔭. */
+/* The rail's 📚 without the `sources` extra. */
 .rail-library-btn.is-locked .rail-glyph {
   opacity: 0.45;
 }

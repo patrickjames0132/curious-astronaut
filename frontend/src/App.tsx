@@ -46,7 +46,9 @@ import {
 } from './store/workspace'
 import {
   dockChatSet,
-  sourceThreadId,
+  explorationSourceIds,
+  sourcesAdded,
+  sourceThreadOf,
   threadSourceId,
   threadTool,
   threadToolSetFor,
@@ -73,7 +75,14 @@ import ToolBack from './tools/ToolBack'
 import Teacher, { type AssistantDock } from './teacher/Teacher'
 import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
-import { SOURCE_OPEN_EVENT, SOURCE_CLOSE_EVENT, type SourceOpen } from './library/sourceRequest'
+import {
+  LIBRARY_OPEN_EVENT,
+  SOURCE_OPEN_EVENT,
+  SOURCE_CLOSE_EVENT,
+  type LibraryOpen,
+  type SourceOpen,
+} from './library/sourceRequest'
+import LibraryModal from './library/LibraryModal'
 import { ToolNavContext } from './tools/toolNav'
 import { passagesLit } from './store/highlight'
 import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
@@ -448,16 +457,11 @@ export default function App() {
     resummarize: resummarizeSessionRow,
     remove: removeSessionRow,
     working: workingSessionIds,
-    libraryAnswering,
-    answeringSources,
-    loadSpace,
-    openSpace,
-    closeSpace,
-    dropSpace,
+    dropSource,
   } = useExplorations()
-  // Nova still answering anywhere — an exploration's chat or a source's —
-  // which the launcher shows while the chat is closed (Patrick, 2026-12-17).
-  const novaThinking = workingSessionIds.length > 0 || libraryAnswering
+  // Nova still answering anywhere, which the launcher shows while the chat
+  // is closed (Patrick, 2026-12-17).
+  const novaThinking = workingSessionIds.length > 0
 
   /**
    * Open Skylab at a folder ("" for the top).
@@ -516,48 +520,36 @@ export default function App() {
   }
 
   // A library source on screen (v9.31.0 as the library's viewer; since
-  // 2026-12-22 its card home and its Reader, on the source's own thread in
-  // its space). Opened by its row in the rail's Library (on its home), a
-  // question's tag (where it was left) and a citation (in its Reader, at the
-  // page); the source is looked up fresh, so one deleted since opens nothing.
-  // Skylab stands in front of it, as in front of any view. The space is held
-  // in memory without moving Nova into it (`loadSpace`), so the source's
-  // thread is there to show beside any exploration.
-  //
-  // **Its own state since v9.63.0** (Patrick), like Skylab's: until then it
-  // was shown *because* the source's space (its chats, `LibrarySpace`) was
-  // the active exploration, so Nova beside it could only talk in the book's
-  // chats. Now opening a source leaves Nova where it is (Patrick's pick),
-  // and the dock's exploration menu offers the book's space, pinned as 📚,
-  // over every exploration on the rail; moving between them there keeps
-  // the source up (`dockMove`). Closing it lands where Nova is, or, from
-  // the book's own space, back where that was entered from (`closeSpace`).
+  // 2026-12-22 its card home and its Reader). Since v10.7.0 a source is in
+  // an exploration the way a paper is, by its thread there, so the source on
+  // screen is always on the thread the exploration Nova is in holds for it.
+  // Its row under the exploration's Sources opens it on its home, a
+  // question's tag where it was left (or on its Knowledge Graph, asked
+  // there), a citation in its Reader at the page. A citation or a Skylab
+  // place link naming a source this exploration doesn't hold adds it
+  // first. The source is looked up fresh, so one deleted since opens
+  // nothing. It stands in front of the shell as Skylab does (its own state
+  // since v9.63.0), Nova beside it talking in the dock's chat.
   const store = useAppStore()
-  const spaceSourceId = useAppSelector(
-    (state) => state.explorations.byId[state.explorations.activeId]?.library?.sourceId,
-  )
   const [sourceOnScreenId, setSourceOnScreenId] = useState<string | null>(null)
   const librarySources = useAppSelector((state) => state.library.sources)
   const sourceOnScreen: Source | null = sourceOnScreenId
     ? (librarySources.find((each) => each.id === sourceOnScreenId && each.kind === 'pdf') ?? null)
     : null
-  const sourceThread = useAppSelector((state) => {
-    if (!sourceOnScreenId) return undefined
-    const id = sourceThreadId(sourceOnScreenId)
-    for (const record of Object.values(state.explorations.byId)) {
-      const found = record.threads.find((thread) => thread.id === id)
-      if (found) return found
-    }
-    return undefined
-  })
-  // Its space, read in (or made) the first time it's shown.
-  const loadingSpace = sourceOnScreen !== null && !sourceThread
+  const sourceThread = useAppSelector((state) =>
+    sourceOnScreenId
+      ? sourceThreadOf(state.explorations.byId[state.explorations.activeId], sourceOnScreenId)
+      : undefined,
+  )
+  const sourceThreadKey = sourceThread?.id
+  // Taken out of the exploration while on screen (its row's Remove from
+  // this exploration, or Remove in the Library): it closes.
   useEffect(() => {
-    if (!loadingSpace || !sourceOnScreen) return
-    void loadSpace(sourceOnScreen).catch((error: unknown) =>
-      dispatch(errorSet(error instanceof Error ? error.message : 'Could not open the source')),
-    )
-  }, [loadingSpace, sourceOnScreen, loadSpace, dispatch])
+    if (sourceOnScreenId && !sourceThreadKey) {
+      setSourceOnScreenId(null)
+      setSourceJump(null)
+    }
+  }, [sourceOnScreenId, sourceThreadKey])
   /**
    * Move the source on screen to one of its tools (its home's cards, the
    * ↑, Esc): its thread isn't the active one, so by its id.
@@ -566,66 +558,35 @@ export default function App() {
    */
   const openSourceTool = useCallback(
     (next: ThreadTool) => {
-      if (sourceOnScreenId)
-        dispatch(threadToolSetFor({ id: sourceThreadId(sourceOnScreenId), tool: next }))
+      if (sourceThreadKey) dispatch(threadToolSetFor({ id: sourceThreadKey, tool: next }))
     },
-    [dispatch, sourceOnScreenId],
+    [dispatch, sourceThreadKey],
   )
   /**
-   * Put a source on screen, on a given tool: its space read in first when
-   * it isn't yet, so the tool lands on its thread.
+   * Put a source on screen, on a given tool: added to the exploration Nova
+   * is in first when it doesn't hold it yet (v10.7.0), so the tool lands on
+   * its thread there.
    *
    * @param source The source.
-   * @param next Its home (`'cards'`), its Reader, or where it was left.
+   * @param next Its home (`'cards'`), its Reader, its Knowledge Graph, or
+   *        where it was left.
+   * @returns Its thread's id.
    */
-  const showSource = (source: Source, next?: ThreadTool) => {
-    setSourceOnScreenId(source.id)
-    if (!next) return
-    void loadSpace(source)
-      .then(() => dispatch(threadToolSetFor({ id: sourceThreadId(source.id), tool: next })))
-      .catch(() => {})
-  }
-  // Set while the dock's exploration menu moves Nova to another exploration
-  // beside an open source: the move it causes mustn't close it, as a
-  // move from the rail does (below).
-  const dockMove = useRef(false)
-  /**
-   * Move Nova to another exploration from the dock, keeping the source up.
-   *
-   * @param move The move: open an exploration, a new one, or a space.
-   * @param target The exploration it goes to, when known: none to move to
-   *               when it is already the active one.
-   */
-  const moveBesideSource = (move: () => unknown, target?: string) => {
-    if (target !== undefined && target === store.getState().explorations.activeId) return
-    dockMove.current = true
-    void Promise.resolve(move()).catch(() => {
-      dockMove.current = false
-    })
-  }
-  /**
-   * Open a library source from the dock's menu (v9.65.0), where it was left,
-   * with Nova in its own chats, the source staying up through the move.
-   *
-   * @param sourceId The source's id.
-   */
-  const openBook = (sourceId: string) => {
-    const source = librarySources.find((each) => each.id === sourceId && each.kind === 'pdf')
-    if (!source) return
-    setSkylab(null)
-    if (sourceOnScreenId !== source.id) {
-      showSource(source)
-      setSourceJump(null)
+  const showSource = (source: Source, next?: ThreadTool): string | undefined => {
+    const inActive = () => {
+      const state = store.getState()
+      return sourceThreadOf(state.explorations.byId[state.explorations.activeId], source.id)
     }
-    if (spaceSourceId !== source.id) moveBesideSource(() => openSpace(source))
+    if (!inActive()) dispatch(sourcesAdded({ sources: [source] }))
+    const thread = inActive()
+    if (next && thread) dispatch(threadToolSetFor({ id: thread.id, tool: next }))
+    setSourceOnScreenId(source.id)
+    return thread?.id
   }
-  /** Close the source: Nova stays where it is, unless that's the book's own
-   *  space, which goes back to where it was entered from. */
+  /** Close the source: Nova stays where it is. */
   const closeSource = () => {
     setSourceOnScreenId(null)
     setSourceJump(null)
-    const state = store.getState()
-    if (state.explorations.byId[state.explorations.activeId]?.library) void closeSpace()
   }
   // Esc on a source's home closes it, as it closed the viewer; in its Reader
   // it goes up to the home first (`sourceUp`, the Reader's `onEscape`).
@@ -646,36 +607,29 @@ export default function App() {
   // A citation's page to go to, in the source's Reader: smoothly when it
   // already shows the source, else once the PDF has opened.
   const [sourceJump, setSourceJump] = useState<{ page: number; seq: number } | null>(null)
+  const showSourceNow = useRef(showSource)
+  showSourceNow.current = showSource
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages, box, intoSpace, reader } = (
+      const { sourceId, page, passages, box, home, knowledge, reader } = (
         event as CustomEvent<SourceOpen>
       ).detail
       void dispatch(loadLibrary())
         .unwrap()
-        .then(async ({ sources }) => {
+        .then(({ sources }) => {
           const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
           if (!source) return
           setSkylab(null)
-          // Nova stays in the chat it was in (v9.63.0, Patrick), unless
-          // its row in the rail's Library asked for the source's own chats
-          // (v9.65.0, Patrick; the Library modal's Open until v10.0.0), the
-          // source staying up through the move. Its row lands on the
-          // source's home, a citation's page
-          // in its Reader (Patrick, 2026-12-22), a tag where it was left.
-          showSource(source, page || reader ? 'reader' : intoSpace ? 'cards' : undefined)
-          if (
-            intoSpace &&
-            store.getState().explorations.byId[store.getState().explorations.activeId]?.library
-              ?.sourceId !== source.id
-          ) {
-            dockMove.current = true
-            void openSpace(source).catch(() => {
-              dockMove.current = false
-            })
-          }
+          // Nova stays in the chat it was in (v9.63.0, Patrick). Its row
+          // lands on the source's home, a citation's page in its Reader
+          // (2026-12-22), a tag where it was left or on its Knowledge Graph.
+          const threadId = showSourceNow.current(
+            source,
+            page || reader ? 'reader' : knowledge ? 'knowledge' : home ? 'cards' : undefined,
+          )
           // No page: none to replay when the Reader mounts again later.
           setSourceJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))
+          if (!threadId) return
           // A search's passages, lit as an answer's quotes are (v9.61.0).
           // The page jump lands first; the light glides on to the passage
           // once it's found.
@@ -683,7 +637,7 @@ export default function App() {
           if (page && box?.length === 4)
             dispatch(
               passagesLit({
-                threadId: sourceThreadId(sourceId),
+                threadId,
                 answer: null,
                 passage: null,
                 places: [{ page, rects: [box] }],
@@ -695,7 +649,7 @@ export default function App() {
           else if (passages?.length)
             dispatch(
               passagesLit({
-                threadId: sourceThreadId(sourceId),
+                threadId,
                 answer: null,
                 passage: null,
                 places: [],
@@ -709,7 +663,7 @@ export default function App() {
     }
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)
-  }, [dispatch, openSpace, store])
+  }, [dispatch])
   // A link going somewhere behind an open source closes it (v9.63.0): a
   // question's tag, a figure's or a place's paper. Nova stays where it is.
   useEffect(() => {
@@ -721,39 +675,31 @@ export default function App() {
     return () => window.removeEventListener(SOURCE_CLOSE_EVENT, onClose)
   }, [])
 
-  // A chat a question carried from another space (v9.32.0): go there, its
-  // exploration's chat full screen, or its source with the chat in
-  // Nova's panel.
+  // The Library modal (v10.7.0; the rail's section in v10.0–v10.6, the
+  // modal before): the rail's 📚, or picking for the exploration Nova is in
+  // from its Sources ＋ or the composer's ＋ Sources chip
+  // (`library/sourceRequest`'s `requestLibrary`).
+  const [libraryShown, setLibraryShown] = useState<LibraryOpen | null>(null)
+  const pickingFor = useAppSelector((state) =>
+    libraryShown?.pick ? state.explorations.byId[state.explorations.activeId] : undefined,
+  )
+  useEffect(() => {
+    const onOpen = (event: Event) => setLibraryShown((event as CustomEvent<LibraryOpen>).detail)
+    window.addEventListener(LIBRARY_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(LIBRARY_OPEN_EVENT, onOpen)
+  }, [])
+
+  // A chat a question carried from another exploration (v9.32.0): go
+  // there, its chat full screen.
   useEffect(() => {
     const onOpen = (event: Event) => {
       const { space, chatId } = (event as CustomEvent<ChatOpen>).detail
       setSkylab(null)
-      if (space.sourceId) {
-        const sourceId = space.sourceId
-        void dispatch(loadLibrary())
-          .unwrap()
-          .then(async ({ sources }) => {
-            const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
-            if (!source) return
-            showSource(source)
-            setSourceJump(null)
-            // Into the book's own space, the source staying up through it.
-            const state = store.getState()
-            if (
-              state.explorations.byId[state.explorations.activeId]?.library?.sourceId !== sourceId
-            )
-              dockMove.current = true
-            await openSpace(source)
-            dispatch(dockChatSet(chatId))
-          })
-          .catch(() => {})
-        return
-      }
       void openExploration(space.id).then(() => dispatch(openChat(chatId)))
     }
     window.addEventListener(CHAT_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(CHAT_OPEN_EVENT, onOpen)
-  }, [dispatch, openSpace, openExploration, store])
+  }, [dispatch, openExploration])
 
   // A question's tag in Nova's chat opens Skylab at its file (v9.21.0).
   useEffect(() => {
@@ -821,20 +767,33 @@ export default function App() {
   }
 
   // Going to another exploration or thread leaves an open source too (v9.63.0),
-  // as it leaves Skylab: from the rail, or a paper an answer opens. Except
-  // the moves the dock's exploration menu makes beside it (`dockMove`),
-  // which only change where Nova talks.
+  // as it leaves Skylab: from the rail, or a paper an answer opens. Its
+  // thread is the exploration's (v10.7.0), so any move between explorations
+  // closes it. An exploration opened with no paper in it opens on its first
+  // source's home (Patrick, 2026-12-23), as one with a graph opens on its
+  // seed paper.
   const sourceExploration = useAppSelector((state) => state.explorations.activeId)
-  const sourceThreadKey = `${activeThread?.id}:${activeThread ? threadTool(activeThread) : ''}`
+  const underSourceKey = `${activeThread?.id}:${activeThread ? threadTool(activeThread) : ''}`
   const [sourceBase, setSourceBase] = useState({
     exploration: sourceExploration,
-    thread: sourceThreadKey,
+    thread: underSourceKey,
   })
-  if (sourceBase.exploration !== sourceExploration || sourceBase.thread !== sourceThreadKey) {
+  if (sourceBase.exploration !== sourceExploration || sourceBase.thread !== underSourceKey) {
     const moved = sourceBase.exploration !== sourceExploration
-    setSourceBase({ exploration: sourceExploration, thread: sourceThreadKey })
-    if (moved && dockMove.current) dockMove.current = false
-    else if (sourceOnScreenId !== null) {
+    setSourceBase({ exploration: sourceExploration, thread: underSourceKey })
+    const record = store.getState().explorations.byId[sourceExploration]
+    const firstSource =
+      moved &&
+      !skylab &&
+      !record?.threads.some((thread) => thread.identity && !threadSourceId(thread))
+        ? explorationSourceIds(record).find((sourceId) =>
+            librarySources.some((source) => source.id === sourceId && source.kind === 'pdf'),
+          )
+        : undefined
+    if (firstSource) {
+      setSourceOnScreenId(firstSource)
+      setSourceJump(null)
+    } else if (sourceOnScreenId !== null) {
       setSourceOnScreenId(null)
       setSourceJump(null)
     }
@@ -1026,17 +985,8 @@ export default function App() {
         sessions={sessions}
         openSessionId={openSessionId}
         workingSessionIds={workingSessionIds}
-        libraryAnswering={libraryAnswering}
-        answeringSources={answeringSources}
+        onOpenLibrary={() => setLibraryShown({})}
         sourceOnScreenId={sourceOnScreenId}
-        onRemovingSource={(sourceId) => {
-          // A removed source closes first, then its space goes.
-          if (sourceOnScreenId === sourceId) {
-            setSourceOnScreenId(null)
-            setSourceJump(null)
-          }
-          return dropSpace(sourceId)
-        }}
         onOpenSession={(id) => {
           void openExploration(id)
         }}
@@ -1079,6 +1029,34 @@ export default function App() {
         />
 
         <SkillsModal open={showSkills} onClose={() => setShowSkills(false)} />
+
+        <LibraryModal
+          open={libraryShown !== null}
+          pickFor={
+            libraryShown?.pick && pickingFor
+              ? {
+                  id: pickingFor.id,
+                  title: pickingFor.title,
+                  held: explorationSourceIds(pickingFor),
+                }
+              : null
+          }
+          onRemoving={(sourceId) => {
+            // A removed source closes first, then leaves the explorations
+            // holding it (the server takes it out of the saved ones).
+            if (sourceOnScreenId === sourceId) {
+              setSourceOnScreenId(null)
+              setSourceJump(null)
+            }
+            return dropSource(sourceId)
+          }}
+          onOpenSettings={() => {
+            setLibraryShown(null)
+            setSettingsAt('sources')
+            setShowSettings(true)
+          }}
+          onClose={() => setLibraryShown(null)}
+        />
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
@@ -1271,34 +1249,20 @@ export default function App() {
               onFloatChange={setFloating}
               quote={
                 quote?.threadId ===
-                (skylab
-                  ? 'skylab'
-                  : sourceOnScreen
-                    ? `source:${sourceOnScreen.id}`
-                    : activeThread?.id)
+                (skylab ? 'skylab' : sourceOnScreen ? sourceThread?.id : activeThread?.id)
                   ? quote
                   : null
               }
               onQuoteClear={() => setQuote(null)}
-              // The library's sources over the explorations (v9.65.0): a
-              // source opens with Nova in its chats, and beside an open source
-              // a move to an exploration keeps it up.
+              // Moving to another exploration from the dock closes an open
+              // source, which is its exploration's (v10.7.0).
               explorations={{
                 sessions,
-                activeId: sourceOnScreen ? activeId : openSessionId,
-                onOpen: (id) =>
-                  sourceOnScreen
-                    ? moveBesideSource(() => openExploration(id), id)
-                    : void openExploration(id),
+                activeId: openSessionId,
+                onOpen: (id) => void openExploration(id),
                 onNew: () => {
                   setSkylab(null)
-                  if (sourceOnScreen) moveBesideSource(goHome)
-                  else goHome()
-                },
-                library: {
-                  sources: librarySources.filter((source) => source.kind === 'pdf'),
-                  activeId: spaceSourceId ?? null,
-                  onOpen: openBook,
+                  goHome()
                 },
               }}
             />

@@ -151,8 +151,11 @@ would pay for the searches, while Nova's chat already goes further on
 request (it reads the lessons and then searches). Images were already
 searched for everywhere (below), so they're unchanged.
 
-- **`library_passages(subject)`** searches the library for the lesson's
-  subject (`sources.search`, the library's own `search_k`), and never raises:
+- **`library_passages(subject, source_ids)`** searches the library for the
+  lesson's subject (`sources.search`, the library's own `search_k`): since
+  v10.7.0 only the sources the lesson's exploration holds (`[]` for none, so
+  nothing; None, the whole library, is left for a caller that sends no
+  scope), and it never raises:
   no library, or no `sources` extra, is no passages. The route calls it,
   because the passages key the cache (below).
 - **No cutoff decides what "has the subject" means.** The search always

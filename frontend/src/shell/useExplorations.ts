@@ -4,17 +4,16 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useCallback, useEffect, useRef } from 'react'
-import { fetchLibrarySpace, getSession, saveSession, titleForConversation } from '../api'
+import { getSession, saveSession, titleForConversation } from '../api'
 import { useAppDispatch, useAppSelector, useAppStore } from '../store'
 import {
   awaitsTitle,
-  explorationLoaded,
   explorationOpened,
   explorationRemoved,
   explorationRenamed,
   legacyTitled,
+  librarySourceForgotten,
   newExploration,
-  newLibrarySpace,
   threadRenamed,
   threadSummarized,
   threadSourceId,
@@ -65,9 +64,8 @@ export function useExplorations() {
       for (const record of Object.values(state.explorations.byId)) {
         let body = explorationBody(state, record)
         if (
-          !body.exploration?.threads.some(
-            (thread) => thread.data.chat.length || (thread.identity && !threadSourceId(thread)),
-          ) &&
+          // A paper or (v10.7.0) a library source is something in it too.
+          !body.exploration?.threads.some((thread) => thread.data.chat.length || thread.identity) &&
           record.revision === 0 &&
           !baselines.current.has(record.id)
         )
@@ -342,91 +340,24 @@ export function useExplorations() {
   )
   const create = useCallback(() => openUnsaved(newExploration()), [openUnsaved])
 
-  // A library source's space (v9.31.0): its chats, and since 2026-12-22 its
-  // source thread (the source's home and Reader). Opened as the active
-  // exploration when Nova moves into it, so Nova's dock, its chat picker and
-  // `@` work there as anywhere; closing the source goes back to the
-  // exploration it was opened from.
-  const spaceReturn = useRef<string | null>(null)
   /**
-   * Open a library source's space: the one in memory, else its save, else
-   * a new one (saved with its first question).
-   *
-   * @param source The source: its id and title.
-   */
-  /**
-   * Hold a library source's space in memory without moving into it
-   * (2026-12-22): the one there, else its save, else a new one (saved once
-   * it has something in it). The source's home works on the space's source
-   * thread, and is shown beside whichever exploration Nova is in.
-   *
-   * @param source The source: its id and title.
-   * @returns The space's id.
-   */
-  const loadSpace = useCallback(
-    async (source: { id: string; title: string }): Promise<string> => {
-      const inMemory = () =>
-        Object.values(store.getState().explorations.byId).find(
-          (record) => record.library?.sourceId === source.id,
-        )
-      const known = inMemory()
-      if (known) return known.id
-      const saved = await fetchLibrarySpace(source.id)
-      if (saved) await writes.current!.idle(saved)
-      const record = saved ? migrateExploration(await getSession(saved)) : newLibrarySpace(source)
-      // Loaded meanwhile by another ask for it: that one stands.
-      const raced = inMemory()
-      if (raced) return raced.id
-      if (saved) seedBaselines(record)
-      dispatch(explorationLoaded(record))
-      return record.id
-    },
-    [dispatch, seedBaselines, store],
-  )
-  const openSpace = useCallback(
-    async (source: { id: string; title: string }) => {
-      const state = store.getState()
-      const active = state.explorations.byId[state.explorations.activeId]
-      if (active?.library?.sourceId === source.id) return
-      if (!active?.library) spaceReturn.current = state.explorations.activeId
-      try {
-        await open(await loadSpace(source))
-      } catch (error) {
-        dispatch(errorSet(error instanceof Error ? error.message : 'Could not open the source'))
-      }
-    },
-    [dispatch, loadSpace, open, store],
-  )
-  /** Leave a space for the exploration it was opened from (a new one, should
-   *  that have been deleted since). */
-  const closeSpace = useCallback(async () => {
-    const back = spaceReturn.current
-    spaceReturn.current = null
-    const state = store.getState()
-    const known = back && (state.explorations.byId[back] || sessions.some((row) => row.id === back))
-    if (known) await open(back)
-    else create()
-  }, [create, open, sessions, store])
-  /**
-   * Forget a removed source's space (the server deletes its save with the
-   * source), leaving it first when it's open.
+   * Take a source removed from the library out of every exploration in
+   * memory holding it (v10.7.0), and let their saves settle, so none lands
+   * with it after the server has taken it out of the saved ones.
    *
    * @param sourceId The removed source's id.
    */
-  const dropSpace = useCallback(
+  const dropSource = useCallback(
     async (sourceId: string) => {
-      const state = store.getState()
-      const spaces = Object.values(state.explorations.byId).filter(
-        (record) => record.library?.sourceId === sourceId,
+      const holding = Object.values(store.getState().explorations.byId).filter((record) =>
+        record.threads.some((thread) => threadSourceId(thread) === sourceId),
       )
-      if (spaces.some((record) => record.id === state.explorations.activeId)) await closeSpace()
-      for (const record of spaces) {
-        dispatch(explorationRemoved(record.id))
-        for (const thread of record.threads) dispatch(conversationDropped(thread.id))
-        await writes.current!.remove(record.id)
-      }
+      dispatch(librarySourceForgotten(sourceId))
+      dispatch(conversationDropped(`source:${sourceId}`))
+      flush()
+      for (const record of holding) await writes.current!.idle(record.id)
     },
-    [closeSpace, dispatch, store],
+    [dispatch, flush, store],
   )
   const remove = useCallback(
     async (id: string) => {
@@ -480,19 +411,13 @@ export function useExplorations() {
     },
     [rename, store],
   )
-  // Still answering, split by where it shows: an exploration's in the rail
-  // (its row's dots, the folded 🔭's sparkles), a library space's on the
-  // Library heading and, since v10.0.0, its source's row (Patrick,
-  // 2026-12-17; spaces aren't Explorations rows).
-  const answering = Object.values(records.byId).filter((record) =>
-    record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
-  )
-  const working = answering.filter((record) => !record.library).map((record) => record.id)
-  const libraryAnswering = answering.some((record) => !!record.library)
-  // Which sources, for their rows in the rail's Library (v10.0.0).
-  const answeringSources = answering.flatMap((record) =>
-    record.library ? [record.library.sourceId] : [],
-  )
+  // Still answering: its row's dots in the rail, the folded 🔭's sparkles.
+  // Since v10.7.0 every chat is an exploration's, a source's included.
+  const working = Object.values(records.byId)
+    .filter((record) =>
+      record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
+    )
+    .map((record) => record.id)
   return {
     sessions,
     activeId: records.activeId,
@@ -502,11 +427,6 @@ export function useExplorations() {
     rename,
     resummarize,
     working,
-    libraryAnswering,
-    answeringSources,
-    loadSpace,
-    openSpace,
-    closeSpace,
-    dropSpace,
+    dropSource,
   }
 }

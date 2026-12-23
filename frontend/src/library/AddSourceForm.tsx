@@ -2,11 +2,13 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Add to the library (v10.0.0): upload PDFs, several at once or dropped,
- * or paste a web page's URL. The Library modal's top half, opened by the
- * ＋ on the rail's Library heading. It closes as soon as something is on its
- * way: each file or page is a row in the rail with its progress, a ✕ to
- * cancel it, and its error if it fails (`library/work.ts`).
+ * Add to the library: upload PDFs, several at once or dropped, or paste a
+ * web page's URL. The Library modal's top half (v10.7.0; the Add dialog,
+ * from the rail's Library ＋, in v10.0–v10.6, whose house-dialog look it
+ * keeps: the drop zone, the field, the buttons). Each file or page is a row
+ * in the modal with its progress, a ✕ to cancel it, and its error if it
+ * fails (`library/work.ts`). Picking for an exploration, what it sends
+ * joins the exploration as it lands (`into`).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -15,19 +17,25 @@
 import { useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../store'
 import { selectLibrary, selectLibraryEmbedding, selectLibraryLocked } from '../store/library'
-import LibraryDialog from './LibraryDialog'
 import UnavailableNote from './UnavailableNote'
 import { addFiles, addUrl } from './work'
 
 /**
- * Render the Add dialog.
+ * Render the Add form.
  *
  * @param props Component props.
- * @param props.open Whether it's open.
- * @param props.onClose Close it.
- * @returns The dialog.
+ * @param props.into The exploration what's added joins, when picking for one.
+ * @param props.onOpenSettings Open Settings at its Library section (a stale
+ *        library is re-embedded there).
+ * @returns The form.
  */
-export default function AddSourceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function AddSourceForm({
+  into,
+  onOpenSettings,
+}: {
+  into?: string
+  onOpenSettings?: () => void
+}) {
   const dispatch = useAppDispatch()
   const { available, unavailable, embedding } = useAppSelector(selectLibrary)
   const locked = useAppSelector(selectLibraryLocked)
@@ -37,31 +45,17 @@ export default function AddSourceDialog({ open, onClose }: { open: boolean; onCl
   const fileRef = useRef<HTMLInputElement>(null)
 
   /**
-   * Send files on their way, and close.
+   * Send files on their way.
    *
    * @param files The files picked or dropped (non-PDFs are skipped).
    */
   const add = (files: File[]) => {
     if (locked || !files.length) return
-    void dispatch(addFiles(files))
-    onClose()
+    void dispatch(addFiles({ files, into }))
   }
 
   return (
-    <LibraryDialog
-      open={open}
-      title="Add to your library"
-      subtitle="A book or paper as a PDF, or a web page"
-      icon="📚"
-      label="Add to your library"
-      tour="library-add"
-      onClose={onClose}
-    >
-      <p className="sources-blurb">
-        Upload a book/PDF or paste a link. It's chunked and embedded <b>locally</b> (nothing leaves
-        your machine), so Nova can search it and cite it by page. It shows in the rail under Library
-        as it arrives.
-      </p>
+    <div className="library-add" data-tour="library-add">
       {!available && (
         <div className="sources-warn" role="note">
           <UnavailableNote reason={unavailable} model={embedding?.current} />
@@ -70,7 +64,11 @@ export default function AddSourceDialog({ open, onClose }: { open: boolean; onCl
       {available && embedding?.stale && (
         <div className="sources-warn" role="note">
           Your library was embedded with <b>{embedding.model}</b>, but Settings now use{' '}
-          <b>{embedding.current}</b>. Re-embed it in Settings → Library before adding more.
+          <b>{embedding.current}</b>. Re-embed it in{' '}
+          <button type="button" className="link-btn" onClick={onOpenSettings}>
+            Settings → Library
+          </button>{' '}
+          before adding more.
         </div>
       )}
       {available && !embedding?.stale && working && (
@@ -130,9 +128,8 @@ export default function AddSourceDialog({ open, onClose }: { open: boolean; onCl
         onSubmit={(event) => {
           event.preventDefault()
           if (locked || !url.trim()) return
-          void dispatch(addUrl(url))
+          void dispatch(addUrl({ url, into }))
           setUrl('')
-          onClose()
         }}
       >
         <input
@@ -147,6 +144,6 @@ export default function AddSourceDialog({ open, onClose }: { open: boolean; onCl
           Add
         </button>
       </form>
-    </LibraryDialog>
+    </div>
   )
 }

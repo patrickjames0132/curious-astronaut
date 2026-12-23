@@ -173,6 +173,10 @@ export interface LessonPictures {
   quick?: boolean
   paper?: { id: string; arxiv_id?: string | null; title: string }
   provider?: Provider
+  /** The library sources the lesson may build on (v10.7.0): the ones its
+   *  exploration holds, empty for none. A source's own course reads that
+   *  source alone, whatever this says. */
+  source_ids?: string[]
 }
 
 /** The reader's library passages a lesson built on (v9.76.0), for the line

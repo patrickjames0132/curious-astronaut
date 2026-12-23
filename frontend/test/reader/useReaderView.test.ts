@@ -18,8 +18,10 @@ import workspace from '../../src/store/workspace'
 import transcript from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
-  newLibrarySpace,
-  sourceThreadId,
+  newExploration,
+  newSourceThread,
+  sourceIdentity,
+  type ExplorationRecord,
   type ThreadRecord,
 } from '../../src/store/explorations'
 import highlight from '../../src/store/highlight'
@@ -30,8 +32,23 @@ import { useReaderView } from '../../src/reader/useReaderView'
 
 const BOOK = { id: 'book1', title: 'Deep Learning' }
 
+/**
+ * An exploration holding a source (v10.7.0), its thread's id fixed as a
+ * pre-v10.7.0 space's was, so the reading section can be cleared by it.
+ *
+ * @param source The source.
+ * @returns The exploration.
+ */
+function holding(source: { id: string; title: string }): ExplorationRecord {
+  const record = newExploration()
+  return {
+    ...record,
+    threads: [...record.threads, newSourceThread(source, sourceIdentity(source.id))],
+  }
+}
+
 afterEach(() => {
-  setReadingSection(sourceThreadId(BOOK.id), null)
+  setReadingSection(sourceIdentity(BOOK.id), null)
   vi.restoreAllMocks()
 })
 
@@ -42,9 +59,9 @@ afterEach(() => {
  */
 function withSpace() {
   const store = configureStore({ reducer: { workspace, transcript, explorations, highlight } })
-  const space = newLibrarySpace(BOOK)
+  const space = holding(BOOK)
   store.dispatch(explorationOpened(space))
-  const thread = space.threads.find((item) => item.id === sourceThreadId(BOOK.id))!
+  const thread = space.threads.find((item) => item.id === sourceIdentity(BOOK.id))!
   return { store, thread }
 }
 
@@ -140,9 +157,9 @@ it('lights nothing for another source’s question', async () => {
     handlers.onToken('Elsewhere.')
   })
   const { store, thread } = withSpace()
-  const other = newLibrarySpace({ id: 'book2', title: 'Other' })
+  const other = holding({ id: 'book2', title: 'Other' })
   const { result } = renderHook(
-    () => useReaderView(other.threads.find((item) => item.id === sourceThreadId('book2'))),
+    () => useReaderView(other.threads.find((item) => item.id === sourceIdentity('book2'))),
     {
       wrapper: ({ children }: { children: ReactNode }) =>
         createElement(Provider, { store, children }),

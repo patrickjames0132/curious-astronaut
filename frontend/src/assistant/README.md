@@ -55,13 +55,11 @@ assistant/
                         through App → Teacher) to open another or start one.
                         It does what the rail's rows and ＋ do, so the two
                         can't disagree; rename and delete stay in the rail.
-                        Since v9.65.0 a 📚 Library section (`library`) heads
-                        it: every source's own space, picked to open the
-                        source with Nova in its chats; then the
-                        explorations, one scroll with sticky headers,
-                        ＋ New exploration fixed below. Beside an open
-                        source a move keeps it up (v9.63.0 pinned just that
-                        book).
+                        ＋ New exploration fixed below the list. A 📚
+                        Library section of every source's own space headed
+                        it from v9.65.0 to v10.6; sources are in
+                        explorations since v10.7.0, so it lists those
+                        alone.
   AssistantLauncher.tsx — the astronaut, top-right until dragged of the view's canvas: opens it
                         while closed (v9.0.0)
   launcherFrames.ts     — his sprite sheet, and which frame follows which:
@@ -298,8 +296,8 @@ reads and which tools it gets.
   on the resting pose).
 
   **Thinking, with the chat closed** (Patrick, 2026-12-17). While Nova is
-  still answering anywhere (an exploration's chat or a source's: `App`'s
-  `novaThinking`, from `useExplorations`' `working` and `libraryAnswering`),
+  still answering in any exploration (`App`'s `novaThinking`, from
+  `useExplorations`' `working`; a source's space counted too until v10.7.0),
   the launcher is Nova's thinking painting (`public/nova-thinking.webp`, the
   ⁰₀° face) and a bright star travels the constellation across his forehead.
   Patrick painted five frames, rest plus the star on each of the four points;

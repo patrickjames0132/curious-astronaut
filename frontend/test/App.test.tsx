@@ -14,9 +14,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import workspace, { activateThread, loadGraph, openTool } from '../src/store/workspace'
 import transcript from '../src/store/transcript'
-import explorations, { threadReturnSet } from '../src/store/explorations'
+import explorations, {
+  explorationSourceIds,
+  sourceThreadOf,
+  threadReturnSet,
+} from '../src/store/explorations'
 import library, { loadLibrary } from '../src/store/library'
-import { requestSourceOpen, requestSourceSpaceOpen } from '../src/library/sourceRequest'
+import { requestSourceOpen, requestSourceHome } from '../src/library/sourceRequest'
 
 vi.mock('../src/graph/GraphExplorer', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -122,32 +126,9 @@ vi.mock('../src/shell/SideBar', () => ({ default: () => null }))
 vi.mock('../src/library/Sources', () => ({ default: () => null }))
 vi.mock('../src/settings/SettingsModal', () => ({ default: () => null }))
 vi.mock('../src/tour/Tour', () => ({ default: () => null }))
-// A source's space is held in memory as the real hook holds it (`loadSpace`).
-vi.mock('../src/shell/useExplorations', async () => {
-  const { useAppDispatch, useAppStore } = await import('../src/store')
-  const { explorationLoaded, newLibrarySpace } = await import('../src/store/explorations')
-  return {
-    useExplorations: () => {
-      const dispatch = useAppDispatch()
-      const store = useAppStore()
-      return {
-        sessions: [],
-        working: [],
-        openSpace: async () => {},
-        closeSpace: async () => {},
-        loadSpace: async (source: { id: string; title: string }) => {
-          const known = Object.values(store.getState().explorations.byId).find(
-            (record) => record.library?.sourceId === source.id,
-          )
-          if (known) return known.id
-          const space = newLibrarySpace(source)
-          dispatch(explorationLoaded(space))
-          return space.id
-        },
-      }
-    },
-  }
-})
+vi.mock('../src/shell/useExplorations', () => ({
+  useExplorations: () => ({ sessions: [], working: [], dropSource: async () => {} }),
+}))
 vi.mock('../src/api', async (original) => ({
   ...(await original<typeof import('../src/api')>()),
   getSettings: vi.fn().mockRejectedValue(new Error('Offline test')),
@@ -430,15 +411,18 @@ it('opens a library source on its home, a citation in its Reader at the page (20
     await store.dispatch(loadLibrary())
   })
   const active = store.getState().explorations.activeId
-  // The Library's Open: the source's home, its space held beside the
-  // exploration Nova is in.
-  act(() => requestSourceSpaceOpen('book1'))
+  // A Sources row: the source's home, its thread added to the exploration
+  // Nova is in (v10.7.0) rather than a space of its own.
+  act(() => requestSourceHome('book1'))
   await screen.findByTestId('cards')
   expect(store.getState().explorations.activeId).toBe(active)
+  const record = store.getState().explorations.byId[active]
+  expect(explorationSourceIds(record)).toEqual(['book1'])
+  const threadId = sourceThreadOf(record, 'book1')!.id
   // Its Reader card, then the ↑'s move back: the source's thread, by id.
   fireEvent.click(screen.getByRole('button', { name: 'Open the reader' }))
   const reader = await screen.findByTestId('reader')
-  expect(reader.dataset.thread).toBe('source:book1')
+  expect(reader.dataset.thread).toBe(threadId)
   fireEvent.click(screen.getByRole('button', { name: 'Escape the reader' }))
   await screen.findByTestId('cards')
   // A citation: straight into the Reader at its page.

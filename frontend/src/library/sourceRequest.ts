@@ -2,8 +2,9 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Asking the shell to open a library source, from anywhere (v9.31.0): the
- * row in the rail's Library (the Library modal's Open until v10.0.0), a
+ * Asking the shell to open a library source, from anywhere (v9.31.0): its
+ * row under an exploration's Sources (v10.7.0; the rail's Library in
+ * v10.0–v10.6, the Library modal's Open before), a
  * question's tag in Nova's chat naming the source it
  * was asked beside, and a chat's `[Sn, p.N]` citation, at its page
  * (Patrick: rather than the raw PDF in a new tab). Whether a source is open,
@@ -24,6 +25,13 @@
  * **Or a figure's box** (v9.67.0): a library figure Nova showed opens the
  * Reader with its box lit, as a box drawn and asked about is.
  *
+ * **A source opens in the exploration Nova is in** (v10.7.0): on its thread
+ * there, which a citation adds when the exploration doesn't hold it yet.
+ *
+ * **And the Library modal** (v10.7.0) is asked for the same way
+ * (`requestLibrary`), from the rail's 📚, an exploration's Sources ＋ and
+ * the composer's ＋ Sources chip, the last two picking for the exploration.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -40,9 +48,12 @@ export interface SourceOpen {
   /** A figure's box on `page` to light (v9.67.0): `[x0, y0, x1, y1]` in PDF
    *  points from the page's top left, as its link carries it. */
   box?: number[]
-  /** Take Nova into the source's own chats too (v9.65.0): its row in the
-   *  rail's Library. A citation leaves Nova where it is. */
-  intoSpace?: boolean
+  /** Open it on its home (its row under Sources); otherwise where it was
+   *  left, unless a page sends it to its Reader. */
+  home?: boolean
+  /** Open it on its Knowledge Graph (v10.7.0): a question's tag asked
+   *  there. */
+  knowledge?: boolean
   /** Open it in its Reader even with no page to go to (2026-12-22): a place
    *  link in its Skylab folder, the Reader where it was left. */
   reader?: boolean
@@ -81,17 +92,47 @@ export function requestSourceOpen(
 }
 
 /**
- * Ask the shell to open a source on its home with Nova in its own chats
- * (v9.65.0, Patrick): its row in the rail's Library (v10.0.0; the Library
- * modal's Open before), which once left Nova in whatever exploration was
- * on screen, an untitled one as often as not.
+ * Ask the shell to open a source on its Knowledge Graph (v10.7.0): a
+ * question's tag asked there.
  *
  * @param sourceId The source's id.
  */
-export function requestSourceSpaceOpen(sourceId: string): void {
+export function requestSourceKnowledge(sourceId: string): void {
   window.dispatchEvent(
-    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, intoSpace: true } }),
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, knowledge: true } }),
   )
+}
+
+/**
+ * Ask the shell to open a source on its home: its row under the
+ * exploration's Sources (v10.7.0).
+ *
+ * @param sourceId The source's id.
+ */
+export function requestSourceHome(sourceId: string): void {
+  window.dispatchEvent(
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, home: true } }),
+  )
+}
+
+/** The event the shell listens for to open the Library modal (v10.7.0); its
+ *  `detail` is a {@link LibraryOpen}. */
+export const LIBRARY_OPEN_EVENT = 'curious-astronaut:library-open'
+
+/** How to open the Library modal. */
+export interface LibraryOpen {
+  /** Pick for the exploration Nova is in: each source offers Add, and what
+   *  is uploaded joins it once it lands. */
+  pick?: boolean
+}
+
+/**
+ * Ask the shell to open the Library modal (v10.7.0).
+ *
+ * @param pick Pick sources for the exploration Nova is in.
+ */
+export function requestLibrary(pick = false): void {
+  window.dispatchEvent(new CustomEvent<LibraryOpen>(LIBRARY_OPEN_EVENT, { detail: { pick } }))
 }
 
 /** The event the shell listens for to close an open source (v9.63.0). */

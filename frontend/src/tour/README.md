@@ -275,11 +275,13 @@ steps (a button and its drawer) became one `[data-tour="rail"]` step, since
 saved graphs are now a band in the rail rather than a drawer behind a button;
 `[data-tour="provider"]` moved onto the rail's data-source entry; and
 `library-panel` sat on the Library modal's card (v7.32.0 — it was the drawer
-`Sources` kept a variant for until then). Since v10.0.0 the library is a
-section of the open rail, and "Your library" is a `'rail'` stop on
-`[data-tour="rail-library"]`, after the ⋮ stop; the modal, its stage and
-`library-panel` are gone (no stop had staged `'library'` since 2026-11-30).
-The folded rail's 📚 keeps `library-btn`.
+`Sources` kept a variant for until then). From v10.0.0 to v10.6 the library
+was a section of the open rail, its stop on `[data-tour="rail-library"]`;
+the modal's stage and `library-panel` went then (no stop had staged
+`'library'` since 2026-11-30). Since v10.7.0 "Your library" is a `'rail'`
+stop on the bottom band's 📚, `[data-tour="library-btn"]`, saying a source
+is added to an exploration from its Sources ＋, and the "Chats, papers and
+sources" stop names the three groups.
 
 **The home tour's order (2026-11-30).** The conversation and the rail come
 first, each split into four short stops ("Every answer is a way in", "One

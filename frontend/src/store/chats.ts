@@ -63,10 +63,8 @@ export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>
 
 /**
  * The conversation on screen: the active chat, or with a paper open, the
- * dock's chat beside it. In a library source's space (v9.31.0) it's always
- * the dock's: the viewer is its view, its chats are only ever switched in
- * the dock's picker, and the thread it opened on stays the active one. So
- * it is while Skylab stands in front (`inFront`, Skylab stage 5's review):
+ * dock's chat beside it. So it is while Skylab or a library source stands
+ * in front (`inFront`, Skylab stage 5's review):
  * a chat full screen underneath stays the active thread, and the dock's
  * picker has to be what switches the panel's chat, or it locks.
  *
@@ -75,10 +73,10 @@ export function dockChatId(record: Pick<ExplorationRecord, 'threads' | 'chatId'>
  * @returns The chat's id.
  */
 export function chatOnScreen(
-  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId' | 'library'>,
+  record: Pick<ExplorationRecord, 'threads' | 'chatId' | 'activeThreadId'>,
   inFront = false,
 ): string {
-  if (record.library || inFront) return dockChatId(record)
+  if (inFront) return dockChatId(record)
   const active = record.threads.find((thread) => thread.id === record.activeThreadId)
   return active && isChat(active) ? active.id : dockChatId(record)
 }
@@ -326,14 +324,19 @@ export function acrossTag(threads: Pick<ThreadRecord, 'id' | 'title'>[]): TurnTa
  * thread (2026-12-22) is tagged with its source instead, whichever of its
  * tools it was asked from, as the library's viewer tagged it: a click on it
  * opens the source again, and its questions are told apart by the source.
- * Its id is `source:<id>` (`store/explorations`'s `sourceThreadId`).
+ * Its identity is `source:<id>` (`store/explorations`' `sourceIdentity`), and
+ * so was its id until v10.7.0 (`source:<id>#…` since).
  *
  * @param thread The paper thread on screen.
  * @param tool The tool it was asked from.
  * @returns The tag.
  */
-export function paperTag(thread: Pick<ThreadRecord, 'id' | 'title'>, tool: TurnTool): TurnTag {
-  if (thread.id.startsWith('source:'))
-    return libraryTag({ id: thread.id.slice('source:'.length), title: thread.title }, tool)
+export function paperTag(
+  thread: Pick<ThreadRecord, 'id' | 'title'> & { identity?: string | null },
+  tool: TurnTool,
+): TurnTag {
+  const ref = thread.identity ?? thread.id
+  if (ref.startsWith('source:'))
+    return libraryTag({ id: ref.slice('source:'.length).split('#')[0], title: thread.title }, tool)
   return { threadId: thread.id, title: thread.title, tool }
 }

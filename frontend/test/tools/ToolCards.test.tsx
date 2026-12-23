@@ -17,8 +17,9 @@ import transcript from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
   newExploration,
-  newLibrarySpace,
-  sourceThreadId,
+  newSourceThread,
+  sourceThreadOf,
+  type ExplorationRecord,
   type ThreadRecord,
 } from '../../src/store/explorations'
 import library, { loadLibrary } from '../../src/store/library'
@@ -79,6 +80,17 @@ function mount(thread: ThreadRecord) {
     </Provider>,
   )
   return { store, onOpen }
+}
+
+/**
+ * An exploration holding a source (v10.7.0, in place of its own space).
+ *
+ * @param source The source.
+ * @returns The exploration.
+ */
+function holding(source: { id: string; title: string }): ExplorationRecord {
+  const record = newExploration()
+  return { ...record, threads: [...record.threads, newSourceThread(source)] }
 }
 
 it('heads the page with the paper and opens the graph card', () => {
@@ -328,9 +340,9 @@ it('heads a library source’s home with its title and counts, and only its card
   const fetch = vi.spyOn(api, 'fetchPaperDetail')
   const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
   await store.dispatch(loadLibrary())
-  const space = newLibrarySpace({ id: 'book1', title: 'Sutton & Barto' })
+  const space = holding({ id: 'book1', title: 'Sutton & Barto' })
   store.dispatch(explorationOpened(space))
-  const thread = space.threads.find((item) => item.id === sourceThreadId('book1'))!
+  const thread = sourceThreadOf(space, 'book1')!
   const onOpen = vi.fn()
   const onOpenSkylab = vi.fn()
   render(

@@ -243,8 +243,8 @@ borrowed text; it labels the result as quoted background with independent paper
 numbering. Replies show a `Context from` line linking to explicitly attached
 threads. Borrowing a discussion never silently swaps the canvas.
 
-Since v9.32.0 a mention can name a chat in **another space**, another
-exploration or a library source's, as `@thread[Space › Chat]` (the
+Since v9.32.0 a mention can name a chat in **another exploration** (a
+library source's space too, until v10.7.0), as `@thread[Space › Chat]` (the
 OnePager's stage 2b, `mentions/spaceChats.ts`). `history.ts`'s async
 `mentionContext` puts those chats' histories ahead of the sibling index and
 stamps them on the turn with their space, so the chip opens there:
@@ -463,7 +463,7 @@ With no AI model set up there is no one to answer, so on the landing
 surface every message that isn't an arXiv id or a resolved `@paper` goes to
 `runSearch`, and `/api/search` answers it with a plain provider search (its
 keyless path) in the scout's frame shapes. The greeting and placeholder say
-"search", and the Model and 📚 Library pickers stand aside; the paper
+"search", and the Model and 📚 Sources pickers stand aside; the paper
 filters stay, since they bind the keyless search too. Beside a paper the
 panel stays folded for good and the astronaut is gone (`App.tsx`), so only
 the landing needs this.

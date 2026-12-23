@@ -314,9 +314,10 @@ export interface SessionData {
     activeThreadId: string
     /** The dock's chat: the chat last in (v9.0.0, `store/chats`). */
     chatId?: string
-    /** A library source's space (v9.31.0): the server keeps it off the
-     *  rail's list (`store/explorations`'s `LibrarySpace`). */
-    library?: import('../store/explorations').LibrarySpace
+    /** A library source's space (v9.31.0–v10.6): read once, as the
+     *  exploration holding that source (`store/explorations`'
+     *  `withSourceThread`), and never written again. */
+    library?: { sourceId?: string; sourceIds?: string[] }
     threads: import('../store/explorations').ThreadRecord[]
   }
   /**
@@ -449,19 +450,6 @@ export async function getSession(id: string): Promise<SavedSession> {
   return (await res.json()) as SavedSession
 }
 
-/**
- * The saved space of a library source (v9.31.0), if its chats have begun.
- *
- * @param sourceId The library source's id.
- * @returns The space's exploration id, or null when it has none yet.
- * @throws When the server can't be asked: better than starting a second space.
- */
-export async function fetchLibrarySpace(sourceId: string): Promise<string | null> {
-  const res = await request(`/api/sessions/library/${encodeURIComponent(sourceId)}`)
-  if (!res.ok) throw new Error(`Couldn’t open this source’s chats (${res.status})`)
-  return ((await res.json()) as { id: string | null }).id
-}
-
 /** A chat a question carried along: its id and label, and (v9.32.0) for a
  *  chat in another space, the space a click goes to. */
 export interface BorrowedThread {
@@ -471,13 +459,12 @@ export interface BorrowedThread {
   space?: ChatSpace
 }
 
-/** A space a chat lives in: an exploration, or a library source's space. */
+/** The exploration a chat lives in (a library source's space too, until
+ *  v10.7.0 made those explorations). */
 export interface ChatSpace {
   /** The exploration's id. */
   id: string
   name: string
-  /** The library source, for a source's space; absent for an exploration. */
-  sourceId?: string
 }
 
 /** One saved chat in some space, as `GET /api/sessions/chats` lists it. */
@@ -503,18 +490,13 @@ export async function fetchSpaceChats(): Promise<SpaceChat[]> {
       chats: {
         space_id: string
         space_name: string
-        source_id: string | null
         chat_id: string
         title: string
         summary: string | null
       }[]
     }
     return chats.map((row) => ({
-      space: {
-        id: row.space_id,
-        name: row.space_name,
-        ...(row.source_id && { sourceId: row.source_id }),
-      },
+      space: { id: row.space_id, name: row.space_name },
       chatId: row.chat_id,
       title: row.title,
       summary: row.summary,

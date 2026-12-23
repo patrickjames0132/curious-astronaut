@@ -42,9 +42,9 @@ import {
   type LessonGrounding,
   type Provider,
 } from '../api'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppStore } from '../store'
 import { markBusy } from '../tools/busy'
-import { knowledgeLessonWritten } from '../store/explorations'
+import { explorationSourceIds, knowledgeLessonWritten } from '../store/explorations'
 import {
   fitIsStale,
   fitNeeds,
@@ -142,6 +142,7 @@ function needsOf(map: KnowledgeMap, nodeId: string): KnowledgeNeed[] {
  */
 export function useLessons(threadId: string, provider: Provider) {
   const dispatch = useAppDispatch()
+  const store = useAppStore()
   const [drafts, setDrafts] = useState<Record<string, LessonDraft>>({})
 
   // The tutor finds its images first, then writes (v8.24.0): the draft's step
@@ -219,7 +220,12 @@ export function useLessons(threadId: string, provider: Provider) {
         signal: stop.signal,
       }
       const paperNode = map.nodes[map.rootId]?.paper
+      // Nova reads only the sources the course's exploration holds (v10.7.0).
+      const holder = Object.values(store.getState().explorations.byId).find((record) =>
+        record.threads.some((thread) => thread.id === threadId),
+      )
       const pictures = {
+        source_ids: explorationSourceIds(holder),
         ...(quick && { quick: true }),
         ...(paperNode && {
           paper: { id: paperNode.id, arxiv_id: paperNode.arxiv_id, title: paperNode.title },
@@ -262,7 +268,7 @@ export function useLessons(threadId: string, provider: Provider) {
         fail(error instanceof Error ? error.message : 'The lesson failed'),
       )
     },
-    [dispatch, threadId, provider],
+    [dispatch, store, threadId, provider],
   )
 
   const write = useCallback(

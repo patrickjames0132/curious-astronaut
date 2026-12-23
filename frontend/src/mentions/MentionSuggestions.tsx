@@ -109,8 +109,8 @@ export function hintFor(
 }
 
 /**
- * The heading over a group of chats: this space's, or another space's name,
- * a library source's marked 📚 (v9.32.0).
+ * The heading over a group of chats: this exploration's, or another's name
+ * (v9.32.0).
  *
  * @param thread The group's first chat.
  * @param ownHeading The heading for this space's own.
@@ -118,7 +118,7 @@ export function hintFor(
  */
 function spaceHeading(thread: MentionThread, ownHeading: string): string {
   if (!thread.space) return ownHeading
-  return thread.space.sourceId ? `📚 ${thread.space.name}` : thread.space.name
+  return thread.space.name
 }
 
 /**

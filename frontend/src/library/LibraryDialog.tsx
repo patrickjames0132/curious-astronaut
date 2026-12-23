@@ -2,10 +2,10 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The frame the library's two small dialogs share (v10.0.0): Add, from the
- * ＋ on the rail's Library heading, and Re-chunk, from a source's ⋮. The
- * Library modal's centred card and backdrop, made narrower, fading in and
- * out (`ui/usePresence`); a click on the backdrop, the ✕ or Esc closes it.
+ * The library's dialog frame (v10.0.0, for the Add and Re-chunk dialogs of
+ * the rail's Library then; since v10.7.0 the Library modal's, `wide`): a
+ * centred card on a backdrop in the house dialog's look, fading in and out
+ * (`ui/usePresence`); a click on the backdrop, the ✕ or Esc closes it.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -28,6 +28,7 @@ import './sources.css'
  * @param props.label Its accessible name.
  * @param props.tour Its `data-tour` mark.
  * @param props.onClose Close it.
+ * @param props.wide The Library modal's width, its body scrolling.
  * @param props.children Its body.
  * @returns The dialog, or null while closed.
  */
@@ -39,6 +40,7 @@ export default function LibraryDialog({
   label,
   tour,
   onClose,
+  wide = false,
   children,
 }: {
   open: boolean
@@ -48,6 +50,7 @@ export default function LibraryDialog({
   label: string
   tour?: string
   onClose: () => void
+  wide?: boolean
   children: ReactNode
 }) {
   const presence = usePresence(open)
@@ -72,7 +75,7 @@ export default function LibraryDialog({
       onAnimationEnd={presence.onAnimationEnd}
     >
       <section
-        className="library-modal library-dialog"
+        className={`library-modal library-dialog${wide ? ' library-wide' : ''}`}
         data-tour={tour}
         role="dialog"
         aria-label={label}
