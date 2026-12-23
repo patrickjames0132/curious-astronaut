@@ -164,37 +164,69 @@ shown visual, asks for a new one; it and Try again send `fresh`, so the
 server skips the cached visual (which, after a failure, is the broken one)
 and replaces it.
 
-**Refine** (v9.108.0): at the foot of a shown visual, a box asks Nova for a change
-("make the animation slower", "add a graph of the distribution beside the
-state graph"). The tutor gets the visual on screen, the request and the
-earlier requests (the code is the memory; the requests make a follow-up like
-"no, the other arrow" make sense), and returns the whole revised module,
-which goes through the same checks and one repair, the repair told what the
-attempt was for. Versions stack (‹ 2 / 3 › on Nova's bar), and
-Regenerate adds one too; a change made from an earlier version drops the
-ones after it. A refinement that fails leaves the visual as it was, with a
-notice and Try again.
+**The conversation** (v10.9.0, Patrick: "a multi-turn session", replacing
+v9.108.0's one-shot **Refine** box): at the foot of a shown visual, a thread
+of what the reader and Nova said about it, and a box to say more (Enter
+sends, Shift+Enter a new line). Each message goes to the visualizer
+(`talkAboutWidget`) with the visual on screen, the conversation so far (the
+last dozen turns, each cut) and which version is on screen, and Nova does one
+of two things:
+
+- **a change** ("make the animation slower", "add a graph of the
+  distribution beside the state graph"): a sentence saying what it changed,
+  then the whole revised module, which goes through the same checks and one
+  repair, the repair told what the attempt was for. The reply lands in the
+  thread once the sandbox passes it, with a **version chip** (`v3`) that
+  shows that version;
+- **an answer in words** ("why does it settle?"), the visual untouched; a
+  change that makes no sense for the visual gets an answer saying why,
+  rather than v10.4.0's declined notice, which drafts alone keep.
+
+While Nova works its reply **waits in the thread**: what it is doing
+(thinking it over, checking the change in the sandbox, fixing what went
+wrong) and the chat's clock; the bar's status line is for drafts. The send
+button is Stop meanwhile. What happens besides talk is a muted line in the
+thread too: "Drew it afresh." (Regenerate, with its chip), "Stopped.". A
+change that fails leaves the visual as it was and says so in the thread,
+with what went wrong and Try again on the last line, which sends the message
+again rather than adding it again. Only a first draft that fails uses the
+notice in place of the visual.
+
+Versions stack (‹ 2 / 3 › on Nova's bar) and are **only ever added**, each
+with a number of its own (`Version.id`), so a chip always names the same
+one: a change made from an earlier version is a new version at the end,
+where v9.108.0 dropped the ones after it. The thread scrolls inside the
+card, and its header (Conversation, with the count of turns) hides it.
+
+**The conversation is kept on the node** (`KnowledgeNode.visualChat`, via
+the job's `onChat`), with the **last five versions** (`SAVED_VERSIONS`, the
+one on screen always among them) and the last 40 lines: an exploration is
+saved on unload too, where a request's body is capped at 64 KB, and a
+visual runs to 20 KB. After a reload the thread is back, Nova remembers
+it, and a chip for a version no longer kept is greyed out.
 
 **Nova judges before it draws** (v10.4.0, Patrick, with the highlights'
 judgement in the Knowledge Graph): a concept with no idea in it or nothing
 to picture, or a change that makes no sense for the visual, is declined
 rather than forced into one. The visualizer answers `DECLINE: <reason>` in
-place of a module (the prompt's DECLINING section; never for a repair), the
+place of a module (the prompt's DECLINING section; never for a repair, and,
+since v10.9.0, never in the conversation, where it says why in a reply), the
 route answers `{declined}` uncached, `writeWidget` throws a
 `VisualDeclinedError`, and the job's notice is marked `declined`: "Nova
-didn't draw …" or "Nova didn't make that change …", with the reason and no
-Try again, which would only be judged the same.
+didn't draw …", with the reason and no Try again, which would only be
+judged the same.
 
-Refinements aren't cached by the server, since the
+Turns of the conversation aren't cached by the server, since the
 reader may step back from one: the version on screen is **kept**
 (`POST /api/knowledge/widget/keep`) as the concept's visual, so asking again
 brings back what the reader last saw.
 
 It all sits in one card, the **shell** (v9.108.0): Nova's bar on top
-(the versions, Regenerate, Show code), where the request stands under it
+(the versions, Regenerate, Show code), where a draft stands under it
 with a light running along the line, the sandboxed visual (its own card
 goes bare inside the frame, `frame/frame.css`, so the two read as one),
-dimmed while Nova changes it, and the Refine box at the foot.
+and the conversation at the foot (v10.9.0; the visual is no longer dimmed
+while Nova works, since a turn may only answer a question).
 
 **In the Knowledge Graph** (step 3, v10.1.0): a finished lesson's footer
 has **✦ Show me**. Nova draws the concept from its lesson (the text without
@@ -261,9 +293,9 @@ visuals.css           — the kit's look, by role
 Gallery.tsx           — the preview page at #visuals (main.tsx mounts it), with Ask Nova
 compile.ts            — compileVisual(source): the tutor's module into a component, or a problem
 SandboxedWidget.tsx   — a widget's code run in the sandboxed frame; sized, themed, verdict passed on
-TutorWidget.tsx       — a view of a visual's job: Nova's bar, status, the version on screen, Refine
+TutorWidget.tsx       — a view of a visual's job: Nova's bar, status, the version on screen, the conversation
 VisualModal.tsx       — a visual full screen, from a Knowledge Graph lesson's ⤢ (v10.1.0)
-jobs.ts               — visuals as jobs that outlive the screen: versions, work, repair, keep (v10.1.0)
+jobs.ts               — visuals as jobs that outlive the screen: versions, work, repair, keep (v10.1.0), the conversation (v10.9.0)
 VisualChecker.tsx     — the page's hidden frames that check every attempt, for every job (v10.1.0)
 house/                — the free-form format's frame: card, legend, readout, controls, playback
 examples/             — hand-written free-form visuals, the tutor's examples: an MDP and a convolution
@@ -304,7 +336,7 @@ widgets/              — hand-written widgets
 the sandbox's checks (`frame/audit.test.tsx`), the free-form examples and
 the house kit's playback (`examples/`, `house/`),
 the sandbox host (`SandboxedWidget.test.tsx`: scripts-only sandbox, source
-sent when ready, other windows ignored, a silent frame given up on), the repair flow, Refine, versions
+sent when ready, other windows ignored, a silent frame given up on), the repair flow, the conversation (a change with its chip, an answer in words, a failure in the thread and Try again, a kept conversation brought back), versions
 a kept visual, a job carrying on with its view gone, busy while Nova works, and a mid-play break
 repaired in place (`TutorWidget.test.tsx`, through jobs and the checker), full screen's closing and
 its Escape (`VisualModal.test.tsx`), Show me end to end in `test/knowledge/KnowledgeNetwork.test.tsx`

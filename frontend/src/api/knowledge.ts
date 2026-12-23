@@ -354,12 +354,14 @@ export interface WidgetRequest {
   problems?: string[]
   /** Skip the cached visual and replace it: Regenerate, or Try again after a failure. */
   fresh?: boolean
-  /** The visual the reader is looking at, to refine (v9.108.0). */
+  /** The visual the reader is looking at, to talk about (v10.9.0). */
   current?: string
-  /** What the reader wants changed; on a repair, what the failed attempt was for. */
+  /** The reader's message; on a repair, what the failed attempt was for. */
   request?: string
-  /** The reader's earlier requests for this visual, oldest first. */
-  earlier?: string[]
+  /** What the reader and Nova said before, oldest first (v10.9.0). */
+  conversation?: { from: 'reader' | 'nova'; text: string; version?: number }[]
+  /** Which version is on screen, as "2 of 3", when there are several. */
+  onScreen?: string
 }
 
 /**
@@ -379,12 +381,11 @@ export class VisualDeclinedError extends Error {
  * Ask the tutor for an interactive visual (v9.107.0): a TSX module in the
  * free-form format (a React component inside the house kit), to be run in
  * the sandbox (`visuals/SandboxedWidget`). Cached on the server by concept
- * and lesson; a repair replaces the attempt it fixed. With `current` and a
- * `request` it refines the visual (v9.108.0), uncached: `keepWidget` caches
- * the version the reader settles on.
+ * and lesson; a repair replaces the attempt it fixed. A turn of the
+ * conversation about it goes through `talkAboutWidget` (v10.9.0).
  *
- * @param body The concept; for a repair the attempt and its problems; for a
- *   refinement the current visual and the request.
+ * @param body The concept; for a repair the attempt and its problems, and
+ *   the message it was for.
  * @param signal Aborts the request.
  * @returns The widget's source.
  * @throws `VisualDeclinedError` with the reason when the visualizer judged
@@ -404,6 +405,38 @@ export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Pr
   if (!res.ok) throw new Error(data.error || noReason(res.status))
   if (typeof data.declined === 'string') throw new VisualDeclinedError(data.declined)
   return (data as { source: string }).source
+}
+
+/**
+ * Say something to Nova about the visual on screen (v10.9.0, the chat that
+ * replaced v9.108.0's one-shot Refine): `current`, the `request` (the
+ * reader's message), the `conversation` so far and which version is
+ * `onScreen`. Uncached: `keepWidget` caches the version the reader settles on.
+ *
+ * @param body The concept, the visual on screen, the message and the conversation.
+ * @param signal Aborts the request.
+ * @returns What Nova said, and the changed visual's module, or null when it
+ *   answered in words alone.
+ * @throws With the server's message when the tutor fails, which says why;
+ *   with what a dropped connection means when the server never answered;
+ *   the abort itself when the request is stopped.
+ */
+export async function talkAboutWidget(
+  body: WidgetRequest,
+  signal?: AbortSignal,
+): Promise<{ source: string | null; reply: string }> {
+  const res = await request('/api/knowledge/widget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || noReason(res.status))
+  return {
+    source: typeof data.source === 'string' ? data.source : null,
+    reply: typeof data.reply === 'string' ? data.reply : '',
+  }
 }
 
 /**

@@ -396,12 +396,20 @@ visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
   frontend's sandbox compiles it, checks it and presses its buttons; a
   failure comes back as `previous` + `problems` and the same call repairs it
   (the frontend allows one repair).
-- **Refine** (v9.108.0): the same call refines a visual the reader has
-  seen: `current` and their `request`, with their last few `earlier`
-  requests, so a follow-up makes sense; the code itself is the memory. The
-  prompt's REFINING section says to change only what is asked and keep the
-  rest, and that adding a picture means drawing both in the one stage. A
-  repair of a refinement carries its request, so the fix keeps the change.
+- **The conversation** (v10.9.0, replacing v9.108.0's one-shot Refine): the
+  same call talks with the reader about a visual they have seen: `current`,
+  their message (`request`), the conversation so far (`Turn`s, the last
+  `CONVERSATION_LIMIT` each cut to `TURN_EACH`; a Nova turn that made a
+  version says so) and which version is `on_screen`. The prompt's
+  CONVERSATION section gives two answers: a change, as a sentence or two on
+  what changed followed by the whole module (change only what is asked, and
+  adding a picture means drawing both in the one stage); or plain prose with
+  no module, for a question or a change that makes no sense. So
+  `write_widget` returns a `WidgetAnswer` (`source`, or None for words
+  alone, and the `reply`), split by `_reply_of`: the largest fence is the
+  module, the prose outside it the reply. A conversation never declines; a
+  stray `DECLINE:` is dropped and the reason becomes the reply. A repair of
+  a change carries its request, so the fix keeps the change.
 - The house's design system (`frontend/src/visuals/house/README.md`): the
   card's parts in order, a five-class type scale inside the picture, and a
   closed palette of the house's colour variables, spelled out in the prompt
@@ -444,7 +452,9 @@ that gains the subject keying a new lesson.
 `test_widgets.py` covers the visual prompt: both examples in it from the
 built bundle, headers stripped, and none (with a warning) when the frontend
 isn't built; a first attempt carrying the concept and its lesson; a repair
-carrying the attempt and its problems; a refinement carrying the visual,
-the request and the last earlier requests, and its repair the request; the
+carrying the attempt and its problems; a turn of the conversation carrying
+the visual, the message, the last turns and the version on screen, its
+answer split into a reply and a module or words alone, and a change's
+repair carrying its request; the
 module taken out of its fence; and the run on the visualizer's model, not
 the tutor's.

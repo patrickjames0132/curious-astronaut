@@ -29,6 +29,7 @@ import {
   type HiddenChange,
   type KnowledgeMap,
 } from '../knowledge/model'
+import type { VisualChat } from '../visuals/jobs'
 import type { WorkspaceState } from './workspace'
 import { DEFAULT_LAYOUT } from './layout'
 
@@ -903,6 +904,24 @@ const slice = createSlice({
           : map,
       )
     },
+    /** The conversation about an item's visual changed (v10.9.0): keep it on the node.
+     * @param state Exploration state.
+     * @param action The thread, the item and the conversation with its last versions.
+     */
+    knowledgeVisualChat(
+      state,
+      action: PayloadAction<{ threadId: string; nodeId: string; chat: VisualChat }>,
+    ) {
+      const { threadId, nodeId, chat } = action.payload
+      updateKnowledge(state, threadId, (map) =>
+        map.nodes[nodeId]
+          ? {
+              ...map,
+              nodes: { ...map.nodes, [nodeId]: { ...map.nodes[nodeId], visualChat: chat } },
+            }
+          : map,
+      )
+    },
     /** Check an item off as known, or un-check it.
      * @param state Exploration state.
      * @param action The thread and the item.
@@ -1079,6 +1098,7 @@ export const {
   knowledgePrerequisiteAdded,
   knowledgeLessonWritten,
   knowledgeVisualKept,
+  knowledgeVisualChat,
   knowledgeLessonCleared,
   knowledgeKnownToggled,
   knowledgeKnownSet,

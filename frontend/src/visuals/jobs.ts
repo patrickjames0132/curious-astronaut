@@ -5,9 +5,18 @@
  * The tutor's visuals as work that outlives the screen (v10.1.0). Each
  * visual is a job, by key, kept at module level like a lesson being written
  * (`knowledge/useLessons`): its versions, which one is on screen, what Nova
- * is doing now, and why the last try failed. A view (`TutorWidget`) shows a
- * job and sends it the reader's requests; leaving it never stops the work,
- * so several visuals can be drawn at once and revisited while they run.
+ * is doing now, the conversation about it, and why the last try failed. A
+ * view (`TutorWidget`) shows a job and sends it the reader's messages;
+ * leaving it never stops the work, so several visuals can be drawn at once
+ * and revisited while they run.
+ *
+ * The conversation (v10.9.0, replacing v9.108.0's one-shot Refine): the
+ * reader talks with Nova about the visual on screen, turn after turn. Each
+ * reply either changes the visual, making a version and saying what it
+ * changed, or answers in words alone. Regenerating, stopping and failing
+ * show in the thread too, so it reads as the visual's history. Versions
+ * are only ever added, each with a number of its own, so a reply's version
+ * chip always names the same one.
  *
  * The sandbox's verdict comes from `VisualChecker`, mounted once for the
  * whole app: it runs every attempt being checked in a hidden frame of its
@@ -16,7 +25,8 @@
  * the request it was for); one that passes becomes a version and is kept
  * (`keepWidget` on the server, and the job's own `onKept`, the Knowledge
  * Graph's node). A version that breaks later, mid-play on screen, is
- * repaired in place.
+ * repaired in place. The conversation, with the last few versions, goes to
+ * the job's `onChat` (the node too), so it survives a reload.
  *
  * While Nova works on a job it holds its key in `tools/busy.ts`, so a key
  * under `knowledge:<thread id>:` spins the paper's Knowledge Graph card.
@@ -26,20 +36,47 @@
  */
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { VisualDeclinedError, keepWidget, writeWidget } from '../api/knowledge'
+import { VisualDeclinedError, keepWidget, talkAboutWidget, writeWidget } from '../api/knowledge'
 import { markBusy } from '../tools/busy'
 
 /** How many repairs an attempt gets before it is given up on. */
 export const REPAIRS = 1
+/** How many versions, and how many messages, a saved conversation keeps: an
+ *  exploration is saved on unload too, where a request's body is capped. */
+export const SAVED_VERSIONS = 5
+export const SAVED_MESSAGES = 40
 
 /** One version the sandbox passed: its code, and what made it. */
 export type Version = {
+  /** Its number, from 1, never reused (v10.9.0): what chips and the pager show. */
+  id: number
   source: string
-  /** The reader's request that made it, or null for a draft. */
+  /** The reader's message that made it, or null for a draft. */
   request: string | null
   /** What it is, on Nova's bar. */
   label: string
 }
+
+/** One line of the conversation about a visual (v10.9.0). */
+export type VisualMessage = {
+  id: number
+  from: 'reader' | 'nova'
+  text: string
+  /** The version a Nova line made, by its `id`. */
+  version?: number
+  /**
+   * A Nova line that is no reply: `event` for what happened (drawn afresh,
+   * stopped), `failed` for a change that could not be made, with `problems`.
+   */
+  kind?: 'event' | 'failed'
+  problems?: string[]
+  /** What Try again re-sends after a failure: the reader's message, or null
+   *  for a fresh draft. */
+  retry?: string | null
+}
+
+/** What a job saves so it survives a reload: the conversation and its last versions. */
+export type VisualChat = { versions: Version[]; messages: VisualMessage[] }
 
 /** What a piece of work is for: the version it will make. */
 type Plan = {
@@ -47,17 +84,21 @@ type Plan = {
   label: string
   /** It repairs the version on screen, which it replaces, rather than adding one. */
   replaces: boolean
+  /** A turn of the conversation: Nova replies in the thread. */
+  turn?: boolean
+  /** What Nova said with the change it is checking. */
+  reply?: string
 }
 
 /** What is happening now. */
 export type Work =
   | { kind: 'idle' }
   | { kind: 'writing' }
-  | { kind: 'refining'; request: string }
+  | { kind: 'replying'; request: string }
   | { kind: 'repairing'; problems: string[] }
   | { kind: 'checking'; source: string; repairs: number }
 
-/** Why the last piece of work failed, and the attempt that failed. */
+/** Why the first draft failed, and the attempt that failed. */
 export type Notice = {
   problems: string[]
   source?: string
@@ -70,18 +111,23 @@ export type Notice = {
 /** A job as a view sees it. */
 export type VisualState = {
   versions: Version[]
-  /** The version on screen. */
+  /** The version on screen, by its place in `versions`. */
   at: number
   work: Work
+  /** Why the first draft failed; once there is a version, failures are in the thread. */
   notice: Notice | null
+  /** The conversation, oldest first. */
+  messages: VisualMessage[]
   /** When the current wait began, for its count of seconds. */
   since: number
   /**
    * What the reader asked for that Nova is working on (v10.1.0), so the
-   * button that asked can stop it: a new draft or a change; null when
+   * button that asked can stop it: a new draft or a message; null when
    * Nova is idle or mending a version that broke on its own.
    */
   asked: 'draft' | 'change' | null
+  /** Nova is working on a turn of the conversation: it waits in the thread. */
+  inThread: boolean
 }
 
 /** What a job is of, and who else keeps what it makes. */
@@ -91,6 +137,8 @@ export type VisualSpec = {
   lesson?: string
   /** A version was kept: the Knowledge Graph saves it on the node. */
   onKept?: (source: string) => void
+  /** The conversation changed: the Knowledge Graph saves it on the node. */
+  onChat?: (chat: VisualChat) => void
 }
 
 /** A job and its machinery. */
@@ -130,6 +178,7 @@ function update(key: string, patch: Partial<VisualState>) {
   if (patch.work && patch.work.kind !== before) job.state.since = Date.now()
   const busy = job.state.work.kind !== 'idle'
   job.state.asked = !busy || job.plan.replaces ? null : job.plan.request ? 'change' : 'draft'
+  job.state.inThread = busy && !!job.plan.turn
   if (busy && !job.release) job.release = markBusy(key)
   if (!busy && job.release) {
     job.release()
@@ -139,24 +188,97 @@ function update(key: string, patch: Partial<VisualState>) {
 }
 
 /**
- * Give up on a job's work in hand, with what went wrong.
+ * The next number for a list of numbered things.
+ *
+ * @param items Versions or messages.
+ * @returns One past the highest.
+ */
+function nextId(items: { id: number }[]): number {
+  return items.reduce((highest, item) => Math.max(highest, item.id), 0) + 1
+}
+
+/**
+ * A line added to the conversation.
+ *
+ * @param job The job.
+ * @param line The line, without its number.
+ * @returns The messages with it.
+ */
+function said(job: Job, line: Omit<VisualMessage, 'id'>): VisualMessage[] {
+  return [...job.state.messages, { ...line, id: nextId(job.state.messages) }]
+}
+
+/**
+ * What a job saves: its conversation, and its last versions with the one on
+ * screen among them.
+ *
+ * @param state The job's state.
+ * @returns The chat to save.
+ */
+export function savedChat(state: VisualState): VisualChat {
+  const onScreen = state.versions[state.at]
+  let versions = state.versions.slice(-SAVED_VERSIONS)
+  if (onScreen && !versions.includes(onScreen))
+    versions = [onScreen, ...state.versions.slice(-(SAVED_VERSIONS - 1))]
+  return { versions, messages: state.messages.slice(-SAVED_MESSAGES) }
+}
+
+/**
+ * Hand the conversation to the job's keeper.
+ *
+ * @param key The job.
+ */
+function persist(key: string) {
+  const job = JOBS.get(key)
+  if (job?.spec.onChat && (job.state.messages.length || job.state.versions.length > 1))
+    job.spec.onChat(savedChat(job.state))
+}
+
+/**
+ * Give up on a job's work in hand, with what went wrong: before there is a
+ * version, as the notice; after, as a line in the thread.
  *
  * @param key The job.
  * @param problems What went wrong.
  * @param source The attempt that failed, if one came back.
  * @param declined Nova judged it not worth drawing, rather than failing.
+ * @returns Nothing; the job is idle.
  */
 function fail(key: string, problems: string[], source?: string, declined?: boolean) {
   const job = JOBS.get(key)
   if (!job) return
-  const notice: Notice = { problems, source, request: job.plan.request }
-  if (declined) notice.declined = true
-  update(key, { work: { kind: 'idle' }, notice })
+  if (!job.state.versions.length) {
+    const notice: Notice = { problems, source, request: job.plan.request }
+    if (declined) notice.declined = true
+    return update(key, { work: { kind: 'idle' }, notice })
+  }
+  const { plan } = job
+  const text = plan.turn
+    ? 'I couldn’t make that change. The visual is as it was.'
+    : plan.replaces
+      ? 'The visual broke, and I couldn’t mend it.'
+      : 'I couldn’t draw it afresh. The visual is as it was.'
+  update(key, {
+    work: { kind: 'idle' },
+    notice: null,
+    messages: said(job, {
+      from: 'nova',
+      kind: 'failed',
+      text,
+      problems,
+      retry: plan.turn ? plan.request : null,
+    }),
+  })
+  persist(key)
 }
+
+/** What a call to the tutor came back with: a module, and anything Nova said. */
+type Answer = { source: string | null; reply?: string }
 
 /**
  * Start a piece of work: ask the tutor, then hand what comes back to the
- * checker. Starting one stops any already out.
+ * checker, or, for an answer in words, to the thread. Starting one stops
+ * any already out.
  *
  * @param key The job.
  * @param plan What it is for.
@@ -167,7 +289,7 @@ function start(
   key: string,
   plan: Plan,
   waiting: Work,
-  ask: (spec: VisualSpec, signal: AbortSignal) => Promise<string>,
+  ask: (spec: VisualSpec, signal: AbortSignal) => Promise<Answer>,
 ) {
   const job = JOBS.get(key)
   if (!job) return
@@ -177,9 +299,17 @@ function start(
   job.plan = plan
   update(key, { work: waiting, notice: null })
   ask(job.spec, controller.signal)
-    .then((source) => {
-      if (!controller.signal.aborted)
-        update(key, { work: { kind: 'checking', source, repairs: 0 } })
+    .then(({ source, reply }) => {
+      if (controller.signal.aborted) return
+      if (source === null) {
+        update(key, {
+          work: { kind: 'idle' },
+          messages: said(job, { from: 'nova', text: reply || 'I have nothing to add.' }),
+        })
+        return persist(key)
+      }
+      job.plan = { ...job.plan, reply }
+      update(key, { work: { kind: 'checking', source, repairs: 0 } })
     })
     .catch((error: Error) => {
       if (!controller.signal.aborted)
@@ -206,7 +336,9 @@ function draft(key: string, fresh: boolean) {
     },
     { kind: 'writing' },
     ({ concept, lesson }, signal) =>
-      writeWidget({ concept, lesson, fresh: fresh || undefined }, signal),
+      writeWidget({ concept, lesson, fresh: fresh || undefined }, signal).then((source) => ({
+        source,
+      })),
   )
 }
 
@@ -258,18 +390,41 @@ function keep(job: Job, source: string) {
  * @param key The job, e.g. `knowledge:<thread id>:visual:<node id>`.
  * @param spec What it is of.
  * @param initial A visual kept from before.
+ * @param chat The conversation kept with it (v10.9.0), with its versions.
  */
-export function openVisual(key: string, spec: VisualSpec, initial?: string): void {
+export function openVisual(
+  key: string,
+  spec: VisualSpec,
+  initial?: string,
+  chat?: VisualChat,
+): void {
   if (JOBS.has(key)) return
+  let versions: Version[] = initial
+    ? [{ id: 1, source: initial, request: null, label: 'Kept' }]
+    : []
+  let at = 0
+  if (initial && chat?.versions.length) {
+    const found = chat.versions.findIndex((version) => version.source === initial)
+    versions =
+      found >= 0
+        ? chat.versions
+        : [
+            ...chat.versions,
+            { id: nextId(chat.versions), source: initial, request: null, label: 'Kept' },
+          ]
+    at = found >= 0 ? found : versions.length - 1
+  }
   JOBS.set(key, {
     spec,
     state: {
-      versions: initial ? [{ source: initial, request: null, label: 'Kept' }] : [],
-      at: 0,
+      versions,
+      at,
       work: { kind: 'idle' },
       notice: null,
+      messages: initial ? (chat?.messages ?? []) : [],
       since: Date.now(),
       asked: null,
+      inThread: false,
     },
     plan: { request: null, label: 'First draft', replaces: false },
     aborter: null,
@@ -279,29 +434,55 @@ export function openVisual(key: string, spec: VisualSpec, initial?: string): voi
 }
 
 /**
- * Ask for a change to the version on screen. The tutor gets it, the
- * request, and the requests behind the versions up to it.
+ * A turn of the conversation, sent: the tutor gets the version on screen,
+ * the message and what was said before.
  *
  * @param key The job.
- * @param request What the reader wants changed.
+ * @param message What the reader said.
+ * @param again Try again: the message is in the thread already.
  */
-export function refineVisual(key: string, request: string): void {
+function talk(key: string, message: string, again: boolean) {
   const job = JOBS.get(key)
   const current = job?.state.versions[job.state.at]
   if (!job || !current) return
-  const earlier = job.state.versions
-    .slice(0, job.state.at + 1)
-    .flatMap((version) => (version.request ? [version.request] : []))
+  const { versions } = job.state
+  const conversation = job.state.messages.map((line) => ({
+    from: line.from,
+    text: line.text,
+    version: line.version,
+  }))
+  if (!again) job.state = { ...job.state, messages: said(job, { from: 'reader', text: message }) }
+  const last = versions[versions.length - 1]
+  const onScreen = versions.length > 1 ? `${current.id} of ${last.id}` : undefined
   start(
     key,
-    { request, label: request, replaces: false },
-    { kind: 'refining', request },
+    { request: message, label: message, replaces: false, turn: true },
+    { kind: 'replying', request: message },
     (spec, signal) =>
-      writeWidget(
-        { concept: spec.concept, lesson: spec.lesson, current: current.source, request, earlier },
+      talkAboutWidget(
+        {
+          concept: spec.concept,
+          lesson: spec.lesson,
+          current: current.source,
+          request: message,
+          conversation,
+          onScreen,
+        },
         signal,
       ),
   )
+  persist(key)
+}
+
+/**
+ * Say something to Nova about the version on screen (v10.9.0): a change to
+ * make, or a question. The reply lands in the thread.
+ *
+ * @param key The job.
+ * @param message What the reader said.
+ */
+export function talkToVisual(key: string, message: string): void {
+  talk(key, message, false)
 }
 
 /**
@@ -314,21 +495,26 @@ export function regenerateVisual(key: string): void {
 }
 
 /**
- * Try the last failed piece of work again: the change, or a fresh draft.
+ * Try the last failed piece of work again: the first draft, the message,
+ * or a fresh draft.
  *
  * @param key The job.
+ * @returns Nothing; the work runs on.
  */
 export function retryVisual(key: string): void {
-  const request = JOBS.get(key)?.state.notice?.request
-  if (request) refineVisual(key, request)
-  else draft(key, true)
+  const job = JOBS.get(key)
+  if (!job) return
+  const last = job.state.messages[job.state.messages.length - 1]
+  if (job.state.versions.length && last?.kind === 'failed' && last.retry)
+    return talk(key, last.retry, true)
+  draft(key, true)
 }
 
 /**
  * Show another version, and keep it.
  *
  * @param key The job.
- * @param index The version.
+ * @param index The version, by its place in the list.
  */
 export function showVersion(key: string, index: number): void {
   const job = JOBS.get(key)
@@ -336,6 +522,18 @@ export function showVersion(key: string, index: number): void {
   if (!job || !version) return
   update(key, { at: index, notice: null })
   keep(job, version.source)
+  persist(key)
+}
+
+/**
+ * Show a version by its number, as a reply's chip asks.
+ *
+ * @param key The job.
+ * @param id The version's number.
+ */
+export function showVersionNumbered(key: string, id: number): void {
+  const index = JOBS.get(key)?.state.versions.findIndex((version) => version.id === id) ?? -1
+  if (index >= 0) showVersion(key, index)
 }
 
 /**
@@ -354,21 +552,34 @@ export function checked(key: string, source: string, problems: string[] | null):
   if (!job || work?.kind !== 'checking' || work.source !== source) return
   if (problems) return repair(key, source, work.repairs, problems)
   const { versions, at } = job.state
-  if (job.plan.replaces && versions[at]) {
+  const { plan } = job
+  if (plan.replaces && versions[at]) {
     update(key, {
       versions: versions.map((version, index) => (index === at ? { ...version, source } : version)),
       work: { kind: 'idle' },
     })
   } else {
-    // A change made from an earlier version drops the ones after it.
-    const made = { source, request: job.plan.request, label: job.plan.label }
+    // Versions are only ever added (v10.9.0), so a chip names one for good.
+    const made: Version = {
+      id: nextId(versions),
+      source,
+      request: plan.request,
+      label: plan.label,
+    }
+    const line: Omit<VisualMessage, 'id'> | null = plan.turn
+      ? { from: 'nova', text: plan.reply || 'I changed it.', version: made.id }
+      : versions.length
+        ? { from: 'nova', kind: 'event', text: 'Drew it afresh.', version: made.id }
+        : null
     update(key, {
-      versions: [...versions.slice(0, at + 1), made],
-      at: versions.length ? at + 1 : 0,
+      versions: [...versions, made],
+      at: versions.length,
       work: { kind: 'idle' },
+      messages: line ? said(job, line) : job.state.messages,
     })
   }
   keep(job, source)
+  persist(key)
 }
 
 /**
@@ -390,9 +601,9 @@ export function brokeOnScreen(key: string, source: string, problems: string[]): 
 
 /**
  * Stop what Nova is doing on a job (v10.1.0): the reader thought better of
- * a Regenerate or a change. The request is dropped, an attempt being
- * checked with it, and the version on screen stays as it was, with no
- * notice, since nothing failed.
+ * a Regenerate or a message. The request is dropped, an attempt being
+ * checked with it, and the version on screen stays as it was; nothing
+ * failed, so there is no notice, only "Stopped." in the thread.
  *
  * @param key The job.
  */
@@ -401,7 +612,11 @@ export function stopVisual(key: string): void {
   if (!job || job.state.work.kind === 'idle') return
   job.aborter?.abort()
   job.aborter = null
-  update(key, { work: { kind: 'idle' }, notice: null })
+  const messages = job.state.versions.length
+    ? said(job, { from: 'nova', kind: 'event', text: 'Stopped.' })
+    : job.state.messages
+  update(key, { work: { kind: 'idle' }, notice: null, messages })
+  persist(key)
 }
 
 /**

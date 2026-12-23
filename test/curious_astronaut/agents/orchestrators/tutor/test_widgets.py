@@ -107,41 +107,74 @@ def test_a_repair_sends_the_attempt_and_what_was_wrong(built):
 def test_the_module_comes_out_of_its_fence(built):
     answer = "Here it is.\n\n```tsx\nexport default function Visual() {}\n```\n"
     with widgets.widget_agent.override(model=TestModel(custom_output_text=answer)):
-        assert tutor.widgets.write_widget("Momentum") == "export default function Visual() {}"
+        assert tutor.widgets.write_widget("Momentum").source == "export default function Visual() {}"
     # The longest block wins; a cut-off fence still yields its code; no fence, the whole answer.
     assert widgets.extract_code("```ts\nshort\n```\n```tsx\nthe longer one\n```") == "the longer one"
     assert widgets.extract_code("```tsx\nexport default 1") == "export default 1"
     assert widgets.extract_code("export default 2") == "export default 2"
 
 
-def test_a_refinement_sends_the_visual_the_request_and_the_earlier_requests(built):
+def test_a_turn_sends_the_visual_the_message_and_the_conversation(built):
+    """v10.9.0: the chat replaces the one-shot Refine; Nova sees what was said."""
+    earlier = [widgets.Turn(nova=False, text=f"ask {index}") for index in range(12)]
+    earlier += [
+        widgets.Turn(nova=False, text="make it   slower"),
+        widgets.Turn(nova=True, text="I slowed each step to two seconds.", version=2),
+        widgets.Turn(nova=True, text="   "),
+        widgets.Turn(nova=True, text="It converges because the steps shrink."),
+    ]
     _, prompt = _prompt_for(
         concept="MCMC",
         current="export default 1",
         request="Add a graph of the distribution beside the state graph.",
-        earlier=["one", "two", "three", "four", "make it slower"],
+        conversation=earlier,
+        on_screen="2 of 3",
     )
-    assert "EARLIER REQUESTS, oldest first, already made:\n- two\n- three\n- four\n- make it slower" in prompt
-    assert "- one" not in prompt
-    assert "CURRENT:\n```tsx\nexport default 1\n```\n\nREQUEST: Add a graph of the distribution" in prompt
-    assert prompt.endswith("Change the visual as asked and return the whole module.")
+    assert "CONVERSATION, oldest first:\nReader: ask 4\n" in prompt
+    assert "ask 3\n" not in prompt
+    assert (
+        "Reader: make it slower\nNova (changed the visual, version 2): I slowed each step to two seconds.\n"
+        "Nova: It converges because the steps shrink.\n\n"
+    ) in prompt
+    assert "ON SCREEN: version 2 of 3\n\nCURRENT:\n```tsx\nexport default 1\n```\n\nMESSAGE: Add a graph" in prompt
+    assert prompt.endswith("Reply to the message: a change with the whole module, or an answer in words.")
 
 
-def test_a_refinement_that_failed_is_repaired_with_its_request(built):
+def test_a_turn_answers_with_a_change_or_in_words(built):
+    """v10.9.0: prose before the fence is the reply; no fence, the answer is words alone."""
+    turn = {"current": "export default 1", "request": "slower"}
+    changed = "I slowed each step.\n\n```tsx\nexport default 2\n```\n"
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=changed)):
+        assert widgets.write_widget("MDPs", **turn) == widgets.WidgetAnswer("export default 2", "I slowed each step.")
+    spoken = "  The value settles because\neach step shrinks.  "
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=spoken)):
+        assert widgets.write_widget("MDPs", **turn) == widgets.WidgetAnswer(
+            None, "The value settles because\neach step shrinks."
+        )
+    # A conversation never declines: a stray prefix is dropped and the reason is the reply.
+    refused = "DECLINE: A visual can't taste of anything."
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=refused)):
+        assert widgets.write_widget("MDPs", **turn) == widgets.WidgetAnswer(None, "A visual can't taste of anything.")
+
+
+def test_a_change_that_failed_is_repaired_with_its_request(built):
     _, prompt = _prompt_for(
         concept="MCMC",
         previous="export default 2",
         problems=["It shows NaN."],
+        current="export default 1",
         request="Add a graph.",
+        conversation=[widgets.Turn(nova=False, text="slower")],
     )
     assert "REQUEST: Add a graph.\n\nPREVIOUS:\n```tsx\nexport default 2\n```" in prompt
     assert "CURRENT" not in prompt
+    assert "CONVERSATION" not in prompt
     assert prompt.endswith("Fix every problem and return the whole corrected module.")
 
 
-def test_earlier_requests_go_only_with_a_request(built):
-    _, prompt = _prompt_for(concept="MCMC", earlier=["make it slower"])
-    assert "EARLIER" not in prompt
+def test_the_conversation_goes_only_with_a_message(built):
+    _, prompt = _prompt_for(concept="MCMC", conversation=[widgets.Turn(nova=False, text="slower")])
+    assert "CONVERSATION" not in prompt
     assert prompt.endswith("Write the visual.")
 
 
@@ -156,7 +189,7 @@ def test_it_runs_on_the_visualizers_model_not_the_tutors(built, monkeypatch):
         return TestModel(custom_output_text=answer)
 
     monkeypatch.setattr(widgets.factory, "model_for", model_for)
-    assert widgets.write_widget("Momentum") == "export default function Visual() {}"
+    assert widgets.write_widget("Momentum").source == "export default function Visual() {}"
     assert asked == ["visualizer"]
 
 
@@ -167,10 +200,10 @@ def test_the_visualizer_declines_what_makes_no_sense_but_never_a_repair(built):
         with pytest.raises(widgets.VisualDeclined) as caught:
             widgets.write_widget("we")
         assert caught.value.reason == "“we” is not an idea anyone could picture: ask about a concept instead."
-        with pytest.raises(widgets.VisualDeclined):
-            widgets.write_widget("MDPs", current="export default 1", request="make it taste better")
         # A repair is never declined: whatever came back goes to the checks.
-        assert widgets.write_widget("MDPs", previous="export default 1", problems=["boom"]).startswith("DECLINE:")
+        repaired = widgets.write_widget("MDPs", previous="export default 1", problems=["boom"])
+        assert repaired.source is not None
+        assert repaired.source.startswith("DECLINE:")
     # A module wins over a stray word in prose.
     assert widgets.declined("DECLINE: no\n```tsx\nexport default 1\n```") is None
     assert widgets.declined("export default 1") is None

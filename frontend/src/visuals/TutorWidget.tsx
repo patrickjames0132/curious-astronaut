@@ -9,13 +9,17 @@
  * with Try again. Writing a whole visual takes a minute or so, so the wait
  * counts its seconds.
  *
- * Refine (v9.108.0): a box at the foot asks Nova for a change ("make the
- * car slower", "add a graph beside it"). The tutor gets the visual on
- * screen, the request and the earlier requests, and the revision goes
- * through the same checks and repair. The versions stack (‹ 2 / 3 ›), and
- * Regenerate adds one too. A refinement that fails leaves the visual as it
- * was, with a notice. The version on screen is kept as the concept's
- * visual.
+ * The conversation (v10.9.0, replacing v9.108.0's one-shot Refine): at the
+ * foot, a thread of what the reader and Nova said about the visual, and a
+ * box to say more. Ask for a change ("make the car slower", "add a graph
+ * beside it") and Nova's reply says what it changed, with a chip naming the
+ * version it made; ask a question ("why does it settle?") and Nova answers
+ * in words, the visual untouched. While Nova works, its reply waits in the
+ * thread with what it is doing and the clock. A change goes through the
+ * same checks and repair; one that fails leaves the visual as it was, said
+ * in the thread with Try again. The versions stack (‹ 2 / 3 ›), and
+ * Regenerate adds one too. The version on screen is kept as the concept's
+ * visual, and the conversation with it.
  *
  * Since v10.1.0 this is only a view: the work is a job (`jobs.ts`), by
  * `visualKey`, which outlives it, so a visual carries on being drawn when
@@ -31,25 +35,30 @@
  * It all sits in one card, the shell (v9.108.0): Nova's bar on top with
  * the versions, Regenerate, the code, full screen or its ✕ (where offered),
  * the code opening under it;
- * where the request stands under it; the visual, dimmed while Nova changes
- * it; and the Refine box at the foot.
+ * where a draft stands under it; the visual; and the conversation at the
+ * foot.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import SandboxedWidget from './SandboxedWidget'
+import MathText from '../notation/MathText'
 import { ClockIcon, formatDuration } from '../teacher/ResponseTimer'
 import {
   brokeOnScreen,
   openVisual,
-  refineVisual,
   regenerateVisual,
   retryVisual,
   showVersion,
+  showVersionNumbered,
   stopVisual,
+  talkToVisual,
   useVisual,
+  type VisualChat,
+  type VisualMessage,
+  type Work,
 } from './jobs'
 
 /**
@@ -71,8 +80,20 @@ function useSeconds(waiting: boolean, since: number): number {
 }
 
 /**
- * Show a concept's visual, starting its job if it has none, and refine it
- * on request.
+ * What Nova is doing on a turn of the conversation, as its waiting reply says.
+ *
+ * @param work The job's work.
+ * @returns The line.
+ */
+function turnStatus(work: Work): string {
+  if (work.kind === 'checking') return 'Checking the change in the sandbox…'
+  if (work.kind === 'repairing') return `Fixing what went wrong (${work.problems[0]})…`
+  return 'Thinking it over…'
+}
+
+/**
+ * Show a concept's visual, starting its job if it has none, and talk with
+ * Nova about it.
  *
  * @param props Component props.
  * @param props.visualKey The job, e.g. `knowledge:<thread id>:visual:<node id>`.
@@ -80,7 +101,9 @@ function useSeconds(waiting: boolean, since: number): number {
  * @param props.lesson Its lesson, when there is one.
  * @param props.initial A visual kept from before (the Knowledge Graph's
  *   node): the job's first version, with no call to Nova.
+ * @param props.chat The conversation kept with it, and its last versions.
  * @param props.onKept A version was kept.
+ * @param props.onChat The conversation changed.
  * @param props.onFullScreen Open it full screen, when that is offered.
  * @param props.onClose Close it, when it is full screen: a ✕ ends Nova's bar.
  * @returns The visual, or where its request stands.
@@ -90,7 +113,9 @@ export default function TutorWidget({
   concept,
   lesson,
   initial,
+  chat,
   onKept,
+  onChat,
   onFullScreen,
   onClose,
 }: {
@@ -98,7 +123,9 @@ export default function TutorWidget({
   concept: string
   lesson?: string
   initial?: string
+  chat?: VisualChat
   onKept?: (source: string) => void
+  onChat?: (chat: VisualChat) => void
   onFullScreen?: () => void
   onClose?: () => void
 }) {
@@ -106,7 +133,7 @@ export default function TutorWidget({
   const [showCode, setShowCode] = useState(false)
   // A job begins with its first view; one already running carries on.
   useEffect(() => {
-    openVisual(visualKey, { concept, lesson, onKept }, initial)
+    openVisual(visualKey, { concept, lesson, onKept, onChat }, initial, chat)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per job
   }, [visualKey])
   const state = useVisual(visualKey)
@@ -115,9 +142,28 @@ export default function TutorWidget({
   const at = state?.at ?? 0
   const notice = state?.notice ?? null
   const busy = work.kind !== 'idle'
-  const waiting = work.kind === 'writing' || work.kind === 'refining' || work.kind === 'repairing'
+  const waiting = work.kind === 'writing' || work.kind === 'replying' || work.kind === 'repairing'
   const seconds = useSeconds(waiting, state?.since ?? 0)
   const current = versions[at]
+  const last = versions[versions.length - 1]
+  const messages = state?.messages ?? []
+  const inThread = state?.inThread ?? false
+  const [threadOpen, setThreadOpen] = useState(true)
+  const threadRef = useRef<HTMLOListElement>(null)
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+  // The box grows a line at a time as the message does (to a cap in CSS),
+  // and starts one line high, the Send button's height.
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    if (draft) box.style.height = `${box.scrollHeight}px`
+  }, [draft])
+  // The thread follows the conversation: a new line, or Nova's waiting reply, scrolls into view.
+  useEffect(() => {
+    const thread = threadRef.current
+    if (thread) thread.scrollTop = thread.scrollHeight
+  }, [messages.length, inThread, work.kind, threadOpen])
   // The button that asked is the one that stops it (v10.1.0, Patrick):
   // while Nova works on a Regenerate or a change, that button spins with
   // what it's doing and turns into Stop under the pointer.
@@ -166,8 +212,8 @@ export default function TutorWidget({
               >
                 ‹
               </button>
-              <span className="vis-pager-count" title={`Version ${at + 1} of ${versions.length}`}>
-                {at + 1} / {versions.length}
+              <span className="vis-pager-count" title={`Version ${current?.id} of ${last.id}`}>
+                {current?.id} / {last.id}
               </span>
               <button
                 type="button"
@@ -275,11 +321,10 @@ export default function TutorWidget({
             </div>
           </div>
         )}
-        {waiting || work.kind === 'checking' ? (
+        {!inThread && (waiting || work.kind === 'checking') ? (
           <p className="vis-shell-status" role="status">
             <span className="vis-status-text">
               {work.kind === 'writing' && <>Nova is drawing “{concept}”…</>}
-              {work.kind === 'refining' && <>Nova is changing it: “{work.request}”…</>}
               {work.kind === 'repairing' && (
                 <>Nova is fixing what went wrong ({work.problems[0]})…</>
               )}
@@ -315,7 +360,7 @@ export default function TutorWidget({
           </div>
         )}
         {current && (
-          <div className={`vis-shell-body${work.kind === 'refining' ? ' busy' : ''}`}>
+          <div className="vis-shell-body">
             <SandboxedWidget
               source={current.source}
               title={`Interactive visual: ${concept}`}
@@ -325,36 +370,109 @@ export default function TutorWidget({
         )}
         {current && (
           <footer className="vis-shell-foot">
-            {notice && (
-              <div className="vis-refine-failed" role="note">
-                <strong>
-                  {notice.declined
-                    ? 'Nova didn’t make that change'
-                    : 'Nova couldn’t make that change'}
-                  {notice.request ? `: “${notice.request}”` : ''}. The visual is as it was.
-                </strong>
-                {failure}
+            {/* The thread slides out from under the box when the
+                conversation starts, and folds open and shut, so it stays
+                mounted: grid rows from nothing to its height (v10.9.0,
+                Patrick: "animation animation animation"). It grows to a
+                fixed height, then scrolls. */}
+            <div
+              className={`vis-slide${messages.length > 0 || inThread ? ' open' : ''}`}
+              aria-hidden={!(messages.length > 0 || inThread)}
+            >
+              <div className="vis-slide-clip">
+                <div className="vis-thread-wrap">
+                  <button
+                    type="button"
+                    className="vis-thread-toggle"
+                    tabIndex={messages.length > 0 || inThread ? 0 : -1}
+                    aria-expanded={threadOpen}
+                    title={threadOpen ? 'Hide the conversation' : 'Show the conversation'}
+                    onClick={() => setThreadOpen((open) => !open)}
+                  >
+                    <span
+                      className={`vis-thread-caret${threadOpen ? ' open' : ''}`}
+                      aria-hidden="true"
+                    >
+                      ▸
+                    </span>
+                    Conversation
+                    <span className="vis-thread-count">
+                      {messages.filter((line) => !line.kind).length}
+                    </span>
+                  </button>
+                  <div className={`vis-slide${threadOpen ? ' open' : ''}`}>
+                    <div className="vis-slide-clip">
+                      <ol
+                        className="vis-thread"
+                        ref={threadRef}
+                        aria-label={`Your conversation with Nova about “${concept}”`}
+                      >
+                        {messages.map((line, index) => (
+                          <ThreadLine
+                            key={line.id}
+                            line={line}
+                            onScreen={current.id}
+                            known={(id) => versions.some((version) => version.id === id)}
+                            canRetry={index === messages.length - 1 && !busy}
+                            onShow={(id) => showVersionNumbered(visualKey, id)}
+                            onRetry={() => retryVisual(visualKey)}
+                          />
+                        ))}
+                        {inThread && (
+                          <li className="vis-line vis-line-nova vis-line-waiting" role="status">
+                            <span className="vis-line-mark" aria-hidden="true">
+                              ✦
+                            </span>
+                            <span className="vis-line-body">
+                              <span className="vis-status-text">{turnStatus(work)}</span>
+                              {waiting && (
+                                <span className="vis-status-clock">
+                                  <ClockIcon />
+                                  {formatDuration(seconds * 1000)}
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        )}
+                      </ol>
+                    </div>
+                  </div>
+                </div>
               </div>
-            )}
+            </div>
             <form
               className="vis-refine"
               onSubmit={(event) => {
                 event.preventDefault()
-                const request = draft.trim()
-                if (!request || busy) return
+                const message = draft.trim()
+                if (!message || busy) return
                 setDraft('')
-                refineVisual(visualKey, request)
+                setThreadOpen(true)
+                talkToVisual(visualKey, message)
               }}
             >
               <label className="vis-refine-field">
                 <span className="vis-shell-star" aria-hidden="true">
                   ✦
                 </span>
-                <input
+                <textarea
+                  ref={boxRef}
+                  rows={1}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  placeholder="Ask Nova to change it: “make the animation slower”, “add a graph beside it”"
-                  aria-label="What Nova should change in this visual"
+                  onKeyDown={(event) => {
+                    // Enter sends, Shift+Enter starts a new line, as in the chat.
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault()
+                      event.currentTarget.form?.requestSubmit()
+                    }
+                  }}
+                  placeholder="Ask Nova about this visual, or for a change"
+                  aria-label="What to say to Nova about this visual"
                 />
               </label>
               {asked === 'change' ? (
@@ -362,11 +480,11 @@ export default function TutorWidget({
                   type="button"
                   className="vis-pill vis-play vis-stoppable"
                   title="Stop: keep the visual as it is"
-                  aria-label="Stop refining"
+                  aria-label="Stop Nova’s reply"
                   onClick={() => stopVisual(visualKey)}
                 >
                   <span className="vis-working">
-                    <span className="vis-spin" /> Refining
+                    <span className="vis-spin" /> Working
                   </span>
                   <span className="vis-stop">
                     <span className="vis-stop-glyph" aria-hidden="true" /> Stop
@@ -376,9 +494,10 @@ export default function TutorWidget({
                 <button
                   type="submit"
                   className="vis-pill vis-play"
+                  title="Send (Enter); Shift+Enter for a new line"
                   disabled={busy || !draft.trim()}
                 >
-                  Refine
+                  Send
                 </button>
               )}
             </form>
@@ -386,5 +505,85 @@ export default function TutorWidget({
         )}
       </section>
     </div>
+  )
+}
+
+/**
+ * One line of the conversation: the reader's message, Nova's reply (with a
+ * chip for the version it made), or what happened (drawn afresh, stopped, a
+ * change that failed, with Try again on the last).
+ *
+ * @param props Component props.
+ * @param props.line The line.
+ * @param props.onScreen The number of the version on screen.
+ * @param props.known Whether a version is still at hand, by its number (a
+ *   saved conversation keeps only the last few).
+ * @param props.canRetry It is the last line, and Nova is idle.
+ * @param props.onShow Show a version, by its number.
+ * @param props.onRetry Try the failed change again.
+ * @returns The line.
+ */
+function ThreadLine({
+  line,
+  onScreen,
+  known,
+  canRetry,
+  onShow,
+  onRetry,
+}: {
+  line: VisualMessage
+  onScreen: number
+  known: (id: number) => boolean
+  canRetry: boolean
+  onShow: (id: number) => void
+  onRetry: () => void
+}) {
+  const chip = line.version !== undefined && (
+    <button
+      type="button"
+      className={`vis-version-chip${line.version === onScreen ? ' on' : ''}`}
+      disabled={!known(line.version)}
+      title={
+        !known(line.version)
+          ? 'An earlier version, no longer kept'
+          : line.version === onScreen
+            ? 'This version is on screen'
+            : `Show version ${line.version}`
+      }
+      onClick={() => line.version !== undefined && onShow(line.version)}
+    >
+      {`v${line.version}`}
+    </button>
+  )
+  if (line.from === 'reader')
+    return (
+      <li className="vis-line vis-line-reader">
+        <span className="vis-line-body">{line.text}</span>
+      </li>
+    )
+  return (
+    <li className={`vis-line vis-line-nova${line.kind ? ` vis-line-${line.kind}` : ''}`}>
+      <span className="vis-line-mark" aria-hidden="true">
+        ✦
+      </span>
+      <span className="vis-line-body">
+        <span className="vis-line-text">
+          <MathText>{line.text}</MathText>
+        </span>
+        {chip}
+        {line.kind === 'failed' && line.problems?.length ? (
+          <ul className="vis-line-problems">
+            {line.problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        ) : null}
+        {line.kind === 'failed' && canRetry && (
+          <button type="button" className="vis-pill" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </span>
+    </li>
   )
 }

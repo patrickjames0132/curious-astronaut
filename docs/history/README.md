@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.9.0` [A conversation with the visualizer: a multi-turn chat in place of Refine, its replies, status and version chips, kept on the node](nova-and-lectures/v10.9.0-a-conversation-with-the-visualizer.md)
 - `v10.5.1` [Visual bar polish: a drawn ⤢, Stop that holds still, the wait on the right](nova-and-lectures/v10.5.1-visual-bar-polish.md)
 - `v10.4.0` [Nova judges a highlight before it grows the graph; the lesson header](nova-and-lectures/v10.4.0-nova-judges-highlights-and-the-lesson-header.md)
 - `v10.2.0` [Every Nova failure says why](nova-and-lectures/v10.2.0-every-nova-failure-says-why.md)

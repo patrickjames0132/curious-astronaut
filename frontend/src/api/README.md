@@ -17,8 +17,9 @@ api/
   knowledge.ts — the knowledge network: expand an item, stream its lesson,
                  find a written lesson's images, place the course in the
                  paper for the Reader's notes, and ask for an interactive
-                 visual (writeWidget, v9.107.0; refine it, and
-                 keepWidget the version kept, v9.108.0) (routes/knowledge.py)
+                 visual (writeWidget, v9.107.0; talk about it,
+                 talkAboutWidget, v10.9.0; keepWidget the version kept,
+                 v9.108.0) (routes/knowledge.py)
   reader.ts    — the Reader card's structured document, its PDF's URL and
                  contents, where its passages are (a highlight's words and
                  places, an answer's quotes), and the papers its citations

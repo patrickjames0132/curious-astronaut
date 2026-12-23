@@ -7,9 +7,12 @@ whose default export is a React component drawing its own SVG inside the
 house kit (``frontend/src/visuals/house/``). It runs in a sandboxed frame
 with no network, which compiles it, checks it and presses its buttons; when
 it fails, the frontend sends back the attempt and what went wrong, and the
-same call repairs it. The same call refines a visual the reader has seen
-(v9.108.0): the current module and their request, with their earlier
-requests so a follow-up ("no, the other arrow") makes sense.
+same call repairs it. The same call talks with the reader about a visual
+they have seen (v10.9.0, a multi-turn chat replacing v9.108.0's one-shot
+Refine): the module on screen, their message and the conversation so far.
+Nova either changes the visual, answering with a sentence on what it changed
+and the whole module, or answers in words with no module, for a question or
+a change that makes no sense.
 
 It runs on the **visualizer**'s model (v10.1.0, ``VISUALIZER_ID``), its own
 entry in ``config.llm.agents``, not the tutor's: the jobs differ, and a
@@ -31,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -53,10 +57,11 @@ LESSON_LIMIT = 4000
 #: The most of a previous attempt, and of its problems, sent back for repair.
 SOURCE_LIMIT = 60000
 PROBLEMS_LIMIT = 4000
-#: The longest refine request, and how many earlier ones (each cut) go along.
+#: The longest message, and how many earlier turns of the conversation (each
+#: cut) go along.
 REQUEST_LIMIT = 1000
-EARLIER_LIMIT = 4
-EARLIER_EACH = 300
+CONVERSATION_LIMIT = 12
+TURN_EACH = 600
 #: Room for a whole visual: the examples run 5,000 tokens or so.
 SETTINGS = ModelSettings(max_tokens=16000)
 
@@ -174,6 +179,80 @@ def extract_code(answer: str) -> str:
     return str(max(blocks, key=len)).strip()
 
 
+@dataclass(frozen=True)
+class Turn:
+    """One earlier turn of the conversation about a visual (v10.9.0).
+
+    Attributes:
+        nova: Nova said it, rather than the reader.
+        text: What was said.
+        version: The version a Nova turn made, numbered from 1, if it made one.
+    """
+
+    nova: bool
+    text: str
+    version: int | None = None
+
+
+@dataclass(frozen=True)
+class WidgetAnswer:
+    """What the visualizer answered (v10.9.0).
+
+    Attributes:
+        source: The visual's module, or None when Nova answered in words alone
+            (a question, or a change it judged makes no sense).
+        reply: What Nova says to the reader: what it changed, or its answer;
+            empty for a draft or a repair.
+    """
+
+    source: str | None
+    reply: str = ""
+
+
+def _conversation_block(conversation: list[Turn]) -> str:
+    """The conversation so far, as the prompt shows it.
+
+    Args:
+        conversation: The earlier turns, oldest first.
+
+    Returns:
+        The last ``CONVERSATION_LIMIT`` turns, each cut, under a heading; or
+        empty.
+    """
+    lines = []
+    for turn in conversation[-CONVERSATION_LIMIT:]:
+        text = " ".join(turn.text.split())[:TURN_EACH]
+        if not text:
+            continue
+        if not turn.nova:
+            lines.append(f"Reader: {text}")
+        elif turn.version:
+            lines.append(f"Nova (changed the visual, version {turn.version}): {text}")
+        else:
+            lines.append(f"Nova: {text}")
+    if not lines:
+        return ""
+    return "CONVERSATION, oldest first:\n" + "\n".join(lines) + "\n\n"
+
+
+def _reply_of(answer: str) -> WidgetAnswer:
+    """Split a conversation turn's answer into what Nova says and its module.
+
+    Args:
+        answer: What the model returned.
+
+    Returns:
+        The largest fenced block as the module, with the prose outside the
+        fences as the reply; or, with no fence, the whole answer as the reply
+        and no module (a stray ``DECLINE:`` prefix dropped).
+    """
+    if not _FENCE.search(answer):
+        reason = declined(answer)
+        return WidgetAnswer(None, reason if reason is not None else answer.strip())
+    prose = _FENCE.sub(" ", answer)
+    return WidgetAnswer(extract_code(answer), " ".join(prose.split()))
+
+
 def write_widget(
     concept: str,
     lesson: str = "",
@@ -181,9 +260,10 @@ def write_widget(
     problems: list[str] | None = None,
     current: str = "",
     request: str = "",
-    earlier: list[str] | None = None,
-) -> str:
-    """Write, repair or refine an interactive visual for one concept.
+    conversation: list[Turn] | None = None,
+    on_screen: str = "",
+) -> WidgetAnswer:
+    """Write or repair an interactive visual for one concept, or talk about one.
 
     Args:
         concept: The idea to show.
@@ -192,45 +272,51 @@ def write_widget(
         previous: A previous attempt that failed, to repair.
         problems: What was wrong with it: the sandbox's findings, or the
             error it threw.
-        current: The visual the reader is looking at, to refine.
-        request: What the reader wants changed (v9.108.0); with ``current``
-            it asks for a refinement, and with ``previous`` it says what the
+        current: The visual the reader is looking at, to talk about.
+        request: The reader's message (v10.9.0); with ``current`` it is a
+            turn of the conversation, and with ``previous`` it says what the
             failed attempt was for.
-        earlier: The reader's earlier requests for this visual, oldest
-            first, already made; the last ``EARLIER_LIMIT`` go along.
+        conversation: What the reader and Nova said before, oldest first;
+            the last ``CONVERSATION_LIMIT`` turns go along.
+        on_screen: Which version the reader is looking at, as "2 of 3", when
+            there are several.
 
     Returns:
-        The visual's source: a TSX module whose default export is the
-        component.
+        The answer: the module, with what Nova said for a turn of the
+        conversation; or Nova's words alone, for a question.
 
     Raises:
-        VisualDeclined: When the model judged a draft or a change not worth
-            drawing (v10.4.0); never for a repair.
+        VisualDeclined: When the model judged a draft not worth drawing
+            (v10.4.0); never for a repair or a conversation, where Nova says
+            why in its reply.
         Exception: Model failures propagate; the route answers 502.
     """
     parts = [f"CONCEPT: {concept}\n\n"]
     if lesson.strip():
         parts.append(f"ITS LESSON:\n{lesson.strip()[:LESSON_LIMIT]}\n\n")
     request = request.strip()[:REQUEST_LIMIT]
-    done = [item.strip()[:EARLIER_EACH] for item in earlier or [] if item.strip()][-EARLIER_LIMIT:]
-    if done and request:
-        listed = "\n".join(f"- {item}" for item in done)
-        parts.append(f"EARLIER REQUESTS, oldest first, already made:\n{listed}\n\n")
-    if previous.strip() and problems:
+    repairing = bool(previous.strip() and problems)
+    talking = bool(current.strip() and request and not repairing)
+    if repairing:
         if request:
             parts.append(f"REQUEST: {request}\n\n")
-        listed = "\n".join(f"- {problem}" for problem in problems)[:PROBLEMS_LIMIT]
+        listed = "\n".join(f"- {problem}" for problem in problems or [])[:PROBLEMS_LIMIT]
         parts.append(
             f"PREVIOUS:\n```tsx\n{previous[:SOURCE_LIMIT]}\n```\n\nPROBLEMS:\n{listed}\n\n"
         )
         parts.append("Fix every problem and return the whole corrected module.")
-    elif current.strip() and request:
-        parts.append(f"CURRENT:\n```tsx\n{current[:SOURCE_LIMIT]}\n```\n\nREQUEST: {request}\n\n")
-        parts.append("Change the visual as asked and return the whole module.")
+    elif talking:
+        parts.append(_conversation_block(conversation or []))
+        if on_screen.strip():
+            parts.append(f"ON SCREEN: version {on_screen.strip()[:20]}\n\n")
+        parts.append(f"CURRENT:\n```tsx\n{current[:SOURCE_LIMIT]}\n```\n\nMESSAGE: {request}\n\n")
+        parts.append("Reply to the message: a change with the whole module, or an answer in words.")
     else:
         parts.append("Write the visual.")
     result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(VISUALIZER_ID)))
+    if talking:
+        return _reply_of(result.output)
     reason = declined(result.output)
-    if reason and not (previous.strip() and problems):
+    if reason and not repairing:
         raise VisualDeclined(reason)
-    return extract_code(result.output)
+    return WidgetAnswer(extract_code(result.output))
