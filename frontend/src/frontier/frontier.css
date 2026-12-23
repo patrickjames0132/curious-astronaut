@@ -269,8 +269,10 @@
    and the themes as chips that narrow the table are below. */
 
 /* --- the tabs (stage 4) ----------------------------------------------------- */
-/* What's new / What's still open, under the header, over the shared window
-   controls: underlined, the active one in the card's sage. */
+/* What's new / What's still open / In the news, under the header, over the
+   shared window controls: underlined, the active one in the card's sage.
+   Each wears its mark (tabIcons.tsx) left of its title; in a narrow card
+   only the marks show (the header's title still names the tab). */
 .frontier-tabs {
   display: flex;
   gap: 4px;
@@ -279,6 +281,9 @@
 }
 .frontier-tab {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 8px 12px 10px;
   border: 0;
   background: none;
@@ -289,9 +294,14 @@
   cursor: pointer;
   transition: color var(--motion-pop) var(--ease-rise);
 }
+.frontier-tab > svg {
+  flex: none;
+}
+.frontier-tab.active > svg {
+  color: var(--frontier-ink);
+}
 .frontier-tab-spin {
-  margin-left: 8px;
-  vertical-align: -1px;
+  margin-left: 1px;
 }
 .frontier-tab::after {
   content: '';
@@ -324,22 +334,18 @@
   --briefing-ink: var(--frontier-ink);
   margin: 12px 0 0;
 }
-.frontier-open-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-}
-.frontier-open-meta {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
+/* Before an answer, a quiet line saying what the controls row's Find
+   button (TabAction.tsx) will do: no bar (Patrick, 2026-12-22). */
+.frontier-tab-intro {
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
+}
+/* After an answer, what it read follows the range line's count, quieter. */
+.frontier-range-more {
+  color: var(--muted);
+  opacity: 0.85;
 }
 .frontier-open-progress {
   height: 3px;
@@ -552,6 +558,84 @@ span.frontier-quote-paper {
   display: block;
 }
 
+/* --- In the news (stage 5) ----------------------------------------------------
+   Its Find button sits in the controls row (TabAction.tsx); then the items,
+   newest first, each a card: the date and who published it, the page's
+   title as a link out, what it reports, and what it's about (a quiet chip
+   for the paper, a green one for a briefing theme). */
+.frontier-news {
+  /* The shared briefing buttons and working line, in Frontier's green. */
+  --briefing-ink: var(--frontier-ink);
+  margin: 12px 0 0;
+}
+.frontier-news .frontier-empty {
+  margin: 16px 0 0 16px;
+}
+.frontier-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.frontier-news-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.frontier-news-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.frontier-news-date {
+  color: var(--frontier-ink);
+  font-weight: 600;
+}
+.frontier-news-source {
+  color: var(--muted);
+}
+.frontier-news-title {
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.frontier-news-title:hover,
+.frontier-news-title:focus-visible {
+  color: var(--frontier-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.frontier-news-note {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.frontier-news-topic {
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--frontier-ink) 16%, transparent);
+  color: var(--frontier-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.frontier-news-topic.paper {
+  background: var(--chip);
+  color: var(--muted);
+}
+
 /* The briefing panel itself is ui/briefingPanel.css (shared with the
    Criticisms card since v9.104.0); here only its place and ink. */
 .frontier-briefing {
@@ -646,6 +730,35 @@ span.frontier-quote-paper {
 }
 .frontier-again svg {
   flex: none;
+}
+/* The slot What's still open and In the news portal their Find button into
+   (TabAction.tsx). */
+.frontier-tab-action {
+  display: flex;
+}
+.frontier-tab-action:empty {
+  display: none;
+}
+/* A first search, not yet run: in the card's green, as the briefing's
+   Write button is. */
+.frontier-again.first {
+  border-color: color-mix(in srgb, var(--frontier-ink) 55%, var(--border));
+  color: var(--text-strong);
+}
+.frontier-again:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.frontier-again:disabled:hover {
+  border-color: var(--border);
+}
+/* The work running in the button's place. */
+.frontier-again.frontier-working {
+  color: var(--muted);
+  cursor: default;
+}
+.frontier-again.frontier-working .frontier-again-label {
+  white-space: nowrap;
 }
 
 /* --- search and chips ------------------------------------------------------ */
@@ -1286,6 +1399,23 @@ body.frontier-resizing {
    dropdown and Look again its icon, on one line. Last in the file on
    purpose: a container query adds no specificity, so these must come after
    the rules they override (.frontier-pills, .frontier-select). */
+/* Too narrow for three titles: the marks alone, the titles kept for
+   screen readers (and in each tab's tooltip). */
+@container frontier (max-width: 520px) {
+  .frontier-tab {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+  .frontier-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @container frontier-controls (max-width: 560px) {
   .frontier-pills {
     display: none;
@@ -1309,9 +1439,11 @@ body.frontier-resizing {
    line's place, then the tab's parts, waiting. What's new: the briefing bar,
    the search and chips greyed, the bar, and the table's own header over
    rows shimmering (ui/skeleton.css) where the papers will be. What's still
-   open: its bar and three questions' frames. Nothing takes the pointer. */
+   open and In the news: their intro line and three cards' frames. Nothing
+   takes the pointer. */
 .frontier-waiting,
-.frontier-open.is-waiting {
+.frontier-open.is-waiting,
+.frontier-news.is-waiting {
   pointer-events: none;
 }
 .frontier-waiting .frontier-chip {
@@ -1341,6 +1473,10 @@ body.frontier-resizing {
 .frontier-question-skel .skel-text:nth-child(4) {
   margin-bottom: 14px;
 }
-.frontier-open.is-waiting .frontier-open-meta {
-  flex: 1;
+.frontier-news-skel {
+  align-items: stretch;
+  gap: 0;
+}
+.frontier-news-skel .skel-text:nth-child(2) {
+  height: 1em;
 }
