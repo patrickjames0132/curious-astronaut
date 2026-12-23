@@ -377,6 +377,12 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   total}`, the arXiv renders fetched so far), then one `done` (`{questions,
   read, tried, arxiv, total}`) or one `error`. The same 400 and 503 before
   the stream, and the same `peek`.
+- **`POST /api/frontier/news`** (stage 5, v10.3.0) takes the same body and
+  answers in plain JSON (one web-search run, nothing to stream):
+  `services/frontier/news.news`, `{items, themes, searches}`, or `null` on
+  a `peek` with nothing kept. 400 for a bad body; 503 when the web scout's
+  model isn't set up or its vendor can't search the web (`news.can_search`;
+  a peek needs neither); 502 when the search fails.
 - **`POST /api/frontier/details`** takes `{provider, ids, write?}`: the card's
   `source` (not resolved from settings: the ids are that provider's own) and
   one page of rows' `detail_id`s, at most 100. It returns `{details:

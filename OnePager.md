@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.2.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.3.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -9,7 +9,8 @@
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
 > briefing whose themes filter it, plus the open questions those papers
-> name in their own limitations and future work), and **Nova**, the one assistant behind every view (lectures,
+> name in their own limitations and future work, and dated news from the
+> web about its field), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library (in the rail under Explorations since v10.0.0,
@@ -2645,7 +2646,8 @@ than deleted so the plan doesn't get re-proposed.
       - **Its own card** on the paper's home, beside Citation Graph and
         Knowledge Graph, with its own UI design. **Two tabs:**
         *What's new* (recent work near the paper) and *What's still open*
-        (open problems the field names).
+        (open problems the field names); a third, *In the news*, came
+        with stage 5.
       - **Data from the reader's selected provider** — S2 or OpenAlex
         (`providers.default_provider`), behind the neutral seams. The latest
         citers come from that provider; see
@@ -2681,11 +2683,12 @@ than deleted so the plan doesn't get re-proposed.
            **Still open:** non-arXiv papers (no sections to read), and the
            citing sentences that say "remains open" (the Criticisms card's
            signal) as a second source.
-        5. **News from the web scout.** Ask the existing web scout
-           (`agents/workers/search/web`, budgeted, gated on the vendor's
-           `supports_web_search`) for news and articles near the paper —
-           think a Millennium Prize problem proven in Lean — shown apart
-           from papers and labelled as news.
+        5. ~~**News from the web scout.**~~ **Shipped v10.3.0** as a
+           **third tab**, In the news: the web scout searches the paper's
+           field inside the window (named by its newest papers' titles),
+           the paper, and the briefing's themes, and keeps only dated
+           items inside the window, on its own `news_searches` budget; see
+           [docs/history](docs/history/saved-sessions/v10.3.0-frontier-card-stage-5-in-the-news.md).
       - **Open:** whether Frontier also runs across a whole exploration
         (several seeds), which the watch below will want; caching and
         rate limits for keyless S2 users.

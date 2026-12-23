@@ -23,6 +23,10 @@
  * the window summarized and grouped into themes, on the reader's word; a
  * theme narrows the table (`FrontierFilter.theme`).
  *
+ * Stage 5 (v10.3.0) adds a third tab, **In the news** (`News.tsx`): what
+ * the web said in the window about the paper, its field and the briefing's
+ * themes, found by the web scout and kept only when dated.
+ *
  * Stage 4 (v9.101.0) adds the tabs: **What's new** (all of the above) and **What's
  * still open** (`OpenQuestions.tsx`), the problems the window's papers say
  * they left unsolved. Both share the window controls.
@@ -101,7 +105,9 @@ import {
 import { useRelatedFrom } from './relatedFrom'
 import { usePresence } from '../ui/usePresence'
 import Briefing, { forgetBriefings } from './Briefing'
+import News, { forgetNews } from './News'
 import OpenQuestions, { forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
+import { NewIcon, NewsIcon, OpenIcon } from './tabIcons'
 import './frontier.css'
 
 /** Authors named on a row before "et al.". */
@@ -382,21 +388,36 @@ export function headStart(
 }
 
 /** Where the reader was in each paper's card this session. */
-/** The card's two tabs (stage 4, v9.101.0): the window's papers, and what they say
- *  is still open. */
-type Tab = 'new' | 'open'
+/** The card's tabs: the window's papers, what they say is still open
+ *  (stage 4, v9.101.0), and what the web said (stage 5, v10.3.0). */
+type Tab = 'new' | 'open' | 'news'
 
-/** Each tab's title and the line under it. */
-const TABS: { tab: Tab; label: string; hint: string }[] = [
+/** What a tab's spinner says it's doing. */
+const TAB_WORK: Record<Tab, string> = {
+  new: 'Writing the briefing',
+  open: 'Finding open questions',
+  news: 'Searching the web for news',
+}
+
+/** Each tab's mark, title and the line under it. */
+const TABS: { tab: Tab; icon: () => ReactNode; label: string; hint: string }[] = [
   {
     tab: 'new',
+    icon: () => <NewIcon />,
     label: 'What’s new',
     hint: 'The papers that cited this one recently: where the field has taken it since.',
   },
   {
     tab: 'open',
+    icon: () => <OpenIcon />,
     label: 'What’s still open',
     hint: 'The problems those papers say they left unsolved, in their own words.',
+  },
+  {
+    tab: 'news',
+    icon: () => <NewsIcon />,
+    label: 'In the news',
+    hint: 'What the web said about this paper and its field in the window: announcements, posts, talks, coverage.',
   },
 ]
 
@@ -433,6 +454,7 @@ export function forgetFrontier() {
   PLACES.clear()
   forgetBriefings()
   forgetOpenQuestions()
+  forgetNews()
 }
 
 /**
@@ -855,6 +877,9 @@ export default function Frontier({
   const url = paperDetails?.url ?? null
   const place = (id && PLACES.get(id)) || START
   const [tab, setTab] = useState<Tab>(place.tab)
+  // The controls row's slot for What's still open's and In the news's own
+  // Find button (TabAction.tsx), by callback ref so they render into it.
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
   const [period, setPeriod] = useState<FrontierWindow>(place.period)
   const [sort, setSort] = useState<FrontierSort>(place.sort)
   const [filter, setFilter] = useState<FrontierFilter>(place.filter)
@@ -864,11 +889,12 @@ export default function Frontier({
   const relatedFrom = useRelatedFrom()
   // Each tab's work under way, for a spinner on its label (Patrick,
   // 2026-12-22): What's new's briefing being written, What's still open's
-  // questions being found. Both register in `tools/busy`, which also spins
+  // questions being found, the news being searched. Each registers in `tools/busy`, which also spins
   // the card home's Frontier card.
   const tabBusy: Record<Tab, boolean> = {
     new: useBusy(id ? `frontier:${id}:briefing:` : null),
     open: useBusy(id ? `frontier:${id}:open:` : null),
+    news: useBusy(id ? `frontier:${id}:news:` : null),
   }
   const query = useMemo<FrontierQuery | null>(
     () =>
@@ -1262,19 +1288,19 @@ export default function Frontier({
                   role="tab"
                   aria-selected={tab === entry.tab}
                   className={`frontier-tab${tab === entry.tab ? ' active' : ''}`}
+                  title={entry.label}
                   onClick={() => {
                     setTab(entry.tab)
                     remember({ tab: entry.tab })
                   }}
                 >
-                  {entry.label}
+                  {entry.icon()}
+                  <span className="frontier-tab-label">{entry.label}</span>
                   {tabBusy[entry.tab] && (
                     <span
                       className="spin frontier-tab-spin"
                       role="status"
-                      aria-label={
-                        entry.tab === 'new' ? 'Writing the briefing' : 'Finding open questions'
-                      }
+                      aria-label={TAB_WORK[entry.tab]}
                     />
                   )}
                 </button>
@@ -1316,7 +1342,12 @@ export default function Frontier({
                   </select>
                 </span>
               </div>
-              {card && card.source !== null && (
+              {/* One button here per tab (Patrick, 2026-12-22): What's new has
+                  Look again, which re-asks the provider for the window's
+                  papers; the other two portal their own Find button into
+                  this slot (TabAction.tsx). */}
+              {tab !== 'new' && <div className="frontier-tab-action" ref={setActionSlot} />}
+              {card && card.source !== null && tab === 'new' && (
                 <button
                   type="button"
                   className="frontier-again"
@@ -1415,9 +1446,22 @@ export default function Frontier({
                       {note}
                     </p>
                   ))}
+                  {tab === 'news' &&
+                    (query ? (
+                      <News query={query} slot={actionSlot} />
+                    ) : (
+                      <p className="frontier-loading">
+                        <span className="spin" /> Finding the window first…
+                      </p>
+                    ))}
                   {tab === 'open' &&
                     (query && state.partial !== 'start' ? (
-                      <OpenQuestions query={query} papers={card.papers} actions={quoteActions} />
+                      <OpenQuestions
+                        query={query}
+                        papers={card.papers}
+                        actions={quoteActions}
+                        slot={actionSlot}
+                      />
                     ) : (
                       <p className="frontier-loading">
                         <span className="spin" /> Finding the rest of the window first…
@@ -1680,7 +1724,9 @@ export default function Frontier({
           topTitle={
             tab === 'open'
               ? 'Back to the top of what’s still open'
-              : 'Back to the top of what’s new'
+              : tab === 'news'
+                ? 'Back to the top of the news'
+                : 'Back to the top of what’s new'
           }
           onTop={() => {
             const page = surface.current

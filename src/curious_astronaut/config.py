@@ -545,6 +545,13 @@ class WebScoutExtras(ConfigModel):
     max_uses: PositiveInt = Field(
         default=4, description="Web searches one run may make, enforced provider-side."
     )
+    news_searches: PositiveInt = Field(
+        default=4,
+        le=12,
+        description="Web searches one Frontier news run may make (v10.3.0), enforced "
+        "provider-side like max_uses. Its own budget: news digs further than an answer's "
+        "grounding, which a reader waits on.",
+    )
 
 
 class TutorExtras(ConfigModel):
