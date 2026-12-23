@@ -223,6 +223,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.6.0` [The working ring on every working pill; What's new's tab spins for its look](saved-sessions/v10.6.0-working-ring-on-every-pill.md)
 - `v10.5.0` [Criticisms and Frontier load in place; the briefing's ring turns as it writes, and Stop ends it; Frontier's caveats float and close](saved-sessions/v10.5.0-cards-load-in-place-briefing-stop.md)
 - `v10.3.0` [Frontier card, stage 5: In the news, what the web said about the paper's field inside the window](saved-sessions/v10.3.0-frontier-card-stage-5-in-the-news.md)
 - `v9.106.0` [Show in Citation Graph and Open in Reader on every quoted paper, both cards; the Reader's criticism highlights back in place](saved-sessions/v9.106.0-quote-tools-and-criticism-lights.md)
