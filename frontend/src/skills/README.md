@@ -16,7 +16,7 @@ file format and why skills shape style but never the grounding, is in
   skill's description, else its first line of prose.
 - **Adds one two ways**, the two Patrick asked for: **＋ New skill** opens the
   editor, where Markdown can be typed or pasted, and it saves only once it
-  has a name; **dropping `.md` files** anywhere on the modal (or **⬆ Add
+  has a name; **dropping `.md` files** anywhere on the modal (or **Add
   files**) adds each one as it is, named by its header or its file. A file
   that isn't Markdown is refused by name, and the rest still go in.
 - **Edits one** in the same editor (**Edit** on its row): a name and the
@@ -43,7 +43,12 @@ as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
   add box, then the list, a card per skill with its actions as text at the
   row's end. The shell matches too (scrim, card, the shared entrance and
   exit animations in `index.css`), with classes of its own (`skills-*`) so it
-  doesn't lean on `library/sources.css`.
+  doesn't lean on `library/sources.css`. Since v10.0.0 it wears the house
+  dialog, as the Library's Add and Re-chunk do (Patrick: format it like
+  them): `ui/DialogHeader` (a ✎ tile, Skills or Edit skill with what it acts
+  on under it, a round ✕) over `.dialog-body`, a `.drop-zone` with Add files
+  and a filled ＋ New skill, `.field` boxes, and Edit and Remove as small
+  ghost buttons (`ui/dialog.css`).
 
 ## Verification
 

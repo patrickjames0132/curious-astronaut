@@ -176,8 +176,6 @@ const CARDS: ToolCard[] = [
  * @param props.thread The active paper thread.
  * @param props.onOpen Switch the thread to a tool.
  * @param props.onOpenSkylab Open Skylab at this paper's folder.
- * @param props.onClose Close the home (✕): a library source's, which stands
- *        in front of the shell rather than being a place on the rail.
  * @param props.children The shell's floating overlays (loading, errors).
  * @returns The card home.
  */
@@ -185,13 +183,11 @@ export default function ToolCards({
   thread,
   onOpen,
   onOpenSkylab,
-  onClose,
   children,
 }: {
   thread: ThreadRecord
   onOpen: (tool: ThreadTool) => void
   onOpenSkylab?: () => void
-  onClose?: () => void
   children?: ReactNode
 }) {
   const dispatch = useAppDispatch()
@@ -256,17 +252,9 @@ export default function ToolCards({
 
   return (
     <div className="tool-home" data-tour="tool-home">
-      {onClose && (
-        <button
-          type="button"
-          className="tool-home-close"
-          onClick={onClose}
-          title="Close (Esc)"
-          aria-label="Close"
-        >
-          ✕
-        </button>
-      )}
+      {/* No ✕ on a source's home since v10.0.0 (Patrick): the source is a
+          place on the rail now, as an exploration is, not something in front
+          of it. */}
       <div className="tool-home-inner">
         {sourceId ? (
           // A source: its title and its counts, the Library's own line.

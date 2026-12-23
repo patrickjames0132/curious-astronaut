@@ -337,6 +337,36 @@ const MENU = [
   },
 ] as const
 
+/** Where the Reader keeps whether its bar's zoom and 📎 are unfolded. */
+const TOOLS_KEY = 'ca.readerToolsOpen'
+
+/**
+ * Whether the bar's zoom and 📎 were left unfolded (they start folded).
+ *
+ * @returns Whether they're unfolded.
+ */
+function readToolsOpen(): boolean {
+  try {
+    return localStorage.getItem(TOOLS_KEY) === 'open'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Remember whether the bar's zoom and 📎 are unfolded.
+ *
+ * @param open Whether they are.
+ */
+function writeToolsOpen(open: boolean) {
+  try {
+    if (open) localStorage.setItem(TOOLS_KEY, 'open')
+    else localStorage.removeItem(TOOLS_KEY)
+  } catch {
+    // Private mode: the bar just forgets.
+  }
+}
+
 /**
  * Render the Reader for a paper thread.
  *
@@ -387,6 +417,12 @@ export default function Reader({
   const [pdfPage, setPdfPage] = useState(1)
   // The PDF view's zoom, a multiple of fitting the width (v8.44.0).
   const [zoom, setZoom] = useState(1)
+  // Whether the zoom and 📎 are unfolded from the bar (v10.0.0), remembered.
+  const [toolsOpen, setToolsOpenState] = useState(() => readToolsOpen())
+  const setToolsOpen = (open: boolean) => {
+    setToolsOpenState(open)
+    writeToolsOpen(open)
+  }
   // A new paper starts the PDF view afresh: the last paper's zoom, page
   // count, and, above all, its failure to open don't carry over (a stale
   // failure kept the next paper's PDF from ever being asked for).
@@ -1803,16 +1839,24 @@ export default function Reader({
                         ? 'Read the paper’s text: typeset equations, live citations'
                         : NO_TEXT[doc.reason]
                     }
+                    aria-label="Text"
                   >
-                    Text
+                    {/* Marks, not words (Patrick: the bar grew too long). */}
+                    <svg className="reader-view-icon" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3 4h10M3 7h10M3 10h10M3 13h6" />
+                    </svg>
                   </button>
                   <button
                     type="button"
                     aria-pressed={view === 'pdf'}
                     onClick={() => chooseView('pdf')}
                     title="Read the paper as its PDF: the original layout"
+                    aria-label="PDF"
                   >
-                    PDF
+                    <svg className="reader-view-icon" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 1.75h5.25L12.5 5v9.25H4z" />
+                      <path d="M9 1.75V5.25h3.5" />
+                    </svg>
                   </button>
                 </div>
               )}
@@ -1826,33 +1870,7 @@ export default function Reader({
                 inert={!zoomShown}
                 aria-hidden={!zoomShown}
               >
-                <div className="reader-zoom" role="group" aria-label="Zoom">
-                  <button
-                    type="button"
-                    onClick={() => setZoom(zoomStep(zoom, -1))}
-                    disabled={zoom <= ZOOMS[0]}
-                    title="Zoom out"
-                    aria-label="Zoom out"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    className="reader-zoom-level"
-                    onClick={() => setZoom(1)}
-                    title="Fit the page to the width"
-                  >
-                    {Math.round(zoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(zoomStep(zoom, 1))}
-                    disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
-                    title="Zoom in"
-                    aria-label="Zoom in"
-                  >
-                    +
-                  </button>
+                <div className="reader-zoom">
                   {/* The page (the library viewer's, Patrick): the one in view,
                       and typed, the one to go to, behind the zoom's line. */}
                   {pdfInfo && (
@@ -1866,7 +1884,12 @@ export default function Reader({
                         inputMode="numeric"
                         aria-label="Page"
                         value={pageDraft ?? String(pdfPage)}
-                        size={Math.max(2, String(pdfInfo.pages).length)}
+                        // As wide as the digits in it, so "1 / 10" sits as
+                        // centred as "87 / 968" (Patrick: a box sized for
+                        // the last page left a gap before a short one).
+                        style={{
+                          width: `calc(${Math.max(1, (pageDraft ?? String(pdfPage)).length)}ch + 8px)`,
+                        }}
                         onFocus={(event) => event.currentTarget.select()}
                         onChange={(event) =>
                           setPageDraft(event.target.value.replace(/[^0-9]/g, ''))
@@ -1887,28 +1910,86 @@ export default function Reader({
                       <span className="reader-page-total">/ {pdfInfo.pages}</span>
                     </label>
                   )}
+                  {/* Zoom and your own PDF fold away to the side, behind a
+                      chevron (Patrick: the bar had grown too long), and the
+                      Reader remembers which way they were left. The page
+                      stays out: it's what's read most. */}
+                  <div
+                    className={`reader-tools-fold${toolsOpen ? ' open' : ''}`}
+                    inert={!toolsOpen}
+                    aria-hidden={!toolsOpen}
+                  >
+                    <div className="reader-tools">
+                      <div className="reader-zoom-steps" role="group" aria-label="Zoom">
+                        <button
+                          type="button"
+                          onClick={() => setZoom(zoomStep(zoom, -1))}
+                          disabled={zoom <= ZOOMS[0]}
+                          title="Zoom out"
+                          aria-label="Zoom out"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          className="reader-zoom-level"
+                          onClick={() => setZoom(1)}
+                          title="Fit the page to the width"
+                        >
+                          {Math.round(zoom * 100)}%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setZoom(zoomStep(zoom, 1))}
+                          disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
+                          title="Zoom in"
+                          aria-label="Zoom in"
+                        >
+                          +
+                        </button>
+                      </div>
+                      {/* Your own PDF (v9.27.0): the paper's copy replaced
+                          with one you have, a better scan or the publisher's. */}
+                      {ref && !sourceId && (
+                        <button
+                          type="button"
+                          className="reader-attach"
+                          onClick={attached ? attach.manage : attach.pick}
+                          disabled={attach.busy}
+                          title={
+                            attached
+                              ? `Reading your PDF, “${attached.filename}”. Replace it, add it to your library, or remove it`
+                              : 'Upload your own copy of this paper’s PDF to read instead'
+                          }
+                          aria-label="Upload PDF"
+                        >
+                          📎
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="reader-tools-toggle"
+                    aria-expanded={toolsOpen}
+                    aria-label={toolsOpen ? 'Fewer tools' : 'More tools'}
+                    title={
+                      toolsOpen
+                        ? 'Fold the zoom away'
+                        : sourceId
+                          ? 'Zoom'
+                          : 'Zoom, and read your own copy of the PDF'
+                    }
+                    onClick={() => setToolsOpen(!toolsOpen)}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="m6 3 5 5-5 5" />
+                    </svg>
+                  </button>
                 </div>
               </div>
               {/* The controls, said (v8.46.0): ⌥-drag has no button of its
                   own (Patrick), so it's explained here. */}
-              {/* Your own PDF (v9.27.0): the paper's copy replaced with one you
-                  have, a better scan or the publisher's version. */}
-              {ref && view === 'pdf' && !sourceId && (
-                <button
-                  type="button"
-                  className="reader-attach"
-                  onClick={attached ? attach.manage : attach.pick}
-                  disabled={attach.busy}
-                  title={
-                    attached
-                      ? `Reading your PDF, “${attached.filename}”. Replace it, add it to your library, or remove it`
-                      : 'Upload your own copy of this paper’s PDF to read instead'
-                  }
-                  aria-label="Upload PDF"
-                >
-                  📎
-                </button>
-              )}
               <InfoTip label="How to use the reader" className="reader-controls-help">
                 {nova ? (
                   <p>
@@ -1929,13 +2010,13 @@ export default function Reader({
                       </p>
                     )}
                     <p>
-                      − and + zoom; the percentage fits the page to the width. Type a page in the
-                      box beside them and press Enter to go to it.
+                      Type a page in the box and press Enter to go to it. The › beside it unfolds
+                      the zoom: − and + zoom, and the percentage fits the page to the width.
                     </p>
                     {!sourceId && (
                       <p>
-                        📎 reads your own copy of the PDF instead. Click it again to add that copy
-                        to your library, replace it or remove it.
+                        📎, unfolded with the zoom, reads your own copy of the PDF instead. Click it
+                        again to add that copy to your library, replace it or remove it.
                       </p>
                     )}
                   </>

@@ -3,7 +3,8 @@
  *
  * Description:
  * Asking the shell to open a library source, from anywhere (v9.31.0): the
- * Library modal's Open, a question's tag in Nova's chat naming the source it
+ * row in the rail's Library (the Library modal's Open until v10.0.0), a
+ * question's tag in Nova's chat naming the source it
  * was asked beside, and a chat's `[Sn, p.N]` citation, at its page
  * (Patrick: rather than the raw PDF in a new tab). Whether a source is open,
  * and which, is the shell's own state (`App.tsx`), so the ask travels as a
@@ -39,8 +40,8 @@ export interface SourceOpen {
   /** A figure's box on `page` to light (v9.67.0): `[x0, y0, x1, y1]` in PDF
    *  points from the page's top left, as its link carries it. */
   box?: number[]
-  /** Take Nova into the source's own chats too (v9.65.0): the Library
-   *  modal's Open. A citation leaves Nova where it is. */
+  /** Take Nova into the source's own chats too (v9.65.0): its row in the
+   *  rail's Library. A citation leaves Nova where it is. */
   intoSpace?: boolean
   /** Open it in its Reader even with no page to go to (2026-12-22): a place
    *  link in its Skylab folder, the Reader where it was left. */
@@ -81,8 +82,9 @@ export function requestSourceOpen(
 
 /**
  * Ask the shell to open a source on its home with Nova in its own chats
- * (v9.65.0, Patrick): the Library modal's Open, which once left Nova in
- * whatever exploration was on screen, an untitled one as often as not.
+ * (v9.65.0, Patrick): its row in the rail's Library (v10.0.0; the Library
+ * modal's Open before), which once left Nova in whatever exploration was
+ * on screen, an untitled one as often as not.
  *
  * @param sourceId The source's id.
  */

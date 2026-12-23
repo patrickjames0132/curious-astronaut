@@ -1,10 +1,8 @@
-/* The Library modal: upload / list / remove the user's local semantic
-   library. The shell mirrors the Settings modal (settings.css: the same
-   scrim, the same card radius/shadow, the same centring) so the rail's two
-   management entries open the same kind of thing; only the size differs —
-   the library is one column, so it is narrower. The two are kept as separate
-   rules rather than one shared class because Settings' card is a fixed
-   two-pane layout and this one hugs its content up to a cap. */
+/* The library's styles: its dialogs (Add, Re-chunk), the re-embed notice
+   Settings shows, and its section of the rail (v10.0.0, when the Library
+   modal went). The dialogs' scrim and card mirror the Settings modal's
+   (settings.css: the same scrim, radius, shadow and centring), only
+   narrower, hugging their content. */
 
 .library-backdrop {
   position: fixed;
@@ -29,14 +27,6 @@
   padding: 18px 20px 20px;
   gap: 12px;
   overflow-y: auto;
-}
-.sources-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--text-strong);
 }
 .sources-blurb {
   margin: 0;
@@ -76,83 +66,6 @@
 .reembed-progress .upload-bar-fill {
   display: block;
 }
-.sources-add {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-/* Highlighted while dragging PDFs over the drop zone. */
-.sources-add.dragging {
-  border-color: var(--accent);
-  background: rgba(255, 209, 102, 0.06);
-}
-.drop-hint {
-  font-size: 11.5px;
-  color: var(--muted);
-  text-align: center;
-  opacity: 0.8;
-}
-
-/* Per-file progress for a parallel upload batch. */
-.upload-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.upload-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  font-size: 12.5px;
-}
-/* The bar takes a line of its own under the name and status (2026-12-15).
-   It said grid-column: 1 / -1, from a grid this row no longer is; in the
-   flex row it sat at zero width as a third item, so space-between pushed
-   the status to wherever the name's length left the middle, a different
-   place on every row, and the bar itself never showed. With its own line,
-   the status anchors right on every row (Patrick). */
-.upload-row > .upload-bar {
-  flex-basis: 100%;
-  margin-top: 2px;
-}
-.upload-row.done {
-  opacity: 0.7;
-}
-.upload-row.error {
-  border-color: rgba(247, 140, 160, 0.4);
-}
-.upload-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-strong);
-}
-.upload-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.upload-row.done .upload-status {
-  color: var(--accent);
-}
-.upload-row.error .upload-status {
-  color: #f78ca0;
-}
 .upload-err {
   flex-basis: 100%;
   color: #f78ca0;
@@ -163,65 +76,6 @@
   flex-basis: 100%;
   color: var(--muted);
   font-size: 11.5px;
-}
-/* An arriving row's Cancel (v9.66.0) reads as part of its status line:
-   `.link-btn`'s 14px and the button's own padding made it the loudest thing
-   in the row. */
-.upload-status .link-btn,
-.sources-busy .link-btn {
-  padding: 0;
-  font-size: inherit;
-}
-/* A row that stays (a failure, or a cancel that came too late) closes here. */
-.upload-status .upload-dismiss,
-.sources-busy .upload-dismiss {
-  margin-left: 4px;
-}
-.upload-cancelling {
-  color: var(--muted);
-  font-style: italic;
-}
-.src-url {
-  display: flex;
-  gap: 8px;
-}
-.src-url input {
-  flex: 1;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text-strong);
-  font-size: 13px;
-}
-.src-url input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.src-btn {
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--chip);
-  color: var(--text-strong);
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.src-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-.src-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.sources-busy {
-  font-size: 12.5px;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 /* .spin is a shared primitive — see curious_astronaut.css. */
 .sources-error {
@@ -277,51 +131,6 @@
   margin-top: 2px;
 }
 
-/* The per-source re-chunk form (RechunkForm.tsx), a full line under its row. */
-.rechunk-form {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-.rechunk-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.rechunk-form select,
-.rechunk-form input {
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text-strong);
-  font-size: 12.5px;
-}
-.rechunk-form input {
-  width: 72px;
-}
-.rechunk-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.rechunk-hint {
-  flex-basis: 100%;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.rechunk-progress {
-  flex-basis: 100%;
-  font-size: 12px;
-  color: var(--text);
-}
-
 /* Determinate embedding-progress bar (fed by the ingest SSE stream). */
 .upload-bar {
   height: 4px;
@@ -335,4 +144,170 @@
   border-radius: 2px;
   background: var(--accent, #6ea8fe);
   transition: width 0.25s ease;
+}
+
+/* --- the library in the rail (v10.0.0) ------------------------------------ */
+
+/* Its two small dialogs (Add, Re-chunk): the modal's card, narrower; their
+   header, buttons, fields and drop zone are the house dialog's
+   (`ui/DialogHeader`, `ui/dialog.css`). */
+.library-dialog {
+  /* The tile and header in the library's parchment (`ui/dialog.css`). */
+  --dialog-ink: var(--library-ink);
+  width: min(500px, 92vw);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+/* The re-chunk form: four fields, two by two, how the chosen strategy cuts
+   under them, and the buttons at the foot, to the right. */
+.rechunk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rechunk-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+.rechunk-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.rechunk-hint {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rechunk-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.rechunk-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.library-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.library-or::before,
+.library-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.library-url {
+  display: flex;
+  gap: 8px;
+}
+.library-url input {
+  flex: 1;
+  width: auto;
+}
+
+/* The section sits right under the explorations. Its heading's top margin
+   (12px, below) puts the 📚 31px under the 🔭 when Explorations is folded,
+   which is where the folded rail has it, so the marks hold still as the rail
+   opens and shuts (Patrick). */
+.rail-library-list {
+  margin-top: 0;
+}
+/* Its heading is a rail section's (`shell/RailSection`) with tools on it:
+   the ＋ (shown on hover, as a thread group's is), and in the folded rail's
+   popover a ×. */
+/* Both classes, to outrank `.rail-heading`'s margin (shell.css loads after
+   this, and at equal weight its 6px won, leaving the 📚 6px high). */
+.rail-heading.library-heading {
+  margin: 12px 0 2px;
+}
+.explorations-dialog .library-heading .rail-more {
+  opacity: 1;
+}
+.library-heading .rail-add.is-locked {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.library-stale .link-btn {
+  padding: 0;
+  font-size: inherit;
+}
+
+/* In the folded rail's popover the heading is the popover's header, spaced
+   as the Explorations one is (`.explorations-dialog-header`); its + and ×
+   are that header's × (shell.css), a little apart (Patrick). */
+.explorations-dialog .rail-library-list {
+  margin-top: 0;
+}
+.explorations-dialog .library-heading {
+  margin: 0;
+  padding: 0 8px 8px;
+  /* The squares sit flush: their glyphs end up a little further apart
+     than the bare glyphs were. */
+  gap: 0;
+}
+
+/* A file or page on its way in: a rail row with its percentage and ✕, a
+   bar under it, and its failure or late-cancel note below. */
+.library-arrival {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.library-arrival-row {
+  cursor: default;
+}
+.library-arrival-row .rail-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-arrival-status {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.library-arrival.error .library-arrival-status {
+  color: var(--danger, #e06c6c);
+}
+.library-arrival .rail-more {
+  opacity: 1;
+}
+.library-arrival .upload-bar,
+.library-row-bar {
+  margin: 0 8px 2px 34px;
+}
+.library-arrival .upload-err,
+.library-arrival .upload-note {
+  margin: 0 8px 4px 34px;
+  font-size: 11px;
+}
+
+/* The folded rail's 📚, under the 🔭. */
+.rail-library-btn.is-locked .rail-glyph {
+  opacity: 0.45;
 }

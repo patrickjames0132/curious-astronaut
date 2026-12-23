@@ -7,29 +7,6 @@
   min-width: 0;
   overflow-y: auto;
 }
-/* A library source's home closes (2026-12-22): it stands in front of the
-   shell rather than being a place on the rail. The viewer's ✕, kept. */
-.tool-home-close {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  z-index: 2;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-.tool-home-close:hover,
-.tool-home-close:focus-visible {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text-strong);
-}
 .tool-home-inner {
   max-width: 960px;
   margin: 0 auto;

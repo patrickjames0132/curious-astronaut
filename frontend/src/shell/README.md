@@ -5,7 +5,42 @@ parent navigation; `SessionRow.tsx` supplies the shared rows and menus; `ThreadL
 threads beneath the active exploration. A row selects that discussion and its
 graph together. The ellipsis opens Rename/Delete, with inline editing after Rename. Running conversations show a working indicator even off-screen.
 
-The bottom band's glyphs (data source, Skylab, Library, Skills, Settings,
+**The library sits under the explorations** (v10.0.0, Patrick), in the same
+scroller: `library/LibraryRail`, a row per source behaving like an
+exploration's, its chats under its caret (`ThreadList` on the source's
+space, which talks beside the source rather than full screen), and its ⋮
+holding Re-chunk and Remove through `SessionRow`'s `menu` prop, which
+replaces the built-in Rename / Re-summarize / Delete. It was a 📚 button in
+the bottom band opening a modal; see `library/README.md`. Folded, its 📚
+sits under the 🔭, and both open a `RailPopover`, the Explorations popover
+made shared.
+
+**The open rail's two sections fold** (`RailSection.tsx`, v10.0.0, Patrick:
+the Library and Explorations should fold like what's under them). The
+whole heading is the toggle, its caret after the name so the 🔭 and 📚 still
+stand under New Exploration's ⊕; the list folds with `ui/Fold`'s motion,
+and each section remembers being folded (`ca.railSection.<id>` in
+localStorage). A section's own tools sit at the heading's right end,
+outside the toggle, shown on hover: Explorations' ＋ starts a new
+exploration (New Exploration above it stays, as the folded rail's way in),
+and the Library's ＋ adds to it, unfolding a folded Library since what it
+sends shows as rows there. The toggle's padding and the tools' height are
+cancelled with negative margins, and the Library heading's 12px top margin
+puts its 📚 31px under the 🔭 with Explorations folded, so the marks stand
+exactly where the folded rail has them as it opens and shuts (Patrick).
+
+**The two sections share the rail's height** (Patrick: a growing list of
+explorations buried the Library). Explorations grows with its list up to
+60% of the band (`max-height: 60cqh`, the band a size container), then
+scrolls inside itself, never shrinking below that; the Library takes
+what's left and scrolls inside itself too, so both headings stay in view.
+(Shrinking both, flexbox took the most from the longer list, and a long
+library squeezed the explorations to three rows: measured in the browser.) Each list is its section's
+`ui/Fold`, whose inner cell already shrinks, so it's plain CSS
+(`shell.css`, beside `.rail-scroll`), out of the folded rail's popovers. In the folded rail's popovers a section
+is just its list.
+
+The bottom band's glyphs (data source, Skylab, Skills, Settings,
 theme, Help) all spin in on mount with the theme glyph's entrance (`.rail-glyph-in`
 in `index.css`, v9.89.0), cascading top to bottom from the data source,
 60ms apart. The stagger sits under the rail's `is-entering` class, which
@@ -151,7 +186,7 @@ The browser favicon similarly drops its outline when the browser reports a dark
 color scheme (`prefers-color-scheme`), independently of the app setting.
 The theme action glyph fades and turns as the new palette fades in.
 
-**Skylab** (v9.17.0) heads the bottom group, above Library: a beaker in the
+**Skylab** (v9.17.0) heads the bottom group: a beaker in the
 neon purple `--skylab-ink`, glowing (its styles live in `skylab/skylab.css`
 with the rest of Skylab's look). It toggles Skylab, the one global place for
 notes, at the top of its folder, and reads as active while Skylab is on
@@ -167,14 +202,18 @@ the marks when the rail is expanded; folded, the beaker is all there is); its to
 from a place link, the item's other status, wins while it lasts.
 
 **Library** (📚) shows the library at work the same way (Patrick,
-2026-12-17): while a source embeds (the modal's `LIBRARY_EMBEDDING_BUSY` in
-the busy registry) an "Embedding…" pill, or while Nova answers in a source's
-own chats an "Answering…" one, in warm parchment (`--library-ink`), and,
-folded or open (v9.75.0), small letters and symbols rise out of the 📚,
-glowing, and fade (`LibraryLetters.tsx`). Embedding wins when both are true. A space's answer
-is counted here and *not* in the explorations' `working`
-(`useExplorations` splits `libraryAnswering` out), because spaces are never
-listed: before, it set the folded 🔭 sparkling for an answer no row showed.
+2026-12-17), on its heading since v10.0.0 (the bottom band's item before):
+while a source embeds (`store/library`'s `selectLibraryEmbedding`)
+"· Embedding…" after the name, or while Nova answers in a source's own
+chats "· Answering…", in the heading's own small capitals, in warm
+parchment (`--library-ink`) with a light running through it (a pill until
+Patrick's polish pass: it looked out of place on a heading), and, folded or open
+(v9.75.0), small letters and symbols rise out of the 📚, glowing, and fade
+(`LibraryLetters.tsx`). Embedding wins when both are true. A space's answer
+is counted here and on its source's row (`answeringSources`), *not* in the
+explorations' `working` (`useExplorations` splits `libraryAnswering` out),
+because spaces aren't Explorations rows: before, it set the folded 🔭
+sparkling for an answer no row showed.
 
 The collapsed rail’s Explorations icon opens the same exploration tree in a
 compact modal beside the rail. While any exploration's answer is still coming

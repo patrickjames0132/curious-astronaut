@@ -16,12 +16,17 @@ import { takeDraft } from '../../src/teacher/composerDraft'
 import explorations, { explorationOpened, newExploration } from '../../src/store/explorations'
 import * as api from '../../src/api'
 import { forgetBusy, markBusy } from '../../src/tools/busy'
-import { LIBRARY_EMBEDDING_BUSY } from '../../src/library/Sources'
+import library, { arrivalDropped, arrivalsAdded } from '../../src/store/library'
+import highlight from '../../src/store/highlight'
+import { SOURCE_OPEN_EVENT } from '../../src/library/sourceRequest'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   forgetBusy()
+  // The sections remember being folded, and jsdom's storage outlives a test.
+  localStorage.removeItem('ca.railSection.explorations')
+  localStorage.removeItem('ca.railSection.library')
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
@@ -36,7 +41,24 @@ async function setup(open = true, working = false, libraryAnswering = false) {
     edges: [],
     counts: {},
   } as never)
-  const store = configureStore({ reducer: { workspace, transcript, explorations } })
+  vi.spyOn(api, 'listSources').mockResolvedValue({
+    available: true,
+    sources: [
+      {
+        id: 'book1',
+        title: 'Deep Learning',
+        kind: 'pdf',
+        origin: null,
+        pages: 10,
+        n_chunks: 20,
+        created_at: '2026-12-04',
+        paper: null,
+      },
+    ],
+  })
+  const store = configureStore({
+    reducer: { workspace, transcript, explorations, library, highlight },
+  })
   const record = newExploration('saved')
   record.title = 'Saved exploration'
   store.dispatch(explorationOpened(record))
@@ -49,7 +71,6 @@ async function setup(open = true, working = false, libraryAnswering = false) {
       <SideBar
         open={open}
         onToggle={() => {}}
-        onOpenLibrary={() => {}}
         onToggleSkylab={() => {}}
         skylabOpen={false}
         onNewGraph={() => store.dispatch(explorationOpened(newExploration()))}
@@ -68,6 +89,7 @@ async function setup(open = true, working = false, libraryAnswering = false) {
         loadingGraph={false}
         workingSessionIds={working ? [record.id] : []}
         libraryAnswering={libraryAnswering}
+        answeringSources={libraryAnswering ? ['book1'] : []}
       />
     )
   }
@@ -81,7 +103,8 @@ async function setup(open = true, working = false, libraryAnswering = false) {
 
 it('collapses children under their own parent and hides them when starting a new exploration', async () => {
   await setup()
-  expect(screen.queryByRole('button', { name: 'Explorations' })).toBeNull()
+  // The open rail has no 🔭 button (its heading folds the list instead).
+  expect(screen.queryByRole('button', { name: 'Explorations', expanded: false })).toBeNull()
   expect(screen.getByText('New chat')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Collapse Saved exploration' }))
   expect(screen.queryByText('New chat')).toBeNull()
@@ -268,22 +291,30 @@ it('sparkles about the telescope while an exploration is still answering, open o
 })
 
 it('says Embedding… on the Library while a source embeds, letters rising open or folded', async () => {
-  await setup()
-  const library = () => document.querySelector<HTMLElement>('.rail-library')!
-  expect(library().querySelector('.rail-library-working')).toBeNull()
-  let release = () => {}
+  const { store } = await setup()
+  const heading = () => document.querySelector<HTMLElement>('.library-heading')!
+  await screen.findByText('Deep Learning')
+  expect(heading().querySelector('.rail-section-status')).toBeNull()
+  const arriving = () =>
+    arrivalsAdded([{ id: 'up1', name: 'book.pdf', kind: 'file', status: 'ingesting' }])
   act(() => {
-    release = markBusy(LIBRARY_EMBEDDING_BUSY)
+    store.dispatch(arriving())
   })
   expect(screen.getByRole('status', { name: 'Library: embedding' }).textContent).toBe('Embedding…')
-  expect(library().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
+  expect(heading().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
   cleanup()
-  await setup(false)
-  // Folded, the 📚 stays, with letters rising out of it.
-  expect(library().textContent).toContain('📚')
-  expect(library().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
-  act(() => release())
-  expect(library().querySelector('.library-letter')).toBeNull()
+  const folded = await setup(false)
+  act(() => {
+    folded.store.dispatch(arriving())
+  })
+  // Folded, the 📚 sits under the 🔭, with letters rising out of it.
+  const button = () => document.querySelector<HTMLElement>('.rail-library-btn')!
+  expect(button().querySelectorAll('.library-letter').length).toBeGreaterThan(0)
+  act(() => {
+    folded.store.dispatch(arrivalDropped('up1'))
+  })
+  expect(button().querySelector('.library-letter')).toBeNull()
+  expect(button().textContent).toContain('📚')
 })
 
 it('says Answering… on the Library while Nova answers in a source’s space', async () => {
@@ -291,7 +322,97 @@ it('says Answering… on the Library while Nova answers in a source’s space', 
   expect(screen.getByRole('status', { name: 'Library: answering' }).textContent).toBe('Answering…')
   cleanup()
   await setup(false, false, true)
-  expect(document.querySelector('.rail-library .library-letters')).toBeTruthy()
+  expect(document.querySelector('.rail-library-btn .library-letters')).toBeTruthy()
   // The telescope doesn't sparkle for a space.
   expect(screen.getByRole('button', { name: 'Explorations' })).toBeTruthy()
+})
+
+it('lists the library under the explorations, and has no Library button below (v10.0.0)', async () => {
+  await setup()
+  expect(await screen.findByText('Deep Learning')).toBeTruthy()
+  const scroll = document.querySelector('.rail-scroll')!
+  const lists = Array.from(scroll.children).map((child) => child.getAttribute('data-tour'))
+  expect(lists).toEqual(['rail-explorations', 'rail-library'])
+  expect(document.querySelector('.rail-bottom')!.textContent).not.toContain('Library')
+})
+
+it('opens the library from the folded rail and closes once a source is picked', async () => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.open = true
+    },
+  })
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    },
+  })
+  await setup(false)
+  expect(screen.queryByText('Deep Learning')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  expect(screen.getByRole('dialog', { name: 'Library' })).toBeTruthy()
+  const opened = vi.fn()
+  window.addEventListener(SOURCE_OPEN_EVENT, opened)
+  await act(async () => fireEvent.click(await screen.findByText('Deep Learning')))
+  window.removeEventListener(SOURCE_OPEN_EVENT, opened)
+  expect(opened).toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('folds the Explorations and the Library away from their headings, and remembers', async () => {
+  await setup()
+  await screen.findByText('Deep Learning')
+  const explorationsToggle = screen.getByRole('button', { name: 'Explorations' })
+  expect(explorationsToggle.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(explorationsToggle)
+  expect(explorationsToggle.getAttribute('aria-expanded')).toBe('false')
+  expect(localStorage.getItem('ca.railSection.explorations')).toBe('closed')
+  const libraryToggle = screen.getByRole('button', { name: 'Library' })
+  fireEvent.click(libraryToggle)
+  await waitFor(() => expect(screen.queryByText('Deep Learning')).toBeNull())
+  // Opened again, it was left folded.
+  cleanup()
+  await setup()
+  expect(screen.getByRole('button', { name: 'Explorations' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  expect(await screen.findByText('Deep Learning')).toBeTruthy()
+  expect(localStorage.getItem('ca.railSection.library')).toBeNull()
+})
+
+it('opens Add from the folded rail’s popover on the page, the popover shut', async () => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.open = true
+    },
+  })
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    },
+  })
+  await setup(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  await screen.findByText('Deep Learning')
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add to your library' })),
+  )
+  // Not inside the popover's modal, where it opened within it (Patrick).
+  const add = await screen.findByRole('dialog', { name: 'Add to your library' })
+  expect(add.closest('dialog')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Library' })).toBeNull())
+})
+
+it('starts a new exploration from the Explorations heading’s ＋', async () => {
+  const { store, record } = await setup()
+  expect(store.getState().explorations.activeId).toBe(record.id)
+  fireEvent.click(screen.getByRole('button', { name: 'New exploration' }))
+  expect(store.getState().explorations.activeId).not.toBe(record.id)
 })

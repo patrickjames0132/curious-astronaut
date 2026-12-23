@@ -27,13 +27,13 @@ const THREAD = { id: 't1', title: 'DQN', data: {} } as unknown as ThreadRecord
  * @param atTop Whether the page is at its top.
  * @returns Their accessible names.
  */
-function buttons(atTop: boolean) {
+function buttons(atTop: boolean, thread: ThreadRecord = THREAD) {
   const store = configureStore({ reducer: { explorations } })
   render(
     <Provider store={store}>
       <ScrollNav
         atTop={atTop}
-        thread={THREAD}
+        thread={thread}
         tool="reader"
         paperTitle="DQN"
         topTitle="Back to the top of the paper"
@@ -50,6 +50,11 @@ it('shows the ↑ at the top and Back to top scrolled down', () => {
   expect(buttons(true)).toEqual(['Back to this paper’s cards'])
   cleanup()
   expect(buttons(false)).toEqual(['Back to top'])
+})
+
+it('keeps the ↑ over a library source however far down (v10.0.0)', () => {
+  const source = { ...THREAD, id: 'source:book1', identity: 'source:book1' }
+  expect(buttons(false, source)).toEqual(['Back to this source’s cards'])
 })
 
 it('shows Back to Skylab where a Skylab link landed the Reader, until scrolled away', () => {

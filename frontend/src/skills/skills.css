@@ -1,7 +1,8 @@
-/* The Skills modal (SkillsModal.tsx). Its shell matches the Library's and
-   Settings' (the same scrim, card radius and shadow, centred; the entrance
-   and exit live with theirs in index.css), sized like the Library: one
-   column that hugs its content up to a cap. */
+/* The Skills modal (SkillsModal.tsx). Its shell matches the Library's
+   dialogs' and Settings' (the same scrim, card radius and shadow, centred;
+   the entrance and exit live with theirs in index.css), one column that
+   hugs its content up to a cap; its header, buttons, fields and drop zone
+   are the house dialog's (`ui/DialogHeader`, `ui/dialog.css`, v10.0.0). */
 
 .skills-backdrop {
   position: fixed;
@@ -23,17 +24,7 @@
   color: var(--text);
   display: flex;
   flex-direction: column;
-  padding: 18px 20px 20px;
-  gap: 12px;
-  overflow-y: auto;
-}
-.skills-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--text-strong);
+  overflow: hidden;
 }
 .skills-blurb,
 .skills-empty,
@@ -138,51 +129,14 @@
 .skills-row-actions {
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
+  gap: 2px;
 }
 
-.skills-add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-/* Highlighted while files are dragged over the modal. */
-.skills-add.dragging {
-  border-color: var(--accent);
-  background: rgba(255, 209, 102, 0.06);
-}
+/* The drop zone's two buttons, side by side at its end. */
 .skills-add-buttons {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
-}
-.skills-add .drop-hint {
-  font-size: 11.5px;
-  color: var(--muted);
-  opacity: 0.8;
-}
-.skills-btn {
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--chip);
-  color: var(--text-strong);
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.skills-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-.skills-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .skills-editor {
@@ -190,26 +144,16 @@
   flex-direction: column;
   gap: 10px;
 }
-.skills-name,
-.skills-body {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text-strong);
-  padding: 8px 10px;
-  font-size: 13px;
-}
-.skills-body {
+/* The instructions: a tall box in the editor's monospace (`.field` sets
+   the rest). */
+.skills-body.field {
+  height: auto;
   min-height: 280px;
+  padding: 9px 10px;
   resize: vertical;
   font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 12.5px;
   line-height: 1.5;
-}
-.skills-name:focus,
-.skills-body:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 .skills-editor-foot {
   display: flex;
