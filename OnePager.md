@@ -2061,18 +2061,35 @@ than deleted so the plan doesn't get re-proposed.
           Refine; the visualizer has its own model; a failure always says
           why. The story:
           `docs/history/nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md`.
-        - **What's left** (listed 2026-12-22, after step 3):
-          1. **Figures as a source**, the recommended next step: show a
+        - **What's left** (listed 2026-12-22, after step 3). Patrick put
+          the first two ahead of the rest ("they are higher priority"):
+          1. **Nova judges a highlight before it grows the graph.** Today a
+             lesson's selection menu ▸ Expand (`/api/knowledge/phrase`)
+             names a concept for whatever passage is highlighted and hangs
+             it on the graph, so a nonsensical highlight (half a sentence,
+             a stray word) still adds a node. The tutor should make the
+             call: a passage with no concept worth learning first is
+             declined, with a one-line reason in the lesson's footer note,
+             and nothing added. The same for the **visualizer**: a request
+             that makes no sense to draw (a Refine that asks for nothing
+             visual, a concept with nothing to picture) is declined with a
+             reason rather than forced into a visual.
+          2. **The lesson's top-right buttons in a header.** The Knowledge
+             Graph lesson panel's tools (`.lesson-tools`, absolutely
+             positioned in `KnowledgePanel.tsx`) float over the lesson text
+             as it scrolls. Put them in a header row of their own that the
+             body scrolls under, so they never cover the text.
+          3. **Figures as a source**, the recommended next step: show a
              real figure (the paper's, the library's, the web's) as it is,
              credited, with ✦ Make it interactive rebuilding it as a visual.
              The figure-grounded direction parked in October while generated
              visuals still read as slop; now they don't, it's worth reviving.
-          2. **More than one visual per lesson**, as the long-term vision
+          4. **More than one visual per lesson**, as the long-term vision
              asked ("as many per lesson as the tutor needs"); today a node
              keeps one.
-          3. **Visuals on the pyramid cards**, offered in step 3 and not
+          5. **Visuals on the pyramid cards**, offered in step 3 and not
              chosen; open if wanted.
-          4. **Maybe:** paging at the foot of a visual too (Patrick unsure);
+          6. **Maybe:** paging at the foot of a visual too (Patrick unsure);
              Mafs back as a house part, for concepts that really are a
              function's graph.
 
