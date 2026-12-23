@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.0.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.1.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1963,10 +1963,17 @@ than deleted so the plan doesn't get re-proposed.
           each); targeted edits, as Skylab's edits-as-tools, if that proves
           slow. The story:
           `docs/history/nova-and-lectures/v9.108.0-refine-interactive-visuals.md`.
-        - **Next: step 3** (Patrick, 2026-12-22: "let's get to work on
-          integrating this into KG"): where they live: inline in a lesson, on the pyramid
-          cards, or both; made on request ("Show me") or with the lesson;
-          grounded in the concept's lesson (the route already takes one).
+        - **Step 3 shipped in v10.1.0: visuals in the Knowledge Graph.** A
+          finished lesson's ✦ Show me draws the concept inline, grounded in
+          the lesson, kept on the node, with ⤢ full screen. Visuals draw in
+          the background, several at once (the graph rings the node, the
+          home card spins); the button that asked stops a Regenerate or
+          Refine; the visualizer has its own model; a failure always says
+          why. The story:
+          `docs/history/nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md`.
+        - **Next, maybe:** paging at the foot of a visual too (Patrick
+          unsure); the other Nova routes' failures through
+          `agents/failures.py`.
         - **Maybe:** Mafs back as a house part, for concepts that really are
           a function's graph.
 
