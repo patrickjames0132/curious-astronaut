@@ -662,7 +662,8 @@ export const FRONTIER_TOUR: TourStep[] = [
       'Scholar or OpenAlex, whichever this paper was opened with. On Semantic Scholar, it ' +
       'also counts the related papers: new work it recommends for the newest citers that ' +
       'doesn’t cite this paper (how many citers it asks is in Settings → Frontier). Any ' +
-      'caveats about the count follow underneath.',
+      'caveats about the count appear as yellow notes in the bottom-right corner: close ' +
+      'one and it stays closed for this paper until Look again.',
   },
   {
     target: '[data-tour="frontier-briefing"]',

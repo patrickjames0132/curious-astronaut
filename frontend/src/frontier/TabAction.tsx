@@ -3,8 +3,9 @@
  *
  * Description:
  * What's still open's and In the news's own button (Find open questions /
- * Find news / Find again), in the window controls' row where What's new
- * has Look again (Patrick, 2026-12-22: one button there per tab, and no
+ * Find news, then Look again, as What's new's is named since v10.4.0), in
+ * the window controls' row where What's new has Look again (Patrick,
+ * 2026-12-22: one button there per tab, and no
  * bar over the tab's list). The tab owns its state, so it portals the
  * button into the slot the Frontier card keeps in that row; while the
  * work runs, the button's place says what's happening, with a spinner.
@@ -21,6 +22,9 @@ import WorkingDots from '../ui/WorkingDots'
  *
  * @param props Component props.
  * @param props.slot The row's slot (null before it mounts: nothing shows).
+ * @param props.checking Whether the tab is still asking if an answer was
+ *   kept: a placeholder holds the button's place, so it doesn't flash
+ *   "Find …" before "Look again" (v10.4.0).
  * @param props.working What the work is doing now, or null when idle.
  * @param props.label The button's words.
  * @param props.title Its tooltip.
@@ -31,6 +35,7 @@ import WorkingDots from '../ui/WorkingDots'
  */
 export default function TabAction({
   slot,
+  checking = false,
   working,
   label,
   title,
@@ -39,6 +44,7 @@ export default function TabAction({
   onClick,
 }: {
   slot: HTMLElement | null
+  checking?: boolean
   working: string | null
   label: string
   title: string
@@ -48,7 +54,11 @@ export default function TabAction({
 }) {
   if (!slot) return null
   return createPortal(
-    working !== null ? (
+    checking && working === null ? (
+      <span className="frontier-again frontier-checking" aria-hidden="true">
+        <span className="skel frontier-checking-skel" />
+      </span>
+    ) : working !== null ? (
       <span className="frontier-again frontier-working" aria-live="polite" title={working}>
         <span className="spin" />
         <span className="frontier-again-label">

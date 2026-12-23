@@ -37,7 +37,7 @@ ui/
                          Writing, its outline wears the chat bar's turning
                          ring in that ink, and Stop ends it (the request
                          aborted, the model call with it, nothing kept,
-                         back to the briefing it replaced) (v10.3.0);
+                         back to the briefing it replaced) (v10.4.0);
                          `BriefingSkeleton` holds its place while a card
                          loads
   openInFull.tsx       — a card's full view, `FullView` (a click lifts it
@@ -69,7 +69,7 @@ ui/
                          "Writing…" (shared since v9.95.0)
   skeleton.css         — the loading shimmer, `.skel` (and `.skel-text`, a
                          line to come): the detail panel's, shared since
-                         v10.3.0 with the Criticisms and Frontier cards,
+                         v10.4.0 with the Criticisms and Frontier cards,
                          which load with their parts on screen
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage

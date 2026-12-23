@@ -669,7 +669,7 @@ it('shows a narrower window at once from a wider card, and a wider one from a st
   expect(fetch).toHaveBeenCalledTimes(3)
 })
 
-it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.3.0)', async () => {
+it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.4.0)', async () => {
   vi.spyOn(api, 'fetchFrontier').mockImplementation(() => new Promise(() => {}))
   mount()
   expect(screen.getByRole('status').textContent).toMatch(/Looking for papers that cite it/)
@@ -748,18 +748,21 @@ it('finds open questions on the word, with progress, quotes and who raised them'
   // The table and the briefing give way; the window controls stay.
   expect(screen.queryByText('Citer 0')).toBeNull()
   expect(screen.getByRole('heading', { level: 1, name: 'What’s still open' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Find open questions' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find open questions' }))
   expect(find).toHaveBeenCalledWith(
     expect.objectContaining({ provider: 's2' }),
     false,
     expect.any(Function),
   )
   expect(await screen.findByText(/Reading papers, 1 of 2/)).toBeTruthy()
+  // Its list still to come, shimmering, as Look again's loading (v10.4.0).
+  expect(document.querySelectorAll('.frontier-question-skel')).toHaveLength(3)
   // A spinner on the tab, and on the card home's Frontier card (busy).
   expect(screen.getByRole('status', { name: 'Finding open questions' })).toBeTruthy()
   expect(isBusy('frontier:CorpusId:1:open:')).toBe(true)
   finish(OPEN)
   expect(await screen.findByText('Can long horizons be learned?')).toBeTruthy()
+  expect(document.querySelector('.frontier-question-skel')).toBeNull()
   expect(screen.getByText(/Raised by 2 papers · latest Dec 19, 2026/)).toBeTruthy()
   expect(screen.getByText('Long horizons stay hard.')).toBeTruthy()
   await waitFor(() => expect(isBusy('frontier:CorpusId:1:open:')).toBe(false))
@@ -789,6 +792,23 @@ it('finds open questions on the word, with progress, quotes and who raised them'
   // Back to the table.
   fireEvent.click(screen.getByRole('tab', { name: 'What’s new' }))
   expect(await screen.findByText('Citer 1')).toBeTruthy()
+})
+
+it('holds the button’s place while it asks for a kept answer: no flash of Find (v10.4.0)', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  let answer: (value: api.FrontierOpen | null) => void = () => {}
+  vi.spyOn(api, 'peekFrontierOpen').mockImplementation(
+    () => new Promise((resolve) => (answer = resolve)),
+  )
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  expect(document.querySelector('.frontier-checking')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Find open questions' })).toBeNull()
+  answer(OPEN)
+  expect(await screen.findByRole('button', { name: 'Look again' })).toBeTruthy()
+  expect(document.querySelector('.frontier-checking')).toBeNull()
 })
 
 it('pages the open questions, five to a page, and opens one on the second page', async () => {
@@ -834,7 +854,7 @@ it('shows open questions the server kept, and says why when there are none', asy
   await screen.findByText('Citer 0')
   fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
   expect(await screen.findByText(/None of this window’s papers is on arXiv/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Look again' })).toBeTruthy()
 })
 
 it('finds the news on the word, with a spinner, dated items and what each is about', async () => {
@@ -848,9 +868,10 @@ it('finds the news on the word, with a spinner, dated items and what each is abo
   await screen.findByText('Citer 0')
   fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
   expect(screen.getByRole('heading', { level: 1, name: 'In the news' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find news' }))
   expect(find).toHaveBeenCalledWith(expect.objectContaining({ provider: 's2' }), false)
   expect(screen.getByText('Searching the web for news inside the window…')).toBeTruthy()
+  expect(document.querySelectorAll('.frontier-news-skel')).toHaveLength(3)
   // No Look again on this tab: its Find button stands in that place.
   expect(screen.queryByRole('button', { name: 'Look again' })).toBeNull()
   expect(screen.getByRole('status', { name: 'Searching the web for news' })).toBeTruthy()
@@ -887,8 +908,8 @@ it('finds the news on the word, with a spinner, dated items and what each is abo
   expect(screen.getByText('This paper and its field')).toBeTruthy()
   expect(screen.getByText('Offline play')).toBeTruthy()
   await waitFor(() => expect(isBusy('frontier:CorpusId:1:news:')).toBe(false))
-  // Find again searches anew.
-  fireEvent.click(screen.getByRole('button', { name: 'Find again' }))
+  // Look again searches anew.
+  fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
   expect(find).toHaveBeenLastCalledWith(expect.anything(), true)
 })
 
@@ -908,7 +929,7 @@ it('pages the news as the open questions are, with a mark on every tab', async (
   await screen.findByText('Citer 0')
   for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')).toBeTruthy()
   fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find news' }))
   expect(await screen.findByText('1–5 of 7 items')).toBeTruthy()
   expect(screen.getByText('Story 5')).toBeTruthy()
   expect(screen.queryByText('Story 6')).toBeNull()
@@ -930,7 +951,7 @@ it('says why news failed, and why there is none', async () => {
   mount()
   await screen.findByText('Citer 0')
   fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find news' }))
   expect(await screen.findByText(/Set up a model for the web scout/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText(/no dated news about this paper/)).toBeTruthy()
@@ -978,7 +999,7 @@ it('says why open questions failed, and tries again', async () => {
   mount()
   await screen.findByText('Citer 0')
   fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Find open questions' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find open questions' }))
   expect(await screen.findByText(/couldn’t find the open questions/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('Can long horizons be learned?')).toBeTruthy()
@@ -994,16 +1015,41 @@ it('opens a citing paper as its own thread, by arXiv id when it has one', async 
   await waitFor(() => expect(seed).toHaveBeenCalledWith('2612.00001', 's2'))
 })
 
+it('floats each caveat as a closable warning card, back on Look again (v10.4.0)', async () => {
+  localStorage.clear()
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue({ ...CARD, capped: true })
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  const note = await screen.findByRole('note')
+  expect(note.closest('.frontier-caveats')).toBeTruthy()
+  expect(note.textContent).toMatch(/~9,000 most recently added citers/)
+  expect(note.querySelector('.frontier-caveat-icon')).toBeTruthy()
+  fireEvent.click(within(note).getByRole('button', { name: 'Close this note' }))
+  expect(screen.queryByRole('note')).toBeNull()
+  // Closed for this paper and provider, across visits.
+  cleanup()
+  mount()
+  await screen.findByText('Citer 0')
+  expect(screen.queryByRole('note')).toBeNull()
+  // Look again brings it back.
+  fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
+  expect(await screen.findByRole('note')).toBeTruthy()
+  expect(fetch).toHaveBeenLastCalledWith(expect.anything(), true)
+})
+
 it('words the count and its caveats honestly', () => {
   const month = { preset: 'month' as const }
   expect(summaryLine({ ...CARD, capped: true, total: 1 }, month)).toBe(
     'At least 1 paper cited it in the past month · from Semantic Scholar',
   )
-  expect(caveats({ ...CARD, capped: true }, true)[0]).toMatch(/~9,000/)
+  expect(caveats({ ...CARD, capped: true }, true)[0].text).toMatch(/~9,000/)
   expect(caveats({ ...CARD, total: 4000 }, false)).toEqual([
-    'Listing the newest 30; sorting and search cover those. A shorter window lists them all.',
+    {
+      id: 'listing',
+      text: 'Listing the newest 30; sorting and search cover those. A shorter window lists them all.',
+    },
   ])
-  expect(caveats({ ...CARD, source: 'openalex' }, true)[0]).toMatch(/OpenAlex links citations/)
+  expect(caveats({ ...CARD, source: 'openalex' }, true)[0].text).toMatch(/OpenAlex links citations/)
   expect(caveats({ ...CARD, source: 'openalex' }, false)).toEqual([])
   expect(emptyReason({ ...CARD, source: null, papers: [] }, month, 'openalex')).toMatch(
     /OpenAlex doesn’t know this paper/,

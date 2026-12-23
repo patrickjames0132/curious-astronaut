@@ -107,7 +107,7 @@ import { usePresence } from '../ui/usePresence'
 import Briefing, { forgetBriefings } from './Briefing'
 import News, { forgetNews } from './News'
 import { BriefingSkeleton } from '../ui/BriefingPanel'
-import '../ui/skeleton.css'
+import { NewsSkeletons, QuestionSkeletons, SkelLines } from './skeletons'
 import OpenQuestions, { forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
 import { NewIcon, NewsIcon, OpenIcon } from './tabIcons'
 import './frontier.css'
@@ -478,32 +478,161 @@ export function summaryLine(card: FrontierCard, period: FrontierWindow): string 
   return `${count} ${papers} cited it${related} ${when}${from}`
 }
 
+/** A caveat: which one (what a dismissal remembers), and its sentence. */
+export interface Caveat {
+  id: 'capped' | 'listing' | 'openalex-lag'
+  text: string
+}
+
 /**
- * The caveats under the line, when there are any: a count that's a lower
+ * The caveats that apply, when there are any: a count that's a lower
  * bound, a list cut short, and OpenAlex's lag on arXiv-only papers.
  *
  * @param card The card.
  * @param arxivSeed Whether the paper is on arXiv.
- * @returns Zero or more sentences.
+ * @returns Zero or more caveats.
  */
-export function caveats(card: FrontierCard, arxivSeed: boolean): string[] {
-  const notes: string[] = []
+export function caveats(card: FrontierCard, arxivSeed: boolean): Caveat[] {
+  const notes: Caveat[] = []
   if (card.capped)
-    notes.push(
-      'Semantic Scholar serves only a paper’s ~9,000 most recently added citers, and this ' +
+    notes.push({
+      id: 'capped',
+      text:
+        'Semantic Scholar serves only a paper’s ~9,000 most recently added citers, and this ' +
         'paper has more, so a few in this window may be missing.',
-    )
+    })
   if (card.total > card.papers.length)
-    notes.push(
-      `Listing the newest ${card.papers.length.toLocaleString()}; sorting and search cover ` +
+    notes.push({
+      id: 'listing',
+      text:
+        `Listing the newest ${card.papers.length.toLocaleString()}; sorting and search cover ` +
         'those. A shorter window lists them all.',
-    )
+    })
   if (card.source === 'openalex' && arxivSeed)
-    notes.push(
-      'OpenAlex links citations to arXiv papers late, so the newest may be missing here. ' +
+    notes.push({
+      id: 'openalex-lag',
+      text:
+        'OpenAlex links citations to arXiv papers late, so the newest may be missing here. ' +
         'Semantic Scholar is usually fuller for them (Settings → Data Sources).',
-    )
+    })
   return notes
+}
+
+/** Where dismissed caveats are remembered, across sessions. */
+const DISMISSED_KEY = 'frontier.dismissedCaveats'
+
+/**
+ * The caveats closed, as `provider|paper|caveat` keys (v10.4.0, Patrick:
+ * not a card to see every time). A caveat stays closed for its paper and
+ * provider through window changes and visits; Look again, another
+ * provider, or a paper never seen brings it back.
+ *
+ * @returns The keys.
+ */
+export function dismissedCaveats(): Set<string> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]')
+    return new Set(Array.isArray(stored) ? stored.filter((key) => typeof key === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+/**
+ * Remember the caveats closed.
+ *
+ * @param keys The keys, as `dismissedCaveats` gives them.
+ */
+function saveDismissed(keys: Set<string>) {
+  try {
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...keys]))
+  } catch {
+    // Storage full or off: closed for this visit only.
+  }
+}
+
+/**
+ * Bring back every caveat closed for a paper and provider (Look again).
+ *
+ * @param scope `provider|paper`.
+ */
+export function reopenCaveats(scope: string) {
+  saveDismissed(new Set([...dismissedCaveats()].filter((key) => !key.startsWith(`${scope}|`))))
+}
+
+/**
+ * The caveats over the card's corner (v10.4.0, Patrick: off the busy line
+ * under the header, and closable): a stack of yellow warning cards at the
+ * card's bottom right, each with its close. Closed ones stay closed for
+ * this paper and provider until Look again (`reopenCaveats`), which also
+ * remounts the stack (its `key`) so it reads them anew.
+ *
+ * @param props Component props.
+ * @param props.notes The caveats that apply.
+ * @param props.scope `provider|paper`, what a dismissal is remembered for.
+ * @returns The stack, or nothing when every caveat is closed.
+ */
+function Caveats({ notes, scope }: { notes: Caveat[]; scope: string }) {
+  const [dismissed, setDismissed] = useState(dismissedCaveats)
+  const open = notes.filter((note) => !dismissed.has(`${scope}|${note.id}`))
+  if (!open.length) return null
+  const close = (note: Caveat) => {
+    const next = new Set(dismissedCaveats()).add(`${scope}|${note.id}`)
+    saveDismissed(next)
+    setDismissed(next)
+  }
+  return (
+    <div className="frontier-caveats">
+      {open.map((note) => (
+        <p key={note.id} className="frontier-caveat" role="note">
+          <WarningIcon />
+          <span className="frontier-caveat-text">{note.text}</span>
+          <button
+            type="button"
+            className="frontier-caveat-close"
+            onClick={() => close(note)}
+            aria-label="Close this note"
+            title="Close: it stays closed for this paper until Look again"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </p>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * A caveat's mark: a warning triangle, in the warning ink.
+ *
+ * @returns The icon.
+ */
+function WarningIcon() {
+  return (
+    <svg
+      className="frontier-caveat-icon"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+  )
 }
 
 /**
@@ -853,23 +982,6 @@ function RowDots({ paper }: { paper: FrontierPaper }) {
   )
 }
 
-/**
- * Lines of text still to come, shimmering (`ui/skeleton.css`).
- *
- * @param props Component props.
- * @param props.widths Each line's width, in percent.
- * @returns The lines.
- */
-function SkelLines({ widths }: { widths: number[] }) {
-  return (
-    <>
-      {widths.map((width, index) => (
-        <span key={index} className="skel skel-text" style={{ width: `${width}%` }} />
-      ))}
-    </>
-  )
-}
-
 /** How wide each column's shimmer runs, by row, so the rows don't line up
  *  like a grid of bricks: in percent of the cell. */
 const SKEL_WIDTHS: Record<ColumnId, number[]> = {
@@ -893,14 +1005,7 @@ function OpenLoading() {
       <p className="frontier-tab-intro">
         <span className="skel skel-text" style={{ width: '64%' }} />
       </p>
-      <ol className="frontier-questions">
-        {[0, 1, 2].map((index) => (
-          <li key={index} className="frontier-question frontier-question-skel">
-            <SkelLines widths={[62, 30, 96, 84]} />
-            <SkelLines widths={[100, 90, 54]} />
-          </li>
-        ))}
-      </ol>
+      <QuestionSkeletons />
     </section>
   )
 }
@@ -918,19 +1023,13 @@ function NewsLoading() {
       <p className="frontier-tab-intro">
         <span className="skel skel-text" style={{ width: '64%' }} />
       </p>
-      <ol className="frontier-news-list">
-        {[0, 1, 2].map((index) => (
-          <li key={index} className="frontier-news-item frontier-news-skel">
-            <SkelLines widths={[28, [72, 58, 66][index], 94, 70]} />
-          </li>
-        ))}
-      </ol>
+      <NewsSkeletons />
     </section>
   )
 }
 
 /**
- * The card while it looks (v10.3.0, Patrick: not a blank page with a
+ * The card while it looks (v10.4.0, Patrick: not a blank page with a
  * spinner, but the card's parts on screen, filling in): what it's doing in
  * the summary line's place, then the tab's parts. What's new: the briefing
  * bar waiting, the search and chips greyed, the bar, and the table's own
@@ -1048,6 +1147,8 @@ export default function Frontier({
   const url = paperDetails?.url ?? null
   const place = (id && PLACES.get(id)) || START
   const [tab, setTab] = useState<Tab>(place.tab)
+  // Bumped by Look again, to bring the closed caveats back.
+  const [lookedAgain, setLookedAgain] = useState(0)
   // The controls row's slot for What's still open's and In the news's own
   // Find button (TabAction.tsx), by callback ref so they render into it.
   const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
@@ -1523,7 +1624,11 @@ export default function Frontier({
                   type="button"
                   className="frontier-again"
                   data-tour="frontier-again"
-                  onClick={() => load(true)}
+                  onClick={() => {
+                    if (id) reopenCaveats(`${provider}|${id}`)
+                    setLookedAgain((count) => count + 1)
+                    load(true)
+                  }}
                   aria-label="Look again"
                   title="Look again: ask the provider anew instead of using today’s saved list"
                 >
@@ -1609,11 +1714,6 @@ export default function Frontier({
                       rest of the window…
                     </p>
                   )}
-                  {caveats(card, !!arxivId).map((note) => (
-                    <p key={note} className="frontier-caveat">
-                      {note}
-                    </p>
-                  ))}
                   {tab === 'news' &&
                     (query ? <News query={query} slot={actionSlot} /> : <NewsLoading />)}
                   {tab === 'open' &&
@@ -1878,6 +1978,13 @@ export default function Frontier({
           </div>
         </div>
         {children}
+        {card && id && (
+          <Caveats
+            key={`${provider}|${id}|${lookedAgain}`}
+            notes={caveats(card, !!arxivId)}
+            scope={`${provider}|${id}`}
+          />
+        )}
         <ScrollNav
           atTop={atTop}
           thread={thread}

@@ -551,7 +551,7 @@ function SkeletonPair() {
 }
 
 /**
- * The card while it gathers (v10.3.0, Patrick: not a blank page with a
+ * The card while it gathers (v10.4.0, Patrick: not a blank page with a
  * spinner, but the card's parts on screen, filling in): what it's doing in
  * the provenance line's place, the briefing bar waiting, the filters and
  * pager greyed with their counts to come, and three pairs shimmering where
