@@ -227,7 +227,7 @@ export default function TutorWidget({
             {onFullScreen && (
               <button
                 type="button"
-                className="vis-tool"
+                className="vis-tool vis-tool-icon"
                 title="Full screen"
                 aria-label="Full screen"
                 onClick={onFullScreen}
