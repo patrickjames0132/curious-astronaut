@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Where every visual Nova writes is checked (v9.109.0), mounted once for
+ * Where every visual Nova writes is checked (v10.1.0), mounted once for
  * the whole page (`main.tsx`): one hidden sandboxed frame per attempt being
  * checked, whichever job it belongs to (`jobs.ts`), reporting the verdict
  * back to the job. So an attempt is checked while the reader is in another

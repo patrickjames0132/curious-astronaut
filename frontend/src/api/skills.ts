@@ -9,6 +9,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 /** One skill, as `GET /api/skills` lists it. */
 export interface ReaderSkill {
   /** The file's name without `.md`. */
@@ -63,7 +64,7 @@ async function call<Result>(
   url: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<Result> {
-  const res = await fetch(url, {
+  const res = await request(url, {
     method: init.method ?? 'GET',
     headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),

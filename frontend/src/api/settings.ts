@@ -11,6 +11,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import type { ChunkSpec } from './sources'
 
 /**
@@ -137,7 +138,7 @@ async function parse(res: Response): Promise<SettingsPayload> {
  * @returns The settings payload.
  */
 export async function getSettings(): Promise<SettingsPayload> {
-  return parse(await fetch('/api/settings'))
+  return parse(await request('/api/settings'))
 }
 
 /**
@@ -147,7 +148,7 @@ export async function getSettings(): Promise<SettingsPayload> {
  * @returns The fresh settings payload.
  */
 export async function putSettings(config: AppConfig): Promise<SettingsPayload> {
-  const res = await fetch('/api/settings', {
+  const res = await request('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config }),
@@ -163,7 +164,7 @@ export async function putSettings(config: AppConfig): Promise<SettingsPayload> {
  * @returns The fresh settings payload (already loaded from the new file).
  */
 export async function putSettingsLocation(path: string): Promise<SettingsPayload> {
-  const res = await fetch('/api/settings/location', {
+  const res = await request('/api/settings/location', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path }),
@@ -179,7 +180,7 @@ export async function putSettingsLocation(path: string): Promise<SettingsPayload
  * @returns The chosen file's absolute path, or null when cancelled.
  */
 export async function pickSettingsFile(): Promise<string | null> {
-  const res = await fetch('/api/settings/pick', { method: 'POST' })
+  const res = await request('/api/settings/pick', { method: 'POST' })
   const body = (await res.json()) as { path: string | null }
   return body.path
 }
@@ -191,7 +192,7 @@ export async function pickSettingsFile(): Promise<string | null> {
  * @returns The chosen folder's absolute path, or null when cancelled.
  */
 export async function pickFolder(): Promise<string | null> {
-  const res = await fetch('/api/settings/pick', {
+  const res = await request('/api/settings/pick', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind: 'folder' }),
@@ -227,7 +228,7 @@ export interface AgentModels {
  */
 export async function getAgentModels(): Promise<AgentModels> {
   try {
-    const res = await fetch('/api/settings/models')
+    const res = await request('/api/settings/models')
     const body = (await res.json()) as Partial<AgentModels>
     return {
       models: body.models ?? {},
@@ -277,7 +278,7 @@ export interface EmbeddingModels {
  */
 export async function getEmbeddingModels(query: string): Promise<EmbeddingModels> {
   try {
-    const res = await fetch(`/api/settings/embedding-models?q=${encodeURIComponent(query)}`)
+    const res = await request(`/api/settings/embedding-models?q=${encodeURIComponent(query)}`)
     if (!res.ok) return { suggested: [], results: [] }
     const body = (await res.json()) as Partial<EmbeddingModels>
     return { suggested: body.suggested ?? [], results: body.results ?? [] }
@@ -301,7 +302,7 @@ export async function getEmbeddingModels(query: string): Promise<EmbeddingModels
  *         success it can't vouch for.
  */
 export async function dropCache(): Promise<number> {
-  const res = await fetch('/api/settings/drop_cache', { method: 'POST' })
+  const res = await request('/api/settings/drop_cache', { method: 'POST' })
   if (!res.ok) throw new Error(`Couldn't drop the cache (${res.status})`)
   const body = (await res.json()) as { removed: number }
   return body.removed ?? 0
@@ -329,7 +330,7 @@ export interface Readiness {
  */
 export async function getReadiness(): Promise<Readiness | null> {
   try {
-    const res = await fetch('/api/settings/readiness')
+    const res = await request('/api/settings/readiness')
     if (!res.ok) return null
     return (await res.json()) as Readiness
   } catch {

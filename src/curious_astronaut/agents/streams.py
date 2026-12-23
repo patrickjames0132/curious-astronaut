@@ -200,12 +200,18 @@ def terminated(events_in: Iterator[Any]) -> Iterator[Any]:
         success or ``Error`` on failure — always last, whatever happens.
     """
     from . import events as events_mod
+    from .failures import failure_message, known_reason
 
     try:
         yield from events_in
     except Exception as exc:
         log.exception("workflow failed")
-        yield events_mod.Error(message=str(exc))
+        # A model's failure said in words (v10.2.0): raw, a provider's was
+        # "status_code: 429, model_name: …, body: …". Any other error keeps
+        # its own message: the workflows raise theirs already worded.
+        known = known_reason(exc)
+        message = f"Nova couldn't finish: {known}." if known else str(exc).strip()
+        yield events_mod.Error(message=message or failure_message("finish", exc))
         return
     yield events_mod.Done()
 

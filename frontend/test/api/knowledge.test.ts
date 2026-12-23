@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The visuals' client (api/knowledge, v9.109.0): a failure always comes
+ * The visuals' client (api/knowledge, v10.1.0): a failure always comes
  * with a reason. The server's own is passed on; a dropped connection, which
  * the browser calls only "Failed to fetch", is said in words; an answer
  * without a reason points at the log; a stop stays a stop. No server.

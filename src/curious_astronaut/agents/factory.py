@@ -38,6 +38,7 @@ from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from ..config import AgentConfig, config
+from .failures import NoAgentEntry, VendorBlank
 
 #: Vendors whose models can search the web *provider-side* — the search runs on
 #: their infrastructure and never reaches this process. Ollama is the pointed
@@ -58,15 +59,17 @@ def agent_entry(agent_id: str) -> AgentConfig:
 
     Raises:
         LookupError: When no entry has that id — the fix is adding one to
-            config.json (see config.example.json for the shape).
+            config.json (see config.example.json for the shape). It is a
+            ``failures.NoAgentEntry``, so a route can tell the reader.
     """
     for entry in config.llm.agents:
         if entry.id == agent_id:
             return entry
     configured = [entry.id for entry in config.llm.agents]
-    raise LookupError(
+    raise NoAgentEntry(
         f"no agent {agent_id!r} in config.llm.agents (configured: {configured}) — "
-        "add an entry to config.json"
+        "add an entry to config.json",
+        f"the {agent_id.replace('_', ' ')} has no model set up: choose one in Settings ▸ Agents",
     )
 
 
@@ -150,10 +153,12 @@ def build_model(agent_id: str, model: str | None = None) -> Model:
             "factory doesn't construct yet"
         )
     if not vendor.configured:
-        raise ValueError(
+        raise VendorBlank(
             f"agent {agent_id!r} runs on {provider_name!r}, but that vendor is blank "
             f"in config.json. Fill it in, or point the agent at one of "
-            f"{vendors.configured_vendors() or ['(none configured)']}."
+            f"{vendors.configured_vendors() or ['(none configured)']}.",
+            f"the {agent_id.replace('_', ' ')} runs on {provider_name.capitalize()}, which isn't set "
+            "up: add it in Settings ▸ Model Providers, or pick another model in Settings ▸ Agents",
         )
 
     match provider_name:

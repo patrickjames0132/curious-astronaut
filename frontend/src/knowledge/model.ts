@@ -81,7 +81,7 @@ export interface KnowledgeNode {
    */
   summary?: string
   /**
-   * Its interactive visual (v9.109.0): the module Nova wrote when the reader
+   * Its interactive visual (v10.1.0): the module Nova wrote when the reader
    * asked "Show me", and the version they last had on screen after refining
    * it. Kept through a rewrite of the lesson (Regenerate makes a new one).
    */

@@ -12,6 +12,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 
 /** Where passage boundaries fall — see the backend's `services/sources/chunking.py`. */
@@ -111,7 +112,7 @@ export interface EmbeddingStatus {
  */
 export async function listSources(): Promise<SourcesResponse> {
   try {
-    const res = await fetch('/api/sources')
+    const res = await request('/api/sources')
     if (!res.ok)
       return {
         available: false,
@@ -189,7 +190,7 @@ export async function uploadSource(
   form.append('file', file)
   if (title) form.append('title', title)
   if (ingestId) form.append('ingest_id', ingestId)
-  return ingestResult(await fetch('/api/sources', { method: 'POST', body: form }), onProgress)
+  return ingestResult(await request('/api/sources', { method: 'POST', body: form }), onProgress)
 }
 
 /**
@@ -209,7 +210,7 @@ export async function ingestUrl(
   ingestId?: string,
 ): Promise<Source> {
   return ingestResult(
-    await fetch('/api/sources', {
+    await request('/api/sources', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, title, ingest_id: ingestId }),
@@ -242,7 +243,7 @@ export function newIngestId(): string {
  */
 export async function cancelIngest(ingestId: string): Promise<void> {
   try {
-    await fetch(`/api/sources/ingest/${encodeURIComponent(ingestId)}/cancel`, { method: 'POST' })
+    await request(`/api/sources/ingest/${encodeURIComponent(ingestId)}/cancel`, { method: 'POST' })
   } catch {
     // The ingest finishes instead.
   }
@@ -264,7 +265,7 @@ export async function rechunkSource(
   spec: ChunkSpec,
   onProgress?: (progress: IngestProgress) => void,
 ): Promise<Source> {
-  const res = await fetch(`/api/sources/${encodeURIComponent(id)}/rechunk`, {
+  const res = await request(`/api/sources/${encodeURIComponent(id)}/rechunk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(spec),
@@ -287,7 +288,7 @@ export async function rechunkSource(
 export async function reembedLibrary(
   onProgress?: (progress: IngestProgress) => void,
 ): Promise<EmbeddingStatus> {
-  const res = await fetch('/api/sources/reembed', { method: 'POST' })
+  const res = await request('/api/sources/reembed', { method: 'POST' })
   if (!res.ok) throw new Error(`Re-embed failed (${res.status})`)
   return ingestResult<EmbeddingStatus>(res, onProgress)
 }
@@ -301,7 +302,7 @@ export async function reembedLibrary(
  */
 export async function cancelReembed(): Promise<void> {
   try {
-    await fetch('/api/sources/reembed/cancel', { method: 'POST' })
+    await request('/api/sources/reembed/cancel', { method: 'POST' })
   } catch {
     // The re-embed finishes instead.
   }
@@ -317,7 +318,7 @@ export async function cancelReembed(): Promise<void> {
  */
 export async function deleteSource(id: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/sources/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    const res = await request(`/api/sources/${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (!res.ok) return false
     return ((await res.json()) as { deleted: boolean }).deleted
   } catch {

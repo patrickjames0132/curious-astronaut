@@ -8,6 +8,7 @@ shapes, and SSE frames; components above it deal in types.
 ```
 api/
   sse.ts       — the shared text/event-stream reader (internal plumbing)
+  fetch.ts     — `request`, fetch that says why a dropped connection failed (internal)
   agents.ts    — streaming lecture / Q&A / library chat, plus `routeMessage`:
                  all one assistant, each naming its view (routes/agents.py)
   search.ts    — direct search (SSE), field vocabulary (routes/search.py)
@@ -85,6 +86,15 @@ api/
   streams are POSTs answering `text/event-stream`, so the reader hand-decodes
   frames from `fetch`. Malformed frames are skipped, never fatal; a non-OK
   response throws with the server's JSON `error` before any streaming.
+- **A failure always says why** (`fetch.ts`, v10.2.0). Every client calls
+  `request` rather than `fetch`: when the server never answers, the
+  browser's only words are "Failed to fetch", so `request` throws `DROPPED`
+  instead ("The connection to the server dropped before it answered,
+  usually because the server restarted or stopped…"); `readSSE` does the
+  same when a stream is cut off mid-answer. A stop the reader asked for
+  stays an abort. An error answer with no `error` of its own gets
+  `noReason(status)`, which points at the server's log. The server's side
+  is `agents/failures.py`.
 - **The SSE vocabulary is the backend's event vocabulary.** Frame name =
   the typed event's `type` tag; payloads are `model_dump` shapes. Deltas
   from the old app, absorbed here so components stay oblivious:

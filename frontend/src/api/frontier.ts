@@ -12,6 +12,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import type { Provider } from './graph'
 import { readSSE } from './sse'
 
@@ -100,7 +101,7 @@ export async function fetchFrontier(
   fresh = false,
   signal?: AbortSignal,
 ): Promise<FrontierCard> {
-  const res = await fetch('/api/frontier', {
+  const res = await request('/api/frontier', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...query, fresh }),
@@ -158,7 +159,7 @@ export async function fetchFrontierBriefing(
   onSummary?: (text: string) => void,
   signal?: AbortSignal,
 ): Promise<FrontierBriefing> {
-  const res = await fetch('/api/frontier/briefing', {
+  const res = await request('/api/frontier/briefing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...query, fresh }),
@@ -194,7 +195,7 @@ export async function peekFrontierBriefing(
   signal?: AbortSignal,
 ): Promise<FrontierBriefing | null> {
   try {
-    const res = await fetch('/api/frontier/briefing', {
+    const res = await request('/api/frontier/briefing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...query, peek: true }),
@@ -264,7 +265,7 @@ export async function fetchFrontierOpen(
   onProgress?: (progress: FrontierOpenProgress) => void,
   signal?: AbortSignal,
 ): Promise<FrontierOpen> {
-  const res = await fetch('/api/frontier/open', {
+  const res = await request('/api/frontier/open', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...query, fresh }),
@@ -300,7 +301,7 @@ export async function peekFrontierOpen(
   signal?: AbortSignal,
 ): Promise<FrontierOpen | null> {
   try {
-    const res = await fetch('/api/frontier/open', {
+    const res = await request('/api/frontier/open', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...query, peek: true }),
@@ -323,7 +324,7 @@ export async function fetchFrontierDetails(
   write: boolean,
   signal?: AbortSignal,
 ): Promise<Record<string, FrontierDetails>> {
-  const res = await fetch('/api/frontier/details', {
+  const res = await request('/api/frontier/details', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ provider: source, ids, write }),

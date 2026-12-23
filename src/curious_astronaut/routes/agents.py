@@ -38,6 +38,7 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from ..agents import events, streams
+from ..agents.failures import failure_message
 from ..agents.orchestrators import assistant, router
 from .sse import sse, sse_response
 
@@ -62,9 +63,9 @@ def _relay(workflow: Iterable[events.Event]) -> Iterator[str]:
     try:
         for event in workflow:
             yield sse(event.type, event.model_dump(exclude={"type"}))
-    except Exception:
+    except Exception as error:
         log.exception("agent stream failed")
-        yield sse("error", {"message": "Nova hit an unexpected error."})
+        yield sse("error", {"message": failure_message("finish", error)})
 
 
 @bp.post("/api/assistant/route")

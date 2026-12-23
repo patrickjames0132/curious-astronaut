@@ -16,6 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 import type { TraceEvent } from './agents'
 import type { GraphNode, Provider } from './graph'
@@ -131,7 +132,7 @@ export async function searchLive(
 ): Promise<LiveSearchResponse> {
   const params = new URLSearchParams({ q: query, limit: String(limit), provider })
   applyOptions(params, options)
-  const res = await fetch(`/api/search?${params.toString()}`, { signal: handlers.signal })
+  const res = await request(`/api/search?${params.toString()}`, { signal: handlers.signal })
   let result: LiveSearchResponse | null = null
   let failure: string | null = null
   await readSSE(res, (event, data) => {
@@ -168,7 +169,7 @@ export interface Field {
  */
 export async function getFields(provider: Provider): Promise<Field[]> {
   try {
-    const res = await fetch(`/api/taxonomy/${provider}`)
+    const res = await request(`/api/taxonomy/${provider}`)
     if (!res.ok) return []
     return ((await res.json()) as { fields: Field[] }).fields ?? []
   } catch {

@@ -9,6 +9,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { getBuildShape, shapeParams } from '../graph/buildShape'
 import { readSSE } from './sse'
 
@@ -163,7 +164,7 @@ export async function fetchGraph(
   // The user's build shape rides along. An adaptive shape contributes nothing,
   // so this URL is unchanged for the default path.
   for (const [key, value] of shapeParams(getBuildShape())) params.set(key, value)
-  const res = await fetch(`/api/graph?${params.toString()}`)
+  const res = await request(`/api/graph?${params.toString()}`)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `Failed to load graph (${res.status})`)
@@ -202,7 +203,7 @@ export async function fetchGraphStream(
   const params = new URLSearchParams({ seed, provider })
   if (refresh) params.set('refresh', '1')
   for (const [key, value] of shapeParams(getBuildShape())) params.set(key, value)
-  const res = await fetch(`/api/graph/stream?${params.toString()}`)
+  const res = await request(`/api/graph/stream?${params.toString()}`)
   let graph: GraphResponse | null = null
   let message: string | null = null
   await readSSE(res, (event, data) => {
@@ -234,7 +235,7 @@ export async function fetchPaperDetail(
   provider: Provider = 's2',
 ): Promise<PaperDetails> {
   const params = new URLSearchParams({ provider })
-  const res = await fetch(`/api/paper/${encodeURIComponent(paperRef)}?${params.toString()}`)
+  const res = await request(`/api/paper/${encodeURIComponent(paperRef)}?${params.toString()}`)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `Failed to load paper (${res.status})`)
@@ -262,7 +263,7 @@ export async function generateTldr(
   title: string,
   abstract: string,
 ): Promise<string> {
-  const res = await fetch('/api/paper/tldr', {
+  const res = await request('/api/paper/tldr', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: nodeId, title, abstract }),
@@ -308,7 +309,7 @@ export async function expandPaper(
   const params = new URLSearchParams()
   for (const [key, value] of shapeParams(getBuildShape())) params.set(key, value)
   const query = params.toString()
-  const res = await fetch(`/api/graph/expand${query ? `?${query}` : ''}`, {
+  const res = await request(`/api/graph/expand${query ? `?${query}` : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: nodeId, hop, provider, known_ids: knownIds, arxiv_id: arxivId }),
@@ -335,7 +336,7 @@ export interface PaperLink {
  * @throws With the server's error message when the provider fails.
  */
 export async function fetchPaperLinks(ids: string[], provider: Provider): Promise<PaperLink[]> {
-  const res = await fetch('/api/graph/links', {
+  const res = await request('/api/graph/links', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids, provider }),
@@ -374,7 +375,7 @@ export interface FiguresResponse {
  * @returns The figure list, or `{available: false}` when none can be had.
  */
 export async function fetchFigures(ref: string, provider: Provider): Promise<FiguresResponse> {
-  const res = await fetch(
+  const res = await request(
     `/api/paper/${encodeURIComponent(ref)}/figures?provider=${encodeURIComponent(provider)}`,
   )
   if (!res.ok) return { available: false, figures: [] }
@@ -432,7 +433,7 @@ const EMPTY_CODE_LINKS: CodeLinksResponse = {
  * @returns The linked repos/models/datasets, or `{available: false}`.
  */
 export async function fetchCodeLinks(arxivId: string): Promise<CodeLinksResponse> {
-  const res = await fetch(`/api/paper/${encodeURIComponent(arxivId)}/code`)
+  const res = await request(`/api/paper/${encodeURIComponent(arxivId)}/code`)
   if (!res.ok) return EMPTY_CODE_LINKS
   return res.json()
 }
@@ -463,7 +464,7 @@ const EMPTY_CATEGORIES: CategoriesResponse = { available: false, categories: [] 
  * @returns The category tags, or `{available: false}`.
  */
 export async function fetchCategories(arxivId: string): Promise<CategoriesResponse> {
-  const res = await fetch(`/api/paper/${encodeURIComponent(arxivId)}/categories`)
+  const res = await request(`/api/paper/${encodeURIComponent(arxivId)}/categories`)
   if (!res.ok) return EMPTY_CATEGORIES
   return res.json()
 }

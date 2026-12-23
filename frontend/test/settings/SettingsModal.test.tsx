@@ -76,7 +76,7 @@ function makeConfig(): AppConfig {
           model: 'anthropic:claude-sonnet-4-6',
           extras: { children: 6, lesson_words: 350 },
         },
-        // The interactive visuals' own (v9.109.0).
+        // The interactive visuals' own (v10.1.0).
         { id: 'visualizer', model: 'anthropic:claude-sonnet-4-6', extras: {} },
         // Shown on Library → Figures, not Agent Settings (v9.64.0).
         { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },

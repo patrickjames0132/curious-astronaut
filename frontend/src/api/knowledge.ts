@@ -13,6 +13,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { noReason, request } from './fetch'
 import type { AnswerFigure, FoundSource, SourceRef } from './agents'
 import type { Provider } from './graph'
 import { readSSE } from './sse'
@@ -69,7 +70,7 @@ export async function expandKnowledge(
   },
   signal?: AbortSignal,
 ): Promise<KnowledgeChild[]> {
-  const res = await fetch('/api/knowledge/expand', {
+  const res = await request('/api/knowledge/expand', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -102,7 +103,7 @@ export async function expandPhrase(body: {
   existing: string[]
   paper_id?: string
 }): Promise<KnowledgeChild | null> {
-  const res = await fetch('/api/knowledge/phrase', {
+  const res = await request('/api/knowledge/phrase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -139,7 +140,7 @@ export async function placeConcepts(
   concepts: string[],
   signal?: AbortSignal,
 ): Promise<Record<string, string[]>> {
-  const res = await fetch('/api/knowledge/place', {
+  const res = await request('/api/knowledge/place', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...target, concepts }),
@@ -236,7 +237,7 @@ export async function streamLesson(
   } & LessonPictures,
   handlers: LessonHandlers,
 ): Promise<void> {
-  const res = await fetch('/api/knowledge/lesson', {
+  const res = await request('/api/knowledge/lesson', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -268,7 +269,7 @@ export interface SynthesisName {
  * @throws With the server's message when the tutor fails.
  */
 export async function synthesizeKnowledge(body: SynthesisRequest): Promise<SynthesisName> {
-  const res = await fetch('/api/knowledge/synthesis', {
+  const res = await request('/api/knowledge/synthesis', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -290,7 +291,7 @@ export async function streamSynthesisLesson(
   body: SynthesisRequest & { name: string; fresh?: boolean } & LessonPictures,
   handlers: LessonHandlers,
 ): Promise<void> {
-  const res = await fetch('/api/knowledge/synthesis/lesson', {
+  const res = await request('/api/knowledge/synthesis/lesson', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -318,7 +319,7 @@ export async function fitLesson(body: {
   needed_by: KnowledgeNeed[]
   paper_id?: string
 }): Promise<string> {
-  const res = await fetch('/api/knowledge/fit', {
+  const res = await request('/api/knowledge/fit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -359,32 +360,18 @@ export interface WidgetRequest {
  * @param signal Aborts the request.
  * @returns The widget's source.
  * @throws With the server's message when the tutor fails, which says why
- *   (v9.109.0); with what a dropped connection means when the server never
+ *   (v10.1.0); with what a dropped connection means when the server never
  *   answered; the abort itself when the request is stopped.
  */
 export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Promise<string> {
-  let res: Response
-  try {
-    res = await fetch('/api/knowledge/widget', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
-  } catch (error) {
-    // The browser's own words for a dropped connection ("Failed to fetch")
-    // say nothing; say what it means (v9.109.0). A stop is not a failure.
-    if (signal?.aborted) throw error
-    throw new Error(
-      'The connection to the server dropped before Nova finished, usually because the server restarted or stopped. Try again once it is running.',
-    )
-  }
+  const res = await request('/api/knowledge/widget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok)
-    throw new Error(
-      data.error ||
-        `The server failed without saying why (HTTP ${res.status}); its log, data/curious-astronaut.log, has the details.`,
-    )
+  if (!res.ok) throw new Error(data.error || noReason(res.status))
   return (data as { source: string }).source
 }
 
@@ -402,7 +389,7 @@ export async function keepWidget(body: {
   lesson?: string
   source: string
 }): Promise<void> {
-  await fetch('/api/knowledge/widget/keep', {
+  await request('/api/knowledge/widget/keep', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

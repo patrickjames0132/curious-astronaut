@@ -339,14 +339,24 @@ def test_tldr_validates_its_input(client):
 
 
 def test_tldr_generation_failure_maps_to_502(client, monkeypatch):
-    monkeypatch.setattr(graph_routes.summarizer, "summarize", lambda title, abstract: None)
-    response = client.post(
-        "/api/paper/tldr", json={"id": "W123", "title": "T", "abstract": "A."}
-    )
+    """Since v10.2.0 the error says why, rather than guessing at a missing key."""
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    def refused(title, abstract):
+        raise ModelHTTPError(401, "claude", {"error": {"message": "invalid x-api-key"}})
+
+    monkeypatch.setattr(graph_routes.summarizer, "summarize", refused)
+    body = {"id": "W123", "title": "T", "abstract": "A."}
+    response = client.post("/api/paper/tldr", json=body)
     assert response.status_code == 502
-    # Vendor-neutral since v7.14.0: there are four vendors now, and naming only
-    # Anthropic sent a Gemini or Ollama user looking for a key they never set.
-    assert "model provider" in response.json["error"]
+    assert response.json["error"] == (
+        "Nova couldn't write a TL;DR: the model provider refused the API key "
+        "(invalid x-api-key): check it in Settings ▸ Model Providers."
+    )
+    monkeypatch.setattr(graph_routes.summarizer, "summarize", lambda title, abstract: None)
+    response = client.post("/api/paper/tldr", json=body)
+    assert response.status_code == 502
+    assert "answered with nothing" in response.json["error"]
 
 
 def test_paper_backfills_a_generated_tldr_but_never_overwrites_a_native_one(

@@ -5,7 +5,7 @@
  * and what was wrong, and given up on with a notice and Try again if the repair fails too; Try
  * again and Regenerate ask afresh, past the cache. Refine (v9.108.0): the visual on screen, the
  * request and the earlier ones go to the tutor; versions stack with ← and →; a failed refinement
- * leaves the visual as it was; the version on screen is kept. Jobs (v9.109.0): checked by the
+ * leaves the visual as it was; the version on screen is kept. Jobs (v10.1.0): checked by the
  * page's checker, carrying on with the view gone, busy for the card home while Nova works, a kept
  * visual shown without asking Nova, and a version that breaks mid-play repaired in place.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>

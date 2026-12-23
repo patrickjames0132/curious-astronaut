@@ -282,7 +282,7 @@ export default function KnowledgeNetwork({
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
   // sliding panel, like the other tools' lightboxes.
   const [enlarged, setEnlarged] = useState<AnswerFigure | null>(null)
-  // Items' interactive visuals (v9.109.0): each a job (`visuals/jobs`)
+  // Items' interactive visuals (v10.1.0): each a job (`visuals/jobs`)
   // under this thread's key, so they're drawn in the background, several at
   // once, ring their nodes while Nova works and spin the card home; shown
   // in the lesson, and full screen on request.
@@ -563,7 +563,7 @@ export default function KnowledgeNetwork({
     if (phrase?.state === 'working') busy.add(phrase.nodeId)
     for (const nodeId of Object.keys(map?.nodes ?? {}))
       if (writing(nodeId) || refitting.has(nodeId)) busy.add(nodeId)
-    // And one whose interactive visual Nova is drawing (v9.109.0).
+    // And one whose interactive visual Nova is drawing (v10.1.0).
     for (const key of drawing) busy.add(key.slice(visualPrefix.length))
     return busy.size === expanding.size ? expanding : busy
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `writing` reads a module-level set; drafts change with it
@@ -857,7 +857,7 @@ export default function KnowledgeNetwork({
   const shownId = openId ?? lastOpen.current
   // A row unmounts without a mouseleave when its item opens.
   useEffect(() => setPointedId(null), [shownId])
-  // The shown item's visual job, if one has begun (v9.109.0).
+  // The shown item's visual job, if one has begun (v10.1.0).
   const shownVisual = useVisual(visualPrefix + (shownId ?? ''))
 
   // Same outer structure as below, so the canvas element (and its size

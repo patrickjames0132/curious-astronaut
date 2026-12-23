@@ -436,7 +436,7 @@ function rowOverflows(row: HTMLElement): boolean {
  *   graph, as something the item needs.
  * @param props.phrase Where the last Expand has got to.
  * @param props.visual Its interactive visual, embedded in the lesson
- *   (v9.109.0), once it has one or Nova is drawing it.
+ *   (v10.1.0), once it has one or Nova is drawing it.
  * @param props.onShowVisual Ask Nova for its visual ("Show me").
  * @param props.onClose Close the panel.
  * @returns The panel.
@@ -550,7 +550,7 @@ export default function KnowledgePanel({
   // (v9.78.0, Patrick), measured by `useFold` whenever the panel is resized
   // or what the footer holds changes.
   const footRef = useRef<HTMLElement>(null)
-  // The visual a Show me asked for comes into view as it appears (v9.109.0).
+  // The visual a Show me asked for comes into view as it appears (v10.1.0).
   const visualRef = useRef<HTMLDivElement>(null)
   const showAsked = useRef(false)
   useEffect(() => {
@@ -917,7 +917,7 @@ export default function KnowledgePanel({
                   <FigCard figure={figure} onEnlarge={onEnlarge} />
                 </div>
               ))}
-              {/* Its interactive visual (v9.109.0), after what the lesson
+              {/* Its interactive visual (v10.1.0), after what the lesson
                   teaches and before how it fits in. */}
               {node.lesson && visual && (
                 <div className="lesson-visual" ref={visualRef}>
@@ -1070,7 +1070,7 @@ export default function KnowledgePanel({
             )}
           </p>
         )}
-        {/* Show me (v9.109.0, Patrick): Nova draws the concept as an
+        {/* Show me (v10.1.0, Patrick): Nova draws the concept as an
             interactive visual, grounded in this lesson, embedded in it.
             Once the lesson is written, and until it has a visual. */}
         {onShowVisual && node.lesson && !draft && !visual && (

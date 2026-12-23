@@ -46,7 +46,7 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from ..agents import events, factory, streams, traversal
-from ..agents.failures import failure_reason
+from ..agents.failures import failure_message
 from ..agents.orchestrators import tutor
 from ..integrations import arxiv
 from ..services.graph import Provider
@@ -221,9 +221,9 @@ def api_expand() -> ResponseReturnValue:
     outline = _outline(str(paper_id)) if scope else []
     try:
         children = tutor.expand(item, path, references, existing, outline)
-    except Exception:
+    except Exception as error:
         log.exception("tutor expansion failed for %r", item.title)
-        return jsonify({"error": "Nova couldn't break this down — try again."}), 502
+        return jsonify({"error": failure_message("break this down", error)}), 502
     dumped = [child.model_dump() for child in children]
     cache.set(key, dumped)
     return jsonify({"children": dumped})
@@ -283,7 +283,7 @@ def api_widget() -> ResponseReturnValue:
     Returns:
         ``{source}``; HTTP 400 without a concept, 503 when the visualizer has
         no model set up, 502 when the model fails, each ``error`` saying why
-        (``agents.failures``, v9.109.0) so the reader knows whether trying
+        (``agents.failures``, v10.1.0) so the reader knows whether trying
         again can help.
     """
     payload = request.get_json(silent=True) or {}
@@ -317,7 +317,7 @@ def api_widget() -> ResponseReturnValue:
         )
     except Exception as error:
         log.exception("widget writing failed for %r", concept)
-        return jsonify({"error": f"Nova couldn't draw this: {failure_reason(error)}."}), 502
+        return jsonify({"error": failure_message("draw this", error)}), 502
     result = {"source": source}
     if not refining:
         cache.set(key, result)
@@ -393,9 +393,9 @@ def api_phrase() -> ResponseReturnValue:
         return jsonify(cached)
     try:
         child = tutor.name_phrase(phrase, item, path, existing)
-    except Exception:
+    except Exception as error:
         log.exception("phrase naming failed for %r", phrase[:80])
-        return jsonify({"error": "Nova couldn't expand this — try again."}), 502
+        return jsonify({"error": failure_message("expand this", error)}), 502
     result = {"child": child.model_dump() if child else None}
     cache.set(key, result)
     return jsonify(result)
@@ -524,9 +524,9 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
                     entry["summary"] = summary
                 cache.set(key, entry)
             yield sse(event.type, event.model_dump(exclude={"type"}))
-    except Exception:
+    except Exception as error:
         log.exception("lesson stream failed")
-        yield sse("error", {"message": "Nova hit an unexpected error."})
+        yield sse("error", {"message": failure_message("write this lesson", error)})
 
 
 @bp.post("/api/knowledge/lesson")
@@ -650,9 +650,9 @@ def api_fit() -> ResponseReturnValue:
         return jsonify({"text": cached})
     try:
         text = tutor.fit_section(item, body, needed_by)
-    except Exception:
+    except Exception as error:
         log.exception("fit section failed for %r", item.title)
-        return jsonify({"error": "Nova couldn't update how this fits in — try again."}), 502
+        return jsonify({"error": failure_message("update how this fits in", error)}), 502
     cache.set(key, text)
     return jsonify({"text": text})
 
@@ -723,11 +723,11 @@ def api_synthesis() -> ResponseReturnValue:
         return jsonify(cached)
     try:
         named = tutor.name_synthesis(members, toward, path)
-    except Exception:
+    except Exception as error:
         log.exception("synthesis naming failed for %r", [member.title for member in members])
-        return jsonify({"error": "Nova couldn't synthesize these — try again."}), 502
+        return jsonify({"error": failure_message("synthesize these", error)}), 502
     if not named.name:
-        return jsonify({"error": "Nova couldn't synthesize these — try again."}), 502
+        return jsonify({"error": "Nova couldn't synthesize these: the model answered with no name. Try again."}), 502
     dumped = named.model_dump()
     cache.set(key, dumped)
     return jsonify(dumped)
@@ -835,9 +835,9 @@ def api_place() -> ResponseReturnValue:
         return jsonify({"sections": {}})
     try:
         placed = tutor.place(sections, concepts)
-    except Exception:
+    except Exception as error:
         log.exception("placing concepts failed for %s", paper)
-        return jsonify({"error": "Nova couldn't place the course in the paper — try again."}), 502
+        return jsonify({"error": failure_message("place the course in the paper", error)}), 502
     by_section: dict[str, list[str]] = {}
     for name in concepts:
         for section_id in placed.get(name, []):

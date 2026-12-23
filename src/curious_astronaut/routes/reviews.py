@@ -26,6 +26,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..agents import factory
+from ..agents.failures import failure_message
 from ..agents.orchestrators import briefer
 from ..integrations import arxiv
 from ..integrations import semantic_scholar as s2
@@ -64,9 +65,9 @@ def api_reviews() -> ResponseReturnValue:
     except s2.S2Error:
         log.warning("criticisms: S2 failed for %s", paper["id"], exc_info=True)
         return jsonify({"error": "Semantic Scholar didn't answer — try again in a moment."}), 502
-    except Exception:
+    except Exception as error:
         log.exception("criticisms failed for %s", paper["id"])
-        return jsonify({"error": "The reviews couldn't be gathered — try again."}), 502
+        return jsonify({"error": failure_message("gather the reviews", error)}), 502
     return jsonify(card)
 
 
@@ -103,9 +104,9 @@ def api_review_notes() -> ResponseReturnValue:
     paper = {field: raw.get(field) for field in _PAPER_FIELDS}
     try:
         return jsonify(reviews.notes(paper, document, source, provider))
-    except Exception:
+    except Exception as error:
         log.exception("criticism notes failed for %s", paper["id"])
-        return jsonify({"error": "The criticisms couldn't be placed in the paper — try again."}), 502
+        return jsonify({"error": failure_message("place the criticisms in the paper", error)}), 502
 
 
 @bp.post("/api/reviews/briefing")
@@ -143,9 +144,8 @@ def api_reviews_briefing() -> ResponseReturnValue:
         try:
             for kind, value in reviews.briefing_events(paper, fresh=fresh, peek=peek):
                 yield sse(kind, {"text": value} if kind == "summary" else value)
-        except Exception:
+        except Exception as error:
             log.warning("criticisms: the briefing of %s failed", paper["id"], exc_info=True)
-            yield sse("error", {"message": "The model couldn't write the briefing — try again "
-                                           "in a moment."})
+            yield sse("error", {"message": failure_message("write the briefing", error)})
 
     return sse_response(frames())
