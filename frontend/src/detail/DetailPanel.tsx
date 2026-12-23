@@ -41,6 +41,7 @@ import DetailTools from './DetailTools'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import AuthorList from '../ui/AuthorList'
 import PaperLinks from '../ui/PaperLinks'
+import '../ui/skeleton.css'
 import './detail.css'
 
 /** Where one of a paper's Expand buttons stands. `fresh` marks a hop that

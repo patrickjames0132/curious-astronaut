@@ -37,6 +37,9 @@ News.tsx     — the In the news tab (stage 5): Find news, and each dated
 tabIcons.tsx — the tabs' marks (a sparkle, a question, a newspaper)
 TabAction.tsx — What's still open's and In the news's Find button, portalled
                into the controls row where What's new has Look again
+skeletons.tsx — the shimmering stand-ins: lines to come, and What's still
+               open's and In the news's lists to come (bar + three cards),
+               shown while the card loads and while Find runs
 relatedFrom.ts — how many newest citers are asked for related papers
                (Settings → Frontier), kept in localStorage, live
 window.ts    — the window: presets to ISO dates (pure, tested apart), the
@@ -250,13 +253,41 @@ at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
 same request, as Criticisms' gather does. The fetch registers in
 `tools/busy` under `frontier:<paper id>:` for the card home's spinner.
 
+## Loading, in place (v10.5.0)
+
+While the card looks, **its parts stay on screen** (`LoadingCard`;
+Patrick: not "the whole page being blank with a spinner and some short
+dialogue"): the header, the tabs and the window controls as ever (a window
+can be changed mid-look), "Looking for papers that cite it…" in the
+summary line's place, then the tab's parts, waiting. What's new: the
+briefing bar (`ui/BriefingPanel`'s `BriefingSkeleton`), the search and
+chips greyed, the bar's range to come, and the table's own header (the
+columns as they'll be laid out) over eight rows shimmering where the
+papers will be (`SKEL_WIDTHS` staggers each column's lines, so they don't
+stack like bricks). What's still open (`OpenLoading`, also while the rest
+of a window is still being found) and In the news (`NewsLoading`, also
+while the window is found): the tab's intro line and three cards' frames
+(its Find button waits for the tab itself, in the header's slot). The
+tabs' lists to come are `skeletons.tsx`'s, and **Find and Look again show
+them too** while they run, under the progress, as Look again shows the
+table's (v10.5.0, Patrick). The shimmer is `ui/skeleton.css`'s
+`.skel`; none of it takes the pointer.
+
 ## Saying what it is
 
 The line over the table counts the papers and names the window and
 provider (`summaryLine`). Caveats follow only when they apply (`caveats`):
 a count that's a lower bound (S2's ~9,000-citer ceiling), a list cut to the
 newest 1,000, and **OpenAlex's lag on arXiv papers**, which Patrick chose
-to state rather than patch in stage 1. An empty card says why
+to state rather than patch in stage 1. Each is **a yellow warning card**
+with a warning triangle (v10.5.0, Patrick), in `--warning-ink`, a light
+and dark pair in `index.css`, **floating over the card's bottom-right
+corner** (`Caveats`), off the busy line under the header, and **closable**
+(Patrick: not a card to see every time). A closed caveat is remembered in
+localStorage (`frontier.dismissedCaveats`) as `provider|paper|caveat`, so
+it stays closed through window changes and visits; it comes back only for
+a paper never seen, another provider, or **Look again** (`reopenCaveats`,
+which also remounts the stack by its `key`). An empty card says why
 (`emptyReason`): the provider doesn't know the paper, or nothing cited it
 in the window.
 
@@ -283,7 +314,8 @@ A panel between the caveats and the search (`Briefing.tsx`, which hands
 the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
 paper citations and the theme chips; one panel with the Criticisms card's
 since v9.104.0, so a fix to it lands in both), folded to one
-line ("Briefing · 4 themes · from 80 of 312 papers") until opened, by the
+line ("Briefing · 4 themes · from 80 of 312 papers") until opened (writing,
+its outline wears the chat bar's turning ring, in green, v10.5.0), by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
 /api/frontier/briefing`: one model call per window
@@ -298,6 +330,13 @@ without the researcher's model (`useFeatureReady('briefing')`).
   `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a
   remount mid-write rejoins); its numbers stay plain until the whole
   arrives with their papers, then turn into buttons.
+* **Stop** (v10.5.0, Patrick: "stop a briefing agent in the middle of its
+  write"), beside "Writing" while it writes: the request is aborted
+  (`fetchFrontierBriefing`'s `signal`), so the dev server, its next frame
+  undeliverable, closes the stream and the model call with it. Nothing of
+  it is kept (the server caches a briefing only once whole); the panel goes
+  back to the briefing it was replacing, or to Write briefing. Writing,
+  the panel's outline wears the chat bar's turning ring.
 * **Citations** are the rows': each `[n]` in the summary is a small numbered
   button that opens its paper as its own thread, its title in the tooltip;
   the server already struck any number that isn't a row.
@@ -333,9 +372,15 @@ clipped rather than removed, as its accessible name.
 What's still open works like the briefing: **Find open questions** on the
 reader's word (`POST /api/frontier/open`; Patrick, 2026-12-21: opt-in, like
 the briefing), answers and requests kept per window (`ANSWERS`, `ASKING`),
-a quiet `peek` on load so a refresh keeps the day's answer, and **Find
-again** for a fresh one (not "Look again", which re-asks the provider for
-the papers). While it works, a sage progress bar and "Reading papers, 12 of
+a quiet `peek` on load so a refresh keeps the day's answer, and **Look
+again** for a fresh one. (It was "Find again" until v10.5.0, to keep it
+apart from What's new's Look again, which re-asks the provider for the
+papers; Patrick renamed it for consistency: each tab's one button in that
+row, once it has an answer, says Look again for its own tab's work.) While the
+quiet peek is out, the button's place holds a shimmer (`TabAction`'s
+`checking`, the tab's `peeking` state), so it doesn't flash "Find open
+questions" before a kept answer turns it into Look again; In the news
+does the same. While it works, a sage progress bar and "Reading papers, 12 of
 30" as each render arrives, then "Finding the open questions" (`PROGRESS`,
 a store a remount rejoins).
 
@@ -391,7 +436,7 @@ will do; after one, what was read follows the range line's count ("1–5 of
   at first), tinted green by `--pager-ink`. The numbers run on across the
   pages; the page and Per page are kept per window for the session, and a
   fresh search starts at page 1.
-* **Leaving mid-search** (Find again, then away and back) shows the search
+* **Leaving mid-search** (Look again, then away and back) shows the search
   still under way, not the answer it's replacing; the briefing's Write
   again likewise (Patrick, 2026-12-22: it showed the old text, and no sign
   it was writing).
@@ -439,7 +484,7 @@ the tab and the card home's Frontier card spin (`frontier:<id>:news:…` in
   session; a new search goes back to page one. A run keeps at most twelve
   items.
 * Kept for the day on the server and peeked on load (`peekFrontierNews`),
-  as the briefing and the open questions are; Find again searches anew.
+  as the briefing and the open questions are; Look again searches anew.
   Greyed without the web scout's model (`useFeatureReady('news')`); a
   vendor that can't search the web (a local Ollama model) is told by the
   server's 503, shown with Try again.
@@ -462,7 +507,7 @@ by Esc and Close, the tab's and card home's spinners while finding and
 while writing the briefing, opening a quoted paper, a
 kept answer with its empty reason, a failure and its retry; its client's
 stream in the same API test), In the news (found on the word with its
-spinners, the items' dates, bylines, links and topics, Find again, a
+spinners, the items' dates, bylines, links and topics, Look again, a
 failure and its retry, the empty reason; its client in the same API test),
 the dots and the Citers/Related chips, the page box and
 « », window changes and the custom dates' Search, the head start from

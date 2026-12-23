@@ -33,7 +33,13 @@ ui/
                          and the Criticisms card's, one since v9.104.0.
                          The card gives its key, writer, wording, what a
                          `[n]` opens and anything under the summary;
-                         `--briefing-ink` tints it (`briefingPanel.css`)
+                         `--briefing-ink` tints it (`briefingPanel.css`).
+                         Writing, its outline wears the chat bar's turning
+                         ring in that ink, and Stop ends it (the request
+                         aborted, the model call with it, nothing kept,
+                         back to the briefing it replaced) (v10.5.0);
+                         `BriefingSkeleton` holds its place while a card
+                         loads
   openInFull.tsx       — a card's full view, `FullView` (a click lifts it
                          to the middle over a darkened page, then grows
                          it; one component since v9.104.0, its dim,
@@ -61,6 +67,10 @@ ui/
                          word saying what's under way: the Citation Graph's
                          working word (v9.73.0) and Frontier's briefing
                          "Writing…" (shared since v9.95.0)
+  skeleton.css         — the loading shimmer, `.skel` (and `.skel-text`, a
+                         line to come): the detail panel's, shared since
+                         v10.5.0 with the Criticisms and Frontier cards,
+                         which load with their parts on screen
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)

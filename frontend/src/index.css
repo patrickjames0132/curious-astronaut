@@ -25,6 +25,8 @@
      helmet's ^_^, and the seed's colour on the graph, which is what these
      chips make. (Teal until v8.7.0; it sat too close to glass blue.) */
   --seed-ref: #e8b44a;
+  /* A caution's yellow: Frontier's caveats (v10.5.0). */
+  --warning-ink: #f5c84c;
   /* The Reader card's accent (v8.37.0): coral, a third hue beside the Citation
      Graph's glass blue and the Knowledge Graph's gold. */
   --reader-ink: #f08c7c;
@@ -173,6 +175,7 @@
   --bolt: var(--seed-ref);
   --accent-strong: #2f7f9c;
   --seed-ref: #8c600b;
+  --warning-ink: #8a6100;
   --reader-ink: #b4473a;
   /* What a Reader Assistant answer lights in the paper, and its quotes (v8.48.0):
      the Reader's own red, not gold, which the Knowledge Graph's notes use there

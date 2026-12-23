@@ -534,7 +534,8 @@ export const CRITICISMS_TOUR: TourStep[] = [
     body:
       'Write briefing has Nova sum up the criticisms below: what the field objects to most, ' +
       'what has been addressed and at what cost, and what is still open. Each number is a ' +
-      'criticism: click one to open it in full. It’s written once and kept with the card.',
+      'criticism: click one to open it in full. Stop ends it mid-write. It’s written once ' +
+      'and kept with the card.',
   },
   {
     target: '[data-tour="criticisms-filters"]',
@@ -661,7 +662,8 @@ export const FRONTIER_TOUR: TourStep[] = [
       'Scholar or OpenAlex, whichever this paper was opened with. On Semantic Scholar, it ' +
       'also counts the related papers: new work it recommends for the newest citers that ' +
       'doesn’t cite this paper (how many citers it asks is in Settings → Frontier). Any ' +
-      'caveats about the count follow underneath.',
+      'caveats about the count appear as yellow notes in the bottom-right corner: close ' +
+      'one and it stays closed for this paper until Look again.',
   },
   {
     target: '[data-tour="frontier-briefing"]',
@@ -671,8 +673,8 @@ export const FRONTIER_TOUR: TourStep[] = [
       'Write briefing has Nova read these papers (up to 80: the most cited, and the related ' +
       'ones most citers recommended) and write a short summary of where the field went, ' +
       'each claim numbered to its paper, plus the few themes they fall into. Click a number ' +
-      'to open that paper, or a theme to show only its papers. One model call per window, ' +
-      'kept for the day; click the title to fold it away.',
+      'to open that paper, or a theme to show only its papers. Stop ends it mid-write. One ' +
+      'model call per window, kept for the day; click the title to fold it away.',
   },
   {
     target: '[data-tour="frontier-open"]',

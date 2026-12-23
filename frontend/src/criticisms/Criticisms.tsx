@@ -44,6 +44,7 @@ import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import { openReaderAt } from '../reader/openReaderAt'
 import QuoteTools from '../ui/QuoteTools'
+import { BriefingSkeleton } from '../ui/BriefingPanel'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
@@ -502,6 +503,94 @@ function CriticismPair({
 }
 
 /**
+ * One pair of cards still to come: the pair's own frame, the problem's
+ * number, headline, count, summary and quote shimmering, the arrow, and
+ * the ways' kicker and lines.
+ *
+ * @returns The pair.
+ */
+function SkeletonPair() {
+  const lines = (widths: number[]) =>
+    widths.map((width, index) => (
+      <span key={index} className="skel skel-text" style={{ width: `${width}%` }} />
+    ))
+  return (
+    <article className="criticism criticism-skeleton" aria-hidden="true">
+      <div className="criticism-cell">
+        <section className="criticism-card criticism-problem">
+          <header className="criticism-side-head">
+            <h2>
+              <span className="criticism-number skel criticism-number-skel" />
+              <span className="skel skel-text criticism-title-skel" />
+            </h2>
+            {lines([38, 96, 82])}
+          </header>
+          <div className="criticism-scroll">{lines([100, 92, 64, 44])}</div>
+        </section>
+      </div>
+      <div className="criticism-link">
+        <svg
+          className="criticism-arrow"
+          viewBox="0 0 40 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path className="criticism-arrow-shaft" d="M4 12h28" />
+          <path d="M27 5l7 7-7 7" />
+        </svg>
+      </div>
+      <div className="criticism-cell">
+        <section className="criticism-card criticism-ways">{lines([42, 88, 100, 70, 36])}</section>
+      </div>
+    </article>
+  )
+}
+
+/**
+ * The card while it gathers (v10.5.0, Patrick: not a blank page with a
+ * spinner, but the card's parts on screen, filling in): what it's doing in
+ * the provenance line's place, the briefing bar waiting, the filters and
+ * pager greyed with their counts to come, and three pairs shimmering where
+ * the criticisms will be.
+ *
+ * @returns The card's body, loading.
+ */
+function LoadingCard() {
+  return (
+    <>
+      <div className="criticisms-top">
+        <p className="criticisms-source criticisms-loading" role="status">
+          <span className="spin" /> Reading what later papers said about it… about half a minute.
+          Explore elsewhere meanwhile if you like: it keeps going without you.
+        </p>
+      </div>
+      <BriefingSkeleton className="criticisms-briefing" />
+      <div className="criticisms-bar is-waiting" aria-hidden="true">
+        <div className="criticisms-filters">
+          {['All', 'Addressed', 'Not yet addressed'].map((label) => (
+            <span key={label} className="criticisms-filter">
+              {label} <span className="skel criticisms-count-skel" />
+            </span>
+          ))}
+        </div>
+        <div className="criticisms-paging">
+          <span className="skel criticisms-range-skel" />
+        </div>
+      </div>
+      <div className="criticisms-list">
+        {[0, 1, 2].map((index) => (
+          <SkeletonPair key={index} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+/**
  * Render a paper thread's Criticisms card.
  *
  * @param props Component props.
@@ -747,13 +836,7 @@ export default function Criticisms({
                 ways and stay live.
               </p>
             </header>
-            {state.status === 'loading' && (
-              <p className="criticisms-loading">
-                <span className="spin" /> Reading what later papers said about it… this takes about
-                half a minute. Feel free to explore elsewhere and come back: it keeps going without
-                you.
-              </p>
-            )}
+            {state.status === 'loading' && <LoadingCard />}
             {state.status === 'error' && (
               <p className="criticisms-error">
                 {state.message}{' '}
