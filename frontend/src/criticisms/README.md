@@ -197,6 +197,9 @@ recent conversation rather than the field's verdict.
   with their counts to come and the range to come, and three pairs in
   their own frames (`SkeletonPair`) shimmering where the criticisms will
   be (`ui/skeleton.css`'s `.skel`). None of it takes the pointer.
+  Gather again's place reads "Gathering…" meanwhile, in
+  `ui/workingRing.css`'s working ring in orange (v10.6.0), as Frontier's
+  Look again does.
 - **Error**, with "Try again", which asks fresh.
 - **Empty**, saying why (`emptyReason`): Semantic Scholar doesn't know the
   paper, no widely cited paper cites it yet, or none of the sentences read

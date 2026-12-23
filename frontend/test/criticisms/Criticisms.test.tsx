@@ -154,6 +154,8 @@ it('keeps the card’s parts on screen while it gathers, shimmering where data g
     /All.*Addressed.*Not yet addressed/,
   )
   expect(document.querySelectorAll('.criticism-skeleton')).toHaveLength(3)
+  // Gather again's place says so, in the working ring (v10.6.0).
+  expect(document.querySelector('.criticisms-again.working-ring')?.textContent).toMatch(/Gathering/)
   // None of it takes a click: the filters aren't buttons yet.
   expect(screen.queryByRole('button', { name: /^All/ })).toBeNull()
   finish(CARD)

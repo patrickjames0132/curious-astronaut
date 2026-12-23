@@ -672,7 +672,16 @@ it('shows a narrower window at once from a wider card, and a wider one from a st
 it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.5.0)', async () => {
   vi.spyOn(api, 'fetchFrontier').mockImplementation(() => new Promise(() => {}))
   mount()
-  expect(screen.getByRole('status').textContent).toMatch(/Looking for papers that cite it/)
+  expect(document.querySelector('.frontier-loading')?.textContent).toMatch(
+    /Looking for papers that cite it/,
+  )
+  // What's new's tab spins for its look, as the others do for theirs (v10.6.0).
+  const newTab = screen.getByRole('tab', { name: /What’s new/ })
+  expect(
+    within(newTab).getByRole('status', { name: 'Looking for papers that cite it' }),
+  ).toBeTruthy()
+  // Look again's place says so, in the working ring (v10.6.0).
+  expect(document.querySelector('.frontier-again.working-ring')?.textContent).toMatch(/Looking/)
   // The window controls stay usable; the rest waits, greyed.
   expect(screen.getByRole('group', { name: 'Time window' })).toBeTruthy()
   const waiting = document.querySelector('.frontier-waiting')!
@@ -687,6 +696,22 @@ it('keeps the card’s parts on screen while it looks, shimmering where data goe
   // And In the news.
   fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
   expect(document.querySelectorAll('.frontier-news-skel')).toHaveLength(3)
+})
+
+it('says it’s looking in Look again’s place, in the working ring, on Look again (v10.6.0)', async () => {
+  const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  mount()
+  await screen.findByText('Citer 0')
+  fetch.mockImplementation(() => new Promise(() => {}))
+  fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
+  const pill = await waitFor(() => {
+    const found = document.querySelector('.frontier-again.working-ring')
+    if (!found) throw new Error('no working pill')
+    return found
+  })
+  expect(pill.querySelector('.spin')).toBeTruthy()
+  expect(pill.textContent).toMatch(/Looking/)
 })
 
 it('offers a retry on failure, and says why a card is empty', async () => {
@@ -759,6 +784,7 @@ it('finds open questions on the word, with progress, quotes and who raised them'
   expect(document.querySelectorAll('.frontier-question-skel')).toHaveLength(3)
   // A spinner on the tab, and on the card home's Frontier card (busy).
   expect(screen.getByRole('status', { name: 'Finding open questions' })).toBeTruthy()
+  expect(document.querySelector('.frontier-working')?.classList.contains('working-ring')).toBe(true)
   expect(isBusy('frontier:CorpusId:1:open:')).toBe(true)
   finish(OPEN)
   expect(await screen.findByText('Can long horizons be learned?')).toBeTruthy()

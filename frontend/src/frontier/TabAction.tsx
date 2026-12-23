@@ -16,6 +16,7 @@
 
 import { createPortal } from 'react-dom'
 import WorkingDots from '../ui/WorkingDots'
+import '../ui/workingRing.css'
 
 /**
  * The tab's button, or what it's doing, in the controls row.
@@ -59,7 +60,11 @@ export default function TabAction({
         <span className="skel frontier-checking-skel" />
       </span>
     ) : working !== null ? (
-      <span className="frontier-again frontier-working" aria-live="polite" title={working}>
+      <span
+        className="frontier-again frontier-working working-ring"
+        aria-live="polite"
+        title={working}
+      >
         <span className="spin" />
         <span className="frontier-again-label">
           {working}

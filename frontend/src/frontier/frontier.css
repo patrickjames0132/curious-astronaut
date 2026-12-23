@@ -788,12 +788,8 @@ span.frontier-quote-paper {
 .frontier-tab-action:empty {
   display: none;
 }
-/* A first search, not yet run: in the card's green, as the briefing's
-   Write button is. */
-.frontier-again.first {
-  border-color: color-mix(in srgb, var(--frontier-ink) 55%, var(--border));
-  color: var(--text-strong);
-}
+/* A first search, not yet run, looks like every other button here: green
+   only on hover (v10.6.0, Patrick; it wore the green outline at rest). */
 .frontier-again:disabled {
   opacity: 0.5;
   cursor: default;
@@ -802,6 +798,10 @@ span.frontier-quote-paper {
   border-color: var(--border);
 }
 /* The work running in the button's place. */
+/* Working, the pill wears the working ring (ui/workingRing.css) in green. */
+.frontier-again {
+  --ring-ink: var(--frontier-ink);
+}
 .frontier-again.frontier-working {
   color: var(--muted);
   cursor: default;

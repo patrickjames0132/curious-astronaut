@@ -31,6 +31,7 @@ import { trackBusy } from '../tools/busy'
 import Fold from './Fold'
 import WorkingDots from './WorkingDots'
 import './skeleton.css'
+import './workingRing.css'
 import './briefingPanel.css'
 
 /** What every briefing has: its summary, citations as `[n]`. */
@@ -404,7 +405,7 @@ export default function BriefingPanel<Brief extends BriefingLike>({
 
   return (
     <section
-      className={`briefing ${className}${(open && briefing) || live ? ' open' : ''}${writing ? ' is-writing' : ''}`}
+      className={`briefing ${className}${(open && briefing) || live ? ' open' : ''}${writing ? ' is-writing working-ring' : ''}`}
       aria-busy={writing || undefined}
       data-tour={tour}
     >

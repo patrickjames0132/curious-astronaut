@@ -116,6 +116,7 @@ it('turns the ring round its outline while it writes (v10.5.0)', async () => {
   expect(panel.classList.contains('is-writing')).toBe(false)
   fireEvent.click(await screen.findByRole('button', { name: 'Write briefing' }))
   expect(panel.classList.contains('is-writing')).toBe(true)
+  expect(panel.classList.contains('working-ring')).toBe(true)
   expect(panel.getAttribute('aria-busy')).toBe('true')
   await act(async () => finish({ summary: 'Done.' }))
   expect(panel.classList.contains('is-writing')).toBe(false)
