@@ -28,7 +28,7 @@ import json
 
 import pytest
 from pydantic_ai import NativeOutput
-from pydantic_ai.messages import ModelResponse, RetryPromptPart, TextPart
+from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 
 from curious_astronaut.agents.workers.search.web import main as web
@@ -122,8 +122,10 @@ def test_an_empty_first_answer_is_sent_back_to_search():
     seen: list = []
     result = web.agent.run_sync("Millennium status", model=scripted_findings(EMPTY, FOUND, seen=seen))
     assert result.output.sources[0].url == "https://www.claymath.org/"
-    retry = [part for part in seen[1][-1].parts if isinstance(part, RetryPromptPart)]
-    assert retry and "Run your web searches now" in str(retry[0].content)
+    # pydantic-ai 2.83 sends native output's send-back as a user prompt
+    # wrapped in retry feedback, where 2.53 sent a RetryPromptPart.
+    sent_back = " ".join(str(part.content) for part in seen[1][-1].parts)
+    assert "Run your web searches now" in sent_back
 
 
 def test_a_second_empty_answer_is_believed():
@@ -266,3 +268,19 @@ def test_paper_leads_are_not_part_of_what_the_model_returns():
     """The model's schema stays ``WebFindings``: the leads are ``scout``'s own
     bookkeeping, and a field the model could fill would invite it to."""
     assert "paper_leads" not in web.WebFindings.model_json_schema()["properties"]
+
+
+def test_the_search_budget_goes_only_to_a_model_that_can_apply_it():
+    """pydantic-ai 2.83 refuses a web search whose ``max_uses`` the model
+    can't apply (Gemini), so it's left off there and kept for Anthropic."""
+    from pydantic_ai.models.anthropic import AnthropicModel
+    from pydantic_ai.models.google import GoogleModel
+    from pydantic_ai.providers.anthropic import AnthropicProvider
+    from pydantic_ai.providers.google import GoogleProvider
+
+    claude = AnthropicModel("claude-haiku-5-5", provider=AnthropicProvider(api_key="x"))
+    gemini = GoogleModel("gemini-flash-lite-latest", provider=GoogleProvider(api_key="x"))
+    budget = int(web.BUDGETS["max_uses"])
+    assert web._web_search(claude).max_uses == budget
+    assert web._web_search(gemini).max_uses is None
+    assert web._web_search("stub-model").max_uses == budget

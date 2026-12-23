@@ -19,8 +19,11 @@ crowd out the researcher's own context.
 
 The search itself is a provider-side capability, so the retrieval runs on the
 vendor's infrastructure and ``max_uses`` enforces the budget for us — on
-Anthropic. On OpenAI, PydanticAI doesn't send it, so the model sets its own
-pace.
+Anthropic. Elsewhere (Google, OpenAI) the vendor has no such limit, so the
+model sets its own pace: the limit is sent only to a model that can apply it
+(``_web_search``). Until pydantic-ai 2.83 it was sent to every model and
+quietly dropped where unsupported; 2.83 refuses the whole search instead,
+which left every Gemini web search empty (2026-12-22).
 
 **Not every vendor has one.** A local Ollama model cannot search the web at
 all, and since v7.13.0 an agent may be pointed at one. The scout handles that
@@ -43,6 +46,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
 from pydantic_ai.capabilities import WebSearch
+from pydantic_ai.native_tools import WebSearchTool
 
 from .... import factory, prompts
 from .config import AGENT_ID, BUDGETS, SKILLS, SYSTEM_PROMPT
@@ -296,6 +300,31 @@ def _split_papers(sources: list[WebSource]) -> tuple[list[WebSource], list[str]]
     return pages, leads
 
 
+def _web_search(model: object) -> WebSearch:
+    """The web search capability, with the search budget where the model can apply it.
+
+    ``max_uses`` is a restriction: pydantic-ai (2.83+) refuses to send the
+    tool to a model that can't apply it, rather than drop it quietly, so a
+    Gemini scout's every search failed. Anthropic applies it; Google and
+    OpenAI have no such limit, so there the search goes without it and the
+    model sets its own pace, as it did before 2.83.
+
+    Args:
+        model: The model the scout runs on (a stand-in without the hook, in
+            tests, gets the budget).
+
+    Returns:
+        The capability to attach.
+    """
+    budget = int(BUDGETS["max_uses"])
+    unsupported = getattr(model, "unsupported_native_tool_settings", None)
+    try:
+        refused = unsupported(WebSearchTool(max_uses=budget)) if unsupported else frozenset()
+    except NotImplementedError:  # a FallbackModel: each candidate decides; keep the budget
+        refused = frozenset()
+    return WebSearch() if "max_uses" in refused else WebSearch(max_uses=budget)
+
+
 async def scout(need: str) -> WebReport:
     """Search the web for a stated need and report what it established.
 
@@ -322,6 +351,7 @@ async def scout(need: str) -> WebReport:
             ),
             sources=[],
         )
+    model = factory.model_for(AGENT_ID)
     try:
         # `capabilities=`, not `tools=`: the search runs provider-side and never
         # reaches this process, so PydanticAI attaches it as a capability of the
@@ -333,11 +363,7 @@ async def scout(need: str) -> WebReport:
         # list). Passed per run, like the model, so switching this agent's vendor
         # in settings re-decides the capability instead of keeping the boot-time
         # answer forever.
-        result = await agent.run(
-            need,
-            model=factory.model_for(AGENT_ID),
-            capabilities=[WebSearch(max_uses=int(BUDGETS["max_uses"]))],
-        )
+        result = await agent.run(need, model=model, capabilities=[_web_search(model)])
     except Exception as exc:
         log.warning("web scout failed for %r: %s", need, exc, exc_info=True)
         return WebReport(summary=f"Web search failed: {exc}", sources=[])
