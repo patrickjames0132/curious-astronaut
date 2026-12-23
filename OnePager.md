@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.7.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.8.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -912,13 +912,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **Better hover colors for the blue buttons in the Skills, embedding
-      and re-chunking modals** — from Patrick, 2026-12-22. Their primary
-      (blue) buttons' hover-on and hover-off highlight colors look off;
-      give them a better hover state, the same in all three (Nova Skills'
-      modal, the embedding-model modal, the Library's Re-chunk form). Not
-      started.
 
 - [ ] **What a near-empty exploration shows** — from Patrick,
       2026-12-23, a follow-up to Sources in Explorations (v10.7.0). An

@@ -244,20 +244,37 @@
 
 /* --- the Library modal (v10.7.0) ----------------------------------------- */
 
-/* The 9.x modal's width, in the house dialog's frame (`.library-dialog`):
-   its body scrolls under the header, which stays. */
+/* The 9.x modal's width, in the house dialog's frame (`.library-dialog`).
+   It holds one height whatever it lists (Patrick: scroll the list, don't
+   grow the modal): the header, the blurb and the adding stay, and the
+   arrivals and sources scroll under them (`.library-scroll`). On a screen
+   too short for even that, the body scrolls as a whole. */
 .library-dialog.library-wide {
   width: min(680px, 92vw);
-  max-height: min(760px, 88vh);
+  height: min(485px, 85vh);
   display: flex;
   flex-direction: column;
 }
 .library-wide .dialog-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
   overflow-y: auto;
+}
+.library-scroll {
+  flex: 1 1 0;
+  /* Four rows in view at least (Patrick); past that the body scrolls too. */
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  /* Room for the rows' borders and the scrollbar, without shifting them. */
+  margin: 0 -6px 0 0;
+  padding: 0 6px 1px 0;
 }
 .library-add {
   display: flex;

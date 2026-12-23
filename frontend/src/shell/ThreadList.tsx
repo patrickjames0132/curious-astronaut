@@ -195,10 +195,11 @@ export default function ThreadList({
         }}
         menu={[
           {
-            label: '✕ Remove from this exploration',
+            label: '✕ Remove',
             title:
               'Take it out of this exploration: Nova stops searching it here. It stays in your library, and in any other exploration holding it.',
             onSelect: () => dispatch(sourceLeft({ explorationId: record.id, sourceId })),
+            danger: true,
           },
         ]}
       />

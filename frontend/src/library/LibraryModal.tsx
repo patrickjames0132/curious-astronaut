@@ -152,132 +152,138 @@ export default function LibraryModal({
         )}
       </p>
       <AddSourceForm into={pickFor?.id} onOpenSettings={onOpenSettings} />
-      {work.arrivals.length > 0 && (
-        <div className="library-arrivals">
-          {work.arrivals.map((arrival) => (
-            <ArrivalRow key={arrival.id} arrival={arrival} />
-          ))}
-        </div>
-      )}
-      <div className="sources-list">
-        {loading && sources.length === 0 ? (
-          <div className="sources-empty">Loading…</div>
-        ) : sources.length === 0 ? (
-          work.arrivals.length === 0 && <div className="sources-empty">No sources yet.</div>
-        ) : (
-          sources.map((source) => {
-            const rechunking = work.rechunking?.id === source.id
-            const failure = work.rechunkError?.id === source.id ? work.rechunkError.message : null
-            const isHeld = held.has(source.id)
-            return (
-              <div key={source.id} className={`source-row${isHeld ? ' is-held' : ''}`}>
-                <div className="source-meta">
-                  <div className="source-title" title={source.origin || source.title}>
-                    {source.kind === 'url' ? '🔗' : '📄'} {source.title}
+      {/* The modal holds its height; the arrivals and sources scroll
+          here, under the adding, which stays (Patrick). */}
+      <div className="library-scroll">
+        {work.arrivals.length > 0 && (
+          <div className="library-arrivals">
+            {work.arrivals.map((arrival) => (
+              <ArrivalRow key={arrival.id} arrival={arrival} />
+            ))}
+          </div>
+        )}
+        <div className="sources-list">
+          {loading && sources.length === 0 ? (
+            <div className="sources-empty">Loading…</div>
+          ) : sources.length === 0 ? (
+            work.arrivals.length === 0 && <div className="sources-empty">No sources yet.</div>
+          ) : (
+            sources.map((source) => {
+              const rechunking = work.rechunking?.id === source.id
+              const failure = work.rechunkError?.id === source.id ? work.rechunkError.message : null
+              const isHeld = held.has(source.id)
+              return (
+                <div key={source.id} className={`source-row${isHeld ? ' is-held' : ''}`}>
+                  <div className="source-meta">
+                    <div className="source-title" title={source.origin || source.title}>
+                      {source.kind === 'url' ? '🔗' : '📄'} {source.title}
+                    </div>
+                    <div className="source-sub">{sourceLine(source, figureScans[source.id])}</div>
                   </div>
-                  <div className="source-sub">{sourceLine(source, figureScans[source.id])}</div>
-                </div>
-                <div className="source-actions">
-                  {pickFor &&
-                    (isHeld ? (
-                      <>
-                        <span className="source-held" title="This exploration holds it">
-                          ✓ Added
-                        </span>
-                        {/* Out of this exploration alone: the source stays
+                  <div className="source-actions">
+                    {pickFor &&
+                      (isHeld ? (
+                        <>
+                          <span className="source-held" title="This exploration holds it">
+                            ✓ Added
+                          </span>
+                          {/* Out of this exploration alone: the source stays
                             in the library (Patrick). */}
+                          <button
+                            type="button"
+                            className="btn-ghost btn-small source-unadd"
+                            aria-label={`Take ${source.title} out of this exploration`}
+                            title={`Take it out of “${pickFor.title}”. It stays in your library, and its chats stay.`}
+                            onClick={() =>
+                              dispatch(
+                                sourceLeft({ explorationId: pickFor.id, sourceId: source.id }),
+                              )
+                            }
+                          >
+                            ✕
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          className="btn-ghost btn-small source-unadd"
-                          aria-label={`Take ${source.title} out of this exploration`}
-                          title={`Take it out of “${pickFor.title}”. It stays in your library, and its chats stay.`}
+                          className="btn-primary btn-small"
+                          aria-label={`Add ${source.title}`}
+                          title={`Add it to “${pickFor.title}”: read it there, and Nova searches it`}
                           onClick={() =>
-                            dispatch(sourceLeft({ explorationId: pickFor.id, sourceId: source.id }))
+                            dispatch(
+                              sourcesAdded({
+                                explorationId: pickFor.id,
+                                sources: [{ id: source.id, title: source.title }],
+                              }),
+                            )
                           }
                         >
-                          ✕
+                          Add
+                        </button>
+                      ))}
+                    {!pickFor && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-small"
+                          disabled={locked}
+                          onClick={() => setEditing(editing === source.id ? null : source.id)}
+                          title="Cut this source into passages another way"
+                        >
+                          Re-chunk
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-small is-danger"
+                          disabled={rechunking}
+                          onClick={() =>
+                            void dispatch(removeSource({ id: source.id, before: onRemoving }))
+                          }
+                          aria-label={`Remove ${source.title}`}
+                          // Its figures already shown in lessons and answers are
+                          // pinned (v9.56.0), so those stay.
+                          title="Remove it from your library and from every exploration holding it. Their chats stay; figures from it already shown in lessons and answers stay cached."
+                        >
+                          Remove
                         </button>
                       </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn-primary btn-small"
-                        aria-label={`Add ${source.title}`}
-                        title={`Add it to “${pickFor.title}”: read it there, and Nova searches it`}
-                        onClick={() =>
-                          dispatch(
-                            sourcesAdded({
-                              explorationId: pickFor.id,
-                              sources: [{ id: source.id, title: source.title }],
-                            }),
-                          )
-                        }
-                      >
-                        Add
-                      </button>
-                    ))}
-                  {!pickFor && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn-ghost btn-small"
-                        disabled={locked}
-                        onClick={() => setEditing(editing === source.id ? null : source.id)}
-                        title="Cut this source into passages another way"
-                      >
-                        Re-chunk
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost btn-small is-danger"
-                        disabled={rechunking}
-                        onClick={() =>
-                          void dispatch(removeSource({ id: source.id, before: onRemoving }))
-                        }
-                        aria-label={`Remove ${source.title}`}
-                        // Its figures already shown in lessons and answers are
-                        // pinned (v9.56.0), so those stay.
-                        title="Remove it from your library and from every exploration holding it. Their chats stay; figures from it already shown in lessons and answers stay cached."
-                      >
-                        Remove
-                      </button>
-                    </>
-                  )}
-                </div>
-                {editing === source.id && (
-                  <RechunkForm
-                    initial={source.chunking ?? defaultChunking ?? FALLBACK_SPEC}
-                    maxTokens={maxTokens}
-                    disabled={!!work.rechunking}
-                    onSubmit={(spec) => {
-                      void dispatch(rechunk({ id: source.id, spec }))
-                        .unwrap()
-                        .then((done) => {
-                          if (done) setEditing(null)
-                        })
-                    }}
-                    onCancel={() => setEditing(null)}
-                  />
-                )}
-                {rechunking && (
-                  <div className="rechunk-progress">
-                    <span className="spin" />{' '}
-                    {work.rechunking?.pct != null
-                      ? `embedding ${Math.round(work.rechunking.pct * 100)}%`
-                      : 'reading…'}
-                    <div className="upload-bar">
-                      <div
-                        className="upload-bar-fill"
-                        style={{ width: `${Math.round((work.rechunking?.pct ?? 0) * 100)}%` }}
-                      />
-                    </div>
+                    )}
                   </div>
-                )}
-                {failure && <div className="upload-err">{failure}</div>}
-              </div>
-            )
-          })
-        )}
+                  {editing === source.id && (
+                    <RechunkForm
+                      initial={source.chunking ?? defaultChunking ?? FALLBACK_SPEC}
+                      maxTokens={maxTokens}
+                      disabled={!!work.rechunking}
+                      onSubmit={(spec) => {
+                        void dispatch(rechunk({ id: source.id, spec }))
+                          .unwrap()
+                          .then((done) => {
+                            if (done) setEditing(null)
+                          })
+                      }}
+                      onCancel={() => setEditing(null)}
+                    />
+                  )}
+                  {rechunking && (
+                    <div className="rechunk-progress">
+                      <span className="spin" />{' '}
+                      {work.rechunking?.pct != null
+                        ? `embedding ${Math.round(work.rechunking.pct * 100)}%`
+                        : 'reading…'}
+                      <div className="upload-bar">
+                        <div
+                          className="upload-bar-fill"
+                          style={{ width: `${Math.round((work.rechunking?.pct ?? 0) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {failure && <div className="upload-err">{failure}</div>}
+                </div>
+              )
+            })
+          )}
+        </div>
       </div>
     </LibraryDialog>
   )

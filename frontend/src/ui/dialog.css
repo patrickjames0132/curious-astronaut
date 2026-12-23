@@ -102,10 +102,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    filter 0.15s;
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 /* A row's own small actions (a skill's Edit and Remove). */
 .btn-small {
@@ -118,8 +118,17 @@
   background: var(--accent);
   color: var(--bg);
 }
+/* Its hover (Patrick, 2026-12-22: the old one looked off): the blue moves
+   toward the text colour, lighter on dark and deeper on light, with a soft
+   ring in the same blue, both easing in and out. A brightness filter did
+   this until then, washing the pale dark-theme blue out and fading muddily. */
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.1);
+  background: color-mix(in srgb, var(--accent) 82%, var(--text-strong));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.btn-primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--bg));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .btn-secondary {
   border: 1px solid var(--border);

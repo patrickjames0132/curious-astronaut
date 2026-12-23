@@ -10,7 +10,7 @@ graph together. The ellipsis opens Rename/Delete, with inline editing after Rena
 it holds (Patrick: the marks sit still on the headings, no animation). A
 source's row opens it on its home in front of the exploration
 (`requestSourceHome`; a web page opens in the browser), and its ⋮ holds
-*Remove from this exploration* (`sourceLeft`), through `SessionRow`'s
+*Remove* (`sourceLeft`, in red; its tooltip says the library keeps it), through `SessionRow`'s
 `menu` prop, which replaces the built-in Rename / Re-summarize / Delete.
 The group's ＋ opens the Library to pick from (`requestLibrary(true)`).
 The group shows only with the `sources` add-on installed; empty, it is

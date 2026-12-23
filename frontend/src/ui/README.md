@@ -17,8 +17,11 @@ ui/
                          ✕; with `dialog.css`, its buttons (`.btn-primary`,
                          `-secondary`, `-ghost`, `-small`), `.field` boxes,
                          a select's drawn chevron (`.select-wrap`) and a
-                         `.drop-zone`. The Library's Add and Re-chunk and
-                         the Skills modal; `--dialog-ink` tints the tile
+                         `.drop-zone`. The Library modal and the Skills
+                         modal; `.btn-primary`'s hover moves the blue toward
+                         the text colour with a soft ring (v10.8.0; a
+                         brightness filter washed it out before);
+                         `--dialog-ink` tints the tile
   PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips with their icons
                          (a small size for the Frontier table), and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
