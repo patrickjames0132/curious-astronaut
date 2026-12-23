@@ -912,6 +912,45 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **Library groups: Chats and Sources, like an exploration** — from
+      Patrick, 2026-12-22, at the review of the library's full-screen chats
+      (v10.0.0 follow-up; comes before the per-source embedding model
+      ticket, which then builds on the final shape). Today the rail's
+      Library lists one row per source, its space holding that one source.
+      Instead the Library lists **groups** (the Feynman Lectures in one, RL
+      and MARL in another), each folding open to **Chats** and **Sources**,
+      the way an exploration folds to Chats and Papers. Patrick's decisions:
+      - **A group is a space with several sources**: Nova searches every
+        source in it from any of its chats (the `source_ids` scope, which
+        is already a list). A source sits in **exactly one** group, like a
+        file in a folder. Existing sources each become a group of one.
+      - **Its chats open full screen**, as an exploration's do, and a
+        source's row under Sources opens that source's home (Reader,
+        Knowledge Graph, Skylab), which is also the way out of a full-screen
+        chat. While a source is in front, no chat is lit. (Built first on
+        `feature/library-full-chat`, folded into this release.)
+      - **Two ＋s**: the Library heading's ＋ makes a **New group** (named,
+        then filled); a group's Sources ＋ opens the Add dialog into that
+        group (upload, URL, or a source already in another group, which
+        moves). A source's ⋮ has **Move to…** another group, beside
+        Re-chunk and Remove. A group's ⋮ has Rename and Delete.
+      - **Deleting a group removes its chats and its sources** from the
+        library, as Remove on a source does today.
+      - **Tags on questions about a source**, as a paper's have: "Feynman
+        Vol I › Reader" (or › Knowledge Graph, › Skylab, or just the source
+        for its home), a click opening it there. They were hidden in a
+        space since v9.31.0, when its every question was about one source;
+        with several sources and full-screen chats they say where you were.
+      - **Nova's Library filter picks groups**, not single sources (Patrick):
+        a group checked scopes the chat to all its sources.
+      - What it takes: a group is saved even when empty (spaces were saved
+        only from their first question); the server lists the groups and
+        finds a source's group through the group's members (one `source_id`
+        per saved space today); each source keeps its own source thread
+        (`source:<id>`, its home's tool and Reader place), which moves with
+        it; a group's chats stay in the group a source leaves. The rail's
+        folded 📚 popover lists the groups the same way.
+
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
