@@ -476,7 +476,8 @@ const slice = createSlice({
       }
     },
     /** Take a library source out of one exploration (v10.7.0, its row's
-     * Remove from this exploration): the source stays in the library.
+     * ⋮ → Remove, or the Library's ✕ when picking): the source stays in the
+     * library.
      * @param state Exploration state.
      * @param action The exploration and the source.
      */

@@ -50,6 +50,20 @@ it('lists the skills with a switch each, and switches one off', async () => {
   await screen.findByLabelText('Brief: off')
 })
 
+it('folds what a skill can shape behind Show more, and back with Show less', async () => {
+  render(<SkillsModal open onClose={vi.fn()} />)
+  await screen.findByLabelText('Brief: on')
+  // Folded, the list has the room; the lead-in stays.
+  expect(screen.queryByText(/How it writes/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(screen.getByText(/How it writes/)).toBeTruthy()
+  expect(screen.getByText(/never its research/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
+  expect(screen.getByRole('button', { name: 'Show more' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+})
+
 it('copies the folder path', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.assign(navigator, { clipboard: { writeText } })

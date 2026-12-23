@@ -361,7 +361,7 @@ it('lists the exploration’s sources under Sources, each opening on its home', 
   })
   // Its ⋮ takes it out of this exploration; the library keeps it.
   fireEvent.click(screen.getByRole('button', { name: 'Options for Deep Learning' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: /Remove from this exploration/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /^✕ Remove$/ }))
   const state = store.getState().explorations
   expect(explorationSourceIds(state.byId[state.activeId])).toEqual([])
 })

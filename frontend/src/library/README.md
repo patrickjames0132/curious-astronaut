@@ -47,6 +47,10 @@ it into Explorations."* His design:
   look the v10.0 dialogs had (the tile, the drop zone, the filled button).
   It adds, lists, re-chunks and removes; **it has no Open** (Patrick): a
   source's home features are reached through an exploration.
+  **It holds one height** (v10.8.0, Patrick: scroll the list, don't grow
+  the modal; 485px, or 85% of the window; the list keeps four rows'
+  height, 240px, the body scrolling round it past that): the blurb and the adding stay, and the arrivals and sources
+  scroll under them (`.library-scroll`), picking or not.
 - **An exploration holds sources the way it holds papers**: a thread per
   source (identity `source:<id>`, an id of its own per exploration,
   `source:<id>#…`; `store/explorations`'s `sourcesAdded`, `sourceLeft`,
@@ -150,7 +154,7 @@ Exploration chats"*). It's `App`'s own state, as Skylab is, and:
   (`requestSourceClose`), since that changes nothing to watch: a question's
   tag (`store/workspace`'s `openTag`), and a figure's or a place's paper,
   which close Skylab the same way (`requestSkylabClose`). Its thread taken
-  away (the ⋮'s Remove from this exploration) closes it too.
+  away (the ⋮'s Remove) closes it too.
 - **Esc on its home closes it**, back to the exploration's view.
 
 Skylab stands in front of an open source, which stays mounted behind it.

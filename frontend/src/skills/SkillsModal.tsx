@@ -23,6 +23,7 @@ import {
   type SkillsFolder,
 } from '../api'
 import CopyPathButton from '../ui/CopyPathButton'
+import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import { usePresence } from '../ui/usePresence'
 import DialogHeader from '../ui/DialogHeader'
@@ -61,6 +62,8 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
   const [folder, setFolder] = useState<SkillsFolder | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  // Whether the blurb's What a skill can shape is unfolded (v10.8.0).
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -218,7 +221,9 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
           }
           onClose={onClose}
         />
-        <div className="dialog-body">
+        {/* Listing, only the skills scroll (Patrick); the editor's body
+            scrolls as a whole. */}
+        <div className={`dialog-body${draft ? '' : ' skills-listing'}`}>
           {error && (
             <div className="skills-error" role="alert">
               {error}
@@ -269,33 +274,46 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                 <p>
                   Tell Nova how to work with you. You can activate and deactivate different skills
                   via the toggles. Skills apply wherever Nova answers you: chat, Skylab, lectures
-                  and lessons. A skill can shape:
+                  and lessons.{' '}
+                  <button
+                    type="button"
+                    className="link-btn skills-more"
+                    aria-expanded={aboutOpen}
+                    onClick={() => setAboutOpen(!aboutOpen)}
+                  >
+                    {aboutOpen ? 'Show less' : 'Show more'}
+                  </button>
                 </p>
-                <ul>
-                  <li>
-                    <b>How it writes</b>: tone, length, reading level, language, and format
-                    (bullets, tables, always showing the equation), down to how an answer ends.
-                  </li>
-                  <li>
-                    <b>What it looks for</b>: what it searches for and which papers it leads with,
-                    like the most recent survey first, or under-cited work over the famous.
-                  </li>
-                  <li>
-                    <b>How it teaches</b>: how lectures and lessons are framed (history first,
-                    intuition before math), the analogies it reaches for, and the pace.
-                  </li>
-                  <li>
-                    <b>How it codes</b>: a house style for the code it proposes in Skylab's
-                    notebooks.
-                  </li>
-                  <li>
-                    <b>Who you are</b>: your background, so it skips what you already know.
-                  </li>
-                </ul>
-                <p className="skills-warn">
-                  Skills shape Nova's prose and dialogue - never its research; it still searches
-                  before it answers, grounds what it says in sources, and cites them.
-                </p>
+                {/* What a skill can shape, folded by default so the list has
+                    the room (Patrick). */}
+                <Fold open={aboutOpen} className="skills-about">
+                  <p>A skill can shape:</p>
+                  <ul>
+                    <li>
+                      <b>How it writes</b>: tone, length, reading level, language, and format
+                      (bullets, tables, always showing the equation), down to how an answer ends.
+                    </li>
+                    <li>
+                      <b>What it looks for</b>: what it searches for and which papers it leads with,
+                      like the most recent survey first, or under-cited work over the famous.
+                    </li>
+                    <li>
+                      <b>How it teaches</b>: how lectures and lessons are framed (history first,
+                      intuition before math), the analogies it reaches for, and the pace.
+                    </li>
+                    <li>
+                      <b>How it codes</b>: a house style for the code it proposes in Skylab's
+                      notebooks.
+                    </li>
+                    <li>
+                      <b>Who you are</b>: your background, so it skips what you already know.
+                    </li>
+                  </ul>
+                  <p className="skills-warn">
+                    Skills shape Nova's prose and dialogue - never its research; it still searches
+                    before it answers, grounds what it says in sources, and cites them.
+                  </p>
+                </Fold>
               </div>
 
               {/* The drop zone (the whole modal takes a drop; this lights). */}
@@ -340,47 +358,51 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                 </div>
               </div>
 
-              {folder && folder.skills.length > 0 && (
-                <ul className="skills-list">
-                  {folder.skills.map((skill) => (
-                    <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
-                      <Switch
-                        checked={skill.enabled}
-                        label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
-                        onChange={(enabled) => void onToggle(skill, enabled)}
-                      />
-                      <div className="skills-row-meta">
-                        <div className="skills-row-name">📄 {skill.name}</div>
-                        <div className="skills-row-summary">{skillSummary(skill)}</div>
-                      </div>
-                      <div className="skills-row-actions">
-                        <button
-                          type="button"
-                          className="btn-ghost btn-small"
-                          onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
-                          title="Edit this skill"
-                          aria-label={`Edit ${skill.name}`}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-small"
-                          onClick={() => void onTrash(skill)}
-                          title="Move this skill to the Trash"
-                          aria-label={`Remove ${skill.name}`}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {/* The modal holds its height; the skills scroll here, under
+                  the blurb and the adding, which stay (Patrick). */}
+              <div className="skills-scroll">
+                {folder && folder.skills.length > 0 && (
+                  <ul className="skills-list">
+                    {folder.skills.map((skill) => (
+                      <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
+                        <Switch
+                          checked={skill.enabled}
+                          label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
+                          onChange={(enabled) => void onToggle(skill, enabled)}
+                        />
+                        <div className="skills-row-meta">
+                          <div className="skills-row-name">📄 {skill.name}</div>
+                          <div className="skills-row-summary">{skillSummary(skill)}</div>
+                        </div>
+                        <div className="skills-row-actions">
+                          <button
+                            type="button"
+                            className="btn-ghost btn-small"
+                            onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
+                            title="Edit this skill"
+                            aria-label={`Edit ${skill.name}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-small"
+                            onClick={() => void onTrash(skill)}
+                            title="Move this skill to the Trash"
+                            aria-label={`Remove ${skill.name}`}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
-              {folder && folder.skills.length === 0 && (
-                <p className="skills-empty">No skills yet.</p>
-              )}
+                {folder && folder.skills.length === 0 && (
+                  <p className="skills-empty">No skills yet.</p>
+                )}
+              </div>
 
               {folder && (
                 <p className="skills-folder">

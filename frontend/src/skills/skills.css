@@ -16,7 +16,9 @@
 }
 .skills-modal {
   width: min(640px, 92vw);
-  max-height: min(720px, 86vh);
+  /* One height whatever it lists (Patrick: scroll the list, don't grow the
+     modal); the skills scroll in `.skills-scroll`. */
+  height: min(470px, 85vh);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -46,6 +48,19 @@
   flex-direction: column;
   gap: 3px;
 }
+/* Show more / Show less after the lead-in (v10.8.0, Patrick): the rest of
+   the description folds open with `ui/Fold`'s motion, the list keeping its
+   room until asked. */
+.skills-more {
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--accent);
+}
+.skills-about > * > p:first-child {
+  margin-top: 6px;
+}
+
 /* What a skill can't change, as a warning card: the first-run setup's
    (setup.css's .setup-warn), the seed-ref yellow bar on a soft fill. */
 .skills-blurb .skills-warn {
@@ -82,6 +97,30 @@
   border: 1px solid rgba(255, 180, 80, 0.25);
   border-radius: 8px;
   padding: 8px 10px;
+}
+
+/* The list's own scroller: the rest of the modal's height, between the
+   drop zone and the folder line (Patrick: the folder line was out of sight
+   until scrolled to). With the description folded everything else fits, so
+   only the list scrolls; unfolded, the body scrolls too, round a list that
+   keeps a few rows of height and its own scrollbar (Patrick: unfolded, the
+   list was squeezed out of reach). */
+.skills-modal .dialog-body {
+  flex: 1;
+  overflow-y: auto;
+}
+.skills-listing > :not(.skills-scroll) {
+  flex-shrink: 0;
+}
+.skills-scroll {
+  /* As tall as its skills up to three rows, then it scrolls (Patrick: four
+     held a wide gap over the folder line when there were few or none). */
+  flex: 0 0 auto;
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin: 0 -6px 0 0;
+  padding: 0 6px 1px 0;
 }
 
 /* One card per skill, like the Library's sources: the switch, the name and
