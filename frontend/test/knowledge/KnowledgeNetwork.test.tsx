@@ -31,6 +31,10 @@ import explorations, {
 import { explorationBody, migrateExploration } from '../../src/store/threadPersistence'
 import type { SavedSession } from '../../src/api'
 import * as api from '../../src/api'
+import * as knowledgeApi from '../../src/api/knowledge'
+import VisualChecker from '../../src/visuals/VisualChecker'
+import { forgetVisual } from '../../src/visuals/jobs'
+import { isBusy } from '../../src/tools/busy'
 import { createMap, withChildren } from '../../src/knowledge/model'
 
 // The canvas stands in as one button per node: click opens, the "+" breaks down.
@@ -72,6 +76,19 @@ vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
       ))}
     </div>
   ),
+}))
+
+// A visual's sandbox (v9.109.0): the checker's frame a button that passes
+// it, the lesson's a plain mark of what it shows.
+vi.mock('../../src/visuals/SandboxedWidget', () => ({
+  default: ({ source, title, onShown }: { source: string; title: string; onShown?: () => void }) =>
+    title === 'A visual being checked' ? (
+      <button type="button" onClick={onShown}>
+        check passes {source}
+      </button>
+    ) : (
+      <p>visual shows {source}</p>
+    ),
 }))
 
 // jsdom has no ResizeObserver; the canvas size doesn't matter to a list of buttons.
@@ -1634,4 +1651,72 @@ it('leaves an item the reader opened alone', () => {
   staged.stage(undefined)
   expect(staged.openId()).toBe('q learning')
   expect(lesson).not.toHaveBeenCalled()
+})
+
+it('draws a concept’s visual in its lesson, in the background, and keeps it on the node', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'streamLesson').mockImplementation(async (body, handlers) => {
+    handlers.onToken(`${body.item.title} explained.\n\n<<FIG 1>>`)
+    handlers.onDone()
+  })
+  const answers: Record<string, (source: string) => void> = {}
+  const draw = vi
+    .spyOn(knowledgeApi, 'writeWidget')
+    .mockImplementation(
+      (body) =>
+        new Promise((resolve) => (answers[(body as { concept: string }).concept] = resolve)),
+    )
+  vi.spyOn(knowledgeApi, 'keepWidget').mockResolvedValue()
+  // The page's checker, which main.tsx mounts beside the app.
+  render(<VisualChecker />)
+  const store = mount()
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  await screen.findByText('Q-learning explained.')
+
+  // Show me: Nova draws it, grounded in the lesson without its image
+  // markers, in the lesson; the node wears the busy ring meanwhile.
+  fireEvent.click(screen.getByRole('button', { name: '✦ Show me' }))
+  expect(draw.mock.calls[0][0]).toEqual({
+    concept: 'Q-learning',
+    lesson: 'Q-learning explained.',
+    fresh: undefined,
+  })
+  expect(await screen.findByText(/Nova is drawing “Q-learning”/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '✦ Show me' })).toBeNull()
+  expect(screen.getByText(/ringed: .*q learning/)).toBeTruthy()
+  // And the paper's Knowledge Graph card spins on the home page.
+  expect(isBusy('knowledge:dqn:')).toBe(true)
+
+  // Another lesson, another visual, both drawing at once.
+  fireEvent.click(screen.getByText('node: TD learning'))
+  await screen.findByText('TD learning explained.')
+  fireEvent.click(screen.getByRole('button', { name: '✦ Show me' }))
+  expect(draw).toHaveBeenCalledTimes(2)
+  expect(screen.getByText(/ringed: .*q learning/)).toBeTruthy()
+
+  // Q-learning's lands while the reader is elsewhere, and is kept on its node.
+  answers['Q-learning']('drawn')
+  fireEvent.click(await screen.findByText('check passes drawn'))
+  const nodes = () => store.getState().explorations.byId.saved.threads[1].knowledge!.nodes
+  expect(nodes()['q learning'].visual).toBe('drawn')
+  expect(screen.getByText(/ringed: /).textContent).not.toContain('q learning')
+
+  // Back on Q-learning: the visual in its lesson, and full screen on request.
+  fireEvent.click(screen.getByText('node: Q-learning (visited)'))
+  expect(await screen.findByText('visual shows drawn')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  expect(screen.getByRole('dialog', { name: 'Interactive visual: Q-learning' })).toBeTruthy()
+  expect(screen.getAllByText('visual shows drawn')).toHaveLength(2)
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Interactive visual: Q-learning' })).toBeNull()
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.openId).toBe('q learning')
+  // Its ✕ sits on Nova's bar, full screen only.
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close full screen' }))
+  expect(screen.queryByRole('dialog', { name: 'Interactive visual: Q-learning' })).toBeNull()
+  expect(draw).toHaveBeenCalledTimes(2)
+  forgetVisual('knowledge:dqn:visual:q learning')
+  forgetVisual('knowledge:dqn:visual:td learning')
+  expect(isBusy('knowledge:dqn:')).toBe(false)
 })

@@ -341,6 +341,16 @@ which built and reviewed it on 2026-10-16.
 
 ## Interactive visuals (v9.107.0)
 
+**Its own agent entry, the visualizer** (v9.109.0). The visuals live in
+this package but run on `config.VISUALIZER_ID`, the `visualizer` entry in
+`config.llm.agents`, not the tutor's: a long module that must compile and
+pass the sandbox is a different job from a short lesson, and with a whole
+module per draft, refinement or repair, several now running at once, it is
+the course's costliest call. Settings ▸ Agents has a Visualizer tab with
+its model; a config.json from before gets the entry at load with the
+tutor's model (`config.MODEL_FROM`), so nothing changed until the reader
+picks another.
+
 `widgets.py`'s `write_widget` writes one interactive visual for a concept:
 step 2 of the interactive-visuals ticket. It writes in the frontend's
 **free-form format** (`frontend/src/visuals/README.md`): a TSX module whose
@@ -419,5 +429,6 @@ that gains the subject keying a new lesson.
 built bundle, headers stripped, and none (with a warning) when the frontend
 isn't built; a first attempt carrying the concept and its lesson; a repair
 carrying the attempt and its problems; a refinement carrying the visual,
-the request and the last earlier requests, and its repair the request; and
-the module taken out of its fence.
+the request and the last earlier requests, and its repair the request; the
+module taken out of its fence; and the run on the visualizer's model, not
+the tutor's.

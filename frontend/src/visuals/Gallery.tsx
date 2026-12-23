@@ -73,7 +73,7 @@ export default function Gallery() {
         </button>
       </form>
       {asked.map(({ concept, serial }) => (
-        <TutorWidget key={serial} concept={concept} />
+        <TutorWidget key={serial} visualKey={`gallery:${serial}`} concept={concept} />
       ))}
       <h2 className="vis-gallery-section">Free-form: the examples Nova learns from</h2>
       <MarkovDecision />

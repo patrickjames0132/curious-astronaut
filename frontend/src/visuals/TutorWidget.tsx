@@ -3,267 +3,125 @@
  *
  * Description:
  * A visual the tutor writes on request (v9.107.0): ask for one, run it in its
- * sandbox (`SandboxedWidget`), and when the frame says it failed (its
- * checks, or code that throws) send the attempt and its problems back for
- * one repair (also when it throws later, mid-play). The reader never sees a
- * broken one, only a notice with Try again. Writing a whole visual takes a
- * minute or so, so the wait counts its seconds.
+ * sandbox, and when the sandbox refuses it (its checks, or code that throws)
+ * send the attempt and its problems back for one repair (also when it
+ * throws later, mid-play). The reader never sees a broken one, only a notice
+ * with Try again. Writing a whole visual takes a minute or so, so the wait
+ * counts its seconds.
  *
- * Refine (v9.108.0): a box under the visual asks Nova for a change ("make
- * the car slower", "add a graph beside it"). The tutor gets the visual on
+ * Refine (v9.108.0): a box at the foot asks Nova for a change ("make the
+ * car slower", "add a graph beside it"). The tutor gets the visual on
  * screen, the request and the earlier requests, and the revision goes
- * through the same checks and repair (the repair told what it was for). The
- * versions stack, with ← and → between them; Regenerate adds a version too.
- * A refinement that fails leaves the visual as it was, with a notice. The
- * version on screen is kept as the concept's cached visual (`keepWidget`),
- * so asking again brings back what the reader last saw.
+ * through the same checks and repair. The versions stack (‹ 2 / 3 ›), and
+ * Regenerate adds one too. A refinement that fails leaves the visual as it
+ * was, with a notice. The version on screen is kept as the concept's
+ * visual.
+ *
+ * Since v9.109.0 this is only a view: the work is a job (`jobs.ts`), by
+ * `visualKey`, which outlives it, so a visual carries on being drawn when
+ * the reader leaves and shows where it got to when they come back, and two
+ * views of one job (the lesson's and full screen's) show the same thing.
+ * Attempts are checked by `VisualChecker`; the frame here shows only the
+ * version on screen.
+ *
+ * The button that asked stops it (v9.109.0): while Nova works on a
+ * Regenerate or a change, that button spins and reads Stop under the
+ * pointer, and a click drops the request, the visual staying as it was.
  *
  * It all sits in one card, the shell (v9.108.0): Nova's bar on top with
- * the versions (‹ 2 / 3 ›), Regenerate and the code; where the request
- * stands under it; the visual, dimmed while Nova changes it; and the Refine
- * box at the foot. "Show code" is there while the format is being judged,
- * at `#visuals`, on a failure too.
+ * the versions, Regenerate, the code, full screen or its ✕ (where offered),
+ * the code opening under it;
+ * where the request stands under it; the visual, dimmed while Nova changes
+ * it; and the Refine box at the foot.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState } from 'react'
-import { keepWidget, writeWidget } from '../api/knowledge'
+import { useEffect, useState } from 'react'
 import SandboxedWidget from './SandboxedWidget'
-
-/** How many repairs an attempt gets before it is given up on. */
-export const REPAIRS = 1
-
-/** One version the sandbox showed: its code, and what made it. */
-type Version = {
-  source: string
-  /** The reader's request that made it, or null for a draft. */
-  request: string | null
-  /** What it is, in the version switcher. */
-  label: string
-}
-
-/** What a piece of work is for: the version it will make. */
-type Job = {
-  request: string | null
-  label: string
-  /** It repairs the version on screen, which it replaces, rather than adding one. */
-  replaces: boolean
-}
-
-/** What is happening now. */
-type Work =
-  | { kind: 'idle' }
-  | { kind: 'writing' }
-  | { kind: 'refining'; request: string }
-  | { kind: 'repairing'; problems: string[] }
-  | { kind: 'checking'; source: string; repairs: number }
-
-/** Why the last piece of work failed, and the attempt that failed. */
-type Notice = { problems: string[]; source?: string; job: Job }
+import {
+  brokeOnScreen,
+  openVisual,
+  refineVisual,
+  regenerateVisual,
+  retryVisual,
+  showVersion,
+  stopVisual,
+  useVisual,
+} from './jobs'
 
 /**
- * Seconds since a wait began, ticking while it lasts.
+ * Seconds since a moment, ticking while a wait lasts.
  *
- * @param waiting A wait is on; a new one restarts the count.
- * @param key Changes when a new wait begins.
+ * @param waiting A wait is on.
+ * @param since When it began.
  * @returns Whole seconds waited.
  */
-function useSeconds(waiting: boolean, key: unknown): number {
-  const [seconds, setSeconds] = useState(0)
+function useSeconds(waiting: boolean, since: number): number {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    setSeconds(0)
     if (!waiting) return
-    const started = Date.now()
-    const timer = window.setInterval(
-      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
-      1000,
-    )
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [waiting, key])
-  return seconds
+  }, [waiting, since])
+  return waiting ? Math.max(0, Math.floor((now - since) / 1000)) : 0
 }
 
 /**
- * Ask the tutor for a visual, show it, and refine it on request.
+ * Show a concept's visual, starting its job if it has none, and refine it
+ * on request.
  *
  * @param props Component props.
+ * @param props.visualKey The job, e.g. `knowledge:<thread id>:visual:<node id>`.
  * @param props.concept The idea to show.
  * @param props.lesson Its lesson, when there is one.
+ * @param props.initial A visual kept from before (the Knowledge Graph's
+ *   node): the job's first version, with no call to Nova.
+ * @param props.onKept A version was kept.
+ * @param props.onFullScreen Open it full screen, when that is offered.
+ * @param props.onClose Close it, when it is full screen: a ✕ ends Nova's bar.
  * @returns The visual, or where its request stands.
  */
-export default function TutorWidget({ concept, lesson }: { concept: string; lesson?: string }) {
-  const [versions, setVersions] = useState<Version[]>([])
-  const [at, setAt] = useState(0)
-  const [work, setWork] = useState<Work>({ kind: 'writing' })
-  const [notice, setNotice] = useState<Notice | null>(null)
+export default function TutorWidget({
+  visualKey,
+  concept,
+  lesson,
+  initial,
+  onKept,
+  onFullScreen,
+  onClose,
+}: {
+  visualKey: string
+  concept: string
+  lesson?: string
+  initial?: string
+  onKept?: (source: string) => void
+  onFullScreen?: () => void
+  onClose?: () => void
+}) {
   const [draft, setDraft] = useState('')
   const [showCode, setShowCode] = useState(false)
-  // What the work in hand is for, and how to stop it.
-  const job = useRef<Job>({ request: null, label: 'First draft', replaces: false })
-  const aborter = useRef<AbortController | null>(null)
-  // Read inside callbacks that outlive a render.
-  const latest = useRef({ versions, at })
-  latest.current = { versions, at }
-
-  /**
-   * Give up on the work in hand, with what went wrong.
-   *
-   * @param problems What went wrong.
-   * @param source The attempt that failed, if one came back.
-   */
-  const fail = (problems: string[], source?: string) => {
-    setWork({ kind: 'idle' })
-    setNotice({ problems, source, job: job.current })
-  }
-
-  /**
-   * Start a piece of work: ask the tutor, then check what comes back.
-   *
-   * @param next What it is for.
-   * @param waiting What to show meanwhile.
-   * @param ask The request to the tutor.
-   */
-  const start = (next: Job, waiting: Work, ask: (signal: AbortSignal) => Promise<string>) => {
-    aborter.current?.abort()
-    const controller = new AbortController()
-    aborter.current = controller
-    job.current = next
-    setNotice(null)
-    setWork(waiting)
-    ask(controller.signal)
-      .then((source) => {
-        if (!controller.signal.aborted) setWork({ kind: 'checking', source, repairs: 0 })
-      })
-      .catch((error: Error) => {
-        if (!controller.signal.aborted) fail([error.message])
-      })
-  }
-
-  /**
-   * A new draft: the first, or Regenerate (and Try again after a draft
-   * failed), which asks afresh past the cache.
-   *
-   * @param fresh Skip the cached visual.
-   * @returns Nothing; the work runs on.
-   */
-  const draftOne = (fresh: boolean) =>
-    start(
-      {
-        request: null,
-        label: latest.current.versions.length ? 'Regenerated' : 'First draft',
-        replaces: false,
-      },
-      { kind: 'writing' },
-      (signal) => writeWidget({ concept, lesson, fresh: fresh || undefined }, signal),
-    )
-
-  /**
-   * Ask for a change to the version on screen.
-   *
-   * @param request What the reader wants changed.
-   */
-  const refine = (request: string) => {
-    const { versions: stack, at: place } = latest.current
-    const current = stack[place]
-    if (!current) return
-    const earlier = stack
-      .slice(0, place + 1)
-      .flatMap((version) => (version.request ? [version.request] : []))
-    start({ request, label: request, replaces: false }, { kind: 'refining', request }, (signal) =>
-      writeWidget({ concept, lesson, current: current.source, request, earlier }, signal),
-    )
-  }
-
+  // A job begins with its first view; one already running carries on.
   useEffect(() => {
-    draftOne(false)
-    return () => aborter.current?.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per concept
-  }, [concept, lesson])
-
-  /**
-   * Repair an attempt the frame refused, or give up on it.
-   *
-   * @param source The attempt.
-   * @param repairs How many repairs it has had.
-   * @param problems What was wrong.
-   * @returns Nothing; the work runs on.
-   */
-  const repair = (source: string, repairs: number, problems: string[]) => {
-    if (repairs >= REPAIRS) return fail(problems, source)
-    const signal = aborter.current?.signal
-    setWork({ kind: 'repairing', problems })
-    writeWidget(
-      { concept, lesson, previous: source, problems, request: job.current.request ?? undefined },
-      signal,
-    )
-      .then((fixed) => {
-        if (!signal?.aborted) setWork({ kind: 'checking', source: fixed, repairs: repairs + 1 })
-      })
-      .catch((error: Error) => {
-        if (!signal?.aborted) fail([error.message], source)
-      })
-  }
-
-  /** The frame showed what it was given. */
-  const shown = () => {
-    if (work.kind !== 'checking') return
-    const { versions: stack, at: place } = latest.current
-    const made = { source: work.source, request: job.current.request, label: job.current.label }
-    if (job.current.replaces && stack[place]) {
-      setVersions(
-        stack.map((version, index) =>
-          index === place ? { ...version, source: work.source } : version,
-        ),
-      )
-    } else {
-      // A change made from an earlier version drops the ones after it.
-      setVersions([...stack.slice(0, place + 1), made])
-      setAt(stack.length ? place + 1 : 0)
-    }
-    setWork({ kind: 'idle' })
-    void keepWidget({ concept, lesson, source: work.source })
-  }
-
-  /**
-   * The frame refused what it was given: an attempt being checked, or the
-   * version on screen breaking mid-play, which is repaired in place.
-   *
-   * @param problems What was wrong.
-   * @returns Nothing; the work runs on.
-   */
-  const refused = (problems: string[]) => {
-    if (work.kind === 'checking') return repair(work.source, work.repairs, problems)
-    const current = latest.current.versions[latest.current.at]
-    if (work.kind !== 'idle' || !current) return
-    aborter.current?.abort()
-    aborter.current = new AbortController()
-    job.current = { request: current.request, label: current.label, replaces: true }
-    repair(current.source, 0, problems)
-  }
-
-  /**
-   * Show another version, and keep it as the concept's visual.
-   *
-   * @param index The version.
-   */
-  const go = (index: number) => {
-    const version = versions[index]
-    if (!version) return
-    setAt(index)
-    setNotice(null)
-    void keepWidget({ concept, lesson, source: version.source })
-  }
-
+    openVisual(visualKey, { concept, lesson, onKept }, initial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per job
+  }, [visualKey])
+  const state = useVisual(visualKey)
+  const work = state?.work ?? { kind: 'writing' }
+  const versions = state?.versions ?? []
+  const at = state?.at ?? 0
+  const notice = state?.notice ?? null
   const busy = work.kind !== 'idle'
   const waiting = work.kind === 'writing' || work.kind === 'refining' || work.kind === 'repairing'
-  const seconds = useSeconds(waiting, work.kind)
+  const seconds = useSeconds(waiting, state?.since ?? 0)
   const current = versions[at]
-  const frameSource = work.kind === 'checking' ? work.source : current?.source
-  const code = frameSource ?? notice?.source
-  const retry = (failed: Job) => (failed.request ? refine(failed.request) : draftOne(true))
-
+  // The button that asked is the one that stops it (v9.109.0, Patrick):
+  // while Nova works on a Regenerate or a change, that button spins with
+  // what it's doing and turns into Stop under the pointer.
+  const asked = state?.asked ?? null
+  const code = (work.kind === 'checking' ? work.source : current?.source) ?? notice?.source
   const failure = notice && (
     <>
       <ul>
@@ -271,7 +129,7 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
           <li key={problem}>{problem}</li>
         ))}
       </ul>
-      <button type="button" className="vis-pill" onClick={() => retry(notice.job)}>
+      <button type="button" className="vis-pill" onClick={() => retryVisual(visualKey)}>
         Try again
       </button>
     </>
@@ -295,7 +153,7 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
                 aria-label="Previous version"
                 title="Previous version"
                 disabled={busy || at === 0}
-                onClick={() => go(at - 1)}
+                onClick={() => showVersion(visualKey, at - 1)}
               >
                 ‹
               </button>
@@ -308,7 +166,7 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
                 aria-label="Next version"
                 title="Next version"
                 disabled={busy || at === versions.length - 1}
-                onClick={() => go(at + 1)}
+                onClick={() => showVersion(visualKey, at + 1)}
               >
                 ›
               </button>
@@ -318,29 +176,82 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
             {current ? (current.request ? `“${current.label}”` : current.label) : concept}
           </span>
           <span className="vis-shell-actions">
-            {current && (
-              <button
-                type="button"
-                className="vis-tool"
-                title="Ask Nova for a new visual of this concept, as a new version"
-                disabled={busy}
-                onClick={() => draftOne(true)}
-              >
-                ↻ Regenerate
-              </button>
-            )}
+            {current &&
+              (asked === 'draft' ? (
+                <button
+                  type="button"
+                  className="vis-tool vis-stoppable"
+                  title="Stop: keep the visual as it is"
+                  aria-label="Stop regenerating"
+                  onClick={() => stopVisual(visualKey)}
+                >
+                  <span className="vis-working">
+                    <span className="vis-spin" />
+                    <span className="vis-tool-word"> Regenerating</span>
+                  </span>
+                  <span className="vis-stop">
+                    <span className="vis-stop-glyph" aria-hidden="true" />
+                    <span className="vis-tool-word"> Stop</span>
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="vis-tool"
+                  title="Ask Nova for a new visual of this concept, as a new version"
+                  aria-label="↻ Regenerate"
+                  disabled={busy}
+                  onClick={() => regenerateVisual(visualKey)}
+                >
+                  ↻<span className="vis-tool-word"> Regenerate</span>
+                </button>
+              ))}
             {code && (
               <button
                 type="button"
                 className={`vis-tool${showCode ? ' on' : ''}`}
-                title="The module Nova wrote"
+                title={showCode ? 'Hide the module Nova wrote' : 'Show the module Nova wrote'}
                 onClick={() => setShowCode((on) => !on)}
               >
-                {showCode ? 'Hide code' : 'Show code'}
+                {showCode ? 'Hide code' : 'Code'}
+              </button>
+            )}
+            {onFullScreen && (
+              <button
+                type="button"
+                className="vis-tool"
+                title="Full screen"
+                aria-label="Full screen"
+                onClick={onFullScreen}
+              >
+                ⤢
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                className="vis-tool"
+                title="Close full screen (Esc)"
+                aria-label="Close full screen"
+                onClick={onClose}
+              >
+                ✕
               </button>
             )}
           </span>
         </header>
+        {/* The code opens where its button is, under the bar (Patrick):
+            at the foot it looked as if the button did nothing. It slides
+            open and shut rather than appearing, so it stays mounted. */}
+        {code && (
+          <div className={`vis-code-wrap${showCode ? ' open' : ''}`} aria-hidden={!showCode}>
+            <div className="vis-code-clip">
+              <pre className="vis-code" tabIndex={showCode ? 0 : -1}>
+                {code}
+              </pre>
+            </div>
+          </div>
+        )}
         {waiting || work.kind === 'checking' ? (
           <p className="vis-shell-status" role="status">
             {work.kind === 'writing' && (
@@ -363,7 +274,7 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
             {work.kind === 'checking' && 'Checking it in the sandbox…'}
           </p>
         ) : null}
-        {!current && !notice && !frameSource && (
+        {!current && !notice && (
           <div className="vis-shell-waiting" aria-hidden="true">
             <span>✦</span>
           </div>
@@ -374,24 +285,22 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
             {failure}
           </div>
         )}
-        {frameSource && (
+        {current && (
           <div className={`vis-shell-body${work.kind === 'refining' ? ' busy' : ''}`}>
             <SandboxedWidget
-              source={frameSource}
+              source={current.source}
               title={`Interactive visual: ${concept}`}
-              onShown={shown}
-              onProblems={refused}
+              onProblems={(problems) => brokeOnScreen(visualKey, current.source, problems)}
             />
           </div>
         )}
-        {code && showCode && <pre className="vis-code">{code}</pre>}
         {current && (
           <footer className="vis-shell-foot">
             {notice && (
               <div className="vis-refine-failed" role="note">
                 <strong>
                   Nova couldn’t make that change
-                  {notice.job.request ? `: “${notice.job.request}”` : ''}. The visual is as it was.
+                  {notice.request ? `: “${notice.request}”` : ''}. The visual is as it was.
                 </strong>
                 {failure}
               </div>
@@ -403,7 +312,7 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
                 const request = draft.trim()
                 if (!request || busy) return
                 setDraft('')
-                refine(request)
+                refineVisual(visualKey, request)
               }}
             >
               <label className="vis-refine-field">
@@ -417,9 +326,30 @@ export default function TutorWidget({ concept, lesson }: { concept: string; less
                   aria-label="What Nova should change in this visual"
                 />
               </label>
-              <button type="submit" className="vis-pill vis-play" disabled={busy || !draft.trim()}>
-                Refine
-              </button>
+              {asked === 'change' ? (
+                <button
+                  type="button"
+                  className="vis-pill vis-play vis-stoppable"
+                  title="Stop: keep the visual as it is"
+                  aria-label="Stop refining"
+                  onClick={() => stopVisual(visualKey)}
+                >
+                  <span className="vis-working">
+                    <span className="vis-spin" /> Refining
+                  </span>
+                  <span className="vis-stop">
+                    <span className="vis-stop-glyph" aria-hidden="true" /> Stop
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="vis-pill vis-play"
+                  disabled={busy || !draft.trim()}
+                >
+                  Refine
+                </button>
+              )}
             </form>
           </footer>
         )}

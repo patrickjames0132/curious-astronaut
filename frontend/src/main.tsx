@@ -4,7 +4,9 @@
  * Description:
  * The React entry point — mounts <App> into the DOM inside the Redux
  * <Provider> and React StrictMode. At `#visuals` it mounts the interactive
- * visuals kit's preview page instead (`visuals/Gallery`, v9.97.0).
+ * visuals kit's preview page instead (`visuals/Gallery`, v9.97.0). Either
+ * way the visuals' checker sits beside it (v9.109.0), so a visual Nova is
+ * writing is checked wherever the reader is.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -16,6 +18,7 @@ import '@fontsource/fredoka/latin-600.css'
 import './index.css'
 import App from './App.tsx'
 import { store } from './store'
+import VisualChecker from './visuals/VisualChecker'
 
 /** The visuals kit's preview, loaded only at #visuals: Mafs and its fonts
  *  stay out of the app's own bundle. */
@@ -32,5 +35,6 @@ createRoot(document.getElementById('root')!).render(
         <App />
       </Provider>
     )}
+    <VisualChecker />
   </StrictMode>,
 )

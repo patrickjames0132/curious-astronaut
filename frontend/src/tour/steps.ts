@@ -946,10 +946,16 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
   {
     target: '[data-tour="lesson-foot"]',
     stage: 'lesson',
-    title: 'Deeper, or onward',
+    title: 'See it, go deeper, or go on',
     body:
-      '“+ Break it down” adds what this item needs to the graph (as double-clicking its ' +
-      'node does), and “Next lesson ›” goes on in the course’s order.',
+      '“✦ Show me” has Nova draw this concept as an interactive visual you can play with, ' +
+      'from its lesson, right in the lesson (⤢ for full screen): ask it for changes in the ' +
+      'box at its foot (the button that asked stops it), and step between versions on its ' +
+      'bar. It draws in the background, ' +
+      'so start several and move on: the node wears the dashed ring meanwhile, and the ' +
+      'version on screen is kept with the course. “+ Break it down” adds what this ' +
+      'item needs to the graph (as double-clicking its node does), and “Next lesson ›” goes ' +
+      'on in the course’s order.',
   },
   {
     target: '[data-tour="knowledge"]',

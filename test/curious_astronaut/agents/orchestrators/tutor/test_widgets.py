@@ -143,3 +143,18 @@ def test_earlier_requests_go_only_with_a_request(built):
     _, prompt = _prompt_for(concept="MCMC", earlier=["make it slower"])
     assert "EARLIER" not in prompt
     assert prompt.endswith("Write the visual.")
+
+
+def test_it_runs_on_the_visualizers_model_not_the_tutors(built, monkeypatch):
+    """v9.109.0: the visuals have their own agent entry, so a model can be
+    chosen for them alone."""
+    asked: list[str] = []
+    answer = "```tsx\nexport default function Visual() {}\n```"
+
+    def model_for(agent_id: str) -> TestModel:
+        asked.append(agent_id)
+        return TestModel(custom_output_text=answer)
+
+    monkeypatch.setattr(widgets.factory, "model_for", model_for)
+    assert widgets.write_widget("Momentum") == "export default function Visual() {}"
+    assert asked == ["visualizer"]

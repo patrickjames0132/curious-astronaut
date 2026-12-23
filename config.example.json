@@ -144,6 +144,11 @@
         }
       },
       {
+        "id": "visualizer",
+        "model": "anthropic:claude-sonnet-4-6",
+        "extras": {}
+      },
+      {
         "id": "figure_finder",
         "model": "anthropic:claude-haiku-5-5",
         "extras": {}

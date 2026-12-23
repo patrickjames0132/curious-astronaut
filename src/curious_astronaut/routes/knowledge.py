@@ -46,6 +46,7 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from ..agents import events, factory, streams, traversal
+from ..agents.failures import failure_reason
 from ..agents.orchestrators import tutor
 from ..integrations import arxiv
 from ..services.graph import Provider
@@ -280,7 +281,10 @@ def api_widget() -> ResponseReturnValue:
         request?, earlier?: [str], fresh?: bool}``.
 
     Returns:
-        ``{source}``; HTTP 400 without a concept, 502 when the model fails.
+        ``{source}``; HTTP 400 without a concept, 503 when the visualizer has
+        no model set up, 502 when the model fails, each ``error`` saying why
+        (``agents.failures``, v9.109.0) so the reader knows whether trying
+        again can help.
     """
     payload = request.get_json(silent=True) or {}
     concept = _widget_concept(payload)
@@ -300,13 +304,20 @@ def api_widget() -> ResponseReturnValue:
     cached = None if fresh else cache.get(key)
     if isinstance(cached, dict) and isinstance(cached.get("source"), str):
         return jsonify(cached)
+    if not factory.agent_ready(tutor.config.VISUALIZER_ID):
+        return jsonify(
+            {
+                "error": "Nova can't draw visuals yet: the visualizer has no model provider "
+                "set up. Choose one in Settings ▸ Agents ▸ Visualizer."
+            }
+        ), 503
     try:
         source = tutor.widgets.write_widget(
             concept, lesson, previous, problems, current, asked if refining else "", earlier
         )
-    except Exception:
+    except Exception as error:
         log.exception("widget writing failed for %r", concept)
-        return jsonify({"error": "Nova couldn't draw this — try again."}), 502
+        return jsonify({"error": f"Nova couldn't draw this: {failure_reason(error)}."}), 502
     result = {"source": source}
     if not refining:
         cache.set(key, result)

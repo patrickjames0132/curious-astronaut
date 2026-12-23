@@ -5,11 +5,13 @@
  * and what was wrong, and given up on with a notice and Try again if the repair fails too; Try
  * again and Regenerate ask afresh, past the cache. Refine (v9.108.0): the visual on screen, the
  * request and the earlier ones go to the tutor; versions stack with ← and →; a failed refinement
- * leaves the visual as it was; the version on screen is kept.
+ * leaves the visual as it was; the version on screen is kept. Jobs (v9.109.0): checked by the
+ * page's checker, carrying on with the view gone, busy for the card home while Nova works, a kept
+ * visual shown without asking Nova, and a version that breaks mid-play repaired in place.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const writeWidget = vi.fn()
 const keepWidget = vi.fn()
@@ -17,44 +19,82 @@ vi.mock('../../src/api/knowledge', () => ({
   writeWidget: (...args: unknown[]) => writeWidget(...args),
   keepWidget: (...args: unknown[]) => keepWidget(...args),
 }))
-// The sandbox, stood in for by buttons that report its verdict.
+// The sandbox, stood in for: the checker's frames by buttons that report a
+// verdict, the view's by one that breaks mid-play.
 vi.mock('../../src/visuals/SandboxedWidget', () => ({
   default: ({
     source,
+    title,
     onShown,
     onProblems,
   }: {
     source: string
-    onShown: () => void
+    title: string
+    onShown?: () => void
     onProblems: (problems: string[]) => void
-  }) => (
-    <div data-testid="sandbox" data-source={source}>
-      <button type="button" onClick={onShown}>
-        frame shows it
-      </button>
-      <button type="button" onClick={() => onProblems(['It has no title.'])}>
-        frame refuses it
-      </button>
-    </div>
-  ),
+  }) =>
+    title === 'A visual being checked' ? (
+      <div data-testid="checker" data-source={source}>
+        <button type="button" onClick={onShown}>
+          frame shows it
+        </button>
+        <button type="button" onClick={() => onProblems(['It has no title.'])}>
+          frame refuses it
+        </button>
+      </div>
+    ) : (
+      <div data-testid="sandbox" data-source={source}>
+        <button type="button" onClick={() => onProblems(['It threw: boom'])}>
+          it breaks mid-play
+        </button>
+      </div>
+    ),
 }))
 
 const { default: TutorWidget } = await import('../../src/visuals/TutorWidget')
+const { default: VisualChecker } = await import('../../src/visuals/VisualChecker')
+const { isBusy } = await import('../../src/tools/busy')
+const { forgetVisual } = await import('../../src/visuals/jobs')
+
+/** Each test's job, its own key; forgotten after it, as jobs outlive a render. */
+let serial = 0
+const used: string[] = []
+
+/**
+ * Show a visual, with the page's checker beside it.
+ *
+ * @param props The view's props, but its key.
+ * @returns Its job's key and the render.
+ */
+function show(props: Omit<Parameters<typeof TutorWidget>[0], 'visualKey'>) {
+  serial += 1
+  const key = `test:${serial}`
+  used.push(key)
+  const view = render(
+    <>
+      <TutorWidget visualKey={key} {...props} />
+      <VisualChecker />
+    </>,
+  )
+  return { key, ...view }
+}
 
 afterEach(() => {
   cleanup()
+  for (const key of used.splice(0)) forgetVisual(key)
   writeWidget.mockReset()
   keepWidget.mockReset()
 })
 
 /**
- * Wait for the sandbox to be given a source, and say it showed it.
+ * Wait for the checker to be given a source, and say it passed.
  *
  * @param source The source expected.
  */
 async function showsUp(source: string) {
-  await screen.findByText((_, element) => element?.getAttribute('data-source') === source)
-  fireEvent.click(screen.getByRole('button', { name: 'frame shows it' }))
+  const checker = await screen.findByTestId('checker')
+  expect(checker.dataset.source).toBe(source)
+  fireEvent.click(screen.getByText('frame shows it'))
 }
 
 /**
@@ -83,11 +123,11 @@ function label(): string | undefined {
 describe('TutorWidget', () => {
   it('repairs a refused draft once, then gives up with a notice; Try again asks afresh', async () => {
     writeWidget.mockResolvedValueOnce('return 1').mockResolvedValueOnce('return 2')
-    render(<TutorWidget concept="Momentum" />)
+    show({ concept: 'Momentum' })
     expect(screen.getByRole('status').textContent).toMatch(/Nova is drawing “Momentum”/)
-    expect((await screen.findByTestId('sandbox')).dataset.source).toBe('return 1')
+    expect((await screen.findByTestId('checker')).dataset.source).toBe('return 1')
 
-    fireEvent.click(screen.getByRole('button', { name: 'frame refuses it' }))
+    fireEvent.click(screen.getByText('frame refuses it'))
     expect(writeWidget).toHaveBeenLastCalledWith(
       {
         concept: 'Momentum',
@@ -98,9 +138,9 @@ describe('TutorWidget', () => {
       },
       expect.anything(),
     )
-    expect((await screen.findByTestId('sandbox')).dataset.source).toBe('return 2')
+    await waitFor(() => expect(screen.getByTestId('checker').dataset.source).toBe('return 2'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'frame refuses it' }))
+    fireEvent.click(screen.getByText('frame refuses it'))
     expect(screen.getByText('Nova couldn’t draw “Momentum”.')).toBeTruthy()
     expect(screen.queryByTestId('sandbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull()
@@ -116,7 +156,7 @@ describe('TutorWidget', () => {
 
   it('shows the tutor’s error when it can’t write one', async () => {
     writeWidget.mockRejectedValueOnce(new Error('Nova couldn’t draw this — try again.'))
-    render(<TutorWidget concept="Momentum" />)
+    show({ concept: 'Momentum' })
     expect(await screen.findByText('Nova couldn’t draw this — try again.')).toBeTruthy()
   })
 
@@ -125,7 +165,7 @@ describe('TutorWidget', () => {
       .mockResolvedValueOnce('draft')
       .mockResolvedValueOnce('slower')
       .mockResolvedValueOnce('with a graph')
-    render(<TutorWidget concept="MCMC" />)
+    show({ concept: 'MCMC' })
     await showsUp('draft')
     expect(label()).toBeUndefined()
 
@@ -186,19 +226,19 @@ describe('TutorWidget', () => {
       .mockResolvedValueOnce('draft')
       .mockResolvedValueOnce('broken')
       .mockResolvedValueOnce('still broken')
-    render(<TutorWidget concept="MCMC" />)
+    show({ concept: 'MCMC' })
     await showsUp('draft')
 
     ask('add a graph')
-    await screen.findByText((_, element) => element?.getAttribute('data-source') === 'broken')
-    fireEvent.click(screen.getByRole('button', { name: 'frame refuses it' }))
+    await waitFor(() => expect(screen.getByTestId('checker').dataset.source).toBe('broken'))
+    fireEvent.click(screen.getByText('frame refuses it'))
     // The repair knows what the attempt was for.
     expect(writeWidget).toHaveBeenLastCalledWith(
       expect.objectContaining({ previous: 'broken', request: 'add a graph' }),
       expect.anything(),
     )
-    await screen.findByText((_, element) => element?.getAttribute('data-source') === 'still broken')
-    fireEvent.click(screen.getByRole('button', { name: 'frame refuses it' }))
+    await waitFor(() => expect(screen.getByTestId('checker').dataset.source).toBe('still broken'))
+    fireEvent.click(screen.getByText('frame refuses it'))
 
     expect(screen.getByText(/Nova couldn’t make that change: “add a graph”/)).toBeTruthy()
     expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
@@ -216,7 +256,7 @@ describe('TutorWidget', () => {
 
   it('regenerates as a new version, afresh', async () => {
     writeWidget.mockResolvedValueOnce('one').mockResolvedValueOnce('two')
-    render(<TutorWidget concept="Momentum" />)
+    show({ concept: 'Momentum' })
     await showsUp('one')
     fireEvent.click(screen.getByRole('button', { name: /Regenerate/ }))
     expect(writeWidget).toHaveBeenLastCalledWith(
@@ -225,5 +265,116 @@ describe('TutorWidget', () => {
     )
     await showsUp('two')
     expect(label()).toBe('Version 2 of 2: Regenerated')
+  })
+
+  it('starts from a kept visual without asking Nova, and tells its keeper each version', async () => {
+    const kept = vi.fn()
+    writeWidget.mockResolvedValueOnce('slower')
+    const { key } = show({ concept: 'MDP', initial: 'kept', onKept: kept })
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('kept')
+    expect(writeWidget).not.toHaveBeenCalled()
+    expect(screen.getByText('Kept')).toBeTruthy()
+    expect(isBusy(key)).toBe(false)
+
+    ask('make it slower')
+    // Busy while Nova works: the card home's spinner.
+    expect(isBusy(key)).toBe(true)
+    expect(writeWidget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ current: 'kept', request: 'make it slower' }),
+      expect.anything(),
+    )
+    await showsUp('slower')
+    expect(kept).toHaveBeenLastCalledWith('slower')
+    expect(isBusy(key)).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Previous version' }))
+    expect(kept).toHaveBeenLastCalledWith('kept')
+  })
+
+  it('carries on with the view gone, checked all the same, and shows the result on return', async () => {
+    let answer: (source: string) => void = () => undefined
+    writeWidget.mockReturnValueOnce(new Promise<string>((resolve) => (answer = resolve)))
+    serial += 1
+    const key = `test:${serial}`
+    used.push(key)
+    const { rerender } = render(
+      <>
+        <TutorWidget visualKey={key} concept="Bayes" />
+        <VisualChecker />
+      </>,
+    )
+    rerender(<VisualChecker />)
+    answer('drawn')
+    await showsUp('drawn')
+    expect(writeWidget).toHaveBeenCalledTimes(1)
+    rerender(
+      <>
+        <TutorWidget visualKey={key} concept="Bayes" />
+        <VisualChecker />
+      </>,
+    )
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('drawn')
+    expect(writeWidget).toHaveBeenCalledTimes(1)
+  })
+
+  it('repairs the version on screen in place when it breaks mid-play', async () => {
+    writeWidget.mockResolvedValueOnce('draft').mockResolvedValueOnce('mended')
+    show({ concept: 'Bayes' })
+    await showsUp('draft')
+    fireEvent.click(screen.getByRole('button', { name: 'it breaks mid-play' }))
+    expect(writeWidget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ previous: 'draft', problems: ['It threw: boom'] }),
+      expect.anything(),
+    )
+    await showsUp('mended')
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('mended')
+    expect(label()).toBeUndefined()
+  })
+
+  it('stops a Regenerate or a change from the button that asked, keeping the visual', async () => {
+    let regenerated: (source: string) => void = () => undefined
+    writeWidget
+      .mockResolvedValueOnce('draft')
+      .mockReturnValueOnce(new Promise<string>((resolve) => (regenerated = resolve)))
+      .mockReturnValueOnce(new Promise<string>(() => undefined))
+    const { key } = show({ concept: 'Bayes' })
+    await showsUp('draft')
+
+    fireEvent.click(screen.getByRole('button', { name: '↻ Regenerate' }))
+    expect(isBusy(key)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Stop regenerating' }))
+    expect(isBusy(key)).toBe(false)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByRole('button', { name: '↻ Regenerate' })).toBeTruthy()
+    // What the stopped request sends back later is dropped.
+    regenerated('late')
+    await Promise.resolve()
+    expect(screen.queryByTestId('checker')).toBeNull()
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
+
+    ask('add a graph')
+    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop refining' }))
+    expect(isBusy(key)).toBe(false)
+    expect(screen.getByRole('button', { name: 'Refine' })).toBeTruthy()
+    expect(label()).toBeUndefined()
+  })
+
+  it('opens the code under Nova’s bar, before the visual, and offers ✕ when it is full screen', async () => {
+    const close = vi.fn()
+    writeWidget.mockResolvedValueOnce('draft')
+    show({ concept: 'Bayes', onClose: close })
+    await showsUp('draft')
+    const code = document.querySelector('.vis-code-wrap')!
+    expect(code.previousElementSibling!.classList.contains('vis-shell-bar')).toBe(true)
+    // Mounted shut, so it can slide open, and shut again.
+    expect(code.classList.contains('open')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Code' }))
+    expect(code.classList.contains('open')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Hide code' }))
+    expect(code.classList.contains('open')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Close full screen' }))
+    expect(close).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull()
   })
 })
