@@ -210,9 +210,19 @@ the lesson", the modal "what happens in full-screen view".
 a Regenerate or a change, that button spins ("Regenerating", "Refining")
 and reads ■ Stop under the pointer; a click drops the request (`stopVisual`:
 the call aborted, an attempt being checked dropped) and the visual stays as
-it was, with no notice, since nothing failed. **Code** opens under Nova's
+it was, with no notice, since nothing failed. The two labels share one
+grid cell, swapped by visibility (v10.5.1): Stop is narrower than
+"Regenerating", and with the button resizing on hover it slid out from
+under the pointer, bringing Regenerating back, in a loop of flashing.
+**Code** opens under Nova's
 bar, before the visual: at the foot of a tall visual it looked as if the
 button did nothing.
+
+**The status line** says what Nova is doing on the left and the wait on
+the right (v10.5.1, Patrick): "usually about a minute", then the chat's
+clock (`teacher/ResponseTimer`'s `ClockIcon` and `formatDuration`) and the
+count. Full screen's ⤢ is drawn, not the character, so it sits centred in
+its circle.
 
 **Visuals are jobs** (`jobs.ts`), so they outlive the screen: several can
 be drawn at once and revisited while they run (Patrick: "spin up multiple

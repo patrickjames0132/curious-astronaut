@@ -40,6 +40,7 @@
 
 import { useEffect, useState } from 'react'
 import SandboxedWidget from './SandboxedWidget'
+import { ClockIcon, formatDuration } from '../teacher/ResponseTimer'
 import {
   brokeOnScreen,
   openVisual,
@@ -232,7 +233,21 @@ export default function TutorWidget({
                 aria-label="Full screen"
                 onClick={onFullScreen}
               >
-                ⤢
+                {/* Drawn, not the ⤢ character, so it sits dead centre (v10.5.1). */}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
               </button>
             )}
             {onClose && (
@@ -262,24 +277,26 @@ export default function TutorWidget({
         )}
         {waiting || work.kind === 'checking' ? (
           <p className="vis-shell-status" role="status">
-            {work.kind === 'writing' && (
-              <>
-                Nova is drawing “{concept}”… {seconds} s{' '}
-                <span className="vis-status-hint">(usually about a minute)</span>
-              </>
+            <span className="vis-status-text">
+              {work.kind === 'writing' && <>Nova is drawing “{concept}”…</>}
+              {work.kind === 'refining' && <>Nova is changing it: “{work.request}”…</>}
+              {work.kind === 'repairing' && (
+                <>Nova is fixing what went wrong ({work.problems[0]})…</>
+              )}
+              {work.kind === 'checking' && 'Checking it in the sandbox…'}
+            </span>
+            {/* The wait, at the right (v10.5.1, Patrick), on the chat's clock. */}
+            {waiting && (
+              <span className="vis-status-time">
+                {work.kind !== 'repairing' && (
+                  <span className="vis-status-hint">usually about a minute</span>
+                )}
+                <span className="vis-status-clock">
+                  <ClockIcon />
+                  {formatDuration(seconds * 1000)}
+                </span>
+              </span>
             )}
-            {work.kind === 'refining' && (
-              <>
-                Nova is changing it: “{work.request}”… {seconds} s{' '}
-                <span className="vis-status-hint">(usually about a minute)</span>
-              </>
-            )}
-            {work.kind === 'repairing' && (
-              <>
-                Nova is fixing what went wrong ({work.problems[0]})… {seconds} s
-              </>
-            )}
-            {work.kind === 'checking' && 'Checking it in the sandbox…'}
           </p>
         ) : null}
         {!current && !notice && (

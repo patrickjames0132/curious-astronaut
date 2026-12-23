@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.5.1` [Visual bar polish: a drawn ⤢, Stop that holds still, the wait on the right](nova-and-lectures/v10.5.1-visual-bar-polish.md)
 - `v10.4.0` [Nova judges a highlight before it grows the graph; the lesson header](nova-and-lectures/v10.4.0-nova-judges-highlights-and-the-lesson-header.md)
 - `v10.2.0` [Every Nova failure says why](nova-and-lectures/v10.2.0-every-nova-failure-says-why.md)
 - `v10.1.0` [Interactive visuals, step 3: in the Knowledge Graph](nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md)

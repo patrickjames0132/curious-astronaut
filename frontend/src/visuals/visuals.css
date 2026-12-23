@@ -680,16 +680,18 @@
   border-color: var(--vis-input);
   color: var(--text-strong);
 }
-/* A glyph alone (⤢): drawn larger in a circle held to the size it had as
-   text (Patrick, v10.4.0: the arrows read small in it). */
+/* An icon alone (⤢): drawn, centred in a circle held to the size it had
+   as text (Patrick, v10.4.0–v10.5.1: the arrows read small and off-centre). */
 .vis-tool.vis-tool-icon {
   display: inline-grid;
   place-items: center;
   width: 31px;
   height: 28px;
   padding: 0;
-  font-size: 17px;
-  line-height: 1;
+  line-height: 0;
+}
+.vis-tool.vis-tool-icon svg {
+  display: block;
 }
 .vis-icon-button:focus-visible,
 .vis-tool:focus-visible {
@@ -700,6 +702,9 @@
 /* Where the request stands: a line with a light running along it. */
 .vis-shell-status {
   position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   margin: 0;
   padding: 9px 18px;
   border-bottom: 1px solid var(--border);
@@ -739,8 +744,31 @@
     opacity: 0.5;
   }
 }
+/* What Nova is doing on the left; the wait on the right (v10.5.1,
+   Patrick): "usually about a minute", then the chat's clock and the count. */
+.vis-status-text {
+  flex: 1;
+  min-width: 0;
+}
+.vis-status-time {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  white-space: nowrap;
+}
 .vis-status-hint {
   color: var(--muted);
+}
+.vis-status-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.vis-status-clock svg {
+  flex: none;
 }
 /* Before the first version: room for the visual that is coming. */
 .vis-shell-waiting {
@@ -1003,20 +1031,29 @@
 
 /* The button that asked, while Nova works on it (v10.1.0): it spins with
    what it is doing, and turns into Stop under the pointer. */
+/* Both labels share one grid cell, so the button is as wide as the wider
+   and hovering never changes its size (v10.5.1, Patrick: Stop, narrower
+   than "Regenerating", slid out from under the pointer, which brought
+   Regenerating back, on a loop of flashing). Only visibility swaps. */
+.vis-stoppable {
+  display: inline-grid;
+}
 .vis-stoppable .vis-working,
 .vis-stoppable .vis-stop {
+  grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
 }
 .vis-stoppable .vis-stop,
 .vis-stoppable:hover .vis-working,
 .vis-stoppable:focus-visible .vis-working {
-  display: none;
+  visibility: hidden;
 }
 .vis-stoppable:hover .vis-stop,
 .vis-stoppable:focus-visible .vis-stop {
-  display: inline-flex;
+  visibility: visible;
 }
 .vis-tool.vis-stoppable:hover {
   border-color: var(--vis-warning);

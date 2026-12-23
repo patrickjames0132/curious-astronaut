@@ -37,10 +37,11 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * A monochrome clock that inherits the timer's text color.
+ * A monochrome clock that inherits the timer's text color. Shared with the
+ * visuals' status line (v10.5.1), so a wait reads the same in both.
  * @returns A decorative clock; the readout supplies the accessible meaning.
  */
-function ClockIcon() {
+export function ClockIcon() {
   return (
     <svg
       width="13"
