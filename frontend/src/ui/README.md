@@ -71,6 +71,12 @@ ui/
                          line to come): the detail panel's, shared since
                          v10.5.0 with the Criticisms and Frontier cards,
                          which load with their parts on screen
+  workingRing.css      — the working ring, `.working-ring` (v10.6.0): the
+                         chat bar's "Nova is working" outline, a sweep of
+                         faint white streaks in `--ring-ink` round
+                         `--ring-radius`; worn by the briefing while it
+                         writes and by the cards' Gather again, Look again
+                         and Find pills while their work runs
   useResizablePanel.ts — drag-to-resize for a docked panel, width
                          remembered in localStorage
   theme.ts             — the light/dark store (below)

@@ -133,6 +133,16 @@
 .criticisms-again svg {
   flex: none;
 }
+/* Gathering, its place wears the working ring (ui/workingRing.css) in
+   orange (v10.6.0). */
+.criticisms-again {
+  --ring-ink: var(--criticisms-ink);
+}
+.criticisms-again.is-working {
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: default;
+}
 
 /* --- the briefing (Briefing.tsx) -------------------------------------------
    Where the lane chart stood: the shared briefing panel

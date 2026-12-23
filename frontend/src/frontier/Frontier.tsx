@@ -104,6 +104,8 @@ import {
 } from './columns'
 import { useRelatedFrom } from './relatedFrom'
 import { usePresence } from '../ui/usePresence'
+import WorkingDots from '../ui/WorkingDots'
+import '../ui/workingRing.css'
 import Briefing, { forgetBriefings } from './Briefing'
 import News, { forgetNews } from './News'
 import { BriefingSkeleton } from '../ui/BriefingPanel'
@@ -334,8 +336,9 @@ function look(query: FrontierQuery, fresh: boolean): Promise<FrontierCard> {
   )
   const known = FETCHED.get(key)
   if (known && !fresh) return known
-  // Held busy for the card home's spinner, since leaving doesn't stop it.
-  const request = trackBusy(`frontier:${query.paper.id}:`, fetchFrontier(query, fresh))
+  // Held busy for the card home's spinner, since leaving doesn't stop it,
+  // and What's new's tab spinner (its own `look:` key, v10.6.0).
+  const request = trackBusy(`frontier:${query.paper.id}:look:`, fetchFrontier(query, fresh))
   FETCHED.set(key, request)
   request.then((card) => RESOLVED.set(key, { query, card })).catch(() => {})
   // A failure isn't remembered, so "Try again" asks again.
@@ -1163,8 +1166,12 @@ export default function Frontier({
   // 2026-12-22): What's new's briefing being written, What's still open's
   // questions being found, the news being searched. Each registers in `tools/busy`, which also spins
   // the card home's Frontier card.
+  // What's new spins for its look too (a first look, Look again, a new
+  // window), not only its briefing (v10.6.0, Patrick).
+  const looking = useBusy(id ? `frontier:${id}:look:` : null)
+  const briefing = useBusy(id ? `frontier:${id}:briefing:` : null)
   const tabBusy: Record<Tab, boolean> = {
-    new: useBusy(id ? `frontier:${id}:briefing:` : null),
+    new: looking || briefing,
     open: useBusy(id ? `frontier:${id}:open:` : null),
     news: useBusy(id ? `frontier:${id}:news:` : null),
   }
@@ -1572,7 +1579,11 @@ export default function Frontier({
                     <span
                       className="spin frontier-tab-spin"
                       role="status"
-                      aria-label={TAB_WORK[entry.tab]}
+                      aria-label={
+                        entry.tab === 'new' && looking
+                          ? 'Looking for papers that cite it'
+                          : TAB_WORK[entry.tab]
+                      }
                     />
                   )}
                 </button>
@@ -1619,6 +1630,22 @@ export default function Frontier({
                   papers; the other two portal their own Find button into
                   this slot (TabAction.tsx). */}
               {tab !== 'new' && <div className="frontier-tab-action" ref={setActionSlot} />}
+              {/* Looking (a first look, Look again, a new window): Look
+                  again's place says so, wearing the working ring, as the
+                  Find pills do (v10.6.0, Patrick). */}
+              {tab === 'new' && dates && state.status === 'loading' && (
+                <span
+                  className="frontier-again frontier-working working-ring"
+                  aria-hidden="true"
+                  title="Looking for papers that cite it"
+                >
+                  <span className="spin" />
+                  <span className="frontier-again-label">
+                    Looking
+                    <WorkingDots />
+                  </span>
+                </span>
+              )}
               {card && card.source !== null && tab === 'new' && (
                 <button
                   type="button"

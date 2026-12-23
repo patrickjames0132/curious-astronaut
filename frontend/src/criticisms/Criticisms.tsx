@@ -44,6 +44,8 @@ import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import { openReaderAt } from '../reader/openReaderAt'
 import QuoteTools from '../ui/QuoteTools'
+import WorkingDots from '../ui/WorkingDots'
+import '../ui/workingRing.css'
 import { BriefingSkeleton } from '../ui/BriefingPanel'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy } from '../tools/busy'
@@ -567,6 +569,13 @@ function LoadingCard() {
           <span className="spin" /> Reading what later papers said about it… about half a minute.
           Explore elsewhere meanwhile if you like: it keeps going without you.
         </p>
+        {/* Gather again's place, saying so in the working ring, as
+            Frontier's Look again does (v10.6.0, Patrick). */}
+        <span className="criticisms-again is-working working-ring" aria-hidden="true">
+          <span className="spin" />
+          Gathering
+          <WorkingDots />
+        </span>
       </div>
       <BriefingSkeleton className="criticisms-briefing" />
       <div className="criticisms-bar is-waiting" aria-hidden="true">

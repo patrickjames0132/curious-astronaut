@@ -251,7 +251,9 @@ The window, sort, search and chips, rows per page, page and scroll position
 are remembered per paper for the session (`PLACES`), and fetches are shared
 at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
 same request, as Criticisms' gather does. The fetch registers in
-`tools/busy` under `frontier:<paper id>:` for the card home's spinner.
+`tools/busy` under `frontier:<paper id>:look:` for the card home's spinner
+(which watches the whole `frontier:<paper id>:` prefix) and What's new's
+tab spinner (v10.6.0: before, the tab spun only for its briefing).
 
 ## Loading, in place (v10.5.0)
 
@@ -272,6 +274,14 @@ tabs' lists to come are `skeletons.tsx`'s, and **Find and Look again show
 them too** while they run, under the progress, as Look again shows the
 table's (v10.5.0, Patrick). The shimmer is `ui/skeleton.css`'s
 `.skel`; none of it takes the pointer.
+
+**Working, the pill wears the ring** (v10.6.0, Patrick): while the card
+looks (a first look, Look again, a new window), Look again's place reads
+"Looking…" with a spinner, in `ui/workingRing.css`'s working ring in
+green, as the briefing's panel does while it writes; What's still open's
+and In the news's working pills (`TabAction`) wear it too. Before a first
+search, Find open questions and Find news look like every other button
+there, green only on hover.
 
 ## Saying what it is
 
@@ -444,7 +454,8 @@ will do; after one, what was read follows the range line's count ("1–5 of
   questions' finding register in `tools/busy` under the paper id the look
   uses (`frontier:<id>:briefing:…`, `frontier:<id>:open:…`), so the card
   home's Frontier card spins for them too, and each tab wears a spinner on
-  its label while its own work runs.
+  its label while its own work runs (What's new's for its look as well as
+  its briefing, since v10.6.0).
 * **A quote** is the paper's own sentence (the server checked it), with the
   paper's title (a button that opens it as its own thread, as a row does),
   its date and the section it came from.
