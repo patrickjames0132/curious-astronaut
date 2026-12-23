@@ -39,14 +39,15 @@ list backed by it would work all afternoon and then quietly empty overnight.
   *reference* to the graph that was open), but a few fields (`name`,
   `seed_id`, `seed_title`, `n_nodes`) are lifted into real columns so the
   rail's list view can render without deserializing every blob.
-  `source_id` (v9.31.0, added to an older store on connect) marks a
-  library source's **space**, the exploration its chats live in:
-  `list_sessions` leaves those out (the library opens them, never the
-  rail), `library_space` finds one, and `delete_library_spaces` removes
-  them with their source. `all_chats` (v9.32.0) lists every chat talked
-  in, in every space, spaces and explorations alike, and `chat_turns`
-  reads one chat's turns: what a chat's `@` offers from another space,
-  and what a mention of one carries.
+  `source_id` (v9.31.0) marked a library source's **space**, kept off the
+  rail's list; since v10.7.0 a source is in an exploration by a thread
+  there, so connecting clears the column (the old spaces list as
+  explorations) and nothing writes it. `forget_library_source` takes a
+  removed source's thread (identity `source:<id>`) out of every saved
+  exploration, fixing its active thread. `all_chats` (v9.32.0) lists every
+  chat talked in, in every exploration, and `chat_turns` reads one chat's
+  turns: what a chat's `@` offers from another exploration, and what a
+  mention of one carries.
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,

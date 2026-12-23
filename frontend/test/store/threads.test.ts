@@ -28,8 +28,12 @@ import explorations, {
   explorationLoaded,
   explorationOpened,
   newExploration,
-  newLibrarySpace,
-  sourceThreadId,
+  explorationSourceIds,
+  isSourceThreadId,
+  librarySourceForgotten,
+  sourceLeft,
+  sourcesAdded,
+  sourceThreadOf,
   threadSourceId,
   threadToolSetFor,
   type ThreadRecord,
@@ -852,24 +856,49 @@ describe('reopening a save after a reload (v9.59.1)', () => {
   })
 })
 
-describe('a library source’s thread (2026-12-22)', () => {
+describe('a library source’s thread (2026-12-22; in explorations since v10.7.0)', () => {
   const BOOK = { id: 'book1', title: 'Sutton & Barto' }
 
-  it('comes with a new space, on its cards, never the active thread', () => {
-    const space = newLibrarySpace(BOOK)
-    const thread = space.threads.find((item) => item.id === sourceThreadId(BOOK.id))!
+  it('joins an exploration on its cards, never the active thread, once', () => {
+    const store = makeStore()
+    const active = store.getState().explorations.activeId
+    store.dispatch(sourcesAdded({ sources: [BOOK] }))
+    store.dispatch(sourcesAdded({ sources: [BOOK] }))
+    const record = store.getState().explorations.byId[active]
+    const thread = sourceThreadOf(record, BOOK.id)!
     expect(thread).toMatchObject({
       identity: 'source:book1',
       title: 'Sutton & Barto',
       tool: 'cards',
       readerView: 'pdf',
     })
+    expect(thread.id).toMatch(/^source:book1#/)
     expect(threadSourceId(thread)).toBe('book1')
-    expect(space.activeThreadId).not.toBe(thread.id)
-    expect(threadSourceId(space.threads[0])).toBeNull()
+    expect(record.activeThreadId).not.toBe(thread.id)
+    expect(explorationSourceIds(record)).toEqual(['book1'])
+    expect(record.revision).toBe(1)
   })
 
-  it('is added to a space saved before it, once', () => {
+  it('has an id of its own in each exploration holding the source', () => {
+    const store = makeStore()
+    const first = store.getState().explorations.activeId
+    const other = newExploration()
+    store.dispatch(explorationLoaded(other))
+    store.dispatch(sourcesAdded({ sources: [BOOK] }))
+    store.dispatch(sourcesAdded({ explorationId: other.id, sources: [BOOK] }))
+    const { byId } = store.getState().explorations
+    const here = sourceThreadOf(byId[first], BOOK.id)!
+    const there = sourceThreadOf(byId[other.id], BOOK.id)!
+    expect(here.id).not.toBe(there.id)
+    expect(isSourceThreadId(here.id, BOOK.id)).toBe(true)
+    expect(isSourceThreadId('source:book1', BOOK.id)).toBe(true)
+    expect(isSourceThreadId('source:book10#x', BOOK.id)).toBe(false)
+    // Moving one's tool leaves the other's alone.
+    store.dispatch(threadToolSetFor({ id: there.id, tool: 'reader' }))
+    expect(sourceThreadOf(store.getState().explorations.byId[first], BOOK.id)?.tool).toBe('cards')
+  })
+
+  it('reads a space saved before v10.7.0 as an exploration holding its source', () => {
     const save = {
       id: 'space',
       name: 'Sutton & Barto',
@@ -887,6 +916,7 @@ describe('a library source’s thread (2026-12-22)', () => {
     } as unknown as SavedSession
     const record = migrateExploration(save)
     expect(record.threads.map((thread) => thread.id)).toEqual(['chat', 'source:book1'])
+    expect('library' in record).toBe(false)
     // Saved with it, it isn't added twice.
     const again = migrateExploration({
       ...save,
@@ -895,25 +925,28 @@ describe('a library source’s thread (2026-12-22)', () => {
     expect(again.threads).toHaveLength(2)
   })
 
-  it('moves between its tools by id while another exploration is active', () => {
+  it('leaves one exploration, or every one when the library loses it', () => {
     const store = makeStore()
-    const active = store.getState().explorations.activeId
-    const space = newLibrarySpace(BOOK)
-    store.dispatch(explorationLoaded(space))
-    expect(store.getState().explorations.activeId).toBe(active)
-    store.dispatch(threadToolSetFor({ id: sourceThreadId(BOOK.id), tool: 'reader' }))
-    const record = store.getState().explorations.byId[space.id]
-    expect(record.threads.find((item) => item.id === sourceThreadId(BOOK.id))?.tool).toBe('reader')
-    expect(record.revision).toBe(1)
-    // Loaded again, the one in memory stands.
-    store.dispatch(explorationLoaded({ ...space, title: 'A stale copy' }))
-    expect(store.getState().explorations.byId[space.id]).toBe(record)
+    const first = store.getState().explorations.activeId
+    const other = newExploration()
+    store.dispatch(explorationLoaded(other))
+    store.dispatch(sourcesAdded({ sources: [BOOK, { id: 'book2', title: 'Feynman' }] }))
+    store.dispatch(sourcesAdded({ explorationId: other.id, sources: [BOOK] }))
+    store.dispatch(sourceLeft({ explorationId: first, sourceId: 'book2' }))
+    expect(explorationSourceIds(store.getState().explorations.byId[first])).toEqual(['book1'])
+    store.dispatch(librarySourceForgotten('book1'))
+    const { byId } = store.getState().explorations
+    expect(explorationSourceIds(byId[first])).toEqual([])
+    expect(explorationSourceIds(byId[other.id])).toEqual([])
+    // A chat stays in each.
+    expect(byId[other.id].threads.length).toBeGreaterThan(0)
   })
 
   it('tags its questions with the source', () => {
-    const thread = newLibrarySpace(BOOK).threads.find(
-      (item) => item.id === sourceThreadId(BOOK.id),
-    )!
+    const store = makeStore()
+    store.dispatch(sourcesAdded({ sources: [BOOK] }))
+    const state = store.getState().explorations
+    const thread = sourceThreadOf(state.byId[state.activeId], BOOK.id)!
     expect(paperTag(thread, 'reader')).toEqual({
       threadId: '',
       title: 'Sutton & Barto',

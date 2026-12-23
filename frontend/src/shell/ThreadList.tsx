@@ -1,21 +1,23 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The active exploration's threads in two groups (v8.31.0): its
- * Chats and its Papers, each with a ＋, over the shared rail rows.
+ * Description: The active exploration's threads in groups (v8.31.0): its
+ * Chats, its Papers and (v10.7.0) its Sources, each with a ＋ and its mark,
+ * over the shared rail rows.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../store'
+import { deleteThread, newGeneralChat, openThread, resummarizeChat } from '../store/workspace'
 import {
-  deleteThread,
-  newDockChat,
-  newGeneralChat,
-  openThread,
-  resummarizeChat,
-} from '../store/workspace'
-import { threadRenamed, threadSourceId, type ThreadRecord } from '../store/explorations'
-import { chatDeletable, dockChatId, isChat } from '../store/chats'
-import { requestChatOpen } from '../mentions/spaceChats'
+  dockChatSet,
+  sourceLeft,
+  threadRenamed,
+  threadSourceId,
+  type ThreadRecord,
+} from '../store/explorations'
+import { chatDeletable, isChat } from '../store/chats'
+import { useExtraReady } from '../setup/readiness'
+import { requestLibrary, requestSourceClose, requestSourceHome } from '../library/sourceRequest'
 import SessionRow from './SessionRow'
 import Fold from '../ui/Fold'
 
@@ -24,6 +26,7 @@ import Fold from '../ui/Fold'
  *
  * @param props Component props.
  * @param props.name The group's name.
+ * @param props.glyph Its mark, before the name (v10.7.0).
  * @param props.open Whether its rows show.
  * @param props.onToggle Fold or unfold it.
  * @param props.onAdd The ＋.
@@ -32,12 +35,14 @@ import Fold from '../ui/Fold'
  */
 function GroupHead({
   name,
+  glyph,
   open,
   onToggle,
   onAdd,
   addLabel,
 }: {
   name: string
+  glyph: string
   open: boolean
   onToggle: () => void
   onAdd: () => void
@@ -59,6 +64,11 @@ function GroupHead({
         >
           <path d="m6 3 5 5-5 5" />
         </svg>
+        {/* Still, the rail's top-level marks' style (Patrick: none of them
+            animate). */}
+        <span className="thread-group-glyph" aria-hidden="true">
+          {glyph}
+        </span>
         {name}
       </button>
       <button
@@ -84,31 +94,41 @@ function GroupHead({
  * once there is one. Each group folds on its caret, easing open and shut
  * (`ui/Fold`).
  *
+ * **Then Sources** (v10.7.0, Patrick): the library sources the exploration
+ * holds, a thread each, as a paper is. Always shown (its ＋ is the way to
+ * add one: the Library modal, picking for this exploration), unless the
+ * `sources` extra is missing. A source's row opens its home in front of the
+ * shell, which no chat row is lit behind; a chat's row puts the source away.
+ * Its ⋮ takes it out of this exploration, the library keeping it.
+ *
  * @param explorationId Parent owning these threads.
  * @param onNavigate Close a containing quick-navigation panel after selection.
+ * @param sourceOnScreenId The library source in front of the shell, if any.
  * @returns Thread navigation, or nothing for an inactive parent.
  */
 export default function ThreadList({
   explorationId,
   onNavigate,
+  sourceOnScreenId = null,
 }: {
   explorationId: string
   onNavigate?: () => void
+  sourceOnScreenId?: string | null
 }) {
   const dispatch = useAppDispatch()
   const activeId = useAppSelector((state) => state.explorations.activeId)
   const record = useAppSelector((state) => state.explorations.byId[explorationId])
   const conversations = useAppSelector((state) => state.transcript.byKey)
+  const library = useAppSelector((state) => state.library.sources)
+  const libraryReady = useExtraReady('sources')
   const [chatsOpen, setChatsOpen] = useState(true)
   const [papersOpen, setPapersOpen] = useState(true)
+  const [sourcesOpen, setSourcesOpen] = useState(true)
   if (activeId !== explorationId || !record) return null
-  // A library source's space (v10.0.0, under its row in the rail's
-  // Library): its chats talk beside the source, in Nova's panel, as the
-  // dock's chat picker does, rather than full screen; its source's own
-  // thread is the row itself, not a paper under it.
-  const space = record.library
   const chats = record.threads.filter((thread) => !thread.identity)
   const papers = record.threads.filter((thread) => thread.identity && !threadSourceId(thread))
+  const sources = record.threads.filter((thread) => threadSourceId(thread))
+  const sourceInFront = sourceOnScreenId !== null
   /**
    * One thread's row.
    *
@@ -123,15 +143,18 @@ export default function ThreadList({
     <SessionRow
       key={thread.id}
       session={{ name: thread.title }}
-      active={thread.id === (space ? dockChatId(record) : record.activeThreadId)}
+      active={thread.id === record.activeThreadId && !sourceInFront}
       working={!!conversations[thread.id]?.running.length}
       onOpen={() => {
-        if (space)
-          requestChatOpen(
-            { id: record.id, name: record.title, sourceId: space.sourceId },
-            thread.id,
-          )
-        else void dispatch(openThread(thread.id))
+        // The source steps aside even when this chat is already the one
+        // underneath, which no thread change would say; Nova's panel is
+        // pointed at it first, or the source closing would put back the
+        // chat the panel had last (`App`'s in-front effect).
+        if (sourceInFront) {
+          if (isChat(thread)) dispatch(dockChatSet(thread.id))
+          requestSourceClose()
+        }
+        void dispatch(openThread(thread.id))
         onNavigate?.()
       }}
       onRename={(title) => dispatch(threadRenamed({ id: thread.id, title }))}
@@ -143,15 +166,54 @@ export default function ThreadList({
       onResummarize={thread.identity ? undefined : () => void dispatch(resummarizeChat(thread.id))}
     />
   )
+  /**
+   * A library source's row: a PDF opens on its home, a web page (which has
+   * no home here yet, v9.102.0) in the browser.
+   *
+   * @param thread The source's thread.
+   * @returns The row.
+   */
+  const sourceRow = (thread: ThreadRecord) => {
+    const sourceId = threadSourceId(thread)!
+    const source = library.find((each) => each.id === sourceId)
+    const title = source?.title ?? thread.title
+    return (
+      <SessionRow
+        key={thread.id}
+        session={{ name: title }}
+        active={sourceId === sourceOnScreenId}
+        tooltip={
+          source?.kind === 'url'
+            ? `${title}\nOpen the page in your browser (a web page has no home here yet)`
+            : `${title}\nOpen its home: read it, with Nova beside it`
+        }
+        onOpen={() => {
+          if (source?.kind === 'url' && source.origin)
+            window.open(source.origin, '_blank', 'noopener')
+          else requestSourceHome(sourceId)
+          onNavigate?.()
+        }}
+        menu={[
+          {
+            label: '✕ Remove from this exploration',
+            title:
+              'Take it out of this exploration: Nova stops searching it here. It stays in your library, and in any other exploration holding it.',
+            onSelect: () => dispatch(sourceLeft({ explorationId: record.id, sourceId })),
+          },
+        ]}
+      />
+    )
+  }
   return (
     <nav className="thread-list" data-tour="rail-threads" aria-label={`Threads in ${record.title}`}>
       <GroupHead
         name="Chats"
+        glyph="💬"
         open={chatsOpen}
         onToggle={() => setChatsOpen((open) => !open)}
         onAdd={() => {
-          if (space) void dispatch(newDockChat())
-          else void dispatch(newGeneralChat())
+          requestSourceClose()
+          void dispatch(newGeneralChat())
         }}
         addLabel="Start a new chat"
       />
@@ -162,6 +224,7 @@ export default function ThreadList({
         <>
           <GroupHead
             name="Papers"
+            glyph="📄"
             open={papersOpen}
             onToggle={() => setPapersOpen((open) => !open)}
             onAdd={() => void dispatch(newGeneralChat({ forPaper: true }))}
@@ -169,6 +232,27 @@ export default function ThreadList({
           />
           <Fold open={papersOpen}>
             <div className="thread-group">{papers.map((thread) => row(thread))}</div>
+          </Fold>
+        </>
+      )}
+      {libraryReady && (
+        <>
+          <GroupHead
+            name="Sources"
+            glyph="📚"
+            open={sourcesOpen}
+            onToggle={() => setSourcesOpen((open) => !open)}
+            onAdd={() => {
+              requestLibrary(true)
+              onNavigate?.()
+            }}
+            addLabel="Add a source: a book, PDF or web page from your library, or a new one"
+          />
+          <Fold open={sourcesOpen}>
+            <div className="thread-group">
+              {/* Empty, the heading's ＋ says enough (Patrick). */}
+              {sources.map((thread) => sourceRow(thread))}
+            </div>
           </Fold>
         </>
       )}

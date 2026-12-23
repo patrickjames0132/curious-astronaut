@@ -108,7 +108,8 @@ is the one surface that needs the two parsers reconciled.
 tooltip string).
 
 Deliberately *not* wired up: user-uploaded source titles
-(`library/LibraryRail.tsx`, `teacher/ScopePicker.tsx`) — filenames/URLs, not paper
+(`library/LibraryModal.tsx`, `shell/ThreadList.tsx`'s Sources,
+`teacher/ScopePicker.tsx`) — filenames/URLs, not paper
 math — and the researcher trace chips — truncated debug labels, not a reading
 surface.
 

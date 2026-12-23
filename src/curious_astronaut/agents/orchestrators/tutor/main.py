@@ -307,7 +307,8 @@ def library_passages(subject: str, source_ids: list[str] | None = None) -> list[
     Args:
         subject: The lesson's subject.
         source_ids: Only these sources' passages (a library source's own
-            course, 2026-12-22); None for the whole library.
+            course, 2026-12-22; an exploration's, v10.7.0); `[]` for none;
+            None for the whole library.
 
     Returns:
         The library's best passages for it (``source_id``, ``source_title``,

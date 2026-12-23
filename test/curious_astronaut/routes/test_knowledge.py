@@ -821,3 +821,28 @@ def test_a_pdf_outline_is_its_headings_indented_by_level(monkeypatch):
         "Tabular Solution Methods",
         "  Multi-armed Bandits",
     ]
+
+
+def test_a_lesson_reads_only_the_sources_its_exploration_holds(client, monkeypatch):
+    """v10.7.0: a paper's course reads the exploration's sources (``source_ids``),
+    none when it holds none, and a source's own course that source alone."""
+    scopes = []
+
+    def passages(subject, source_ids=None):
+        scopes.append(source_ids)
+        return []
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+        yield events.Token(text="TD bootstraps.")
+
+    monkeypatch.setattr(knowledge.tutor, "library_passages", passages)
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    item = {"title": "TD learning", "kind": "concept"}
+    for body in (
+        {"item": item, "path": [], "paper_id": "dqn", "source_ids": ["sutton", 3]},
+        {"item": item, "path": [], "paper_id": "dqn", "source_ids": []},
+        {"item": item, "path": [], "paper_id": "source:feynman", "source_ids": ["sutton"]},
+        {"item": item, "path": [], "paper_id": "dqn"},
+    ):
+        _frames(client.post("/api/knowledge/lesson", json=body))
+    assert scopes == [["sutton"], [], ["feynman"], None]

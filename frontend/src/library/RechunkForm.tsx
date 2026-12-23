@@ -136,25 +136,30 @@ export default function RechunkForm({
             }}
           />
         </label>
+        <div className="rechunk-actions">
+          <button
+            type="button"
+            className="btn-ghost btn-small"
+            onClick={onCancel}
+            disabled={disabled}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="btn-primary btn-small"
+            disabled={disabled || !valid}
+            title={
+              valid
+                ? 'Cut this source into passages again and re-embed it. The old passages are replaced.'
+                : 'The overlap must be smaller than the size.'
+            }
+          >
+            Re-chunk
+          </button>
+        </div>
       </div>
       {strategy && <p className="rechunk-hint">{strategy.hint}</p>}
-      <div className="rechunk-actions">
-        <button type="button" className="btn-ghost" onClick={onCancel} disabled={disabled}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          className="btn-primary"
-          disabled={disabled || !valid}
-          title={
-            valid
-              ? 'Cut this source into passages again and re-embed it. The old passages are replaced.'
-              : 'The overlap must be smaller than the size.'
-          }
-        >
-          Re-chunk
-        </button>
-      </div>
     </form>
   )
 }

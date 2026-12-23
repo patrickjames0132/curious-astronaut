@@ -434,12 +434,38 @@ def _source_scope(paper_id: object) -> list[str] | None:
     return None
 
 
+def _requested_scope(payload: dict, paper_id: object) -> list[str] | None:
+    """The library sources a lesson may build on (v10.7.0).
+
+    A library source's own course reads that source alone
+    (``_source_scope``). Any other course reads the sources its exploration
+    holds, which the app sends as ``source_ids``: since sources joined
+    explorations, Nova reads only those (Patrick), and an exploration with
+    none sends an empty list, which reads nothing. Absent (an older client),
+    the whole library, as before.
+
+    Args:
+        payload: The request body.
+        paper_id: The course's paper id, as the body gives it.
+
+    Returns:
+        The source ids, ``[]`` for none, or None for the whole library.
+    """
+    own = _source_scope(paper_id)
+    if own is not None:
+        return own
+    raw = payload.get("source_ids")
+    if not isinstance(raw, list):
+        return None
+    return [source_id for source_id in raw if isinstance(source_id, str) and source_id]
+
+
 def _pictures(payload: dict) -> tutor.Pictures | None:
     """What a lesson written with images needs, or None for a quick response.
 
     Args:
         payload: The request body: ``quick``, ``paper: {id, arxiv_id?,
-            title}``, ``provider``.
+            title}``, ``provider``, ``source_ids`` (``_requested_scope``).
 
     Returns:
         The tutor's ``Pictures``; None when ``quick`` is set or the tutor's
@@ -451,11 +477,12 @@ def _pictures(payload: dict) -> tutor.Pictures | None:
     paper: dict = raw_paper if isinstance(raw_paper, dict) else {}
     provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
     ref = str(paper.get("arxiv_id") or paper.get("id") or "")
-    scope = _source_scope(ref) or _source_scope(payload.get("paper_id"))
+    own = _source_scope(ref) or _source_scope(payload.get("paper_id"))
+    scope = own if own is not None else _requested_scope(payload, None)
     return tutor.Pictures(
         # A source's own figures come through its library search, scoped
         # to it; no paper PDF to resolve behind ``source:<id>``.
-        paper_ref="" if scope else ref,
+        paper_ref="" if own else ref,
         paper_title=str(paper.get("title") or ""),
         provider=provider,
         source_ids=scope,
@@ -583,8 +610,9 @@ def api_lesson() -> ResponseReturnValue:
     # The library's passages on the subject (v9.76.0) key the lesson too: a
     # library that now holds the subject writes a new one. Keyed only when
     # there are any, so a reader without a library keeps the cached lessons.
-    # A library source's own course reads only that source (2026-12-22).
-    passages = tutor.library_passages(item.title, _source_scope(paper_id))
+    # A library source's own course reads only that source (2026-12-22),
+    # any other the exploration's sources (v10.7.0).
+    passages = tutor.library_passages(item.title, _requested_scope(payload, paper_id))
     library = (
         [[[passage["source_id"], passage.get("page"), passage["text"]] for passage in passages]]
         if passages

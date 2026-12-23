@@ -220,21 +220,28 @@ is a major release, and nobody else had installed it): an 8.x save's paper
 chats and summaries are dropped on load (`threadPersistence`'s
 `chatsOwnTheConversation`) rather than read wrong.
 
-## A library source's space (v9.31.0)
+## Library sources in an exploration (v10.7.0)
 
-`ExplorationRecord.library` (`{sourceId}`) marks an exploration as a
-library source's **space**: the chats about that source, and since
-2026-12-22 **the source's own thread** (id and identity `source:<id>`,
-`sourceThreadId` / `threadSourceId`), which its card home and its Reader
-work on (`newLibrarySpace`, and `withSourceThread` for a space saved
-before; `library/README.md` tells the story). That thread is never the
-space's active one: an open source stands in front of whichever exploration
-Nova is in, so its space is held without becoming active
-(`explorationLoaded`) and its tools move by id (`threadToolSetFor`).
-Otherwise it is an ordinary exploration, so nothing here special-cases it:
-`explorationBody` saves the marker in the blob's `exploration`, which the
-server lifts into `saved_sessions.source_id` to keep the space off the
-rail's list, and `migrateExploration` reads it back with the rest.
+A library source is in an exploration the way a paper is: **by a thread
+there**, identity `source:<sourceId>`, which its card home, Reader,
+Knowledge Graph and Skylab work on (`library/README.md` tells the story).
+The thread's id is its own, `source:<id>#<nanoid>` (`newSourceThread`), so
+two explorations holding one source never share a thread id, which
+`findThread` and the transcript key on; lookups go by identity
+(`sourceIdentity`, `sourceThreadOf`, `isSourceThreadId`, which also takes
+a bare `source:<id>`), and `explorationSourceIds` lists what one holds, in
+the order they joined. The reducers: `sourcesAdded` (into the active
+exploration, or one named; a source held already isn't added twice),
+`sourceLeft` (one exploration) and `librarySourceForgotten` (every one,
+when the Library removes it). A source's thread is never the active one,
+so leaving fixes nothing but a stale `activeThreadId`/`chatId`, and a chat
+always stays.
+
+Until v10.7.0 a source had its own **space** instead, an exploration marked
+`library: {sourceId}` and kept off the rail by the server's
+`saved_sessions.source_id`. `withSourceThread` reads that old mark once,
+adding the source's thread (its bare id kept) and dropping the mark; the
+server clears the column, so the space is listed as an exploration.
 
 ## Persistence and migration
 

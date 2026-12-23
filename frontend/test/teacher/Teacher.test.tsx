@@ -622,7 +622,7 @@ describe('Enter in the composer, with the @ dropdown open', () => {
     expect(runSearch).not.toHaveBeenCalled()
     expect(send).toHaveBeenCalledWith(
       `Attached: @${atari.title}\n\nwhat does it learn?`,
-      undefined,
+      [], // this exploration's sources (v10.7.0): none
       expect.anything(),
       [atari],
       true,
@@ -662,7 +662,7 @@ describe('Enter in the composer, with the @ dropdown open', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(send).toHaveBeenCalledWith(
       `Attached: @${atari.title}\n\nwhat does it learn?`,
-      undefined,
+      [], // this exploration's sources (v10.7.0): none
       expect.anything(),
       [atari],
       true,
@@ -988,7 +988,7 @@ describe('the highlight menu over Nova\u2019s answers (v9.35.0)', () => {
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Explain' }))
     expect(send).toHaveBeenCalledWith(
       'Explain this passage from Nova\u2019s answer:\n\n\u201cbootstraps\u201d',
-      undefined,
+      [], // this exploration's sources (v10.7.0): none
       expect.anything(),
       [],
       false,
@@ -1014,7 +1014,7 @@ describe('the highlight menu over Nova\u2019s answers (v9.35.0)', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(send).toHaveBeenCalledWith(
       'About this passage from Nova\u2019s answer:\n\n\u201cits own estimates\u201d\n\nWhy is that a problem?',
-      undefined,
+      [], // this exploration's sources (v10.7.0): none
       expect.anything(),
       [],
       false,

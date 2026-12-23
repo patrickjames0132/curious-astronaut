@@ -339,31 +339,52 @@ def test_skylab_chats_names_the_chat_that_asked_most():
     assert sessions.skylab_chats(file)[0]["id"] == saved["id"]
 
 
-# --- a library source's space (v9.31.0) -----------------------------------------
+# --- library sources in explorations (v10.7.0) -----------------------------------
 
 
 def _space(source_id: str, name: str = "Deep Learning") -> dict:
-    """A library space's blob: an exploration marked with its source."""
+    """A pre-v10.7.0 library space's blob: an exploration marked with its source."""
     return {"name": name, "chat": [], "exploration": {"library": {"sourceId": source_id}}}
 
 
-def test_a_library_space_is_found_by_its_source_and_kept_off_the_list():
-    ordinary = sessions.save_session(_payload())
-    space = sessions.save_session(_space("book1"))
-    assert sessions.library_space("book1") == space["id"]
-    assert sessions.library_space("book2") is None
-    assert [row["id"] for row in sessions.list_sessions()] == [ordinary["id"]]
-    assert sessions.get_session(space["id"])["data"]["exploration"]["library"] == {
-        "sourceId": "book1"
-    }
+def _holding(*source_ids: str, name: str = "Deep RL") -> dict:
+    """An exploration holding library sources: a thread per source, and a chat."""
+    threads = [{"id": "chat", "title": "New chat", "identity": None, "data": {"chat": []}}]
+    threads += [
+        {"id": f"source:{each}", "title": each, "identity": f"source:{each}", "data": {"chat": []}}
+        for each in source_ids
+    ]
+    return {"name": name, "chat": [], "exploration": {"threads": threads, "activeThreadId": "chat"}}
 
 
-def test_removing_a_source_removes_its_space():
+def test_a_space_from_before_becomes_an_ordinary_exploration():
+    """A source's own space (v9.31.0) is listed in the rail once its column is cleared."""
+    config.storage.ensure_dirs()
     space = sessions.save_session(_space("book1"))
-    other = sessions.save_session(_space("book2"))
-    assert sessions.delete_library_spaces("book1") == 1
-    assert sessions.get_session(space["id"]) is None
-    assert sessions.get_session(other["id"]) is not None
+    with sqlite3.connect(config.storage.sessions_db) as conn:
+        conn.execute("UPDATE saved_sessions SET source_id = 'book1' WHERE id = ?", (space["id"],))
+    assert [row["id"] for row in sessions.list_sessions()] == [space["id"]]
+    with sqlite3.connect(config.storage.sessions_db) as conn:
+        assert conn.execute("SELECT source_id FROM saved_sessions").fetchone() == (None,)
+
+
+def test_removing_a_source_takes_its_thread_out_of_every_exploration():
+    both = sessions.save_session(_holding("book1", "book2"))
+    other = sessions.save_session(_holding("book2", name="Other"))
+    old = sessions.save_session(_space("book1"))
+    assert sessions.forget_library_source("book1") == 2
+    kept = sessions.get_session(both["id"])["data"]["exploration"]["threads"]
+    assert [thread["id"] for thread in kept] == ["chat", "source:book2"]
+    assert "library" not in sessions.get_session(old["id"])["data"]["exploration"]
+    assert len(sessions.get_session(other["id"])["data"]["exploration"]["threads"]) == 2
+
+
+def test_removing_the_source_in_front_moves_the_active_thread():
+    blob = _holding("book1")
+    blob["exploration"]["activeThreadId"] = "source:book1"
+    saved = sessions.save_session(blob)
+    sessions.forget_library_source("book1")
+    assert sessions.get_session(saved["id"])["data"]["exploration"]["activeThreadId"] == "chat"
 
 
 def test_a_store_from_before_spaces_gains_the_column():
@@ -378,26 +399,22 @@ def test_a_store_from_before_spaces_gains_the_column():
     conn.commit()
     conn.close()
     assert [row["id"] for row in sessions.list_sessions()] == ["old"]
-    assert sessions.library_space("anything") is None
 
 
-def _with_chats(name: str, chats: list[tuple[str, str, list]], source_id: str | None = None) -> dict:
+def _with_chats(name: str, chats: list[tuple[str, str, list]]) -> dict:
     """A blob with chat threads (id, title, turns) and a paper thread."""
     threads = [
         {"id": chat_id, "title": title, "identity": None, "summary": f"About {title}", "data": {"chat": turns}}
         for chat_id, title, turns in chats
     ]
     threads.append({"id": "paper", "title": "A paper", "identity": "s2:x", "data": {"chat": []}})
-    exploration: dict = {"threads": threads}
-    if source_id:
-        exploration["library"] = {"sourceId": source_id}
-    return {"name": name, "chat": [], "exploration": exploration}
+    return {"name": name, "chat": [], "exploration": {"threads": threads}}
 
 
 def test_every_talked_in_chat_is_listed_from_every_space():
     asked = [{"role": "user", "text": "What is a policy?"}]
     deep_rl = sessions.save_session(_with_chats("Deep RL", [("one", "Policies", asked), ("two", "New chat", [])]))
-    book = sessions.save_session(_with_chats("Sutton & Barto", [("three", "Bellman", asked)], "book1"))
+    book = sessions.save_session(_with_chats("Sutton & Barto", [("three", "Bellman", asked)]))
     rows = sessions.all_chats()
     assert [(row["space_name"], row["title"]) for row in rows] == [
         ("Sutton & Barto", "Bellman"),
@@ -406,12 +423,10 @@ def test_every_talked_in_chat_is_listed_from_every_space():
     assert rows[0] == {
         "space_id": book["id"],
         "space_name": "Sutton & Barto",
-        "source_id": "book1",
         "chat_id": "three",
         "title": "Bellman",
         "summary": "About Bellman",
     }
-    assert rows[1]["source_id"] is None
     assert sessions.chat_turns(deep_rl["id"], "one") == asked
     assert sessions.chat_turns(deep_rl["id"], "paper") is None
     assert sessions.chat_turns("nowhere", "one") is None

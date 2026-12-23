@@ -295,6 +295,11 @@ same synthesis and never paid for twice; a synthesis needs two or more members
   `source:<id>` (`_source_scope`) fetches no references. Its breakdown reads
   the source's outline (`_outline`, over `sections.pdf_outline`, degrading to
   none), and its lessons' passages and pictures search that source alone.
+- **Any other course's lessons read the exploration's sources** (v10.7.0):
+  the lesson and its pictures carry `source_ids`, the library sources the
+  course's exploration holds (`_requested_scope`), and search only those,
+  `[]` searching none. A request without it reads the whole library, as
+  before.
   `/place` already reads it as a PDF (`paper_pdf_url` resolves the id).
 - **Both results are cached permanently**, like generated TL;DRs, because a
   course re-opened tomorrow should not be paid for twice. The keys include the
@@ -404,11 +409,10 @@ same synthesis and never paid for twice; a synthesis needs two or more members
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/sessions` | list explorations (metadata only, the latest conversation first); a library source's space is left out (v9.31.0) |
+| `GET /api/sessions` | list explorations (metadata only, the latest conversation first); every one since v10.7.0 (a library source's space was left out from v9.31.0, and is an exploration now) |
 | `POST /api/sessions` | save an exploration (new, or overwrite by `id`) |
 | `GET /api/sessions/<id>` | the full record, to restore |
-| `GET /api/sessions/library/<source id>` | a library source's space (v9.31.0): `{id}`, null before its first question |
-| `GET /api/sessions/chats` | every chat talked in, in every space (v9.32.0): `{chats: [{space_id, space_name, source_id, chat_id, title, summary}]}`, for `@` across spaces |
+| `GET /api/sessions/chats` | every chat talked in, in every space (v9.32.0): `{chats: [{space_id, space_name, chat_id, title, summary}]}`, for `@` across spaces |
 | `GET /api/sessions/<id>/chats/<chat id>` | one saved chat's turns (v9.32.0): `{chat}`, 404 when gone |
 | `PATCH /api/sessions/<id>` | rename — `{renamed: bool}` |
 | `DELETE /api/sessions/<id>` | delete — `{deleted: bool}`, idempotent |
@@ -460,7 +464,7 @@ failure is a canned 500 with details in the log.
 | `POST /api/sources/reembed/cancel` | stop a running re-embed before its next batch; nothing is written until every vector is made, so the library stays as it was, and the re-embed's stream ends with an `error` frame saying so (v9.39.0) |
 | `POST /api/sources/<id>/rechunk` | cut a source again with a `{strategy, unit, size, overlap}` spec (unset fields from the default), replacing its passages in place, streaming SSE progress; 400 for an invalid spec, 404 for an unknown source (v9.34.0) |
 | `POST /api/sources` | ingest a PDF upload or a `{url}`, streaming SSE progress |
-| `DELETE /api/sources/<id>` | remove a source, and its space with it (v9.31.0) — `{deleted: bool}`, idempotent |
+| `DELETE /api/sources/<id>` | remove a source, and its thread from every saved exploration holding it (v10.7.0; its space, v9.31.0–v10.6) — `{deleted: bool}`, idempotent |
 | `GET /api/sources/<id>/page/<p>/figure/<k>` | figure `k` on page `p` of the source, as PNG, from the active finder (layout or vision; an unscanned page is scanned first, so a first request can take a few seconds); 404 for an unknown source, page or figure (v9.64.0) |
 | `GET /api/sources/<id>/figure/<n>` | entry `n` of the layout miner's whole-book manifest, as PNG — the address before v9.64.0, kept for older links |
 | `GET /api/sources/<id>/pdf` | the source's stored PDF itself, so a lesson image's credit, or a chat's `[Sn, p.N]` citation, opens the book at its page (`#page=N`, v8.24.0); 404 for an unknown source or one with no stored file |

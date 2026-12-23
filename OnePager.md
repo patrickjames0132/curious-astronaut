@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.6.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.7.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -13,8 +13,8 @@
 > web about its field), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
-> local semantic library (in the rail under Explorations since v10.0.0,
-> each source a place with its own home and chats), **Skylab** (notes and Python notebooks on disk,
+> local semantic library (managed in its Library modal, each source added
+> to the explorations that read it, with its own home there, since v10.7.0), **Skylab** (notes and Python notebooks on disk,
 > which Nova can edit and run), **Skills** (the reader's own Markdown
 > instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
@@ -953,62 +953,15 @@ than deleted so the plan doesn't get re-proposed.
       and re-chunking modals** — from Patrick, 2026-12-22. Their primary
       (blue) buttons' hover-on and hover-off highlight colors look off;
       give them a better hover state, the same in all three (Nova Skills'
-      modal, the embedding-model modal, `library/RechunkDialog`). Not
+      modal, the embedding-model modal, the Library's Re-chunk form). Not
       started.
 
-- [ ] **Library groups: Chats and Sources, like an exploration** — from
-      Patrick, 2026-12-22, at the review of the library's full-screen chats
-      (v10.0.0 follow-up; comes before the per-source embedding model
-      ticket, which then builds on the final shape). Today the rail's
-      Library lists one row per source, its space holding that one source.
-      Instead the Library lists **groups** (the Feynman Lectures in one, RL
-      and MARL in another), each folding open to **Chats** and **Sources**,
-      the way an exploration folds to Chats and Papers. Patrick's decisions:
-      - **A group is a space with several sources**: Nova searches every
-        source in it from any of its chats (the `source_ids` scope, which
-        is already a list). A source sits in **exactly one** group, like a
-        file in a folder. Existing sources each become a group of one.
-      - **Its chats open full screen**, as an exploration's do, and a
-        source's row under Sources opens that source's home (Reader,
-        Knowledge Graph, Skylab), which is also the way out of a full-screen
-        chat. While a source is in front, no chat is lit. (Built first on
-        `feature/library-full-chat`, folded into this release.)
-      - **Two ＋s**: the Library heading's ＋ makes a **New group** (named,
-        then filled); a group's Sources ＋ opens the Add dialog into that
-        group (upload, URL, or a source already in another group, which
-        moves). A source's ⋮ has **Move to…** another group, beside
-        Re-chunk and Remove. A group's ⋮ has Rename and Delete.
-      - **Deleting a group removes its chats and its sources** from the
-        library, as Remove on a source does today.
-      - **Tags on questions about a source**, as a paper's have: "Feynman
-        Vol I › Reader" (or › Knowledge Graph, › Skylab, or just the source
-        for its home), a click opening it there. They were hidden in a
-        space since v9.31.0, when its every question was about one source;
-        with several sources and full-screen chats they say where you were.
-      - **Nova's Library filter picks groups**, not single sources (Patrick):
-        a group checked scopes the chat to all its sources.
-      - What it takes: a group is saved even when empty (spaces were saved
-        only from their first question); the server lists the groups and
-        finds a source's group through the group's members (one `source_id`
-        per saved space today); each source keeps its own source thread
-        (`source:<id>`, its home's tool and Reader place), which moves with
-        it; a group's chats stay in the group a source leaves. The rail's
-        folded 📚 popover lists the groups the same way.
-      - **Built, then parked (2026-12-22, Patrick: "much larger than I
-        thought").** The whole of it, the full-screen chats included, is in
-        the git stash named `library-groups: …`; every gate passed, but it
-        was never tried in the browser. To resume: cut
-        `feature/library-groups` from main, `git stash apply` that stash (by
-        name: indexes shift), resolve the drift, rerun the gate, hand off.
-        It also holds the pydantic-ai environment variables, which shipped
-        on their own in v10.3.1: keep main's copy. Still open: whether Delete on a group, which removes
-        its sources too, asks for a second click. **Data caveat:** its
-        backend migrated this worktree's `data/sessions.db` once before
-        being stashed (a `library` column, a `library_members` table, and
-        the spaces' `source_id` cleared), which put the books' spaces in
-        Explorations under main's code; repaired by hand the same day
-        (`source_id` restored, a backup kept beside the database). The
-        stashed migration handles that repaired state when it lands.
+- [ ] **What a near-empty exploration shows** — from Patrick,
+      2026-12-23, a follow-up to Sources in Explorations (v10.7.0). An
+      exploration opens its seed paper today, and after that ticket one with
+      no graph opens its first source's home. Neither fits an exploration
+      with nothing in it yet (no chat, no paper, no source), or with only
+      one of the three: rethink its display for those cases. Not started.
 
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
@@ -1036,6 +989,10 @@ than deleted so the plan doesn't get re-proposed.
         so its warning should say so. It can also say that figures from it
         already shown in lessons and answers **stay cached** (pinned since v9.56.0;
         the Remove button's tooltip says so today).
+      - **Removing a source that explorations hold** (Patrick, 2026-12-23, folded in from
+        the Library groups ticket, shipped as "Sources in Explorations" in v10.7.0). Removing a
+        source from the Library modal deletes it from every exploration that
+        links it, so its warning names them.
       - **An overwrite prompt in the same design** (Patrick, at v9.18.0's
         review). Dragging a file or folder in Skylab onto a folder that already
         holds something by that name is refused today, with a line in the
@@ -1482,7 +1439,7 @@ than deleted so the plan doesn't get re-proposed.
       - Memory: each distinct model in use stays loaded (MiniLM ~90 MB, the
         larger ones far more), worth saying in the dropdown's hint.
       - **Parked 2026-12-22** (Patrick: "also a large ticket"), after a
-        first look at the code. Size: about half of Library groups, mostly
+        first look at the code. Size: about half of Sources in Explorations (v10.7.0), mostly
         backend (`embeddings.py`'s singleton becomes a registry by model id;
         `store.py`'s one `chunks_vec`/`library_meta`/`is_stale` become per
         model and per source; `retrieval._vector_search` runs once per model

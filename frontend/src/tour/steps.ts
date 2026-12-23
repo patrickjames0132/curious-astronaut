@@ -67,10 +67,11 @@ const NOVA_SPOT = '[data-tour="assistant-btn"], [data-tour="assistant-panel"]:no
 
 /** What the 📚 in Nova's bar does: the home tour's stop and the docked panel's. */
 const SOURCE_SCOPE_BODY =
-  'The 📚 beside it scopes Nova’s reach into your library: all of your ' +
-  'uploaded sources, a subset, or none at all. Checked means searchable — answers ' +
-  'cite whatever passages they use by page. Untick everything and Nova ' +
-  'leaves your library alone, which works with a single uploaded source too.'
+  'The 📚 Sources beside it scopes what Nova may search among this exploration’s ' +
+  'sources: all of them, a subset, or none at all. Checked means searchable — answers ' +
+  'cite whatever passages they use by page. Nova only ever reads the sources an ' +
+  'exploration holds; with none, a ＋ Sources stands here instead and adds some, ' +
+  'from your library or new.'
 
 /** What the model button in Nova's bar does: the home tour's stop and the docked panel's. */
 const MODEL_PICKER_BODY =
@@ -136,12 +137,9 @@ const NOVA_PANEL_STOPS: TourStep[] = [
     presentIf: NOVA_PRESENT,
     title: 'Where Nova talks',
     body:
-      'Under the title, the first name is where Nova talks: an exploration, or a ' +
-      'library book’s own chats, marked 📚. Click it for both lists: your library on ' +
-      'top (pick a book to open it, with Nova in its chats), your explorations below, ' +
-      'and ＋ New exploration to start fresh, without opening the sidebar. Beside an ' +
-      'open book, picking an exploration keeps the book open. Rename or delete ' +
-      'explorations from the sidebar’s ⋮ menu.',
+      'Under the title, the first name is the exploration Nova talks in. Click it to ' +
+      'move to another, or ＋ New exploration to start fresh, without opening the ' +
+      'sidebar. Rename or delete explorations from the sidebar’s ⋮ menu.',
   },
   {
     target: '[data-tour="dock-chat"]',
@@ -271,21 +269,22 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Collapse the rail when the map wants the room: click the helmet at the top, or ' +
       'drag its right edge, which folds it away and pulls it back open. Collapsed, the ' +
-      '🔭 opens your explorations in a small window, and the 📚 your library.',
+      '🔭 opens your explorations in a small window.',
   },
   {
     target:
       '[data-tour="rail-threads"], [data-tour="rail-explorations"]:not(:has([data-tour="rail-threads"]))',
     stage: 'rail',
     presentIf: '[data-tour="rail"]',
-    title: 'Chats and papers',
+    title: 'Chats, papers and sources',
     body:
-      'An exploration’s threads nest under it in two groups. Chats are your ' +
-      'conversations, each named after its first question; Papers holds one thread per ' +
-      'paper you open. Chats’ ＋ starts another chat, so one can keep its search results ' +
-      'while you talk about something else; Papers’ ＋ opens a chat with @ typed, ready ' +
-      'to find a paper. The carets fold either group, and the Explorations heading folds ' +
-      'the whole list; its ＋, shown on hover, starts a new exploration.',
+      'An exploration’s threads nest under it in groups. 💬 Chats are your ' +
+      'conversations, each named after its first question; 📄 Papers holds one thread per ' +
+      'paper you open; 📚 Sources holds the books, PDFs and web pages Nova may search here. ' +
+      'Chats’ ＋ starts another chat, so one can keep its search results while you talk ' +
+      'about something else; Papers’ ＋ opens a chat with @ typed, ready to find a paper; ' +
+      'Sources’ ＋ adds one from your library, or a new one. Click a source to read it, with ' +
+      'Nova beside it; its ⋮ takes it out of this exploration. The carets fold each group.',
   },
   {
     target:
@@ -299,19 +298,18 @@ export const HOME_TOUR: TourStep[] = [
       'once you’ve talked in it, leaves a new empty one.',
   },
   {
-    target: '[data-tour="rail-library"]',
+    target: '[data-tour="library-btn"]',
     stage: 'rail',
     presentIf: '[data-tour="rail"]',
     title: 'Your library',
     body:
-      'Bring your own material: textbooks, PDFs, web pages. The ＋ on the Library heading ' +
-      'adds them: drop in many PDFs at once, or paste a URL, and each arrives here as a row ' +
-      'you can cancel. Text is searched on this machine; only finding figures with a vision ' +
-      'model shows it the pages it scans. Nova can search it, cite passages by page, and ' +
-      'pull figures out of your PDFs into its answers. Click a PDF to read it, with Nova ' +
-      'beside it: like an exploration, each source keeps its own chats, under its caret. ' +
-      'Its ⋮ re-chunks or removes it. While a source embeds, or Nova answers about one, ' +
-      'the 📚 says so.',
+      'Bring your own material: textbooks, PDFs, web pages. The 📚 Library opens all of ' +
+      'them in one place: drop in many PDFs at once, or paste a URL, and each arrives as a ' +
+      'row you can cancel; re-chunk or remove one there too. Text is searched on this ' +
+      'machine; only finding figures with a vision model shows it the pages it scans. Add ' +
+      'a source to an exploration (its Sources ＋) to read it there: Nova searches it, cites ' +
+      'passages by page, and pulls figures out of your PDFs into its answers. While a ' +
+      'source embeds, the 📚 says so.',
   },
   {
     target: '[data-tour="ask"]',
@@ -340,7 +338,7 @@ export const HOME_TOUR: TourStep[] = [
     title: 'Type @ to name a paper or a thread',
     body:
       'Start any word with @ and suggestions appear as you type: this exploration’s ' +
-      'other chats first, then chats from your other explorations and library sources, ' +
+      'other chats first, then chats from your other explorations, ' +
       'each under its name, then papers. In a chat the top row is “Search for …”: press ' +
       'Enter and Curious Astronaut searches properly for what you typed and lists what it ' +
       'found. Arrow down onto a paper and Enter opens it in a thread of its own, as does a ' +
@@ -385,7 +383,7 @@ export const HOME_TOUR: TourStep[] = [
       'Restrict a paper search to a publication-year window, a field of study, or ' +
       'both. These are hard limits, not hints — and they apply to Nova’s own ' +
       'searches too, not just the direct lookup. They narrow papers, never your library ' +
-      '(that’s the 📚 Library chip beside them), and they live here, on ' +
+      '(that’s the 📚 Sources chip beside them), and they live here, on ' +
       'your chats: over a graph Nova works from the graph instead of searching. ' +
       'Citation links on the graph are never filtered: those are edges somebody ' +
       'actually wrote.',

@@ -28,6 +28,7 @@ import {
   type ChunkSpec,
 } from '../api'
 import type { AppDispatch, RootState } from '../store'
+import { sourcesAdded } from '../store/explorations'
 import {
   arrivalChanged,
   arrivalDropped,
@@ -86,13 +87,14 @@ const TOO_LATE =
   'It finished before it could stop, so it was added. Remove it from its ⋮ if you don’t want it.'
 
 /**
- * Add PDFs to the library, a few at a time, each a row in the rail with its
- * progress. Added rows leave once the reloaded list holds them; failures
- * stay, saying why.
+ * Add PDFs to the library, a few at a time, each a row in the Library modal
+ * with its progress. Added rows leave once the reloaded list holds them;
+ * failures stay, saying why. Added while picking for an exploration
+ * (v10.7.0), each joins it as it lands.
  */
-export const addFiles = createAsyncThunk<void, File[], ThunkApi>(
+export const addFiles = createAsyncThunk<void, { files: File[]; into?: string }, ThunkApi>(
   'library/addFiles',
-  async (files, { dispatch, getState }) => {
+  async ({ files, into }, { dispatch, getState }) => {
     const pdfs = files.filter(
       (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'),
     )
@@ -116,7 +118,7 @@ export const addFiles = createAsyncThunk<void, File[], ThunkApi>(
         return
       }
       try {
-        await uploadSource(
+        const source = await uploadSource(
           file,
           undefined,
           (progress) =>
@@ -128,6 +130,7 @@ export const addFiles = createAsyncThunk<void, File[], ThunkApi>(
             ),
           id,
         )
+        if (into) dispatch(sourcesAdded({ explorationId: into, sources: [source] }))
         dispatch(
           arrivalChanged({
             id,
@@ -146,16 +149,17 @@ export const addFiles = createAsyncThunk<void, File[], ThunkApi>(
   },
 )
 
-/** Add a web page by its URL, a row in the rail like a file's. */
-export const addUrl = createAsyncThunk<void, string, ThunkApi>(
+/** Add a web page by its URL, a row like a file's, joining an exploration
+ *  as a file does when picked for one. */
+export const addUrl = createAsyncThunk<void, { url: string; into?: string }, ThunkApi>(
   'library/addUrl',
-  async (url, { dispatch, getState }) => {
+  async ({ url, into }, { dispatch, getState }) => {
     const trimmed = url.trim()
     if (!trimmed || selectLibraryLocked(getState())) return
     const id = newIngestId()
     dispatch(arrivalsAdded([{ id, name: trimmed, kind: 'url', status: 'ingesting' }]))
     try {
-      await ingestUrl(
+      const source = await ingestUrl(
         trimmed,
         undefined,
         (progress) =>
@@ -167,6 +171,7 @@ export const addUrl = createAsyncThunk<void, string, ThunkApi>(
           ),
         id,
       )
+      if (into) dispatch(sourcesAdded({ explorationId: into, sources: [source] }))
       dispatch(
         arrivalChanged({
           id,

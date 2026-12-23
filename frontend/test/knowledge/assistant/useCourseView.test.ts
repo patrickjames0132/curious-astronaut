@@ -15,8 +15,10 @@ import workspace from '../../../src/store/workspace'
 import transcript from '../../../src/store/transcript'
 import explorations, {
   explorationOpened,
-  newLibrarySpace,
-  sourceThreadId,
+  newExploration,
+  newSourceThread,
+  sourceThreadOf,
+  type ExplorationRecord,
 } from '../../../src/store/explorations'
 import highlight from '../../../src/store/highlight'
 import { placePhrase, tagLabel } from '../../../src/store/chats'
@@ -27,6 +29,17 @@ import { conversationStarted, selectChatKey } from '../../../src/store/transcrip
 const BOOK = { id: 'book1', title: 'Deep Learning' }
 
 /**
+ * An exploration holding a source (v10.7.0, in place of its own space).
+ *
+ * @param source The source.
+ * @returns The exploration.
+ */
+function holding(source: { id: string; title: string }): ExplorationRecord {
+  const record = newExploration()
+  return { ...record, threads: [...record.threads, newSourceThread(source)] }
+}
+
+/**
  * The course's view on the book's thread, over a chat holding the given turns.
  *
  * @param chat The dock's chat.
@@ -35,7 +48,7 @@ const BOOK = { id: 'book1', title: 'Deep Learning' }
 function viewOver(chat: ChatMsg[] = []) {
   const reducer = { workspace, transcript, explorations, highlight }
   const seed = configureStore({ reducer })
-  const space = newLibrarySpace(BOOK)
+  const space = holding(BOOK)
   seed.dispatch(explorationOpened(space))
   const key = selectChatKey(seed.getState())
   seed.dispatch(conversationStarted(key))
@@ -50,7 +63,7 @@ function viewOver(chat: ChatMsg[] = []) {
       },
     },
   })
-  const thread = space.threads.find((item) => item.id === sourceThreadId(BOOK.id))!
+  const thread = sourceThreadOf(space, BOOK.id)!
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(Provider, { store, children })
   return renderHook(() => useCourseView(thread), { wrapper }).result.current!

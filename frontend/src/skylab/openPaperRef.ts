@@ -33,7 +33,7 @@ function nextFrame(): Promise<void> {
 }
 import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, type AppDispatch, type RootState } from '../store'
-import { sourceThreadId, threadTool } from '../store/explorations'
+import { sourceIdentity, sourceThreadOf, threadTool } from '../store/explorations'
 import { activateThread, openPaper, openTool } from '../store/workspace'
 
 /** Each file's paper, looked up once: a folder's paper doesn't change. */
@@ -100,10 +100,10 @@ export function openPaperRef(path: string, target: string, link?: { href: string
       // (a section, a figure) is the text view's to find, and a source has
       // only its PDF, as a paper with only a PDF opens without the jump.
       if (paper.source) {
-        const threadId = sourceThreadId(paper.source)
-        const shown = Object.values(before.explorations.byId)
-          .flatMap((record) => record.threads)
-          .find((thread) => thread.id === threadId)
+        // Its thread in the exploration Nova is in (v10.7.0), which the
+        // shell adds when it doesn't hold the source yet.
+        const shown = sourceThreadOf(under, paper.source)
+        const threadId = shown?.id ?? sourceIdentity(paper.source)
         setSkylabTrip({
           path,
           exploration: from,

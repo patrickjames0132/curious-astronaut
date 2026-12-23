@@ -93,7 +93,7 @@ one panel as the course uses it.
 - **Smaller than Teacher on purpose**: no landing shape, no lecture routing,
   no paper filters, and its `@` list offers chats only: a paper picked there
   would be nothing but its title in the question, since this agent has no
-  numbered papers to attach it to. It does share Teacher's 📚 Library filters picker
+  numbered papers to attach it to. It does share Teacher's 📚 Sources filter picker
   and the one-line notes over the bar (`teacher/SourcePicker`,
   `teacher/ComposerNotes`; Patrick noticed the picker missing at the first
   browser round). Like the docked Citation Graph assistant's, the picker is

@@ -4,7 +4,7 @@
  *
  * Description:
  * The re-embed notice (Settings → Library since v10.0.0, the Library modal's
- * before) and the Add dialog's word on why nothing can be added: the
+ * before) and the Add form's word on why nothing can be added: the
  * modal's tests, moved with what they test.
  *
  * Authors:
@@ -17,7 +17,7 @@ import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { Source } from '../../src/api'
-import AddSourceDialog from '../../src/library/AddSourceDialog'
+import AddSourceForm from '../../src/library/AddSourceForm'
 import ReembedNote from '../../src/library/ReembedNote'
 import library, { loadLibrary } from '../../src/store/library'
 
@@ -120,8 +120,8 @@ it('cancels a running re-embed without calling it a failure', async () => {
   expect(screen.getByRole('button', { name: 'Re-embed 4,695 passages' })).toBeTruthy()
 })
 
-it('the Add dialog names the missing add-on and how to install it', async () => {
-  await mount(<AddSourceDialog open onClose={() => {}} />, {
+it('the Add form names the missing add-on and how to install it', async () => {
+  await mount(<AddSourceForm />, {
     available: false,
     unavailable: 'extra',
     sources: [BOOK],
@@ -130,8 +130,8 @@ it('the Add dialog names the missing add-on and how to install it', async () => 
   expect(screen.queryByText(/embedding model/)).toBeNull()
 })
 
-it('the Add dialog points at the Settings switch when semantic search is off', async () => {
-  await mount(<AddSourceDialog open onClose={() => {}} />, {
+it('the Add form points at the Settings switch when semantic search is off', async () => {
+  await mount(<AddSourceForm />, {
     available: false,
     unavailable: 'disabled',
     sources: [BOOK],
@@ -139,8 +139,8 @@ it('the Add dialog points at the Settings switch when semantic search is off', a
   expect(screen.getByText(/Semantic search is off/)).toBeTruthy()
 })
 
-it('the Add dialog blames the model when it didn’t load, naming it', async () => {
-  await mount(<AddSourceDialog open onClose={() => {}} />, {
+it('the Add form blames the model when it didn’t load, naming it', async () => {
+  await mount(<AddSourceForm />, {
     available: false,
     unavailable: 'model',
     sources: [BOOK],

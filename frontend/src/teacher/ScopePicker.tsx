@@ -36,8 +36,8 @@ export interface ScopeItem {
 export interface ScopeLabels {
   /** Leading emoji on the trigger button (`📚` for sources). */
   icon: string
-  /** The control's name, the trigger's whole label ("Library filters"), and
-   *  the head of its tooltip ("Library filters · 2 of 5 — …"). Named for what
+  /** The control's name, the trigger's whole label ("Sources"), and
+   *  the head of its tooltip ("Sources · 2 of 5 — …"). Named for what
    *  it limits, so it can't be mistaken for a sibling control that limits
    *  something else (v8.28.0: "All sources" sat beside "Filters" and readers
    *  couldn't tell which narrowed what). */
@@ -100,7 +100,7 @@ export default function ScopePicker({
   // `all` still drives the trigger's styling (an off-default scope lights it
   // up), but it can't drive the tooltip's *wording* on its own: "all" claims a
   // breadth a one-item scope hasn't got. With a single item the honest state
-  // is just on or off: "Library filters · on" / "Library filters · off".
+  // is just on or off: "Sources · on" / "Sources · off".
   const state =
     checkedIds.length === 0
       ? 'off'
@@ -109,7 +109,7 @@ export default function ScopePicker({
         : all
           ? 'all'
           : `${checkedIds.length} of ${items.length}`
-  // The trigger wears the name alone (v8.28.0, "Library filters" beside
+  // The trigger wears the name alone (v8.28.0, "Library filters", "Sources" since v10.7.0, beside
   // "Paper filters"); the state lives in the tooltip and in the note over the
   // bar ("Answers also draw on 2 sources (📚)").
   const buttonTitle = `${labels.name} · ${state} — ${labels.buttonTitle}`

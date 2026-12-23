@@ -2,12 +2,18 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The 📚 Library picker: which uploaded sources an assistant's answers may
- * search. A labelled chip under the landing chat's bar, a round icon inside
- * the docked assistants' bars (v8.28.0). `ScopePicker` with the library's wording, shared by
- * both assistants since v8.25.0; the choice lives in `useSourceScope`.
- * Renders nothing without a library, but shows at one source: "use it or
- * don't" is a choice too.
+ * The 📚 Sources filter (the Library filter until v10.7.0): which of the
+ * exploration's sources an assistant's answers may search. A labelled chip
+ * under the landing chat's bar, a round icon inside the docked assistants'
+ * bars (v8.28.0). `ScopePicker` with the sources' wording, shared by both
+ * assistants since v8.25.0; the choice lives in `useSourceScope`. It shows
+ * at one source: "use it or don't" is a choice too.
+ *
+ * **With none in the exploration, a ＋ Sources chip stands in its place**
+ * (v10.7.0, Patrick): it opens the Library modal picking for the
+ * exploration (`requestLibrary`), the way in for a New Exploration, which
+ * has no row in the rail, so no Sources ＋, until something saves it.
+ * Without the `sources` extra there is neither.
  *
  * It animates in and out with the library, in two beats. Uploading the first
  * source first opens the chip's slot, so its neighbours glide aside rather
@@ -25,6 +31,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { requestLibrary } from '../library/sourceRequest'
+import { useExtraReady } from '../setup/readiness'
 import ScopePicker from './ScopePicker'
 import type { useSourceScope } from './useSourceScope'
 import { usePresence } from '../ui/usePresence'
@@ -45,7 +53,8 @@ const EXIT_FALLBACK_MS = 1000
  * @param props.open Whether its popover is open.
  * @param props.onOpenChange Open or close it.
  * @param props.dataTour The tour's anchor, on the Citation Graph's alone.
- * @returns The picker, or nothing with no library (once its exit has played).
+ * @returns The picker, or the ＋ Sources chip with no sources here (once
+ *   the picker's exit has played).
  */
 export default function SourcePicker({
   scope,
@@ -60,6 +69,7 @@ export default function SourcePicker({
 }) {
   const hasSources = scope.items.length > 0
   const presence = usePresence(hasSources, EXIT_FALLBACK_MS)
+  const libraryReady = useExtraReady('sources')
   // Armed when this picker has seen the library loaded and empty, so the
   // next first source is an arrival worth animating. `opening` carries that
   // arrival until the entrance ends.
@@ -81,7 +91,21 @@ export default function SourcePicker({
   // The last non-empty library, for the exit to keep drawing.
   const lastShown = useRef({ items: scope.items, checkedIds: scope.checkedIds })
   if (hasSources) lastShown.current = { items: scope.items, checkedIds: scope.checkedIds }
-  if (!presence.present) return null
+  if (!presence.present)
+    return libraryReady && scope.loaded ? (
+      <div className="scope-wrap">
+        <button
+          type="button"
+          className="scope-btn scope-add"
+          data-tour={dataTour}
+          onClick={() => requestLibrary(true)}
+          title="Add sources to this exploration: a book, PDF or web page from your library, or a new one. Nova searches only the sources an exploration holds."
+        >
+          <span className="scope-btn-icon">＋</span>
+          <span className="scope-btn-label">Sources</span>
+        </button>
+      </div>
+    ) : null
   const shown = presence.closing ? lastShown.current : scope
   const motion = presence.closing ? ' closing' : opening ? ' opening' : ''
   return (
@@ -107,13 +131,14 @@ export default function SourcePicker({
           onDeselectAll={scope.deselectAll}
           labels={{
             icon: '📚',
-            name: 'Library filters',
+            name: 'Sources',
             unit: 'source',
             heading: 'Search in',
-            allHint: 'All sources are searched.',
+            allHint: 'All of this exploration’s sources are searched.',
             someHint: 'Only the checked sources are searched.',
-            noneHint: "No sources selected — Nova won't search your library.",
-            buttonTitle: 'choose which of your uploaded books, PDFs and pages Nova may search',
+            noneHint: "No sources selected — Nova won't search any.",
+            buttonTitle:
+              'choose which of this exploration’s books, PDFs and pages Nova may search (add more from its Sources ＋)',
           }}
         />
       </div>

@@ -14,15 +14,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 ├─ left rail (collapsible)         shell/SideBar.tsx
 │  ├─ brand row (the whole row collapses the rail): "Curious Astronaut"
 │  ├─ ⊕ New Exploration
-│  ├─ threads (General + papers)   shell/ThreadList.tsx
+│  ├─ threads (💬 chats · 📄 papers · 📚 sources)  shell/ThreadList.tsx
 │  ├─ explorations (⋮ → rename / delete)  shell/useSessions.ts
 │  │                       autosaved by  shell/useExplorations.ts
-│  ├─ 📚 Library (＋ add · rows · ⋮ re-chunk / remove · a PDF's chats)
-│  │                                 library/LibraryRail.tsx (v10.0.0; the
-│  │                                 Library modal, library/Sources.tsx, before)
-│  ├─ the two sections' folding headings  shell/RailSection.tsx
-│  ├─ folded: 🔭 and 📚 popovers    shell/RailPopover.tsx
-│  └─ data source · Skylab · ✎ Skills · ⚙ Settings · theme · ? tour
+│  ├─ folded: the 🔭 popover        shell/RailPopover.tsx
+│  └─ data source · Skylab · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
@@ -36,11 +32,12 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   tutor-written widget runs in a sandboxed
 │                                   frame, a second page: visual.html →
 │                                   visuals/frame/main.tsx (v9.107.0)
-├─ Add / Re-chunk dialogs (📚)     library/AddSourceDialog.tsx,
-│                                   library/RechunkDialog.tsx
+├─ Library modal (📚)             library/LibraryModal.tsx — add · re-chunk ·
+│                                   remove, and Add to an exploration when
+│                                   picking (v10.7.0; a rail section v10.0–10.6)
 ├─ Library source (in front)      tools/ToolCards.tsx + reader/Reader.tsx on the
-│                                   source's own thread: its card home and its
-│                                   PDF, in the body, in front of the workspace,
+│                                   source's thread in the exploration: its card
+│                                   home and its PDF, in front of the workspace,
 │                                   Nova beside it (2026-12-22; the library's
 │                                   viewer from v9.31.0)
 ├─ Skills modal (✎)               skills/SkillsModal.tsx — the reader's own
@@ -157,11 +154,13 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
       │                             UPWARD out of the bar; anchored to it,
       │                             because it belongs to the text being typed
       │                             rather than to a control; sibling threads
-      │                             above, then other spaces' chats (v9.32.0),
+      │                             above, then other explorations' chats (v9.32.0),
       │                             paper results below
       ├─ tool row (landing only)    teacher/SourcePicker.tsx over ScopePicker.tsx
-      │                             (📚 Library filters, useSourceScope.ts; with
-      │                             the Knowledge Graph Assistant, v8.25.0), the
+      │                             (📚 Sources filter over the exploration's
+      │                             sources, useSourceScope.ts; ＋ Sources with
+      │                             none, v10.7.0; with the Knowledge Graph
+      │                             Assistant, v8.25.0), the
       │                             network-icon Model picker, and
       │                             search/SearchControls.tsx (▽ Paper filters —
       │                             year slider, field picker), labelled chips
@@ -191,7 +190,7 @@ surfaces, `latexToUnicode` for canvas node labels), `graph/hooks/` +
 `graph/model.ts`/`theme.ts` (the sim machinery), `ui/` (cross-cutting UI
 utilities — `useResizablePanel` for both right-docked panels),
 `mentions/` (the chat bar's `@` lookup for papers, sibling threads and, since
-v9.32.0, other spaces' chats — its grammar, typeahead and dropdown), `scope/` (which papers a turn is about — the message → selection →
+v9.32.0, other explorations' chats — its grammar, typeahead and dropdown), `scope/` (which papers a turn is about — the message → selection →
 visible priority list both agents share), `search/useDirectSearch.ts`,
 `shell/useSessions.ts`, `detail/useSelection.ts`,
 `teacher/useConversation.ts` (each feature's state/logic hooks).

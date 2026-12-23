@@ -16,7 +16,11 @@
  */
 
 import { requestSkylabOpen } from '../skylab/openRequest'
-import { requestSourceOpen, requestSourceClose } from '../library/sourceRequest'
+import {
+  requestSourceClose,
+  requestSourceKnowledge,
+  requestSourceOpen,
+} from '../library/sourceRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
@@ -703,9 +707,11 @@ export const openTag = createAsyncThunk<
     if (tag.path) requestSkylabOpen(tag.path)
     return
   }
-  // A library question (v9.31.0) names a source: the shell opens its viewer.
+  // A library question (v9.31.0) names a source: the shell opens it, on its
+  // Knowledge Graph when it was asked there, else where it was left.
   if (tag.tool === 'library') {
-    if (tag.sourceId) requestSourceOpen(tag.sourceId)
+    if (tag.sourceId && tag.sourceTool === 'knowledge') requestSourceKnowledge(tag.sourceId)
+    else if (tag.sourceId) requestSourceOpen(tag.sourceId)
     return
   }
   const { explorations } = getState()

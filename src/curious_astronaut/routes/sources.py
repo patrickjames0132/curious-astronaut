@@ -419,12 +419,13 @@ def api_sources_delete(source_id: str) -> Response:
     Args:
         source_id: The source's id.
 
-    Its space (v9.31.0), the chats about it, goes with it.
+    It leaves every exploration that holds it (v10.7.0): its thread there
+    goes, the exploration and its chats stay.
 
     Returns:
         JSON ``{deleted: bool}`` — False when no such source existed
         (delete is idempotent, not a 404).
     """
     deleted = sources_service.delete_source(source_id)
-    sessions_store.delete_library_spaces(source_id)
+    sessions_store.forget_library_source(source_id)
     return jsonify({"deleted": deleted})

@@ -152,13 +152,14 @@ describe('tags', () => {
   })
 })
 
-describe('a library source’s space (v9.31.0)', () => {
-  it('shows the dock’s chat, whichever thread it opened on', () => {
+describe('a library source in front (v9.63.0; its own space until v10.7.0)', () => {
+  it('shows the dock’s chat, whichever thread is underneath', () => {
     const threads = [
       { id: 'a', title: 'New chat', identity: null, data: { chat: [], layout: 'force' } },
       { id: 'b', title: 'Tensors', identity: null, data: { chat: [], layout: 'force' } },
     ] as ThreadRecord[]
-    const space = { threads, chatId: 'b', activeThreadId: 'a', library: { sourceId: 'book1' } }
-    expect(chatOnScreen(space)).toBe('b')
+    const record = { threads, chatId: 'b', activeThreadId: 'a' }
+    expect(chatOnScreen(record)).toBe('a')
+    expect(chatOnScreen(record, true)).toBe('b')
   })
 })

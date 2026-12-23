@@ -153,6 +153,7 @@
 
 ## Bring-your-own sources
 
+- `v10.7.0` [Sources in Explorations; the Library back as a modal in the bottom band](own-sources/v10.7.0-sources-in-explorations.md)
 - `v10.0.0` [The library lives in the rail, under Explorations; the house dialog; a shorter Reader bar](own-sources/v10.0.0-the-library-lives-in-the-rail.md)
 - `v9.105.0` [Skylab for a library source; a source lent to Nova by its passages, not whole](own-sources/v9.105.0-skylab-for-a-library-source.md)
 - `v9.103.0` [A library source's Knowledge Graph: a course from its outline, grounded in the source alone](own-sources/v9.103.0-a-library-source-s-knowledge-graph.md)

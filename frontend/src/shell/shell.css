@@ -71,44 +71,6 @@
   gap: 2px;
   padding: 6px 0;
 }
-/* The open rail's two sections share its height (v10.0.0, Patrick: a long
-   list of explorations buried the Library). Explorations grows with its
-   list up to 60% of the band, then scrolls inside itself; the Library takes
-   what's left below it and scrolls inside itself too, so both headings stay
-   in view. The band measures itself for the cap (`cqh`); it still scrolls
-   as a whole only when even the headings don't fit. Each section's list is
-   its `ui/Fold`, whose inner cell already shrinks (`min-height: 0`). */
-.rail-scroll {
-  container-type: size;
-}
-.rail-scroll > [data-tour='rail-explorations'],
-.rail-scroll > .rail-library-list {
-  flex: 0 1 auto;
-  min-height: 0;
-}
-.rail-scroll > [data-tour='rail-explorations'] > .rail-section-heading,
-.rail-scroll > .rail-library-list > .rail-section-heading {
-  flex: none;
-}
-.rail-scroll > [data-tour='rail-explorations'] > .fold {
-  max-height: 60cqh;
-}
-/* Explorations holds its share (it's capped already); the Library is the
-   one that gives way. Shrinking both, flexbox took the most from the longer
-   list, and a long library squeezed the explorations to three rows. */
-.rail-scroll > [data-tour='rail-explorations'] {
-  flex-shrink: 0;
-}
-.rail-scroll > [data-tour='rail-explorations'] > .fold,
-.rail-scroll > .rail-library-list > .fold {
-  min-height: 0;
-}
-.rail-scroll > [data-tour='rail-explorations'] > .fold:not(.opening, .closing) > .fold-inner,
-.rail-scroll > .rail-library-list > .fold:not(.opening, .closing) > .fold-inner {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
 .rail-item {
   display: flex;
   align-items: center;
@@ -238,110 +200,6 @@
   align-items: center;
   gap: 10px;
 }
-/* A section's heading (v10.0.0, `RailSection`): the whole of it folds the
-   section, its caret after the name, its tools at the right end. */
-.rail-section-heading {
-  gap: 4px;
-}
-.rail-section-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  /* Its padding gives the hover room without moving the mark: the 🔭 and 📚
-     stand where the folded rail has them (Patrick: they shifted). */
-  margin: -3px -6px;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  text-transform: inherit;
-  cursor: pointer;
-}
-/* Its tools take no height of their own, so a heading with a ＋ is as tall
-   as one without, and the marks don't shift. */
-.rail-section-heading .rail-more {
-  margin: -4px 0;
-  text-transform: none;
-}
-/* Shown on hover, as a thread group's ＋ is. */
-.rail-section-heading:hover .rail-more,
-.rail-section-heading .rail-more:focus-visible,
-[data-tour-spot] .rail-section-heading .rail-more {
-  opacity: 1;
-}
-.rail-section-toggle.is-static {
-  cursor: default;
-}
-.rail-section-toggle:not(.is-static):hover {
-  color: var(--text-strong);
-}
-.rail-section-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.rail-section-caret {
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  margin-left: -4px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  opacity: 0.55;
-  transition:
-    transform 0.15s ease,
-    opacity 0.15s ease;
-}
-.rail-section-toggle:hover .rail-section-caret,
-.rail-section-toggle:focus-visible .rail-section-caret {
-  opacity: 1;
-}
-/* What the section is doing, after its name in the same small capitals: a
-   dot, the word, and a light running through it (replacing a pill, which
-   looked out of place on a heading, Patrick). */
-.rail-section-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: -4px;
-  white-space: nowrap;
-  color: transparent;
-  background: linear-gradient(
-      100deg,
-      var(--library-ink) 0%,
-      var(--library-ink) 35%,
-      color-mix(in srgb, var(--library-ink) 30%, var(--text-strong)) 50%,
-      var(--library-ink) 65%,
-      var(--library-ink) 100%
-    )
-    0 0 / 250% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  animation: rail-status-shine 2.2s linear infinite;
-}
-.rail-section-status::before {
-  content: '·';
-  color: var(--muted);
-}
-@keyframes rail-status-shine {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -150% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rail-section-status {
-    animation: none;
-  }
-}
 /* The folded rail's 🔭 stands where the open rail's heading had it, so the
    mark doesn't hop as the rail folds (v9.65.0, Patrick). Open, the heading's
    glyph is the rail's gap, the scroller's top padding and the heading's top
@@ -438,6 +296,13 @@
 }
 .thread-group-toggle:hover {
   color: var(--text-strong);
+}
+/* A group's mark (v10.7.0): 💬 Chats, 📄 Papers, 📚 Sources, still, before
+   its name. */
+.thread-group-glyph {
+  margin: 0 1px 0 2px;
+  font-size: 11.5px;
+  line-height: 1;
 }
 .thread-group-toggle svg {
   width: 10px;
