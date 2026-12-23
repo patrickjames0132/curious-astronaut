@@ -471,6 +471,21 @@ def test_a_phrase_naming_its_own_lesson_comes_back_empty(client, monkeypatch):
     assert client.post("/api/knowledge/phrase", json=PHRASE).get_json() == {"child": None}
 
 
+def test_a_declined_phrase_says_why(client, monkeypatch):
+    """v10.4.0: the tutor's judgement reaches the reader, and is cached like a name."""
+    calls = []
+
+    def name_phrase(*_args):
+        calls.append(1)
+        return tutor.Declined(reason="A fragment, with no idea in it.")
+
+    monkeypatch.setattr(knowledge.tutor, "name_phrase", name_phrase)
+    expected = {"child": None, "declined": "A fragment, with no idea in it."}
+    assert client.post("/api/knowledge/phrase", json=PHRASE).get_json() == expected
+    assert client.post("/api/knowledge/phrase", json=PHRASE).get_json() == expected
+    assert len(calls) == 1
+
+
 def test_a_phrase_needs_text_and_an_item(client, monkeypatch):
     monkeypatch.setattr(knowledge.tutor, "name_phrase", lambda *_args: None)
     assert client.post("/api/knowledge/phrase", json={**PHRASE, "phrase": "  "}).status_code == 400
@@ -671,6 +686,21 @@ def test_a_refinement_is_written_fresh_and_only_the_kept_version_is_cached(clien
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 3"}
     assert client.post("/api/knowledge/widget/keep", json=body).status_code == 400
     assert client.post("/api/knowledge/widget/keep", json={"source": "x"}).status_code == 400
+
+
+def test_a_declined_widget_says_why_and_is_not_cached(client, monkeypatch):
+    """v10.4.0: the visualizer's judgement reaches the reader; asking again asks again."""
+    calls = []
+
+    def write_widget(*_args):
+        calls.append(1)
+        raise knowledge.tutor.widgets.VisualDeclined("Nothing to picture.")
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
+    body = {"concept": "we"}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"declined": "Nothing to picture."}
+    client.post("/api/knowledge/widget", json=body)
+    assert len(calls) == 2
 
 
 def test_a_widget_needs_a_concept_and_a_failure_is_a_502(client, monkeypatch):

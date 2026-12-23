@@ -78,7 +78,17 @@ PHRASE_PROMPT = (
     "one in ALREADY IN THE COURSE, reuse that exact name so the course does "
     "not teach it twice.\n"
     "- why: one plain sentence saying what the lesson's subject needs it "
-    "for, in this context."
+    "for, in this context.\n"
+    "- decline: empty, unless the highlight is not worth a concept of its "
+    "own. Judge it first: a highlight is worth one when it names or "
+    "plainly points at an idea the reader could learn before this lesson. "
+    "Decline when it is a fragment with no idea in it (half a sentence, a "
+    "stray word like 'the' or 'we'), filler or an example's particulars "
+    "('in 2015', 'the left panel'), a word the reader plainly knows already "
+    "('computer', 'number'), or unrelated to the lesson. Then give decline "
+    "as one or two plain sentences the reader will see, saying why nothing "
+    "was added and, when you can, what to highlight instead; leave name and "
+    "why empty. When in doubt and there is a real idea in it, name it."
 )
 
 PLACE_PROMPT = (
@@ -250,6 +260,9 @@ WIDGET_PROMPT = """You write one interactive visual for a short course whose goa
 OUTPUT
 One TSX module in a single ```tsx fence, and nothing else. It `export default`s a component that takes no props. TypeScript types are optional.
 
+DECLINING
+Judge the ask before drawing it. When the CONCEPT is not an idea at all (a fragment like "the" or "we", gibberish, a word anyone knows) or has nothing a picture or interaction could show, or when a REQUEST makes no sense for this visual (nonsense, unrelated to it, or asking for nothing that can be seen or played with), do not force it into a visual. Answer one line instead of a module: `DECLINE: ` followed by one or two plain sentences the reader will see, saying why and, when you can, what to ask for instead. Never decline a repair (PREVIOUS and PROBLEMS): fix it. When in doubt and there is a real idea to show, draw it.
+
 IMPORTS: only these, nothing else exists.
 - 'react': hooks (useState, useMemo, useEffect, useRef, useCallback, useId).
 - 'd3': maths and geometry only: scales, shapes (line, area, arc, curves), path(), layouts (tree, hierarchy, pie), random generators, extent, range. Never select or mutate the DOM with it; React renders every element.
@@ -302,7 +315,7 @@ WHAT MAKES ONE GOOD
 THE SANDBOX checks every visual before the reader sees it, and sends back what fails: code that doesn't compile or throws, an import that isn't listed, a missing or misplaced part (title, intro, stage, legend, readout, a control, two or more Try this, in the layout's order, nothing else in the card), a stage label without a type class or with a font of its own, a colour not from the palette, NaN or "undefined" shown anywhere, math that doesn't parse or lost its backslashes, and text that falls outside the stage. It also presses every Try this button.
 
 REFINING
-When CURRENT and REQUEST are given, the reader wants the current visual changed. Make the change they ask for and keep everything the request doesn't touch: the same idea, layout, maths, wording and design system. EARLIER REQUESTS, when given, are changes already made: keep them. A request to add a picture (a graph beside a diagram, a second view) means drawing both inside the one Stage, side by side or one above the other, enlarging the stage as needed, with a Legend, Readout and controls that cover both. When a request can't be met within these rules (an import that doesn't exist, a photo from the web), make the nearest change that can be. Return the whole revised module.
+When CURRENT and REQUEST are given, the reader wants the current visual changed. Make the change they ask for and keep everything the request doesn't touch: the same idea, layout, maths, wording and design system. EARLIER REQUESTS, when given, are changes already made: keep them. A request to add a picture (a graph beside a diagram, a second view) means drawing both inside the one Stage, side by side or one above the other, enlarging the stage as needed, with a Legend, Readout and controls that cover both. When a sensible request can't be met within these rules (an import that doesn't exist, a photo from the web), make the nearest change that can be; decline only one that makes no sense (DECLINING). Return the whole revised module.
 
 REPAIRS
 When PREVIOUS and PROBLEMS are given, the previous module failed those checks. Fix every problem and return the whole corrected module, in the same form. When a REQUEST is given too, the previous module was your attempt at it: keep the change it asks for."""

@@ -281,7 +281,9 @@ def api_widget() -> ResponseReturnValue:
         request?, earlier?: [str], fresh?: bool}``.
 
     Returns:
-        ``{source}``; HTTP 400 without a concept, 503 when the visualizer has
+        ``{source}``, or ``{declined: reason}`` when the visualizer judged
+        the concept or the change not worth drawing (v10.4.0, uncached);
+        HTTP 400 without a concept, 503 when the visualizer has
         no model set up, 502 when the model fails, each ``error`` saying why
         (``agents.failures``, v10.1.0) so the reader knows whether trying
         again can help.
@@ -315,6 +317,8 @@ def api_widget() -> ResponseReturnValue:
         source = tutor.widgets.write_widget(
             concept, lesson, previous, problems, current, asked if refining else "", earlier
         )
+    except tutor.widgets.VisualDeclined as decline:
+        return jsonify({"declined": decline.reason})
     except Exception as error:
         log.exception("widget writing failed for %r", concept)
         return jsonify({"error": failure_message("draw this", error)}), 502
@@ -367,9 +371,11 @@ def api_phrase() -> ResponseReturnValue:
         [names], paper_id?}``. ``paper_id`` only keys the cache.
 
     Returns:
-        ``{child: {name, why}}``, or ``{child: null}`` when the passage names
-        the lesson's own subject or an item above it; HTTP 400 for a
-        malformed body, 502 when the model fails.
+        ``{child: {name, why}}``; ``{child: null, declined: reason}`` when
+        the tutor judged the highlight not worth a concept (v10.4.0: half a
+        sentence, a stray word, something the reader knows); ``{child:
+        null}`` when the passage names the lesson's own subject or an item
+        above it; HTTP 400 for a malformed body, 502 when the model fails.
     """
     payload = request.get_json(silent=True) or {}
     phrase = " ".join(str(payload.get("phrase") or "").split())[:PHRASE_LIMIT]
@@ -385,7 +391,7 @@ def api_phrase() -> ResponseReturnValue:
         return jsonify({"error": "phrase is required"}), 400
     existing = [name for name in payload.get("existing") or [] if isinstance(name, str)][:200]
 
-    key = "tutor:phrase:v1:" + _digest(
+    key = "tutor:phrase:v2:" + _digest(
         [phrase, item.model_dump(), [step.model_dump() for step in path], payload.get("paper_id")]
     )
     cached = cache.get(key)
@@ -396,7 +402,10 @@ def api_phrase() -> ResponseReturnValue:
     except Exception as error:
         log.exception("phrase naming failed for %r", phrase[:80])
         return jsonify({"error": failure_message("expand this", error)}), 502
-    result = {"child": child.model_dump() if child else None}
+    if isinstance(child, tutor.Declined):
+        result: dict[str, Any] = {"child": None, "declined": child.reason}
+    else:
+        result = {"child": child.model_dump() if child else None}
     cache.set(key, result)
     return jsonify(result)
 

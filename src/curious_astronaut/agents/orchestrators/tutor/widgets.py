@@ -119,6 +119,45 @@ widget_agent: Agent[None, str] = Agent(
 _FENCE = re.compile(r"```[a-zA-Z]*\n(.*?)(?:```|\Z)", re.DOTALL)
 
 
+class VisualDeclined(Exception):
+    """The visualizer judged the ask not worth drawing (v10.4.0).
+
+    A concept with no idea in it or nothing to picture, or a change that
+    makes no sense for the visual: the model answers ``DECLINE: <reason>``
+    instead of a module (``WIDGET_PROMPT``'s DECLINING), and the route
+    tells the reader why rather than forcing it into a visual.
+    """
+
+    def __init__(self, reason: str) -> None:
+        """Hold the reason.
+
+        Args:
+            reason: Why, in the words the reader sees.
+        """
+        super().__init__(reason)
+        self.reason = reason
+
+
+_DECLINE = re.compile(r"^\s*DECLINE:\s*(.+)", re.DOTALL)
+"""A decline in place of a module: the line's prefix, then the reason."""
+
+
+def declined(answer: str) -> str | None:
+    """The reason, when the model declined rather than writing a module.
+
+    Args:
+        answer: What the model returned.
+
+    Returns:
+        The reason, or None when the answer is a module (a fenced block
+        wins over a stray "DECLINE:" in prose).
+    """
+    if _FENCE.search(answer):
+        return None
+    found = _DECLINE.match(answer)
+    return " ".join(found.group(1).split()) if found else None
+
+
 def extract_code(answer: str) -> str:
     """The module alone, from the fenced block the model answered with.
 
@@ -165,6 +204,8 @@ def write_widget(
         component.
 
     Raises:
+        VisualDeclined: When the model judged a draft or a change not worth
+            drawing (v10.4.0); never for a repair.
         Exception: Model failures propagate; the route answers 502.
     """
     parts = [f"CONCEPT: {concept}\n\n"]
@@ -189,4 +230,7 @@ def write_widget(
     else:
         parts.append("Write the visual.")
     result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(VISUALIZER_ID)))
+    reason = declined(result.output)
+    if reason and not (previous.strip() and problems):
+        raise VisualDeclined(reason)
     return extract_code(result.output)

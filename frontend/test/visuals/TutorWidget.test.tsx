@@ -12,10 +12,13 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { VisualDeclinedError } from '../../src/api/knowledge'
 
 const writeWidget = vi.fn()
 const keepWidget = vi.fn()
-vi.mock('../../src/api/knowledge', () => ({
+vi.mock('../../src/api/knowledge', async (importOriginal) => ({
+  // The real error classes, so a decline is recognised (v10.4.0).
+  ...(await importOriginal<typeof import('../../src/api/knowledge')>()),
   writeWidget: (...args: unknown[]) => writeWidget(...args),
   keepWidget: (...args: unknown[]) => keepWidget(...args),
 }))
@@ -252,6 +255,28 @@ describe('TutorWidget', () => {
     )
     await showsUp('graph')
     expect(label()).toBe('Version 2 of 2: add a graph')
+  })
+
+  it('says why when Nova declines a draft or a change, without a Try again (v10.4.0)', async () => {
+    writeWidget.mockRejectedValueOnce(new VisualDeclinedError('“We” is not an idea to picture.'))
+    show({ concept: 'We' })
+    expect(await screen.findByText('Nova didn’t draw “We”.')).toBeTruthy()
+    expect(screen.getByText('“We” is not an idea to picture.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    cleanup()
+
+    writeWidget
+      .mockResolvedValueOnce('draft')
+      .mockRejectedValueOnce(new VisualDeclinedError('A visual can’t taste of anything.'))
+    show({ concept: 'MCMC' })
+    await showsUp('draft')
+    ask('make it taste better')
+    expect(
+      await screen.findByText(/Nova didn’t make that change: “make it taste better”/),
+    ).toBeTruthy()
+    expect(screen.getByText('A visual can’t taste of anything.')).toBeTruthy()
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('regenerates as a new version, afresh', async () => {

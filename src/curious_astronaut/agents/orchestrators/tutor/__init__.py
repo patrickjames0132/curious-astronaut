@@ -32,6 +32,7 @@ from __future__ import annotations
 from . import images, widgets
 from .main import (
     Child,
+    Declined,
     Lesson,
     LessonEvent,
     LessonSources,
@@ -55,6 +56,7 @@ from .main import (
 
 __all__ = [
     "Child",
+    "Declined",
     "Lesson",
     "LessonEvent",
     "LessonSources",

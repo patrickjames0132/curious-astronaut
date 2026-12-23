@@ -680,6 +680,17 @@
   border-color: var(--vis-input);
   color: var(--text-strong);
 }
+/* A glyph alone (⤢): drawn larger in a circle held to the size it had as
+   text (Patrick, v10.4.0: the arrows read small in it). */
+.vis-tool.vis-tool-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 31px;
+  height: 28px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+}
 .vis-icon-button:focus-visible,
 .vis-tool:focus-visible {
   outline: 2px solid var(--vis-input);
@@ -781,6 +792,10 @@
 .vis-refine-failed ul {
   margin: 6px 0 10px;
   padding-left: 18px;
+}
+/* Nova judged it not worth drawing (v10.4.0): the reason, as a sentence. */
+.vis-declined {
+  margin: 6px 0 0;
 }
 /* A refinement that failed: the visual stays as it was. */
 .vis-refine-failed {

@@ -26,7 +26,7 @@
  */
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { keepWidget, writeWidget } from '../api/knowledge'
+import { VisualDeclinedError, keepWidget, writeWidget } from '../api/knowledge'
 import { markBusy } from '../tools/busy'
 
 /** How many repairs an attempt gets before it is given up on. */
@@ -58,7 +58,14 @@ export type Work =
   | { kind: 'checking'; source: string; repairs: number }
 
 /** Why the last piece of work failed, and the attempt that failed. */
-export type Notice = { problems: string[]; source?: string; request: string | null }
+export type Notice = {
+  problems: string[]
+  source?: string
+  request: string | null
+  /** Nova judged it not worth drawing (v10.4.0): `problems` holds why, and
+   *  asking again would only be judged the same. */
+  declined?: boolean
+}
 
 /** A job as a view sees it. */
 export type VisualState = {
@@ -137,11 +144,14 @@ function update(key: string, patch: Partial<VisualState>) {
  * @param key The job.
  * @param problems What went wrong.
  * @param source The attempt that failed, if one came back.
+ * @param declined Nova judged it not worth drawing, rather than failing.
  */
-function fail(key: string, problems: string[], source?: string) {
+function fail(key: string, problems: string[], source?: string, declined?: boolean) {
   const job = JOBS.get(key)
   if (!job) return
-  update(key, { work: { kind: 'idle' }, notice: { problems, source, request: job.plan.request } })
+  const notice: Notice = { problems, source, request: job.plan.request }
+  if (declined) notice.declined = true
+  update(key, { work: { kind: 'idle' }, notice })
 }
 
 /**
@@ -172,7 +182,8 @@ function start(
         update(key, { work: { kind: 'checking', source, repairs: 0 } })
     })
     .catch((error: Error) => {
-      if (!controller.signal.aborted) fail(key, [error.message])
+      if (!controller.signal.aborted)
+        fail(key, [error.message], undefined, error instanceof VisualDeclinedError)
     })
 }
 

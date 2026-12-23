@@ -12,7 +12,7 @@
  */
 
 import { afterEach, expect, it, vi } from 'vitest'
-import { writeWidget } from '../../src/api/knowledge'
+import { VisualDeclinedError, expandPhrase, writeWidget } from '../../src/api/knowledge'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -45,4 +45,25 @@ it('always says why a visual could not be had', async () => {
   const stopped = new DOMException('The operation was aborted.', 'AbortError')
   fetchStub.mockRejectedValueOnce(stopped)
   await expect(writeWidget({ concept: 'Entropy' }, controller.signal)).rejects.toBe(stopped)
+})
+
+it('passes on a judgement: a declined highlight, a declined visual (v10.4.0)', async () => {
+  const fetchStub = vi.fn()
+  vi.stubGlobal('fetch', fetchStub)
+  fetchStub.mockResolvedValueOnce(
+    new Response(JSON.stringify({ child: null, declined: 'A fragment, no idea in it.' })),
+  )
+  const step = { title: 'Q-learning', kind: 'concept' as const }
+  expect(await expandPhrase({ phrase: 'the', item: step, path: [], existing: [] })).toEqual({
+    declined: 'A fragment, no idea in it.',
+  })
+  fetchStub.mockResolvedValueOnce(new Response(JSON.stringify({ child: null })))
+  expect(await expandPhrase({ phrase: 'Q-learning', item: step, path: [], existing: [] })).toBe(
+    null,
+  )
+
+  fetchStub.mockResolvedValueOnce(new Response(JSON.stringify({ declined: 'Nothing to picture.' })))
+  const declined = writeWidget({ concept: 'we' })
+  await expect(declined).rejects.toBeInstanceOf(VisualDeclinedError)
+  await expect(declined).rejects.toThrow('Nothing to picture.')
 })

@@ -122,16 +122,24 @@ export default function TutorWidget({
   // what it's doing and turns into Stop under the pointer.
   const asked = state?.asked ?? null
   const code = (work.kind === 'checking' ? work.source : current?.source) ?? notice?.source
+  // A decline is Nova's judgement, not a failure (v10.4.0): its reason, and
+  // no Try again, which would only be judged the same.
   const failure = notice && (
     <>
-      <ul>
-        {notice.problems.map((problem) => (
-          <li key={problem}>{problem}</li>
-        ))}
-      </ul>
-      <button type="button" className="vis-pill" onClick={() => retryVisual(visualKey)}>
-        Try again
-      </button>
+      {notice.declined ? (
+        <p className="vis-declined">{notice.problems[0]}</p>
+      ) : (
+        <ul>
+          {notice.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      )}
+      {!notice.declined && (
+        <button type="button" className="vis-pill" onClick={() => retryVisual(visualKey)}>
+          Try again
+        </button>
+      )}
     </>
   )
 
@@ -219,7 +227,7 @@ export default function TutorWidget({
             {onFullScreen && (
               <button
                 type="button"
-                className="vis-tool"
+                className="vis-tool vis-tool-icon"
                 title="Full screen"
                 aria-label="Full screen"
                 onClick={onFullScreen}
@@ -281,7 +289,11 @@ export default function TutorWidget({
         )}
         {notice && !current && (
           <div className="vis-shell-broken" role="note">
-            <strong>Nova couldn’t draw “{concept}”.</strong>
+            <strong>
+              {notice.declined
+                ? `Nova didn’t draw “${concept}”.`
+                : `Nova couldn’t draw “${concept}”.`}
+            </strong>
             {failure}
           </div>
         )}
@@ -299,7 +311,9 @@ export default function TutorWidget({
             {notice && (
               <div className="vis-refine-failed" role="note">
                 <strong>
-                  Nova couldn’t make that change
+                  {notice.declined
+                    ? 'Nova didn’t make that change'
+                    : 'Nova couldn’t make that change'}
                   {notice.request ? `: “${notice.request}”` : ''}. The visual is as it was.
                 </strong>
                 {failure}
