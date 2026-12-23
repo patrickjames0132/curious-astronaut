@@ -1,23 +1,84 @@
 # `src/library`
 
-The Library modal (user-facing label "Library" / "Your library" since
-2026-07-14; the component keeps its original `Sources` name): manage the
-local semantic library the teacher searches — upload PDFs (several at once),
-paste a URL, list, open, re-chunk, remove. **Open** puts a PDF source on its
-own card home, with its Reader one card away (2026-12-22; the library's
-viewer from v9.31.0, since gone).
+The library in the rail (v10.0.0; the Library modal, `Sources.tsx`, until
+then): the local semantic library Nova searches, listed under Explorations
+the way an exploration is — upload PDFs (several at once) or paste a URL
+from the heading's ＋, open a source from its row, re-chunk or remove it
+from its ⋮. A PDF's row puts it on its own card home, with its Reader one
+card away (2026-12-22; the library's viewer from v9.31.0, since gone), and
+its caret folds open to its chats.
 
 ```
 library/
-  Sources.tsx       — the modal: upload, paste a URL, the list, Open (PDFs),
-                      Re-chunk, Remove
-  RechunkForm.tsx   — one source's re-chunk form, opened under its row
-  chunking.ts       — strategy/unit names + hints and the size rules,
-                      shared with Settings
-  sourceRequest.ts  — asking the shell to open (or close) a source, from
-                      anywhere (`viewerRequest` until 2026-12-22)
+  LibraryRail.tsx      — the rail's section: the heading (📚, what it's
+                         doing, ＋; folds, `shell/RailSection`), files on
+                         their way in, a row per source
+                         with its ⋮, a PDF's chats under its caret
+  AddSourceDialog.tsx  — ＋: upload PDFs or paste a URL
+  RechunkDialog.tsx    — ⋮ → Re-chunk: `RechunkForm` with its progress
+  LibraryDialog.tsx    — the two dialogs' shared frame: scrim, card, Esc,
+                         `ui/DialogHeader` over a padded body, on the
+                         page's body (a portal: inside the folded rail's
+                         popover it opened within it)
+  ReembedNote.tsx      — "embedded with another model", in Settings → Library
+  UnavailableNote.tsx  — why nothing can be added (in the Add dialog)
+  work.ts              — the work, as thunks on `store/library`'s `work`:
+                         add files / a URL, cancel one, re-chunk, re-embed,
+                         remove
+  RechunkForm.tsx      — one source's re-chunk form
+  chunking.ts          — strategy/unit names + hints and the size rules,
+                         shared with Settings
+  sourceRequest.ts     — asking the shell to open (or close) a source, from
+                         anywhere (`viewerRequest` until 2026-12-22)
   sources.css
 ```
+
+## In the rail (v10.0.0)
+
+Patrick: *"the library now lives in the rail under Exploration and out of
+the buttons underneath."* It was a 📚 button in the rail's bottom band
+opening a modal that did everything. A source already owned a space of
+chats (below), which is what an exploration is, so it is now listed the
+way one is, and the modal is gone. His decisions:
+
+- **A source's row behaves like an exploration's.** Clicking a PDF opens
+  its home with Nova in its chats (`requestSourceSpaceOpen`); its caret
+  opens it the same way and folds open to those chats (`shell/ThreadList`
+  on its space, in `ui/Fold`). In a space, `ThreadList` talks beside the
+  source: a chat opens in Nova's panel (`requestChatOpen`) and the ＋ is
+  the dock's `newDockChat`, rather than the full-screen chat an
+  exploration's opens. The list shows only for the space Nova is in, as an
+  exploration's shows only for the open one. A web page's row has no home
+  yet, so it opens the page in the browser.
+- **Managing is on the rail.** The heading's ＋ opens the Add dialog; it
+  closes once something is on its way, which is a row in the section with
+  its percentage, a bar and a ✕, then its failure if it fails. Each row's
+  ⋮ holds Re-chunk (a dialog) and Remove, through `shell/SessionRow`'s
+  `menu`, in place of an exploration's Rename and Delete. The re-embed
+  notice moved to Settings → Library, beside the model setting that makes
+  it necessary; the rail says a stale library needs it, with a link there
+  (Settings' `at`).
+- **Folded, 📚 sits under 🔭** and opens the same popover
+  (`shell/RailPopover`, the Explorations one made shared), this section in
+  it.
+- **The dialogs share one look** (Patrick: the first cut looked
+  unfinished), the house dialog's, which Skills wears too
+  (`ui/DialogHeader`, `ui/dialog.css`): a header (a tile with ✂ or 📚 in the
+  library's parchment, the heading, what it acts on under it, a round ✕),
+  one filled button for the thing to do (`.btn-primary`), a quiet outline
+  (`.btn-secondary`) and a bare Cancel (`.btn-ghost`), all one height;
+  `.field` boxes, a select's chevron drawn inside with room (`.select-wrap`,
+  as `ui/pager.css` does), and number boxes without spinners. Re-chunk's four fields sit two by two, the
+  strategy's hint under them, the buttons at the foot on the right. Add is
+  a drop zone with its Choose PDFs button, then "or a web page" and the URL
+  line.
+- **The work lives in the store** (`store/library`'s `work`, run by
+  `work.ts`): the modal held it in its own state and stayed mounted to keep
+  it; now the rows, the two dialogs and Settings' notice are separate
+  components, any of them unmounted at any time (the rail folds, the
+  popover shuts), so the work runs outside every one of them. The rail's 📚
+  reads `selectLibraryEmbedding`, where it read the busy registry's
+  `LIBRARY_EMBEDDING_BUSY`, which went.
 
 ## A source's home and Reader (2026-12-22)
 
@@ -36,8 +97,8 @@ source gets a card home" ticket). Now:
   thread's. It's never the space's active thread (that's a chat).
 - **Its card home** is `tools/ToolCards` on that thread: the source's title
   and counts, and only the cards that work on a source (the Knowledge
-  Graph, the Reader, and Skylab), with a ✕, since the home is not a place
-  on the rail.
+  Graph, the Reader, and Skylab). It had a ✕ until v10.0.0, when the
+  source became a place on the rail (Patrick); Esc still closes it.
 - **Its Skylab** (2026-12-22) is the one global Skylab, opened at the
   source's folder, `Library/<source>`, in front of the source
   (`skylab/README.md`). Removing the source leaves the folder.
@@ -54,14 +115,14 @@ source gets a card home" ticket). Now:
   course. Its asking is the Reader's
   (`askReader`, `useReaderView`), tagged with the source
   (`store/chats`'s `paperTag` gives a source's thread the library tag).
-- **Where it opens.** The Library modal's Open lands on the home, with Nova
+- **Where it opens.** Its row in the rail lands on the home, with Nova
   in the source's chats (`requestSourceSpaceOpen`); a `[Sn, p.N]` citation
   lands in the Reader at its page, its passages or a figure's box lit
   (`requestSourceOpen(id, page, passages, box)`); a question's tag and the
   dock's 📚 pick open it where it was left.
 - **Esc goes one step at a time**: in the Reader, a selection, a drawn box,
   a lit passage or an enlarged figure first, then up to the home
-  (`Reader`'s `onEscape`); on the home, Esc (or ✕) closes the source. The
+  (`Reader`'s `onEscape`); on the home, Esc closes the source. The
   page box's own Esc puts the box back.
 - **A web page has no Open** for now (Patrick): how one gets a home is
   staged for later. It stays searchable and citable.
@@ -91,8 +152,9 @@ Exploration chats"*). It's `App`'s own state, as Skylab is, and:
 - **A citation opening a source leaves Nova where it is** (Patrick's pick):
   in the exploration chat it was in, the source in front (`viewInFront`, so
   the dock follows its own chat over a full-screen one, as beside Skylab).
-  The Library modal's Open takes Nova into the source's own chats instead
-  (v9.65.0, Patrick: it had landed in an untitled exploration).
+  Its row in the rail's Library takes Nova into the source's own chats
+  instead (v9.65.0 as the Library modal's Open, Patrick: it had landed in
+  an untitled exploration).
 - **The dock's breadcrumb offers both** (`assistant/DockExplorationPicker`'s
   `library`): since v9.65.0 (Patrick) a 📚 Library section of every
   source's own space, over an Explorations section of the rail's, one
@@ -107,7 +169,7 @@ Exploration chats"*). It's `App`'s own state, as Skylab is, and:
   (`requestSourceClose`), since that changes nothing to watch: a question's
   tag (`store/workspace`'s `openTag`), and a figure's or a place's paper,
   which close Skylab the same way (`requestSkylabClose`).
-- **✕ or Esc on its home lands where Nova is** (Patrick's pick): in the
+- **Esc on its home lands where Nova is** (Patrick's pick): in the
   exploration it was moved to, or, from the source's own space, back where
   the space was entered from (`closeSpace`).
 
@@ -130,7 +192,7 @@ page box), `test/reader/useReaderView.test.ts` (the source's view and its
 lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
 `test/store/threads.test.ts` (the source's thread), `test/App.test.tsx`
 (opening a source on its home and at a page) and
-`test/library/Sources.test.tsx` (the modal's Open).
+`test/library/LibraryRail.test.tsx` (its row).
 
 ## Design decisions worth knowing
 
@@ -146,13 +208,14 @@ lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
   progress frame the row reads "reading…" — extraction/chunking happens
   before the bar starts moving.
 - **Embedding shows on the rail** (Patrick, 2026-12-17): while anything
-  embeds — an upload, a URL, a re-chunk, a re-embed — the modal holds
-  `LIBRARY_EMBEDDING_BUSY` in the busy registry (`tools/busy.ts`), so the
-  rail's Library item says so with the modal closed (it stays mounted when
-  closed, so its state outlives it). See `shell/README.md`.
+  embeds — an upload, a URL, a re-chunk, a re-embed — the 📚 on the
+  Library heading (and the folded rail's) has letters rising out of it and
+  "· Embedding…" after the name in the heading's small capitals
+  (`selectLibraryEmbedding`; the modal's busy-registry mark until v10.0.0,
+  a pill until the polish pass). See `shell/README.md`.
 - **Parallel uploads, capped at 3** (`runPool`, an in-file single-consumer
-  helper per the hybrid rule), with per-file progress rows: successes drop
-  out once they land in the library list below; **failures linger with
+  helper per the hybrid rule), with per-file progress rows in the rail: successes drop
+  out once they land in the library list; **failures linger with
   their messages** until closed with their ✕ (v9.66.0) — the backend's user-facing `SourceError` text
   ("no extractable text — is it scanned?") surfacing exactly where the
   user needs it.
@@ -177,18 +240,18 @@ lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
   command to add it), semantic search is off in Settings (where), the
   embedding model didn't load (which one, and the log), or sqlite-vec didn't.
   Until then it asked "Is the embedding model able to load?" whatever the
-  cause. Without the add-on the rail's 📚 is greyed out anyway
-  (`setup/readiness`'s `useExtraReady`), so the modal can't be opened.
-- Upload/ingest progress state is modal-local (`useState` where it's used),
-  but **the source list lives in the store's `library` slice**: every
-  mutation here (upload, URL ingest, delete) re-loads it through
-  `loadLibrary`, and the modal re-loads on open — so the teacher panel's
-  source-scope picker sees a new source the moment it lands instead of
-  after a page reload.
-- **Re-chunk, per source** (v9.34.0): each row's sub-line names how the
+  cause. Since v10.0.0 the Add dialog shows it. Without the add-on the
+  heading's ＋ is greyed out anyway (`setup/readiness`'s `useExtraReady`),
+  saying what to install.
+- **The source list lives in the store's `library` slice**, and since
+  v10.0.0 the work in progress too: every mutation (upload, URL ingest,
+  re-chunk, delete) re-loads it through `loadLibrary`, and the rail loads it
+  once on mount — so the teacher panel's source-scope picker sees a new
+  source the moment it lands instead of after a page reload.
+- **Re-chunk, per source** (v9.34.0): each row's tooltip names how the
   source was cut ("Sections · 200 tokens"; nothing for a source from before
-  strategies were recorded), and *Re-chunk* opens `RechunkForm` under the
-  row, starting from that spec — or the library default the list response
+  strategies were recorded), and its ⋮ → *Re-chunk* opens `RechunkForm` in
+  a dialog (v10.0.0; under the modal's row before), starting from that spec — or the library default the list response
   carries as `default_chunking` (kept in the `library` slice as
   `defaultChunking`). The size is a whole number above 0 — a cleared field
   keeps the last one rather than reading as 0 — and in tokens stops at the
@@ -196,7 +259,7 @@ lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
   tokens lowers it, and a recorded size above the budget opens lowered.
   Those rules live in `chunking.ts` (`fitSize`, `withUnit`), shared with
   Settings. Submitting streams progress like an upload, into the
-  row; success closes the form and reloads the list, failure keeps it open
+  dialog; success closes it and reloads the list, failure keeps it open
   with the server's message so the user can adjust and retry. One re-chunk
   at a time, and nothing else ingests meanwhile (`locked`) — each is a whole
   book's worth of embedding. The default itself is set in Settings ›
@@ -208,9 +271,10 @@ lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
   response, kept in the `library` slice), a notice names both models and
   offers **Re-embed N passages**, with progress in place and a **Cancel**
   beside it (v9.39.0; the library stays as it was, so a cancel isn't shown as
-  a failure). Until then search
-  goes by keywords only and the modal takes nothing new — upload, URL and
-  re-chunk are locked, as the backend would refuse them: two models' vectors
+  a failure). Since v10.0.0 the notice heads Settings → Library, and the
+  rail points there. Until then search
+  goes by keywords only and the library takes nothing new — upload, URL and
+  re-chunk are locked (`selectLibraryLocked`), as the backend would refuse them: two models' vectors
   in one table make search meaningless. Remove still works, and emptying the
   library clears the state (the next upload makes the table for the new
   model).
@@ -219,33 +283,25 @@ lit answers), `test/tools/ToolCards.test.tsx` (the source's home),
   set to scan the whole book after upload, the server scans a new PDF's pages
   for figures in the background. While it runs, the list response's
   `figure_scans` gives its `{done, total}` pages (kept in the `library` slice
-  as `figureScans`), the row adds "finding figures, N of M pages", and the
-  open modal reloads the list every 3 s until no scan is left — the only
-  polling here, and only while there's something to watch.
+  as `figureScans`), the row's tooltip adds "finding figures, N of M
+  pages" and its dots run, and the rail reloads the list every 3 s until no
+  scan is left — the only polling here, and only while there's something to
+  watch.
 
 ## Who uses it / verified
 
-Rendered by the shell behind the header's 📚 toggle. `tsc` strict +
-oxlint; `test/library/RechunkForm.test.tsx` covers the form (edit → submit,
-the overlap guard, locking) and `describeSpec`; upload progress and
-failure-lingering are browser-milestone items.
+Rendered by `shell/SideBar`: in the open rail's scroller under the
+explorations, and in the folded rail's 📚 popover. `tsc` strict + oxlint;
+`test/library/LibraryRail.test.tsx` covers the rows (opening a PDF and a web
+page, the tooltip, Remove with its space dropped first, the Re-chunk dialog,
+a stale library, the figure-scan polling) and arrivals (from the ＋ dialog,
+cancelling one, a cancel that came too late, a failure, a URL);
+`test/library/ReembedNote.test.tsx` the re-embed notice and the Add
+dialog's unavailable notes; `test/library/RechunkForm.test.tsx` the form
+(edit → submit, the overlap guard, locking) and `describeSpec`.
 
-
-## A modal (v7.32.0)
-
-The Library is a centred dialog over the workspace, the same shell as
-Settings (`.library-backdrop` / `.library-modal` in `sources.css` mirror
-`settings.css`'s scrim and card; only the size differs, this being one
-column). It has had three shapes: a right-hand drawer to v7.8.0, then a
-**main-pane view** the rail switched to — the drawer's 400px was too narrow
-for a growing list, and the view hid the workspace, which the `variant` prop
-let the tour keep staging as a drawer — and now the modal, because the rail's
-two management entries, Library and Settings, should open the same kind of
-thing, and a full-pane detour for a list-and-upload form was more page than
-the job needed. The `variant` prop and the `ShellView` state that drove the
-pane went with it.
-
-Whatever the wrapper, the workspace behind it stays **mounted** and untouched.
-Visiting the library is a detour, not a teardown: unmounting would cost the
-graph and the conversation, which is the same reasoning that keeps `Teacher`
-at one position in the tree.
+The Library had four shapes before the rail: a right-hand drawer to v7.8.0,
+a main-pane view to v7.32.0, a modal to v10.0.0 (the same card as
+Settings, kept for the two small dialogs as `.library-modal`), and now a
+section of the rail. Whatever the shape, the workspace behind it stays
+mounted and untouched.

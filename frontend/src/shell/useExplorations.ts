@@ -482,12 +482,17 @@ export function useExplorations() {
   )
   // Still answering, split by where it shows: an exploration's in the rail
   // (its row's dots, the folded 🔭's sparkles), a library space's on the
-  // Library item, since spaces are never listed (Patrick, 2026-12-17).
+  // Library heading and, since v10.0.0, its source's row (Patrick,
+  // 2026-12-17; spaces aren't Explorations rows).
   const answering = Object.values(records.byId).filter((record) =>
     record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
   )
   const working = answering.filter((record) => !record.library).map((record) => record.id)
   const libraryAnswering = answering.some((record) => !!record.library)
+  // Which sources, for their rows in the rail's Library (v10.0.0).
+  const answeringSources = answering.flatMap((record) =>
+    record.library ? [record.library.sourceId] : [],
+  )
   return {
     sessions,
     activeId: records.activeId,
@@ -498,6 +503,7 @@ export function useExplorations() {
     resummarize,
     working,
     libraryAnswering,
+    answeringSources,
     loadSpace,
     openSpace,
     closeSpace,

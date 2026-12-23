@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v9.108.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.0.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -12,7 +12,8 @@
 > name in their own limitations and future work), and **Nova**, the one assistant behind every view (lectures,
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
-> local semantic library, **Skylab** (notes and Python notebooks on disk,
+> local semantic library (in the rail under Explorations since v10.0.0,
+> each source a place with its own home and chats), **Skylab** (notes and Python notebooks on disk,
 > which Nova can edit and run), **Skills** (the reader's own Markdown
 > instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
@@ -911,30 +912,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **The library lives in the rail, under Explorations** *(From Patrick,
-      2026-12-22; ships as v10.0.0)*. Today the Library is a button in the
-      rail's bottom band opening a modal that does everything: upload PDFs,
-      paste a URL, upload and embedding progress, the list with Open /
-      Re-chunk / Remove, and the re-embed banner when the embedding model
-      changes. Each source already has its own space of chats, kept off the
-      rail, which is what an exploration is, so it can sit in the rail the
-      way one does. Patrick's decisions:
-      - **A Library section under Explorations**, a source's row behaving
-        like an exploration's: clicking opens its home, and it folds open
-        (caret, `ui/Fold`) to its chats. A web page is listed with its chats
-        but has no home yet (as since v9.102.0).
-      - **Managing moves onto the rail, and the modal goes.** A + on the
-        Library heading opens a small Add dialog (upload PDFs, paste a URL),
-        progress showing on the new rows; each row's ⋮ menu holds Re-chunk
-        and Remove, like an exploration's Rename and Delete. The re-embed
-        banner moves to Settings → Library. The bottom band's 📚 button
-        goes.
-      - **Folded, 📚 sits beside 🔭** and opens the same kind of popover
-        listing the sources, its letters rising while it works.
-      - **v10.0.0**: the app's main layout changes and a modal goes.
-      - Every help surface follows: the tour's library step, the rail's
-        tooltips, and the READMEs that name the modal.
-
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
       today: an exploration's, a thread's and a chat's in the rail (⋮ →
@@ -1374,6 +1351,38 @@ than deleted so the plan doesn't get re-proposed.
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
 ### Enhancements & tech debt
+
+- [ ] **A source's embedding model, chosen in its Re-chunk dialog** — from
+      Patrick, 2026-12-22, at v10.0.0's review; split out so the rail could
+      ship. The Re-chunk dialog gets the embedding model dropdown Settings
+      has (the same `EmbeddingModelPicker`: suggested models, Hugging Face,
+      or a typed id, each with its query prefix), and re-chunking embeds
+      that one source with the model picked, without touching the Settings
+      default. Patrick's decision: **a one-time override**. The dropdown
+      always opens on the Settings model; nothing remembers the pick, and
+      the choice applies only to that run. (Assumed, to confirm when
+      built: a later library re-embed, after Settings' model changes,
+      re-embeds that source with the default like the rest.)
+      - **The library has one model today**, and that's what changes: one
+        vector table (`chunks_vec`, as wide as the model's vectors), one
+        record of the model in `library_meta`, one model loaded
+        (`services/sources/embeddings.py`'s singleton) and one staleness
+        check. A source on another model needs its model recorded on the
+        source (with its query prefix), a vector table per model (widths
+        differ), and models loaded side by side, keyed by id.
+      - **Search runs each source with its own model**: the query embedded
+        once per model in use among the sources searched, each model's
+        vector ranking one more input to the RRF fusion `retrieval.search`
+        already does (ranks, not raw scores, so models with different
+        similarity scales fuse fairly).
+      - **The form follows the model**: a size in tokens is that model's
+        word-pieces, so the limit (`max_tokens`) and token counting come from
+        the picked model, not the default.
+      - **Staleness is per source**: the Settings notice counts the
+        passages not embedded with the default; the source's tooltip names
+        its model when it isn't the default.
+      - Memory: each distinct model in use stays loaded (MiniLM ~90 MB, the
+        larger ones far more), worth saying in the dropdown's hint.
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
       2026-10-30. The UI has said **Nova** since v9.0.0, but the code still

@@ -109,6 +109,7 @@ beforeEach(() => {
   // fold tests remember their choices, and jsdom's storage outlives a test.
   localStorage.removeItem('ca.readerContentsOpen')
   localStorage.removeItem('ca.readerContentsWidth')
+  localStorage.removeItem('ca.readerToolsOpen')
   // The server's PDF contents: none unless a test says so (never a real fetch).
   vi.spyOn(api, 'fetchPdfContents').mockResolvedValue([])
   // The citation cards' matches: none unless a test says so.
@@ -920,6 +921,7 @@ it('reads the PDF attached to the paper, keyed by its id (v9.27.0)', async () =>
   await screen.findByTestId('pdf-view')
   // Once, and already the attachment: the view waited for the answer.
   expect(pdfStub.urls).toEqual(['/api/paper/1706.03762/pdf?provider=s2&attached=att7'])
+  fireEvent.click(screen.getByRole('button', { name: 'More tools' }))
   const clip = screen.getByRole('button', { name: 'Upload PDF' })
   expect(clip.getAttribute('title')).toMatch(/Reading your PDF, “attention.pdf”/)
 })
@@ -936,6 +938,7 @@ it('adds an attached PDF to the library only when asked, and removes it (v9.30.0
   mount(<Reader thread={THREAD} />)
   await screen.findByTestId('pdf-view')
 
+  fireEvent.click(screen.getByRole('button', { name: 'More tools' }))
   fireEvent.click(screen.getByRole('button', { name: 'Upload PDF' }))
   expect(screen.getByText(/Reading your PDF, “attention.pdf”\./)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Add to library' }))
@@ -1390,6 +1393,9 @@ it('zooms the PDF in steps around fitting the width, and back to fitting', async
   mount(<Harness />)
   const pdf = await screen.findByTestId('pdf-view')
   expect(pdf.dataset.zoom).toBe('1')
+  // Folded beside the page until the chevron opens it (v10.0.0).
+  expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More tools' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
   expect(screen.getByTestId('pdf-view').dataset.zoom).toBe('1.25')
@@ -2107,6 +2113,10 @@ it('goes straight to a typed page in any PDF, clamped to its pages', async () =>
   mount(<Harness />)
   const box = await screen.findByRole('textbox', { name: 'Page' })
   expect(screen.getByText('/ 2')).toBeTruthy()
+  // As wide as its digits, so the page and its total sit centred (v10.0.0).
+  expect(box.style.width).toBe('calc(1ch + 8px)')
+  fireEvent.change(box, { target: { value: '19' } })
+  expect(box.style.width).toBe('calc(2ch + 8px)')
   fireEvent.change(box, { target: { value: '9' } })
   fireEvent.keyDown(box, { key: 'Enter' })
   expect(scrolls.at(-1)?.behavior).toBe('auto')

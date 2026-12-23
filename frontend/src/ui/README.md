@@ -12,6 +12,13 @@ ui/
                          shutting keeps the whole list up until the line
                          reaches the preview's height (v9.73.0), or the
                          text snapped back and only blank space eased
+  DialogHeader.tsx     — the house dialog's header (v10.0.0): a tile with
+                         the mark, the heading and what it acts on, a round
+                         ✕; with `dialog.css`, its buttons (`.btn-primary`,
+                         `-secondary`, `-ghost`, `-small`), `.field` boxes,
+                         a select's drawn chevron (`.select-wrap`) and a
+                         `.drop-zone`. The Library's Add and Re-chunk and
+                         the Skills modal; `--dialog-ink` tints the tile
   PaperLinks.tsx       — a paper's Abstract ↗ / PDF ↗ chips with their icons
                          (a small size for the Frontier table), and `pdfUrl`, the
                          rule for which PDF (arXiv's, else `oa_pdf`): the
@@ -108,7 +115,8 @@ ui/
   NumberInput.tsx      — a number field bounded to `[min, max]` that can
                          still be retyped: it shows what's typed while
                          focused and reports the clamped number (v9.34.0;
-                         Settings' knobs and the Library's re-chunk form)
+                         Settings' knobs and the Library's re-chunk form;
+                         a `className` since v10.0.0, for `.field`)
 ```
 
 ## `useSmoothWrap` — a reflow that eases (2026-12-18)

@@ -127,7 +127,7 @@ api/
   `answer` rather than breaking the ask.
 - **`detail/DetailPanel.tsx`** — `fetchPaperDetail`, `fetchFigures`,
   `fetchCodeLinks`, `fetchCategories` on node click (lazy, degradable).
-- **`library/Sources.tsx`** — `sources.ts` CRUD; **`shell/useSessions.ts`** —
+- **`library/work.ts`** (v10.0.0; the Library modal, `Sources.tsx`, before) — `sources.ts` CRUD; **`shell/useSessions.ts`** —
   `sessions.ts` CRUD, including `renameSession` (`PATCH`), which exists
   because re-saving to change a name means holding the whole workspace blob
   and so only works for the session you have open.

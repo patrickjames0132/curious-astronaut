@@ -271,7 +271,7 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Collapse the rail when the map wants the room: click the helmet at the top, or ' +
       'drag its right edge, which folds it away and pulls it back open. Collapsed, the ' +
-      '🔭 opens your explorations in a small window.',
+      '🔭 opens your explorations in a small window, and the 📚 your library.',
   },
   {
     target:
@@ -284,7 +284,8 @@ export const HOME_TOUR: TourStep[] = [
       'conversations, each named after its first question; Papers holds one thread per ' +
       'paper you open. Chats’ ＋ starts another chat, so one can keep its search results ' +
       'while you talk about something else; Papers’ ＋ opens a chat with @ typed, ready ' +
-      'to find a paper. The carets fold either group.',
+      'to find a paper. The carets fold either group, and the Explorations heading folds ' +
+      'the whole list; its ＋, shown on hover, starts a new exploration.',
   },
   {
     target:
@@ -296,6 +297,21 @@ export const HOME_TOUR: TourStep[] = [
       'Every row has a ⋮ menu, shown on hover: rename or delete an exploration or a thread, or ' +
       're-summarize a chat whose talk has moved on from its name. Deleting the last chat, ' +
       'once you’ve talked in it, leaves a new empty one.',
+  },
+  {
+    target: '[data-tour="rail-library"]',
+    stage: 'rail',
+    presentIf: '[data-tour="rail"]',
+    title: 'Your library',
+    body:
+      'Bring your own material: textbooks, PDFs, web pages. The ＋ on the Library heading ' +
+      'adds them: drop in many PDFs at once, or paste a URL, and each arrives here as a row ' +
+      'you can cancel. Text is searched on this machine; only finding figures with a vision ' +
+      'model shows it the pages it scans. Nova can search it, cite passages by page, and ' +
+      'pull figures out of your PDFs into its answers. Click a PDF to read it, with Nova ' +
+      'beside it: like an exploration, each source keeps its own chats, under its caret. ' +
+      'Its ⋮ re-chunks or removes it. While a source embeds, or Nova answers about one, ' +
+      'the 📚 says so.',
   },
   {
     target: '[data-tour="ask"]',
@@ -392,19 +408,6 @@ export const HOME_TOUR: TourStep[] = [
       'and Python notebooks that run, as files in a folder on this machine you can open in ' +
       'Finder or any editor. Each exploration gets a folder there, and each paper a folder ' +
       'inside it, from the Skylab card on its page.',
-  },
-  {
-    target: '[data-tour="library-btn"]',
-    title: 'Your library',
-    body:
-      'Bring your own material: textbooks, PDFs, web pages. Drop in many PDFs at once, ' +
-      'or paste a URL, and cancel any still on its way in. Text is searched on this ' +
-      'machine; only finding figures with a vision model shows it the pages it scans. ' +
-      'Nova can search it, cite passages by page, and pull figures out of your ' +
-      'PDFs into its answers, right alongside the papers on the graph. Open a PDF there to ' +
-      'read it here, with Nova beside it: each source keeps its own chats, and Nova ' +
-      'can bring in any exploration’s chats while you read. While a source embeds, or ' +
-      'Nova answers about one, the Library says so here.',
   },
   {
     target: '[data-tour="skills-btn"]',
@@ -1140,12 +1143,13 @@ export const READER_TOUR: TourStep[] = [
     presentIf: '[data-tour="reader-view-switch"]',
     title: 'Text or PDF',
     body:
-      'Switch between the paper’s text (typeset equations, live citations) and its PDF, ' +
-      'the original layout. The choice is remembered for this paper, and a paper with no ' +
-      'text opens as its PDF. In the PDF, − and + beside it zoom, and the percentage goes ' +
-      'back to fitting the width, and 📎 reads your own copy of the PDF instead (for a ' +
-      'paywalled paper, or a better scan; it stays out of your library unless you add it). ' +
-      'The ⓘ at its end sums up the controls.',
+      'Switch between the paper’s text (lines: typeset equations, live citations) and its ' +
+      'PDF (the page: the original layout). The choice is remembered for this paper, and a ' +
+      'paper with no text opens as its PDF. In the PDF, type a page in the box to go to it; ' +
+      'the › beside it unfolds the zoom (− and +, the percentage back to fitting the width) ' +
+      'and 📎, which reads your own copy of the PDF instead (for a paywalled paper, or a ' +
+      'better scan; it stays out of your library unless you add it). The ⓘ at its end sums ' +
+      'up the controls.',
   },
   {
     target: '[data-tour="tool-back"]',
@@ -1154,7 +1158,8 @@ export const READER_TOUR: TourStep[] = [
     body:
       'At the top of the paper, the ↑ over it takes you back up to this paper’s cards and ' +
       'its other tools. Scrolled down, it becomes “Back to top”, which takes you back to ' +
-      'the paper’s start.',
+      'the paper’s start. Over a book or PDF from your library the ↑ stays, however far ' +
+      'down you are.',
   },
   {
     target: NOVA_SPOT,
@@ -1601,7 +1606,7 @@ export const SETTINGS_TOUR: TourStep[] = [
     body:
       'Retrieval sets how many passages Nova gets per search of your library. ' +
       'Embedding picks the local model and device; Chunking decides how the text is cut ' +
-      'into passages — change the model and the library needs re-ingesting. Figures ' +
+      'into passages — change the model and the library needs re-embedding, from the notice at the top of this section. Figures ' +
       'chooses how the pictures in your PDFs are found: by a vision model, or free layout rules.',
     stage: 'sources/retrieval',
     presentIf: SETTINGS_NAV,

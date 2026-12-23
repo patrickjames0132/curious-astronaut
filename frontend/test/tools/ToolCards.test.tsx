@@ -332,11 +332,10 @@ it('heads a library source’s home with its title and counts, and only its card
   store.dispatch(explorationOpened(space))
   const thread = space.threads.find((item) => item.id === sourceThreadId('book1'))!
   const onOpen = vi.fn()
-  const onClose = vi.fn()
   const onOpenSkylab = vi.fn()
   render(
     <Provider store={store}>
-      <ToolCards thread={thread} onOpen={onOpen} onClose={onClose} onOpenSkylab={onOpenSkylab} />
+      <ToolCards thread={thread} onOpen={onOpen} onOpenSkylab={onOpenSkylab} />
     </Provider>,
   )
   expect(screen.getByRole('heading', { name: 'Sutton & Barto' })).toBeTruthy()
@@ -357,6 +356,6 @@ it('heads a library source’s home with its title and counts, and only its card
   expect(onOpen).toHaveBeenCalledWith('reader')
   fireEvent.click(screen.getByRole('button', { name: /Knowledge Graph/ }))
   expect(onOpen).toHaveBeenCalledWith('knowledge')
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  expect(onClose).toHaveBeenCalledTimes(1)
+  // A source is a place on the rail now (v10.0.0): no ✕ on its home.
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
 })

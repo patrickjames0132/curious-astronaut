@@ -25,6 +25,7 @@ import {
 import CopyPathButton from '../ui/CopyPathButton'
 import Switch from '../ui/Switch'
 import { usePresence } from '../ui/usePresence'
+import DialogHeader from '../ui/DialogHeader'
 import './skills.css'
 
 /** What the editor holds: a new skill (no id) or an existing one's edit. */
@@ -203,173 +204,193 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
         }}
         onDrop={onDrop}
       >
-        <header className="skills-head">
-          <span>{draft ? (draft.skill ? 'Edit skill' : 'New skill') : 'Skills'}</span>
-          <button type="button" className="link-btn" onClick={onClose} aria-label="Close">
-            {'✕'}
-          </button>
-        </header>
-
-        {error && (
-          <div className="skills-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        {draft ? (
-          <form className="skills-editor" onSubmit={(event) => void onSave(event)}>
-            <input
-              className="skills-name"
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              placeholder="Name"
-              aria-label="Skill name"
-              autoFocus={!draft.skill}
-            />
-            <textarea
-              className="skills-body"
-              value={draft.body}
-              onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-              placeholder={
-                'Write or paste Markdown. For example:\n\n' +
-                'Keep answers under 150 words unless I ask for more.\n' +
-                'When you suggest papers, favor under-cited work over the famous ones.'
-              }
-              aria-label="Skill instructions"
-              spellCheck
-            />
-            <div className="skills-editor-foot">
-              <span className={`skills-count${tooLong ? ' over' : ''}`}>
-                {draft.body.length.toLocaleString()} / {maxChars.toLocaleString()}
-              </span>
-              <button type="button" className="skills-btn" onClick={() => setDraft(null)}>
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="skills-btn skills-save"
-                disabled={saving || tooLong || !draft.body.trim() || !draft.name.trim()}
-              >
-                {saving ? 'Saving…' : 'Save'}
-              </button>
+        {/* The house dialog's header (`ui/DialogHeader`), as the Library's
+            dialogs wear it (Patrick: format Skills like them). */}
+        <DialogHeader
+          icon="✎"
+          title={draft ? (draft.skill ? 'Edit skill' : 'New skill') : 'Skills'}
+          subtitle={
+            draft
+              ? draft.skill
+                ? draft.skill.name
+                : 'Markdown, in your own words'
+              : 'How Nova works with you'
+          }
+          onClose={onClose}
+        />
+        <div className="dialog-body">
+          {error && (
+            <div className="skills-error" role="alert">
+              {error}
             </div>
-          </form>
-        ) : (
-          <>
-            <div className="skills-blurb">
-              <p>
-                Tell Nova how to work with you. You can activate and deactivate different skills via
-                the toggles. Skills apply wherever Nova answers you: chat, Skylab, lectures and
-                lessons. A skill can shape:
-              </p>
-              <ul>
-                <li>
-                  <b>How it writes</b>: tone, length, reading level, language, and format (bullets,
-                  tables, always showing the equation), down to how an answer ends.
-                </li>
-                <li>
-                  <b>What it looks for</b>: what it searches for and which papers it leads with,
-                  like the most recent survey first, or under-cited work over the famous.
-                </li>
-                <li>
-                  <b>How it teaches</b>: how lectures and lessons are framed (history first,
-                  intuition before math), the analogies it reaches for, and the pace.
-                </li>
-                <li>
-                  <b>How it codes</b>: a house style for the code it proposes in Skylab's notebooks.
-                </li>
-                <li>
-                  <b>Who you are</b>: your background, so it skips what you already know.
-                </li>
-              </ul>
-              <p className="skills-warn">
-                Skills shape Nova's prose and dialogue - never its research; it still searches
-                before it answers, grounds what it says in sources, and cites them.
-              </p>
-            </div>
+          )}
 
-            <div className={`skills-add${dragging ? ' dragging' : ''}`}>
-              <div className="skills-add-buttons">
-                <button
-                  type="button"
-                  className="skills-btn"
-                  onClick={() => setDraft({ name: '', body: '' })}
-                  title="Write a skill, or paste one in"
-                >
-                  ＋ New skill
+          {draft ? (
+            <form className="skills-editor" onSubmit={(event) => void onSave(event)}>
+              <input
+                className="field skills-name"
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                placeholder="Name"
+                aria-label="Skill name"
+                autoFocus={!draft.skill}
+              />
+              <textarea
+                className="field skills-body"
+                value={draft.body}
+                onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+                placeholder={
+                  'Write or paste Markdown. For example:\n\n' +
+                  'Keep answers under 150 words unless I ask for more.\n' +
+                  'When you suggest papers, favor under-cited work over the famous ones.'
+                }
+                aria-label="Skill instructions"
+                spellCheck
+              />
+              <div className="skills-editor-foot">
+                <span className={`skills-count${tooLong ? ' over' : ''}`}>
+                  {draft.body.length.toLocaleString()} / {maxChars.toLocaleString()}
+                </span>
+                <button type="button" className="btn-ghost" onClick={() => setDraft(null)}>
+                  Cancel
                 </button>
                 <button
-                  type="button"
-                  className="skills-btn"
-                  onClick={() => fileRef.current?.click()}
-                  title="Add Markdown files as skills"
+                  type="submit"
+                  className="btn-primary"
+                  disabled={saving || tooLong || !draft.body.trim() || !draft.name.trim()}
                 >
-                  ⬆ Add files
+                  {saving ? 'Saving…' : 'Save'}
                 </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".md,.markdown,.txt,text/markdown,text/plain"
-                  multiple
-                  hidden
-                  onChange={(event) => {
-                    const files = [...(event.target.files ?? [])]
-                    event.target.value = ''
-                    void addFiles(files)
-                  }}
-                />
               </div>
-              <span className="drop-hint">or drop .md files here</span>
-            </div>
-
-            {folder && folder.skills.length > 0 && (
-              <ul className="skills-list">
-                {folder.skills.map((skill) => (
-                  <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
-                    <Switch
-                      checked={skill.enabled}
-                      label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
-                      onChange={(enabled) => void onToggle(skill, enabled)}
-                    />
-                    <div className="skills-row-meta">
-                      <div className="skills-row-name">📄 {skill.name}</div>
-                      <div className="skills-row-summary">{skillSummary(skill)}</div>
-                    </div>
-                    <div className="skills-row-actions">
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
-                        title="Edit this skill"
-                        aria-label={`Edit ${skill.name}`}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => void onTrash(skill)}
-                        title="Move this skill to the Trash"
-                        aria-label={`Remove ${skill.name}`}
-                      >
-                        Remove
-                      </button>
-                    </div>
+            </form>
+          ) : (
+            <>
+              <div className="skills-blurb">
+                <p>
+                  Tell Nova how to work with you. You can activate and deactivate different skills
+                  via the toggles. Skills apply wherever Nova answers you: chat, Skylab, lectures
+                  and lessons. A skill can shape:
+                </p>
+                <ul>
+                  <li>
+                    <b>How it writes</b>: tone, length, reading level, language, and format
+                    (bullets, tables, always showing the equation), down to how an answer ends.
                   </li>
-                ))}
-              </ul>
-            )}
+                  <li>
+                    <b>What it looks for</b>: what it searches for and which papers it leads with,
+                    like the most recent survey first, or under-cited work over the famous.
+                  </li>
+                  <li>
+                    <b>How it teaches</b>: how lectures and lessons are framed (history first,
+                    intuition before math), the analogies it reaches for, and the pace.
+                  </li>
+                  <li>
+                    <b>How it codes</b>: a house style for the code it proposes in Skylab's
+                    notebooks.
+                  </li>
+                  <li>
+                    <b>Who you are</b>: your background, so it skips what you already know.
+                  </li>
+                </ul>
+                <p className="skills-warn">
+                  Skills shape Nova's prose and dialogue - never its research; it still searches
+                  before it answers, grounds what it says in sources, and cites them.
+                </p>
+              </div>
 
-            {folder && folder.skills.length === 0 && <p className="skills-empty">No skills yet.</p>}
+              {/* The drop zone (the whole modal takes a drop; this lights). */}
+              <div className={`drop-zone skills-add${dragging ? ' dragging' : ''}`}>
+                <svg className="drop-zone-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" />
+                  <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                </svg>
+                <div className="drop-zone-text">
+                  <b>Drop .md files here</b>
+                  <span>or write one, or pick files</span>
+                </div>
+                <div className="skills-add-buttons">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => fileRef.current?.click()}
+                    title="Add Markdown files as skills"
+                  >
+                    Add files
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setDraft({ name: '', body: '' })}
+                    title="Write a skill, or paste one in"
+                  >
+                    ＋ New skill
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".md,.markdown,.txt,text/markdown,text/plain"
+                    multiple
+                    hidden
+                    onChange={(event) => {
+                      const files = [...(event.target.files ?? [])]
+                      event.target.value = ''
+                      void addFiles(files)
+                    }}
+                  />
+                </div>
+              </div>
 
-            {folder && (
-              <p className="skills-folder">
-                Files are saved to: <code title={folder.folder_path}>{folder.folder}</code>
-                <CopyPathButton path={folder.folder_path} className="skills-folder-copy" />
-              </p>
-            )}
-          </>
-        )}
+              {folder && folder.skills.length > 0 && (
+                <ul className="skills-list">
+                  {folder.skills.map((skill) => (
+                    <li key={skill.id} className={`skills-row${skill.enabled ? '' : ' off'}`}>
+                      <Switch
+                        checked={skill.enabled}
+                        label={`${skill.name}: ${skill.enabled ? 'on' : 'off'}`}
+                        onChange={(enabled) => void onToggle(skill, enabled)}
+                      />
+                      <div className="skills-row-meta">
+                        <div className="skills-row-name">📄 {skill.name}</div>
+                        <div className="skills-row-summary">{skillSummary(skill)}</div>
+                      </div>
+                      <div className="skills-row-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost btn-small"
+                          onClick={() => setDraft({ skill, name: skill.name, body: skill.body })}
+                          title="Edit this skill"
+                          aria-label={`Edit ${skill.name}`}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-small"
+                          onClick={() => void onTrash(skill)}
+                          title="Move this skill to the Trash"
+                          aria-label={`Remove ${skill.name}`}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {folder && folder.skills.length === 0 && (
+                <p className="skills-empty">No skills yet.</p>
+              )}
+
+              {folder && (
+                <p className="skills-folder">
+                  Files are saved to: <code title={folder.folder_path}>{folder.folder}</code>
+                  <CopyPathButton path={folder.folder_path} className="skills-folder-copy" />
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </section>
     </div>
   )

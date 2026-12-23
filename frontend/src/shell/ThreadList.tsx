@@ -6,9 +6,16 @@
  */
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../store'
-import { deleteThread, newGeneralChat, openThread, resummarizeChat } from '../store/workspace'
-import { threadRenamed, type ThreadRecord } from '../store/explorations'
-import { chatDeletable, isChat } from '../store/chats'
+import {
+  deleteThread,
+  newDockChat,
+  newGeneralChat,
+  openThread,
+  resummarizeChat,
+} from '../store/workspace'
+import { threadRenamed, threadSourceId, type ThreadRecord } from '../store/explorations'
+import { chatDeletable, dockChatId, isChat } from '../store/chats'
+import { requestChatOpen } from '../mentions/spaceChats'
 import SessionRow from './SessionRow'
 import Fold from '../ui/Fold'
 
@@ -95,8 +102,13 @@ export default function ThreadList({
   const [chatsOpen, setChatsOpen] = useState(true)
   const [papersOpen, setPapersOpen] = useState(true)
   if (activeId !== explorationId || !record) return null
+  // A library source's space (v10.0.0, under its row in the rail's
+  // Library): its chats talk beside the source, in Nova's panel, as the
+  // dock's chat picker does, rather than full screen; its source's own
+  // thread is the row itself, not a paper under it.
+  const space = record.library
   const chats = record.threads.filter((thread) => !thread.identity)
-  const papers = record.threads.filter((thread) => thread.identity)
+  const papers = record.threads.filter((thread) => thread.identity && !threadSourceId(thread))
   /**
    * One thread's row.
    *
@@ -111,10 +123,15 @@ export default function ThreadList({
     <SessionRow
       key={thread.id}
       session={{ name: thread.title }}
-      active={thread.id === record.activeThreadId}
+      active={thread.id === (space ? dockChatId(record) : record.activeThreadId)}
       working={!!conversations[thread.id]?.running.length}
       onOpen={() => {
-        void dispatch(openThread(thread.id))
+        if (space)
+          requestChatOpen(
+            { id: record.id, name: record.title, sourceId: space.sourceId },
+            thread.id,
+          )
+        else void dispatch(openThread(thread.id))
         onNavigate?.()
       }}
       onRename={(title) => dispatch(threadRenamed({ id: thread.id, title }))}
@@ -132,7 +149,10 @@ export default function ThreadList({
         name="Chats"
         open={chatsOpen}
         onToggle={() => setChatsOpen((open) => !open)}
-        onAdd={() => void dispatch(newGeneralChat())}
+        onAdd={() => {
+          if (space) void dispatch(newDockChat())
+          else void dispatch(newGeneralChat())
+        }}
         addLabel="Start a new chat"
       />
       <Fold open={chatsOpen}>

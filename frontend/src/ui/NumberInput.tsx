@@ -15,7 +15,7 @@
  * the owner decides what that means: an agent knob drops its override, a
  * library count keeps its value, and the field shows that again on blur.
  *
- * Shared by Settings (every numeric knob) and the Library's re-chunk form.
+ * Shared by Settings (every numeric knob) and a source's Re-chunk dialog.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -33,6 +33,7 @@ import { useState } from 'react'
  * @param props.placeholder Shown while empty — the default an unset knob falls back to.
  * @param props.disabled    Lock the input.
  * @param props.title       The input's tooltip.
+ * @param props.className   The input's classes (`field`, in a dialog).
  * @param props.onChange    Receives the typed number clamped into bounds, or `''`
  *                          when the field was cleared.
  * @returns The input element.
@@ -45,6 +46,7 @@ export default function NumberInput({
   placeholder,
   disabled,
   title,
+  className,
   onChange,
 }: {
   value: number | ''
@@ -54,6 +56,7 @@ export default function NumberInput({
   placeholder?: string
   disabled?: boolean
   title?: string
+  className?: string
   onChange: (value: number | '') => void
 }) {
   // What's typed while the field has focus, and what it reported for it;
@@ -72,6 +75,7 @@ export default function NumberInput({
       placeholder={placeholder}
       disabled={disabled}
       title={title}
+      className={className}
       value={shown}
       onChange={(event) => {
         const raw = event.target.value

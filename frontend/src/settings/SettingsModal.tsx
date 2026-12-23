@@ -29,6 +29,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import ReembedNote from '../library/ReembedNote'
 import OpenWithList from './OpenWithList'
 import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
 import Tour from '../tour/Tour'
@@ -1976,7 +1977,7 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'retrieval',
     label: 'Passages per search',
-    hint: "How many passages one search of the library returns — to Nova's search_sources tool during research, and to the Library's own search. More is more grounding and a longer prompt.",
+    hint: "How many passages one search of the library returns — to Nova's search_sources tool during research, and to every other search of your library. More is more grounding and a longer prompt.",
     tour: 'settings-search-k',
     control: (draft, edit) => (
       <SourcesNumber draft={draft} edit={edit} group="retrieval" field="search_k" min={1} />
@@ -2029,9 +2030,22 @@ const FILE_ROW_TEXT = 'Config file location choose file explorer finder json'
 /**
  * Render the settings modal.
  *
+ * @param props Component props.
+ * @param props.open Whether it's open.
+ * @param props.onClose Close it.
+ * @param props.at The section to open at (v10.0.0: the rail Library's
+ *        re-embed link opens the Library's); none keeps where it was.
  * @returns The modal, or null while closed.
  */
-export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SettingsModal({
+  open,
+  onClose,
+  at,
+}: {
+  open: boolean
+  onClose: () => void
+  at?: SectionId
+}) {
   const [payload, setPayload] = useState<SettingsPayload | null>(null)
   const [draft, setDraft] = useState<AppConfig | null>(null)
   const [section, setSection] = useState<SectionId>('general')
@@ -2073,6 +2087,13 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
       setError(err instanceof Error ? err.message : String(err))
     }
   }, [])
+
+  useEffect(() => {
+    if (open && at) {
+      setSection(at)
+      setPage('')
+    }
+  }, [open, at])
 
   useEffect(() => {
     if (open) {
@@ -2391,6 +2412,9 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                   {activeSection?.blurb && !searching && !pageLabel && (
                     <p className="settings-blurb">{activeSection.blurb}</p>
                   )}
+                  {/* The Library modal's re-embed notice (v10.0.0): beside
+                      the model setting that makes it necessary. */}
+                  {section === 'sources' && !searching && <ReembedNote />}
                   {shownGroups.map((group) => {
                     // A search opens everything it matched: the reader asked for
                     // exactly these rows and should not have to unfold them.
