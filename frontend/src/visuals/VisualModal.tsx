@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * A tutor's visual full screen (v9.109.0): the ⤢ on a visual in a
+ * A tutor's visual full screen (v10.1.0): the ⤢ on a visual in a
  * Knowledge Graph lesson opens it here, centred over the app at the width
  * the house kit is drawn for, since the lesson panel is narrow. It shows the
  * same job as the lesson (`jobs.ts`), so a refinement made here is there

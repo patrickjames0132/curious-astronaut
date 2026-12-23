@@ -217,7 +217,7 @@ potentially on different vendors. Today: `summarizer` (the detail panel's
 on-demand paper TL;DR — generation only ever fires on the panel's explicit
 TL;DR toggle, cached per paper forever), `lecturer`, `researcher`, the two
 workers it sends out, `paper_scout` and `web_scout`, `tutor`,
-`visualizer` (v9.109.0: writes the interactive visuals behind a lesson's
+`visualizer` (v10.1.0: writes the interactive visuals behind a lesson's
 "Show me", split off the tutor so it can have a model of its own; a file
 from before it gets the entry at load, carrying the tutor's model), and
 `figure_finder` (v9.64.0: the vision model that boxes figures in uploaded

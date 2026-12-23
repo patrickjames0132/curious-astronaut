@@ -184,7 +184,7 @@ with a light running along the line, the sandboxed visual (its own card
 goes bare inside the frame, `frame/frame.css`, so the two read as one),
 dimmed while Nova changes it, and the Refine box at the foot.
 
-**In the Knowledge Graph** (step 3, v9.109.0): a finished lesson's footer
+**In the Knowledge Graph** (step 3, v10.1.0): a finished lesson's footer
 has **✦ Show me**. Nova draws the concept from its lesson (the text without
 image markers) and the visual sits **in the lesson**, after what it
 teaches and before "How it fits in"; ⤢ on its bar opens it **full screen**
@@ -194,7 +194,7 @@ Escape). Drawn on request only. Patrick
 first asked for a modal, then: "the visual should be inline, embedded in
 the lesson", the modal "what happens in full-screen view".
 
-**Stop is the button that asked** (v9.109.0, Patrick): while Nova works on
+**Stop is the button that asked** (v10.1.0, Patrick): while Nova works on
 a Regenerate or a change, that button spins ("Regenerating", "Refining")
 and reads ■ Stop under the pointer; a click drops the request (`stopVisual`:
 the call aborted, an attempt being checked dropped) and the visual stays as
@@ -240,9 +240,9 @@ Gallery.tsx           — the preview page at #visuals (main.tsx mounts it), wit
 compile.ts            — compileVisual(source): the tutor's module into a component, or a problem
 SandboxedWidget.tsx   — a widget's code run in the sandboxed frame; sized, themed, verdict passed on
 TutorWidget.tsx       — a view of a visual's job: Nova's bar, status, the version on screen, Refine
-VisualModal.tsx       — a visual full screen, from a Knowledge Graph lesson's ⤢ (v9.109.0)
-jobs.ts               — visuals as jobs that outlive the screen: versions, work, repair, keep (v9.109.0)
-VisualChecker.tsx     — the page's hidden frames that check every attempt, for every job (v9.109.0)
+VisualModal.tsx       — a visual full screen, from a Knowledge Graph lesson's ⤢ (v10.1.0)
+jobs.ts               — visuals as jobs that outlive the screen: versions, work, repair, keep (v10.1.0)
+VisualChecker.tsx     — the page's hidden frames that check every attempt, for every job (v10.1.0)
 house/                — the free-form format's frame: card, legend, readout, controls, playback
 examples/             — hand-written free-form visuals, the tutor's examples: an MDP and a convolution
 frame/                — the sandboxed page (visual.html's entry)

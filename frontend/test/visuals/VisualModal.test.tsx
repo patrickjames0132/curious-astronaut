@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: A visual full screen (v9.109.0): Escape closes it without reaching the page's own
+ * Description: A visual full screen (v10.1.0): Escape closes it without reaching the page's own
  * Escape, and so does a click on the backdrop, but not a click on the visual (its ✕ is the
  * visual's own, on Nova's bar).
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>

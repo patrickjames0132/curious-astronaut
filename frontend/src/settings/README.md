@@ -260,7 +260,7 @@ features on at once.
   model suits (small and fast for the scouts, quality for the lecturer and
   researcher, a cloud vendor for the web scout). The description is the
   group's because the whole group *is* the agent.
-- **The Visualizer** (v9.109.0) has a tab of its own, its model alone: the
+- **The Visualizer** (v10.1.0) has a tab of its own, its model alone: the
   interactive visuals' agent, split off the Tutor so visuals can run on a
   model chosen for code. Its entry arrives in an older config.json at load,
   carrying the tutor's model.

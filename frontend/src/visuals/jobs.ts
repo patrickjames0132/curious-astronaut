@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The tutor's visuals as work that outlives the screen (v9.109.0). Each
+ * The tutor's visuals as work that outlives the screen (v10.1.0). Each
  * visual is a job, by key, kept at module level like a lesson being written
  * (`knowledge/useLessons`): its versions, which one is on screen, what Nova
  * is doing now, and why the last try failed. A view (`TutorWidget`) shows a
@@ -70,7 +70,7 @@ export type VisualState = {
   /** When the current wait began, for its count of seconds. */
   since: number
   /**
-   * What the reader asked for that Nova is working on (v9.109.0), so the
+   * What the reader asked for that Nova is working on (v10.1.0), so the
    * button that asked can stop it: a new draft or a change; null when
    * Nova is idle or mending a version that broke on its own.
    */
@@ -378,7 +378,7 @@ export function brokeOnScreen(key: string, source: string, problems: string[]): 
 }
 
 /**
- * Stop what Nova is doing on a job (v9.109.0): the reader thought better of
+ * Stop what Nova is doing on a job (v10.1.0): the reader thought better of
  * a Regenerate or a change. The request is dropped, an attempt being
  * checked with it, and the version on screen stays as it was, with no
  * notice, since nothing failed.

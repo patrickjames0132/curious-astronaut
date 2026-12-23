@@ -9,6 +9,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
 import type {
@@ -422,7 +423,7 @@ export interface SaveSessionBody extends SessionData {
  */
 export async function listSessions(): Promise<SavedSessionMeta[]> {
   try {
-    const res = await fetch('/api/sessions')
+    const res = await request('/api/sessions')
     if (!res.ok) return []
     return ((await res.json()) as { sessions: SavedSessionMeta[] }).sessions ?? []
   } catch {
@@ -440,7 +441,7 @@ export async function listSessions(): Promise<SavedSessionMeta[]> {
  *         can't be loaded.
  */
 export async function getSession(id: string): Promise<SavedSession> {
-  const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`)
+  const res = await request(`/api/sessions/${encodeURIComponent(id)}`)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error((data as { error?: string }).error || `Failed to load session (${res.status})`)
@@ -456,7 +457,7 @@ export async function getSession(id: string): Promise<SavedSession> {
  * @throws When the server can't be asked: better than starting a second space.
  */
 export async function fetchLibrarySpace(sourceId: string): Promise<string | null> {
-  const res = await fetch(`/api/sessions/library/${encodeURIComponent(sourceId)}`)
+  const res = await request(`/api/sessions/library/${encodeURIComponent(sourceId)}`)
   if (!res.ok) throw new Error(`Couldn’t open this source’s chats (${res.status})`)
   return ((await res.json()) as { id: string | null }).id
 }
@@ -496,7 +497,7 @@ export interface SpaceChat {
  */
 export async function fetchSpaceChats(): Promise<SpaceChat[]> {
   try {
-    const res = await fetch('/api/sessions/chats')
+    const res = await request('/api/sessions/chats')
     if (!res.ok) return []
     const { chats } = (await res.json()) as {
       chats: {
@@ -532,7 +533,7 @@ export async function fetchSpaceChats(): Promise<SpaceChat[]> {
  */
 export async function fetchSpaceChat(spaceId: string, chatId: string): Promise<ChatMsg[]> {
   try {
-    const res = await fetch(
+    const res = await request(
       `/api/sessions/${encodeURIComponent(spaceId)}/chats/${encodeURIComponent(chatId)}`,
     )
     if (!res.ok) return []
@@ -555,7 +556,7 @@ export async function saveSession(
   body: SaveSessionBody,
   options: { keepalive?: boolean } = {},
 ): Promise<SavedSessionMeta> {
-  const res = await fetch('/api/sessions', {
+  const res = await request('/api/sessions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -582,7 +583,7 @@ export async function saveSession(
  */
 export async function deleteSession(id: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    const res = await request(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (!res.ok) return false
     return ((await res.json()) as { deleted: boolean }).deleted
   } catch {
@@ -603,7 +604,7 @@ export async function deleteSession(id: string): Promise<boolean> {
  */
 export async function renameSession(id: string, name: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, {
+    const res = await request(`/api/sessions/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
@@ -629,7 +630,7 @@ export async function renameSession(id: string, name: string): Promise<boolean> 
  */
 export async function titleForConversation(turns: string[]): Promise<string | null> {
   try {
-    const res = await fetch('/api/sessions/title', {
+    const res = await request('/api/sessions/title', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ turns }),

@@ -749,8 +749,12 @@ def _write_tldrs(summaries: dict[str, dict[str, Any]], *, write: bool) -> None:
         return
 
     def write_one(detail_id: str) -> str | None:
-        """Write one TL;DR from its abstract."""
-        return summarizer.summarize("", summaries[detail_id]["abstract"] or "")
+        """Write one TL;DR from its abstract; a failure leaves it unwritten."""
+        try:
+            return summarizer.summarize("", summaries[detail_id]["abstract"] or "")
+        except Exception:
+            log.warning("a frontier TL;DR failed for %s", detail_id, exc_info=True)
+            return None
 
     with ThreadPoolExecutor(max_workers=min(SUMMARY_WORKERS, len(wanting))) as pool:
         tldrs = list(pool.map(write_one, wanting))

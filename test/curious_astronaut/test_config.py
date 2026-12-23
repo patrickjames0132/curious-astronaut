@@ -188,7 +188,7 @@ def test_a_config_from_before_figure_settings_still_loads():
 
 
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
-    """v9.109.0 split the visualizer off the tutor; a config.json without its
+    """v10.1.0 split the visualizer off the tutor; a config.json without its
     entry gets one carrying the tutor's model, so visuals keep the model they
     had until the reader picks another."""
     cfg = example_config()

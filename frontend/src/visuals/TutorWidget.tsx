@@ -17,14 +17,14 @@
  * was, with a notice. The version on screen is kept as the concept's
  * visual.
  *
- * Since v9.109.0 this is only a view: the work is a job (`jobs.ts`), by
+ * Since v10.1.0 this is only a view: the work is a job (`jobs.ts`), by
  * `visualKey`, which outlives it, so a visual carries on being drawn when
  * the reader leaves and shows where it got to when they come back, and two
  * views of one job (the lesson's and full screen's) show the same thing.
  * Attempts are checked by `VisualChecker`; the frame here shows only the
  * version on screen.
  *
- * The button that asked stops it (v9.109.0): while Nova works on a
+ * The button that asked stops it (v10.1.0): while Nova works on a
  * Regenerate or a change, that button spins and reads Stop under the
  * pointer, and a click drops the request, the visual staying as it was.
  *
@@ -117,7 +117,7 @@ export default function TutorWidget({
   const waiting = work.kind === 'writing' || work.kind === 'refining' || work.kind === 'repairing'
   const seconds = useSeconds(waiting, state?.since ?? 0)
   const current = versions[at]
-  // The button that asked is the one that stops it (v9.109.0, Patrick):
+  // The button that asked is the one that stops it (v10.1.0, Patrick):
   // while Nova works on a Regenerate or a change, that button spins with
   // what it's doing and turns into Stop under the pointer.
   const asked = state?.asked ?? null

@@ -12,6 +12,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import type { PaperDetails } from './graph'
 
 /** One run of text inside a block. */
@@ -112,7 +113,7 @@ export type ReaderDocument =
  *          `error`, never a throw.
  */
 export async function fetchDocument(ref: string, signal?: AbortSignal): Promise<ReaderDocument> {
-  const res = await fetch(`/api/paper/${encodeURIComponent(ref)}/document`, { signal })
+  const res = await request(`/api/paper/${encodeURIComponent(ref)}/document`, { signal })
   if (!res.ok) return { available: false, reason: 'error' }
   return res.json()
 }
@@ -148,7 +149,7 @@ export async function fetchPdfContents(
   provider: string,
   signal?: AbortSignal,
 ): Promise<{ title: string; level: number; page: number; top?: number }[]> {
-  const res = await fetch(
+  const res = await request(
     `/api/paper/${encodeURIComponent(ref)}/pdf-contents?provider=${encodeURIComponent(provider)}`,
     { signal },
   )
@@ -174,7 +175,7 @@ export async function fetchCited(
   provider: string,
   signal?: AbortSignal,
 ): Promise<Record<string, PaperDetails>> {
-  const res = await fetch(
+  const res = await request(
     `/api/paper/${encodeURIComponent(ref)}/cited?provider=${encodeURIComponent(provider)}`,
     { signal },
   )
@@ -223,7 +224,7 @@ export async function fetchPdfPassage(
 ): Promise<{ text: string; places: PdfPlace[]; labels: string[] }> {
   const none = { text: '', places: [], labels: [] }
   try {
-    const res = await fetch(
+    const res = await request(
       `/api/paper/${encodeURIComponent(ref)}/pdf-passage?provider=${encodeURIComponent(provider)}`,
       {
         method: 'POST',
@@ -262,7 +263,7 @@ export async function findPdfQuotes(
     found: quotes.map((): PdfPlace[] => []),
     labelled: labels.map((): PdfPlace[] => []),
   }
-  const res = await fetch(
+  const res = await request(
     `/api/paper/${encodeURIComponent(ref)}/pdf-find?provider=${encodeURIComponent(provider)}`,
     {
       method: 'POST',

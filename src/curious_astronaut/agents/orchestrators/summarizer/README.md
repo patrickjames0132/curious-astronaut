@@ -98,10 +98,13 @@ routes/sessions.api_sessions_title
 - **Provider-agnostic on purpose.** The ticket asked for OpenAlex; keying by
   node id and passing `{title, abstract}` from the client makes the same
   path serve S2 papers whose TLDR is missing — free coverage, no extra code.
-- **None on any failure, and the route says so.** `summarize` catches
-  everything and returns None (blank abstract, no key, network, junk
-  output); the route maps that to an honest 502 and the panel keeps showing
-  the abstract. Unlike the query analyst there's no silent passthrough —
+- **A failure reaches the route, which says why** (v10.2.0). `summarize`
+  returns None only for a blank abstract or junk output; a failed run
+  (no key, network, rate limit) raises, and the route answers a 502 whose
+  error says why (`agents/failures.py`) while the panel keeps showing the
+  abstract. It used to swallow everything into None, so the route could
+  only guess ("is a model provider configured?"). Frontier's TL;DRs catch
+  the failure themselves and leave that one unwritten. Unlike the query analyst there's no silent passthrough —
   the user explicitly asked for a summary, so failure must be visible.
 - **Structured output, not completion text** — a typed `tldr` field, so
   lead-ins the model might add can't reach the panel. The prompt pins the
@@ -144,9 +147,7 @@ routes/sessions.api_sessions_title
 `test_main.py` swaps the model via `agent.override(...)`: `TestModel` with
 `custom_output_args` proves the sentence flows through, a `FunctionModel`
 captures the prompt (title + abstract both present), a raising
-`FunctionModel` proves failure degrades to None, and a run *without* an
-override proves the suite's `ALLOW_MODEL_REQUESTS = False` guard trips
-first. Blank-abstract and blank-output edges round it out. The titler is
+`FunctionModel` proves the failure reaches the caller. Blank-abstract and blank-output edges round it out. The titler is
 covered the same way — the structured title flows through (stripped of quotes
 and a trailing period), an empty conversation never reaches the model, and a
 raising model degrades to None. The route behaviour lives in

@@ -208,17 +208,34 @@ as a configured one.
 The factory also sets `anthropic_eager_input_streaming` on Anthropic models —
 see `streams.py` below for why nothing streams without it.
 
-## `failures.py` — why a call failed, in words (v9.109.0)
+## `failures.py` — why a call failed, in words (v10.1.0, everywhere v10.2.0)
 
 `failure_reason(error)` turns what a model call raised into one sentence a
-reader can act on: a key the provider refused (Settings ▸ Model Providers),
-a model it doesn't have, a rate limit (wait a minute), the provider down or
-unreachable, a model too slow, an answer blocked or cut off, quoting the
-provider's own message when it gave one; anything else by its type and
-message, never silent. Born of a visual that failed with only "Nova
-couldn't draw this — try again", which says nothing about whether trying
-again helps. The visual route uses it today; no model set up at all is the
-caller's to check first (`factory.agent_ready`). `test/agents/test_failures.py`.
+reader can act on: a model that isn't set up (`NotSetUp`, below), a key the
+provider refused (Settings ▸ Model Providers), a model it doesn't have, a
+rate limit (wait a minute), the provider down or unreachable, a model too
+slow, an answer blocked or cut off, quoting the provider's own message when
+it gave one. Anything else by its message (with its type, unless that is a
+generic `RuntimeError`/`ValueError`), never silent. Born of a visual that
+failed with only "Nova couldn't draw this — try again", which says nothing
+about whether trying again helps.
+
+- **Every Nova route answers with `failure_message(doing, error)`**:
+  "Nova couldn't break this down: …". The Knowledge Graph's routes
+  (breakdown, expand, fit, synthesis, placing, lessons, visuals), the
+  criticisms and Frontier briefings, open questions, the TL;DR, and the
+  assistant's stream.
+- **A streamed run's `Error` (`streams.terminated`) uses `known_reason`**,
+  rewriting only the failures this module knows: the workflows raise their
+  own errors already worded ("Semantic Scholar is unavailable — try
+  again."), and those pass through as they were.
+- **`NotSetUp`** (`NoAgentEntry`, a `LookupError`; `VendorBlank`, a
+  `ValueError`) is what `factory` raises when there is no model to call:
+  the developer's message for the log, plus a `reason` for the reader
+  ("the tutor runs on Anthropic, which isn't set up: add it in Settings ▸
+  Model Providers…").
+
+`test/agents/test_failures.py`, with the factory's reasons in `test_factory.py`.
 
 ## `streams.py` — consuming a run synchronously, event by event
 
@@ -403,7 +420,7 @@ agents/
   traversal.py       ← shared: day-cached S2 hops + free-text search (plumbing)
   factory.py         ← shared: config.llm entry -> live PydanticAI model
   streams.py         ← shared: the sync event bridge (drive a run, yield events)
-  failures.py        ← shared: why a model call failed, in words a reader can act on (v9.109.0)
+  failures.py        ← shared: why a model call failed, in words a reader can act on (v10.1.0)
   prompts.py         ← shared: skills -> instructions, passages/history -> model input
   library_figures.py ← the show_source_figure core (resolve/dedupe/slot)
   skills/            ← shared: skills.md files any sub-agent's config may load

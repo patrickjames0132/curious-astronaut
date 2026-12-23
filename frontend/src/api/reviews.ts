@@ -13,6 +13,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 
 /** The paper a card is about, as the thread holds it. */
@@ -100,7 +101,7 @@ export async function fetchCriticisms(
   fresh = false,
   signal?: AbortSignal,
 ): Promise<CriticismsCard> {
-  const res = await fetch('/api/reviews', {
+  const res = await request('/api/reviews', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paper, fresh }),
@@ -147,7 +148,7 @@ export async function fetchCriticismNotes(
   target: { document: string; source: 'text' | 'pdf'; provider?: string },
   signal?: AbortSignal,
 ): Promise<CriticismNotes> {
-  const res = await fetch('/api/reviews/notes', {
+  const res = await request('/api/reviews/notes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paper, ...target }),
@@ -182,7 +183,7 @@ export async function fetchCriticismsBriefing(
   fresh = false,
   onSummary?: (text: string) => void,
 ): Promise<CriticismsBriefing> {
-  const res = await fetch('/api/reviews/briefing', {
+  const res = await request('/api/reviews/briefing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paper, fresh }),
@@ -217,7 +218,7 @@ export async function peekCriticismsBriefing(
   signal?: AbortSignal,
 ): Promise<CriticismsBriefing | null> {
   try {
-    const res = await fetch('/api/reviews/briefing', {
+    const res = await request('/api/reviews/briefing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ paper, peek: true }),

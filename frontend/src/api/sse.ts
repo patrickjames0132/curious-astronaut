@@ -12,6 +12,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { DROPPED, isAbort, noReason } from './fetch'
+
 /**
  * Read a `text/event-stream` POST response, dispatching each frame to
  * `onEvent` as `(eventName, parsedData)`.
@@ -25,7 +27,9 @@
  * @param onEvent Called once per frame with the event name (default
  *                `"message"`) and the parsed JSON payload.
  * @throws When the response is not ok or has no body — the error message is
- *         taken from the JSON `error` field when the server provided one.
+ *         taken from the JSON `error` field when the server provided one,
+ *         else says it gave none; `DROPPED` when the connection drops
+ *         mid-stream (v10.2.0), the abort itself on a stop.
  */
 export async function readSSE(
   res: Response,
@@ -33,13 +37,21 @@ export async function readSSE(
 ): Promise<void> {
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}))
-    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
+    throw new Error((data as { error?: string }).error || noReason(res.status))
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
   for (;;) {
-    const { value, done } = await reader.read()
+    let chunk: ReadableStreamReadResult<Uint8Array>
+    try {
+      chunk = await reader.read()
+    } catch (error) {
+      // The server went away mid-answer: say so, not "network error".
+      if (isAbort(error)) throw error
+      throw new Error(DROPPED)
+    }
+    const { value, done } = chunk
     if (done) break
     buf += decoder.decode(value, { stream: true })
     let sep: number

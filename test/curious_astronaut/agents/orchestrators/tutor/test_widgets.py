@@ -146,7 +146,7 @@ def test_earlier_requests_go_only_with_a_request(built):
 
 
 def test_it_runs_on_the_visualizers_model_not_the_tutors(built, monkeypatch):
-    """v9.109.0: the visuals have their own agent entry, so a model can be
+    """v10.1.0: the visuals have their own agent entry, so a model can be
     chosen for them alone."""
     asked: list[str] = []
     answer = "```tsx\nexport default function Visual() {}\n```"

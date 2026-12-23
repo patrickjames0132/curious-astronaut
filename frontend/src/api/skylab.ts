@@ -10,6 +10,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import { request } from './fetch'
 import { readSSE } from './sse'
 
 /** One entry in the workspace tree. */
@@ -92,7 +93,7 @@ async function call<Result>(
   url: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<Result> {
-  const res = await fetch(url, {
+  const res = await request(url, {
     method: init.method ?? 'GET',
     headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -340,7 +341,7 @@ export class KernelRequestError extends Error {
  * @throws {KernelRequestError} With the server's message and what it means.
  */
 async function kernelCall<Result>(url: string, body?: unknown): Promise<Result> {
-  const res = await fetch(url, {
+  const res = await request(url, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -430,7 +431,7 @@ export async function runSkylabCell(
     `/api/skylab/kernels/${encodeURIComponent(kernel)}/execute`,
     { code },
   )
-  const res = await fetch(
+  const res = await request(
     `/api/skylab/kernels/${encodeURIComponent(kernel)}/cells/${encodeURIComponent(cell)}`,
   )
   await readSSE(res, (event, data) => {

@@ -769,7 +769,7 @@ const slice = createSlice({
           : map
       })
     },
-    /** Keep an item's interactive visual (v9.109.0): the version the reader
+    /** Keep an item's interactive visual (v10.1.0): the version the reader
      * last had on screen, so "Show me" brings it back without asking Nova.
      * @param state Exploration state.
      * @param action The thread, the item, and the visual's module.
