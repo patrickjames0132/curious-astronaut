@@ -30,6 +30,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type React
 import { trackBusy } from '../tools/busy'
 import Fold from './Fold'
 import WorkingDots from './WorkingDots'
+import './skeleton.css'
 import './briefingPanel.css'
 
 /** What every briefing has: its summary, citations as `[n]`. */
@@ -42,6 +43,20 @@ export interface BriefingLike {
  *  same request. */
 const BRIEFS = new Map<string, BriefingLike>()
 const WRITING = new Map<string, Promise<BriefingLike>>()
+
+/** How to stop each write still out (v10.5.0, Patrick: stop a briefing
+ *  mid-write): its request's abort. */
+const STOPS = new Map<string, AbortController>()
+
+/**
+ * Whether a write failed because it was stopped.
+ *
+ * @param error What it failed with.
+ * @returns Whether it was an abort.
+ */
+function wasStopped(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
 
 /** The keys already asked whether the server kept a briefing. */
 const PEEKED = new Set<string>()
@@ -85,7 +100,8 @@ function setLive(key: string, text: string | null) {
  */
 export function forgetBriefingPanels(prefix = '') {
   const doomed = (key: string) => key.startsWith(prefix)
-  for (const store of [BRIEFS, WRITING, FOLDS, LIVE] as Map<string, unknown>[])
+  for (const [key, stop] of STOPS) if (doomed(key)) stop.abort()
+  for (const store of [BRIEFS, WRITING, FOLDS, LIVE, STOPS] as Map<string, unknown>[])
     for (const key of [...store.keys()]) if (doomed(key)) store.delete(key)
   for (const key of [...PEEKED]) if (doomed(key)) PEEKED.delete(key)
 }
@@ -96,8 +112,9 @@ export interface BriefingSource<Brief extends BriefingLike> {
   key: string
   /** Held busy while a write is out, for the card home's spinner. */
   busyKey: string
-  /** Write it: `fresh` anew; `onSummary` with the summary so far. */
-  write: (fresh: boolean, onSummary: (text: string) => void) => Promise<Brief>
+  /** Write it: `fresh` anew; `onSummary` with the summary so far; stopped
+   *  by `signal` (the request aborted, which ends the model call). */
+  write: (fresh: boolean, onSummary: (text: string) => void, signal: AbortSignal) => Promise<Brief>
   /** The one the server kept, if any; never writes. */
   peek: (signal: AbortSignal) => Promise<Brief | null>
 }
@@ -117,9 +134,11 @@ function write<Brief extends BriefingLike>(
   const out = WRITING.get(key)
   if (out && !fresh) return out as Promise<Brief>
   setLive(key, '')
+  const stop = new AbortController()
+  STOPS.set(key, stop)
   const request = trackBusy(
     source.busyKey,
-    source.write(fresh, (text) => setLive(key, text)),
+    source.write(fresh, (text) => setLive(key, text), stop.signal),
   )
   WRITING.set(key, request)
   request
@@ -127,9 +146,20 @@ function write<Brief extends BriefingLike>(
     .catch(() => {})
     .finally(() => {
       if (WRITING.get(key) === request) WRITING.delete(key)
+      if (STOPS.get(key) === stop) STOPS.delete(key)
       setLive(key, null)
     })
   return request
+}
+
+/**
+ * Stop the write still out for a key, if any. Nothing of it is kept: the
+ * server caches a briefing only once it's whole.
+ *
+ * @param key The briefing's key.
+ */
+function stopWrite(key: string) {
+  STOPS.get(key)?.abort()
 }
 
 /**
@@ -211,6 +241,37 @@ export function CiteButton({
 }
 
 /**
+ * The briefing bar while its card is still loading (v10.5.0): there, in
+ * its place, so the card loads composed (Patrick), its words shimmering
+ * where what it will read goes, and Write briefing waiting for the papers.
+ *
+ * @param props Component props.
+ * @param props.className The card's own class, for its ink and place.
+ * @returns The bar.
+ */
+export function BriefingSkeleton({ className }: { className: string }) {
+  return (
+    <section className={`briefing ${className} is-waiting`} aria-hidden="true">
+      <div className="briefing-head">
+        <span className="briefing-toggle">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h8"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="briefing-title">Briefing</span>
+          <span className="skel briefing-meta-skel" />
+        </span>
+        <span className="briefing-write is-waiting">Write briefing</span>
+      </div>
+    </section>
+  )
+}
+
+/**
  * Render a card's briefing panel.
  *
  * @param props Component props.
@@ -266,6 +327,18 @@ export default function BriefingPanel<Brief extends BriefingLike>({
     const known = BRIEFS.get(key) as Brief | undefined
     return known ? { status: 'ready', briefing: known } : { status: 'idle' }
   })
+  // A write that failed says why; one stopped goes back to the briefing it
+  // was replacing, or to Write briefing (nothing of it was kept).
+  const failed = (
+    error: Error,
+  ):
+    | { status: 'idle' }
+    | { status: 'ready'; briefing: Brief }
+    | { status: 'error'; message: string } => {
+    if (!wasStopped(error)) return { status: 'error', message: error.message }
+    const kept = BRIEFS.get(key) as Brief | undefined
+    return kept ? { status: 'ready', briefing: kept } : { status: 'idle' }
+  }
   const isOpen = () => FOLDS.get(key) ?? defaultOpen
   const [open, setOpen] = useState(isOpen)
   // The key on screen now, so a write that finishes after the reader moved
@@ -286,9 +359,7 @@ export default function BriefingPanel<Brief extends BriefingLike>({
       setState({ status: 'writing' })
       out
         .then((found) => !cancelled && setState({ status: 'ready', briefing: found }))
-        .catch(
-          (error: Error) => !cancelled && setState({ status: 'error', message: error.message }),
-        )
+        .catch((error: Error) => !cancelled && setState(failed(error)))
     } else if (known) setState({ status: 'ready', briefing: known })
     else {
       setState({ status: 'idle' })
@@ -320,10 +391,7 @@ export default function BriefingPanel<Brief extends BriefingLike>({
     setOpen(true)
     write(source, fresh)
       .then((found) => shownKey.current === key && setState({ status: 'ready', briefing: found }))
-      .catch(
-        (error: Error) =>
-          shownKey.current === key && setState({ status: 'error', message: error.message }),
-      )
+      .catch((error: Error) => shownKey.current === key && setState(failed(error)))
   }
   const toggle = () => {
     FOLDS.set(key, !open)
@@ -336,7 +404,8 @@ export default function BriefingPanel<Brief extends BriefingLike>({
 
   return (
     <section
-      className={`briefing ${className}${(open && briefing) || live ? ' open' : ''}`}
+      className={`briefing ${className}${(open && briefing) || live ? ' open' : ''}${writing ? ' is-writing' : ''}`}
+      aria-busy={writing || undefined}
       data-tour={tour}
     >
       <div className="briefing-head">
@@ -360,10 +429,23 @@ export default function BriefingPanel<Brief extends BriefingLike>({
           <span className="briefing-meta">{meta(briefing)}</span>
         </button>
         {state.status === 'writing' ? (
-          <span className="briefing-writing">
-            <span className="spin" /> Writing
-            <WorkingDots />
-          </span>
+          <>
+            <span className="briefing-writing">
+              <span className="spin" /> Writing
+              <WorkingDots />
+            </span>
+            {/* Stop, as a lesson's is (v10.5.0, Patrick): the request
+                aborted, the model call ended, nothing of it kept. */}
+            <button
+              type="button"
+              className="briefing-stop"
+              onClick={() => stopWrite(key)}
+              title="Stop writing. Nothing of it is kept"
+            >
+              <span className="stop-glyph" aria-hidden="true" />
+              Stop
+            </button>
+          </>
         ) : (
           <button
             type="button"

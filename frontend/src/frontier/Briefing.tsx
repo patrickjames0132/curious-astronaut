@@ -84,7 +84,7 @@ export default function Briefing({
         // Registered with the card home's spinner and the tab's, by the
         // paper id Frontier's look uses (`tools/busy`).
         busyKey: `frontier:${query.paper.id}:briefing:${key}`,
-        write: (fresh, onSummary) => fetchFrontierBriefing(query, fresh, onSummary),
+        write: (fresh, onSummary, signal) => fetchFrontierBriefing(query, fresh, onSummary, signal),
         peek: (signal) => peekFrontierBriefing(query, signal),
       }}
       ready={ready}

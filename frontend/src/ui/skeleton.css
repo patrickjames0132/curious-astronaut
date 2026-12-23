@@ -1,0 +1,33 @@
+/* The loading shimmer (`.skel`): an anonymous shape holding a late
+   arriving value's place, so a surface loads composed rather than blank.
+   Born in the detail panel (its summary, tags, code links and figures);
+   shared since v10.5.0 with the Criticisms and Frontier cards, which keep
+   their bars and controls on screen while they load and shimmer where the
+   data will land (Patrick: "most of the components should remain
+   visible, but with loading indicators to fill in missing data").
+   Each user sizes its own shapes. */
+.skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(100deg, var(--border) 40%, var(--hover) 50%, var(--border) 60%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skel-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
+/* A line of text to come: its height a line's, its width the caller's. */
+.skel-text {
+  height: 0.8em;
+  margin: 0.45em 0;
+}

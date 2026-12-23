@@ -77,7 +77,8 @@ export default function Briefing({
         key,
         // The card home's spinner, under the Criticisms card's prefix.
         busyKey: `reviews:${paper.id}:briefing`,
-        write: (fresh, onSummary) => fetchCriticismsBriefing(paper, fresh, onSummary),
+        write: (fresh, onSummary, signal) =>
+          fetchCriticismsBriefing(paper, fresh, onSummary, signal),
         peek: (signal) => peekCriticismsBriefing(paper, signal),
       }}
       ready={ready}

@@ -257,12 +257,61 @@
   color: var(--text);
   font-size: 14px;
 }
+/* The caveats (papers that may be missing, a list cut short): yellow
+   warning cards stacked over the card's bottom-right corner, off the busy
+   line under the header, each closable (v10.5.0, Patrick). */
+.frontier-caveats {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100% - 48px));
+  pointer-events: none;
+}
 .frontier-caveat {
-  max-width: 68ch;
-  margin: 0 0 4px;
-  color: var(--muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning-ink) 45%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning-ink) 9%, var(--panel));
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  color: var(--text);
   font-size: 12.5px;
   line-height: 1.5;
+  pointer-events: auto;
+  animation: rise var(--motion-switch) var(--ease-rise) both;
+}
+.frontier-caveat-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning-ink);
+}
+.frontier-caveat-text {
+  flex: 1;
+}
+.frontier-caveat-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.frontier-caveat-close:hover,
+.frontier-caveat-close:focus-visible {
+  background: color-mix(in srgb, var(--warning-ink) 18%, transparent);
+  color: var(--text-strong);
 }
 /* --- the briefing (stage 3) --------------------------------------------------
    The panel over the table is the shared ui/BriefingPanel; its place, ink
@@ -1432,4 +1481,65 @@ body.frontier-resizing {
   .frontier-again-label {
     display: none;
   }
+}
+
+/* --- loading: the card's parts, filling in (v10.5.0) ------------------------
+   Not a blank page with a spinner (Patrick): what it's doing in the summary
+   line's place, then the tab's parts, waiting. What's new: the briefing bar,
+   the search and chips greyed, the bar, and the table's own header over
+   rows shimmering (ui/skeleton.css) where the papers will be. What's still
+   open and In the news: their intro line and three cards' frames. Nothing
+   takes the pointer. */
+.frontier-waiting,
+.frontier-open.is-waiting,
+.frontier-news.is-waiting {
+  pointer-events: none;
+}
+.frontier-waiting .frontier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.frontier-waiting .frontier-search {
+  opacity: 0.7;
+}
+.frontier-range-skel {
+  display: inline-block;
+  width: 150px;
+  height: 10px;
+}
+.frontier-row-skel td {
+  vertical-align: top;
+}
+.frontier-row-skel .skel-text:only-child {
+  margin-top: 0.6em;
+}
+/* A tab's list still to come: under the intro line, as the list sits. */
+.frontier-list-skel {
+  pointer-events: none;
+}
+.frontier-question-skel {
+  gap: 2px;
+  cursor: default;
+}
+.frontier-question-skel .skel-text:nth-child(4) {
+  margin-bottom: 14px;
+}
+.frontier-news-skel {
+  align-items: stretch;
+  gap: 0;
+}
+.frontier-news-skel .skel-text:nth-child(2) {
+  height: 1em;
+}
+
+/* A tab's button while it asks whether an answer was kept (v10.5.0): its
+   place held by a shimmer, so "Find …" doesn't flash before "Look again". */
+.frontier-checking {
+  cursor: default;
+}
+.frontier-checking-skel {
+  width: 84px;
+  height: 10px;
 }

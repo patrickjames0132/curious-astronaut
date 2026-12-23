@@ -45,6 +45,7 @@ import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
 import { FullView } from '../ui/openInFull'
 import QuoteTools from '../ui/QuoteTools'
+import { QuestionSkeletons } from './skeletons'
 import TabAction from './TabAction'
 import { publishedOn } from './window'
 
@@ -408,15 +409,19 @@ export default function OpenQuestions({
   const ready = useFeatureReady('open')
   const [state, setState] = useState<
     | { status: 'idle' }
+    // Asking the server quietly whether it kept an answer today: the
+    // button holds its place until it knows which to say (v10.5.0).
+    | { status: 'peeking' }
     | { status: 'asking' }
     | { status: 'ready'; answer: FrontierOpen }
     | { status: 'error'; message: string }
   >(() => {
-    // A search still out wins over the answer it's replacing (Find again,
+    // A search still out wins over the answer it's replacing (Look again,
     // leave and come back), as the briefing's write does.
     if (ASKING.has(key)) return { status: 'asking' }
     const known = ANSWERS.get(key)
-    return known ? { status: 'ready', answer: known } : { status: 'idle' }
+    if (known) return { status: 'ready', answer: known }
+    return ready && !PEEKED.has(key) ? { status: 'peeking' } : { status: 'idle' }
   })
   // The window on screen now, so an answer that lands after the reader moved
   // on doesn't show on the new window (it's kept in ANSWERS for later).
@@ -440,11 +445,20 @@ export default function OpenQuestions({
       setState({ status: 'idle' })
       if (ready && !PEEKED.has(key)) {
         PEEKED.add(key)
+        setState({ status: 'peeking' })
         const controller = new AbortController()
-        peekFrontierOpen(query, controller.signal).then((found) => {
-          if (!found || ANSWERS.has(key)) return
-          ANSWERS.set(key, found)
-          if (!cancelled && !ASKING.has(key)) setState({ status: 'ready', answer: found })
+        // The peek never throws: anything wrong is "nothing kept".
+        void peekFrontierOpen(query, controller.signal).then((found) => {
+          if (found && !ANSWERS.has(key)) ANSWERS.set(key, found)
+          const kept = ANSWERS.get(key)
+          if (cancelled || ASKING.has(key)) return
+          setState((prev) =>
+            kept
+              ? { status: 'ready', answer: kept }
+              : prev.status === 'peeking'
+                ? { status: 'idle' }
+                : prev,
+          )
         })
         return () => {
           cancelled = true
@@ -516,6 +530,7 @@ export default function OpenQuestions({
     <section className="frontier-open" data-tour="frontier-open" ref={section}>
       <TabAction
         slot={slot}
+        checking={state.status === 'peeking'}
         working={
           state.status !== 'asking'
             ? null
@@ -525,7 +540,7 @@ export default function OpenQuestions({
                 ? 'Finding the open questions'
                 : `Reading papers, ${progress.read} of ${progress.total}`
         }
-        label={answer ? 'Find again' : 'Find open questions'}
+        label={answer ? 'Look again' : 'Find open questions'}
         again={Boolean(answer)}
         disabled={!ready}
         onClick={() => start(Boolean(answer))}
@@ -537,7 +552,7 @@ export default function OpenQuestions({
               : 'Read the papers’ limitations and future work, and group them into open questions (a model call)'
         }
       />
-      {!answer && state.status !== 'error' && (
+      {!answer && state.status !== 'error' && state.status !== 'peeking' && (
         <p className="frontier-tab-intro">
           {state.status === 'asking'
             ? 'Reading this window’s papers’ limitations and future work…'
@@ -556,6 +571,9 @@ export default function OpenQuestions({
           <span style={{ width: `${(100 * progress.read) / progress.total}%` }} />
         </div>
       )}
+      {/* Its list still to come while it reads, as Look again's loading
+          shows the table's (v10.5.0, Patrick). */}
+      {state.status === 'asking' && <QuestionSkeletons />}
       {state.status === 'error' && (
         <p className="frontier-error frontier-open-error">
           {state.message}{' '}

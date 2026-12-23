@@ -140,6 +140,28 @@ function mount() {
   return store
 }
 
+it('keeps the card’s parts on screen while it gathers, shimmering where data goes (v10.5.0)', async () => {
+  let finish: (card: CriticismsCard) => void = () => {}
+  vi.spyOn(api, 'fetchCriticisms').mockImplementation(
+    () => new Promise((resolve) => (finish = resolve)),
+  )
+  mount()
+  // What it's doing, the briefing bar waiting, the filters greyed, and three
+  // pairs in their frames.
+  expect(screen.getByRole('status').textContent).toMatch(/Reading what later papers said/)
+  expect(document.querySelector('.criticisms-briefing.is-waiting')).toBeTruthy()
+  expect(document.querySelector('.criticisms-bar.is-waiting')?.textContent).toMatch(
+    /All.*Addressed.*Not yet addressed/,
+  )
+  expect(document.querySelectorAll('.criticism-skeleton')).toHaveLength(3)
+  // None of it takes a click: the filters aren't buttons yet.
+  expect(screen.queryByRole('button', { name: /^All/ })).toBeNull()
+  finish(CARD)
+  await screen.findByText('Linformer')
+  expect(document.querySelector('.criticism-skeleton')).toBeNull()
+  expect(document.querySelector('.is-waiting')).toBeNull()
+})
+
 it('gathers the card for the thread’s paper and shows its themes and first quotes', async () => {
   const fetch = vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(CARD)
   mount()
@@ -342,6 +364,7 @@ it('writes a briefing on the word, its citations opening their criticism in full
     expect.objectContaining({ id: 'CorpusId:1' }),
     false,
     expect.any(Function),
+    expect.any(AbortSignal),
   )
   expect(screen.getByText('from 2 criticisms')).toBeTruthy()
   expect(screen.getByText(/Length stays open/)).toBeTruthy()
