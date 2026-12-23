@@ -14,8 +14,10 @@
  *   • **middle** — the saved sessions, listed like a chat history, each with
  *     a ⋮ menu for rename/delete. This is the band that made the rail worth
  *     building: saved graphs used to hide behind a drawer button, and a
- *     thing you accumulate should be visible;
- *   • **bottom** — Skylab, Library, Skills, Settings, theme, tour.
+ *     thing you accumulate should be visible. Under them since v10.0.0, the
+ *     library (`library/LibraryRail`), for the same reason: it was a button
+ *     down below opening a modal;
+ *   • **bottom** — Skylab, Skills, Settings, theme, tour.
  *
  * Collapsed it becomes an icon rail. Every entry keeps the glyph it already
  * had in the header (📚 🗂 ⚙ ☀/☾ ?), so folding the rail hides words rather
@@ -25,23 +27,28 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import ThreadList from './ThreadList'
 import Fold from '../ui/Fold'
+import RailSection, { useRailSectionOpen } from './RailSection'
+import AddSourceDialog from '../library/AddSourceDialog'
+import RechunkDialog from '../library/RechunkDialog'
 import { useResizablePanel } from '../ui/useResizablePanel'
-import { exitsCannotPlay, usePresence } from '../ui/usePresence'
+import { usePresence } from '../ui/usePresence'
 import { PROVIDER_LABEL } from '../api'
 import SkylabIcon from '../skylab/SkylabIcon'
 import TelescopeSparkles from './TelescopeSparkles'
 import LibraryLetters from './LibraryLetters'
-import { useBusy } from '../tools/busy'
-import { LIBRARY_EMBEDDING_BUSY } from '../library/Sources'
+import RailPopover from './RailPopover'
+import LibraryRail from '../library/LibraryRail'
+import { selectLibraryEmbedding } from '../store/library'
+import { useAppSelector } from '../store'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
 import ProviderLogo from '../ui/ProviderLogo'
 import { useOpening } from '../skylab/readerTrip'
 import { useRunningNotebooks } from '../skylab/useSkylabRunning'
 import { needsExtra, useExtraReady } from '../setup/readiness'
-import type { Provider, SavedSessionMeta } from '../api'
+import type { Provider, SavedSessionMeta, Source } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
 import { useSlide } from './useSlide'
@@ -55,8 +62,6 @@ export interface SideBarProps {
   /** The rail is expanded (labels visible); false is the icon rail. */
   open: boolean
   onToggle: () => void
-  /** Open the Library modal. */
-  onOpenLibrary: () => void
   /** Open the Skills modal: the reader's own instructions for Nova. */
   onOpenSkills: () => void
   /** Open Skylab (v9.17.0) at the top of its folder, or close it again. */
@@ -77,12 +82,19 @@ export interface SideBarProps {
   workingSessionIds?: string[]
   /** Whether Nova is still answering in a library space (a source's own chats). */
   libraryAnswering?: boolean
+  /** Which sources, for their rows in the Library (v10.0.0). */
+  answeringSources?: string[]
+  /** The library source shown in the main pane, its row marked. */
+  sourceOnScreenId?: string | null
+  /** Called before a source is removed from its ⋮: close it, drop its space. */
+  onRemovingSource?: (sourceId: string) => Promise<void>
   onOpenSession: (id: string) => void
   onRenameSession: (id: string, name: string) => void
   /** Ask the summarizer to name an exploration again. */
   onResummarizeSession: (id: string) => void
   onDeleteSession: (id: string) => void
-  onOpenSettings: () => void
+  /** Open Settings: at a section, when given (the Library's re-embed link). */
+  onOpenSettings: (section?: 'sources') => void
   onStartTour: () => void
   /** 'dark' | 'light' — decides which glyph the theme button shows. */
   theme: string
@@ -239,7 +251,6 @@ function fileName(path: string): string {
 export default function SideBar({
   open,
   onToggle,
-  onOpenLibrary,
   onOpenSkills,
   onToggleSkylab,
   skylabOpen,
@@ -248,6 +259,9 @@ export default function SideBar({
   openSessionId,
   workingSessionIds = [],
   libraryAnswering = false,
+  answeringSources = [],
+  sourceOnScreenId = null,
+  onRemovingSource,
   onOpenSession,
   onRenameSession,
   onResummarizeSession,
@@ -266,26 +280,19 @@ export default function SideBar({
   const libraryReady = useExtraReady('sources')
   // The library at work (Patrick, 2026-12-17): a source embedding, said first,
   // or Nova answering in a source's chats.
-  const libraryEmbedding = useBusy(LIBRARY_EMBEDDING_BUSY)
+  const libraryEmbedding = useAppSelector(selectLibraryEmbedding)
   const libraryWork = libraryEmbedding ? 'Embedding' : libraryAnswering ? 'Answering' : null
-  const explorationsDialog = useRef<HTMLDialogElement>(null)
+  // The folded rail's two popovers (`RailPopover`): the explorations' (🔭)
+  // and, since v10.0.0, the library's (📚).
   const [explorationsDialogOpen, setQuickChatsOpen] = useState(false)
   const explorationsDialogId = useId()
-  // The folded rail's explorations popover pops out of its button and fades
-  // back in when it shuts (Patrick, 2026-12-22), as the rail's menus do. A
-  // native <dialog> vanishes the instant `close()` runs, so closing first
-  // plays the exit under `.closing` and calls `close()` when it ends — at
-  // once where no exit can play, and after a fallback if the end is missed.
-  const [explorationsClosing, setExplorationsClosing] = useState(false)
-  const closeExplorations = useCallback(() => {
-    if (exitsCannotPlay()) explorationsDialog.current?.close()
-    else setExplorationsClosing(true)
-  }, [])
-  useEffect(() => {
-    if (!explorationsClosing) return
-    const timer = window.setTimeout(() => explorationsDialog.current?.close(), 600)
-    return () => window.clearTimeout(timer)
-  }, [explorationsClosing])
+  const [libraryDialogOpen, setLibraryDialogOpen] = useState(false)
+  // Whether each section of the open rail is unfolded (v10.0.0), remembered.
+  const [explorationsOpen, setExplorationsOpen] = useRailSectionOpen('explorations')
+  // The library popover's dialogs, opened here once it has shut.
+  const [libraryAdding, setLibraryAdding] = useState(false)
+  const [libraryRechunking, setLibraryRechunking] = useState<Source | null>(null)
+  const libraryDialogId = useId()
   const [expandedId, setExpandedId] = useState(openSessionId)
   // The bottom band's glyphs cascade in top to bottom on load (v9.89.0).
   // The stagger lives under `.is-entering` and lifts after a second, so the
@@ -319,18 +326,15 @@ export default function SideBar({
     fold: { collapsed, collapsedWidth: RAIL_COLLAPSED_WIDTH, closeAt: 130, openAt: 96, onToggle },
   })
 
-  const explorationList = (
-    <div className="rail-sessions" data-tour="rail-explorations" ref={sessionList}>
-      {sessions.length > 0 && !explorationsDialogOpen && (
-        <p className="rail-heading rail-heading-glyph">
-          {/* Sparkling while an answer is still coming, as the folded rail's
-              telescope does (v9.75.0, Patrick: keep the marks open too). */}
-          <span className="rail-glyph" aria-hidden="true">
-            {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
-          </span>
-          Explorations
-        </p>
-      )}
+  const popoverLeft = `max(8px, min(${collapsed ? 62 : width + 6}px, calc(100vw - 374px)))`
+  /**
+   * The explorations, in the open rail or the folded rail's popover.
+   *
+   * @param closeExplorations Close the popover it's in, after a thread is picked.
+   * @returns The list.
+   */
+  const explorationRows = (closeExplorations?: () => void) => (
+    <>
       {sessions.map((session) => (
         <div className="rail-sessions" key={session.id} data-slide={session.id}>
           <SessionRow
@@ -360,6 +364,44 @@ export default function SideBar({
           Your explorations appear here and save themselves — ask a question or open a paper, and
           you can come back to it.
         </p>
+      )}
+    </>
+  )
+  /**
+   * The explorations, in the open rail or the folded rail's popover.
+   *
+   * @param closeExplorations Close the popover it's in, after a thread is picked.
+   * @returns The list.
+   */
+  const explorationList = (closeExplorations?: () => void) => (
+    <div className="rail-sessions" data-tour="rail-explorations" ref={sessionList}>
+      {sessions.length > 0 && !closeExplorations ? (
+        // Its heading folds the list away (v10.0.0), as the Library's does.
+        <RailSection
+          title="Explorations"
+          // Sparkling while an answer is still coming, as the folded rail's
+          // telescope does (v9.75.0, Patrick: keep the marks open too).
+          glyph={workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
+          open={explorationsOpen}
+          onToggle={() => setExplorationsOpen(!explorationsOpen)}
+          // A new exploration from its own heading, as the Library's ＋ adds
+          // to it (Patrick); New Exploration above stays, for the folded rail.
+          tools={
+            <button
+              type="button"
+              className="rail-more rail-add"
+              aria-label="New exploration"
+              title="Start a new exploration. The one you're leaving is already saved."
+              onClick={onNewGraph}
+            >
+              ＋
+            </button>
+          }
+        >
+          {explorationRows()}
+        </RailSection>
+      ) : (
+        explorationRows(closeExplorations)
       )}
     </div>
   )
@@ -438,10 +480,7 @@ export default function SideBar({
                 ? 'Explorations — an answer is still coming'
                 : 'Explorations'
             }
-            onClick={() => {
-              setQuickChatsOpen(true)
-              explorationsDialog.current?.showModal()
-            }}
+            onClick={() => setQuickChatsOpen(true)}
           >
             {/* 🔭, the explorations' own mark (v9.65.0, Patrick), here, on the
                 rail's heading and in the dock's menu, as 📚 is the library's. */}
@@ -454,50 +493,108 @@ export default function SideBar({
             </span>
           </button>
         )}
+        {/* The library's popover (v10.0.0), beside the 🔭 as its list sits
+            under the explorations': its letters rise while it works. */}
+        {collapsed && (
+          <button
+            type="button"
+            className={`rail-item rail-library-btn${libraryDialogOpen ? ' active' : ''}${
+              libraryReady ? '' : ' is-locked'
+            }`}
+            data-tour="library-btn"
+            aria-haspopup="dialog"
+            aria-expanded={libraryDialogOpen}
+            aria-controls={libraryDialogId}
+            aria-label={libraryWork ? `Library — ${libraryWork.toLowerCase()}` : 'Library'}
+            title={
+              !libraryReady
+                ? needsExtra('sources', 'Your library')
+                : libraryWork === 'Embedding'
+                  ? 'Library — embedding a source'
+                  : libraryWork === 'Answering'
+                    ? 'Library — Nova is answering about a source'
+                    : 'Library — your books, PDFs and pages Nova can search'
+            }
+            onClick={() => setLibraryDialogOpen(true)}
+          >
+            <span className="rail-glyph" aria-hidden="true">
+              {libraryWork ? <LibraryLetters /> : '📚'}
+            </span>
+          </button>
+        )}
       </div>
 
-      <div className="rail-scroll">{open && !explorationsDialogOpen && explorationList}</div>
-      <dialog
-        ref={explorationsDialog}
+      <div className="rail-scroll">
+        {open && !explorationsDialogOpen && explorationList()}
+        {open && !libraryDialogOpen && (
+          <LibraryRail
+            sourceOnScreenId={sourceOnScreenId}
+            answeringSources={answeringSources}
+            onRemoving={onRemovingSource}
+            onOpenSettings={() => onOpenSettings('sources')}
+          />
+        )}
+      </div>
+      <RailPopover
         id={explorationsDialogId}
-        className={`explorations-dialog${explorationsClosing ? ' closing' : ''}`}
-        style={{ left: `max(8px, min(${collapsed ? 62 : width + 6}px, calc(100vw - 374px)))` }}
-        aria-label="Explorations"
-        onClose={() => {
-          setQuickChatsOpen(false)
-          setExplorationsClosing(false)
-        }}
-        onKeyDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeExplorations()
-        }}
-        onCancel={(event) => {
-          // Esc: play the exit too, rather than the browser's instant close.
-          event.preventDefault()
-          closeExplorations()
-        }}
-        onAnimationEnd={(event) => {
-          if (explorationsClosing && event.target === event.currentTarget)
-            explorationsDialog.current?.close()
-        }}
+        open={explorationsDialogOpen}
+        onClosed={() => setQuickChatsOpen(false)}
+        label="Explorations"
+        left={popoverLeft}
       >
-        <div className="explorations-dialog-content">
-          <div className="explorations-dialog-header">
-            <p className="rail-heading rail-heading-glyph">
-              <span className="rail-glyph" aria-hidden="true">
-                {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
-              </span>
-              Explorations
-            </p>
-            <button type="button" aria-label="Close explorations" onClick={closeExplorations}>
-              ×
-            </button>
-          </div>
+        {(close) => (
+          <>
+            <div className="explorations-dialog-header">
+              <p className="rail-heading rail-heading-glyph">
+                <span className="rail-glyph" aria-hidden="true">
+                  {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
+                </span>
+                Explorations
+              </p>
+              <button type="button" aria-label="Close explorations" onClick={close}>
+                ×
+              </button>
+            </div>
+            <div className="explorations-dialog-list">{explorationList(close)}</div>
+          </>
+        )}
+      </RailPopover>
+      <RailPopover
+        id={libraryDialogId}
+        open={libraryDialogOpen}
+        onClosed={() => setLibraryDialogOpen(false)}
+        label="Library"
+        left={popoverLeft}
+        top="144px"
+      >
+        {(close) => (
           <div className="explorations-dialog-list">
-            {explorationsDialogOpen && explorationList}
+            <LibraryRail
+              sourceOnScreenId={sourceOnScreenId}
+              answeringSources={answeringSources}
+              onRemoving={onRemovingSource}
+              onOpenSettings={() => {
+                close()
+                onOpenSettings('sources')
+              }}
+              onNavigate={close}
+              onClose={close}
+              // Its dialogs open here, out of the popover, which shuts
+              // (Patrick: Add opened inside it).
+              onAdd={() => {
+                close()
+                setLibraryAdding(true)
+              }}
+              onRechunk={(source) => {
+                close()
+                setLibraryRechunking(source)
+              }}
+            />
           </div>
-        </div>
-      </dialog>
+        )}
+      </RailPopover>
+      <AddSourceDialog open={libraryAdding} onClose={() => setLibraryAdding(false)} />
+      <RechunkDialog source={libraryRechunking} onClose={() => setLibraryRechunking(null)} />
 
       <div className="rail-bottom">
         {/* The data source. It lived over the canvas for one build and sat on
@@ -557,47 +654,6 @@ export default function SideBar({
         </button>
         <button
           type="button"
-          className={`rail-item rail-library${libraryReady ? '' : ' is-locked'}`}
-          data-tour="library-btn"
-          // Without the `sources` extra nothing can be added or searched
-          // (v9.48.0): greyed, saying what to install, as a model-backed
-          // tool card is without a model. `aria-disabled`, not `disabled`, so
-          // the tooltip still shows on hover.
-          aria-disabled={!libraryReady || undefined}
-          onClick={() => {
-            if (libraryReady) onOpenLibrary()
-          }}
-          title={
-            !libraryReady
-              ? needsExtra('sources', 'Your library')
-              : libraryWork === 'Embedding'
-                ? 'Your library — embedding a source'
-                : libraryWork === 'Answering'
-                  ? 'Your library — Nova is answering about a source'
-                  : 'Your library — books, PDFs, and pages Nova can search'
-          }
-        >
-          {/* At work: letters rise out of the books and fade (Patrick,
-              2026-12-17), the sibling of the bubbling beaker and the
-              sparkling telescope, folded or open (v9.75.0); open, a pill
-              like Skylab's too. */}
-          <span className="rail-glyph rail-glyph-in" aria-hidden="true">
-            {libraryWork ? <LibraryLetters /> : '📚'}
-          </span>
-          {open && <span className="rail-label">Library</span>}
-          {open && libraryWork && (
-            <span
-              className="rail-library-working"
-              role="status"
-              aria-label={`Library: ${libraryWork.toLowerCase()}`}
-            >
-              <span className="spin" aria-hidden="true" />
-              {libraryWork}…
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
           className="rail-item"
           data-tour="skills-btn"
           onClick={onOpenSkills}
@@ -612,7 +668,7 @@ export default function SideBar({
           type="button"
           className="rail-item"
           data-tour="settings-btn"
-          onClick={onOpenSettings}
+          onClick={() => onOpenSettings()}
           title="Settings — the app's configuration, editable in place"
         >
           <span className="rail-glyph rail-glyph-in settings-glyph" aria-hidden="true">

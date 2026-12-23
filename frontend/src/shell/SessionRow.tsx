@@ -1,6 +1,6 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Shared exploration and thread rows, with consistent rename/delete controls.
+ * Description: Shared exploration, thread and library-source rows, with consistent ⋮ menus.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -8,6 +8,15 @@ import type { SavedSessionMeta } from '../api'
 import { usePresence } from '../ui/usePresence'
 /** The least room, in px, the menu keeps from the window's bottom edge. */
 const MENU_MARGIN = 8
+
+/** One entry of a row's own ⋮ menu (v10.0.0: a library source's Re-chunk and Remove). */
+export interface RowMenuItem {
+  label: string
+  title?: string
+  danger?: boolean
+  disabled?: boolean
+  onSelect: () => void
+}
 
 /** Props for {@link SessionRow}. */
 interface SessionRowProps {
@@ -19,7 +28,12 @@ interface SessionRowProps {
   expanded?: boolean
   onToggle?: () => void
   onOpen: () => void
-  onRename: (name: string) => void
+  /** Commit a new name; the ⋮ menu's Rename (not offered with `menu`). */
+  onRename?: (name: string) => void
+  /** The row's own ⋮ menu, in place of Rename / Re-summarize / Delete. */
+  menu?: RowMenuItem[]
+  /** The open button's tooltip, when the name alone isn't it. */
+  tooltip?: string
   /** Ask for a fresh title; the item only shows when this is given. */
   onResummarize?: () => void
   /** Remove it; the item only shows when this is given. */
@@ -45,6 +59,8 @@ interface SessionRowProps {
  * @param onRename Commit a new name.
  * @param onResummarize Ask the summarizer for a fresh title (explorations, and chats since v8.31.0).
  * @param onDelete Remove it (absent: the menu offers no Delete).
+ * @param menu    The row's own menu, replacing the three above (a library source's).
+ * @param tooltip The open button's tooltip (default: the name).
  * @returns The rendered row.
  */
 export default function SessionRow({
@@ -58,6 +74,8 @@ export default function SessionRow({
   onRename,
   onResummarize,
   onDelete,
+  menu: ownMenu,
+  tooltip,
 }: SessionRowProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   // Stays mounted through its exit fade after the menu closes (ui/usePresence).
@@ -117,7 +135,7 @@ export default function SessionRow({
   const commit = () => {
     setEditing(false)
     const next = draft.trim()
-    if (next && next !== session.name) onRename(next)
+    if (next && next !== session.name) onRename?.(next)
     else setDraft(session.name)
   }
 
@@ -169,7 +187,12 @@ export default function SessionRow({
           </svg>
         </button>
       )}
-      <button type="button" className="rail-session-open" onClick={onOpen} title={session.name}>
+      <button
+        type="button"
+        className="rail-session-open"
+        onClick={onOpen}
+        title={tooltip ?? session.name}
+      >
         {!onToggle && <span className="rail-dot" aria-hidden="true" />}
         <span className="rail-label">{session.name}</span>
         {/* Deliberately the only status the rail shows. It is not chatter
@@ -208,18 +231,36 @@ export default function SessionRow({
             role="menu"
             onAnimationEnd={menu.onAnimationEnd}
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false)
-                setDraft(session.name)
-                setEditing(true)
-              }}
-            >
-              ✎ Rename
-            </button>
-            {onResummarize && (
+            {ownMenu?.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                className={item.danger ? 'danger' : undefined}
+                title={item.title}
+                disabled={item.disabled}
+                onClick={() => {
+                  setMenuOpen(false)
+                  item.onSelect()
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+            {!ownMenu && onRename && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setDraft(session.name)
+                  setEditing(true)
+                }}
+              >
+                ✎ Rename
+              </button>
+            )}
+            {!ownMenu && onResummarize && (
               <button
                 type="button"
                 role="menuitem"
@@ -232,7 +273,7 @@ export default function SessionRow({
                 ↻ Re-summarize
               </button>
             )}
-            {onDelete && (
+            {!ownMenu && onDelete && (
               <button
                 type="button"
                 role="menuitem"

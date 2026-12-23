@@ -4,7 +4,7 @@
  * Description:
  * The words for chunking strategies and units, shared by the two places that
  * choose them: Settings › Library › Chunking (the default for new uploads) and
- * the Library's per-source re-chunk form. One list, so the two can't drift —
+ * a source's Re-chunk dialog. One list, so the two can't drift —
  * and one set of size rules: a size is a whole number above 0, and measured
  * in tokens it can't pass what the embedding model reads.
  *

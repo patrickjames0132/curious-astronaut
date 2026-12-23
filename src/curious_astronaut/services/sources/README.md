@@ -353,7 +353,9 @@ with one way out:
   flag serves, since the Library runs one re-embed at a time; it's cleared as
   each starts.
 
-The Library modal shows the stale state with a **Re-embed N passages** button
+Settings → Library shows the stale state with a **Re-embed N passages** button
+(`library/ReembedNote`, v10.0.0; the Library modal's, before), and the rail's
+Library points there
 (`embedding` in `GET /api/sources`, `store.embedding_status`).
 
 ### Choosing the model (v9.39.0)

@@ -16,7 +16,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import type { ReactNode } from 'react'
 import SettingsModal from '../../src/settings/SettingsModal'
+import library, { loadLibrary } from '../../src/store/library'
 import type { AppConfig } from '../../src/api'
 
 /** A minimal but complete-enough config the modal's sections can render. */
@@ -149,17 +153,28 @@ afterEach(() => {
   localStorage.clear()
 })
 
+/** The library store Settings reads since v10.0.0 (its re-embed notice). */
+let libraryStore = configureStore({ reducer: { library } })
+
+/**
+ * Render inside the library store.
+ *
+ * @param node What to render.
+ * @returns RTL's render result.
+ */
+const renderInStore = (node: ReactNode) => render(<Provider store={libraryStore}>{node}</Provider>)
+
 /** Render the modal open and wait for the config to load. */
 async function renderOpen() {
   const onClose = vi.fn()
-  render(<SettingsModal open onClose={onClose} />)
+  renderInStore(<SettingsModal open onClose={onClose} />)
   await screen.findByText('Default data source')
   return onClose
 }
 
 describe('SettingsModal', () => {
   it('renders nothing while closed', () => {
-    render(<SettingsModal open={false} onClose={() => {}} />)
+    renderInStore(<SettingsModal open={false} onClose={() => {}} />)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -760,4 +775,29 @@ describe('SettingsModal', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull())
     expect(localStorage.getItem('curious_astronaut.tour.settings')).toBe('1')
   })
+})
+
+it('heads the Library section with the re-embed notice when the model changed (v10.0.0)', async () => {
+  libraryStore = configureStore({ reducer: { library } })
+  libraryStore.dispatch(
+    loadLibrary.fulfilled(
+      {
+        available: true,
+        sources: [],
+        default_chunking: null,
+        embedding: {
+          model: 'old-model',
+          dim: 384,
+          current: 'new-model',
+          stale: true,
+          passages: 12,
+        },
+      },
+      'req',
+    ),
+  )
+  await renderOpen()
+  fireEvent.click(screen.getAllByText('Library')[0])
+  expect(await screen.findByRole('button', { name: /Re-embed 12 passages/ })).toBeTruthy()
+  libraryStore = configureStore({ reducer: { library } })
 })

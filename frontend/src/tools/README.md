@@ -44,9 +44,10 @@ source and whether it's still `soon`: the Knowledge Graph (since its
 stage 2, 2026-12-22) and the Reader. Skylab, not a tool card, opens at the
 source's folder since its stage 3 (`onOpenSkylab`, the same day).
 
-A source's home isn't a place on the rail: it stands in front of the shell
-beside whichever exploration Nova is in, so it has a ✕ (`onClose`, Esc
-too, handled by `App`), and its thread isn't the active one. Its cards move
+A source's home stands in front of the shell beside whichever exploration
+Nova is in, and its thread isn't the active one. Esc closes it (handled by
+`App`); its ✕ (`onClose`) went in v10.0.0 (Patrick), when the source became
+a place on the rail, as an exploration is. Its cards move
 it with `onOpen`, and the ↑ and the way-back pills drawn inside its tools
 move it through `toolNav`'s context (its Knowledge Graph's ↑ is `ToolBack`,
 which App draws inside the source's surface), which `App` fills with the move by id
@@ -274,7 +275,9 @@ surface is narrow and then its icon (`.tool-to-top`). The tools whose page
 scrolls draw it themselves (`ScrollNav`), inside a frame that doesn't
 scroll, and the app leaves its own ↑ out for them; the graphs keep the
 app's. It was the Reader's own code until Criticisms wanted it too
-(Patrick).
+(Patrick). **A library source keeps the ↑** however far down (v10.0.0,
+Patrick): a book is too long for Back to top to help, and a citation that
+opened it at a page left a Back to top to nowhere the reader had been.
 
 **In its place, sometimes, "Back to reading"** (v8.44.0): when a concept's
 lesson is opened from the Reader's Knowledge Graph notes, the Knowledge Graph

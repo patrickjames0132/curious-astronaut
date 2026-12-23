@@ -11,12 +11,16 @@
  * Reader note's card, v8.54.0), the way back takes the ↑'s place, as the
  * app's does (`ReturnPill`).
  *
+ * A library source keeps the ↑ however far down (v10.0.0, Patrick): a book
+ * is too long for Back to top to be much use, and a citation that opened it
+ * at a page left a "Back to top" that took you nowhere you'd been.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useEffect, useState, type RefObject } from 'react'
-import type { ThreadRecord, ThreadTool } from '../store/explorations'
+import { threadSourceId, type ThreadRecord, type ThreadTool } from '../store/explorations'
 import { backLabel, useToolNav } from './toolNav'
 import ReturnPill from './ReturnPill'
 import SkylabReturnPill from '../skylab/SkylabReturnPill'
@@ -78,6 +82,8 @@ export default function ScrollNav({
   const openTool = useToolNav()
   const trip = useSkylabTrip()
   const fromSkylab = tool === 'reader' && trip?.threadId === thread.id
+  // Where the ↑ shows: at the top, and anywhere in a library source.
+  const showUp = atTop || !!threadSourceId(thread)
   return (
     <div className="tool-nav">
       {/* Over a Reader a Skylab place link opened (v9.21.0), the way back
@@ -86,9 +92,9 @@ export default function ScrollNav({
           the reader scrolls away, and at the top. */}
       {fromSkylab && (atTop || !trip?.scrolledAway) ? (
         <SkylabReturnPill threadId={thread.id} />
-      ) : atTop && thread.returnTo?.from === tool ? (
+      ) : showUp && thread.returnTo?.from === tool ? (
         <ReturnPill to={thread.returnTo.tool} />
-      ) : atTop ? (
+      ) : showUp ? (
         <button
           type="button"
           className="tool-back"

@@ -94,9 +94,20 @@ to extend (`library/README.md` tells the story). On a source's thread:
   capture phase, ahead of the listeners that let go of it, so one Esc lets
   go of one thing; the next goes up to the source's home.
 
-**The page box** came with it, for every PDF: after the zoom, behind the
-same thin line, the page in view, and a typed page plus Enter goes straight
+**The page box** came with it, for every PDF: after the switch, behind a
+thin line, the page in view, and a typed page plus Enter goes straight
 there (no glide, clamped to the PDF's pages). Its Esc puts the box back.
+It is as wide as the digits it shows (v10.0.0, Patrick: a box sized for
+the last page left a gap before "1", so "1 / 10" looked off centre).
+
+**The bar was shortened** in v10.0.0 (Patrick: it had grown too long).
+Text and PDF are marks now (lines of text, a page with its corner turned),
+named for screen readers and in their tooltips. The page stays out, as
+the thing read most; the zoom and 📎 fold out sideways behind a chevron
+beside it (`reader-tools-fold`, the zoom fold's grid trick, `inert` while
+folded): "1 / 10 ›" folded, "1 / 10 │ − 100% + │ 📎 ‹" open. They start
+folded, and the Reader remembers which way they were left
+(`ca.readerToolsOpen` in localStorage).
 
 ## Your own PDF of the paper (v9.27.0)
 
@@ -776,7 +787,9 @@ work is `contents/`'s `useTourRail`, which Criticisms shares.
   v8.50.0 the Reader draws that button itself (the app leaves it out for
   the Reader; the shared `tools/ScrollNav` since Criticisms wanted it too): the ↑ within 120px of the top (`AT_TOP`), and below that a
   **Back to top** pill, words alone until the pane is narrow and then just
-  its icon, gliding back to the top. It replaced the contents panel's own
+  its icon, gliding back to the top. A library source keeps the ↑ all the
+  way down instead (v10.0.0: a book is too long for Back to top to help).
+  It replaced the contents panel's own
   Back to top. (A ←
   was tried and dropped; `tools/README.md` has the story.) The top-right
   corner was kept free for the Reader's own 🎓 until v9.0.0; the one

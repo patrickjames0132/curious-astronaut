@@ -17,7 +17,12 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  ├─ threads (General + papers)   shell/ThreadList.tsx
 │  ├─ explorations (⋮ → rename / delete)  shell/useSessions.ts
 │  │                       autosaved by  shell/useExplorations.ts
-│  └─ data source · Skylab · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
+│  ├─ 📚 Library (＋ add · rows · ⋮ re-chunk / remove · a PDF's chats)
+│  │                                 library/LibraryRail.tsx (v10.0.0; the
+│  │                                 Library modal, library/Sources.tsx, before)
+│  ├─ the two sections' folding headings  shell/RailSection.tsx
+│  ├─ folded: 🔭 and 📚 popovers    shell/RailPopover.tsx
+│  └─ data source · Skylab · ✎ Skills · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
@@ -31,7 +36,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   tutor-written widget runs in a sandboxed
 │                                   frame, a second page: visual.html →
 │                                   visuals/frame/main.tsx (v9.107.0)
-├─ Library modal (📚)              library/Sources.tsx
+├─ Add / Re-chunk dialogs (📚)     library/AddSourceDialog.tsx,
+│                                   library/RechunkDialog.tsx
 ├─ Library source (in front)      tools/ToolCards.tsx + reader/Reader.tsx on the
 │                                   source's own thread: its card home and its
 │                                   PDF, in the body, in front of the workspace,

@@ -73,7 +73,6 @@ import ToolBack from './tools/ToolBack'
 import Teacher, { type AssistantDock } from './teacher/Teacher'
 import AssistantLauncher from './assistant/AssistantLauncher'
 import { KEEP_CHAT_EVENT } from './assistant/keepChatInView'
-import Sources from './library/Sources'
 import { SOURCE_OPEN_EVENT, SOURCE_CLOSE_EVENT, type SourceOpen } from './library/sourceRequest'
 import { ToolNavContext } from './tools/toolNav'
 import { passagesLit } from './store/highlight'
@@ -174,12 +173,13 @@ export default function App() {
   // over a workspace that stays MOUNTED — the graph and the conversation are
   // expensive, live state, and a visit to either is a detour, not a teardown
   // (the same reasoning that keeps Teacher at one tree position).
-  const [showLibrary, setShowLibrary] = useState(false)
   const [showSkills, setShowSkills] = useState(false)
   // The rail's expanded/collapsed state, remembered — it's a workspace
   // preference, not a per-visit one.
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
   const [showSettings, setShowSettings] = useState(false)
+  // The section Settings opens at (v10.0.0: the Library's re-embed link).
+  const [settingsAt, setSettingsAt] = useState<'sources' | undefined>(undefined)
   // The first-run setup (v9.45.0): opens once, before the home tour. An
   // install that already took the home tour predates it, and is not a first
   // run, so it isn't sprung on existing users at upgrade.
@@ -370,7 +370,6 @@ export default function App() {
     // twice; a re-run is a deliberate "?" click. Whatever a step staged open
     // is put away, Nova's panel included when the tour was what opened it.
     localStorage.setItem(TOUR_KEYS[tourPhase], '1')
-    setShowLibrary(false)
     if (tourOpenedAssistant.current) {
       tourOpenedAssistant.current = false
       setAssistantOpen(false)
@@ -397,7 +396,6 @@ export default function App() {
    *  it is the whole job. */
   const onTourStage = useCallback((stage?: string) => {
     setTourStage(stage)
-    setShowLibrary(stage === 'library')
     if (stage === 'assistant' || stage === 'course-assistant') {
       if (!assistantOpenNow.current) tourOpenedAssistant.current = true
       setAssistantOpen(true)
@@ -451,6 +449,7 @@ export default function App() {
     remove: removeSessionRow,
     working: workingSessionIds,
     libraryAnswering,
+    answeringSources,
     loadSpace,
     openSpace,
     closeSpace,
@@ -518,7 +517,7 @@ export default function App() {
 
   // A library source on screen (v9.31.0 as the library's viewer; since
   // 2026-12-22 its card home and its Reader, on the source's own thread in
-  // its space). Opened by the Library modal's Open (on its home), a
+  // its space). Opened by its row in the rail's Library (on its home), a
   // question's tag (where it was left) and a citation (in its Reader, at the
   // page); the source is looked up fresh, so one deleted since opens nothing.
   // Skylab stands in front of it, as in front of any view. The space is held
@@ -659,9 +658,10 @@ export default function App() {
           if (!source) return
           setSkylab(null)
           // Nova stays in the chat it was in (v9.63.0, Patrick), unless
-          // the Library modal's Open asked for the source's own chats
-          // (v9.65.0, Patrick), the source staying up through the move.
-          // The Library's Open lands on the source's home, a citation's page
+          // its row in the rail's Library asked for the source's own chats
+          // (v9.65.0, Patrick; the Library modal's Open until v10.0.0), the
+          // source staying up through the move. Its row lands on the
+          // source's home, a citation's page
           // in its Reader (Patrick, 2026-12-22), a tag where it was left.
           showSource(source, page || reader ? 'reader' : intoSpace ? 'cards' : undefined)
           if (
@@ -1016,7 +1016,6 @@ export default function App() {
       <SideBar
         open={railOpen}
         onToggle={() => setRailOpen((prev) => !prev)}
-        onOpenLibrary={() => setShowLibrary(true)}
         onOpenSkills={() => setShowSkills(true)}
         onToggleSkylab={() => (skylab ? setSkylab(null) : openSkylab(''))}
         skylabOpen={!!skylab}
@@ -1028,13 +1027,26 @@ export default function App() {
         openSessionId={openSessionId}
         workingSessionIds={workingSessionIds}
         libraryAnswering={libraryAnswering}
+        answeringSources={answeringSources}
+        sourceOnScreenId={sourceOnScreenId}
+        onRemovingSource={(sourceId) => {
+          // A removed source closes first, then its space goes.
+          if (sourceOnScreenId === sourceId) {
+            setSourceOnScreenId(null)
+            setSourceJump(null)
+          }
+          return dropSpace(sourceId)
+        }}
         onOpenSession={(id) => {
           void openExploration(id)
         }}
         onRenameSession={(id, name) => void renameSessionRow(id, name)}
         onResummarizeSession={(id) => void resummarizeSessionRow(id).catch(() => {})}
         onDeleteSession={(id) => void removeSessionRow(id)}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={(section) => {
+          setSettingsAt(section)
+          setShowSettings(true)
+        }}
         onStartTour={() => setTourOpen(true)}
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -1057,6 +1069,7 @@ export default function App() {
 
         <SettingsModal
           open={showSettings}
+          at={settingsAt}
           onClose={() => {
             setShowSettings(false)
             rebuildIfShapeChanged()
@@ -1066,19 +1079,6 @@ export default function App() {
         />
 
         <SkillsModal open={showSkills} onClose={() => setShowSkills(false)} />
-
-        <Sources
-          open={showLibrary}
-          onClose={() => setShowLibrary(false)}
-          onRemoving={(sourceId) => {
-            // A removed source closes first, then its space goes.
-            if (sourceOnScreenId === sourceId) {
-              setSourceOnScreenId(null)
-              setSourceJump(null)
-            }
-            return dropSpace(sourceId)
-          }}
-        />
 
         <FigureLayerContext.Provider value={figureLayer}>
           <div
@@ -1159,7 +1159,6 @@ export default function App() {
                       thread={sourceThread}
                       onOpen={openSourceTool}
                       onOpenSkylab={() => void openSkylabForSource(sourceThread)}
-                      onClose={closeSource}
                     >
                       {sourceLauncher}
                     </ToolCards>

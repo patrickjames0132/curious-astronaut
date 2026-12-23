@@ -50,6 +50,13 @@ describe('library slice', () => {
       figureScans: {},
       loaded: false,
       loading: false,
+      work: {
+        arrivals: [],
+        rechunking: null,
+        rechunkError: null,
+        reembedding: null,
+        reembedError: null,
+      },
     })
   })
 
@@ -86,6 +93,13 @@ describe('library slice', () => {
       figureScans: { a: { done: 8, total: 40 } },
       loaded: true,
       loading: false,
+      work: {
+        arrivals: [],
+        rechunking: null,
+        rechunkError: null,
+        reembedding: null,
+        reembedError: null,
+      },
     })
   })
 

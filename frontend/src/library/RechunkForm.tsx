@@ -60,77 +60,91 @@ export default function RechunkForm({
         if (valid && !disabled) onSubmit(spec)
       }}
     >
-      <label>
-        Strategy
-        <select
-          value={spec.strategy}
-          title={strategy?.hint}
-          disabled={disabled}
-          onChange={(event) =>
-            setSpec({ ...spec, strategy: event.target.value as ChunkingStrategy })
-          }
-        >
-          {STRATEGIES.map((option) => (
-            <option key={option.value} value={option.value} title={option.hint}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Measure in
-        <select
-          value={spec.unit}
-          disabled={disabled}
-          title={`Tokens are the embedding model's own word-pieces: no passage can run past what it reads${maxTokens ? ` (${maxTokens})` : ''}.`}
-          onChange={(event) =>
-            setSpec(withUnit(spec, event.target.value as ChunkingUnit, maxTokens))
-          }
-        >
-          {UNITS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Size
-        <NumberInput
-          min={1}
-          max={limit}
-          step={1}
-          value={spec.size}
-          disabled={disabled}
-          title={
-            limit
-              ? `At most ${limit} tokens: the embedding model reads no more of a passage.`
-              : 'At least 1.'
-          }
-          onChange={(value) => {
-            // A cleared field keeps the last size rather than reading as 0.
-            if (value === '') return
-            setSpec({ ...spec, size: fitSize(value, spec.unit, maxTokens) })
-          }}
-        />
-      </label>
-      <label>
-        Overlap
-        <NumberInput
-          min={0}
-          step={1}
-          value={spec.overlap}
-          disabled={disabled}
-          onChange={(value) => {
-            if (value === '') return
-            setSpec({ ...spec, overlap: Math.round(value) })
-          }}
-        />
-      </label>
+      <div className="rechunk-fields">
+        <label>
+          Strategy
+          <span className="select-wrap">
+            <select
+              className="field"
+              value={spec.strategy}
+              title={strategy?.hint}
+              disabled={disabled}
+              onChange={(event) =>
+                setSpec({ ...spec, strategy: event.target.value as ChunkingStrategy })
+              }
+            >
+              {STRATEGIES.map((option) => (
+                <option key={option.value} value={option.value} title={option.hint}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label>
+          Measure in
+          <span className="select-wrap">
+            <select
+              className="field"
+              value={spec.unit}
+              disabled={disabled}
+              title={`Tokens are the embedding model's own word-pieces: no passage can run past what it reads${maxTokens ? ` (${maxTokens})` : ''}.`}
+              onChange={(event) =>
+                setSpec(withUnit(spec, event.target.value as ChunkingUnit, maxTokens))
+              }
+            >
+              {UNITS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label>
+          Size
+          <NumberInput
+            className="field"
+            min={1}
+            max={limit}
+            step={1}
+            value={spec.size}
+            disabled={disabled}
+            title={
+              limit
+                ? `At most ${limit} tokens: the embedding model reads no more of a passage.`
+                : 'At least 1.'
+            }
+            onChange={(value) => {
+              // A cleared field keeps the last size rather than reading as 0.
+              if (value === '') return
+              setSpec({ ...spec, size: fitSize(value, spec.unit, maxTokens) })
+            }}
+          />
+        </label>
+        <label>
+          Overlap
+          <NumberInput
+            className="field"
+            min={0}
+            step={1}
+            value={spec.overlap}
+            disabled={disabled}
+            onChange={(value) => {
+              if (value === '') return
+              setSpec({ ...spec, overlap: Math.round(value) })
+            }}
+          />
+        </label>
+      </div>
+      {strategy && <p className="rechunk-hint">{strategy.hint}</p>}
       <div className="rechunk-actions">
+        <button type="button" className="btn-ghost" onClick={onCancel} disabled={disabled}>
+          Cancel
+        </button>
         <button
           type="submit"
-          className="src-btn"
+          className="btn-primary"
           disabled={disabled || !valid}
           title={
             valid
@@ -140,11 +154,7 @@ export default function RechunkForm({
         >
           Re-chunk
         </button>
-        <button type="button" className="link-btn" onClick={onCancel} disabled={disabled}>
-          Cancel
-        </button>
       </div>
-      {strategy && <div className="rechunk-hint">{strategy.hint}</div>}
     </form>
   )
 }
