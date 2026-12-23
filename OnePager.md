@@ -913,42 +913,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Status words on the rail: what each exploration and library source
-      is doing** — from Patrick, 2026-12-22. Like the Library heading's
-      Embedding…, the Explorations heading, each exploration's row (and
-      each thread's under it), and the Library heading and each source's
-      row say what's running: **Chatting** for Nova answering, and
-      everything beyond the chat: Teaching (a Knowledge Graph lesson or
-      breakdown), Drawing (a visual), Briefing (anything of Frontier's),
-      Reviewing (Criticisms), Reading (the Reader reading a paper in), and
-      the library's Embedding (a re-embed), Adding, Re-chunking, Scanning.
-      Patrick's decisions:
-      - **Several at once cycle**, one word at a time, every 2 s, in a fixed
-        order; the tooltip names them all (chosen over a count, a list or a
-        generic "Working…").
-      - **Heading and rows** both: the heading shows everything under it,
-        each row its own, in place of the three dots. "Answering…" on the
-        Library becomes "Chatting…"; the 🔭 sparkles for any of it.
-      - **The change between words is animated**: the current word fades
-        away and the new one fades in from below, out of nothing.
-      - How: `shell/activity.ts` maps a thread to the `tools/busy` keys the
-        paper cards' spinners read (`knowledge:<thread>:`, `…:visual:`,
-        `frontier:<paper>:`, `reviews:<paper>:`, `reader:<ref>:`) plus the
-        transcript's running streams; `useExplorations` builds it per
-        exploration and per source; `ActivityStatus.tsx` cycles;
-        `library/activity.ts` adds the library's own work. Skylab notebook
-        runs are left out (its rail item says Running…; matching a notebook
-        to its paper is a file lookup).
-      - **Built, then parked (2026-12-22, late).** Everything works and the
-        gate is green; **the word-change animation isn't right yet**
-        (Patrick: "not quite right"; it's a 0.4 s rise from 0.6em below with a
-        0.3 s fade-out, both words in one grid cell, each carrying its own
-        shimmer gradient). Not yet confirmed in the browser: uploads saying
-        Adding… rather than Embedding…, and leaving Skylab out. To
-        resume: cut `feature/rail-activity-status` from main, `git stash
-        apply` the stash named `rail-activity-status: …` (by name), rerun
-        the gate, rework the animation with Patrick in the browser.
-
 - [ ] **Better hover colors for the blue buttons in the Skills, embedding
       and re-chunking modals** — from Patrick, 2026-12-22. Their primary
       (blue) buttons' hover-on and hover-off highlight colors look off;
