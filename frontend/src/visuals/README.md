@@ -164,8 +164,28 @@ shown visual, asks for a new one; it and Try again send `fresh`, so the
 server skips the cached visual (which, after a failure, is the broken one)
 and replaces it.
 
+**Refine** (v9.108.0): at the foot of a shown visual, a box asks Nova for a change
+("make the animation slower", "add a graph of the distribution beside the
+state graph"). The tutor gets the visual on screen, the request and the
+earlier requests (the code is the memory; the requests make a follow-up like
+"no, the other arrow" make sense), and returns the whole revised module,
+which goes through the same checks and one repair, the repair told what the
+attempt was for. Versions stack (‹ 2 / 3 › on Nova's bar), and
+Regenerate adds one too; a change made from an earlier version drops the
+ones after it. A refinement that fails leaves the visual as it was, with a
+notice and Try again. Refinements aren't cached by the server, since the
+reader may step back from one: the version on screen is **kept**
+(`POST /api/knowledge/widget/keep`) as the concept's visual, so asking again
+brings back what the reader last saw.
+
+It all sits in one card, the **shell** (v9.108.0): Nova's bar on top
+(the versions, Regenerate, Show code), where the request stands under it
+with a light running along the line, the sandboxed visual (its own card
+goes bare inside the frame, `frame/frame.css`, so the two read as one),
+dimmed while Nova changes it, and the Refine box at the foot.
+
 For now it is asked for only at `#visuals` (the gallery's "Ask Nova" box,
-with "Show Nova's code" for judging it). Where visuals live in the course is
+with "Show code" for judging it). Where visuals live in the course is
 step 3. The frame needs the built app (`astronaut serve`); the Vite dev
 server sends no CSP and may refuse the frame's opaque origin.
 
@@ -185,7 +205,7 @@ visuals.css           — the kit's look, by role
 Gallery.tsx           — the preview page at #visuals (main.tsx mounts it), with Ask Nova
 compile.ts            — compileVisual(source): the tutor's module into a component, or a problem
 SandboxedWidget.tsx   — a widget's code run in the sandboxed frame; sized, themed, verdict passed on
-TutorWidget.tsx       — ask the tutor, run it, repair once, or a notice
+TutorWidget.tsx       — ask the tutor, run it, repair once, or a notice; Refine, versions, Regenerate
 house/                — the free-form format's frame: card, legend, readout, controls, playback
 examples/             — hand-written free-form visuals, the tutor's examples: an MDP and a convolution
 frame/                — the sandboxed page (visual.html's entry)
@@ -225,7 +245,7 @@ widgets/              — hand-written widgets
 the sandbox's checks (`frame/audit.test.tsx`), the free-form examples and
 the house kit's playback (`examples/`, `house/`),
 the sandbox host (`SandboxedWidget.test.tsx`: scripts-only sandbox, source
-sent when ready, other windows ignored, a silent frame given up on), the repair flow
+sent when ready, other windows ignored, a silent frame given up on), the repair flow, Refine and versions
 (`TutorWidget.test.tsx`), the gate (`validate.test.ts`), the card
 (`Widget.test.tsx`, with the plot mocked since Mafs measures a real layout:
 explanations shown, experiments, animated steps and Play, a drag restarting

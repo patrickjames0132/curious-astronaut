@@ -18,3 +18,14 @@ body.vis-frame-body {
 body.vis-frame-body .vis-widget {
   max-width: none;
 }
+/* Inside a tutor's shell the shell is the card (v9.108.0): the visual's own
+   goes bare, so the two read as one. */
+body.vis-frame-body .vis-widget {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.vis-frame-body .vis-widget::before {
+  display: none;
+}

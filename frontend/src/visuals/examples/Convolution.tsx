@@ -253,6 +253,7 @@ export default function Convolution() {
             />
             <motion.g initial={false} animate={{ x: windowLeft, y: windowTop }} transition={glide}>
               <rect
+                className="vis-glow-input"
                 width={KERNEL * CELL}
                 height={KERNEL * CELL}
                 rx={3}
@@ -373,6 +374,7 @@ export default function Convolution() {
         })}
         {at !== null && (
           <motion.rect
+            className="vis-glow-input"
             initial={false}
             animate={{ x: cellLeft, y: cellTop }}
             transition={glide}

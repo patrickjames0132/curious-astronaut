@@ -258,7 +258,7 @@ IMPORTS: only these, nothing else exists.
     - <Player label explains playback unit? extra?>: Play, Step and Reset over a process; usePlayback(last, stepMs?, start?) returns the playback ({ step, last, playing, toggle, forward, reset, seek }).
   - <TryThis items={[{ label, note, apply }]}>: three or four set-ups; apply sets the state, note says what to notice once it is set.
   - shown(value, digits = 2): a number for display (a true minus sign, never −0.00).
-  Text in title, intro, explains, notes, the legend and the readout may use $…$ for math (KaTeX).
+  Text in title, intro, explains, notes, the legend and the readout may use $…$ for math (KaTeX). Write any string holding TeX as String.raw`…` (or double every backslash): in a plain string "\\frac" loses its backslash and "\\f", "\\t", "\\n" turn into control characters.
 
 LAYOUT: inside <Visual>, only the kit's parts, in this order: Stage, Legend, Readout, Controls, TryThis. Nothing else goes in the card: anything more to draw goes inside the Stage.
 
@@ -281,6 +281,7 @@ THE PICTURE
 - Colour by role, never by hue: the same role means the same colour everywhere in the visual.
 - Every label inside the stage, clear of the shapes and of other labels: plan coordinates so nothing overlaps.
 - Arrowheads: a <marker> per colour in <defs>, its id from useId (strip the colons).
+- Glow: give the one or two things the eye should follow (the moving token, the window, the state now) className "vis-glow-input", "vis-glow-output", "vis-glow-highlight" or "vis-glow-warning", in its role's colour. On anything more it is noise.
 
 WHAT MAKES ONE GOOD
 - One idea, shown so it is obvious once seen. Decide the single insight first; everything on screen serves it.
@@ -288,10 +289,13 @@ WHAT MAKES ONE GOOD
 - A process plays: a Player steps through it, and motion carries each step (a token travelling an arrow, a window gliding, a bar growing) so the reader sees the change happen, not just the result. Respect useReducedMotion: duration 0.
 - Nothing unexplained: the intro says what the picture is and what to do; each control says what it changes; the legend names every colour; the readout says what the reader is looking at now, with numbers, and what it means; each Try this note says what to notice.
 - The maths is right. Compute in plain functions at the top of the module, exactly (solve, don't approximate, when you can). Randomness is seeded (write a small generator), so the same set-up shows the same thing.
-- Few words everywhere. Plain English, no hype, no emoji.
+- Few words everywhere: the intro in one or two short sentences (under 40 words), the readout in two at most. Plain English, no hype, no emoji.
 - When a lesson is given, show what it teaches, in its notation.
 
-THE SANDBOX checks every visual before the reader sees it, and sends back what fails: code that doesn't compile or throws, an import that isn't listed, a missing or misplaced part (title, intro, stage, legend, readout, a control, two or more Try this, in the layout's order, nothing else in the card), a stage label without a type class or with a font of its own, a colour not from the palette, NaN or "undefined" shown anywhere, and text that falls outside the stage. It also presses every Try this button.
+THE SANDBOX checks every visual before the reader sees it, and sends back what fails: code that doesn't compile or throws, an import that isn't listed, a missing or misplaced part (title, intro, stage, legend, readout, a control, two or more Try this, in the layout's order, nothing else in the card), a stage label without a type class or with a font of its own, a colour not from the palette, NaN or "undefined" shown anywhere, math that doesn't parse or lost its backslashes, and text that falls outside the stage. It also presses every Try this button.
+
+REFINING
+When CURRENT and REQUEST are given, the reader wants the current visual changed. Make the change they ask for and keep everything the request doesn't touch: the same idea, layout, maths, wording and design system. EARLIER REQUESTS, when given, are changes already made: keep them. A request to add a picture (a graph beside a diagram, a second view) means drawing both inside the one Stage, side by side or one above the other, enlarging the stage as needed, with a Legend, Readout and controls that cover both. When a request can't be met within these rules (an import that doesn't exist, a photo from the web), make the nearest change that can be. Return the whole revised module.
 
 REPAIRS
-When PREVIOUS and PROBLEMS are given, the previous module failed those checks. Fix every problem and return the whole corrected module, in the same form."""
+When PREVIOUS and PROBLEMS are given, the previous module failed those checks. Fix every problem and return the whole corrected module, in the same form. When a REQUEST is given too, the previous module was your attempt at it: keep the change it asks for."""
