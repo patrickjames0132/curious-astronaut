@@ -175,17 +175,20 @@ export interface CriticismsBriefing {
  * @param paper The card's paper.
  * @param fresh Write it anew instead of using the kept one.
  * @param onSummary Called with the summary so far, each time it grows.
+ * @param signal Stop it: the request aborted, which ends the model call.
  * @returns The finished briefing.
  */
 export async function fetchCriticismsBriefing(
   paper: CriticisedPaper,
   fresh = false,
   onSummary?: (text: string) => void,
+  signal?: AbortSignal,
 ): Promise<CriticismsBriefing> {
   const res = await fetch('/api/reviews/briefing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paper, fresh }),
+    signal,
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))

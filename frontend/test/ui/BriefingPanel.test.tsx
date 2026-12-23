@@ -6,6 +6,7 @@
  */
 
 import { afterEach, expect, it } from 'vitest'
+import { isBusy } from '../../src/tools/busy'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import BriefingPanel, {
   CiteButton,
@@ -34,9 +35,15 @@ function scripted(kept: Brief | null) {
   const source: BriefingSource<Brief> = {
     key: 'test|paper',
     busyKey: 'test:paper:briefing',
-    write: (_fresh, onSummary) => {
+    write: (_fresh, onSummary, signal) => {
       stream = onSummary
-      return new Promise((resolve) => (finish = resolve))
+      return new Promise((resolve, reject) => {
+        finish = resolve
+        // As fetch does when its request is aborted.
+        signal.addEventListener('abort', () =>
+          reject(new DOMException('The operation was aborted.', 'AbortError')),
+        )
+      })
     },
     peek: async () => kept,
   }
@@ -100,4 +107,43 @@ it('keeps the fold open as the stream gives way to the briefing', async () => {
   // 2026-12-22: it shut and eased open again).
   expect(screen.getByText(/Done/).closest('.fold')).toBe(fold)
   expect(fold!.classList.contains('closing')).toBe(false)
+})
+
+it('turns the ring round its outline while it writes (v9.107.0)', async () => {
+  const { source, finish } = scripted(null)
+  mount(source)
+  const panel = document.querySelector('.briefing')!
+  expect(panel.classList.contains('is-writing')).toBe(false)
+  fireEvent.click(await screen.findByRole('button', { name: 'Write briefing' }))
+  expect(panel.classList.contains('is-writing')).toBe(true)
+  expect(panel.getAttribute('aria-busy')).toBe('true')
+  await act(async () => finish({ summary: 'Done.' }))
+  expect(panel.classList.contains('is-writing')).toBe(false)
+})
+
+it('stops a write mid-stream, back to the briefing it was replacing (v9.107.0)', async () => {
+  const { source, stream } = scripted({ summary: 'The old briefing.' })
+  mount(source)
+  expect(await screen.findByText('The old briefing.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Write again' }))
+  act(() => stream('Half of a new'))
+  expect(screen.getByText('Half of a new')).toBeTruthy()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
+  // Nothing of it kept, no error: the old briefing, and Write again.
+  expect(screen.queryByText('Half of a new')).toBeNull()
+  expect(screen.getByText('The old briefing.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Write again' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+  expect(document.querySelector('.briefing-error')).toBeNull()
+  expect(isBusy('test:paper:briefing')).toBe(false)
+})
+
+it('stops a first write, back to Write briefing', async () => {
+  const { source, stream } = scripted(null)
+  mount(source)
+  fireEvent.click(await screen.findByRole('button', { name: 'Write briefing' }))
+  act(() => stream('A start'))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
+  expect(screen.queryByText('A start')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Write briefing' })).toBeTruthy()
 })

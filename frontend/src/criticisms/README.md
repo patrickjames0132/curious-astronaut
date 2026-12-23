@@ -111,7 +111,10 @@ straight rip off the Reader". What it settled:
   by the paper and its criticisms, here and on the server, so Gather
   again's new card never shows the old card's briefing; a kept one is
   asked for on load (`peek`), so it survives a refresh. It opens unfolded:
-  it's what the card leads with.
+  it's what the card leads with. While it writes, its outline wears the chat bar's
+  turning ring in orange, and **Stop** ends it (v9.107.0; the request
+  aborted, the model call with it, nothing kept, back to the briefing it
+  was replacing or to Write briefing), as Frontier's does.
 - **Paged** (v9.100.0): the pairs come a page at a time, with **the
   paging tools Frontier's table has** (`ui/Pager`, shared, so the two
   can't drift apart): « ‹ Page [n] of N › », the n a box to type a page
@@ -183,11 +186,17 @@ recent conversation rather than the field's verdict.
 
 ## States
 
-- **Loading**, with "this takes about half a minute" and an
-  invitation to explore elsewhere meanwhile (Patrick): the server judges a
-  few hundred sentences and groups the critiques on a first open, then
-  caches the card for a month, and the gather survives leaving the card
-  (below).
+- **Loading**, with "about half a minute" and an invitation to explore
+  elsewhere meanwhile (Patrick): the server judges a few hundred sentences
+  and groups the critiques on a first open, then caches the card for a
+  month, and the gather survives leaving the card (below). **The card's
+  parts stay on screen while it gathers** (`LoadingCard`, v9.107.0;
+  Patrick: not "the whole page being blank with a spinner and some short
+  dialogue"): that line in the provenance line's place, the briefing bar
+  waiting (`ui/BriefingPanel`'s `BriefingSkeleton`), the filters greyed
+  with their counts to come and the range to come, and three pairs in
+  their own frames (`SkeletonPair`) shimmering where the criticisms will
+  be (`ui/skeleton.css`'s `.skel`). None of it takes the pointer.
 - **Error**, with "Try again", which asks fresh.
 - **Empty**, saying why (`emptyReason`): Semantic Scholar doesn't know the
   paper, no widely cited paper cites it yet, or none of the sentences read

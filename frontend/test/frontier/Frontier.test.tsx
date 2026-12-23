@@ -519,6 +519,7 @@ it('writes a briefing on the word, cites rows, and narrows the table by theme', 
     expect.objectContaining({ provider: 's2', related_from: 20 }),
     false,
     expect.any(Function),
+    expect.any(AbortSignal),
   )
   expect(screen.getByText('2 themes · from 30 papers')).toBeTruthy()
   // Citations are the rows', by number; two paragraphs.
@@ -590,7 +591,12 @@ it('shows a briefing the server kept, folded, and Write again writes anew', asyn
   expect(screen.queryByText(/Kept from earlier/)).toBeNull()
   expect(write).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Write again' }))
-  expect(write).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function))
+  expect(write).toHaveBeenCalledWith(
+    expect.anything(),
+    true,
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
   expect(await screen.findByText('Written anew.')).toBeTruthy()
 })
 
@@ -660,6 +666,23 @@ it('shows a narrower window at once from a wider card, and a wider one from a st
   expect(titles()).toHaveLength(20)
   expect(screen.getByText(/looking for the rest of the window/)).toBeTruthy()
   expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('keeps the card’s parts on screen while it looks, shimmering where data goes (v9.107.0)', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockImplementation(() => new Promise(() => {}))
+  mount()
+  expect(screen.getByRole('status').textContent).toMatch(/Looking for papers that cite it/)
+  // The window controls stay usable; the rest waits, greyed.
+  expect(screen.getByRole('group', { name: 'Time window' })).toBeTruthy()
+  const waiting = document.querySelector('.frontier-waiting')!
+  expect(waiting.querySelector('.frontier-briefing.is-waiting')).toBeTruthy()
+  expect((waiting.querySelector('input[type="search"]') as HTMLInputElement).disabled).toBe(true)
+  // The table's own header, over eight rows still to come.
+  expect(within(waiting as HTMLElement).getByText('Paper')).toBeTruthy()
+  expect(waiting.querySelectorAll('.frontier-row-skel')).toHaveLength(8)
+  // What's still open waits the same way.
+  fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
+  expect(document.querySelectorAll('.frontier-question-skel')).toHaveLength(3)
 })
 
 it('offers a retry on failure, and says why a card is empty', async () => {

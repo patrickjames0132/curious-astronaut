@@ -243,6 +243,22 @@ at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
 same request, as Criticisms' gather does. The fetch registers in
 `tools/busy` under `frontier:<paper id>:` for the card home's spinner.
 
+## Loading, in place (v9.107.0)
+
+While the card looks, **its parts stay on screen** (`LoadingCard`;
+Patrick: not "the whole page being blank with a spinner and some short
+dialogue"): the header, the tabs and the window controls as ever (a window
+can be changed mid-look), "Looking for papers that cite it…" in the
+summary line's place, then the tab's parts, waiting. What's new: the
+briefing bar (`ui/BriefingPanel`'s `BriefingSkeleton`), the search and
+chips greyed, the bar's range to come, and the table's own header (the
+columns as they'll be laid out) over eight rows shimmering where the
+papers will be (`SKEL_WIDTHS` staggers each column's lines, so they don't
+stack like bricks). What's still open (`OpenLoading`, also while the rest
+of a window is still being found): its bar with Find open questions
+waiting, and three questions' frames. The shimmer is `ui/skeleton.css`'s
+`.skel`; none of it takes the pointer.
+
 ## Saying what it is
 
 The line over the table counts the papers and names the window and
@@ -276,7 +292,8 @@ A panel between the caveats and the search (`Briefing.tsx`, which hands
 the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
 paper citations and the theme chips; one panel with the Criticisms card's
 since v9.104.0, so a fix to it lands in both), folded to one
-line ("Briefing · 4 themes · from 80 of 312 papers") until opened, by the
+line ("Briefing · 4 themes · from 80 of 312 papers") until opened (writing,
+its outline wears the chat bar's turning ring, in green, v9.107.0), by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
 /api/frontier/briefing`: one model call per window
@@ -291,6 +308,13 @@ without the researcher's model (`useFeatureReady('briefing')`).
   `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a
   remount mid-write rejoins); its numbers stay plain until the whole
   arrives with their papers, then turn into buttons.
+* **Stop** (v9.107.0, Patrick: "stop a briefing agent in the middle of its
+  write"), beside "Writing" while it writes: the request is aborted
+  (`fetchFrontierBriefing`'s `signal`), so the dev server, its next frame
+  undeliverable, closes the stream and the model call with it. Nothing of
+  it is kept (the server caches a briefing only once whole); the panel goes
+  back to the briefing it was replacing, or to Write briefing. Writing,
+  the panel's outline wears the chat bar's turning ring.
 * **Citations** are the rows': each `[n]` in the summary is a small numbered
   button that opens its paper as its own thread, its title in the tooltip;
   the server already struck any number that isn't a row.

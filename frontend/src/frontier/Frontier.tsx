@@ -101,6 +101,8 @@ import {
 import { useRelatedFrom } from './relatedFrom'
 import { usePresence } from '../ui/usePresence'
 import Briefing, { forgetBriefings } from './Briefing'
+import { BriefingSkeleton } from '../ui/BriefingPanel'
+import '../ui/skeleton.css'
 import OpenQuestions, { forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
 import './frontier.css'
 
@@ -830,6 +832,152 @@ function RowDots({ paper }: { paper: FrontierPaper }) {
 }
 
 /**
+ * Lines of text still to come, shimmering (`ui/skeleton.css`).
+ *
+ * @param props Component props.
+ * @param props.widths Each line's width, in percent.
+ * @returns The lines.
+ */
+function SkelLines({ widths }: { widths: number[] }) {
+  return (
+    <>
+      {widths.map((width, index) => (
+        <span key={index} className="skel skel-text" style={{ width: `${width}%` }} />
+      ))}
+    </>
+  )
+}
+
+/** How wide each column's shimmer runs, by row, so the rows don't line up
+ *  like a grid of bricks: in percent of the cell. */
+const SKEL_WIDTHS: Record<ColumnId, number[]> = {
+  paper: [88, 72, 94, 64, 80, 70, 90, 76],
+  date: [70, 64, 70, 58, 70, 64, 70, 58],
+  venue: [60, 44, 72, 50, 66, 40, 58, 48],
+  cites: [40, 30, 50, 36, 44, 28, 46, 34],
+  summary: [96, 84, 90, 78, 92, 86, 80, 94],
+}
+
+/**
+ * What's still open while the card loads, or waits for the rest of the
+ * window: its bar, Find open questions waiting, and three questions'
+ * frames shimmering.
+ *
+ * @returns The tab's body, loading.
+ */
+function OpenLoading() {
+  return (
+    <section className="frontier-open is-waiting" aria-hidden="true">
+      <div className="frontier-open-head">
+        <p className="frontier-open-meta">
+          <span className="skel skel-text" style={{ width: '60%' }} />
+        </p>
+        <span className="briefing-write is-waiting">Find open questions</span>
+      </div>
+      <ol className="frontier-questions">
+        {[0, 1, 2].map((index) => (
+          <li key={index} className="frontier-question frontier-question-skel">
+            <SkelLines widths={[62, 30, 96, 84]} />
+            <SkelLines widths={[100, 90, 54]} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/**
+ * The card while it looks (v9.107.0, Patrick: not a blank page with a
+ * spinner, but the card's parts on screen, filling in): what it's doing in
+ * the summary line's place, then the tab's parts. What's new: the briefing
+ * bar waiting, the search and chips greyed, the bar, and the table's own
+ * header over rows shimmering where the papers will be. What's still open:
+ * its bar and three questions' frames.
+ *
+ * @param props Component props.
+ * @param props.tab The tab shown.
+ * @param props.layout The table's columns as they'll be laid out.
+ * @returns The card's body, loading.
+ */
+function LoadingCard({ tab, layout }: { tab: Tab; layout: ColumnLayout }) {
+  return (
+    <>
+      <p className="frontier-source frontier-loading" role="status">
+        <span className="spin" /> Looking for papers that cite it… A busy paper’s first look can
+        take up to a minute; after that, changing the window is quick.
+      </p>
+      {tab === 'open' ? (
+        <OpenLoading />
+      ) : (
+        <div className="frontier-waiting" aria-hidden="true">
+          <BriefingSkeleton className="frontier-briefing" />
+          <div className="frontier-filters">
+            <label className="frontier-search">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+                <path
+                  d="m10.5 10.5 3 3"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <input type="search" disabled placeholder="Search title, author or venue" />
+            </label>
+            <span className="frontier-chip">
+              <span className="frontier-dot arxiv" aria-hidden="true" />
+              On arXiv
+            </span>
+            <span className="frontier-chip">
+              <span className="frontier-dot survey" aria-hidden="true" />
+              Surveys
+            </span>
+          </div>
+          <div className="frontier-bar">
+            <p className="frontier-range-line">
+              <span className="skel frontier-range-skel" />
+            </p>
+          </div>
+          <table className="frontier-table">
+            <thead>
+              <tr>
+                {layout.shown.map((column) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    style={{ width: layout.widths[column] }}
+                    className={`frontier-c-${column}${column === 'cites' ? ' frontier-num' : ''}`}
+                  >
+                    <span className="frontier-head-label">{COLUMN_HEADS[column].label}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {SKEL_WIDTHS.paper.map((_, row) => (
+                <tr key={row} className="frontier-row-skel">
+                  {layout.shown.map((column) => (
+                    <td key={column}>
+                      <SkelLines
+                        widths={
+                          column === 'paper' || column === 'summary'
+                            ? [SKEL_WIDTHS[column][row], SKEL_WIDTHS[column][(row + 3) % 8] - 24]
+                            : [SKEL_WIDTHS[column][row]]
+                        }
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
  * Render a paper thread's Frontier card.
  *
  * @param props Component props.
@@ -1384,10 +1532,7 @@ export default function Frontier({
               </form>
             )}
             {!dates ? null : state.status === 'loading' ? (
-              <p className="frontier-loading">
-                <span className="spin" /> Looking for papers that cite it… A busy paper’s first look
-                can take up to a minute; after that, changing the window is quick.
-              </p>
+              <LoadingCard tab={tab} layout={layout} />
             ) : state.status === 'error' ? (
               <p className="frontier-error">
                 {state.message}{' '}
@@ -1419,9 +1564,9 @@ export default function Frontier({
                     (query && state.partial !== 'start' ? (
                       <OpenQuestions query={query} papers={card.papers} actions={quoteActions} />
                     ) : (
-                      <p className="frontier-loading">
-                        <span className="spin" /> Finding the rest of the window first…
-                      </p>
+                      // The rest of the window first: the tab's parts,
+                      // waiting, as the card's own loading shows them.
+                      <OpenLoading />
                     ))}
                   {tab === 'new' && (
                     <>

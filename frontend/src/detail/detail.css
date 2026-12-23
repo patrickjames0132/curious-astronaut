@@ -472,26 +472,9 @@
    instead of assembling piecemeal. Headless on purpose: a section may
    resolve to "nothing" and collapse, and a named header that then vanishes
    would be its own jank. */
-.skel {
-  display: block;
-  border-radius: 6px;
-  background: linear-gradient(100deg, var(--border) 40%, var(--hover) 50%, var(--border) 60%);
-  background-size: 200% 100%;
-  animation: skel-shimmer 1.4s ease-in-out infinite;
-}
-@keyframes skel-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skel {
-    animation: none;
-  }
-}
+/* `.skel` itself, its shimmer and its stillness under reduced motion, are
+   ui/skeleton.css (shared with the Criticisms and Frontier cards' loading
+   since v9.107.0); here only the panel's shapes. */
 .skel-line {
   height: 12px;
   margin-bottom: 8px;

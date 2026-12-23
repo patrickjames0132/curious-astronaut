@@ -85,7 +85,8 @@ figures.
   `useSelection`'s `detailLoading` id), arXiv tags, code links, figures —
   every loadable section holds its place with an anonymous shimmer block
   (`Skeleton`, in-file; `.skel-*` variants shaped like the content to
-  come), *including one whose answer already landed*, and the whole set
+  come, over `ui/skeleton.css`'s `.skel`, shared since v9.107.0 with the
+  Criticisms and Frontier cards' loading), *including one whose answer already landed*, and the whole set
   reveals in a single paint when the last answer arrives (Patrick's call:
   figures beating the abstract in read as jank; the first per-section
   version let each resolve independently). Empty sections simply don't
