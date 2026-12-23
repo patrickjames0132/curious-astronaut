@@ -253,7 +253,7 @@ at module level (`FETCHED`) so leaving mid-fetch and coming back joins the
 same request, as Criticisms' gather does. The fetch registers in
 `tools/busy` under `frontier:<paper id>:` for the card home's spinner.
 
-## Loading, in place (v10.4.0)
+## Loading, in place (v10.5.0)
 
 While the card looks, **its parts stay on screen** (`LoadingCard`;
 Patrick: not "the whole page being blank with a spinner and some short
@@ -270,7 +270,7 @@ while the window is found): the tab's intro line and three cards' frames
 (its Find button waits for the tab itself, in the header's slot). The
 tabs' lists to come are `skeletons.tsx`'s, and **Find and Look again show
 them too** while they run, under the progress, as Look again shows the
-table's (v10.4.0, Patrick). The shimmer is `ui/skeleton.css`'s
+table's (v10.5.0, Patrick). The shimmer is `ui/skeleton.css`'s
 `.skel`; none of it takes the pointer.
 
 ## Saying what it is
@@ -280,7 +280,7 @@ provider (`summaryLine`). Caveats follow only when they apply (`caveats`):
 a count that's a lower bound (S2's ~9,000-citer ceiling), a list cut to the
 newest 1,000, and **OpenAlex's lag on arXiv papers**, which Patrick chose
 to state rather than patch in stage 1. Each is **a yellow warning card**
-with a warning triangle (v10.4.0, Patrick), in `--warning-ink`, a light
+with a warning triangle (v10.5.0, Patrick), in `--warning-ink`, a light
 and dark pair in `index.css`, **floating over the card's bottom-right
 corner** (`Caveats`), off the busy line under the header, and **closable**
 (Patrick: not a card to see every time). A closed caveat is remembered in
@@ -315,7 +315,7 @@ the shared `ui/BriefingPanel` what's Frontier's: the window's key, the
 paper citations and the theme chips; one panel with the Criticisms card's
 since v9.104.0, so a fix to it lands in both), folded to one
 line ("Briefing · 4 themes · from 80 of 312 papers") until opened (writing,
-its outline wears the chat bar's turning ring, in green, v10.4.0), by the
+its outline wears the chat bar's turning ring, in green, v10.5.0), by the
 round caret at the bar's far end (Patrick, 2026-12-21: tucked after the
 title it went unnoticed). **Write briefing** asks `POST
 /api/frontier/briefing`: one model call per window
@@ -330,7 +330,7 @@ without the researcher's model (`useFeatureReady('briefing')`).
   `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a
   remount mid-write rejoins); its numbers stay plain until the whole
   arrives with their papers, then turn into buttons.
-* **Stop** (v10.4.0, Patrick: "stop a briefing agent in the middle of its
+* **Stop** (v10.5.0, Patrick: "stop a briefing agent in the middle of its
   write"), beside "Writing" while it writes: the request is aborted
   (`fetchFrontierBriefing`'s `signal`), so the dev server, its next frame
   undeliverable, closes the stream and the model call with it. Nothing of
@@ -373,7 +373,7 @@ What's still open works like the briefing: **Find open questions** on the
 reader's word (`POST /api/frontier/open`; Patrick, 2026-12-21: opt-in, like
 the briefing), answers and requests kept per window (`ANSWERS`, `ASKING`),
 a quiet `peek` on load so a refresh keeps the day's answer, and **Look
-again** for a fresh one. (It was "Find again" until v10.4.0, to keep it
+again** for a fresh one. (It was "Find again" until v10.5.0, to keep it
 apart from What's new's Look again, which re-asks the provider for the
 papers; Patrick renamed it for consistency: each tab's one button in that
 row, once it has an answer, says Look again for its own tab's work.) While the

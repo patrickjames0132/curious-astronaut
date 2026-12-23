@@ -259,7 +259,7 @@
 }
 /* The caveats (papers that may be missing, a list cut short): yellow
    warning cards stacked over the card's bottom-right corner, off the busy
-   line under the header, each closable (v10.4.0, Patrick). */
+   line under the header, each closable (v10.5.0, Patrick). */
 .frontier-caveats {
   position: absolute;
   right: 24px;
@@ -1483,7 +1483,7 @@ body.frontier-resizing {
   }
 }
 
-/* --- loading: the card's parts, filling in (v10.4.0) ------------------------
+/* --- loading: the card's parts, filling in (v10.5.0) ------------------------
    Not a blank page with a spinner (Patrick): what it's doing in the summary
    line's place, then the tab's parts, waiting. What's new: the briefing bar,
    the search and chips greyed, the bar, and the table's own header over
@@ -1534,7 +1534,7 @@ body.frontier-resizing {
   height: 1em;
 }
 
-/* A tab's button while it asks whether an answer was kept (v10.4.0): its
+/* A tab's button while it asks whether an answer was kept (v10.5.0): its
    place held by a shimmer, so "Find …" doesn't flash before "Look again". */
 .frontier-checking {
   cursor: default;

@@ -112,7 +112,7 @@ straight rip off the Reader". What it settled:
   again's new card never shows the old card's briefing; a kept one is
   asked for on load (`peek`), so it survives a refresh. It opens unfolded:
   it's what the card leads with. While it writes, its outline wears the chat bar's
-  turning ring in orange, and **Stop** ends it (v10.4.0; the request
+  turning ring in orange, and **Stop** ends it (v10.5.0; the request
   aborted, the model call with it, nothing kept, back to the briefing it
   was replacing or to Write briefing), as Frontier's does.
 - **Paged** (v9.100.0): the pairs come a page at a time, with **the
@@ -190,7 +190,7 @@ recent conversation rather than the field's verdict.
   elsewhere meanwhile (Patrick): the server judges a few hundred sentences
   and groups the critiques on a first open, then caches the card for a
   month, and the gather survives leaving the card (below). **The card's
-  parts stay on screen while it gathers** (`LoadingCard`, v10.4.0;
+  parts stay on screen while it gathers** (`LoadingCard`, v10.5.0;
   Patrick: not "the whole page being blank with a spinner and some short
   dialogue"): that line in the provenance line's place, the briefing bar
   waiting (`ui/BriefingPanel`'s `BriefingSkeleton`), the filters greyed

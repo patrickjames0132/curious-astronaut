@@ -522,7 +522,7 @@ export function caveats(card: FrontierCard, arxivSeed: boolean): Caveat[] {
 const DISMISSED_KEY = 'frontier.dismissedCaveats'
 
 /**
- * The caveats closed, as `provider|paper|caveat` keys (v10.4.0, Patrick:
+ * The caveats closed, as `provider|paper|caveat` keys (v10.5.0, Patrick:
  * not a card to see every time). A caveat stays closed for its paper and
  * provider through window changes and visits; Look again, another
  * provider, or a paper never seen brings it back.
@@ -561,7 +561,7 @@ export function reopenCaveats(scope: string) {
 }
 
 /**
- * The caveats over the card's corner (v10.4.0, Patrick: off the busy line
+ * The caveats over the card's corner (v10.5.0, Patrick: off the busy line
  * under the header, and closable): a stack of yellow warning cards at the
  * card's bottom right, each with its close. Closed ones stay closed for
  * this paper and provider until Look again (`reopenCaveats`), which also
@@ -1029,7 +1029,7 @@ function NewsLoading() {
 }
 
 /**
- * The card while it looks (v10.4.0, Patrick: not a blank page with a
+ * The card while it looks (v10.5.0, Patrick: not a blank page with a
  * spinner, but the card's parts on screen, filling in): what it's doing in
  * the summary line's place, then the tab's parts. What's new: the briefing
  * bar waiting, the search and chips greyed, the bar, and the table's own

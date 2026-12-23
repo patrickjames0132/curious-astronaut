@@ -474,7 +474,7 @@
    would be its own jank. */
 /* `.skel` itself, its shimmer and its stillness under reduced motion, are
    ui/skeleton.css (shared with the Criticisms and Frontier cards' loading
-   since v10.4.0); here only the panel's shapes. */
+   since v10.5.0); here only the panel's shapes. */
 .skel-line {
   height: 12px;
   margin-bottom: 8px;

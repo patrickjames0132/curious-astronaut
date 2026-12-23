@@ -3,7 +3,7 @@
  *
  * Description:
  * What's still open's and In the news's own button (Find open questions /
- * Find news, then Look again, as What's new's is named since v10.4.0), in
+ * Find news, then Look again, as What's new's is named since v10.5.0), in
  * the window controls' row where What's new has Look again (Patrick,
  * 2026-12-22: one button there per tab, and no
  * bar over the tab's list). The tab owns its state, so it portals the
@@ -24,7 +24,7 @@ import WorkingDots from '../ui/WorkingDots'
  * @param props.slot The row's slot (null before it mounts: nothing shows).
  * @param props.checking Whether the tab is still asking if an answer was
  *   kept: a placeholder holds the button's place, so it doesn't flash
- *   "Find …" before "Look again" (v10.4.0).
+ *   "Find …" before "Look again" (v10.5.0).
  * @param props.working What the work is doing now, or null when idle.
  * @param props.label The button's words.
  * @param props.title Its tooltip.

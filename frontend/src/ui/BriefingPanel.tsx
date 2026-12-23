@@ -44,7 +44,7 @@ export interface BriefingLike {
 const BRIEFS = new Map<string, BriefingLike>()
 const WRITING = new Map<string, Promise<BriefingLike>>()
 
-/** How to stop each write still out (v10.4.0, Patrick: stop a briefing
+/** How to stop each write still out (v10.5.0, Patrick: stop a briefing
  *  mid-write): its request's abort. */
 const STOPS = new Map<string, AbortController>()
 
@@ -241,7 +241,7 @@ export function CiteButton({
 }
 
 /**
- * The briefing bar while its card is still loading (v10.4.0): there, in
+ * The briefing bar while its card is still loading (v10.5.0): there, in
  * its place, so the card loads composed (Patrick), its words shimmering
  * where what it will read goes, and Write briefing waiting for the papers.
  *
@@ -434,7 +434,7 @@ export default function BriefingPanel<Brief extends BriefingLike>({
               <span className="spin" /> Writing
               <WorkingDots />
             </span>
-            {/* Stop, as a lesson's is (v10.4.0, Patrick): the request
+            {/* Stop, as a lesson's is (v10.5.0, Patrick): the request
                 aborted, the model call ended, nothing of it kept. */}
             <button
               type="button"

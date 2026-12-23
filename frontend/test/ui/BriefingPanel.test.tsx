@@ -109,7 +109,7 @@ it('keeps the fold open as the stream gives way to the briefing', async () => {
   expect(fold!.classList.contains('closing')).toBe(false)
 })
 
-it('turns the ring round its outline while it writes (v10.4.0)', async () => {
+it('turns the ring round its outline while it writes (v10.5.0)', async () => {
   const { source, finish } = scripted(null)
   mount(source)
   const panel = document.querySelector('.briefing')!
@@ -121,7 +121,7 @@ it('turns the ring round its outline while it writes (v10.4.0)', async () => {
   expect(panel.classList.contains('is-writing')).toBe(false)
 })
 
-it('stops a write mid-stream, back to the briefing it was replacing (v10.4.0)', async () => {
+it('stops a write mid-stream, back to the briefing it was replacing (v10.5.0)', async () => {
   const { source, stream } = scripted({ summary: 'The old briefing.' })
   mount(source)
   expect(await screen.findByText('The old briefing.')).toBeTruthy()

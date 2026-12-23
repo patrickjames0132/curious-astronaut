@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The Frontier card's shimmering stand-ins (v10.4.0, Patrick: the card's
+ * The Frontier card's shimmering stand-ins (v10.5.0, Patrick: the card's
  * parts on screen, filling in, rather than a blank page with a spinner):
  * lines still to come, and a tab's list still to come, its bar and three
  * cards' frames, for What's still open and In the news. The card's own

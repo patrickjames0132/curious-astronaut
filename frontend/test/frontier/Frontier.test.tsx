@@ -669,7 +669,7 @@ it('shows a narrower window at once from a wider card, and a wider one from a st
   expect(fetch).toHaveBeenCalledTimes(3)
 })
 
-it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.4.0)', async () => {
+it('keeps the card’s parts on screen while it looks, shimmering where data goes (v10.5.0)', async () => {
   vi.spyOn(api, 'fetchFrontier').mockImplementation(() => new Promise(() => {}))
   mount()
   expect(screen.getByRole('status').textContent).toMatch(/Looking for papers that cite it/)
@@ -755,7 +755,7 @@ it('finds open questions on the word, with progress, quotes and who raised them'
     expect.any(Function),
   )
   expect(await screen.findByText(/Reading papers, 1 of 2/)).toBeTruthy()
-  // Its list still to come, shimmering, as Look again's loading (v10.4.0).
+  // Its list still to come, shimmering, as Look again's loading (v10.5.0).
   expect(document.querySelectorAll('.frontier-question-skel')).toHaveLength(3)
   // A spinner on the tab, and on the card home's Frontier card (busy).
   expect(screen.getByRole('status', { name: 'Finding open questions' })).toBeTruthy()
@@ -794,7 +794,7 @@ it('finds open questions on the word, with progress, quotes and who raised them'
   expect(await screen.findByText('Citer 1')).toBeTruthy()
 })
 
-it('holds the button’s place while it asks for a kept answer: no flash of Find (v10.4.0)', async () => {
+it('holds the button’s place while it asks for a kept answer: no flash of Find (v10.5.0)', async () => {
   vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   let answer: (value: api.FrontierOpen | null) => void = () => {}
@@ -1015,7 +1015,7 @@ it('opens a citing paper as its own thread, by arXiv id when it has one', async 
   await waitFor(() => expect(seed).toHaveBeenCalledWith('2612.00001', 's2'))
 })
 
-it('floats each caveat as a closable warning card, back on Look again (v10.4.0)', async () => {
+it('floats each caveat as a closable warning card, back on Look again (v10.5.0)', async () => {
   localStorage.clear()
   const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue({ ...CARD, capped: true })
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)

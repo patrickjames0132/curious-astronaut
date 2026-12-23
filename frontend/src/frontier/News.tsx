@@ -156,7 +156,7 @@ export default function News({ query, slot }: { query: FrontierQuery; slot: HTML
   const [state, setState] = useState<
     | { status: 'idle' }
     // Asking the server quietly whether it kept an answer today: the
-    // button holds its place until it knows which to say (v10.4.0).
+    // button holds its place until it knows which to say (v10.5.0).
     | { status: 'peeking' }
     | { status: 'searching' }
     | { status: 'ready'; answer: FrontierNews }
@@ -284,7 +284,7 @@ export default function News({ query, slot }: { query: FrontierQuery; slot: HTML
         </p>
       )}
       {/* Its list still to come while it searches, as Look again's loading
-          shows the table's (v10.4.0, Patrick). */}
+          shows the table's (v10.5.0, Patrick). */}
       {state.status === 'searching' && <NewsSkeletons />}
       {state.status === 'error' && (
         <p className="frontier-error frontier-open-error">

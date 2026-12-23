@@ -410,7 +410,7 @@ export default function OpenQuestions({
   const [state, setState] = useState<
     | { status: 'idle' }
     // Asking the server quietly whether it kept an answer today: the
-    // button holds its place until it knows which to say (v10.4.0).
+    // button holds its place until it knows which to say (v10.5.0).
     | { status: 'peeking' }
     | { status: 'asking' }
     | { status: 'ready'; answer: FrontierOpen }
@@ -572,7 +572,7 @@ export default function OpenQuestions({
         </div>
       )}
       {/* Its list still to come while it reads, as Look again's loading
-          shows the table's (v10.4.0, Patrick). */}
+          shows the table's (v10.5.0, Patrick). */}
       {state.status === 'asking' && <QuestionSkeletons />}
       {state.status === 'error' && (
         <p className="frontier-error frontier-open-error">

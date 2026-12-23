@@ -568,7 +568,7 @@
   box-shadow: var(--composer-shadow);
 }
 
-/* --- loading: the card's parts, filling in (v10.4.0) ------------------------
+/* --- loading: the card's parts, filling in (v10.5.0) ------------------------
    Not a blank page with a spinner (Patrick): what it's doing in the
    provenance line's place, the briefing bar waiting, the filters and pager
    greyed with their counts to come, and three pairs in their own frames,
