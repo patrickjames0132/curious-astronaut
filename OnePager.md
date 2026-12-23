@@ -1422,6 +1422,20 @@ than deleted so the plan doesn't get re-proposed.
         its model when it isn't the default.
       - Memory: each distinct model in use stays loaded (MiniLM ~90 MB, the
         larger ones far more), worth saying in the dropdown's hint.
+      - **Parked 2026-12-22** (Patrick: "also a large ticket"), after a
+        first look at the code. Size: about half of Library groups, mostly
+        backend (`embeddings.py`'s singleton becomes a registry by model id;
+        `store.py`'s one `chunks_vec`/`library_meta`/`is_stale` become per
+        model and per source; `retrieval._vector_search` runs once per model
+        in scope, fused by `_rrf_fuse`; Re-chunk needs an endpoint for the
+        picked model's `max_tokens`, which loads, maybe downloads, it).
+        **Decide before building:** (1) the staleness bullet above conflicts
+        with the override: counting override sources as stale would nag to
+        re-embed and the re-embed would wipe them; the likelier rule is
+        "stale = embedded with the default and the default changed since",
+        overrides never stale; (2) whether a library re-embed keeps an
+        override's model or resets it (the assumption above); (3) whether a
+        smaller first cut (only same-width models, one table) is worth it.
 
 - [ ] **Rename Teacher and Assistant to Nova in the code** — Patrick,
       2026-10-30. The UI has said **Nova** since v9.0.0, but the code still
