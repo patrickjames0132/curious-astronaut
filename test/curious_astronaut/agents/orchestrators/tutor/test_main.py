@@ -267,7 +267,9 @@ def test_a_fit_section_is_written_from_the_lesson_and_what_needs_it():
 def test_a_phrase_is_named_as_the_one_concept_it_is_about():
     """A lesson's Expand (v8.25.0): one concept, with why the item needs it."""
     item = tutor.Step(title="Q-learning", kind="concept")
-    model = TestModel(custom_output_args={"name": " Bellman equations ", "why": "Its update."})
+    model = TestModel(
+        custom_output_args={"name": " Bellman equations ", "why": "Its update.", "decline": ""}
+    )
     with tutor_main.phrase_agent.override(model=model):
         child = tutor.name_phrase("the Bellman backup", item, [DQN], ["Bellman equations"])
     assert child == tutor.Child(name="Bellman equations", why="Its update.")
@@ -276,9 +278,22 @@ def test_a_phrase_is_named_as_the_one_concept_it_is_about():
 def test_a_phrase_naming_the_item_or_its_path_is_none():
     item = tutor.Step(title="Q-learning", kind="concept")
     for name in ("q-learning", "Playing Atari with Deep Reinforcement Learning"):
-        model = TestModel(custom_output_args={"name": name, "why": "w"})
+        model = TestModel(custom_output_args={"name": name, "why": "w", "decline": ""})
         with tutor_main.phrase_agent.override(model=model):
             assert tutor.name_phrase("this", item, [DQN], []) is None
+
+
+def test_the_tutor_declines_a_highlight_with_no_idea_in_it():
+    """v10.4.0: a nonsensical highlight grows nothing, and the reader is told why."""
+    item = tutor.Step(title="Q-learning", kind="concept")
+    reason = "“the” is a fragment with no idea in it: highlight a term instead."
+    model = TestModel(custom_output_args={"name": "", "why": "", "decline": f" {reason} "})
+    with tutor_main.phrase_agent.override(model=model):
+        assert tutor.name_phrase("the", item, [DQN], []) == tutor.Declined(reason=reason)
+    # No name and no reason is a decline too, never an empty node.
+    model = TestModel(custom_output_args={"name": " ", "why": "", "decline": ""})
+    with tutor_main.phrase_agent.override(model=model):
+        assert isinstance(tutor.name_phrase("we", item, [DQN], []), tutor.Declined)
 
 
 def test_the_phrase_prompt_carries_the_passage_and_the_course():

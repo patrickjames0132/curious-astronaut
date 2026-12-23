@@ -782,6 +782,10 @@
   margin: 6px 0 10px;
   padding-left: 18px;
 }
+/* Nova judged it not worth drawing (v10.4.0): the reason, as a sentence. */
+.vis-declined {
+  margin: 6px 0 0;
+}
 /* A refinement that failed: the visual stays as it was. */
 .vis-refine-failed {
   padding: 10px 14px;

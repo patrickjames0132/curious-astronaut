@@ -1258,6 +1258,46 @@ it('expands a highlighted passage into a concept the lesson needs (v8.25.0)', as
   )
 })
 
+it('grows nothing from a highlight Nova declines, and says why on the graph (v10.4.0)', async () => {
+  vi.spyOn(api, 'expandPhrase').mockResolvedValue({
+    declined: '“Bellman backup” is already this lesson’s own step: highlight a term it leans on.',
+  })
+  const store = mount(openLessonCourse())
+  const before = store.getState().explorations.byId.saved.threads[1].knowledge!
+  await highlight('Bellman backup')
+  fireEvent.mouseDown(screen.getByRole('button', { name: 'Expand' }))
+  const card = await screen.findByText('Nova didn’t add “Bellman backup” to the graph.')
+  expect(
+    screen.getByText(
+      '“Bellman backup” is already this lesson’s own step: highlight a term it leans on.',
+    ),
+  ).toBeTruthy()
+  // The lesson's footer only points at it; the course is untouched.
+  expect(
+    screen.getByText('Not added: “Bellman backup”. Nova says why above the graph.'),
+  ).toBeTruthy()
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.nodes).toEqual(before.nodes)
+  fireEvent.click(
+    within(card.closest('.knowledge-verdict') as HTMLElement).getByRole('button', {
+      name: 'Dismiss',
+    }),
+  )
+  expect(screen.queryByText('Nova didn’t add “Bellman backup” to the graph.')).toBeNull()
+})
+
+it('keeps the lesson’s tools in a header the lesson scrolls under (v10.4.0)', () => {
+  mount(openLessonCourse())
+  const head = document.querySelector('.lesson-head')!
+  expect(head.querySelector('.lesson-tools')).toBeTruthy()
+  expect(head.querySelector('.lesson-kicker')).toBeTruthy()
+  const scroller = document.querySelector('.knowledge-panel-scroll') as HTMLElement
+  expect(scroller.contains(head)).toBe(false)
+  expect(head.classList.contains('scrolled')).toBe(false)
+  scroller.scrollTop = 120
+  fireEvent.scroll(scroller)
+  expect(head.classList.contains('scrolled')).toBe(true)
+})
+
 it('chats about a highlighted passage: attached to the bar, sent with the question (v8.26.0)', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue({ available: false, sources: [] })
   const ask = vi.spyOn(api, 'streamAskCourse').mockImplementation(async (_body, handlers) => {

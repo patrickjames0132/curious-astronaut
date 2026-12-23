@@ -485,7 +485,11 @@ appears.
   and placed against it, scrolled away with the lesson, so it could only be
   grabbed in the first screenful (Patrick). Now the handle and the ✕ sit on
   the still panel, and the lesson and its sticky footer scroll inside.
-- **Header and footer** (v8.26.0, Patrick). The header's top-right holds
+- **Header and footer** (v8.26.0, Patrick). The header (`.lesson-head`,
+  v10.4.0) is a row of its own above the scroller, the kicker on the left
+  and the tools on the right, so the lesson scrolls beneath it; until then
+  the tools floated over the lesson's text as it scrolled (Patrick), and a
+  hairline now marks the edge once it has. Its right holds
   three captionless tools in a row (`.lesson-tools`): Known, a **⋮ menu**
   and ✕. The menu (the rail's session-menu styles and scrim, closed when
   another item opens) holds the occasional actions: Rewrite this lesson,
@@ -889,7 +893,15 @@ closes it when the selection collapses or leaves the lesson.
   "Simplify, in plain words, this passage…", worded as the Reader's
   (`lessonMessage` picks the verb, as `readerMessage` does there).
 - **Expand** asks the tutor to name the one concept the passage is about
-  (`POST /api/knowledge/phrase`, `tutor.name_phrase`, cached), then hangs it
+  (`POST /api/knowledge/phrase`, `tutor.name_phrase`, cached). **The tutor
+  judges the highlight first** (v10.4.0, Patrick: "non-sensical highlights
+  shouldn't expand the knowledge graph"): half a sentence, a stray word,
+  an example's particulars or something the reader plainly knows comes back
+  `{declined: reason}`, nothing grows, and the reason shows in a card at
+  the top of the graph (`.knowledge-verdict`, kept until ✕ or the next
+  Expand), since the lesson's footer note has room for a line, not a
+  reason: the note only says "Not added … Nova says why above the graph".
+  A highlight worth a concept it then hangs
   under the lesson's item with `withPrerequisite`, which uses the same
   linking as a breakdown. That settles the ticket's open question in favour
   of a node (Patrick): a term two lessons use stays one node with two edges,

@@ -954,7 +954,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'enlarge it). While it’s written, a line says what Nova is doing, and “Quick ' +
       'response” skips the pictures to have it now. Select a word or passage in a finished ' +
       'lesson for a small menu: “Explain” asks Nova about it, “Simplify” asks for it in ' +
-      'plain words, “Expand” adds the idea it names as a new concept this item needs, and ' +
+      'plain words, “Expand” adds the idea it names as a new concept this item needs (Nova ' +
+      'judges it first: a stray word or half a sentence adds nothing, and a card on the ' +
+      'graph says why), and ' +
       '“Chat” opens Nova with the passage attached to its bar. The concepts Nova’s answer ' +
       'draws on light up on the graph; click the answer to light them again.',
   },

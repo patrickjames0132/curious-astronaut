@@ -529,6 +529,17 @@ export default function KnowledgeNetwork({
             setPhrase({ nodeId, state: 'self', text: passage.slice(0, 60) })
             return
           }
+          // The tutor judged it not worth a concept (v10.4.0): nothing
+          // grows, and the card on the graph says why.
+          if ('declined' in child) {
+            setPhrase({
+              nodeId,
+              state: 'declined',
+              text: passage.slice(0, 60),
+              reason: child.declined,
+            })
+            return
+          }
           const before = mapRef.current
           if (!before) return
           const childId = nameKey(child.name)
@@ -1133,6 +1144,26 @@ export default function KnowledgeNetwork({
             tour="knowledge-find"
           />
         </div>
+        {/* Why Nova didn't grow the graph from a highlight (v10.4.0, Patrick):
+            the lesson's footer has no room for a reason, so it's a card at
+            the top of the graph, kept until dismissed or the next Expand. */}
+        {phrase?.state === 'declined' && (
+          <div className="knowledge-verdict" role="status">
+            <div className="knowledge-verdict-text">
+              <strong>Nova didn’t add “{phrase.text}” to the graph.</strong>
+              <p>{phrase.reason}</p>
+            </div>
+            <button
+              type="button"
+              className="link-btn knowledge-verdict-close"
+              aria-label="Dismiss"
+              title="Dismiss"
+              onClick={() => setPhrase(null)}
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {failed[map.rootId] && (
           <div className="overlay overlay-card knowledge-failed">
             {failed[map.rootId]}{' '}
