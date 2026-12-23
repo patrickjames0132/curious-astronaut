@@ -950,6 +950,21 @@ than deleted so the plan doesn't get re-proposed.
         (`source:<id>`, its home's tool and Reader place), which moves with
         it; a group's chats stay in the group a source leaves. The rail's
         folded 📚 popover lists the groups the same way.
+      - **Built, then parked (2026-12-22, Patrick: "much larger than I
+        thought").** The whole of it, the full-screen chats included, is in
+        the git stash named `library-groups: …`; every gate passed, but it
+        was never tried in the browser. To resume: cut
+        `feature/library-groups` from main, `git stash apply` that stash (by
+        name: indexes shift), resolve the drift, rerun the gate, hand off.
+        It also holds the pydantic-ai environment variables (below, the web
+        search ticket). Still open: whether Delete on a group, which removes
+        its sources too, asks for a second click. **Data caveat:** its
+        backend migrated this worktree's `data/sessions.db` once before
+        being stashed (a `library` column, a `library_members` table, and
+        the spaces' `source_id` cleared), which put the books' spaces in
+        Explorations under main's code; repaired by hand the same day
+        (`source_id` restored, a backup kept beside the database). The
+        stashed migration handles that repaired state when it lands.
 
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
@@ -1390,6 +1405,27 @@ than deleted so the plan doesn't get re-proposed.
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
 ### Enhancements & tech debt
+
+- [ ] **Web search returns nothing: pydantic-ai 2.83 for Haiku 5.5** —
+      found 2026-12-21 at Patrick's report that Nova's web searches always
+      came back empty. The web scout runs on `anthropic:claude-haiku-5-5`
+      with `NativeOutput`, and pydantic-ai 2.53 doesn't list Haiku 5.5 among
+      the models with native structured output, so it raises `UserError:
+      Native structured output is not supported by this model` before any
+      search goes out, and Nova reads that as zero results. **The fix is
+      built and parked** in the git stash named `web-search-haiku: …`:
+      `pydantic-ai-slim[anthropic,openai,google]>=2.83.0` with the lock
+      upgraded, the Hugging Face test moved from `httpx` to `httpx2`, and
+      the web test checking the joined prompt. The gate passed; Patrick
+      hasn't tried it. To resume: cut `feature/web-search-haiku` from main,
+      apply the stash by name, `uv lock`, rerun the gate, and have Patrick
+      run a web search. **Ship with it** the two environment variables
+      decided 2026-12-22 (Patrick: yes), set in
+      `curious_astronaut/__init__.py` before anything imports pydantic-ai:
+      `PYDANTIC_AI_NO_BANNER=1` and `PYDANTIC_AI_NO_VERSION_CHECK=1` (2.83
+      prints a banner and asks PyPI daily). They're written, with a test
+      (`test/curious_astronaut/test_package.py`), in the library-groups
+      stash: take them from there rather than writing them again.
 
 - [ ] **A source's embedding model, chosen in its Re-chunk dialog** — from
       Patrick, 2026-12-22, at v10.0.0's review; split out so the rail could
