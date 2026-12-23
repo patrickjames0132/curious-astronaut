@@ -300,23 +300,26 @@ def _split_papers(sources: list[WebSource]) -> tuple[list[WebSource], list[str]]
     return pages, leads
 
 
-def _web_search(model: object) -> WebSearch:
+def _web_search(model: object, budget: int | None = None) -> WebSearch:
     """The web search capability, with the search budget where the model can apply it.
 
     ``max_uses`` is a restriction: pydantic-ai (2.83+) refuses to send the
     tool to a model that can't apply it, rather than drop it quietly, so a
     Gemini scout's every search failed. Anthropic applies it; Google and
     OpenAI have no such limit, so there the search goes without it and the
-    model sets its own pace, as it did before 2.83.
+    model sets its own pace, as it did before 2.83. The news scout
+    (``news.py``) attaches its search through here too.
 
     Args:
         model: The model the scout runs on (a stand-in without the hook, in
             tests, gets the budget).
+        budget: The most searches to allow; the scout's own budget by default.
 
     Returns:
         The capability to attach.
     """
-    budget = int(BUDGETS["max_uses"])
+    if budget is None:
+        budget = int(BUDGETS["max_uses"])
     unsupported = getattr(model, "unsupported_native_tool_settings", None)
     try:
         refused = unsupported(WebSearchTool(max_uses=budget)) if unsupported else frozenset()

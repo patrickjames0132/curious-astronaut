@@ -11,7 +11,8 @@ model only writes the TL;DRs a provider lacks; keyless, those rows say "No
 TL;DR" and the rest works, so the card carries no `needs`.
 
 ```
-Frontier.tsx — the card: window pills, the custom range, Look again, the
+Frontier.tsx — the card: window pills, the custom range, Look again (What's
+               new) or the tab's Find slot, the
                count and its caveats, the search and chips, the sticky
                bar (count, Columns, pager, per page), Auto-summarize in
                the TL;DR's header (the Paper's when the TL;DR folds),
@@ -30,6 +31,12 @@ Briefing.tsx — the briefing panel over the table (stage 3): Write
 OpenQuestions.tsx — the What's still open tab (stage 4): Find open
                questions, its progress, each question with who raises it
                and their quotes
+News.tsx     — the In the news tab (stage 5): Find news, and each dated
+               item with who published it, what it reports and its topic,
+               paged as the open questions are
+tabIcons.tsx — the tabs' marks (a sparkle, a question, a newspaper)
+TabAction.tsx — What's still open's and In the news's Find button, portalled
+               into the controls row where What's new has Look again
 relatedFrom.ts — how many newest citers are asked for related papers
                (Settings → Frontier), kept in localStorage, live
 window.ts    — the window: presets to ISO dates (pure, tested apart), the
@@ -308,7 +315,7 @@ without the researcher's model (`useFeatureReady('briefing')`).
 * Hidden while the table is a start borrowed from another window (stage 2's
   head start), since the briefing is about the window's own papers.
 
-## Two tabs, and What's still open (stage 4, v9.101.0)
+## The tabs, and What's still open (stage 4, v9.101.0)
 
 The tab bar arrived with stage 4, when there was a second tab to switch to
 (Patrick, 2026-12-19): **What's new** (the briefing and the table) and
@@ -317,15 +324,31 @@ and hint follow the tab. Both share the window controls and the count line,
 since the open questions read the same window's papers. The tab is part of
 the card's remembered place (`Place.tab`).
 
+Each tab wears a mark left of its title (`tabIcons.tsx`, drawn as
+`ui/toolIcons.tsx`'s are), green when active. Under 520px of card the
+titles hide and only the marks show (Patrick, 2026-12-22): the header's
+title still names the tab, and each tab keeps its title in its tooltip and,
+clipped rather than removed, as its accessible name.
+
 What's still open works like the briefing: **Find open questions** on the
 reader's word (`POST /api/frontier/open`; Patrick, 2026-12-21: opt-in, like
 the briefing), answers and requests kept per window (`ANSWERS`, `ASKING`),
 a quiet `peek` on load so a refresh keeps the day's answer, and **Find
-again** for a fresh one (not "Look again": the card's own button already
-says that, and two of them confused the tests, so they'd confuse a reader).
-While it works, a sage progress bar and "Reading papers, 12 of 30" as each
-render arrives, then "Finding the open questions" (`PROGRESS`, a store a
-remount rejoins).
+again** for a fresh one (not "Look again", which re-asks the provider for
+the papers). While it works, a sage progress bar and "Reading papers, 12 of
+30" as each render arrives, then "Finding the open questions" (`PROGRESS`,
+a store a remount rejoins).
+
+**One button in the controls row per tab** (Patrick, 2026-12-22): Look
+again shows on What's new only; on What's still open and In the news that
+place holds the tab's own Find button (`TabAction.tsx`), and the boxed bar
+that held it over the list is gone. The tab owns its state, so it portals
+the button into a slot the card keeps in the row (`actionSlot`, a callback
+ref). While the work runs the button's place says what's happening with a
+spinner (only the spinner on a narrow card, as Look again folds to its
+icon); before an answer a quiet line under the controls says what Find
+will do; after one, what was read follows the range line's count ("1–5 of
+6 open questions · from 23 papers' limitations…").
 
 * **A question** (`Question`): its number, the question, "Raised by N
   papers · latest Dec 10, 2026", one sentence on what's open, and the
@@ -388,6 +411,39 @@ remount rejoins).
 
 Stage 5 (news from the web scout) is in `OnePager.md`'s Frontier item.
 
+## In the news (stage 5, v10.3.0)
+
+A third tab (Patrick, 2026-12-22, over a panel in What's new: news is kept
+apart from papers and labelled as news). **Find news** has the web scout's
+model search the web for the paper's field inside the window (named by
+the window's newest papers' titles, which the server passes on), the paper
+by name, and, once a briefing is
+written, its themes (the server reads them from the briefing's cache); the
+range line says which were searched, and the empty line suggests a briefing
+when there was none.
+While it searches, "Searching the web" pulses in Find's place with `ui/WorkingDots`, and
+the tab and the card home's Frontier card spin (`frontier:<id>:news:…` in
+`tools/busy`). Coming back mid-search joins it, as the other tabs do.
+
+* **Only dated items inside the window** (Patrick's pick): the server
+  keeps an item only with the date its page states, inside the window,
+  and never a paper's own page (those are What's new's rows).
+* **An item** (`NewsCard`): its date and who published it (the site's
+  host too, unless it's the publisher's own name), the page's title as a
+  link out (↗), what it reports, and a chip for what it's about: "This
+  paper and its field", quiet, or the briefing theme, green.
+* **Look again isn't on this tab**: it shows on What's new only (see
+  "One button in the controls row per tab" above).
+* Paged as What's still open is (Patrick, 2026-12-22): the same sticky
+  bar, `ui/Pager` and Per page (3/5/10, 5 at first), kept per window for the
+  session; a new search goes back to page one. A run keeps at most twelve
+  items.
+* Kept for the day on the server and peeked on load (`peekFrontierNews`),
+  as the briefing and the open questions are; Find again searches anew.
+  Greyed without the web scout's model (`useFeatureReady('news')`); a
+  vendor that can't search the web (a local Ollama model) is told by the
+  server's 503, shown with Try again.
+
 ## Verified by
 
 `test/frontier/window.test.ts` (presets, clamping, custom ranges, words),
@@ -405,7 +461,10 @@ the word with progress, quotes, a question opened in full and closed
 by Esc and Close, the tab's and card home's spinners while finding and
 while writing the briefing, opening a quoted paper, a
 kept answer with its empty reason, a failure and its retry; its client's
-stream in the same API test), the dots and the Citers/Related chips, the page box and
+stream in the same API test), In the news (found on the word with its
+spinners, the items' dates, bylines, links and topics, Find again, a
+failure and its retry, the empty reason; its client in the same API test),
+the dots and the Citers/Related chips, the page box and
 « », window changes and the custom dates' Search, the head start from
 another window's card, both retries, empty, opening a citer,
 the Columns menu and the columns it leaves, folding on a narrow card, a

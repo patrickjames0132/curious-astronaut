@@ -34,6 +34,7 @@ beforeEach(() => {
   // No briefing kept on the server unless a test says so.
   vi.spyOn(api, 'peekFrontierBriefing').mockResolvedValue(null)
   vi.spyOn(api, 'peekFrontierOpen').mockResolvedValue(null)
+  vi.spyOn(api, 'peekFrontierNews').mockResolvedValue(null)
 })
 afterEach(() => {
   cleanup()
@@ -808,6 +809,107 @@ it('shows open questions the server kept, and says why when there are none', asy
   fireEvent.click(screen.getByRole('tab', { name: 'What’s still open' }))
   expect(await screen.findByText(/None of this window’s papers is on arXiv/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
+})
+
+it('finds the news on the word, with a spinner, dated items and what each is about', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  let finish: (value: api.FrontierNews) => void = () => {}
+  const find = vi
+    .spyOn(api, 'fetchFrontierNews')
+    .mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
+  expect(screen.getByRole('heading', { level: 1, name: 'In the news' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  expect(find).toHaveBeenCalledWith(expect.objectContaining({ provider: 's2' }), false)
+  expect(screen.getByText('Searching the web for news inside the window…')).toBeTruthy()
+  // No Look again on this tab: its Find button stands in that place.
+  expect(screen.queryByRole('button', { name: 'Look again' })).toBeNull()
+  expect(screen.getByRole('status', { name: 'Searching the web for news' })).toBeTruthy()
+  expect(isBusy('frontier:CorpusId:1:news:')).toBe(true)
+  finish({
+    items: [
+      {
+        title: 'A lab’s post on it',
+        url: 'https://www.lab.ai/post',
+        published: '2026-12-10',
+        source: 'The Lab',
+        note: 'They announced a follow-up.',
+        topic: 'paper',
+      },
+      {
+        title: 'Coverage of a theme',
+        url: 'https://news.site/story',
+        published: '2026-12-02',
+        source: 'news.site',
+        note: 'A claimed record, not yet confirmed.',
+        topic: 'Offline play',
+      },
+    ],
+    themes: ['Offline play'],
+    searches: 4,
+  })
+  expect(await screen.findByText('1–2 of 2 items')).toBeTruthy()
+  const link = screen.getByRole('link', { name: /A lab’s post on it/ })
+  expect(link.getAttribute('href')).toBe('https://www.lab.ai/post')
+  expect(screen.getByText('Dec 10, 2026')).toBeTruthy()
+  expect(screen.getByText('The Lab · lab.ai')).toBeTruthy()
+  // The site isn't repeated when it's the source's own name.
+  expect(screen.getByText('news.site')).toBeTruthy()
+  expect(screen.getByText('This paper and its field')).toBeTruthy()
+  expect(screen.getByText('Offline play')).toBeTruthy()
+  await waitFor(() => expect(isBusy('frontier:CorpusId:1:news:')).toBe(false))
+  // Find again searches anew.
+  fireEvent.click(screen.getByRole('button', { name: 'Find again' }))
+  expect(find).toHaveBeenLastCalledWith(expect.anything(), true)
+})
+
+it('pages the news as the open questions are, with a mark on every tab', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const items = Array.from({ length: 7 }, (_, index) => ({
+    title: `Story ${index + 1}`,
+    url: `https://news.site/${index + 1}`,
+    published: '2026-12-10',
+    source: 'news.site',
+    note: 'Something happened.',
+    topic: 'paper',
+  }))
+  vi.spyOn(api, 'fetchFrontierNews').mockResolvedValue({ items, themes: [], searches: 4 })
+  mount()
+  await screen.findByText('Citer 0')
+  for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  expect(await screen.findByText('1–5 of 7 items')).toBeTruthy()
+  expect(screen.getByText('Story 5')).toBeTruthy()
+  expect(screen.queryByText('Story 6')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByText('6–7 of 7 items')).toBeTruthy()
+  expect(screen.getByText('Story 7')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Per page'), { target: { value: '10' } })
+  expect(screen.getByText('1–7 of 7 items')).toBeTruthy()
+  expect(document.querySelectorAll('.frontier-news-item')).toHaveLength(7)
+})
+
+it('says why news failed, and why there is none', async () => {
+  vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
+  vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
+  const find = vi
+    .spyOn(api, 'fetchFrontierNews')
+    .mockRejectedValueOnce(new Error('Set up a model for the web scout.'))
+    .mockResolvedValueOnce({ items: [], themes: [], searches: 4 })
+  mount()
+  await screen.findByText('Citer 0')
+  fireEvent.click(screen.getByRole('tab', { name: 'In the news' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find news' }))
+  expect(await screen.findByText(/Set up a model for the web scout/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText(/no dated news about this paper/)).toBeTruthy()
+  expect(screen.getByText(/a briefing lets the search take its themes too/)).toBeTruthy()
+  expect(find).toHaveBeenCalledTimes(2)
 })
 
 it('gives each open question’s quote the Criticisms card’s buttons (v9.106.0)', async () => {

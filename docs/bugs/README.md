@@ -140,7 +140,7 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
-- [Every web search came back empty, on Haiku 5.5 and on Gemini (v10.2.1)](upstream/v10.2.1-web-search-came-back-empty.md)
+- [Every web search came back empty, on Haiku 5.5 and on Gemini (v10.3.1)](upstream/v10.3.1-web-search-came-back-empty.md)
 - [Gemini lectures arrived all at once, not beat by beat (v9.72.0)](upstream/v9.72.0-gemini-lectures-arrived-all-at-once-not-beat-by-beat.md)
 - [DQN's target printed as red LaTeX source in the reader (v9.42.1)](upstream/v9.42.1-dqns-target-printed-as-red-latex-source-in-the-reader.md)
 - [Free papers with no PDF link in either provider (v9.26.0)](upstream/v9.26.0-free-papers-with-no-pdf-link-in-either-provider.md)

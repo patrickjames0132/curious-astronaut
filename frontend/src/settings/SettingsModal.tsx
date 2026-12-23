@@ -1708,6 +1708,23 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'web-scout-news-searches',
+    section: 'agents',
+    page: 'agents',
+    group: 'Web scout',
+    label: 'Searches for Frontier news',
+    hint: 'Web searches one Find news run may make on the Frontier card, enforced provider-side. Its own budget, so news can dig further without slowing Nova’s answers. Empty = the code default.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="web_scout"
+        extrasKey="news_searches"
+        fallback={4}
+      />
+    ),
+  },
+  {
     key: 'tutor-model',
     section: 'agents',
     page: 'agents',

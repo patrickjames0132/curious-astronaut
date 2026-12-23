@@ -45,7 +45,7 @@ import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
 import { FullView } from '../ui/openInFull'
 import QuoteTools from '../ui/QuoteTools'
-import WorkingDots from '../ui/WorkingDots'
+import TabAction from './TabAction'
 import { publishedOn } from './window'
 
 /** Answers this session, by window, and the requests still out: leaving
@@ -157,17 +157,16 @@ function counted(count: number, noun: string): string {
  * What the answer read, in a line.
  *
  * @param answer The answer.
- * @returns E.g. "4 open questions · from 18 papers' limitations and future
- *   work (30 of 52 on arXiv read)".
+ * @returns E.g. "from 18 papers' limitations and future work (30 of 52 on
+ *   arXiv read)", after the range line's count.
  */
 function metaLine(answer: FrontierOpen): string {
-  const questions = counted(answer.questions.length, 'open question')
   const read = `from ${counted(answer.read, 'paper')}’ limitations and future work`
   const reach =
     answer.tried < answer.arxiv
       ? `${answer.tried.toLocaleString()} of ${answer.arxiv.toLocaleString()} on arXiv read`
       : `the ${counted(answer.arxiv, 'paper')} on arXiv read`
-  return `${questions} · ${read} (${reach})`
+  return `${read} (${reach})`
 }
 
 /**
@@ -398,10 +397,12 @@ export default function OpenQuestions({
   query,
   papers,
   actions,
+  slot,
 }: {
   query: FrontierQuery
   papers: FrontierPaper[]
   actions: QuoteActions
+  slot: HTMLElement | null
 }) {
   const key = keyOf(query)
   const ready = useFeatureReady('open')
@@ -513,40 +514,36 @@ export default function OpenQuestions({
 
   return (
     <section className="frontier-open" data-tour="frontier-open" ref={section}>
-      <div className="frontier-open-head">
-        <p className="frontier-open-meta">
-          {answer
-            ? metaLine(answer)
-            : 'The problems this window’s papers say they left unsolved, read from their own limitations and future work, by Nova.'}
-        </p>
-        {state.status === 'asking' ? (
-          <span className="briefing-writing" aria-live="polite">
-            <span className="spin" />
-            {!progress || progress.total === 0
+      <TabAction
+        slot={slot}
+        working={
+          state.status !== 'asking'
+            ? null
+            : !progress || progress.total === 0
               ? 'Gathering the papers'
               : fetched
                 ? 'Finding the open questions'
-                : `Reading papers, ${progress.read} of ${progress.total}`}
-            <WorkingDots />
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={answer ? 'briefing-again' : 'briefing-write'}
-            disabled={!ready}
-            onClick={() => start(Boolean(answer))}
-            title={
-              !ready
-                ? 'Set up a model for the researcher in Settings to find open questions'
-                : answer
-                  ? 'Read the papers and group them again (a model call)'
-                  : 'Read the papers’ limitations and future work, and group them into open questions (a model call)'
-            }
-          >
-            {answer ? 'Find again' : 'Find open questions'}
-          </button>
-        )}
-      </div>
+                : `Reading papers, ${progress.read} of ${progress.total}`
+        }
+        label={answer ? 'Find again' : 'Find open questions'}
+        again={Boolean(answer)}
+        disabled={!ready}
+        onClick={() => start(Boolean(answer))}
+        title={
+          !ready
+            ? 'Set up a model for the researcher in Settings to find open questions'
+            : answer
+              ? 'Read the papers and group them again (a model call)'
+              : 'Read the papers’ limitations and future work, and group them into open questions (a model call)'
+        }
+      />
+      {!answer && state.status !== 'error' && (
+        <p className="frontier-tab-intro">
+          {state.status === 'asking'
+            ? 'Reading this window’s papers’ limitations and future work…'
+            : 'Find open questions (above) has Nova read this window’s papers’ own limitations and future work, and group the problems they left unsolved.'}
+        </p>
+      )}
       {state.status === 'asking' && progress && progress.total > 0 && (
         <div
           className="frontier-open-progress"
@@ -574,7 +571,10 @@ export default function OpenQuestions({
           <>
             <div className="frontier-open-top" ref={listTop} />
             <div className="frontier-open-bar" data-tour="frontier-open-pager">
-              <p className="frontier-range-line">{rangeLine}</p>
+              <p className="frontier-range-line">
+                {rangeLine}
+                <span className="frontier-range-more"> · {metaLine(answer)}</span>
+              </p>
               <div className="frontier-paging">
                 <Pager page={shown.page} pages={shown.pages} onGo={goTo} />
                 <PerPage

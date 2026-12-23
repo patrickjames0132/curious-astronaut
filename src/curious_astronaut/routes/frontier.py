@@ -24,10 +24,12 @@ from flask.typing import ResponseReturnValue
 from ..agents import factory
 from ..agents.failures import failure_message
 from ..agents.orchestrators import briefer, questioner
+from ..agents.workers.search.web import news as web_news
 from ..integrations import openalex
 from ..integrations import semantic_scholar as s2
 from ..services import frontier
 from ..services import graph as graph_service
+from ..services.frontier import news as frontier_news
 from ..services.frontier import still_open
 from .sse import sse, sse_response
 
@@ -234,3 +236,49 @@ def api_frontier_open() -> ResponseReturnValue:
             yield sse("error", {"message": failure_message("find the open questions", error)})
 
     return sse_response(frames())
+
+
+@bp.post("/api/frontier/news")
+def api_frontier_news() -> ResponseReturnValue:
+    """The Frontier card's news for one paper and window (stage 5, v10.3.0).
+
+    Plain JSON, not a stream: one web-search run, with nothing to show until
+    it's done.
+
+    Body:
+        As ``POST /api/frontier``: ``{paper, provider?, since, until, fresh?,
+        peek?, related_from?}``; ``fresh`` searches anew instead of using
+        today's, and ``peek`` asks only for today's, never searching.
+
+    Returns:
+        ``{items, themes, searches}`` (see ``services/frontier/news``), or
+        ``null`` on a peek with nothing kept. HTTP 400 for a body with no
+        paper id or a bad window; 503 when the web scout's model isn't set
+        up or its vendor can't search the web; 502 when the search fails.
+    """
+    payload = request.get_json(silent=True) or {}
+    raw = payload.get("paper")
+    if not isinstance(raw, dict) or not raw.get("id"):
+        return jsonify({"error": "paper.id is required"}), 400
+    try:
+        since, until = frontier.parse_window(payload.get("since"), payload.get("until"))
+    except ValueError:
+        return jsonify({"error": "since and until must be dates, since first"}), 400
+    peek = payload.get("peek") is True
+    if not peek and not web_news.can_search():
+        return jsonify({"error": "Set up a model for the web scout in Settings, on a vendor "
+                                 "that can search the web (Anthropic, OpenAI or Google), "
+                                 "to find news."}), 503
+    paper = {field: raw.get(field) for field in _PAPER_FIELDS}
+    raw_from = payload.get("related_from")
+    related_from = (raw_from if isinstance(raw_from, int) and not isinstance(raw_from, bool)
+                    else frontier.RELATED_FROM)
+    provider = graph_service.resolve_provider(payload.get("provider"))
+    try:
+        answer = frontier_news.news(paper, provider, since, until,
+                                    fresh=payload.get("fresh") is True, peek=peek,
+                                    related_from=related_from)
+    except Exception:
+        log.warning("frontier: the news of %s failed", paper["id"], exc_info=True)
+        return jsonify({"error": "The web search didn't work out — try again in a moment."}), 502
+    return jsonify(answer)

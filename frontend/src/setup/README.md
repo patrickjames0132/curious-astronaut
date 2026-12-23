@@ -95,6 +95,7 @@ never polled. The probe is config-only on the server, with no network calls.
 | `tldr`      | summarizer              | the detail panel's ✦ generate-a-TL;DR tab         |
 | `briefing`  | researcher              | Frontier's Write briefing button (greyed, with a tooltip) |
 | `open`      | researcher              | Frontier's Find open questions button (greyed, with a tooltip) |
+| `news`      | web_scout               | Frontier's Find news button (greyed, with a tooltip); a vendor that can't search the web is told by the server's 503 |
 
 **Unknown reads as ready.** Until the probe answers, or if it fails, every
 check says yes, so a configured app never flashes grey on load. A key that

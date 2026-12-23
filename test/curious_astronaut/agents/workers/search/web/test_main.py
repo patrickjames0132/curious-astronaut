@@ -284,3 +284,16 @@ def test_the_search_budget_goes_only_to_a_model_that_can_apply_it():
     assert web._web_search(claude).max_uses == budget
     assert web._web_search(gemini).max_uses is None
     assert web._web_search("stub-model").max_uses == budget
+
+
+def test_a_given_budget_is_kept_or_left_off_the_same_way():
+    """The news scout passes its own budget; Gemini still goes without."""
+    from pydantic_ai.models.anthropic import AnthropicModel
+    from pydantic_ai.models.google import GoogleModel
+    from pydantic_ai.providers.anthropic import AnthropicProvider
+    from pydantic_ai.providers.google import GoogleProvider
+
+    claude = AnthropicModel("claude-haiku-5-5", provider=AnthropicProvider(api_key="x"))
+    gemini = GoogleModel("gemini-flash-lite-latest", provider=GoogleProvider(api_key="x"))
+    assert web._web_search(claude, 7).max_uses == 7
+    assert web._web_search(gemini, 7).max_uses is None

@@ -637,11 +637,12 @@ export const FRONTIER_TOUR: TourStep[] = [
   {
     target: '[data-tour="frontier-tabs"]',
     presentIf: '[data-tour="frontier-tabs"]',
-    title: 'Two tabs',
+    title: 'Three tabs',
     body:
       'What’s new is the window’s papers, in a table. What’s still open is what those papers ' +
       'say they left unsolved: their limitations and future work, grouped into open questions. ' +
-      'Both share the window below.',
+      'In the news is what the web said: announcements, posts, talks and coverage. All three ' +
+      'share the window below, and a tab spins while its work runs.',
   },
   {
     target: '[data-tour="frontier-window"]',
@@ -678,15 +679,26 @@ export const FRONTIER_TOUR: TourStep[] = [
     presentIf: '[data-tour="frontier-open"]',
     title: 'What’s still open',
     body:
-      'Find open questions has Nova read the limitations and future-work sections of the ' +
+      'Find open questions (in the window row, where What’s new has Look again) has Nova read the limitations and future-work sections of the ' +
       'window’s arXiv papers (up to 30: the most cited, and the related ones most citers ' +
       'recommended) and group what they left unsolved into a few questions. Each shows who ' +
       'raises it, newest first, in their own words; click a question to open it in full, ' +
       'with every paper’s quote, or a paper to open it. Under each quote, as on the ' +
       'Criticisms card: Abstract, PDF, “Show in Citation Graph”, and “Open in Reader”, ' +
-      'at that quote. Page through them from the bar above. ' +
+      'at that quote. Page through them from the bar above them. ' +
       'While it works, the tab spins. One model call ' +
       'per window, kept for the day.',
+  },
+  {
+    target: '[data-tour="frontier-news"]',
+    presentIf: '[data-tour="frontier-news"]',
+    title: 'In the news',
+    body:
+      'Find news (in the window row) has Nova’s web scout search the web for news in the paper’s field inside the ' +
+      'window, the paper itself, and, once a briefing is written, its themes. Only pages dated inside the window are ' +
+      'kept, never a paper’s own page: those are in What’s new. Each item says when, who ' +
+      'published it, what it reports and what it’s about; its title opens the page. A few ' +
+      'web searches (Settings → Web scout), kept for the day.',
   },
   {
     target: '[data-tour="frontier-search"]',

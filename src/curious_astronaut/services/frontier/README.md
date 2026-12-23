@@ -6,9 +6,8 @@ a paper within a date window the reader picks, from the thread's provider.
 and `details(provider, detail_ids)` what `POST /api/frontier/details` calls.
 Only the TL;DRs a provider lacks need a model (below); keyless, the rest
 works as is. Stage 2 (v9.92.0) adds **related papers** on S2 (below).
-Stage 3 (v9.95.0) adds the **briefing** and stage 4 (v9.101.0) **what's still open**
-(`still_open.py`), both below; stage 5 (news from the web scout) is in the
-Frontier item in `OnePager.md`.
+Stage 3 (v9.95.0) adds the **briefing**, stage 4 (v9.101.0) **what's still open**
+(`still_open.py`) and stage 5 (v10.3.0) **the news** (`news.py`), all below.
 
 ## Related papers (stage 2)
 
@@ -207,6 +206,40 @@ A row S2 didn't answer for is remembered as asked. The card does its part
 in the browser (`frontier/README.md`): it shows a narrower window at once,
 cut from a wider card.
 
+## In the news (stage 5, v10.3.0)
+
+`news.news(paper, provider, since, until, related_from=…)`, behind
+`POST /api/frontier/news`: what the web said inside the window about the
+paper and the problem it works on, found by the web scout's **news run**
+(`agents/workers/search/web/news.py`, the scout's model with a prompt, an
+output and a budget of its own: `news_searches`, default 4).
+
+* **What's searched** (Patrick, 2026-12-22): **the field, inside the
+  window**, named by the titles of the window's newest papers
+  (`RECENT_TITLES`, 12, from the cached card): a paper's own title is
+  often years old, and given it alone the model found only the paper's
+  release coverage, long before the window, so every item was dropped.
+  The prompt has it search the field with the window's month and year in
+  its queries, spend every search, and look up the paper by name once.
+  Also **the briefing's themes** when the window has one written
+  today, read straight from its cache (`briefed_themes`, the key
+  `briefing_events` writes). No briefing, the paper alone; the answer's
+  `themes` says which, so the tab can suggest writing one.
+* **Only dated news, inside the window** (Patrick's pick over keeping
+  undated items): the model must give the date its page states, and code
+  keeps an item only with a real `YYYY-MM-DD` between `since` and `until`.
+  A placeholder URL or a paper's own page is dropped (the scout's own
+  guards), each URL once, newest first, at most `MAX_ITEMS` (12).
+* **One request, not a stream**: one web-search run with nothing to show
+  until it ends. `{items, themes, searches}`, each item `{title, url,
+  published, source, note, topic}`, `topic` `paper` or a theme as given.
+* **Cached** a day per provider, paper, window and `related_from`
+  (`frontier:v2:news:…`; v1 searched the paper's title alone), `peek` answering only that. An empty answer is
+  cached too: the web having nothing is an answer, and Find again asks anew.
+* **No search, no call**: the route answers 503 before any model call when
+  the web scout isn't set up or its vendor has no provider-side search
+  (`news.can_search`); a failed run is a 502, never an empty tab.
+
 ## Verified by
 
 `test/curious_astronaut/services/frontier/test_frontier.py` (both providers
@@ -219,6 +252,9 @@ fill-ins reused across windows; the briefing),
 `test_still_open.py` (dedicated sections whole, a conclusion's forward
 lines only, checklists and missing renders skipped, the arXiv rows read
 with progress, numbered across the window, newest raiser first, cached and
-peeked, and a failed fetch not cached), `routes/test_frontier.py`, and
+peeked, and a failed fetch not cached), `test_news.py` (the paper searched,
+the briefing's themes from its cache and only for its own window, cached,
+peeked and fresh; the run's checks in
+`agents/workers/search/web/test_news.py`), `routes/test_frontier.py`, and
 `citers_between`'s paging and `abstracts`' query in
 `integrations/openalex/test_traversal.py`.

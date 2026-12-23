@@ -129,7 +129,8 @@
         "id": "web_scout",
         "model": "anthropic:claude-haiku-4-5",
         "extras": {
-          "max_uses": 2
+          "max_uses": 2,
+          "news_searches": 4
         }
       },
       {
