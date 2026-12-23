@@ -769,6 +769,22 @@ const slice = createSlice({
           : map
       })
     },
+    /** Keep an item's interactive visual (v9.109.0): the version the reader
+     * last had on screen, so "Show me" brings it back without asking Nova.
+     * @param state Exploration state.
+     * @param action The thread, the item, and the visual's module.
+     */
+    knowledgeVisualKept(
+      state,
+      action: PayloadAction<{ threadId: string; nodeId: string; source: string }>,
+    ) {
+      const { threadId, nodeId, source } = action.payload
+      updateKnowledge(state, threadId, (map) =>
+        map.nodes[nodeId]
+          ? { ...map, nodes: { ...map.nodes, [nodeId]: { ...map.nodes[nodeId], visual: source } } }
+          : map,
+      )
+    },
     /** Check an item off as known, or un-check it.
      * @param state Exploration state.
      * @param action The thread and the item.
@@ -941,6 +957,7 @@ export const {
   knowledgeHiddenChanged,
   knowledgePrerequisiteAdded,
   knowledgeLessonWritten,
+  knowledgeVisualKept,
   knowledgeLessonCleared,
   knowledgeKnownToggled,
   knowledgeKnownSet,

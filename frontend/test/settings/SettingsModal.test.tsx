@@ -76,6 +76,8 @@ function makeConfig(): AppConfig {
           model: 'anthropic:claude-sonnet-4-6',
           extras: { children: 6, lesson_words: 350 },
         },
+        // The interactive visuals' own (v9.109.0).
+        { id: 'visualizer', model: 'anthropic:claude-sonnet-4-6', extras: {} },
         // Shown on Library → Figures, not Agent Settings (v9.64.0).
         { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
@@ -506,6 +508,7 @@ describe('SettingsModal', () => {
       'Paper scout',
       'Web scout',
       'Tutor',
+      'Visualizer',
     ]) {
       expect(await screen.findByText(agent)).toBeTruthy()
     }
@@ -531,7 +534,7 @@ describe('SettingsModal', () => {
     expect(screen.getByDisplayValue('8')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Search settings'), { target: { value: 'Model' } })
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByLabelText('Vendor')).toHaveLength(6)
+    expect(screen.getAllByLabelText('Vendor')).toHaveLength(7)
   })
 
   it('the Anthropic key edits llm.providers', async () => {

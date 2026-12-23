@@ -1000,3 +1000,20 @@
 .knowledge-depth-label.bottom {
   bottom: 0;
 }
+/* Show me (v9.109.0): the visual's way in, its ✦ in the accent. */
+.lesson-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lesson-show > span[aria-hidden='true'] {
+  color: var(--accent);
+}
+/* The visual, embedded in the lesson: the panel's full width. */
+.lesson-visual {
+  margin: 18px 0;
+}
+.lesson-visual .vis-tutor {
+  max-width: none;
+  margin: 0;
+}

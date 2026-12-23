@@ -358,17 +358,33 @@ export interface WidgetRequest {
  *   refinement the current visual and the request.
  * @param signal Aborts the request.
  * @returns The widget's source.
- * @throws With the server's message when the tutor fails.
+ * @throws With the server's message when the tutor fails, which says why
+ *   (v9.109.0); with what a dropped connection means when the server never
+ *   answered; the abort itself when the request is stopped.
  */
 export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Promise<string> {
-  const res = await fetch('/api/knowledge/widget', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
+  let res: Response
+  try {
+    res = await fetch('/api/knowledge/widget', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    // The browser's own words for a dropped connection ("Failed to fetch")
+    // say nothing; say what it means (v9.109.0). A stop is not a failure.
+    if (signal?.aborted) throw error
+    throw new Error(
+      'The connection to the server dropped before Nova finished, usually because the server restarted or stopped. Try again once it is running.',
+    )
+  }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Could not draw this (${res.status})`)
+  if (!res.ok)
+    throw new Error(
+      data.error ||
+        `The server failed without saying why (HTTP ${res.status}); its log, data/curious-astronaut.log, has the details.`,
+    )
   return (data as { source: string }).source
 }
 

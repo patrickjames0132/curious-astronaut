@@ -184,9 +184,43 @@ with a light running along the line, the sandboxed visual (its own card
 goes bare inside the frame, `frame/frame.css`, so the two read as one),
 dimmed while Nova changes it, and the Refine box at the foot.
 
-For now it is asked for only at `#visuals` (the gallery's "Ask Nova" box,
-with "Show code" for judging it). Where visuals live in the course is
-step 3. The frame needs the built app (`astronaut serve`); the Vite dev
+**In the Knowledge Graph** (step 3, v9.109.0): a finished lesson's footer
+has **✦ Show me**. Nova draws the concept from its lesson (the text without
+image markers) and the visual sits **in the lesson**, after what it
+teaches and before "How it fits in"; ⤢ on its bar opens it **full screen**
+(`VisualModal.tsx`, centred at the kit's width over the app; the ✕ sits at
+the end of Nova's bar, and Escape closes it without reaching the graph's
+Escape). Drawn on request only. Patrick
+first asked for a modal, then: "the visual should be inline, embedded in
+the lesson", the modal "what happens in full-screen view".
+
+**Stop is the button that asked** (v9.109.0, Patrick): while Nova works on
+a Regenerate or a change, that button spins ("Regenerating", "Refining")
+and reads ■ Stop under the pointer; a click drops the request (`stopVisual`:
+the call aborted, an attempt being checked dropped) and the visual stays as
+it was, with no notice, since nothing failed. **Code** opens under Nova's
+bar, before the visual: at the foot of a tall visual it looked as if the
+button did nothing.
+
+**Visuals are jobs** (`jobs.ts`), so they outlive the screen: several can
+be drawn at once and revisited while they run (Patrick: "spin up multiple
+visuals as needed and revisit while it's running in the background"). A
+job, by key (`knowledge:<thread id>:visual:<node id>`, `gallery:<n>`),
+holds the versions, the one on screen, what Nova is doing and the last
+failure; `TutorWidget` is only a view of one, and two views (the lesson's
+and full screen's) show the same job. Attempts are checked by
+**`VisualChecker`**, mounted once for the page in `main.tsx`: one hidden
+frame per attempt being checked, in a one-pixel clipped strip at the
+window's corner (a browser stops laying out a frame it thinks is out of
+view, and the checks measure the drawing). So an attempt is checked
+wherever the reader is. While Nova works a job holds its key in
+`tools/busy.ts`, which spins the paper's Knowledge Graph card on the home
+page, and the graph rings the node with the breakdown's dashes. The
+version on screen is kept on the node (`visual`), so after a reload the
+lesson shows it at once, with no call to Nova.
+
+At `#visuals` it is asked for by the gallery's "Ask Nova" box, with "Show
+code" for judging it. The frame needs the built app (`astronaut serve`); the Vite dev
 server sends no CSP and may refuse the frame's opaque origin.
 
 The template above (data for a Mafs plot) stays for its two widgets on the
@@ -205,7 +239,10 @@ visuals.css           — the kit's look, by role
 Gallery.tsx           — the preview page at #visuals (main.tsx mounts it), with Ask Nova
 compile.ts            — compileVisual(source): the tutor's module into a component, or a problem
 SandboxedWidget.tsx   — a widget's code run in the sandboxed frame; sized, themed, verdict passed on
-TutorWidget.tsx       — ask the tutor, run it, repair once, or a notice; Refine, versions, Regenerate
+TutorWidget.tsx       — a view of a visual's job: Nova's bar, status, the version on screen, Refine
+VisualModal.tsx       — a visual full screen, from a Knowledge Graph lesson's ⤢ (v9.109.0)
+jobs.ts               — visuals as jobs that outlive the screen: versions, work, repair, keep (v9.109.0)
+VisualChecker.tsx     — the page's hidden frames that check every attempt, for every job (v9.109.0)
 house/                — the free-form format's frame: card, legend, readout, controls, playback
 examples/             — hand-written free-form visuals, the tutor's examples: an MDP and a convolution
 frame/                — the sandboxed page (visual.html's entry)
@@ -245,8 +282,11 @@ widgets/              — hand-written widgets
 the sandbox's checks (`frame/audit.test.tsx`), the free-form examples and
 the house kit's playback (`examples/`, `house/`),
 the sandbox host (`SandboxedWidget.test.tsx`: scripts-only sandbox, source
-sent when ready, other windows ignored, a silent frame given up on), the repair flow, Refine and versions
-(`TutorWidget.test.tsx`), the gate (`validate.test.ts`), the card
+sent when ready, other windows ignored, a silent frame given up on), the repair flow, Refine, versions
+a kept visual, a job carrying on with its view gone, busy while Nova works, and a mid-play break
+repaired in place (`TutorWidget.test.tsx`, through jobs and the checker), full screen's closing and
+its Escape (`VisualModal.test.tsx`), Show me end to end in `test/knowledge/KnowledgeNetwork.test.tsx`
+(two visuals at once, the rings, the card's busy key, kept on the node, full screen), the gate (`validate.test.ts`), the card
 (`Widget.test.tsx`, with the plot mocked since Mafs measures a real layout:
 explanations shown, experiments, animated steps and Play, a drag restarting
 the iteration, the refusal notice), and the two widgets' math, scenes and

@@ -842,6 +842,19 @@ branch, the way the assistant shows figures in its answers.
   the tool and what hadn't started stays cleared, to be written when it's
   opened, as any unwritten lesson is. Not offered on a hidden selection,
   where nothing would show the lessons being written.
+- **✦ Show me** (v9.109.0, Patrick: in the footer "along with Break it
+  down and Next lesson"; the visual "inline, embedded in the lesson", full
+  screen in a modal): in the footer once the lesson is written, until the
+  item has a visual, folding to ✦ like the rest. Nova draws the concept as
+  an interactive visual from its lesson (`../visuals/`, the house kit in a
+  sandbox), shown in the lesson after what it teaches and before "How it
+  fits in", with ⤢ for full screen. Each is a job (`visuals/jobs`, keyed
+  `knowledge:<thread id>:visual:<node id>`) that outlives the panel and
+  the tool, so several draw at once in the background; one being drawn
+  rings its node with the breakdown's dashes and spins the paper's card on
+  the home page. The version on screen is kept on the node (`visual`,
+  `knowledgeVisualKept`) and survives a rewrite of the lesson; Regenerate
+  makes a new one.
 - **Markers in the lesson, like an answer's.** The tutor writes a
   `<<FIG n>>` line after each image's paragraph, the slot-tagged `images`
   sit on the node, and the panel splits it with the shared `figures/split`

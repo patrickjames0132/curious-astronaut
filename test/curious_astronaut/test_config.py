@@ -187,6 +187,20 @@ def test_a_config_from_before_figure_settings_still_loads():
     assert finder.model == "anthropic:claude-haiku-5-5"
 
 
+def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
+    """v9.109.0 split the visualizer off the tutor; a config.json without its
+    entry gets one carrying the tutor's model, so visuals keep the model they
+    had until the reader picks another."""
+    cfg = example_config()
+    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "visualizer"]
+    for agent in cfg["llm"]["agents"]:
+        if agent["id"] == "tutor":
+            agent["model"] = "anthropic:claude-opus-5-5"
+    loaded = Config.model_validate(cfg)
+    (visualizer,) = [agent for agent in loaded.llm.agents if agent.id == "visualizer"]
+    assert (visualizer.model, visualizer.extras) == ("anthropic:claude-opus-5-5", {})
+
+
 @pytest.mark.parametrize(
     ("field", "bad_value"),
     [("finder", "ocr"), ("scan", "never"), ("neighbor_pages", -1), ("neighbor_pages", 6)],

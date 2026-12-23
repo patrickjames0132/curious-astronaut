@@ -27,7 +27,14 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type AnimationEvent,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import type { AnswerFigure } from '../api'
 import FigCard from '../figures/FigCard'
 import LessonGrounding from './LessonGrounding'
@@ -428,6 +435,9 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onExpandPhrase Add the idea a highlighted passage names to the
  *   graph, as something the item needs.
  * @param props.phrase Where the last Expand has got to.
+ * @param props.visual Its interactive visual, embedded in the lesson
+ *   (v9.109.0), once it has one or Nova is drawing it.
+ * @param props.onShowVisual Ask Nova for its visual ("Show me").
  * @param props.onClose Close the panel.
  * @returns The panel.
  */
@@ -456,6 +466,8 @@ export default function KnowledgePanel({
   onChat,
   onExpandPhrase,
   phrase,
+  visual,
+  onShowVisual,
   onClose,
 }: {
   map: KnowledgeMap
@@ -467,6 +479,8 @@ export default function KnowledgePanel({
   expandError?: string
   closing: boolean
   onAnimationEnd: (event: AnimationEvent) => void
+  visual?: ReactNode
+  onShowVisual?: (nodeId: string) => void
   onOpen: (nodeId: string) => void
   onExpand: (nodeId: string, again?: boolean) => void
   onToggleKnown: (nodeId: string) => void
@@ -536,6 +550,14 @@ export default function KnowledgePanel({
   // (v9.78.0, Patrick), measured by `useFold` whenever the panel is resized
   // or what the footer holds changes.
   const footRef = useRef<HTMLElement>(null)
+  // The visual a Show me asked for comes into view as it appears (v9.109.0).
+  const visualRef = useRef<HTMLDivElement>(null)
+  const showAsked = useRef(false)
+  useEffect(() => {
+    if (!visual || !showAsked.current) return
+    showAsked.current = false
+    visualRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [visual])
   const footFolded = useFold(footRef, rowOverflows, [
     nodeId,
     !!draft,
@@ -547,6 +569,7 @@ export default function KnowledgePanel({
     phrase?.nodeId,
     !!node?.lesson,
     !!node?.expanded,
+    !!visual,
     map.known.length,
     Object.keys(map.nodes).length,
   ])
@@ -894,6 +917,13 @@ export default function KnowledgePanel({
                   <FigCard figure={figure} onEnlarge={onEnlarge} />
                 </div>
               ))}
+              {/* Its interactive visual (v9.109.0), after what the lesson
+                  teaches and before how it fits in. */}
+              {node.lesson && visual && (
+                <div className="lesson-visual" ref={visualRef}>
+                  {visual}
+                </div>
+              )}
               {fit !== null && (
                 <aside className="lesson-fit" aria-label="How it fits in">
                   <h3>How it fits in</h3>
@@ -1039,6 +1069,24 @@ export default function KnowledgePanel({
               </>
             )}
           </p>
+        )}
+        {/* Show me (v9.109.0, Patrick): Nova draws the concept as an
+            interactive visual, grounded in this lesson, embedded in it.
+            Once the lesson is written, and until it has a visual. */}
+        {onShowVisual && node.lesson && !draft && !visual && (
+          <button
+            type="button"
+            className="lesson-action lesson-show"
+            onClick={() => {
+              showAsked.current = true
+              onShowVisual(node.id)
+            }}
+            title="Show me: Nova draws this concept as an interactive visual you can play with, in this lesson (about a minute; it carries on if you move on)"
+            aria-label="✦ Show me"
+          >
+            <span aria-hidden="true">✦</span>
+            {!footFolded && ' Show me'}
+          </button>
         )}
         {expanding ? (
           <span className="lesson-status" title="Breaking it down…">

@@ -682,6 +682,14 @@ def test_a_widget_needs_a_concept_and_a_failure_is_a_502(client, monkeypatch):
     monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", fail)
     response = client.post("/api/knowledge/widget", json={"concept": "Momentum"})
     assert response.status_code == 502
+    # Always a reason (v9.109.0), never only "try again".
+    assert response.get_json()["error"] == "Nova couldn't draw this: RuntimeError: model down."
+
+    # No model set up for the visualizer: said so, before any call.
+    monkeypatch.setattr(knowledge.factory, "agent_ready", lambda agent_id: agent_id != "visualizer")
+    response = client.post("/api/knowledge/widget", json={"concept": "Momentum"})
+    assert response.status_code == 503
+    assert "Settings ▸ Agents ▸ Visualizer" in response.get_json()["error"]
 
 
 SOURCE_ITEM = {"title": "Reinforcement Learning", "kind": "paper", "paper_id": "source:sutton"}

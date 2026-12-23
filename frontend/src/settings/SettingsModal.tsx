@@ -806,6 +806,8 @@ const GROUP_BLURBS: Record<string, string> = {
     'Builds the Knowledge Graph: breaks a paper into the ideas you need to understand first, expands their prerequisites, and writes lessons that teach each concept with examples and images.',
   'Web scout':
     "Searches the open web for the researcher. The search itself runs on the vendor's side, so it needs a cloud vendor that offers one.",
+  Visualizer:
+    'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
 }
 
 /** Display names for the vendors the backend can construct. */
@@ -1784,6 +1786,17 @@ const ROW_DEFS: RowDef[] = [
         extrasKey="image_searches"
         fallback={4}
       />
+    ),
+  },
+  {
+    key: 'visualizer-model',
+    section: 'agents',
+    page: 'agents',
+    group: 'Visualizer',
+    label: 'Model',
+    hint: 'The LLM that drives this agent. Each draft, change or repair is a whole module, the course’s costliest call, and it must compile and pass the sandbox’s checks: a strong coding model draws the most reliable visuals. It started on the tutor’s model.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="visualizer" models={models} />
     ),
   },
   {

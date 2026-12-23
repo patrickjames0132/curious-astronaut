@@ -208,6 +208,18 @@ as a configured one.
 The factory also sets `anthropic_eager_input_streaming` on Anthropic models —
 see `streams.py` below for why nothing streams without it.
 
+## `failures.py` — why a call failed, in words (v9.109.0)
+
+`failure_reason(error)` turns what a model call raised into one sentence a
+reader can act on: a key the provider refused (Settings ▸ Model Providers),
+a model it doesn't have, a rate limit (wait a minute), the provider down or
+unreachable, a model too slow, an answer blocked or cut off, quoting the
+provider's own message when it gave one; anything else by its type and
+message, never silent. Born of a visual that failed with only "Nova
+couldn't draw this — try again", which says nothing about whether trying
+again helps. The visual route uses it today; no model set up at all is the
+caller's to check first (`factory.agent_ready`). `test/agents/test_failures.py`.
+
 ## `streams.py` — consuming a run synchronously, event by event
 
 `drive(agent, ...)` runs `run_stream_events` (async-only) on **one shared,
@@ -391,6 +403,7 @@ agents/
   traversal.py       ← shared: day-cached S2 hops + free-text search (plumbing)
   factory.py         ← shared: config.llm entry -> live PydanticAI model
   streams.py         ← shared: the sync event bridge (drive a run, yield events)
+  failures.py        ← shared: why a model call failed, in words a reader can act on (v9.109.0)
   prompts.py         ← shared: skills -> instructions, passages/history -> model input
   library_figures.py ← the show_source_figure core (resolve/dedupe/slot)
   skills/            ← shared: skills.md files any sub-agent's config may load

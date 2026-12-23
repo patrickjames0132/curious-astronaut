@@ -216,7 +216,10 @@ A **list** with one entry per sub-agent package under `src/curious_astronaut/age
 potentially on different vendors. Today: `summarizer` (the detail panel's
 on-demand paper TL;DR — generation only ever fires on the panel's explicit
 TL;DR toggle, cached per paper forever), `lecturer`, `researcher`, the two
-workers it sends out, `paper_scout` and `web_scout`, `tutor`, and
+workers it sends out, `paper_scout` and `web_scout`, `tutor`,
+`visualizer` (v9.109.0: writes the interactive visuals behind a lesson's
+"Show me", split off the tutor so it can have a model of its own; a file
+from before it gets the entry at load, carrying the tutor's model), and
 `figure_finder` (v9.64.0: the vision model that boxes figures in uploaded
 PDFs — see `sources.figures` below; its model is set on Settings ▸ Library ▸
 Figures, and a file from before it gets the entry added at load). Each entry:

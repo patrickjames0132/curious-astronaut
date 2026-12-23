@@ -11,6 +11,11 @@ same call repairs it. The same call refines a visual the reader has seen
 (v9.108.0): the current module and their request, with their earlier
 requests so a follow-up ("no, the other arrow") makes sense.
 
+It runs on the **visualizer**'s model (v9.109.0, ``VISUALIZER_ID``), its own
+entry in ``config.llm.agents``, not the tutor's: the jobs differ, and a
+whole module per draft, refinement or repair makes it the course's costliest
+call, so the reader can pick a model for it alone.
+
 The prompt (``config.WIDGET_PROMPT``) carries two worked examples, the
 hand-written visuals of ``frontend/src/visuals/examples/``. They live in the
 frontend, where they are typechecked, linted and shown on the gallery, and
@@ -33,7 +38,7 @@ from pydantic_ai import Agent
 from pydantic_ai.settings import ModelSettings
 
 from ... import factory, prompts, streams
-from .config import AGENT_ID, WIDGET_PROMPT
+from .config import VISUALIZER_ID, WIDGET_PROMPT
 
 log = logging.getLogger(__name__)
 
@@ -183,5 +188,5 @@ def write_widget(
         parts.append("Change the visual as asked and return the whole module.")
     else:
         parts.append("Write the visual.")
-    result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(AGENT_ID)))
+    result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(VISUALIZER_ID)))
     return extract_code(result.output)

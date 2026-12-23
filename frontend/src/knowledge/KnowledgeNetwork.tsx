@@ -50,6 +50,9 @@ import {
   type KnowledgePaper,
 } from '../api'
 import Lightbox from '../figures/Lightbox'
+import TutorWidget from '../visuals/TutorWidget'
+import VisualModal from '../visuals/VisualModal'
+import { openVisual, useVisual, useWorkingVisuals } from '../visuals/jobs'
 import { useAppDispatch, useAppSelector } from '../store'
 import { conceptsCleared } from '../store/highlight'
 import {
@@ -66,6 +69,7 @@ import {
   knowledgeUnhidden,
   knowledgeHiddenChanged,
   knowledgeSynthesized,
+  knowledgeVisualKept,
   type ThreadRecord,
 } from '../store/explorations'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
@@ -91,6 +95,8 @@ import {
   fitNeeds,
   isCurrentMap,
   hiddenBetween,
+  lessonText,
+  withoutImageMarks,
   missingChildren,
   nameKey,
   redundancy,
@@ -276,6 +282,14 @@ export default function KnowledgeNetwork({
   // A lesson image enlarged full-screen (v8.24.0); held here, outside the
   // sliding panel, like the other tools' lightboxes.
   const [enlarged, setEnlarged] = useState<AnswerFigure | null>(null)
+  // Items' interactive visuals (v9.109.0): each a job (`visuals/jobs`)
+  // under this thread's key, so they're drawn in the background, several at
+  // once, ring their nodes while Nova works and spin the card home; shown
+  // in the lesson, and full screen on request.
+  const visualPrefix = `knowledge:${threadId}:visual:`
+  const [fullScreen, setFullScreen] = useState<string | null>(null)
+  const closeFullScreen = useCallback(() => setFullScreen(null), [])
+  const drawing = useWorkingVisuals(visualPrefix)
   // Items picked to check off together (v8.17.0): shift-click toggles one,
   // an alt-drag box adds the nodes inside it, as on the citation graph. Not
   // saved: a selection is a moment's gesture, not part of the course. Since
@@ -549,9 +563,11 @@ export default function KnowledgeNetwork({
     if (phrase?.state === 'working') busy.add(phrase.nodeId)
     for (const nodeId of Object.keys(map?.nodes ?? {}))
       if (writing(nodeId) || refitting.has(nodeId)) busy.add(nodeId)
+    // And one whose interactive visual Nova is drawing (v9.109.0).
+    for (const key of drawing) busy.add(key.slice(visualPrefix.length))
     return busy.size === expanding.size ? expanding : busy
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `writing` reads a module-level set; drafts change with it
-  }, [expanding, phrase, map?.nodes, writing, refitting, drafts])
+  }, [expanding, phrase, map?.nodes, writing, refitting, drafts, drawing, visualPrefix])
 
   // Hide items (v8.23.0; "Delete" until v8.26.0): never the paper, and with
   // them what only they needed and the syntheses they leave short. A note
@@ -841,6 +857,8 @@ export default function KnowledgeNetwork({
   const shownId = openId ?? lastOpen.current
   // A row unmounts without a mouseleave when its item opens.
   useEffect(() => setPointedId(null), [shownId])
+  // The shown item's visual job, if one has begun (v9.109.0).
+  const shownVisual = useVisual(visualPrefix + (shownId ?? ''))
 
   // Same outer structure as below, so the canvas element (and its size
   // observer) survives the course arriving.
@@ -935,6 +953,45 @@ export default function KnowledgeNetwork({
         setSynthesisError(error instanceof Error ? error.message : 'Could not synthesize these'),
       )
       .finally(() => setSynthesizing(false))
+  }
+
+  /**
+   * What an item's visual is of: its title and its lesson as it is now
+   * (without image markers), and where each kept version goes.
+   *
+   * @param nodeId The item.
+   * @returns The job's spec.
+   */
+  function visualSpec(nodeId: string) {
+    const node = map!.nodes[nodeId]
+    return {
+      concept: node.title,
+      lesson: withoutImageMarks(lessonText(node) ?? '') || undefined,
+      onKept: (source: string) => dispatch(knowledgeVisualKept({ threadId, nodeId, source })),
+    }
+  }
+
+  /**
+   * An item's visual, as a view of its job.
+   *
+   * @param nodeId The item.
+   * @param inLesson In the lesson, offering ⤢; otherwise full screen, offering ✕.
+   * @returns The view.
+   */
+  function visualOf(nodeId: string, inLesson = true) {
+    const spec = visualSpec(nodeId)
+    return (
+      <TutorWidget
+        key={visualPrefix + nodeId}
+        visualKey={visualPrefix + nodeId}
+        concept={spec.concept}
+        lesson={spec.lesson}
+        initial={map!.nodes[nodeId].visual}
+        onKept={spec.onKept}
+        onFullScreen={inLesson ? () => setFullScreen(nodeId) : undefined}
+        onClose={inLesson ? undefined : closeFullScreen}
+      />
+    )
   }
 
   return (
@@ -1113,10 +1170,19 @@ export default function KnowledgeNetwork({
           onChat={(passage) => chat(shownId, passage)}
           onExpandPhrase={(passage) => expandPassage(shownId, passage)}
           phrase={phrase}
+          visual={shownVisual || map.nodes[shownId].visual ? visualOf(shownId) : null}
+          onShowVisual={(nodeId) =>
+            openVisual(visualPrefix + nodeId, visualSpec(nodeId), map.nodes[nodeId].visual)
+          }
           onClose={close}
         />
       )}
       <Lightbox figure={enlarged} onClose={() => setEnlarged(null)} />
+      {fullScreen && map.nodes[fullScreen] && (
+        <VisualModal concept={map.nodes[fullScreen].title} onClose={closeFullScreen}>
+          {visualOf(fullScreen, false)}
+        </VisualModal>
+      )}
     </div>
   )
 }

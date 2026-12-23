@@ -81,6 +81,12 @@ export interface KnowledgeNode {
    */
   summary?: string
   /**
+   * Its interactive visual (v9.109.0): the module Nova wrote when the reader
+   * asked "Show me", and the version they last had on screen after refining
+   * it. Kept through a rewrite of the lesson (Regenerate makes a new one).
+   */
+  visual?: string
+  /**
    * The items its lesson's closing "How it fits in" section was written for
    * (v8.23.0), sorted ids: when the items needing it change, that section
    * alone is rewritten (`fitIsStale`).
