@@ -52,7 +52,7 @@ import {
 import Lightbox from '../figures/Lightbox'
 import TutorWidget from '../visuals/TutorWidget'
 import VisualModal from '../visuals/VisualModal'
-import { openVisual, useVisual, useWorkingVisuals } from '../visuals/jobs'
+import { openVisual, useVisual, useWorkingVisuals, type VisualChat } from '../visuals/jobs'
 import { useAppDispatch, useAppSelector } from '../store'
 import { conceptsCleared } from '../store/highlight'
 import {
@@ -70,6 +70,7 @@ import {
   knowledgeHiddenChanged,
   knowledgeSynthesized,
   knowledgeVisualKept,
+  knowledgeVisualChat,
   type ThreadRecord,
 } from '../store/explorations'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
@@ -979,6 +980,7 @@ export default function KnowledgeNetwork({
       concept: node.title,
       lesson: withoutImageMarks(lessonText(node) ?? '') || undefined,
       onKept: (source: string) => dispatch(knowledgeVisualKept({ threadId, nodeId, source })),
+      onChat: (chat: VisualChat) => dispatch(knowledgeVisualChat({ threadId, nodeId, chat })),
     }
   }
 
@@ -998,7 +1000,9 @@ export default function KnowledgeNetwork({
         concept={spec.concept}
         lesson={spec.lesson}
         initial={map!.nodes[nodeId].visual}
+        chat={map!.nodes[nodeId].visualChat}
         onKept={spec.onKept}
+        onChat={spec.onChat}
         onFullScreen={inLesson ? () => setFullScreen(nodeId) : undefined}
         onClose={inLesson ? undefined : closeFullScreen}
       />
@@ -1203,7 +1207,12 @@ export default function KnowledgeNetwork({
           phrase={phrase}
           visual={shownVisual || map.nodes[shownId].visual ? visualOf(shownId) : null}
           onShowVisual={(nodeId) =>
-            openVisual(visualPrefix + nodeId, visualSpec(nodeId), map.nodes[nodeId].visual)
+            openVisual(
+              visualPrefix + nodeId,
+              visualSpec(nodeId),
+              map.nodes[nodeId].visual,
+              map.nodes[nodeId].visualChat,
+            )
           }
           onClose={close}
         />

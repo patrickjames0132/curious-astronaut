@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.8.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.9.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1997,6 +1997,12 @@ than deleted so the plan doesn't get re-proposed.
           Refine; the visualizer has its own model; a failure always says
           why. The story:
           `docs/history/nova-and-lectures/v10.1.0-visuals-in-the-knowledge-graph.md`.
+        - **A conversation with the visualizer shipped in v10.9.0**: Refine
+          became a multi-turn chat at the foot of the visual, where Nova
+          changes it (with a version chip) or answers in words, its status
+          waiting in the thread, the conversation kept on the node. The
+          story:
+          `docs/history/nova-and-lectures/v10.9.0-a-conversation-with-the-visualizer.md`.
         - **What's left** (listed 2026-12-22, after step 3). Patrick put
           two items ahead of the rest ("they are higher priority"); both
           shipped in v10.4.0, so figures lead now:

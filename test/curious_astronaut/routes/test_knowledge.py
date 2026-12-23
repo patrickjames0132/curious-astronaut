@@ -627,9 +627,9 @@ def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
     a fresh one (Regenerate)."""
     calls = []
 
-    def write_widget(concept, lesson, previous, problems, current="", asked="", earlier=None):
+    def write_widget(concept, lesson, previous, problems, current="", asked="", turns=None, on_screen=""):
         calls.append((concept, lesson, previous, problems))
-        return f"return {len(calls)}"
+        return knowledge.tutor.widgets.WidgetAnswer(f"return {len(calls)}")
 
     monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
     body = {"concept": " Momentum ", "lesson": "It averages."}
@@ -650,36 +650,60 @@ def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
     assert len(calls) == 3
 
 
-def test_a_refinement_is_written_fresh_and_only_the_kept_version_is_cached(client, monkeypatch):
-    """Refine (v9.108.0): the current visual, the request and the earlier
-    ones go to the tutor; the answer isn't cached, since the reader may step
-    back; the version they keep is."""
+def test_a_turn_is_answered_fresh_and_only_the_kept_version_is_cached(client, monkeypatch):
+    """The chat (v10.9.0, after v9.108.0's Refine): the current visual, the
+    message, the conversation and the version on screen go to the tutor; the
+    answer isn't cached, since the reader may step back; the version they
+    keep is. An answer in words comes back without a source."""
     calls = []
+    Turn = knowledge.tutor.widgets.Turn
+    WidgetAnswer = knowledge.tutor.widgets.WidgetAnswer
 
-    def write_widget(concept, lesson, previous, problems, current, asked, earlier):
-        calls.append((previous, problems, current, asked, earlier))
-        return f"return {len(calls)}"
+    def write_widget(concept, lesson, previous, problems, current, asked, turns, on_screen):
+        calls.append((previous, problems, current, asked, turns, on_screen))
+        if asked == "Why?":
+            return WidgetAnswer(None, "Because.")
+        return WidgetAnswer(f"return {len(calls)}", "I added it." if current else "")
 
     monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
     body = {"concept": "MCMC"}
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
 
-    refine = {**body, "current": "return 1", "request": " Add a graph ", "earlier": ["slower", " "]}
-    assert client.post("/api/knowledge/widget", json=refine).get_json() == {"source": "return 2"}
-    assert calls[-1] == ("", [], "return 1", "Add a graph", ["slower"])
+    conversation = [
+        {"from": "reader", "text": "slower"},
+        {"from": "nova", "text": "Slowed it.", "version": 2},
+        {"from": "nova", "text": " "},
+        "junk",
+        {"from": "nova", "text": "Odd version.", "version": "2"},
+    ]
+    turn = {**body, "current": "return 1", "request": " Add a graph ", "conversation": conversation, "onScreen": "2 of 2"}
+    answer = client.post("/api/knowledge/widget", json=turn).get_json()
+    assert answer == {"source": "return 2", "reply": "I added it."}
+    assert calls[-1] == (
+        "",
+        [],
+        "return 1",
+        "Add a graph",
+        [Turn(nova=False, text="slower"), Turn(nova=True, text="Slowed it.", version=2), Turn(nova=True, text="Odd version.")],
+        "2 of 2",
+    )
     # Not cached: the first draft still answers.
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
 
-    # Its repair carries the request, and isn't cached either.
-    repair = {**body, "previous": "return 2", "problems": ["NaN"], "request": "Add a graph"}
-    assert client.post("/api/knowledge/widget", json=repair).get_json() == {"source": "return 3"}
-    assert calls[-1] == ("return 2", ["NaN"], "", "Add a graph", [])
+    # A question is answered in words alone.
+    question = {**turn, "request": "Why?"}
+    assert client.post("/api/knowledge/widget", json=question).get_json() == {"reply": "Because."}
+
+    # A change's repair carries its request, and isn't cached either.
+    repair = {**body, "previous": "return 2", "problems": ["NaN"], "request": "Add a graph", "current": "return 1"}
+    assert client.post("/api/knowledge/widget", json=repair).get_json() == {"source": "return 4"}
+    assert calls[-1] == ("return 2", ["NaN"], "return 1", "Add a graph", None, "")
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
 
-    # A request with nothing to refine is just a first draft's call.
+    # A message with nothing to talk about is just a first draft's call.
     stray = {**body, "request": "Add a graph", "fresh": True}
-    assert client.post("/api/knowledge/widget", json=stray).get_json() == {"source": "return 4"}
-    assert calls[-1] == ("", [], "", "", [])
+    assert client.post("/api/knowledge/widget", json=stray).get_json() == {"source": "return 5"}
+    assert calls[-1] == ("", [], "", "", None, "")
 
     keep = client.post("/api/knowledge/widget/keep", json={**body, "source": "return 3"})
     assert keep.get_json() == {"kept": True}

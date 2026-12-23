@@ -3,9 +3,11 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: A visual asked of the tutor (v9.107.0): written, run, repaired once with the attempt
  * and what was wrong, and given up on with a notice and Try again if the repair fails too; Try
- * again and Regenerate ask afresh, past the cache. Refine (v9.108.0): the visual on screen, the
- * request and the earlier ones go to the tutor; versions stack with ← and →; a failed refinement
- * leaves the visual as it was; the version on screen is kept. Jobs (v10.1.0): checked by the
+ * again and Regenerate ask afresh, past the cache. The conversation (v10.9.0, after v9.108.0's
+ * Refine): the visual on screen, the message and what was said go to the tutor; a change is a
+ * reply with a version chip, a question an answer in words; versions are only ever added, and
+ * stack with ← and →; a failed change leaves the visual as it was, said in the thread with Try
+ * again; the version on screen is kept, and the conversation with its last versions. Jobs (v10.1.0): checked by the
  * page's checker, carrying on with the view gone, busy for the card home while Nova works, a kept
  * visual shown without asking Nova, and a version that breaks mid-play repaired in place.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
@@ -15,11 +17,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { VisualDeclinedError } from '../../src/api/knowledge'
 
 const writeWidget = vi.fn()
+const talkAboutWidget = vi.fn()
 const keepWidget = vi.fn()
 vi.mock('../../src/api/knowledge', async (importOriginal) => ({
   // The real error classes, so a decline is recognised (v10.4.0).
   ...(await importOriginal<typeof import('../../src/api/knowledge')>()),
   writeWidget: (...args: unknown[]) => writeWidget(...args),
+  talkAboutWidget: (...args: unknown[]) => talkAboutWidget(...args),
   keepWidget: (...args: unknown[]) => keepWidget(...args),
 }))
 // The sandbox, stood in for: the checker's frames by buttons that report a
@@ -86,6 +90,7 @@ afterEach(() => {
   cleanup()
   for (const key of used.splice(0)) forgetVisual(key)
   writeWidget.mockReset()
+  talkAboutWidget.mockReset()
   keepWidget.mockReset()
 })
 
@@ -101,15 +106,30 @@ async function showsUp(source: string) {
 }
 
 /**
- * Ask for a change in the Refine box.
+ * Say something to Nova in the box at the foot.
  *
- * @param request What to change.
+ * @param message What to say.
  */
-function ask(request: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: /What Nova should change/ }), {
-    target: { value: request },
+function ask(message: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: /What to say to Nova/ }), {
+    target: { value: message },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Refine' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+}
+
+/**
+ * The conversation, line by line, as the thread shows it.
+ *
+ * @returns Each line's text.
+ */
+function thread(): string[] {
+  return [...document.querySelectorAll('.vis-thread > .vis-line')].map((line) => {
+    // Each piece of text, spaced, as the eye reads the line.
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    const pieces: string[] = []
+    while (walker.nextNode()) pieces.push(walker.currentNode.textContent ?? '')
+    return pieces.join(' ').replace(/\s+/g, ' ').trim()
+  })
 }
 
 /**
@@ -146,7 +166,7 @@ describe('TutorWidget', () => {
     fireEvent.click(screen.getByText('frame refuses it'))
     expect(screen.getByText('Nova couldn’t draw “Momentum”.')).toBeTruthy()
     expect(screen.queryByTestId('sandbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
 
     writeWidget.mockResolvedValueOnce('return 3')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -163,72 +183,93 @@ describe('TutorWidget', () => {
     expect(await screen.findByText('Nova couldn’t draw this — try again.')).toBeTruthy()
   })
 
-  it('refines the visual on screen, stacking versions, and keeps the one shown', async () => {
-    writeWidget
-      .mockResolvedValueOnce('draft')
-      .mockResolvedValueOnce('slower')
-      .mockResolvedValueOnce('with a graph')
-    show({ concept: 'MCMC' })
+  it('talks about the visual on screen: a change makes a version, a question an answer', async () => {
+    writeWidget.mockResolvedValueOnce('draft')
+    talkAboutWidget
+      .mockResolvedValueOnce({ source: 'slower', reply: 'I slowed each step.' })
+      .mockResolvedValueOnce({ source: null, reply: 'Because the steps shrink.' })
+      .mockResolvedValueOnce({ source: 'with a graph', reply: '' })
+    const chat = vi.fn()
+    show({ concept: 'MCMC', onChat: chat })
     await showsUp('draft')
     expect(label()).toBeUndefined()
+    expect(thread()).toEqual([])
 
     ask('make it slower')
-    expect(screen.getByRole('status').textContent).toMatch(/Nova is changing it: “make it slower”/)
-    expect(writeWidget).toHaveBeenLastCalledWith(
+    // Nova's reply waits in the thread, not on the bar's status line.
+    expect(screen.getByRole('status').textContent).toMatch(/Thinking it over…/)
+    expect(document.querySelector('.vis-shell-status')).toBeNull()
+    expect(talkAboutWidget).toHaveBeenLastCalledWith(
       {
         concept: 'MCMC',
         lesson: undefined,
         current: 'draft',
         request: 'make it slower',
-        earlier: [],
+        conversation: [],
+        onScreen: undefined,
       },
       expect.anything(),
     )
+    await waitFor(() => expect(screen.getByTestId('checker').dataset.source).toBe('slower'))
+    expect(screen.getByRole('status').textContent).toMatch(/Checking the change/)
     await showsUp('slower')
     expect(label()).toBe('Version 2 of 2: make it slower')
+    expect(thread()).toEqual(['make it slower', '✦ I slowed each step. v2'])
     expect(keepWidget).toHaveBeenLastCalledWith({
       concept: 'MCMC',
       lesson: undefined,
       source: 'slower',
     })
 
-    ask('add a graph beside it')
-    expect(writeWidget).toHaveBeenLastCalledWith(
-      expect.objectContaining({ current: 'slower', earlier: ['make it slower'] }),
+    ask('why does it settle?')
+    expect(talkAboutWidget).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        current: 'slower',
+        onScreen: '2 of 2',
+        conversation: [
+          { from: 'reader', text: 'make it slower', version: undefined },
+          { from: 'nova', text: 'I slowed each step.', version: 2 },
+        ],
+      }),
       expect.anything(),
     )
-    await showsUp('with a graph')
-    expect(label()).toBe('Version 3 of 3: add a graph beside it')
+    await waitFor(() => expect(thread()).toContain('✦ Because the steps shrink.'))
+    expect(screen.queryByTestId('checker')).toBeNull()
+    expect(label()).toBe('Version 2 of 2: make it slower')
 
+    // Back to the first draft, then a change from it: versions are only ever added.
     fireEvent.click(screen.getByRole('button', { name: 'Previous version' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Previous version' }))
-    expect(label()).toBe('Version 1 of 3: First draft')
-    expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
+    expect(label()).toBe('Version 1 of 2: First draft')
     expect(keepWidget).toHaveBeenLastCalledWith({
       concept: 'MCMC',
       lesson: undefined,
       source: 'draft',
     })
-    expect(
-      (screen.getByRole('button', { name: 'Previous version' }) as HTMLButtonElement).disabled,
-    ).toBe(true)
-
-    // A change made from an earlier version drops the ones after it.
-    writeWidget.mockResolvedValueOnce('bigger')
-    ask('make it bigger')
-    expect(writeWidget).toHaveBeenLastCalledWith(
-      expect.objectContaining({ current: 'draft', earlier: [] }),
+    ask('add a graph beside it')
+    expect(talkAboutWidget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ current: 'draft', onScreen: '1 of 2' }),
       expect.anything(),
     )
-    await showsUp('bigger')
-    expect(label()).toBe('Version 2 of 2: make it bigger')
+    await showsUp('with a graph')
+    expect(label()).toBe('Version 3 of 3: add a graph beside it')
+    expect(thread().at(-1)).toBe('✦ I changed it. v3')
+
+    // A reply's chip shows its version.
+    fireEvent.click(screen.getByRole('button', { name: 'v2' }))
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('slower')
+    expect(label()).toBe('Version 2 of 3: make it slower')
+
+    // The conversation goes to its keeper, with the versions.
+    const saved = chat.mock.lastCall![0]
+    expect(saved.versions.map((version: { id: number }) => version.id)).toEqual([1, 2, 3])
+    expect(saved.messages).toHaveLength(6)
   })
 
-  it('leaves the visual as it was when a refinement fails, and tries it again on request', async () => {
-    writeWidget
-      .mockResolvedValueOnce('draft')
-      .mockResolvedValueOnce('broken')
-      .mockResolvedValueOnce('still broken')
+  it('leaves the visual as it was when a change fails, said in the thread, and tries it again', async () => {
+    writeWidget.mockResolvedValueOnce('draft').mockResolvedValueOnce('still broken')
+    talkAboutWidget
+      .mockResolvedValueOnce({ source: 'broken', reply: 'I added a graph.' })
+      .mockResolvedValueOnce({ source: 'graph', reply: 'I added a graph.' })
     show({ concept: 'MCMC' })
     await showsUp('draft')
 
@@ -243,21 +284,24 @@ describe('TutorWidget', () => {
     await waitFor(() => expect(screen.getByTestId('checker').dataset.source).toBe('still broken'))
     fireEvent.click(screen.getByText('frame refuses it'))
 
-    expect(screen.getByText(/Nova couldn’t make that change: “add a graph”/)).toBeTruthy()
+    expect(thread().at(-1)).toMatch(/^✦ I couldn’t make that change. The visual is as it was./)
+    expect(thread().at(-1)).toMatch(/It has no title./)
     expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
     expect(keepWidget).toHaveBeenCalledTimes(1)
 
-    writeWidget.mockResolvedValueOnce('graph')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(writeWidget).toHaveBeenLastCalledWith(
+    // The message is sent again, not added again.
+    expect(talkAboutWidget).toHaveBeenLastCalledWith(
       expect.objectContaining({ current: 'draft', request: 'add a graph' }),
       expect.anything(),
     )
     await showsUp('graph')
     expect(label()).toBe('Version 2 of 2: add a graph')
+    expect(thread().filter((line) => line === 'add a graph')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
-  it('says why when Nova declines a draft or a change, without a Try again (v10.4.0)', async () => {
+  it('says why when Nova declines a draft, without a Try again (v10.4.0); a change it says no to is a reply', async () => {
     writeWidget.mockRejectedValueOnce(new VisualDeclinedError('“We” is not an idea to picture.'))
     show({ concept: 'We' })
     expect(await screen.findByText('Nova didn’t draw “We”.')).toBeTruthy()
@@ -265,16 +309,15 @@ describe('TutorWidget', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     cleanup()
 
-    writeWidget
-      .mockResolvedValueOnce('draft')
-      .mockRejectedValueOnce(new VisualDeclinedError('A visual can’t taste of anything.'))
+    writeWidget.mockResolvedValueOnce('draft')
+    talkAboutWidget.mockResolvedValueOnce({
+      source: null,
+      reply: 'A visual can’t taste of anything.',
+    })
     show({ concept: 'MCMC' })
     await showsUp('draft')
     ask('make it taste better')
-    expect(
-      await screen.findByText(/Nova didn’t make that change: “make it taste better”/),
-    ).toBeTruthy()
-    expect(screen.getByText('A visual can’t taste of anything.')).toBeTruthy()
+    await waitFor(() => expect(thread().at(-1)).toBe('✦ A visual can’t taste of anything.'))
     expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
@@ -290,11 +333,12 @@ describe('TutorWidget', () => {
     )
     await showsUp('two')
     expect(label()).toBe('Version 2 of 2: Regenerated')
+    expect(thread()).toEqual(['✦ Drew it afresh. v2'])
   })
 
   it('starts from a kept visual without asking Nova, and tells its keeper each version', async () => {
     const kept = vi.fn()
-    writeWidget.mockResolvedValueOnce('slower')
+    talkAboutWidget.mockResolvedValueOnce({ source: 'slower', reply: 'Slower now.' })
     const { key } = show({ concept: 'MDP', initial: 'kept', onKept: kept })
     expect(screen.getByTestId('sandbox').dataset.source).toBe('kept')
     expect(writeWidget).not.toHaveBeenCalled()
@@ -304,7 +348,7 @@ describe('TutorWidget', () => {
     ask('make it slower')
     // Busy while Nova works: the card home's spinner.
     expect(isBusy(key)).toBe(true)
-    expect(writeWidget).toHaveBeenLastCalledWith(
+    expect(talkAboutWidget).toHaveBeenLastCalledWith(
       expect.objectContaining({ current: 'kept', request: 'make it slower' }),
       expect.anything(),
     )
@@ -313,6 +357,27 @@ describe('TutorWidget', () => {
     expect(isBusy(key)).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Previous version' }))
     expect(kept).toHaveBeenLastCalledWith('kept')
+  })
+
+  it('brings back a kept conversation, its versions and the one on screen', () => {
+    const chat = {
+      versions: [
+        { id: 3, source: 'three', request: 'slower', label: 'slower' },
+        { id: 4, source: 'four', request: 'bigger', label: 'bigger' },
+      ],
+      messages: [
+        { id: 1, from: 'nova' as const, text: 'I drew the first.', version: 1 },
+        { id: 2, from: 'reader' as const, text: 'slower' },
+        { id: 3, from: 'nova' as const, text: 'Slower now.', version: 3 },
+      ],
+    }
+    show({ concept: 'MDP', initial: 'three', chat })
+    expect(screen.getByTestId('sandbox').dataset.source).toBe('three')
+    expect(label()).toBe('Version 3 of 4: slower')
+    expect(thread()).toEqual(['✦ I drew the first. v1', 'slower', '✦ Slower now. v3'])
+    // A version the saved conversation no longer keeps: its chip can't show it.
+    expect((screen.getByRole('button', { name: 'v1' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(writeWidget).not.toHaveBeenCalled()
   })
 
   it('carries on with the view gone, checked all the same, and shows the result on return', async () => {
@@ -360,7 +425,7 @@ describe('TutorWidget', () => {
     writeWidget
       .mockResolvedValueOnce('draft')
       .mockReturnValueOnce(new Promise<string>((resolve) => (regenerated = resolve)))
-      .mockReturnValueOnce(new Promise<string>(() => undefined))
+    talkAboutWidget.mockReturnValueOnce(new Promise(() => undefined))
     const { key } = show({ concept: 'Bayes' })
     await showsUp('draft')
 
@@ -378,11 +443,12 @@ describe('TutorWidget', () => {
     expect(screen.getByTestId('sandbox').dataset.source).toBe('draft')
 
     ask('add a graph')
-    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Stop refining' }))
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop Nova’s reply' }))
     expect(isBusy(key)).toBe(false)
-    expect(screen.getByRole('button', { name: 'Refine' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy()
     expect(label()).toBeUndefined()
+    expect(thread()).toEqual(['✦ Stopped.', 'add a graph', '✦ Stopped.'])
   })
 
   it('opens the code under Nova’s bar, before the visual, and offers ✕ when it is full screen', async () => {

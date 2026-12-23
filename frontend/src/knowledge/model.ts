@@ -27,6 +27,7 @@ import type {
   LessonGrounding,
   PaperRef,
 } from '../api'
+import type { VisualChat } from '../visuals/jobs'
 
 /** A node's kind: the paper, a concept, or a synthesis (v8.23.0). */
 export type KnowledgeNodeKind = KnowledgeKind | 'synthesis'
@@ -86,6 +87,11 @@ export interface KnowledgeNode {
    * it. Kept through a rewrite of the lesson (Regenerate makes a new one).
    */
   visual?: string
+  /**
+   * The conversation about its visual (v10.9.0), with its last few versions,
+   * so a reload brings the thread back and Nova remembers what was said.
+   */
+  visualChat?: VisualChat
   /**
    * The items its lesson's closing "How it fits in" section was written for
    * (v8.23.0), sorted ids: when the items needing it change, that section

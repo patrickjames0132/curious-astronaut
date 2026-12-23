@@ -858,7 +858,9 @@ branch, the way the assistant shows figures in its answers.
   rings its node with the breakdown's dashes and spins the paper's card on
   the home page. The version on screen is kept on the node (`visual`,
   `knowledgeVisualKept`) and survives a rewrite of the lesson; Regenerate
-  makes a new one.
+  makes a new one. The conversation about it (v10.9.0) is kept there too
+  (`visualChat`, `knowledgeVisualChat`), with its last few versions, so a
+  reload brings the thread back.
 - **Markers in the lesson, like an answer's.** The tutor writes a
   `<<FIG n>>` line after each image's paragraph, the slot-tagged `images`
   sit on the node, and the panel splits it with the shared `figures/split`

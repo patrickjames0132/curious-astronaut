@@ -258,35 +258,65 @@ def _widget_concept(payload: dict[str, Any]) -> str:
     return " ".join(str(payload.get("concept") or "").split())[:WIDGET_CONCEPT_LIMIT]
 
 
+def _widget_turns(payload: dict[str, Any]) -> list[tutor.widgets.Turn]:
+    """A request's conversation so far, as turns (v10.9.0).
+
+    Args:
+        payload: The request body; ``conversation`` is a list of
+            ``{from: "reader" | "nova", text, version?}``.
+
+    Returns:
+        The turns that say something, oldest first, at most 40.
+    """
+    turns = []
+    for item in payload.get("conversation") or []:
+        if not isinstance(item, dict) or not str(item.get("text") or "").strip():
+            continue
+        version = item.get("version")
+        turns.append(
+            tutor.widgets.Turn(
+                nova=item.get("from") == "nova",
+                text=str(item["text"]),
+                version=version if isinstance(version, int) and version > 0 else None,
+            )
+        )
+    return turns[-40:]
+
+
 @bp.post("/api/knowledge/widget")
 def api_widget() -> ResponseReturnValue:
-    """Write an interactive visual for a concept (v9.107.0), repair one, or refine one.
+    """Write an interactive visual for a concept (v9.107.0), repair one, or talk about one.
 
     The tutor writes the visual as a TSX module in the free-form format
     (a React component inside the house kit); the frontend compiles, checks
     and runs it in its sandbox. A failed attempt comes back with ``previous``
     and ``problems``, and the answer is the repaired visual. ``current`` with
-    a ``request`` asks for a refinement (v9.108.0), with the reader's
-    ``earlier`` requests; a repair of a refinement carries its ``request``.
+    a ``request`` is a turn of the conversation about the visual (v10.9.0,
+    replacing v9.108.0's one-shot Refine): the reader's message, the
+    ``conversation`` so far and which version is ``onScreen``. Nova answers
+    with a ``reply`` and, when it changed the visual, its ``source``; a
+    repair of a change carries its ``request``.
 
     Visuals are cached by concept and lesson. A first draft or its repair is
     cached here, and ``fresh: true`` (Regenerate, and Try again after a
     failure) skips the cached one and replaces it, so asking again never
-    brings a broken or unwanted one back. A refinement isn't: the reader may
-    step back from it, so the frontend keeps the version they settle on
-    (``/api/knowledge/widget/keep``).
+    brings a broken or unwanted one back. A turn of the conversation isn't:
+    the reader may step back from it, so the frontend keeps the version they
+    settle on (``/api/knowledge/widget/keep``).
 
     Body:
         ``{concept, lesson?, previous?, problems?: [str], current?,
-        request?, earlier?: [str], fresh?: bool}``.
+        request?, conversation?: [{from, text, version?}], onScreen?,
+        fresh?: bool}``.
 
     Returns:
-        ``{source}``, or ``{declined: reason}`` when the visualizer judged
-        the concept or the change not worth drawing (v10.4.0, uncached);
-        HTTP 400 without a concept, 503 when the visualizer has
-        no model set up, 502 when the model fails, each ``error`` saying why
-        (``agents.failures``, v10.1.0) so the reader knows whether trying
-        again can help.
+        ``{source}`` for a draft or a repair; ``{reply, source?}`` for a turn
+        of the conversation, with no source when Nova answered in words
+        alone; ``{declined: reason}`` when the visualizer judged a draft not
+        worth drawing (v10.4.0, uncached); HTTP 400 without a concept, 503
+        when the visualizer has no model set up, 502 when the model fails,
+        each ``error`` saying why (``agents.failures``, v10.1.0) so the
+        reader knows whether trying again can help.
     """
     payload = request.get_json(silent=True) or {}
     concept = _widget_concept(payload)
@@ -297,10 +327,9 @@ def api_widget() -> ResponseReturnValue:
     problems = [str(item) for item in payload.get("problems") or [] if str(item).strip()][:40]
     current = str(payload.get("current") or "")
     asked = str(payload.get("request") or "").strip()
-    earlier = [str(item) for item in payload.get("earlier") or [] if str(item).strip()][:20]
     repair = bool(previous.strip() and problems)
-    refining = bool(asked and (current.strip() or repair))
-    fresh = repair or refining or payload.get("fresh") is True
+    talking = bool(asked and current.strip() and not repair)
+    fresh = repair or talking or payload.get("fresh") is True
 
     key = _widget_key(concept, lesson)
     cached = None if fresh else cache.get(key)
@@ -314,16 +343,28 @@ def api_widget() -> ResponseReturnValue:
             }
         ), 503
     try:
-        source = tutor.widgets.write_widget(
-            concept, lesson, previous, problems, current, asked if refining else "", earlier
+        answer = tutor.widgets.write_widget(
+            concept,
+            lesson,
+            previous,
+            problems,
+            current,
+            asked if talking or repair else "",
+            _widget_turns(payload) if talking else None,
+            str(payload.get("onScreen") or "") if talking else "",
         )
     except tutor.widgets.VisualDeclined as decline:
         return jsonify({"declined": decline.reason})
     except Exception as error:
         log.exception("widget writing failed for %r", concept)
         return jsonify({"error": failure_message("draw this", error)}), 502
-    result = {"source": source}
-    if not refining:
+    if talking:
+        result: dict[str, str] = {"reply": answer.reply}
+        if answer.source is not None:
+            result["source"] = answer.source
+        return jsonify(result)
+    result = {"source": answer.source or ""}
+    if not repair or not asked:
         cache.set(key, result)
     return jsonify(result)
 
