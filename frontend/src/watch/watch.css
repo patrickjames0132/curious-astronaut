@@ -1,0 +1,274 @@
+/* Nova keeps watch's inbox (stage 1, v10.10.0). `WatchModal` shows it as
+   the house modal, as Skills and the Library are (the same scrim, card and
+   header; the entrance and exit live with theirs in index.css): one height
+   whatever it holds, with only the findings scrolling. */
+.watch-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Below the tour's 60–62, so its spotlight can single the card out. */
+  z-index: 50;
+}
+.watch-modal {
+  width: min(680px, 92vw);
+  height: min(640px, 85vh);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px var(--shadow);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.watch-modal .watch-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.watch-inbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.watch-inbox > :not(.watch-groups) {
+  flex-shrink: 0;
+}
+.watch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.watch-check {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.watch-check:hover,
+.watch-check:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+/* Check now while a check runs: the same pill in the working ring
+   (ui/workingRing.css), saying Checking with ui/WorkingDots, and Stop
+   under the pointer. Both labels share one grid cell, so the pill is as
+   wide as the wider and hovering never changes its size (as the visuals'
+   Stop, v10.5.1); only visibility swaps. Stopping is the same pill, not
+   pressable. */
+.watch-checking {
+  display: inline-flex;
+  align-items: baseline;
+  cursor: default;
+}
+.watch-stoppable {
+  display: inline-grid;
+  cursor: pointer;
+}
+.watch-stoppable .watch-working,
+.watch-stoppable .watch-stop {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.watch-stoppable .watch-stop,
+.watch-stoppable:hover .watch-working,
+.watch-stoppable:focus-visible .watch-working {
+  visibility: hidden;
+}
+.watch-stoppable:hover .watch-stop,
+.watch-stoppable:focus-visible .watch-stop {
+  visibility: visible;
+}
+/* Under the pointer the ring gives way to Stop's ink. */
+.watch-stoppable:hover,
+.watch-stoppable:focus-visible {
+  border-color: var(--stop-ink);
+  box-shadow: none;
+  color: var(--stop-ink);
+}
+.watch-stoppable:hover::after,
+.watch-stoppable:focus-visible::after {
+  display: none;
+}
+.watch-stop-glyph {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.watch-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.watch-mark-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.watch-note,
+.watch-error,
+.watch-empty {
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.watch-error {
+  color: var(--danger, #e07a7a);
+}
+.watch-groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* Room for the scrollbar beside the cards. */
+  padding-right: 4px;
+}
+.watch-group-name {
+  margin: 4px 0 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.watch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 8px 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.watch-item.unread {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.watch-dot {
+  position: absolute;
+  top: 16px;
+  left: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.watch-item-body {
+  flex: 1;
+  min-width: 0;
+}
+.watch-title {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-title:hover,
+.watch-title:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+.watch-facts,
+.watch-ties {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.watch-why,
+.watch-summary {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.watch-summary {
+  color: var(--muted);
+}
+.watch-dismiss {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.watch-dismiss:hover,
+.watch-dismiss:focus-visible {
+  background: var(--chip);
+  color: var(--text-strong);
+  outline: none;
+}
+/* The rail's Sentinel item: its count, a bubble on the glyph's corner. */
+.watch-glyph {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.watch-count {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.watch-glyph .spin {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  width: 10px;
+  height: 10px;
+}

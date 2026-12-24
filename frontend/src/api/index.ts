@@ -19,6 +19,7 @@
  *   settings — the settings modal's config-file read/write
  *   skylab   — the reader's workspace of notes on disk (Skylab, v9.17.0)
  *   skills   — the reader's own skills for Nova, a folder of Markdown files
+ *   watch    — Nova keeps watch: Sentinel's inbox (v10.10.0)
  *   sse      — the shared text/event-stream reader (internal)
  *
  * Authors:
@@ -39,3 +40,4 @@ export * from './sessions'
 export * from './settings'
 export * from './skylab'
 export * from './skills'
+export * from './watch'

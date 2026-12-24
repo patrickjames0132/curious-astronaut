@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.9.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.10.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2679,6 +2679,25 @@ than deleted so the plan doesn't get re-proposed.
       - **Sources:** the selected provider (S2 or OpenAlex) plus the web
         scout for news.
       Also covers the brainstorm's "What's new since you last looked".
+      - **Stages**, each its own minor version:
+        1. ~~**Sentinel and its inbox, with Check now.**~~ **Shipped
+           v10.10.0**: the papers opened in each exploration saved in the
+           last `recent_days`, one pool per exploration, at most 5 picks
+           with a why, in a centred inbox modal opened from a stand-in rail
+           item; see
+           [docs/history](docs/history/nova-and-lectures/v10.10.0-nova-keeps-watch-stage-1-sentinel.md).
+        2. **The schedule**: catch up at launch, then a timer (weekly by
+           default, a setting). The first check's look-back becomes one
+           schedule period (Patrick, 2026-12-23: not a setting of its own).
+        3. Pins, the weekly briefing and news, "your question got
+           answered", Welcome back, a full-page inbox; the notification
+           sound.
+      - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
+        Sentinel item with its unread count, not the app's top-right, which
+        has no top bar and where Nova's astronaut sits.
+      - **Open:** if one famous paper's citers crowd an exploration's quieter papers out
+        of the picks: a per-paper quota on the shortlist (recommended) or
+        picks per paper.
 
 - [ ] **Related Works: a card of its own, glowing white** *(From Patrick,
       2026-12-21; not yet shaped.)* A new card on the paper's home for the

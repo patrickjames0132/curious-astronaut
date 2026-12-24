@@ -1817,6 +1817,72 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'sentinel-model',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Model',
+    hint: 'The LLM that picks, from what’s new around your recent explorations, the few papers that matter, with a line on why. One call per exploration per check, unattended, so a cheap model does well; it started on the summarizer’s. Not set up, Sentinel still lists what it finds, ranked without its picks.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="sentinel" models={models} />
+    ),
+  },
+  {
+    key: 'sentinel-recent-days',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Watch explorations opened in the last',
+    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Empty = 30.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="sentinel"
+        extrasKey="recent_days"
+        fallback={30}
+        max={365}
+      />
+    ),
+  },
+  {
+    key: 'sentinel-picks',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Papers kept per exploration',
+    hint: 'The most new papers one check keeps for an exploration (up to 10), the ones that matter most to it. Empty = 5.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="sentinel"
+        extrasKey="picks"
+        fallback={5}
+        max={10}
+      />
+    ),
+  },
+  {
+    key: 'sentinel-related-from',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Related papers from',
+    hint: 'For each paper Sentinel watches, how many of its newest citers to ask Semantic Scholar for related papers, as Frontier does (0 to 20; 0 for citers only). Each is a provider call, and a check runs over every paper in every watched exploration, so it stays lower than Frontier’s. Empty = 5.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="sentinel"
+        extrasKey="related_from"
+        fallback={5}
+        min={0}
+        max={20}
+      />
+    ),
+  },
+  {
     key: 'sources-enabled',
     section: 'sources',
     page: 'general',

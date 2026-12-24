@@ -187,6 +187,20 @@ def test_a_config_from_before_figure_settings_still_loads():
     assert finder.model == "anthropic:claude-haiku-5-5"
 
 
+def test_a_config_from_before_sentinel_watches_on_the_summarizers_model():
+    """v10.10.0 added Sentinel; a config.json without its entry gets one on the
+    summarizer's model, the cheap one it already trusts, with its knobs."""
+    cfg = example_config()
+    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "sentinel"]
+    for agent in cfg["llm"]["agents"]:
+        if agent["id"] == "summarizer":
+            agent["model"] = "openai:gpt-5.4-mini"
+    loaded = Config.model_validate(cfg)
+    (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
+    assert watcher.model == "openai:gpt-5.4-mini"
+    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5}
+
+
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
     """v10.1.0 split the visualizer off the tutor; a config.json without its
     entry gets one carrying the tutor's model, so visuals keep the model they
