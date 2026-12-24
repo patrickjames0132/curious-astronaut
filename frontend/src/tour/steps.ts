@@ -400,10 +400,10 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Nova keeps watch: Sentinel looks for new papers around the papers you’ve opened in ' +
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
-      'on why. Check now looks at once (point at Checking to stop it); the count is what you ' +
-      'haven’t read. Click a paper to ' +
-      'open it in its exploration, or × to dismiss it for good. Which explorations, and how ' +
-      'many papers, are in Settings → Sentinel.',
+      'on why. It checks on its own every week while the app runs, and Check now looks at ' +
+      'once (point at Checking to stop it); the count is what you haven’t read. Click a ' +
+      'paper to open it in its exploration, or × to dismiss it for good. How often, which ' +
+      'explorations, and how many papers are in Settings → Sentinel.',
   },
   {
     target: '[data-tour="library-btn"]',

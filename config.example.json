@@ -160,7 +160,8 @@
         "extras": {
           "recent_days": 30,
           "picks": 5,
-          "related_from": 5
+          "related_from": 5,
+          "every_days": 7
         }
       }
     ]

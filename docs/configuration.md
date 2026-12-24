@@ -225,8 +225,9 @@ PDFs — see `sources.figures` below; its model is set on Settings ▸ Library �
 Figures, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
 matter to each recent exploration; extras `recent_days` (30, ≤365), `picks`
-(5, ≤10) and `related_from` (5, 0–20); a file from before it gets the entry
-at load, carrying the summarizer's model). Each entry:
+(5, ≤10), `related_from` (5, 0–20) and, since v10.14.0, `every_days` (7: how
+often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14); a
+file from before it gets the entry at load, carrying the summarizer's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

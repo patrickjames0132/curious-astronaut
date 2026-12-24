@@ -265,10 +265,46 @@
   line-height: 16px;
   text-align: center;
 }
-.watch-glyph .spin {
-  position: absolute;
-  top: -6px;
-  right: -8px;
-  width: 10px;
-  height: 10px;
+/* While a check runs (v10.14.0, Patrick: as the Library and Skylab show
+   theirs, no spinner on the mark): the beacon transmits, its arcs lit in
+   turn from the centre out, glowing at their brightest; open, the rail's
+   running pill in Sentinel's blue (the accent, its count's colour). */
+.sentinel-glyph.transmitting .sentinel-wave {
+  animation: sentinel-wave 1.6s ease-out infinite;
+}
+.sentinel-glyph.transmitting .sentinel-wave-outer {
+  animation-delay: 0.3s;
+}
+.sentinel-glyph.transmitting .sentinel-core {
+  fill: var(--accent);
+}
+@keyframes sentinel-wave {
+  0%,
+  100% {
+    opacity: 0.2;
+    stroke: currentColor;
+    filter: none;
+  }
+  30% {
+    opacity: 1;
+    stroke: var(--accent);
+    filter: drop-shadow(0 0 1.5px var(--accent));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still: lit, in the accent. */
+  .sentinel-glyph.transmitting .sentinel-wave {
+    animation: none;
+    stroke: var(--accent);
+  }
+}
+/* Doubled to outweigh `.rail-skylab-running`'s purple, whichever sheet
+   loads last. */
+.rail-skylab-running.rail-watch-working {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  color: color-mix(in srgb, var(--accent) 70%, var(--text-strong));
+}
+.rail-skylab-running.rail-watch-working .spin {
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
 }

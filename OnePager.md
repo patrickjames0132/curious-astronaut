@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.13.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.14.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2709,9 +2709,12 @@ than deleted so the plan doesn't get re-proposed.
            with a why, in a centred inbox modal opened from a stand-in rail
            item; see
            [docs/history](docs/history/nova-and-lectures/v10.10.0-nova-keeps-watch-stage-1-sentinel.md).
-        2. **The schedule**: catch up at launch, then a timer (weekly by
-           default, a setting). The first check's look-back becomes one
-           schedule period (Patrick, 2026-12-23: not a setting of its own).
+        2. ~~**The schedule.**~~ **Shipped v10.14.0**: Check automatically
+           (Off, Daily, Weekly by default, Every two weeks), a catch-up 20
+           seconds after launch, then a due-check every minute while
+           `serve` runs; a first check looks back one period; the inbox
+           says when the next is; see
+           [docs/history](docs/history/nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md).
         3. Pins, the weekly briefing and news, "your question got
            answered", Welcome back, a full-page inbox; the notification
            sound.

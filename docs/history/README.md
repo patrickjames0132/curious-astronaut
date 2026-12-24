@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.14.0` [Nova keeps watch, stage 2: Sentinel checks on its own while the app runs, daily, weekly or every two weeks, catching up at launch](nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md)
 - `v10.11.0` [Figures made interactive: ✦ on a figure in the Reader or on any figure card has Nova's visualizer rebuild it, in any chat](nova-and-lectures/v10.11.0-figures-made-interactive.md)
 - `v10.10.0` [Nova keeps watch, stage 1: Sentinel checks your recent explorations for new papers that matter, into an inbox, with Check now and Stop](nova-and-lectures/v10.10.0-nova-keeps-watch-stage-1-sentinel.md)
 - `v10.9.0` [A conversation with the visualizer: a multi-turn chat in place of Refine, its replies, status and version chips, kept on the node](nova-and-lectures/v10.9.0-a-conversation-with-the-visualizer.md)

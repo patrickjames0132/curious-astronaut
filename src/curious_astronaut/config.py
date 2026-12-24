@@ -561,8 +561,8 @@ class WebScoutExtras(ConfigModel):
 
 class SentinelExtras(ConfigModel):
     """Sentinel's knobs (Nova keeps watch, v10.10.0): which explorations it
-    follows, how widely it looks around each of their papers, and how many
-    findings one check keeps.
+    follows, how widely it looks around each of their papers, how many
+    findings one check keeps, and how often it checks on its own (v10.14.0).
     """
 
     recent_days: PositiveInt = Field(
@@ -584,6 +584,12 @@ class SentinelExtras(ConfigModel):
         description="For each watched paper, how many of its newest citers to ask S2 "
         "for related papers (Frontier's related papers); 0 for citers only. Each is a "
         "provider call, and a check runs over every watched paper.",
+    )
+    every_days: Literal[0, 1, 7, 14] = Field(
+        default=7,
+        description="How often Sentinel checks on its own while the app runs, in days: "
+        "daily (1), weekly (7) or every two weeks (14); 0 for only on Check now. A "
+        "check that's due when the app starts runs soon after (v10.14.0).",
     )
 
 
@@ -751,7 +757,7 @@ DEFAULT_AGENTS: tuple[dict, ...] = (
     {
         "id": "sentinel",
         "model": "anthropic:claude-haiku-5-5",
-        "extras": {"recent_days": 30, "picks": 5, "related_from": 5},
+        "extras": {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7},
     },
 )
 """Agents added after config files existed in the wild, with the entry an

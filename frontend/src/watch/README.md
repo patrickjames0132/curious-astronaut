@@ -15,7 +15,9 @@ WatchModal.tsx    — the inbox as a centred modal: the house dialog's shell
 WatchInbox.tsx    — the inbox's body: findings by exploration, Check now and
                     its progress, Mark all read, the keyless note
 WatchRailItem.tsx — the rail's Sentinel item (the beacon and its unread
-                    count, a spinner while a check runs) opening the modal
+                    count; while a check runs the beacon transmits, its
+                    arcs lit from the centre out, and open, a Checking…
+                    pill as Skylab's and the Library's) opening the modal
 useWatch.ts       — the inbox's store, shared by the item and the inbox,
                     polled while shown; checkNow, markRead, dismiss
 openFinding.ts    — the request to open a finding's paper in its exploration
@@ -60,10 +62,22 @@ watch.css         — the modal, the inbox and the count bubble
   pressed it says "Stopping" until the provider or model call under way
   returns (`services/watch`'s stop is cooperative), and explorations
   already checked keep their findings.
-- **Polling**: the store asks every 2 seconds while a check runs, else
-  every 5 minutes, and
-  only while something shows it. Read and dismiss change the screen at once,
-  then ask again.
+- **Polling** (`nextPollMs`): the store asks every 2 seconds while a check
+  runs; when the schedule's next check is due within 5 minutes, once it's
+  due; while one is due and not yet started, every 10 seconds for up to 2
+  minutes (the server starts it within a minute, 20 seconds after launch
+  for the catch-up); else every 5 minutes. Only while something shows it,
+  and the rail item always does. (Patrick, 2026-12-24: the catch-up check
+  had run unseen, the page's next ask 5 minutes off.) **Asked at once**
+  besides when the modal opens, and when an exploration is deleted or
+  renamed (`shell/useSessions`): its findings go with it, or take its new
+  name, and the poll alone left them on screen for up to 5 minutes. Read and dismiss change
+  the screen at once, then ask again.
+- **The schedule** (stage 2, v10.14.0): the status line adds when the
+  next check is ("Last checked 2 hours ago · next check in 7 days",
+  `untilText`; "soon" when one is due), its tooltip saying how often;
+  nothing with the schedule off. A scheduled check shows as Check now's
+  does.
 - **Read-only by default** (the ticket): Sentinel only lists; nothing is
   added to a graph or opened unless the reader clicks.
 

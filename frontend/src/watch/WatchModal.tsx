@@ -17,6 +17,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import DialogHeader from '../ui/DialogHeader'
 import { usePresence } from '../ui/usePresence'
+import { refresh } from './useWatch'
 import SentinelGlyph from './SentinelGlyph'
 import WatchInbox from './WatchInbox'
 
@@ -29,6 +30,12 @@ import WatchInbox from './WatchInbox'
  * @returns The modal, or null while closed.
  */
 export default function WatchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // Read afresh on every open: the rail item keeps the store polling, so
+  // opening alone wouldn't ask (v10.14.0).
+  useEffect(() => {
+    if (open) void refresh()
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
