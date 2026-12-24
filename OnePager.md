@@ -1867,7 +1867,7 @@ than deleted so the plan doesn't get re-proposed.
       - **Verified resources** — links to e.g. 3Blue1Brown's neural-network
         series. Never a URL taken straight from the model: a curated list or
         a confirmed lookup first.
-      - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0) — Brilliant.org-style
+      - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0; Mafs as a house part still open) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:
         no server render, nothing to install, and actually interactive.
@@ -2034,10 +2034,14 @@ than deleted so the plan doesn't get re-proposed.
           with ✦ Try the suggestion:
           `docs/history/nova-and-lectures/v10.15.0-reader-figures-and-suggestions.md`.
         - **Done** (Patrick, 2026-12-24, after v10.15.0: "I think we can
-          call what we have done for the KG done"). The rest of the list
-          (more than one visual per lesson, visuals on the pyramid cards,
-          paging at a visual's foot, Mafs back as a house part) was dropped,
-          not deferred.
+          call what we have done for the KG done"). More than one visual
+          per lesson, visuals on the pyramid cards and paging at a visual's
+          foot were dropped, not deferred. One item stays open:
+          - [ ] **Mafs back as a house part** (kept, Patrick, 2026-12-24):
+            for a concept that really is a function's graph, the free-form
+            visual uses Mafs's plotted functions, points and vectors
+            instead of hand-drawing them. Step 1's template (v9.97.0) drew
+            with Mafs; v9.107.0's free-form kit left it out.
 
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):
