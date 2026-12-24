@@ -1858,15 +1858,35 @@ than deleted so the plan doesn't get re-proposed.
         tool needs the course's ids, which `course_context` only shows as
         text today.
 
+      - **The paper's own lesson reads the full text** (Patrick, 2026-12-24).
+        Today the paper's node is taught from its abstract alone ("grounded
+        in its abstract — never invent results"), the one lesson where
+        inventing results matters most. Give it the paper's full text, as
+        Skylab reads it before writing code: the PDF's text where there is
+        one, falling back to the abstract when there isn't. Concept lessons
+        stay as they are (settled the same day: not the paper's passages,
+        and no researcher-style tools such as web search or S2/OpenAlex,
+        whose tool loops would slow every lesson for little gain on
+        textbook ideas). A lesson's grounding line (v9.76.0) only appears
+        when it built on the reader's library; whether the full text earns
+        a line of its own ("read from the paper") is open.
+
       **Later stages, deliberately out of v1:**
       - **Cross-paper memory of what you know.** Note this does *not* need
         user auth: `astronaut serve` is a local single-user install with
         `data/cache.db` already, so a known-concepts table there carries a
         reader's knowledge from one paper's course to the next. Auth only
         enters with a hosted deploy (see "A deploy strategy").
-      - **Verified resources** — links to e.g. 3Blue1Brown's neural-network
-        series. Never a URL taken straight from the model: a curated list or
-        a confirmed lookup first.
+      - **Verified resources: YouTube videos and tutorials only** (narrowed
+        by Patrick, 2026-12-24), e.g. 3Blue1Brown's neural-network series,
+        shown with each lesson. Never a URL taken from the model: the tutor
+        picks from candidates the server fetched, by a handle, the way the
+        lesson images work (`tutor/images.py`), so an invented link has
+        nowhere to come from. Each video shows its title and channel, and
+        the server checks it still exists. Open choice: YouTube's search
+        API (real video ids, needs a YouTube Data API key; the free daily
+        quota is plenty for one reader) or a short hand-picked list of
+        channels kept in the repo (no key, but it needs upkeep), or both.
       - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0; Mafs as a house part still open) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:
