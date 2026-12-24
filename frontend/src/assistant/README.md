@@ -149,6 +149,15 @@ reads and which tools it gets.
   and "Ask from … instead" says what Nova took it as and what a click asks
   instead, both from `store/chats`' `placePhrase`. Full screen, a General
   tag goes nowhere, since the chat is already there.
+  **A tag whose place has gone** (v10.12.0, Patrick) brings it back: a
+  paper "no longer in this exploration: click to open it here again"
+  (by the id its tag stamped, `store/chats`' `tagReopening`), a source
+  "click to add it back and open it there". A source removed from the
+  library, or a paper's tag from before keys (a random thread id names no
+  paper), keeps its label, has no click, and "has since been deleted". Each is found through `store/chats`' `tagThread`, so a paper
+  opened again in a new thread, or from another provider, picks its tags
+  back up, and an answer's links light there (`teacher/Teacher`'s
+  `elsewhere`).
 - **An answer from another view links there** (stage 4a, `teacher/Teacher`'s
   `elsewhere`). What it lights is in that view: a graph's papers, a Reader's
   passages, and since v9.71.0 a course's concepts. So clicking the answer, a

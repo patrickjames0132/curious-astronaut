@@ -72,6 +72,15 @@ export interface TurnTag {
   /** Asked in the source's Knowledge Graph, over its course (`library`
    *  only, 2026-12-22); absent for its home and Reader. */
   sourceTool?: 'knowledge'
+  /**
+   * The keys the paper is known by, provider-free where it can be
+   * (v10.12.0, `store/chats`'s `paperKeys`): its `provider:id` identity,
+   * `arxiv:<id>` and `doi:<doi>`. A paper's tag finds its thread by id, and
+   * by these once that thread is gone: the paper deleted and opened again,
+   * or opened from another provider, is found by the same tag. Absent on
+   * tags from before, which find only their own thread.
+   */
+  paperKeys?: string[]
 }
 
 export interface ChatMsg {
@@ -104,7 +113,7 @@ export interface ChatMsg {
    */
   typed?: boolean
   /**
-   * The figure card the reader pressed ✦ on (v10.11.0), its picture sent
+   * The figure card the reader pressed ✦ on (v10.12.0), its picture sent
    * with the question: shown on the turn, and sent again on a retry. User
    * turns only.
    */
@@ -260,7 +269,7 @@ export interface ChatMsg {
   respondedIn?: number
   /** Figures the agent pulled into this answer (assistant turns only). */
   figures?: AnswerFigure[]
-  /** Interactive visuals Nova had drawn from a figure (v10.11.0), under the
+  /** Interactive visuals Nova had drawn from a figure (v10.12.0), under the
    *  prose, each with the version kept and its conversation. Assistant turns only. */
   visuals?: AnswerVisual[]
   /** Library-retrieval summary — set only on the graph-free library-chat path

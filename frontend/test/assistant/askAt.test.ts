@@ -93,7 +93,7 @@ describe('asking where the router placed it', () => {
     expect(ask).toHaveBeenCalledOnce()
     expect(build).not.toHaveBeenCalled()
     const [asked, answer] = selectConversation(store.getState()).chat
-    expect(asked.tag).toEqual(tag)
+    expect(asked.tag).toMatchObject(tag)
     expect(answer.graphRefs).toEqual({ 2: 'dqn', 3: 'nfq' })
     expect(answer.cited).toEqual(['dqn'])
     expect(store.getState().transcript.byKey.atari.pendingDiscoveries.nodes[0].id).toBe('nfq')
