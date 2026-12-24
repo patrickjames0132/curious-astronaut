@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.16.0` [Nova keeps watch, stage 3 begins: Welcome back, after three days away, Nova's recap of where you left off in the explorations used last and what's new, with one step to start with](nova-and-lectures/v10.16.0-nova-keeps-watch-welcome-back.md)
 - `v10.15.0` [✦ on the Reader's figures, the PDF view's too; declines that suggest, with ✦ Try the suggestion; the visualizer's room to think](nova-and-lectures/v10.15.0-reader-figures-and-suggestions.md)
 - `v10.14.0` [Nova keeps watch, stage 2: Sentinel checks on its own while the app runs, daily, weekly or every two weeks, catching up at launch](nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md)
 - `v10.11.0` [Figures made interactive: ✦ on a figure in the Reader or on any figure card has Nova's visualizer rebuild it, in any chat](nova-and-lectures/v10.11.0-figures-made-interactive.md)

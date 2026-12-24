@@ -308,3 +308,146 @@
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   border-top-color: var(--accent);
 }
+
+/* Welcome back (v10.16.0): the inbox's shell, as tall as what it says.
+   Nova's recap and the step to start with on top in an accent-edged card;
+   then each exploration used last, its name a way in, with what's new and
+   where the reader stopped, a row each with its own way there. */
+.welcome-modal {
+  height: auto;
+  max-height: min(640px, 85vh);
+  width: min(560px, 92vw);
+}
+.welcome-body {
+  gap: 16px;
+  overflow-y: auto;
+}
+.welcome-next {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+}
+.welcome-next-text {
+  flex: 1;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.welcome-by {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+  color: color-mix(in srgb, var(--accent) 75%, var(--text-strong));
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.welcome-go {
+  white-space: nowrap;
+}
+.welcome-recap {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.welcome-start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.welcome-start .welcome-next-text {
+  font-size: 13px;
+}
+.welcome-start-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.welcome-exploration {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.welcome-used {
+  color: var(--muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.welcome-summary {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.welcome-facts {
+  margin: 0 0 2px;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.welcome-exploration:hover,
+.welcome-exploration:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+.welcome-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.welcome-section .watch-group-name {
+  margin: 0 0 2px;
+}
+.welcome-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.welcome-row-text {
+  margin: 0;
+  min-width: 0;
+}
+.welcome-row-text p {
+  margin: 0;
+}
+.welcome-titles {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.welcome-row-go {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.welcome-row-go:hover,
+.welcome-row-go:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}

@@ -29,7 +29,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { getSettings, locateSkylabFolder, locateSourceFolder, type Source } from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
@@ -41,6 +41,7 @@ import {
   loadGraph,
   openChat,
   openPaper,
+  openThread,
   openTool,
   providerSet,
   switchProvider,
@@ -96,9 +97,18 @@ import {
   SKYLAB_FOLLOW_EVENT,
   SKYLAB_OPEN_EVENT,
   SKYLAB_RETURN_EVENT,
+  requestSkylabOpen,
   type SkylabFollow,
 } from './skylab/openRequest'
-import { WATCH_OPEN_EVENT, type FindingAsked } from './watch/openFinding'
+import {
+  isInboxShown,
+  onInboxShown,
+  requestInboxOpen,
+  WATCH_OPEN_EVENT,
+  type FindingAsked,
+} from './watch/openFinding'
+import WelcomeModal from './watch/WelcomeModal'
+import { recordSeen, type Welcome, type WelcomeAction } from './api'
 import { lendExplorationOpener, setSkylabStatus, type SkylabTrip } from './skylab/readerTrip'
 import { keepChatInView } from './assistant/keepChatInView'
 import Tour from './tour/Tour'
@@ -361,6 +371,10 @@ export default function App() {
     [tourPhase, nova],
   )
   const [tourOpen, setTourOpen] = useState(false)
+  // Welcome back (v10.16.0): opening the app after three days away. Held
+  // below until no other modal is up; the tour waits for it in turn
+  // (Patrick: never over the setup modals).
+  const [welcome, setWelcome] = useState<Welcome | null>(null)
   const [tourStage, setTourStage] = useState<string | undefined>(undefined)
   // Whether the tour opened Nova's panel (so it closes it again on the way
   // out), and the panel's live state for that check inside a stable callback.
@@ -374,8 +388,8 @@ export default function App() {
   railOpenNow.current = railOpen
   useEffect(() => {
     // Held while the first-run setup is up: it leads, then the tour starts.
-    if (!setupOpen && !localStorage.getItem(TOUR_KEYS[tourPhase])) setTourOpen(true)
-  }, [tourPhase, setupOpen])
+    if (!setupOpen && !welcome && !localStorage.getItem(TOUR_KEYS[tourPhase])) setTourOpen(true)
+  }, [tourPhase, setupOpen, welcome])
   const closeTour = useCallback(() => {
     // Done, Skip, ✕, and Esc all count as "seen" — the auto-run never nags
     // twice; a re-run is a deliberate "?" click. Whatever a step staged open
@@ -461,6 +475,50 @@ export default function App() {
     working: workingSessionIds,
     dropSource,
   } = useExplorations()
+  // Welcome back (v10.16.0) is about the app, not one exploration (Patrick,
+  // 2026-12-24): every page load, and every return to the tab, tells the
+  // server the app is open, and after three days away it answers with the
+  // recap. It shows once nothing else is up (the gate on WelcomeModal below).
+  useEffect(() => {
+    let current = true
+    const tell = () => {
+      void recordSeen().then((found) => {
+        if (current && found) setWelcome(found)
+      })
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tell()
+    }
+    tell()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      current = false
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+  const inboxShown = useSyncExternalStore(onInboxShown, isInboxShown)
+  const welcomeStore = useAppStore()
+  const openSessionRef = useRef(openSessionId)
+  openSessionRef.current = openSessionId
+  // Where a Welcome back step points: an exploration, a thread in one (on a
+  // card), a notebook, or the inbox. The exploration opens first when it
+  // isn't the one on screen; the thread on screen stays put rather than
+  // going up to its cards, as a second rail click would.
+  const goWelcome = useCallback(
+    async (action: WelcomeAction) => {
+      if (action.kind === 'inbox') return requestInboxOpen()
+      if (action.kind === 'notebook') return requestSkylabOpen(action.path)
+      if (action.exploration_id !== openSessionRef.current)
+        await openExploration(action.exploration_id)
+      if (action.kind === 'exploration') return
+      const { explorations } = welcomeStore.getState()
+      if (explorations.byId[explorations.activeId]?.activeThreadId !== action.thread_id)
+        await dispatch(openThread(action.thread_id))
+      if (action.tool && action.tool !== 'cards')
+        await dispatch(openTool(action.tool as ThreadTool))
+    },
+    [dispatch, welcomeStore, openExploration],
+  )
   // Nova still answering anywhere, which the launcher shows while the chat
   // is closed (Patrick, 2026-12-17).
   const novaThinking = workingSessionIds.length > 0
@@ -1047,6 +1105,24 @@ export default function App() {
         />
 
         <SkillsModal open={showSkills} onClose={() => setShowSkills(false)} />
+
+        {/* Welcome back waits for every other modal, the setup and the tour
+            first among them (Patrick, 2026-12-24). */}
+        <WelcomeModal
+          welcome={
+            setupOpen ||
+            tourOpen ||
+            showSettings ||
+            showSkills ||
+            libraryShown !== null ||
+            skylab !== null ||
+            inboxShown
+              ? null
+              : welcome
+          }
+          onGo={(action) => void goWelcome(action)}
+          onClose={() => setWelcome(null)}
+        />
 
         <LibraryModal
           open={libraryShown !== null}

@@ -9,6 +9,7 @@ POST   /api/watch/check        -> start a check of every watched exploration; 40
 POST   /api/watch/check/stop   -> stop the running check (within one call); 409 if none runs
 POST   /api/watch/read         -> mark findings read: ``{ids?}``, every unread one without
 DELETE /api/watch/items/<id>   -> dismiss a finding for good
+POST   /api/watch/seen         -> the app is open: ``{welcome}``, Welcome back or null
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -20,6 +21,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..services import watch
+from ..services.watch import welcome
 from ..storage import watch as store
 
 bp = Blueprint("watch", __name__)
@@ -91,3 +93,16 @@ def dismiss(item_id: str) -> ResponseReturnValue:
     if not store.dismiss(item_id):
         return jsonify({"error": "No such finding."}), 404
     return "", 204
+
+
+@bp.post("/api/watch/seen")
+def seen() -> ResponseReturnValue:
+    """Record that the app is open; welcome a return after time away.
+
+    Returns:
+        ``{welcome}``: ``services.watch.welcome.build``'s, or null (the first
+        time on record, a recent return, or nothing to say). With Sentinel's
+        model set up, its recap is a model call, so this can take a few
+        seconds.
+    """
+    return jsonify({"welcome": welcome.seen()})

@@ -14,7 +14,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { setInboxShown, WATCH_INBOX_EVENT } from './openFinding'
 import SentinelGlyph from './SentinelGlyph'
 import { useWatch } from './useWatch'
 import WatchModal from './WatchModal'
@@ -30,6 +31,14 @@ export default function WatchRailItem({ railOpen }: { railOpen: boolean }) {
   const { inbox } = useWatch()
   const [shown, setShown] = useState(false)
   const close = useCallback(() => setShown(false), [])
+  // Welcome back's "read the new papers" opens it (v10.16.0), and waits
+  // for it to close before showing itself.
+  useEffect(() => {
+    const open = () => setShown(true)
+    window.addEventListener(WATCH_INBOX_EVENT, open)
+    return () => window.removeEventListener(WATCH_INBOX_EVENT, open)
+  }, [])
+  useEffect(() => setInboxShown(shown), [shown])
   const unread = inbox?.unread ?? 0
   const running = Boolean(inbox?.checking.running)
   const label = running

@@ -41,3 +41,10 @@ def test_the_inbox_check_now_read_and_dismiss(client, monkeypatch):
     assert client.delete(f"/api/watch/items/{first}").status_code == 204
     assert client.delete("/api/watch/items/nope").status_code == 404
     assert len(client.get("/api/watch").get_json()["items"]) == 1
+
+
+def test_being_seen_answers_with_welcome_back_or_null(client, monkeypatch):
+    monkeypatch.setattr(route.welcome, "seen", lambda: None)
+    assert client.post("/api/watch/seen").get_json() == {"welcome": None}
+    monkeypatch.setattr(route.welcome, "seen", lambda: {"away_days": 4})
+    assert client.post("/api/watch/seen").get_json() == {"welcome": {"away_days": 4}}

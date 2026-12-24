@@ -135,3 +135,60 @@ export async function markWatchRead(ids?: string[]): Promise<void> {
 export async function dismissWatchItem(id: string): Promise<void> {
   await request(`/api/watch/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
+
+/** Where a Welcome back step takes the reader (v10.16.0). */
+export type WelcomeAction =
+  | { kind: 'exploration'; exploration_id: string }
+  | { kind: 'thread'; exploration_id: string; thread_id: string; tool?: string }
+  | { kind: 'notebook'; path: string }
+  | { kind: 'inbox' }
+
+/** One place the reader stopped. */
+export interface WelcomePlace {
+  kind: 'reading' | 'lesson' | 'question' | 'notebook'
+  text: string
+  action: WelcomeAction
+}
+
+/** One of the explorations used last: where the reader stopped, what's new. */
+export interface WelcomeExploration {
+  exploration_id: string
+  name: string
+  /** When it was last used (epoch seconds). */
+  last_used: number
+  /** Nova's summary of what the reader did there (a model set up), else null. */
+  summary: string | null
+  /** What the reader did there, plainly: papers, chats, questions, a course, Skylab files. */
+  facts: string[]
+  /** Sentinel's unread findings since the app was last open: how many, up to three titles. */
+  new: { count: number; titles: string[] }
+  stopped: WelcomePlace[]
+}
+
+/** Welcome back to the app after time away (v10.16.0). */
+export interface Welcome {
+  away_days: number
+  /** Nova's recap (a model set up), else null. */
+  recap: string | null
+  /** The step to start with: Nova's choice or the fixed order's. */
+  next: { text: string; action: WelcomeAction; by: 'nova' | 'rules' } | null
+  explorations: WelcomeExploration[]
+  /** Other explorations with new findings. */
+  elsewhere: { exploration_id: string; name: string; count: number }[]
+}
+
+/**
+ * Tell the server the app is open; after time away it answers with Welcome
+ * back.
+ *
+ * @returns The welcome, or null (a recent return, the first time, or a failure).
+ */
+export async function recordSeen(): Promise<Welcome | null> {
+  try {
+    const res = await request('/api/watch/seen', { method: 'POST' })
+    if (!res.ok) return null
+    return ((await res.json()) as { welcome: Welcome | null }).welcome
+  } catch {
+    return null
+  }
+}

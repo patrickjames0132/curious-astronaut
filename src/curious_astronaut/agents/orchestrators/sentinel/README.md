@@ -41,3 +41,18 @@ main.py   — Target, Candidate, the structured Draft, verify, pick, ready
 `test/curious_astronaut/agents/orchestrators/sentinel/test_main.py`: the
 prompt's numbered candidates, ties and room; verify's dropping and capping;
 no call without candidates. Scripted models only.
+
+## `welcome.py` — Welcome back's recap (v10.16.0)
+
+A second call on Sentinel's model, made when the reader opens the app after
+three days or more away: given how long they were away and, for the
+explorations used last, what each is about, what they did there, where
+they stopped and what Sentinel found, plus a numbered list of steps the app
+can take them to, it **writes a summary of each exploration, a recap across
+them, and chooses the step to start with**. (Its first version wrote one
+line that only restated the step; Patrick saw no remark at all.) It's told
+never to pad or guess when little is recorded.
+It only ever chooses among the steps it's given, so its answer is always
+somewhere the app can go; `verify` refuses a number it wasn't given, and
+`services/watch/welcome` falls back to its fixed order then, on any
+failure, and with no model set up.

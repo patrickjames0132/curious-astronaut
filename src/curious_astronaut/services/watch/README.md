@@ -1,4 +1,4 @@
-# `services/watch` — Nova keeps watch, stages 1–2 (v10.10.0, v10.14.0)
+# `services/watch` — Nova keeps watch, stages 1–3 (v10.10.0, v10.14.0, v10.16.0)
 
 Still Nova to the reader, a sub-agent working in the background: **Sentinel**
 runs Frontier's engine over the papers of each recent exploration, picks the
@@ -115,12 +115,46 @@ once at launch, then on a timer.
   started (`useWatch`'s `nextPollMs`): a catch-up check ran unseen at
   first, 20 seconds after launch, with the page's next ask 5 minutes off.
 
+## Welcome back (`welcome.py`, stage 3's first part, v10.16.0)
+
+Opening the app after **three days or more** away (Patrick, 2026-12-24): a
+recap of where the reader left off and what happened meanwhile, with one
+step to start with, each something the app can take them to. All local
+state, as the ticket said. It was first built as a welcome on reopening one
+exploration; Patrick moved it to the app, since a welcome that takes you to
+the exploration you just opened says nothing.
+
+- **Seen** (`storage/watch`'s `watch_seen`, one row): the page reports the
+  app open on every load and every return to the tab (`POST
+  /api/watch/seen`), and the time away is since the time before. The first
+  time on record says nothing.
+- **The explorations used last** (`RECENT`, 3, by last update): for each,
+  what the reader did there (the papers open, chats and the questions last
+  asked, a course's lessons opened and marked known, the Skylab notes and
+  notebooks edited last; Patrick: "it should summarize much more"),
+  Sentinel's unread findings since then, and where the reader stopped: the
+  thread on screen and its card; a lesson left open (a course's `openId`);
+  a chat whose last turn is the reader's, a question nothing answered; and
+  the newest notebook in the exploration's Skylab folders
+  (`workspace.folders_of`) whose saved outputs hold an error. Any other
+  exploration with new findings gets one line (`elsewhere`).
+- **The step to start with**: by a fixed order (unanswered questions,
+  failed notebooks, the new papers, open lessons, back to what was on
+  screen; the most recent exploration first within each), or, with
+  Sentinel's model set up, Nova's choice among exactly those steps, with a
+  recap across the explorations and a summary of each, which the page shows
+  in place of the plain list (`agents/orchestrators/sentinel/welcome.py`);
+  its failure (a 429, a bad pick) leaves the fixed order's and no recap.
+  Patrick: "saved state without an API key; Nova writes it with one".
+
 ## Verified by
 
 `test/curious_astronaut/services/watch/test_watch.py` (what's watched, the
 window, candidates and ties, a failing paper, the shortlist's order,
 Sentinel's picks, the keyless and failing fallbacks, one check at a time),
 `test_schedule.py` (due, the retry wait, off, the next check, a first
-window of one period, one thread per process),
+window of one period, one thread per process), `test_welcome.py` (last
+seen, the three days, the explorations used last, each place, what's new
+since and elsewhere, the fixed order, Nova's recap and its fallback),
 `storage/test_watch.py` and `routes/test_watch.py`. Frontier and Sentinel
 stubbed; no network.
