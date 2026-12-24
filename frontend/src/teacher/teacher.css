@@ -2511,6 +2511,11 @@ button.chat-tag:hover {
   overflow-y: auto;
   border-top: 1px solid var(--border);
 }
+/* Empty while the models load: its rule sat 4px above the hint's own, a
+   double line (Patrick, 2026-12-24). The hint's rule is the one. */
+.model-pop-list:empty {
+  display: none;
+}
 .model-pop-vendor {
   padding: 8px 8px 2px;
   font-size: 11px;

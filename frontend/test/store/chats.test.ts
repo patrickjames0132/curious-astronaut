@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { tagKey } from '../../src/assistant/TagFilter'
 import {
   acrossTag,
+  answered,
+  titlerTurns,
   placePhrase,
   chatOnScreen,
   chatTurns,
@@ -231,5 +233,43 @@ describe('a tag finds its paper again (v10.12.0)', () => {
     }
     expect(tagThread(held, tag)?.id).toBe('source:book1#x')
     expect(tagThread({ threads: [] }, tag)).toBeUndefined()
+  })
+})
+
+describe('what the titler reads (2026-12-24)', () => {
+  const record = {
+    threads: [
+      { id: 'attn', title: 'Attention Is All You Need', identity: 's2:a', data: { chat: [] } },
+    ],
+  } as unknown as Parameters<typeof titlerTurns>[1]
+  const lecture = [
+    {
+      role: 'user' as const,
+      text: 'Give me a lecture on this paper',
+      tag: { threadId: 'attn', title: 'Attention', tool: 'reader' as const },
+    },
+    {
+      role: 'assistant' as const,
+      text: '',
+      beats: [
+        { heading: 'Why attention', text: '…', node_ids: [] },
+        { heading: 'The transformer', text: '…', node_ids: [] },
+      ],
+    },
+  ]
+
+  it('counts a lecture’s beats as an answer', () => {
+    expect(answered(lecture[1])).toBe(true)
+    expect(answered({ role: 'assistant', text: '' })).toBe(false)
+    expect(answered(lecture[0])).toBe(false)
+  })
+
+  it('says a lecture was asked for, what about, and what it covered', () => {
+    expect(titlerTurns(lecture, record)).toEqual([
+      'The reader asked for a lecture. Asked about: Attention Is All You Need. Give me a lecture on this paper',
+      'A lecture, in parts: Why attention; The transformer.',
+    ])
+    expect(titlerTurns(lecture, record, true)).toHaveLength(1)
+    expect(titlerTurns([{ role: 'user', text: 'hello' }], record)).toEqual(['hello'])
   })
 })

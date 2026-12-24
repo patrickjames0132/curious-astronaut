@@ -38,7 +38,7 @@ const pdf = (id: string) => ({ id, title: id, kind: 'pdf' }) as Source
  *
  * @returns The hook's result and the store.
  */
-function setup() {
+function setup(chatId = `chat-${Math.random()}`) {
   const store = configureStore({ reducer: { explorations, library } })
   store.dispatch({
     type: loadLibrary.fulfilled.type,
@@ -47,7 +47,7 @@ function setup() {
   store.dispatch(explorationOpened(newExploration()))
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(Provider, { store }, children)
-  return { result: renderHook(() => useSourceScope(), { wrapper }).result, store }
+  return { result: renderHook(() => useSourceScope(chatId), { wrapper }).result, store }
 }
 
 it('offers nothing and searches nothing in an exploration holding no source', () => {
@@ -87,4 +87,38 @@ it('checks a source that joins later, and drops one that leaves', () => {
   })
   expect(result.current.items.map((item) => item.id)).toEqual(['vol1'])
   expect(result.current.scope).toEqual([])
+})
+
+it('keeps each chat’s unchecked sources across a remount, apart from other chats’ (2026-12-24)', () => {
+  const first = setup('kept')
+  act(() => {
+    first.store.dispatch(
+      sourcesAdded({
+        sources: [
+          { id: 'vol1', title: 'vol1' },
+          { id: 'vol2', title: 'vol2' },
+        ],
+      }),
+    )
+  })
+  act(() => first.result.current.toggle('vol1'))
+  expect(first.result.current.scope).toEqual(['vol2'])
+  // The view remounts (a view switch, another exploration and back).
+  const again = setup('kept')
+  act(() => {
+    again.store.dispatch(
+      sourcesAdded({
+        sources: [
+          { id: 'vol1', title: 'vol1' },
+          { id: 'vol2', title: 'vol2' },
+        ],
+      }),
+    )
+  })
+  expect(again.result.current.scope).toEqual(['vol2'])
+  const other = setup('other')
+  act(() => {
+    other.store.dispatch(sourcesAdded({ sources: [{ id: 'vol1', title: 'vol1' }] }))
+  })
+  expect(other.result.current.scope).toEqual(['vol1'])
 })

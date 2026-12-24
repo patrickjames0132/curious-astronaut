@@ -205,7 +205,10 @@ reads and which tools it gets.
 - **Filtered by where it was asked** (`TagFilter.tsx`). Once a chat holds
   questions from two places or more, "Showing: All ▾" at its top picks one,
   and only the exchanges asked there show: each tool's conversation, back
-  when it is wanted. Per chat, forgotten on leaving it. A menu, grouped by
+  when it is wanted. Per chat, and kept for the sitting across views and
+  explorations (`chatFilter`, by chat id; Patrick, 2026-12-24): it lived in
+  the view's state, so every switch that remounted the chat forgot it; a
+  reload still starts on All. A menu, grouped by
   paper, rather than the row of chips it started as, which wrapped into
   rows over the transcript as places added up (Patrick). A bridge question
   (several papers at once) is General here, as on its bubble: it had an
