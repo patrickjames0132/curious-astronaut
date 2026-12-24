@@ -731,6 +731,21 @@ def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
     return found
 
 
+def folders_of(exploration_id: str) -> list[Path]:
+    """The folders an exploration owns: its own, and its papers' (v10.16.0,
+    Welcome back looks in them for a notebook whose last run failed).
+
+    Args:
+        exploration_id: The exploration.
+
+    Returns:
+        The folders, shallowest first; none when it has no folder yet.
+    """
+    return [folder for folder, marker in _marked_folders()
+            if (marker.get("kind") == "exploration" and marker.get("id") == exploration_id)
+            or (marker.get("kind") == "paper" and marker.get("exploration") == exploration_id)]
+
+
 def paper_of(relative: str) -> dict[str, str] | None:
     """The paper a file belongs to, if any: for Nova's grounding and links.
 

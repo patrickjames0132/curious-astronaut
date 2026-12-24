@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.15.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.16.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2711,9 +2711,15 @@ than deleted so the plan doesn't get re-proposed.
            `serve` runs; a first check looks back one period; the inbox
            says when the next is; see
            [docs/history](docs/history/nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md).
-        3. Pins, the weekly briefing and news, "your question got
-           answered", Welcome back, a full-page inbox; the notification
-           sound.
+        3. ~~**Welcome back**~~ **Shipped v10.16.0**: opening the app
+           after three days away, a centred modal on where you left off in
+           the three explorations used last and what Sentinel found, with
+           Nova's recap and one step to start with (a fixed order without
+           a model); see
+           [docs/history](docs/history/nova-and-lectures/v10.16.0-nova-keeps-watch-welcome-back.md).
+           Still to come in stage 3: pins, the weekly briefing and news,
+           "your question got answered", a full-page inbox; the
+           notification sound.
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
         Sentinel item with its unread count, not the app's top-right, which
         has no top bar and where Nova's astronaut sits.

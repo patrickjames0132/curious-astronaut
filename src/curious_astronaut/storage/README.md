@@ -56,7 +56,9 @@ list backed by it would work all afternoon and then quietly empty overnight.
   or not) is never found again there; `watch_checks` holds each
   exploration's last window, where its next check starts. `forget(ids)`
   drops both for explorations that are gone (`explorations()` lists every
-  id the store holds); the service decides which are gone.
+  id the store holds); the service decides which are gone. Since v10.16.0
+  `watch_seen` holds, in one row, when the app was last open (`seen`
+  records now and says when the time before was), for Welcome back.
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,

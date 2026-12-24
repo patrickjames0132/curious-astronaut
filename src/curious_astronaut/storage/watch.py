@@ -59,6 +59,15 @@ CREATE TABLE IF NOT EXISTS watch_checks (
 )
 """
 
+# Welcome back (v10.16.0): when the app was last open, one row, so a
+# return after time away can be told what happened meanwhile.
+_SEEN = """
+CREATE TABLE IF NOT EXISTS watch_seen (
+    id       INTEGER PRIMARY KEY CHECK (id = 1),
+    seen_at  REAL NOT NULL
+)
+"""
+
 
 @contextmanager
 def _connect() -> Iterator[sqlite3.Connection]:
@@ -69,6 +78,7 @@ def _connect() -> Iterator[sqlite3.Connection]:
     """
     with utils.connect(config.storage.watch_db, _SCHEMA) as conn:
         conn.execute(_CHECKS)
+        conn.execute(_SEEN)
         yield conn
 
 
@@ -261,3 +271,21 @@ def forget(exploration_ids: set[str]) -> int:
         cursor = conn.execute(f"DELETE FROM watch_items WHERE exploration_id IN ({marks})", ids)
         conn.execute(f"DELETE FROM watch_checks WHERE exploration_id IN ({marks})", ids)
         return cursor.rowcount
+
+
+def seen(now: float | None = None) -> float | None:
+    """Record that the app is open, and say when it last was.
+
+    Args:
+        now: The time (tests); now by default.
+
+    Returns:
+        When the app was last seen open before this (epoch seconds), or None
+        the first time.
+    """
+    now = time.time() if now is None else now
+    with _connect() as conn:
+        row = conn.execute("SELECT seen_at FROM watch_seen WHERE id = 1").fetchone()
+        conn.execute("INSERT INTO watch_seen (id, seen_at) VALUES (1, ?) "
+                     "ON CONFLICT(id) DO UPDATE SET seen_at = excluded.seen_at", (now,))
+    return row["seen_at"] if row else None

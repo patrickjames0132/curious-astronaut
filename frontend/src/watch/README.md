@@ -12,6 +12,11 @@ window, the free shortlist, Sentinel's picks) is in
 ```
 WatchModal.tsx    — the inbox as a centred modal: the house dialog's shell
                     and header (ui/DialogHeader, its ✕), portalled to the body
+WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
+                    days away, Nova's recap and the step to start with,
+                    then each exploration used last: Nova's summary (else
+                    what the reader did there), what's new and where the
+                    reader stopped, each with its button
 WatchInbox.tsx    — the inbox's body: findings by exploration, Check now and
                     its progress, Mark all read, the keyless note
 WatchRailItem.tsx — the rail's Sentinel item (the beacon and its unread
@@ -29,6 +34,21 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Decisions
 
+- **Welcome back** (v10.16.0, Patrick, 2026-12-24): a centred modal in the
+  inbox's shell, **about the app, not one exploration**: `App` reports the
+  app open (`recordSeen`) on every page load and every return to the tab,
+  and the server answers with the welcome after three days away. (First
+  built as a welcome on reopening an exploration from the rail; Patrick
+  moved it: a welcome taking you to the exploration you just opened says
+  nothing.) It
+  **never shows over another modal** (Patrick: "careful that it doesn't
+  interfere with the setup modals"): it waits while the setup, the tour,
+  Settings, Skills, the Library, the Sentinel inbox or Skylab is up, and
+  the tour's auto-start waits for it in turn. Its buttons go through
+  `App`'s `goWelcome`: an exploration (opened first when it isn't on
+  screen), a thread in it (the one on screen stays, not up to its cards),
+  its card, a notebook (`requestSkylabOpen`) or the inbox
+  (`requestInboxOpen`, which `WatchRailItem` answers).
 - **The badge lives in the rail** (Patrick, 2026-12-24, settled): the
   Sentinel item, its unread count on the beacon, between Skylab and the
   Library. The ticket first put it in the app's top-right, but the app has
@@ -83,6 +103,7 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Verified by
 
-`test/watch/WatchInbox.test.tsx`: grouping with why or summary and ties,
+`test/watch/WelcomeModal.test.tsx` (the next step, what's new, where the
+reader stopped, each button and closing) and `test/watch/WatchInbox.test.tsx`: grouping with why or summary and ties,
 Last checked, Check now and its progress, read, dismiss and open (the event
 and its payload), the keyless note, and the rail item's count.
