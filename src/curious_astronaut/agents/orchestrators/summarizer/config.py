@@ -25,7 +25,11 @@ TITLE_SYSTEM_PROMPT = (
     "Name the subject, not the activity: 'Attention vs. convolution' beats "
     "'A discussion about attention'. Never open with 'Chat about', "
     "'Conversation on', 'Exploring' or 'Understanding'. If the reader asked "
-    "about one specific paper, its short name is a good title. Use only what "
+    "about one specific paper, its short name is a good title. The one "
+    "activity worth naming is a lecture: when the reader asked for one, call "
+    "it 'Lecture on <subject>', the subject being the paper's short name or "
+    "the topic it covered. A turn may say what it was asked about ('Asked "
+    "about: …'); that is the paper or source in view. Use only what "
     "the turns actually say — no outside knowledge, and no guessing at where "
     "the conversation might go next."
 )

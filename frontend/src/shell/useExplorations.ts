@@ -24,7 +24,7 @@ import { explorationBody, migrateExploration } from '../store/threadPersistence'
 import { loadGraph, errorSet, discoveryMerged } from '../store/workspace'
 import { conversationHistory } from '../teacher/history'
 import { conversationDropped, pendingDiscoveriesDrained } from '../store/transcript'
-import { chatTurns, isChat } from '../store/chats'
+import { answered, chatTurns, isChat, shownPlace, tagThread, titlerTurns } from '../store/chats'
 import { splitAttached } from '../mentions/attachments'
 import { ExplorationWrites } from './saveQueue'
 import { useSessions } from './useSessions'
@@ -96,7 +96,7 @@ export function useExplorations() {
           body = { ...body, name: first.slice(0, 80) }
           if (!unloading && !naming.current.has(record.id)) {
             naming.current.add(record.id)
-            void titleForConversation(turns.slice(0, 4).map((turn) => turn.text))
+            void titleForConversation(titlerTurns(turns.slice(0, 4), record))
               .then((title) => {
                 if (
                   store.getState().explorations.byId[record.id]?.title === 'Untitled exploration'
@@ -151,22 +151,26 @@ export function useExplorations() {
         if (legacyTitled(thread)) {
           const seen = legacyTurns.current.get(thread.id)
           if (seen === undefined) legacyTurns.current.set(thread.id, turns.length)
-          const answered = turns
-            .slice(seen ?? turns.length)
-            .some((turn) => turn.role === 'assistant' && turn.text)
-          if (!answered) continue
+          const settled = turns.slice(seen ?? turns.length).some(answered)
+          if (!settled) continue
         }
         // Answered and settled: a search writes its list while it runs, and a
-        // title read off half a list would name the wrong thing.
-        if (!turns.some((turn) => turn.role === 'assistant' && turn.text)) continue
+        // title read off half a list would name the wrong thing. A lecture
+        // answers in beats, with no text (`answered`, 2026-12-24).
+        if (!turns.some(answered)) continue
         if (transcript.byKey[thread.id]?.running.length) continue
         titling.current.add(thread.id)
-        const question = turns.find((turn) => turn.role === 'user')
-        // The question as typed, without the `@` attachments line.
-        const fallback = question
-          ? splitAttached(question.text).body.split('\n')[0].slice(0, 60)
-          : ''
-        void titleForConversation(turns.slice(0, 4).map((turn) => turn.text))
+        const asked = turns.findIndex((turn) => turn.role === 'user')
+        const question = turns[asked]
+        const about = shownPlace(question?.tag)
+        // The question as typed, without the `@` attachments line; a lecture
+        // named for what it's on, when it knows (2026-12-24).
+        const fallback = !question
+          ? ''
+          : turns[asked + 1]?.beats?.length && about
+            ? `Lecture on ${tagThread(record, about)?.title ?? about.title}`.slice(0, 60)
+            : splitAttached(question.text).body.split('\n')[0].slice(0, 60)
+        void titleForConversation(titlerTurns(turns.slice(0, 4), record))
           .catch(() => null)
           .then((title) => {
             const now = Object.values(store.getState().explorations.byId)
@@ -398,10 +402,9 @@ export function useExplorations() {
       const papers = threads
         .filter((thread) => thread.identity && !threadSourceId(thread))
         .map((thread) => thread.title)
-      const questions = threads
-        .flatMap((thread) => thread.data.chat)
-        .filter((turn) => turn.role === 'user')
-        .map((turn) => turn.text)
+      const questions = threads.flatMap((thread) =>
+        titlerTurns(thread.data.chat, { threads }, true),
+      )
       const title = await titleForConversation([
         ...(papers.length ? [`Papers opened: ${papers.join('; ')}`] : []),
         ...questions,

@@ -198,7 +198,7 @@ def test_a_config_from_before_sentinel_watches_on_the_summarizers_model():
     loaded = Config.model_validate(cfg)
     (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
     assert watcher.model == "openai:gpt-5.4-mini"
-    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5}
+    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7}
 
 
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
@@ -358,3 +358,16 @@ def test_the_template_ships_no_ai_key():
     template = json.loads(EXAMPLE_CONFIG_PATH.read_text(encoding="utf-8"))
     for block in template["llm"]["providers"].values():
         assert all(value == "" for value in block.values())
+
+
+def test_sentinel_checks_daily_weekly_fortnightly_or_never():
+    """v10.14.0's schedule: every_days is one of four choices, 7 by default."""
+    cfg = example_config()
+    (entry,) = [agent for agent in cfg["llm"]["agents"] if agent["id"] == "sentinel"]
+    entry["extras"].pop("every_days", None)
+    loaded = Config.model_validate(cfg)
+    (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
+    assert watcher.extras["every_days"] == 7
+    entry["extras"]["every_days"] = 3
+    with pytest.raises(ValidationError):
+        Config.model_validate(cfg)

@@ -37,6 +37,35 @@ export interface TagChoice {
 }
 
 /**
+ * Each chat's filter, by chat id: what it shows, kept for the sitting
+ * (Patrick, 2026-12-24). It lived in the chat's view, so switching views or
+ * explorations, which remounts that, forgot it. A chat's id is its own
+ * across explorations, so one map serves them all.
+ */
+const CHAT_FILTERS = new Map<string, string>()
+
+/**
+ * The filter a chat was left on.
+ *
+ * @param chatId The chat.
+ * @returns Its filter key, or null for All.
+ */
+export function chatFilter(chatId: string): string | null {
+  return CHAT_FILTERS.get(chatId) ?? null
+}
+
+/**
+ * Remember a chat's filter.
+ *
+ * @param chatId The chat.
+ * @param key Its filter key, or null for All.
+ */
+export function chatFilterSet(chatId: string, key: string | null) {
+  if (key === null) CHAT_FILTERS.delete(chatId)
+  else CHAT_FILTERS.set(chatId, key)
+}
+
+/**
  * A tag as a filter key: `general`, or the paper and its tool. A bridge
  * question is General here too (`shownPlace`): it had a key of its own,
  * "Across papers", until it read as General everywhere (Patrick).

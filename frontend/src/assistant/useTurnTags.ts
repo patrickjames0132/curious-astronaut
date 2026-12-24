@@ -27,7 +27,8 @@
 import { useCallback } from 'react'
 import type { ChatMsg } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
-import { placePhrase, shownPlace, tagLabel } from '../store/chats'
+import { placePhrase, shownPlace, tagLabel, tagReopening, tagThread } from '../store/chats'
+import { selectLibrary } from '../store/library'
 import { openTag } from '../store/workspace'
 
 /** The question whose tag was just clicked, for the panel to keep in view. */
@@ -86,6 +87,8 @@ export function useTurnTags(
 ): (message: ChatMsg, index: number) => TurnTagProps {
   const dispatch = useAppDispatch()
   const record = useAppSelector((state) => state.explorations.byId[state.explorations.activeId])
+  // Absent in a store without the library (a test's): read as not loaded.
+  const library = useAppSelector(selectLibrary) as ReturnType<typeof selectLibrary> | undefined
   return useCallback(
     (message: ChatMsg, index: number) => {
       if (message.role !== 'user') return {}
@@ -109,17 +112,39 @@ export function useTurnTags(
       const asked = `Asked about ${placePhrase(record, tag)}.`
       // A Skylab question names a file, not a paper (v9.21.0): a click opens
       // Skylab at it.
-      // A library question (v9.31.0) names a source: a click opens it again,
-      // on the view it was asked in. Hidden in a source's own space until
-      // v10.7.0, where every question was about the one source; an
-      // exploration holds papers and several sources (Patrick).
-      if (tag.tool === 'skylab' || tag.tool === 'library')
+      if (tag.tool === 'skylab')
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
-      // A paper deleted since keeps its label but goes nowhere.
-      if (!record?.threads.some((thread) => thread.id === tag.threadId))
-        return { tagLabel: label, tagHint: `${asked} That paper has since been deleted.` }
+      // A library question (v9.31.0) names a source: a click opens it again,
+      // on the view it was asked in. Taken out of this exploration since, the
+      // click adds it back, and the tooltip says so (v10.12.0, Patrick: it
+      // used to add it back without a word). Gone from the library, it keeps
+      // its label but goes nowhere.
+      if (tag.tool === 'library') {
+        const known = !library?.loaded || library.sources.some((each) => each.id === tag.sourceId)
+        if (!known)
+          return { tagLabel: label, tagHint: `${asked} That source has since been deleted.` }
+        if (!tagThread(record, tag))
+          return {
+            tagLabel: label,
+            tagHint: `${asked} It's no longer in this exploration: click to add it back and open it there.`,
+            onTagOpen: go(tag),
+          }
+        return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
+      }
+      // A paper deleted since: its tag finds the paper opened again, by its
+      // keys (v10.12.0, `tagThread`), and else a click opens it here again by
+      // the id it stamped (`tagReopening`). A tag from before keys names no
+      // paper, and goes nowhere.
+      if (!tagThread(record, tag))
+        return tagReopening(tag)
+          ? {
+              tagLabel: label,
+              tagHint: `${asked} It's no longer in this exploration: click to open it here again.`,
+              onTagOpen: go(tag),
+            }
+          : { tagLabel: label, tagHint: `${asked} That paper has since been deleted.` }
       return { tagLabel: label, tagHint: `${asked} Click to go there.`, onTagOpen: go(tag) }
     },
-    [chatKey, fullScreen, dispatch, record, onLeave],
+    [chatKey, fullScreen, dispatch, record, library, onLeave],
   )
 }

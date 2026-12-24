@@ -18,6 +18,11 @@
  * inert. The library itself is read live from the store, so the filter
  * appears the moment a source joins.
  *
+ * **Per chat, kept for the sitting** (Patrick, 2026-12-24): the exclusions
+ * are held by chat id outside the view, as the "Showing" filter's are
+ * (`assistant/TagFilter`'s `chatFilter`). In the view's own state they were
+ * forgotten on every switch of view or exploration that remounted it.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -27,21 +32,30 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { explorationSourceIds } from '../store/explorations'
 import { loadLibrary, selectLibrary } from '../store/library'
 
+/** Each chat's unchecked sources, by chat id, for the sitting. */
+const EXCLUDED = new Map<string, string[]>()
+
 /**
  * Hold an assistant's source scope, over the exploration Nova is in.
  *
+ * @param chatId The chat the filter is for: each keeps its own.
  * @returns The exploration's sources (as the library lists them, in the
  *   order they were added), whether the library has loaded, the checked ids,
  *   the scope to send (the checked ids, empty for none), and the filter's
  *   handlers.
  */
-export function useSourceScope() {
+export function useSourceScope(chatId: string) {
   const dispatch = useAppDispatch()
   const { sources: library, loaded } = useAppSelector(selectLibrary)
   const held = useAppSelector((state) =>
     explorationSourceIds(state.explorations.byId[state.explorations.activeId]).join('\n'),
   )
-  const [excluded, setExcluded] = useState<string[]>([])
+  const [, changed] = useState(0)
+  const excluded = EXCLUDED.get(chatId) ?? []
+  const setExcluded = (update: (previous: string[]) => string[]) => {
+    EXCLUDED.set(chatId, update(EXCLUDED.get(chatId) ?? []))
+    changed((count) => count + 1)
+  }
   // The first reader fetches; the loaded flag keeps remounts from re-fetching.
   useEffect(() => {
     if (!loaded) dispatch(loadLibrary())
@@ -66,7 +80,7 @@ export function useSourceScope() {
       setExcluded((previous) =>
         previous.includes(id) ? previous.filter((other) => other !== id) : [...previous, id],
       ),
-    selectAll: () => setExcluded([]),
-    deselectAll: () => setExcluded(items.map((source) => source.id)),
+    selectAll: () => setExcluded(() => []),
+    deselectAll: () => setExcluded(() => items.map((source) => source.id)),
   }
 }

@@ -252,6 +252,30 @@ describe('SettingsModal', () => {
     expect(body.config.llm.agents.find((agent) => agent.id === 'researcher')?.extras).toEqual({})
   })
 
+  it("Sentinel's schedule is a choice, the default leaving no override", async () => {
+    await renderOpen()
+    openAgentTuning('Sentinel')
+    const schedule = (await screen.findByDisplayValue('Weekly')) as HTMLSelectElement
+    fireEvent.change(schedule, { target: { value: '1' } })
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    let body = fetchState.lastPutBody as { config: AppConfig }
+    expect(body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras).toEqual({
+      recent_days: 30,
+      picks: 5,
+      related_from: 5,
+      every_days: 1,
+    })
+    // Back to Weekly, the default: the override goes.
+    fireEvent.change(screen.getByDisplayValue('Daily'), { target: { value: '7' } })
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    body = fetchState.lastPutBody as { config: AppConfig }
+    expect(
+      body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras?.every_days,
+    ).toBeUndefined()
+  })
+
   it("the images slider's fewest can't stand above its most", async () => {
     await renderOpen()
     openAgentTuning('Tutor')

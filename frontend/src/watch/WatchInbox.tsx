@@ -17,7 +17,7 @@ import type { WatchItem } from '../api'
 import { publishedOn } from '../frontier/window'
 import WorkingDots from '../ui/WorkingDots'
 import '../ui/workingRing.css'
-import { agoText } from './ago'
+import { agoText, untilText } from './ago'
 import { requestFindingOpen } from './openFinding'
 import { checkNow, dismiss, markRead, stopCheck, useWatch } from './useWatch'
 import './watch.css'
@@ -40,6 +40,19 @@ function grouped(items: WatchItem[]): { id: string; name: string; items: WatchIt
     groups.set(item.exploration_id, group)
   }
   return [...groups.values()]
+}
+
+/**
+ * How often the schedule checks, in words.
+ *
+ * @param days The period, in days.
+ * @returns E.g. "every day", "every week".
+ */
+function scheduleWords(days: number): string {
+  if (days === 1) return 'every day'
+  if (days === 7) return 'every week'
+  if (days === 14) return 'every two weeks'
+  return `every ${days} days`
 }
 
 /**
@@ -123,11 +136,23 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
     <div className="watch-inbox" data-tour="watch-inbox">
       <div className="watch-head">
         <p className="watch-status">
-          {inbox?.last_checked
-            ? `Last checked ${agoText(inbox.last_checked)}`
-            : inbox
-              ? 'Not checked yet'
-              : 'Loading…'}
+          <span>
+            {inbox?.last_checked
+              ? `Last checked ${agoText(inbox.last_checked)}`
+              : inbox
+                ? 'Not checked yet'
+                : 'Loading…'}
+            {/* The schedule's next check (v10.14.0); nothing with it off. */}
+            {inbox && !running && inbox.next_check !== null && (
+              <span
+                className="watch-next"
+                title={`Sentinel checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
+              >
+                {' · next check '}
+                {untilText(inbox.next_check)}
+              </span>
+            )}
+          </span>
           {inbox && inbox.unread > 0 && (
             <button type="button" className="watch-mark-all" onClick={() => void markRead()}>
               Mark all read

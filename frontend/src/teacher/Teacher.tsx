@@ -88,11 +88,16 @@ import { useTextSelection } from '../selection/useTextSelection'
 import DockChatPicker from '../assistant/DockChatPicker'
 import type { DockExplorations } from '../assistant/DockExplorationPicker'
 import { anchorTurn, takeTurnAnchor, useTurnTags } from '../assistant/useTurnTags'
-import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
+import TagFilter, {
+  chatFilter,
+  chatFilterSet,
+  tagKey,
+  type TagChoice,
+} from '../assistant/TagFilter'
 import { conceptsLit, highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
-import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
+import { placePhrase, placeToolName, shownPlace, tagLabel, tagThread } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import {
   knowledgeOpened,
@@ -527,7 +532,7 @@ export default function Teacher({
   const nova = useFeatureReady('nova')
   // Which uploaded sources the assistant may search (the 📚 picker), shared
   // with the Knowledge Graph's assistant since v8.25.0: `useSourceScope`.
-  const sources = useSourceScope()
+  const sources = useSourceScope(activeKey)
   const libraryItems = sources.items
   // The papers picked from the `@` dropdown in the message being composed,
   // keyed by the text inserted for each. A ref rather than state because
@@ -1621,7 +1626,7 @@ export default function Teacher({
     awaiting(question, send(question, scopeArg, activeOptions, [], false))
   }
   /**
-   * ✦ on a figure card in one of Nova's answers (v10.11.0): ask Nova, here,
+   * ✦ on a figure card in one of Nova's answers (v10.12.0): ask Nova, here,
    * to have the visualizer rebuild it, with the figure's picture sent along.
    * Offered only while nothing is being answered.
    *
@@ -1896,15 +1901,19 @@ export default function Teacher({
     void dispatch(openTag({ tag, chatId: activeKey })).then(light)
   }
   const elsewhere = (message: ChatMsg, index: number) => {
-    const tag = chat[index - 1]?.tag
+    const stamped = chat[index - 1]?.tag
     // No one view holds a bridge question's papers, and no graph: its `[n]`s
     // are gold paper refs, each opening its paper (`askAt`). Answers saved
     // before that also carry graph refs, which with a click handler render
     // as the blue spotlight chip; without one they fall through to gold.
     // Checked first, so it holds wherever the question was asked.
-    if (message.role === 'assistant' && tag?.tool === 'across') return { onRefClick: undefined }
-    if (message.role !== 'assistant' || message.failed || !tag || owns(index)) return {}
-    if (!explorationRecord?.threads.some((thread) => thread.id === tag.threadId)) return {}
+    if (message.role === 'assistant' && stamped?.tool === 'across') return { onRefClick: undefined }
+    if (message.role !== 'assistant' || message.failed || !stamped || owns(index)) return {}
+    // The thread it was asked beside, found again by its paper once its own
+    // has gone (v10.12.0, `tagThread`): what it lights goes there.
+    const found = tagThread(explorationRecord, stamped)
+    if (!found) return {}
+    const tag = { ...stamped, threadId: found.id }
     const beats = message.beats ?? []
     if (tag.tool === 'graph') {
       const grounded = message.cited?.length
@@ -2004,9 +2013,11 @@ export default function Teacher({
 
   // **Filtered by where it was asked** (v9.0.0, stage 4a): once a chat
   // crosses views, a menu over it picks one place, and only the exchanges
-  // asked there show. Per chat, and forgotten on leaving it.
-  const [filter, setFilter] = useState<{ chat: string; tag: string } | null>(null)
-  const shownTag = filter?.chat === activeKey ? filter.tag : null
+  // asked there show. Per chat, and kept across views and explorations
+  // for the sitting (`chatFilter`; Patrick, 2026-12-24): it was forgotten
+  // on leaving the chat, and on every view switch that remounted this.
+  const [, filterChanged] = useState(0)
+  const filtered = chatFilter(activeKey)
   const tagChoices = useMemo(() => {
     const seen = new Map<string, TagChoice>()
     for (const message of chat) {
@@ -2024,6 +2035,9 @@ export default function Teacher({
     }
     return [...seen.values()]
   }, [chat, explorationRecord])
+  // A place no question here is from any more shows everything.
+  const shownTag =
+    filtered !== null && tagChoices.some((choice) => choice.key === filtered) ? filtered : null
   const shown = (index: number) => {
     if (shownTag === null || tagChoices.length < 2) return true
     const question = chat[chat[index]?.role === 'user' ? index : index - 1]
@@ -2358,7 +2372,10 @@ export default function Teacher({
             <TagFilter
               tags={tagChoices}
               value={shownTag}
-              onChange={(tag) => setFilter(tag === null ? null : { chat: activeKey, tag })}
+              onChange={(tag) => {
+                chatFilterSet(activeKey, tag)
+                filterChanged((count) => count + 1)
+              }}
             />
           )}
           {chatTurns}

@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.14.0` [Nova keeps watch, stage 2: Sentinel checks on its own while the app runs, daily, weekly or every two weeks, catching up at launch](nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md)
 - `v10.11.0` [Figures made interactive: ✦ on a figure in the Reader or on any figure card has Nova's visualizer rebuild it, in any chat](nova-and-lectures/v10.11.0-figures-made-interactive.md)
 - `v10.10.0` [Nova keeps watch, stage 1: Sentinel checks your recent explorations for new papers that matter, into an inbox, with Check now and Stop](nova-and-lectures/v10.10.0-nova-keeps-watch-stage-1-sentinel.md)
 - `v10.9.0` [A conversation with the visualizer: a multi-turn chat in place of Refine, its replies, status and version chips, kept on the node](nova-and-lectures/v10.9.0-a-conversation-with-the-visualizer.md)
@@ -227,6 +228,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.12.0` [Tags follow their paper or source: found again by the paper's keys, brought back on a click](saved-sessions/v10.12.0-tags-follow-their-paper-or-source.md)
 - `v10.6.0` [The working ring on every working pill; What's new's tab spins for its look](saved-sessions/v10.6.0-working-ring-on-every-pill.md)
 - `v10.5.0` [Criticisms and Frontier load in place; the briefing's ring turns as it writes, and Stop ends it; Frontier's caveats float and close](saved-sessions/v10.5.0-cards-load-in-place-briefing-stop.md)
 - `v10.3.0` [Frontier card, stage 5: In the news, what the web said about the paper's field inside the window](saved-sessions/v10.3.0-frontier-card-stage-5-in-the-news.md)
@@ -290,6 +292,7 @@
 
 ## UI & rendering polish
 
+- `v10.13.0` [Chats keep their filters; lectures name their chats; the Library's tour stop; one line in the model picker](ui-polish/v10.13.0-chats-keep-filters-lectures-named.md)
 - `v10.8.0` [The blue buttons' hover, and lists that scroll inside steady Library and Skills modals](ui-polish/v10.8.0-blue-button-hovers-and-steady-modals.md)
 - `v9.99.0` [The folded rail's Explorations popover and the guided tour fade in and out](ui-polish/v9.99.0-the-explorations-popover-and-the-tour-fade.md)
 - `v9.89.1` [The data-source glyph stops spinning on every fold, and Help's "?" gets bolder](ui-polish/v9.89.1-the-data-source-glyph-stops-spinning.md)

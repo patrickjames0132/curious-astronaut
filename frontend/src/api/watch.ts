@@ -72,6 +72,10 @@ export interface WatchInbox {
   sentinel_ready: boolean
   /** How many days an exploration stays watched after it was last saved. */
   recent_days: number
+  /** How often Sentinel checks on its own, in days; 0 for only on Check now. */
+  every_days: number
+  /** When the schedule checks next (epoch seconds; past when due), null when it's off. */
+  next_check: number | null
 }
 
 /**

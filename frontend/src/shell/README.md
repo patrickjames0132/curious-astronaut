@@ -149,7 +149,11 @@ through `ui/Fold`, as the exploration's whole list does.
   chat** until its first answer or search has landed and settled; then
   `useExplorations` names it with the titler an exploration's first save
   uses (`titleForConversation`), falling back to the question without its
-  `@` attachments line. One try per chat, and only while it still wears the
+  `@` attachments line. A lecture is an answer too, though all beats and no
+  text (`store/chats`' `answered`; it waited for a second answer until
+  2026-12-24), and the titler reads each turn through `titlerTurns`: what a
+  question was asked about, and a lecture's headings, so it comes out
+  "Lecture on …"; the fallback says the same, from the paper's title. One try per chat, and only while it still wears the
   placeholder (`awaitsTitle`: `New chat`, numbered or not, or an old
   exploration's `General`), so a reader's own rename always wins.
 - Every chat renames and deletes like any thread, the last one included

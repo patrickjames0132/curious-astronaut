@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.11.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.14.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1364,6 +1364,24 @@ than deleted so the plan doesn't get re-proposed.
 
 ### Enhancements & tech debt
 
+- [ ] **Tags follow a non-arXiv paper across providers: pass DOIs through**
+      — from Patrick, 2026-12-24, at v10.12.0's review ("the non-arXiv
+      papers bother me"). Since v10.12.0 a paper's tag remembers the keys
+      the paper is known by (`store/chats`' `paperKeys`: its `provider:id`,
+      `arxiv:<id>`, `doi:<doi>`), so a paper deleted and opened again, or
+      opened from another provider, picks its tags back up, and `openPaper`
+      opens the existing thread rather than a twin. Across providers that
+      works only through an arXiv id or an OpenAlex id that is itself a DOI:
+      a Semantic Scholar node carries no DOI to the frontend, so a
+      non-arXiv paper opened once from Semantic Scholar and once from
+      OpenAlex stays two papers to a tag. **The fix:** normalize a `doi`
+      onto every node and paper detail (Semantic Scholar's `externalIds.DOI`,
+      OpenAlex's `doi`), lowercased without its `https://doi.org/` prefix,
+      and have `paperKeys` read it. Content hashes were weighed and left
+      out: most papers have no PDF to hash, and the providers' abstracts
+      differ. Tags written before v10.12.0 carry no keys and stay as they
+      are.
+
 - [ ] **A source's embedding model, chosen in its Re-chunk dialog** — from
       Patrick, 2026-12-22, at v10.0.0's review; split out so the rail could
       ship. The Re-chunk dialog gets the embedding model dropdown Settings
@@ -2691,9 +2709,12 @@ than deleted so the plan doesn't get re-proposed.
            with a why, in a centred inbox modal opened from a stand-in rail
            item; see
            [docs/history](docs/history/nova-and-lectures/v10.10.0-nova-keeps-watch-stage-1-sentinel.md).
-        2. **The schedule**: catch up at launch, then a timer (weekly by
-           default, a setting). The first check's look-back becomes one
-           schedule period (Patrick, 2026-12-23: not a setting of its own).
+        2. ~~**The schedule.**~~ **Shipped v10.14.0**: Check automatically
+           (Off, Daily, Weekly by default, Every two weeks), a catch-up 20
+           seconds after launch, then a due-check every minute while
+           `serve` runs; a first check looks back one period; the inbox
+           says when the next is; see
+           [docs/history](docs/history/nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md).
         3. Pins, the weekly briefing and news, "your question got
            answered", Welcome back, a full-page inbox; the notification
            sound.

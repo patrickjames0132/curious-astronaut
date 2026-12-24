@@ -299,20 +299,6 @@ export const HOME_TOUR: TourStep[] = [
       'once you’ve talked in it, leaves a new empty one.',
   },
   {
-    target: '[data-tour="library-btn"]',
-    stage: 'rail',
-    presentIf: '[data-tour="rail"]',
-    title: 'Your library',
-    body:
-      'Bring your own material: textbooks, PDFs, web pages. The 📚 Library opens all of ' +
-      'them in one place: drop in many PDFs at once, or paste a URL, and each arrives as a ' +
-      'row you can cancel; re-chunk or remove one there too. Text is searched on this ' +
-      'machine; only finding figures with a vision model shows it the pages it scans. Add ' +
-      'a source to an exploration (its Sources ＋) to read it there: Nova searches it, cites ' +
-      'passages by page, and pulls figures out of your PDFs into its answers. While a ' +
-      'source embeds, the 📚 says so.',
-  },
-  {
     target: '[data-tour="ask"]',
     needs: 'nova',
     title: 'Start here',
@@ -414,10 +400,22 @@ export const HOME_TOUR: TourStep[] = [
     body:
       'Nova keeps watch: Sentinel looks for new papers around the papers you’ve opened in ' +
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
-      'on why. Check now looks at once (point at Checking to stop it); the count is what you ' +
-      'haven’t read. Click a paper to ' +
-      'open it in its exploration, or × to dismiss it for good. Which explorations, and how ' +
-      'many papers, are in Settings → Sentinel.',
+      'on why. It checks on its own every week while the app runs, and Check now looks at ' +
+      'once (point at Checking to stop it); the count is what you haven’t read. Click a ' +
+      'paper to open it in its exploration, or × to dismiss it for good. How often, which ' +
+      'explorations, and how many papers are in Settings → Sentinel.',
+  },
+  {
+    target: '[data-tour="library-btn"]',
+    title: 'Your library',
+    body:
+      'Bring your own material: textbooks, PDFs, web pages. The 📚 Library opens all of ' +
+      'them in one place: drop in many PDFs at once, or paste a URL, and each arrives as a ' +
+      'row you can cancel; re-chunk or remove one there too. Text is searched on this ' +
+      'machine; only finding figures with a vision model shows it the pages it scans. Add ' +
+      'a source to an exploration (its Sources ＋) to read it there: Nova searches it, cites ' +
+      'passages by page, and pulls figures out of your PDFs into its answers. While a ' +
+      'source embeds, the 📚 says so.',
   },
   {
     target: '[data-tour="skills-btn"]',

@@ -16,9 +16,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { WatchInbox as Inbox, WatchItem } from '../../src/api'
-import { agoText } from '../../src/watch/ago'
+import { agoText, untilText } from '../../src/watch/ago'
 import { WATCH_OPEN_EVENT, type FindingAsked } from '../../src/watch/openFinding'
-import { forgetWatch } from '../../src/watch/useWatch'
+import {
+  DUE_POLL_MS,
+  forgetWatch,
+  IDLE_POLL_MS,
+  nextPollMs,
+  refresh,
+} from '../../src/watch/useWatch'
 import WatchInbox from '../../src/watch/WatchInbox'
 import WatchRailItem from '../../src/watch/WatchRailItem'
 
@@ -71,6 +77,8 @@ function inbox(fields: Partial<Inbox> = {}): Inbox {
     last_checked: Date.now() / 1000 - 3 * 3600,
     sentinel_ready: true,
     recent_days: 30,
+    every_days: 7,
+    next_check: null,
     ...fields,
   }
 }
@@ -88,6 +96,23 @@ it('says when, in words', () => {
   expect(agoText(now / 1000 - 60, now)).toBe('1 minute ago')
   expect(agoText(now / 1000 - 3 * 3600, now)).toBe('3 hours ago')
   expect(agoText(now / 1000 - 2 * 86400, now)).toBe('2 days ago')
+  expect(untilText(now / 1000 - 600, now)).toBe('soon')
+  expect(untilText(now / 1000 + 40 * 60, now)).toBe('in 40 minutes')
+  expect(untilText(now / 1000 + 6 * 86400, now)).toBe('in 6 days')
+})
+
+it('says when the schedule checks next, and nothing with it off', async () => {
+  const fetch = vi
+    .spyOn(api, 'fetchWatch')
+    .mockResolvedValue(inbox({ next_check: Date.now() / 1000 + 4 * 86400 }))
+  render(<WatchInbox onClose={() => {}} />)
+  expect(await screen.findByText(/next check in 4 days/)).toBeTruthy()
+  cleanup()
+  forgetWatch()
+  fetch.mockResolvedValue(inbox({ every_days: 0, next_check: null }))
+  render(<WatchInbox onClose={() => {}} />)
+  expect(await screen.findByText(/Last checked 3 hours ago/)).toBeTruthy()
+  expect(screen.queryByText(/next check/)).toBeNull()
 })
 
 it('groups findings by exploration, each with its why or summary and its ties', async () => {
@@ -209,4 +234,48 @@ it('says when a check had nothing to watch', async () => {
     await screen.findByText(/Nothing to watch yet. Sentinel watches the papers you’ve opened/),
   ).toBeTruthy()
   expect(screen.getByText(/last 30 days/)).toBeTruthy()
+})
+
+it('asks when the schedule comes due, often while a due check starts', async () => {
+  const now = Date.now()
+  const fetch = vi.spyOn(api, 'fetchWatch')
+  // Off: the idle wait.
+  fetch.mockResolvedValue(inbox({ every_days: 0, next_check: null }))
+  await refresh()
+  expect(nextPollMs(now)).toBe(IDLE_POLL_MS)
+  // Due in a minute: asked once it's due.
+  fetch.mockResolvedValue(inbox({ next_check: now / 1000 + 60 }))
+  await refresh()
+  expect(nextPollMs(now)).toBe(60_000 + DUE_POLL_MS)
+  // Due now: often, for two minutes, then idle (a check that never starts).
+  fetch.mockResolvedValue(inbox({ next_check: now / 1000 - 1 }))
+  await refresh()
+  expect(nextPollMs(now)).toBe(DUE_POLL_MS)
+  expect(nextPollMs(now + 60_000)).toBe(DUE_POLL_MS)
+  expect(nextPollMs(now + 3 * 60_000)).toBe(IDLE_POLL_MS)
+  forgetWatch()
+})
+
+it('transmits on the rail while a check runs, with a Checking pill when open', async () => {
+  const base = inbox()
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue({
+    ...base,
+    checking: { ...base.checking, running: true, total: 1, current: 'Quantum' },
+  })
+  const { container } = render(<WatchRailItem railOpen />)
+  expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Checking…')
+  expect(container.querySelector('.sentinel-glyph.transmitting')).toBeTruthy()
+  // The count and the old spinner on the mark give way to the waves.
+  expect(container.querySelector('.watch-count')).toBeNull()
+  expect(container.querySelector('.watch-glyph .spin')).toBeNull()
+})
+
+it('reads the inbox afresh each time the modal opens', async () => {
+  const fetch = vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
+  render(<WatchRailItem railOpen />)
+  const item = await screen.findByRole('button', { name: 'Sentinel — 2 new papers' })
+  const before = fetch.mock.calls.length
+  fireEvent.click(item)
+  await screen.findByRole('dialog', { name: 'Sentinel' })
+  await waitFor(() => expect(fetch.mock.calls.length).toBe(before + 1))
 })

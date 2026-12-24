@@ -78,6 +78,8 @@ describe('asking beside a paper', () => {
       threadId: paper.id,
       title: 'Attention Is All You Need',
       tool: 'reader',
+      // The keys it's known by, to find it again (v10.12.0).
+      paperKeys: expect.arrayContaining([expect.stringMatching(/^s2:/)]),
     })
     // The paper holds no conversation of its own.
     expect(store.getState().transcript.byKey[paper.id].chat).toEqual([])
