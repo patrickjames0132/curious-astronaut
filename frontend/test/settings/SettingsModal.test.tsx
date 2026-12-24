@@ -78,6 +78,12 @@ function makeConfig(): AppConfig {
         },
         // The interactive visuals' own (v10.1.0).
         { id: 'visualizer', model: 'anthropic:claude-sonnet-4-6', extras: {} },
+        // Nova keeps watch's (v10.10.0).
+        {
+          id: 'sentinel',
+          model: 'anthropic:claude-haiku-5-5',
+          extras: { recent_days: 30, picks: 5, related_from: 5 },
+        },
         // Shown on Library → Figures, not Agent Settings (v9.64.0).
         { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
@@ -534,7 +540,7 @@ describe('SettingsModal', () => {
     expect(screen.getByDisplayValue('8')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Search settings'), { target: { value: 'Model' } })
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByLabelText('Vendor')).toHaveLength(7)
+    expect(screen.getAllByLabelText('Vendor')).toHaveLength(8)
   })
 
   it('the Anthropic key edits llm.providers', async () => {

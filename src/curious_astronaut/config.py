@@ -186,6 +186,11 @@ class StorageConfig(ConfigModel):
         """Saved workspaces: a graph + its chat transcript, reopenable later."""
         return self.data_dir / "sessions.db"
 
+    @property
+    def watch_db(self) -> Path:
+        """Nova keeps watch (v10.10.0): Sentinel's findings and its checks."""
+        return self.data_dir / "watch.db"
+
     def ensure_dirs(self) -> None:
         """Create ``data_dir`` if missing.
 
@@ -554,6 +559,34 @@ class WebScoutExtras(ConfigModel):
     )
 
 
+class SentinelExtras(ConfigModel):
+    """Sentinel's knobs (Nova keeps watch, v10.10.0): which explorations it
+    follows, how widely it looks around each of their papers, and how many
+    findings one check keeps.
+    """
+
+    recent_days: PositiveInt = Field(
+        default=30,
+        le=365,
+        description="An exploration opened in this many days is watched; older ones "
+        "drop out until opened again.",
+    )
+    picks: PositiveInt = Field(
+        default=5,
+        le=10,
+        description="The most findings one check keeps for an exploration, each with "
+        "a line on why it matters.",
+    )
+    related_from: int = Field(
+        default=5,
+        ge=0,
+        le=20,
+        description="For each watched paper, how many of its newest citers to ask S2 "
+        "for related papers (Frontier's related papers); 0 for citers only. Each is a "
+        "provider call, and a check runs over every watched paper.",
+    )
+
+
 class TutorExtras(ConfigModel):
     """The tutor's knobs: how wide one expansion is, how long a lesson runs, and
     how many images it shows (the most and the fewest).
@@ -612,6 +645,7 @@ AGENT_EXTRAS: dict[str, type[ConfigModel]] = {
     "paper_scout": PaperScoutExtras,
     "web_scout": WebScoutExtras,
     "tutor": TutorExtras,
+    "sentinel": SentinelExtras,
 }
 
 
@@ -714,15 +748,22 @@ class AgentConfig(ConfigModel):
 DEFAULT_AGENTS: tuple[dict, ...] = (
     {"id": "figure_finder", "model": "anthropic:claude-haiku-5-5", "extras": {}},
     {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
+    {
+        "id": "sentinel",
+        "model": "anthropic:claude-haiku-5-5",
+        "extras": {"recent_days": 30, "picks": 5, "related_from": 5},
+    },
 )
 """Agents added after config files existed in the wild, with the entry an
 older file gets (see ``LLMConfig._add_missing_default_agents``)."""
 
-MODEL_FROM: dict[str, str] = {"visualizer": "tutor"}
+MODEL_FROM: dict[str, str] = {"visualizer": "tutor", "sentinel": "summarizer"}
 """A default agent that takes another agent's model when its entry is
 added, rather than its own default: the visualizer (v10.1.0) split off the
 tutor, so a file from before keeps drawing visuals on the model it already
-chose for the tutor until the reader picks another."""
+chose for the tutor until the reader picks another. Sentinel (v10.10.0)
+takes the summarizer's, the cheap model a file already trusts with a job
+that runs unattended."""
 
 
 class LLMConfig(ConfigModel):

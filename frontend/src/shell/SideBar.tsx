@@ -38,6 +38,7 @@ import SkylabIcon from '../skylab/SkylabIcon'
 import TelescopeSparkles from './TelescopeSparkles'
 import LibraryLetters from './LibraryLetters'
 import RailPopover from './RailPopover'
+import WatchRailItem from '../watch/WatchRailItem'
 import { selectLibraryEmbedding } from '../store/library'
 import { useAppSelector } from '../store'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
@@ -550,6 +551,9 @@ export default function SideBar({
             </span>
           )}
         </button>
+        {/* Nova keeps watch (v10.10.0): Sentinel's inbox, here until its
+            badge's place is settled (WatchRailItem). */}
+        <WatchRailItem railOpen={open} />
         {/* The Library (v10.7.0, Patrick; its 9.x place, the rail's section
             in between): every source, managed in the Library modal. A
             source is read and asked about in an exploration, under its

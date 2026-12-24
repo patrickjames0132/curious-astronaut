@@ -18,7 +18,11 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  ├─ explorations (⋮ → rename / delete)  shell/useSessions.ts
 │  │                       autosaved by  shell/useExplorations.ts
 │  ├─ folded: the 🔭 popover        shell/RailPopover.tsx
-│  └─ data source · Skylab · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
+│  ├─ Sentinel (the beacon, its unread count) → its inbox, a modal
+│  │                                 watch/WatchRailItem.tsx, watch/WatchModal.tsx
+│  │                                 (Nova keeps watch, v10.10.0; a stand-in
+│  │                                 place until its badge's is settled)
+│  └─ data source · Skylab · Sentinel · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input

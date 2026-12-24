@@ -153,6 +153,15 @@
         "id": "figure_finder",
         "model": "anthropic:claude-haiku-5-5",
         "extras": {}
+      },
+      {
+        "id": "sentinel",
+        "model": "anthropic:claude-haiku-5-5",
+        "extras": {
+          "recent_days": 30,
+          "picks": 5,
+          "related_from": 5
+        }
       }
     ]
   },

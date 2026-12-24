@@ -110,6 +110,9 @@ staging area is validated (unknown keys fail at import).
 | `searches` / `search_limit` | paper_scout | Queries per scouting run / hits per query | The scout's value is two or three *aimed* attempts, not ten — every one is a live provider call the reader waits on | 4 / 8 | `src/curious_astronaut/agents/workers/search/papers/config.py` |
 | `max_uses` | web_scout | Web searches per scouting run | Enforced **provider-side** on the native tool where the vendor supports it — **Anthropic only**. PydanticAI's OpenAI Responses model never sends it (verified 2026-12-01, pydantic-ai 2.53), so on OpenAI it bounds nothing and the model decides how many searches to run | 2 | `src/curious_astronaut/agents/workers/search/web/config.py` |
 | `news_searches` | web_scout | Web searches per Frontier news run (v10.3.0) | Its own budget, not `max_uses`: a news run digs further than an answer's grounding, which the reader waits on. Enforced provider-side on the same terms as `max_uses` (Anthropic only) | 4 | `src/curious_astronaut/config.py` (`WebScoutExtras`) |
+| `recent_days` | sentinel | Days an exploration stays watched after it was last saved (v10.10.0) | Patrick's pick: a setting, default 30; older explorations drop out until reopened | 30 (≤365) | `src/curious_astronaut/config.py` (`SentinelExtras`) |
+| `picks` | sentinel | Findings one check keeps per exploration | The ticket's "at most ~5": relevance before volume | 5 (≤10) | same |
+| `related_from` | sentinel | Newest citers per watched paper asked for S2 related papers | Below Frontier's 20: a check runs over every paper in every watched exploration, each lookup a provider call | 5 (0–20) | same |
 
 ## Defaults with a parameter seam — caller decides, code holds the default
 
