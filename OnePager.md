@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.14.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.15.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2029,6 +2029,10 @@ than deleted so the plan doesn't get re-proposed.
           visual draws under Nova's answer, credited, with the
           conversation. The story:
           `docs/history/nova-and-lectures/v10.11.0-figures-made-interactive.md`.
+          Followed in v10.15.0 by ✦ on the Reader's own figures, the PDF
+          view's included, and declines that suggest what to draw instead,
+          with ✦ Try the suggestion:
+          `docs/history/nova-and-lectures/v10.15.0-reader-figures-and-suggestions.md`.
         - **What's left** (listed 2026-12-22, after step 3). Patrick put
           two items ahead of the rest ("they are higher priority"); both
           shipped in v10.4.0, and figures in v10.11.0:
