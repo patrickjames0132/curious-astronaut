@@ -627,7 +627,9 @@ def test_a_widget_is_written_once_and_a_repair_replaces_it(client, monkeypatch):
     a fresh one (Regenerate)."""
     calls = []
 
-    def write_widget(concept, lesson, previous, problems, current="", asked="", turns=None, on_screen=""):
+    def write_widget(
+        concept, lesson, previous, problems, current="", asked="", turns=None, on_screen="", figure=None, brief=""
+    ):
         calls.append((concept, lesson, previous, problems))
         return knowledge.tutor.widgets.WidgetAnswer(f"return {len(calls)}")
 
@@ -659,7 +661,7 @@ def test_a_turn_is_answered_fresh_and_only_the_kept_version_is_cached(client, mo
     Turn = knowledge.tutor.widgets.Turn
     WidgetAnswer = knowledge.tutor.widgets.WidgetAnswer
 
-    def write_widget(concept, lesson, previous, problems, current, asked, turns, on_screen):
+    def write_widget(concept, lesson, previous, problems, current, asked, turns, on_screen, figure, brief):
         calls.append((previous, problems, current, asked, turns, on_screen))
         if asked == "Why?":
             return WidgetAnswer(None, "Because.")
@@ -870,3 +872,33 @@ def test_a_lesson_reads_only_the_sources_its_exploration_holds(client, monkeypat
     ):
         _frames(client.post("/api/knowledge/lesson", json=body))
     assert scopes == [["sutton"], [], ["feynman"], None]
+
+
+def test_a_visual_from_a_figure_reads_the_pinned_figure_only(client, monkeypatch):
+    """v10.11.0: ``figure`` is a pinned figure's link, read from its file;
+    any other link is ignored. A figure's visual is cached apart from the
+    concept's own."""
+    from curious_astronaut.storage import figures as pinned
+
+    calls = []
+
+    def write_widget(concept, lesson, previous, problems, current, asked, turns, on_screen, figure, brief):
+        calls.append((figure, brief))
+        return knowledge.tutor.widgets.WidgetAnswer(f"return {len(calls)}")
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
+    link = pinned.pin(b"\x89PNG the figure")
+    body = {"concept": "Q-learning", "figure": link, "brief": "The curve rises."}
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+    assert calls[-1] == (b"\x89PNG the figure", "The curve rises.")
+    # Cached under the figure: the concept alone is a different visual.
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
+    assert client.post("/api/knowledge/widget", json={"concept": "Q-learning"}).get_json() == {"source": "return 2"}
+    assert calls[-1] == (None, "")
+    # A link that isn't a pinned figure, or one that's gone, is no figure.
+    for stray in ("https://evil.example/x.png", "/api/figures/" + "0" * 64, "/api/figures/../x"):
+        client.post("/api/knowledge/widget", json={**body, "figure": stray, "fresh": True})
+        assert calls[-1] == (None, "")
+    # Kept under the figure too.
+    client.post("/api/knowledge/widget/keep", json={**body, "source": "kept"})
+    assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "kept"}

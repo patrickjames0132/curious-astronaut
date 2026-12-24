@@ -50,6 +50,7 @@ import {
   type KnowledgePaper,
 } from '../api'
 import Lightbox from '../figures/Lightbox'
+import { chosenFigure, interactiveMessage } from '../figures/interactive'
 import TutorWidget from '../visuals/TutorWidget'
 import VisualModal from '../visuals/VisualModal'
 import { openVisual, useVisual, useWorkingVisuals, type VisualChat } from '../visuals/jobs'
@@ -493,6 +494,22 @@ export default function KnowledgeNetwork({
       onAssistant?.()
       void dispatch(
         askCourse({ threadId, question: lessonMessage(action, passage, node.title), provider }),
+      )
+    },
+    [dispatch, onAssistant, provider, threadId],
+  )
+  // ✦ on a lesson's figure (v10.11.0): the course's assistant opens and
+  // Nova has the visualizer rebuild the figure, its picture sent along.
+  const makeInteractive = useCallback(
+    (figure: AnswerFigure) => {
+      onAssistant?.()
+      void dispatch(
+        askCourse({
+          threadId,
+          question: interactiveMessage(figure),
+          provider,
+          figure: chosenFigure(figure),
+        }),
       )
     },
     [dispatch, onAssistant, provider, threadId],
@@ -1202,6 +1219,7 @@ export default function KnowledgeNetwork({
           onHover={setPointedId}
           onEnlarge={setEnlarged}
           onAsk={(action, passage) => ask(shownId, action, passage)}
+          onInteractive={makeInteractive}
           onChat={(passage) => chat(shownId, passage)}
           onExpandPhrase={(passage) => expandPassage(shownId, passage)}
           phrase={phrase}

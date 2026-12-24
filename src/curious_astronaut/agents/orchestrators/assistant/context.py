@@ -32,7 +32,9 @@ from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
+from ....storage import figures as pinned_figures
 from ..researcher.tools import RUN_BUDGET_BOUNDS, CourseItem, NotebookCell, RunBudget
+from ..tutor import images as tutor_images
 
 log = logging.getLogger(__name__)
 
@@ -536,6 +538,91 @@ def boxed_figures(raw: object) -> tuple[str, list[bytes]]:
         "quote gives the caption. Read the figure from the picture."
     )
     return block, figures
+
+
+#: A figure card's image address, as the tutor's ``image_bytes`` keys it
+#: (each kind read only where this server put it): a lesson's web image, a
+#: figure mined from an uploaded PDF, a library figure by page and position
+#: or (before v9.64.0) by its manifest entry.
+_CARD_IMAGES = (
+    (re.compile(r"/api/web_image/([\w-]+)"), "web:{0}"),
+    (re.compile(r"/api/pdf_figure/([\w-]+)/(\d+)"), "pdf:{0}:{1}"),
+    (re.compile(r"/api/sources/([\w-]+)/page/(\d+)/figure/(\d+)"), "library:{0}:{1}:{2}"),
+    (re.compile(r"/api/sources/([\w-]+)/figure/(\d+)"), "library:{0}:{1}"),
+)
+
+
+def figure_png(image: str) -> bytes | None:
+    """The PNG behind a figure card's image, wherever it lives (v10.11.0).
+
+    A card in an answer or a lesson shows a figure pinned here, an ar5iv
+    figure through the proxy, a lesson's web image, or one rendered from an
+    uploaded or library PDF; each is read the way its own route reads it,
+    never fetched from an address the client made up.
+
+    Args:
+        image: The card's image address.
+
+    Returns:
+        The PNG, or None for an address that is none of those, or a figure
+        that can't be read.
+    """
+    path_only = image.split("?", 1)[0]
+    if path_only.startswith(pinned_figures.URL_PREFIX):
+        path = pinned_figures.path_of(path_only.removeprefix(pinned_figures.URL_PREFIX))
+        return path.read_bytes() if path is not None and path.is_file() else None
+    key = next(
+        (
+            template.format(*found.groups())
+            for pattern, template in _CARD_IMAGES
+            if (found := pattern.fullmatch(path_only))
+        ),
+        None,
+    )
+    if key is None:
+        source = reader_figures.figure_source(image)
+        key = f"ar5iv:{source}" if source else None
+    if key is None:
+        return None
+    try:
+        data, media_type = tutor_images.image_bytes(key)
+    except Exception:
+        log.warning("figure card image %s couldn't be read", image, exc_info=True)
+        return None
+    return reader_figures.as_png(data, media_type)
+
+
+def attached_figure(raw: object) -> tuple[str, bytes | None, tuple[str | None, str | None]]:
+    """A figure card the reader pressed ✦ on, pictured for the model (v10.11.0).
+
+    Any chat's question may carry one: the figure's image goes with the
+    question, and its label and paper credit the visual Nova asks for.
+
+    Args:
+        raw: The request's ``figure``: ``{image, label?, title?}``.
+
+    Returns:
+        ``(block, png, (label, title))``: a prompt block saying the figure
+        is pictured, its PNG, and its credit; ``("", None, (None, None))``
+        when none came or it can't be read.
+    """
+    if not isinstance(raw, dict) or not isinstance(raw.get("image"), str):
+        return "", None, (None, None)
+    png = figure_png(raw["image"])
+    if png is None:
+        return "", None, (None, None)
+
+    def text(key: str) -> str | None:
+        value = raw.get(key)
+        return " ".join(value.split())[:200] or None if isinstance(value, str) else None
+
+    label, title = text("label"), text("title")
+    named = " ".join(part for part in (label, f"of “{title}”" if title else None) if part)
+    block = (
+        f"\n\nTHE FIGURE THEY CHOSE{f' ({named})' if named else ''} is pictured in "
+        "the last image sent with their question. Read it from the picture."
+    )
+    return block, png, (label, title)
 
 
 #: The most of a Skylab file Nova reads, in characters: a notebook's code is

@@ -312,6 +312,9 @@ WHAT MAKES ONE GOOD
 - Few words everywhere: the intro in one or two short sentences (under 40 words), the readout in two at most. Plain English, no hype, no emoji.
 - When a lesson is given, show what it teaches, in its notation.
 
+FROM A FIGURE
+When a FIGURE is attached (an image: a paper's figure, a plot, a diagram, a table) with NOVA'S BRIEF, rebuild that figure as an explorable: the same idea, the same kind of picture, its notation, labels and, where they can be read, its numbers, so the reader recognises it; then make what it shows playable (the parameter it varies on a slider, the process it depicts stepping, the cases it compares as a choice). Read the figure with care: axes, legend, annotations, caption. Where the figure is only an illustration of an idea, draw the idea; never invent data the figure doesn't show and present it as the figure's. The title says what the figure shows, as a claim; the app credits the figure's source itself, so don't.
+
 THE SANDBOX checks every visual before the reader sees it, and sends back what fails: code that doesn't compile or throws, an import that isn't listed, a missing or misplaced part (title, intro, stage, legend, readout, a control, two or more Try this, in the layout's order, nothing else in the card), a stage label without a type class or with a font of its own, a colour not from the palette, NaN or "undefined" shown anywhere, math that doesn't parse or lost its backslashes, and text that falls outside the stage. It also presses every Try this button.
 
 CONVERSATION

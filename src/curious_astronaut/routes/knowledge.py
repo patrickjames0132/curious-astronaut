@@ -52,6 +52,7 @@ from ..integrations import arxiv
 from ..services.graph import Provider
 from ..services.reader import sections as sections_service
 from ..storage import cache
+from ..storage import figures as pinned_figures
 from .sse import sse, sse_response
 
 log = logging.getLogger(__name__)
@@ -233,17 +234,43 @@ def api_expand() -> ResponseReturnValue:
 WIDGET_CONCEPT_LIMIT = 200
 
 
-def _widget_key(concept: str, lesson: str) -> str:
+def _widget_key(concept: str, lesson: str, figure: str = "") -> str:
     """The cache key of a concept's visual.
 
     Args:
         concept: The concept, normalized.
         lesson: Its lesson, if any.
+        figure: The pinned figure it rebuilds (v10.11.0), if any.
 
     Returns:
-        The key.
+        The key: unchanged for a visual with no figure.
     """
-    return "tutor:widget:v2:" + _digest([concept, lesson[: tutor.widgets.LESSON_LIMIT]])
+    parts = [concept, lesson[: tutor.widgets.LESSON_LIMIT]]
+    return "tutor:widget:v2:" + _digest([*parts, figure] if figure else parts)
+
+
+def _widget_figure(payload: dict[str, Any]) -> tuple[str, bytes | None]:
+    """A request's figure to rebuild (v10.11.0): a pinned figure's link.
+
+    Only a figure pinned on this server (``/api/figures/<digest>``) is read,
+    from its file: the link never reaches the network, so it can't be made
+    to fetch anything.
+
+    Args:
+        payload: The request body.
+
+    Returns:
+        The link and the PNG; ``("", None)`` without one, or when it is not a
+        pinned figure's link or the figure is gone.
+    """
+    link = str(payload.get("figure") or "").strip()
+    found = pinned_figures.referenced([link])
+    if not link.startswith(pinned_figures.URL_PREFIX) or len(found) != 1:
+        return "", None
+    path = pinned_figures.path_of(next(iter(found)))
+    if path is None or not path.is_file():
+        return "", None
+    return link, path.read_bytes()
 
 
 def _widget_concept(payload: dict[str, Any]) -> str:
@@ -307,7 +334,9 @@ def api_widget() -> ResponseReturnValue:
     Body:
         ``{concept, lesson?, previous?, problems?: [str], current?,
         request?, conversation?: [{from, text, version?}], onScreen?,
-        fresh?: bool}``.
+        fresh?: bool, figure?, brief?}``: ``figure`` a pinned figure's link
+        (``/api/figures/<digest>``, v10.11.0) for the visual to rebuild, sent
+        on every call with Nova's ``brief``; any other link is ignored.
 
     Returns:
         ``{source}`` for a draft or a repair; ``{reply, source?}`` for a turn
@@ -330,8 +359,10 @@ def api_widget() -> ResponseReturnValue:
     repair = bool(previous.strip() and problems)
     talking = bool(asked and current.strip() and not repair)
     fresh = repair or talking or payload.get("fresh") is True
+    figure_link, figure = _widget_figure(payload)
+    brief = str(payload.get("brief") or "") if figure else ""
 
-    key = _widget_key(concept, lesson)
+    key = _widget_key(concept, lesson, figure_link)
     cached = None if fresh else cache.get(key)
     if isinstance(cached, dict) and isinstance(cached.get("source"), str):
         return jsonify(cached)
@@ -352,6 +383,8 @@ def api_widget() -> ResponseReturnValue:
             asked if talking or repair else "",
             _widget_turns(payload) if talking else None,
             str(payload.get("onScreen") or "") if talking else "",
+            figure,
+            brief,
         )
     except tutor.widgets.VisualDeclined as decline:
         return jsonify({"declined": decline.reason})
@@ -379,7 +412,8 @@ def api_widget_keep() -> ResponseReturnValue:
     is sent, and any source is checked again in the sandbox whenever it runs.
 
     Body:
-        ``{concept, lesson?, source}``.
+        ``{concept, lesson?, source, figure?}``, ``figure`` the pinned
+        figure a visual rebuilt from (v10.11.0).
 
     Returns:
         ``{kept: true}``; HTTP 400 without a concept or a source.
@@ -390,7 +424,8 @@ def api_widget_keep() -> ResponseReturnValue:
     if not concept or not source.strip():
         return jsonify({"error": "concept and source are required"}), 400
     lesson = str(payload.get("lesson") or "")
-    cache.set(_widget_key(concept, lesson), {"source": source[: tutor.widgets.SOURCE_LIMIT]})
+    key = _widget_key(concept, lesson, _widget_figure(payload)[0])
+    cache.set(key, {"source": source[: tutor.widgets.SOURCE_LIMIT]})
     return jsonify({"kept": True})
 
 

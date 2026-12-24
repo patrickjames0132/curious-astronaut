@@ -285,6 +285,11 @@ pymupdf's words, which come in reading order with their boxes:
   and digits only (ligatures spelled out), else by its first and last five
   words, keeping only words in the band between them on the page. Served by
   `POST /api/paper/<ref>/pdf-find`.
+- **`pictured_in(path, places)`** (v10.11.0): whether a box holds a
+  picture, an embedded image covering a fifth of it or eight vector paths
+  inside it (a plot's axes, ticks and curve; prose has none, a rule one or
+  two), so the Reader offers ✦ to rebuild it as an interactive visual only
+  over a figure.
 - **`render_places(path, places)`**: a PNG per page and column of a
   highlight (the box around that column's rectangles, padded), sent to the model with the question by
   the assistant's `reader` view so it reads an equation from the picture.

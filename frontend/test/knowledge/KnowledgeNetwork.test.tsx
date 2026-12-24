@@ -1722,7 +1722,12 @@ it('draws a concept’s visual in its lesson, in the background, and keeps it on
     lesson: 'Q-learning explained.',
     fresh: undefined,
   })
-  expect(await screen.findByText(/Nova is drawing “Q-learning”/)).toBeTruthy()
+  // The status line holds what Nova is doing and what it's drawing apart.
+  await waitFor(() =>
+    expect(document.querySelector('.vis-shell-status .vis-status-text')?.textContent).toMatch(
+      /Nova is drawing “Q-learning”/,
+    ),
+  )
   expect(screen.queryByRole('button', { name: '✦ Show me' })).toBeNull()
   expect(screen.getByText(/ringed: .*q learning/)).toBeTruthy()
   // And the paper's Knowledge Graph card spins on the home page.

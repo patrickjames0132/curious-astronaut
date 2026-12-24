@@ -309,6 +309,8 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         raise RequestError("question is required")
     lent: dict = {}
     read = ""
+    # A figure card's ✦ (v10.11.0), from any chat: its picture goes last.
+    chose, chosen, credit = context.attached_figure(request.get("figure"))
     if kind == "general":
         lent = _filters(view, provider)
     elif kind == "citations":
@@ -349,6 +351,10 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         boxed, figures = context.boxed_figures(view.get("figures"))
         lent["reading"] = _reading(view, provider, question) + highlight + boxed
         lent["images"] = [*images, *figures]
+    if chosen is not None:
+        lent["images"] = [*lent.get("images", []), chosen]
+        lent["picture_credits"] = {len(lent["images"]): credit}
+        question += chose
     answer = researcher.answer(
         question=question,
         history=context.resumed_history(request),

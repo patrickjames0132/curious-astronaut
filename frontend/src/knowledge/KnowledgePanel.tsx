@@ -436,6 +436,8 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
  * @param props.onEnlarge Show one of its lesson's images full-screen.
  * @param props.onAsk Ask the course's assistant to explain or simplify a highlighted passage.
+ * @param props.onInteractive Ask Nova to make one of the lesson's figures
+ *   interactive (✦ on its card, v10.11.0).
  * @param props.onChat Attach a highlighted passage to the course assistant's bar.
  * @param props.onExpandPhrase Add the idea a highlighted passage names to the
  *   graph, as something the item needs.
@@ -468,6 +470,7 @@ export default function KnowledgePanel({
   onHover,
   onEnlarge,
   onAsk,
+  onInteractive,
   onChat,
   onExpandPhrase,
   phrase,
@@ -498,6 +501,7 @@ export default function KnowledgePanel({
   onHover?: (nodeId: string | null) => void
   onEnlarge: (figure: AnswerFigure) => void
   onAsk: (action: LessonAsk, text: string) => void
+  onInteractive?: (figure: AnswerFigure) => void
   onChat: (text: string) => void
   onExpandPhrase: (text: string) => void
   phrase?: PhraseNote | null
@@ -913,7 +917,7 @@ export default function KnowledgePanel({
             <>
               {lead && (
                 <div className="lesson-image lesson-lead">
-                  <FigCard figure={lead} onEnlarge={onEnlarge} />
+                  <FigCard figure={lead} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                 </div>
               )}
               {parts.map((part, index) =>
@@ -921,7 +925,7 @@ export default function KnowledgePanel({
                   <AnswerMarkdown key={index} text={part} />
                 ) : (
                   <div key={index} className="lesson-image">
-                    <FigCard figure={part} onEnlarge={onEnlarge} />
+                    <FigCard figure={part} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                   </div>
                 ),
               )}
@@ -929,7 +933,7 @@ export default function KnowledgePanel({
                   waits for it rather than flashing at the end. */}
               {(node.lesson ? leftover : []).map((figure, index) => (
                 <div key={`left-${index}`} className="lesson-image">
-                  <FigCard figure={figure} onEnlarge={onEnlarge} />
+                  <FigCard figure={figure} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                 </div>
               ))}
               {/* Its interactive visual (v10.1.0), after what the lesson

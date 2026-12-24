@@ -11,6 +11,10 @@
  * a paper's figure in its Reader when the paper has a thread here
  * (v9.41.0, `FigureLink`).
  *
+ * ✦ in the image's corner (v10.11.0, Patrick: "just add the star button
+ * somewhere in the inline image") asks Nova to rebuild the figure as an
+ * interactive visual, where the card's owner passes `onInteractive`.
+ *
  * An image that won't load leaves its caption standing, with a line saying
  * why in place of the browser's broken-image icon and alt text (v9.47.0).
  * The usual cause is a library source removed, or removed and added again
@@ -33,14 +37,18 @@ import './figures.css'
  * @param props.figure The figure: its image, label, credit, caption, and for
  *   a lesson image its credit's link and description.
  * @param props.onEnlarge Open it in the lightbox.
+ * @param props.onInteractive Ask Nova to make it interactive (✦); no ✦
+ *   without it.
  * @returns The figure with its numbered caption.
  */
 export default function FigCard({
   figure,
   onEnlarge,
+  onInteractive,
 }: {
   figure: AnswerFigure
   onEnlarge: (figure: AnswerFigure) => void
+  onInteractive?: (figure: AnswerFigure) => void
 }) {
   const credit = figure.title ? <MathText>{figure.title}</MathText> : null
   // The float's own designation when its caption carried one ("Figure
@@ -72,6 +80,17 @@ export default function FigCard({
           onError={() => setFailed(figure.image)}
         />
       </button>
+      {onInteractive && (
+        <button
+          type="button"
+          className="chat-fig-star"
+          title="Make it interactive: Nova rebuilds this figure as a visual you can play with, in the chat (about a minute)"
+          aria-label="Make it interactive"
+          onClick={() => onInteractive(figure)}
+        >
+          ✦
+        </button>
+      )}
       {caption()}
     </figure>
   )

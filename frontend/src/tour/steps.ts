@@ -223,7 +223,8 @@ export const HOME_TOUR: TourStep[] = [
       'on one, onto its cards otherwise. Select a passage of an answer for Explain, ' +
       'Simplify or Chat about it, and click a figure’s caption to open its source with the ' +
       'figure lit: a paper’s figure in its Reader, opening the paper as a thread here if ' +
-      'it has none, a library figure in its source’s Reader.',
+      'it has none, a library figure in its source’s Reader. ✦ in a figure’s corner has ' +
+      'Nova rebuild it as an interactive visual you can play with.',
   },
   {
     target: '[data-tour="assistant-panel"]',
@@ -981,7 +982,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'box at its foot (the button that asked stops it), and step between versions on its ' +
       'bar. It draws in the background, ' +
       'so start several and move on: the node wears the dashed ring meanwhile, and the ' +
-      'version on screen is kept with the course. “+ Break it down” adds what this ' +
+      'version on screen is kept with the course. ✦ in the corner of one of the lesson’s ' +
+      'figures has Nova rebuild that figure instead, in the chat. “+ Break it down” adds what this ' +
       'item needs to the graph (as double-clicking its node does), and “Next lesson ›” goes ' +
       'on in the course’s order.',
   },
@@ -1150,7 +1152,8 @@ export const READER_TOUR: TourStep[] = [
     body:
       'A figure, a whole equation or a table won’t select as text, so hold ⌥ (Alt) and ' +
       'drag a box over it instead. The same menu appears, and Nova sees what you boxed: ' +
-      'a picture of it in the PDF, or its LaTeX and images in the text.',
+      'a picture of it in the PDF, or its LaTeX and images in the text. Over a figure, ' +
+      'the menu leads with ✦: Nova rebuilds it as an interactive visual in the chat.',
   },
   {
     target: '[data-tour="reader-contents"]',

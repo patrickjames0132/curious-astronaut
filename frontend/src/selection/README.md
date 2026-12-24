@@ -18,7 +18,7 @@ selection/
 | Where | Actions |
 | --- | --- |
 | A finished Knowledge Graph lesson | Explain · Simplify · Expand · Chat |
-| The Reader | Explain · Simplify · Chat |
+| The Reader | Explain · Simplify · Chat; a box over a figure leads with ✦ (v10.11.0) |
 | Nova's answers, in the chat (v9.35.0) | Explain · Simplify · Chat |
 | Skylab's open note or notebook (v9.55.0) | Explain · Simplify · Chat |
 
@@ -32,6 +32,14 @@ only Chat is offered. The chat's pill renders on `<body>` (a portal):
 the full-screen chat sizes each of its children to the 720px reading
 column, and stretched the first one to match (Patrick, 2026-12-09). Letting go of a highlight in an answer no longer
 counts as a click on it (which re-lit its papers under the menu).
+
+**✦, make it interactive** (v10.11.0, Patrick: "we could just use the blue
+star"): over a box that holds a figure, the Reader's pill leads with Nova's
+star, glowing in the accent (`star` on a `SelectionAction`, its tooltip
+saying what it does and naming it for a screen reader). It asks Nova to
+have the visualizer rebuild the figure as an interactive visual in the
+chat. Only over a figure: a PDF box the server found an image or a plot
+under (`pictured`), or a box over the text that took a figure.
 
 The Reader has no Expand: in the Knowledge Graph it adds a concept to the
 course, and the Reader has no graph to add to. A SpatialRead-style canvas of

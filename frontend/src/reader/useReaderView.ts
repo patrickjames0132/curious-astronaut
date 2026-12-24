@@ -74,7 +74,7 @@ export function useReaderView(thread: ThreadRecord | undefined): AssistantView |
                     'Ask Nova about the paper: what a passage means, where a symbol comes from, why a step ' +
                     'follows. Highlight text (or ⌥-drag a box over an equation or figure) ' +
                     'and choose Explain or Simplify to ask about it here, or ' +
-                    'Chat to attach it and ask anything. For a lecture on the whole paper, press Give ' +
+                    'Chat to attach it and ask anything; over a figure, ✦ rebuilds it as a visual you can play with. For a lecture on the whole paper, press Give ' +
                     'Lecture On Paper by its title, or ask for one here.',
                   context: `Asking about ${thread.paper?.title ?? thread.title}, from the section you’re reading`,
                   tip:
@@ -105,7 +105,7 @@ function sourceCopy(title: string): AssistantView['copy'] {
       'Ask Nova about this source: what a passage means, where an idea comes from. ' +
       'Highlight text, or hold ⌥ (Alt) and drag a box over a figure or an equation, ' +
       'and choose Explain or Simplify to ask about it here, or Chat to attach it and ' +
-      'ask anything.',
+      'ask anything; over a figure, ✦ rebuilds it as a visual you can play with.',
     context: `Asking about ${title}, from the page you’re reading`,
     tip:
       'Nova reads the page you’re on and as much of the rest as fits, and searches ' +

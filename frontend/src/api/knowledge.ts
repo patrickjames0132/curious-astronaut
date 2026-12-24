@@ -362,6 +362,10 @@ export interface WidgetRequest {
   conversation?: { from: 'reader' | 'nova'; text: string; version?: number }[]
   /** Which version is on screen, as "2 of 3", when there are several. */
   onScreen?: string
+  /** A pinned figure (`/api/figures/<digest>`) to rebuild (v10.11.0). */
+  figure?: string
+  /** What Nova told the visualizer the figure shows (v10.11.0). */
+  brief?: string
 }
 
 /**
@@ -452,6 +456,7 @@ export async function keepWidget(body: {
   concept: string
   lesson?: string
   source: string
+  figure?: string
 }): Promise<void> {
   await request('/api/knowledge/widget/keep', {
     method: 'POST',

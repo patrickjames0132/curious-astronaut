@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.10.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.11.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2003,18 +2003,23 @@ than deleted so the plan doesn't get re-proposed.
           waiting in the thread, the conversation kept on the node. The
           story:
           `docs/history/nova-and-lectures/v10.9.0-a-conversation-with-the-visualizer.md`.
+        - **Figures made interactive shipped in v10.11.0**, reshaped by
+          Patrick beyond the Knowledge Graph: Nova itself hands the
+          visualizer a real figure (`make_interactive`), from ✦ on a box
+          over a figure in the Reader or ✦ in the corner of any figure card
+          (answers, lectures, lessons), or asked in words in any chat; the
+          visual draws under Nova's answer, credited, with the
+          conversation. The story:
+          `docs/history/nova-and-lectures/v10.11.0-figures-made-interactive.md`.
         - **What's left** (listed 2026-12-22, after step 3). Patrick put
           two items ahead of the rest ("they are higher priority"); both
-          shipped in v10.4.0, so figures lead now:
+          shipped in v10.4.0, and figures in v10.11.0:
           1. *(Shipped in v10.4.0: Nova judges a highlight before it grows
              the graph, the visualizer judges too, and the lesson's tools
              sit in a header. The story:
              `docs/history/nova-and-lectures/v10.4.0-nova-judges-highlights-and-the-lesson-header.md`.)*
-          2. **Figures as a source**, the recommended next step: show a
-             real figure (the paper's, the library's, the web's) as it is,
-             credited, with ✦ Make it interactive rebuilding it as a visual.
-             The figure-grounded direction parked in October while generated
-             visuals still read as slop; now they don't, it's worth reviving.
+          2. *(Shipped in v10.11.0, as figures made interactive from any
+             chat rather than in the lesson alone; see above.)*
           3. **More than one visual per lesson**, as the long-term vision
              asked ("as many per lesson as the tutor needs"); today a node
              keeps one.

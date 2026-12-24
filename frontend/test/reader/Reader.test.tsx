@@ -1584,6 +1584,48 @@ it('quotes a box with no words in it as its picture', async () => {
   )
 })
 
+it('offers ✦ on a PDF box over a picture, asking Nova to make it interactive (v10.11.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  pdfStub.fail = false
+  const ask = vi.spyOn(api, 'streamAskReader').mockResolvedValue()
+  const read = vi
+    .spyOn(api, 'fetchPdfPassage')
+    .mockResolvedValueOnce({ text: 'Plain words', places: [], labels: [], pictured: false })
+    .mockResolvedValue({ text: '', places: [], labels: ['Figure 2'], pictured: true })
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return this.id === 'reader-page:1' ? new DOMRect(0, 0, 600, 800) : new DOMRect(0, 0, 0, 0)
+  })
+  mount(<Harness onAssistant={() => {}} />)
+  await screen.findByTestId('pdf-view')
+  const page = document.getElementById('reader-page:1')!
+  const drag = () => {
+    fireEvent.mouseDown(page.firstChild!, { altKey: true, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.mouseUp(window, { clientX: 300, clientY: 250 })
+  }
+  // Over plain words: no ✦.
+  drag()
+  await boxMenu()
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+  await Promise.resolve()
+  expect(screen.queryByRole('button', { name: 'Make it interactive' })).toBeNull()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  // Over a picture: ✦ leads the pill, once the read says so.
+  drag()
+  const star = await waitFor(() =>
+    within(document.querySelector<HTMLElement>('.selection-menu')!).getByRole('button', {
+      name: 'Make it interactive',
+    }),
+  )
+  expect(star.textContent).toBe('✦')
+  fireEvent.mouseDown(star)
+  await waitFor(() => expect(ask).toHaveBeenCalled())
+  expect(ask.mock.calls[0][0]).toMatchObject({
+    question:
+      'Make this figure from page 1 interactive, as a visual I can play with:\n\n“the boxed area, pictured”',
+    places: [{ page: 1, rects: [[100, 100, 300, 250]] }],
+  })
+})
+
 it('asks about a box over the text by the whole elements it takes, a figure as its image', async () => {
   vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
   const ask = vi.spyOn(api, 'streamAskReader').mockResolvedValue()
@@ -1605,6 +1647,8 @@ it('asks about a box over the text by the whole elements it takes, a figure as i
   fireEvent.mouseMove(window, { clientX: 300, clientY: 500 })
   fireEvent.mouseUp(window, { clientX: 300, clientY: 500 })
   const menu = await boxMenu()
+  // It took a figure, so ✦ is offered (v10.11.0).
+  expect(within(menu).getByRole('button', { name: 'Make it interactive' })).toBeTruthy()
   // Snapped to what it took: the equation and the figure, whole.
   const box = document.querySelector('.reader-text-box') as HTMLElement
   expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual([

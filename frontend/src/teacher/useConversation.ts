@@ -33,6 +33,7 @@ import {
 } from '../api'
 import type {
   Beat,
+  ChosenFigure,
   GraphNode,
   HistoryTurn,
   TurnScope,
@@ -59,6 +60,7 @@ import {
   turnGraphSet,
   citedSet,
   figureAdded,
+  visualAdded,
   graphRefsSet,
   sourceRefsSet,
   provenanceSet,
@@ -340,6 +342,7 @@ export function useConversation() {
     mentioned?: MentionPaper[]
     scope: ResolvedScope
     typed: boolean
+    figure?: ChosenFigure
   } | null>(null)
 
   const highlight = useCallback((ids: string[]) => dispatch(highlightSet(ids)), [dispatch])
@@ -479,6 +482,8 @@ export function useConversation() {
    *                  tools. Set by {@link quickAnswer}, never by a typed send.
    * @param typed     The reader typed it in the bar: the turn is marked
    *                  editable (`ChatMsg.typed`).
+   * @param figure    A figure card's ✦ (v10.11.0): its picture goes with the
+   *                  question, and stays on the turn for a retry.
    */
   const ask = useCallback(
     async (
@@ -492,6 +497,7 @@ export function useConversation() {
       quick = false,
       startedAt?: number,
       typed = false,
+      figure?: ChosenFigure,
     ) => {
       // The turn's scope, resolved ONCE — by `send`, with the message's
       // request in play, or here from the store for the callers that skip
@@ -501,7 +507,7 @@ export function useConversation() {
       const turnScope = scope ?? defaultScope
       // Kept so ⚡ Quick response can ask this again, the same way, minus the
       // tools — read before anything below can change the store.
-      lastAsk.current = { question, sourceIds, filters, mentioned, scope: turnScope, typed }
+      lastAsk.current = { question, sourceIds, filters, mentioned, scope: turnScope, typed, figure }
       // The turn's period binds what the researcher goes looking for, too —
       // the same wire fields the ▽ filters use, tightened by it.
       const turnFilters = filtersForTurn(
@@ -536,6 +542,7 @@ export function useConversation() {
         turnStarted(question, key, quick ? startedAt : undefined, quick, {
           tag: graphTag(store.getState(), seedNode),
           typed,
+          chosenFigure: figure,
         }),
       )
       const mentions = await mentionContext(store.getState(), question, key)
@@ -622,6 +629,7 @@ export function useConversation() {
               thread_context: mentions.context,
               ...askFilters(turnFilters),
               ...(quick && { quick: true }),
+              ...(figure && { figure }),
               model: store.getState().transcript.byKey[key]?.model,
             },
             {
@@ -649,6 +657,7 @@ export function useConversation() {
                 }
               },
               onFigure: (figure) => dispatch(figureAdded(figure, key)),
+              onVisual: (visual) => dispatch(visualAdded(visual, key)),
               onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
               onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),
               onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),
@@ -689,6 +698,7 @@ export function useConversation() {
               thread_context: mentions.context,
               ...askFilters(filters),
               ...(quick && { quick: true }),
+              ...(figure && { figure }),
               model: store.getState().transcript.byKey[key]?.model,
             },
             {
@@ -698,6 +708,7 @@ export function useConversation() {
               onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),
               onTrace: (trace) => dispatch(traceAdded(trace, key)),
               onFigure: (figure) => dispatch(figureAdded(figure, key)),
+              onVisual: (visual) => dispatch(visualAdded(visual, key)),
               onToken: (token) => {
                 produced = true
                 dispatch(tokenAppended(token, key))
@@ -940,6 +951,8 @@ export function useConversation() {
    * @param mentioned Papers `@`-mentioned in the message.
    * @param typed     The reader typed it in the bar, no passage attached:
    *                  its turn is editable (`ChatMsg.typed`).
+   * @param figure    A figure card's ✦ (v10.11.0): its picture goes with
+   *                  the question.
    */
   const send = useCallback(
     async (
@@ -948,6 +961,7 @@ export function useConversation() {
       filters?: SearchOptions,
       mentioned?: MentionPaper[],
       typed = false,
+      figure?: ChosenFigure,
     ) => {
       if (!seedNode) {
         void ask(
@@ -961,6 +975,7 @@ export function useConversation() {
           false,
           undefined,
           typed,
+          figure,
         )
         return
       }
@@ -1039,6 +1054,7 @@ export function useConversation() {
         false,
         undefined,
         typed,
+        figure,
       )
     },
     [seedNode, provider, ask, lectureInChat, store, dispatch],
@@ -1171,6 +1187,7 @@ export function useConversation() {
         false,
         undefined,
         !!question.typed,
+        question.chosenFigure,
       )
     },
     [ask, dispatch, rescope, store],
@@ -1208,6 +1225,7 @@ export function useConversation() {
         true,
         answer.startedAt,
         last.typed,
+        last.figure,
       )
     },
     [ask, askCtrl, dispatch, store],

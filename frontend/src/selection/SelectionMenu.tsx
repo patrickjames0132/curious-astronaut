@@ -26,6 +26,8 @@ export interface SelectionAction {
   title: string
   /** Act on the highlighted text. */
   onPick: (text: string) => void
+  /** Drawn as Nova's blue star (v10.11.0): ✦, make it interactive. */
+  star?: boolean
 }
 
 /**
@@ -63,6 +65,8 @@ export default function SelectionMenu({
             action.onPick(selection.text)
           }}
           title={action.title}
+          aria-label={action.star ? action.title.split(':')[0] : undefined}
+          className={action.star ? 'selection-star' : undefined}
         >
           {action.label}
         </button>

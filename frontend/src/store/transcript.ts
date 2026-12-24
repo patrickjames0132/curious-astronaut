@@ -41,8 +41,10 @@ import { createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import type {
   AnswerFigure,
+  AnswerVisual,
   Beat,
   ChatMsg,
+  ChosenFigure,
   GraphEdge,
   GraphNode,
   PaperRef,
@@ -175,6 +177,8 @@ export interface TurnExtras {
   searched?: boolean
   /** Typed in the bar, with no passage attached (`ChatMsg.typed`). */
   typed?: boolean
+  /** A figure card's ✦ (v10.11.0, `ChatMsg.chosenFigure`). */
+  chosenFigure?: ChosenFigure
 }
 
 type Timed = Keyed & { at: number; quick?: boolean } & TurnExtras
@@ -471,7 +475,8 @@ const transcriptSlice = createSlice({
       reducer(state, action: PayloadAction<string, string, Timed>) {
         const conversation = target(state, action.meta.key)
         if (!conversation) return
-        const { places, figures, labels, tag, placedFrom, searched, typed } = action.meta
+        const { places, figures, labels, tag, placedFrom, searched, typed, chosenFigure } =
+          action.meta
         conversation.chat.push({
           role: 'user',
           text: action.payload,
@@ -482,6 +487,7 @@ const transcriptSlice = createSlice({
           ...(places && { places }),
           ...(figures && { boxedFigures: figures }),
           ...(labels?.length && { labels }),
+          ...(chosenFigure && { chosenFigure }),
         })
         // The answer's clock starts with its turn (v8.33.0, `ResponseTimer`).
         conversation.chat.push({
@@ -581,6 +587,44 @@ const transcriptSlice = createSlice({
         if (msg) msg.figures = [...(msg.figures ?? []), action.payload]
       },
       prepare: keyed<AnswerFigure>(),
+    },
+    /**
+     * An interactive visual Nova asked for (v10.11.0) lands on the turn.
+     *
+     * @param state  The slice state (mutated via immer).
+     * @param action Carries the visual, and the conversation in `meta`.
+     */
+    visualAdded: {
+      reducer(state, action: PayloadAction<AnswerVisual, string, Keyed>) {
+        const conversation = target(state, action.meta.key)
+        if (!conversation) return
+        const msg = lastMsg(conversation)
+        if (msg) msg.visuals = [...(msg.visuals ?? []), action.payload]
+      },
+      prepare: keyed<AnswerVisual>(),
+    },
+    /**
+     * What the reader settled on for an answer's visual (v10.11.0): the
+     * version on screen, or the conversation about it, kept on the turn
+     * that holds it, found by the visual's id in whichever conversation.
+     *
+     * @param state  The slice state (mutated via immer).
+     * @param action The visual's id and what to keep.
+     */
+    visualKept(
+      state,
+      action: PayloadAction<{ id: string; kept?: string; chat?: AnswerVisual['chat'] }>,
+    ) {
+      const { id, kept, chat } = action.payload
+      for (const conversation of Object.values(state.byKey)) {
+        for (const msg of conversation.chat) {
+          const visual = msg.visuals?.find((item) => item.id === id)
+          if (!visual) continue
+          if (kept !== undefined) visual.kept = kept
+          if (chat !== undefined) visual.chat = chat
+          return
+        }
+      }
     },
     /**
      * The library-retrieval summary (graph-free chat) lands on the turn.
@@ -847,6 +891,8 @@ export const {
   answerSet,
   traceAdded,
   figureAdded,
+  visualAdded,
+  visualKept,
   retrieveSet,
   citedSet,
   conceptsSet,

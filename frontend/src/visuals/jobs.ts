@@ -135,6 +135,10 @@ export type VisualSpec = {
   concept: string
   /** The lesson that grounds it, as it was when the job began. */
   lesson?: string
+  /** A pinned figure it rebuilds (v10.11.0: Nova's `make_interactive`). */
+  figure?: string
+  /** What Nova told the visualizer the figure shows. */
+  brief?: string
   /** A version was kept: the Knowledge Graph saves it on the node. */
   onKept?: (source: string) => void
   /** The conversation changed: the Knowledge Graph saves it on the node. */
@@ -335,10 +339,10 @@ function draft(key: string, fresh: boolean) {
       replaces: false,
     },
     { kind: 'writing' },
-    ({ concept, lesson }, signal) =>
-      writeWidget({ concept, lesson, fresh: fresh || undefined }, signal).then((source) => ({
-        source,
-      })),
+    ({ concept, lesson, figure, brief }, signal) =>
+      writeWidget({ concept, lesson, figure, brief, fresh: fresh || undefined }, signal).then(
+        (source) => ({ source }),
+      ),
   )
 }
 
@@ -357,9 +361,17 @@ function repair(key: string, source: string, repairs: number, problems: string[]
   if (repairs >= REPAIRS) return fail(key, problems, source)
   const signal = job.aborter?.signal
   update(key, { work: { kind: 'repairing', problems } })
-  const { concept, lesson } = job.spec
+  const { concept, lesson, figure, brief } = job.spec
   writeWidget(
-    { concept, lesson, previous: source, problems, request: job.plan.request ?? undefined },
+    {
+      concept,
+      lesson,
+      figure,
+      brief,
+      previous: source,
+      problems,
+      request: job.plan.request ?? undefined,
+    },
     signal,
   )
     .then((fixed) => {
@@ -379,7 +391,8 @@ function repair(key: string, source: string, repairs: number, problems: string[]
  * @param source The version's module.
  */
 function keep(job: Job, source: string) {
-  void keepWidget({ concept: job.spec.concept, lesson: job.spec.lesson, source })
+  const { concept, lesson, figure } = job.spec
+  void keepWidget({ concept, lesson, source, figure })
   job.spec.onKept?.(source)
 }
 
@@ -463,6 +476,8 @@ function talk(key: string, message: string, again: boolean) {
         {
           concept: spec.concept,
           lesson: spec.lesson,
+          figure: spec.figure,
+          brief: spec.brief,
           current: current.source,
           request: message,
           conversation,

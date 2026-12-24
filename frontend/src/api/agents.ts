@@ -22,6 +22,7 @@ import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
 import type { CellEvent } from './skylab'
 import type { KnowledgePaper } from './knowledge'
+import type { VisualChat } from '../visuals/jobs'
 
 /**
  * Where a question is asked from (v9.0.0), and what that view lends the
@@ -201,6 +202,7 @@ async function relayAssistant(res: Response, handlers: StreamHandlers): Promise<
     else if (event === 'trace') handlers.onTrace?.(data as TraceEvent)
     else if (event === 'discovery') handlers.onDiscovery?.(data as Discovery)
     else if (event === 'figure') handlers.onFigure?.(data as AnswerFigure)
+    else if (event === 'visual') handlers.onVisual?.(data as AnswerVisual)
     else if (event === 'cited') {
       const cited = data as { node_ids: string[]; concepts?: string[] }
       handlers.onCited?.(cited.node_ids, cited.concepts ?? [])
@@ -695,6 +697,43 @@ export interface TraceEvent {
  * A figure the researcher pulled into its answer (via show_figure): a same-origin
  * proxied image URL, the paper's own caption, and which paper/figure it is.
  */
+/**
+ * An interactive visual Nova asked the visualizer for (v10.11.0, its
+ * `make_interactive` tool), rebuilt from a figure: one it showed, or one the
+ * reader boxed. The answer draws it under its prose as a visual job
+ * (`visuals/jobs.ts`); what the reader settles on is kept on it.
+ */
+/**
+ * A figure card the reader pressed ✦ on (v10.11.0), sent with the question
+ * from any chat: the server reads its image where it lives and sends the
+ * model the picture, and its label and paper credit the visual.
+ */
+export interface ChosenFigure {
+  /** The card's image address. */
+  image: string
+  label?: string | null
+  title?: string | null
+}
+
+export interface AnswerVisual {
+  /** Its own id: the job's key, and how the turn finds it to keep a version. */
+  id: string
+  /** The idea it shows, in a few words. */
+  concept: string
+  /** What Nova told the visualizer the figure shows and what to explore. */
+  brief: string
+  /** The figure it rebuilds, pinned (`/api/figures/<digest>`). */
+  figure: string
+  /** The figure's designation ("Figure 3"), for the credit. */
+  label?: string | null
+  /** The paper or source it is from, for the credit. */
+  title?: string | null
+  /** The version on screen, kept so a reload shows it at once. */
+  kept?: string
+  /** The conversation about it, with its last versions. */
+  chat?: VisualChat
+}
+
 export interface AnswerFigure {
   /** Proxied image URL (`/api/figure_proxy?src=…`). */
   image: string
@@ -766,6 +805,8 @@ export interface AskHandlers {
   onDiscovery?: (discovery: Discovery) => void
   /** A figure the agent attached to its answer, to render inline. */
   onFigure?: (figure: AnswerFigure) => void
+  /** An interactive visual Nova asked the visualizer for (v10.11.0). */
+  onVisual?: (visual: AnswerVisual) => void
   /** The library index for this answer's `[Sn]` markers (before any prose). */
   onSourceRefs?: (refs: Record<string, SourceRef>) => void
   /** What grounded the answer, once it's finished. */
@@ -808,6 +849,9 @@ export interface HistoryTurn {
 export async function streamAsk(
   body: {
     question: string
+    /** A figure card the reader pressed ✦ on (v10.11.0): the server sends
+     *  the model its picture. */
+    figure?: ChosenFigure
     seed: GraphNode
     nodes: GraphNode[]
     provider: Provider
@@ -957,6 +1001,8 @@ export interface AskSourcesHandlers {
   onTrace?: (trace: TraceEvent) => void
   /** A figure the agent attached from an uploaded PDF. */
   onFigure?: (figure: AnswerFigure) => void
+  /** An interactive visual Nova asked the visualizer for (v10.11.0). */
+  onVisual?: (visual: AnswerVisual) => void
   /** The library index for this answer's `[Sn]` markers (before any prose). */
   onSourceRefs?: (refs: Record<string, SourceRef>) => void
   /** What grounded the answer, once it's finished. */
@@ -983,6 +1029,9 @@ export interface AskSourcesHandlers {
 export async function streamAskSources(
   body: {
     question: string
+    /** A figure card the reader pressed ✦ on (v10.11.0): the server sends
+     *  the model its picture. */
+    figure?: ChosenFigure
     provider: Provider
     source_ids?: string[]
     /** See `streamAsk` — the client's copy, for a retry after a reload. */
@@ -1063,6 +1112,9 @@ export interface CourseContext {
 export async function streamAskCourse(
   body: {
     question: string
+    /** A figure card the reader pressed ✦ on (v10.11.0): the server sends
+     *  the model its picture. */
+    figure?: ChosenFigure
     course: CourseContext
     provider: Provider
     source_ids?: string[]
@@ -1096,6 +1148,9 @@ export async function streamAskCourse(
 export async function streamAskReader(
   body: {
     question: string
+    /** A figure card the reader pressed ✦ on (v10.11.0): the server sends
+     *  the model its picture. */
+    figure?: ChosenFigure
     /** The paper's arXiv id, as the Reader fetched its document. */
     paper: string
     /** The id of the section in view, or `page:<n>` in the PDF view. */
@@ -1140,6 +1195,9 @@ export async function streamAskReader(
 export async function streamAskSkylab(
   body: {
     question: string
+    /** A figure card the reader pressed ✦ on (v10.11.0): the server sends
+     *  the model its picture. */
+    figure?: ChosenFigure
     /** The file's workspace-relative path. */
     file: string
     /** Its text as the editor holds it (a notebook's `.ipynb` JSON). */
