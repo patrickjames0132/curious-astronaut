@@ -1,11 +1,12 @@
-# `services/watch` — Nova keeps watch, stage 1 (v10.10.0)
+# `services/watch` — Nova keeps watch, stages 1–2 (v10.10.0, v10.14.0)
 
 Still Nova to the reader, a sub-agent working in the background: **Sentinel**
 runs Frontier's engine over the papers of each recent exploration, picks the
 few new papers that matter, and keeps them in an inbox. Stage 1 is the
-engine and the inbox with **Check now**; the schedule (catch up at launch,
-then a timer, weekly by default), pins, the weekly briefing and news, "your
-question got answered" and Welcome back are the ticket's later steps.
+engine and the inbox with **Check now**; stage 2 (`schedule.py`, v10.14.0)
+checks on its own, catching up at launch, then on a timer, weekly by
+default. Pins, the weekly briefing and news, "your question got answered"
+and Welcome back are the ticket's later steps.
 
 ## What's watched (Patrick, 2026-12-22)
 
@@ -75,16 +76,51 @@ than in the delete route keeps `storage/sessions` unaware of the watch, and
 it also clears findings left behind before the rule existed. Found at
 Patrick's browser test (2026-12-23): the live check's copy of an
 exploration was deleted, its five findings stayed, and Check now, with
-nothing left to watch, finished silently.
+nothing left to watch, finished silently. `_prune` also returns the live
+explorations' names, and `status()` shows each finding under its
+exploration's name **now**, not the one it had when found (a rename).
 
 A first live check on Patrick's Quantum Computing exploration (three papers
 opened, 2026-12-22): 56 candidates for Dec 15–22, five decoder papers kept,
 in 11 seconds.
+
+## The schedule (`schedule.py`, stage 2, v10.14.0)
+
+Sentinel checks on its own every `every_days` (Sentinel's knob: Off,
+Daily, Weekly by default, Every two weeks), **only while `astronaut serve`
+is up**: the ticket settled a local app with no OS-level job, catching up
+once at launch, then on a timer.
+
+- **Started by `serve`, not `create_app`** (`app.main`, beside the
+  pinned-figure sweep), so tests and the Flask test client never start it;
+  under the debug reloader only the serving child does.
+- **Two rhythms, not to be confused** (Patrick asked, 2026-12-24): the
+  **check** runs every `every_days`, daily or weekly; the **loop** only
+  asks whether one is due, a database read, 20 seconds after launch (the
+  catch-up) and then every minute. Each ask reads the knob afresh, so
+  Settings apply within a minute, without a restart.
+- **Due** when the schedule is on, no check runs (Check now's counts), and
+  the latest check of any exploration is a period old or there's none.
+  A scheduled attempt then waits an hour before the next: a check that
+  checks nothing (nothing to watch, or every exploration failing) records
+  no time, and would otherwise be due again every tick.
+- **A first check looks back one period** (Patrick, 2026-12-23: not a
+  setting of its own), a week with the schedule off. After that each
+  check continues where its exploration's last ended, up to 30 days, so a
+  long absence is caught up in one check.
+- **The inbox shows it**: `status()` carries `every_days` and `next_check`
+  ("Last checked 2 hours ago · next check in 7 days"); a scheduled check
+  shows as Check now's does, Checking with Stop. The page asks when the
+  next check is due, and every 10 seconds while it's due and not yet
+  started (`useWatch`'s `nextPollMs`): a catch-up check ran unseen at
+  first, 20 seconds after launch, with the page's next ask 5 minutes off.
 
 ## Verified by
 
 `test/curious_astronaut/services/watch/test_watch.py` (what's watched, the
 window, candidates and ties, a failing paper, the shortlist's order,
 Sentinel's picks, the keyless and failing fallbacks, one check at a time),
+`test_schedule.py` (due, the retry wait, off, the next check, a first
+window of one period, one thread per process),
 `storage/test_watch.py` and `routes/test_watch.py`. Frontier and Sentinel
 stubbed; no network.

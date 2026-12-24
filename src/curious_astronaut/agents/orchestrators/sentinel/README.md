@@ -19,7 +19,8 @@ main.py   — Target, Candidate, the structured Draft, verify, pick, ready
   every watched exploration, so the reader can put it on a cheap model
   alone. Its Settings rows (Agents → Sentinel) are its model and its
   knobs, `SentinelExtras` in `config.py`: `recent_days` (30), `picks` (5),
-  `related_from` (5). A config file from before gets its entry on load
+  `related_from` (5), and the schedule's `every_days` (7; v10.14.0, see
+  `services/watch/schedule.py`). A config file from before gets its entry on load
   (`DEFAULT_AGENTS`), on the summarizer's model (`MODEL_FROM`).
 - **Named Sentinel** (Patrick, over "watcher", 2026-12-22): a guard on
   duty, always on.

@@ -29,6 +29,15 @@ export const CHECKING_POLL_MS = 2000
 /** How often to ask otherwise (ms). */
 export const IDLE_POLL_MS = 5 * 60 * 1000
 
+/** How often to ask while the schedule's check is due but not yet started (ms). */
+export const DUE_POLL_MS = 10 * 1000
+
+/** How long to keep asking that often before falling back to idle (ms). */
+export const DUE_WINDOW_MS = 2 * 60 * 1000
+
+/** When the inbox first said a check was due and none had started (ms), else null. */
+let dueSince: number | null = null
+
 let inbox: WatchInbox | null = null
 let failed: string | null = null
 const listeners = new Set<() => void>()
@@ -52,15 +61,41 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Ask again later: soon while a check runs. */
+/**
+ * How long until the store asks again. While a check runs, soon. Otherwise
+ * it follows the schedule (v10.14.0, Patrick: "check doesn't seem to happen
+ * at start up"; it had, unseen, the page's next ask five minutes off): a
+ * check coming due within the idle wait is asked about once it's due, and
+ * a check that's due is asked about every few seconds for a while, until
+ * the server starts it (its loop looks every minute, and 20 seconds after
+ * launch). A due check that never starts (the retry wait) falls back to
+ * idle.
+ *
+ * @param now Now (ms; tests).
+ * @returns The wait (ms).
+ */
+export function nextPollMs(now = Date.now()): number {
+  if (inbox?.checking.running) {
+    dueSince = null
+    return CHECKING_POLL_MS
+  }
+  const next = inbox?.next_check
+  if (next === null || next === undefined) return IDLE_POLL_MS
+  const until = next * 1000 - now
+  if (until > 0) {
+    dueSince = null
+    return Math.min(IDLE_POLL_MS, until + DUE_POLL_MS)
+  }
+  dueSince ??= now
+  return now - dueSince < DUE_WINDOW_MS ? DUE_POLL_MS : IDLE_POLL_MS
+}
+
+/** Ask again later: soon while a check runs or comes due. */
 function schedule() {
   if (timer) clearTimeout(timer)
   timer = null
   if (users === 0) return
-  timer = setTimeout(
-    () => void refresh(),
-    inbox?.checking.running ? CHECKING_POLL_MS : IDLE_POLL_MS,
-  )
+  timer = setTimeout(() => void refresh(), nextPollMs())
 }
 
 /**
@@ -90,6 +125,7 @@ export function refresh(): Promise<void> {
 export function forgetWatch() {
   inbox = null
   failed = null
+  dueSince = null
   users = 0
   asking = null
   if (timer) clearTimeout(timer)

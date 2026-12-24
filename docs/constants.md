@@ -113,6 +113,8 @@ staging area is validated (unknown keys fail at import).
 | `recent_days` | sentinel | Days an exploration stays watched after it was last saved (v10.10.0) | Patrick's pick: a setting, default 30; older explorations drop out until reopened | 30 (≤365) | `src/curious_astronaut/config.py` (`SentinelExtras`) |
 | `picks` | sentinel | Findings one check keeps per exploration | The ticket's "at most ~5": relevance before volume | 5 (≤10) | same |
 | `related_from` | sentinel | Newest citers per watched paper asked for S2 related papers | Below Frontier's 20: a check runs over every paper in every watched exploration, each lookup a provider call | 5 (0–20) | same |
+| `every_days` | sentinel | How often Sentinel checks on its own while the app runs (v10.14.0); a first check looks back one period | The ticket's "a setting, default weekly"; four choices, not a number, so the Settings row is a plain select | 7 (0 off, 1, 7, 14) | same |
+| `LAUNCH_DELAY_SECONDS` / `TICK_SECONDS` / `RETRY_SECONDS` | — | The schedule's first look after launch, how often it asks whether a check is due (a database read, not a check: the check itself runs every `every_days`), and the least time between two scheduled attempts (v10.14.0) | 20 s lets the server come up first; a minute makes a due check start within one, and the inbox asks then; an hour keeps an outage (or nothing to watch, which records no check) from being retried every tick | 20 s · 1 min · 1 h | `src/curious_astronaut/services/watch/schedule.py` |
 
 ## Defaults with a parameter seam — caller decides, code holds the default
 

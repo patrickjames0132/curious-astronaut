@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { deleteSession, listSessions, renameSession } from '../api'
+import { refresh as refreshWatch } from '../watch/useWatch'
 import type { SavedSessionMeta } from '../api'
 
 /** What {@link useSessions} hands the rail. */
@@ -59,6 +60,8 @@ export function useSessions(): SessionsApi {
       setSessions((prev) => prev.map((row) => (row.id === id ? { ...row, name } : row)))
       await renameSession(id, name)
       await refresh()
+      // Sentinel's inbox names each finding's exploration (v10.14.0).
+      void refreshWatch()
     },
     [refresh],
   )
@@ -68,6 +71,9 @@ export function useSessions(): SessionsApi {
       setSessions((prev) => prev.filter((row) => row.id !== id))
       await deleteSession(id)
       await refresh()
+      // Its findings go with it (the server prunes them on the inbox's next
+      // read): read it now, not at the next poll (v10.14.0, Patrick).
+      void refreshWatch()
     },
     [refresh],
   )

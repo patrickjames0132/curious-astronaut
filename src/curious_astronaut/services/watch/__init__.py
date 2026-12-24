@@ -13,8 +13,9 @@ thread's seed, on the thread's own provider.
 **A check**, per exploration:
 
 1. **The window** runs from where its last check ended (the day after) to
-   today; a first check looks back a week (the watch's default rhythm), and
-   no window reaches back past :data:`MAX_WINDOW_DAYS`.
+   today; a first check looks back one schedule period (``every_days``; a
+   week with the schedule off), and no window reaches back past
+   :data:`MAX_WINDOW_DAYS`.
 2. **Candidates**: Frontier's :func:`~curious_astronaut.services.frontier.latest`
    for each paper, citers and (on S2) the papers its newest
    ``related_from`` citers are related to; merged by id, each with **ties**,
@@ -69,10 +70,13 @@ from ...storage import watch as store
 from .. import frontier
 from ..graph import Provider
 from ..sources import embeddings
+from . import schedule
 
 log = logging.getLogger(__name__)
 
-#: How far back a first check looks: the watch's default weekly rhythm.
+#: How far back a first check looks with the schedule off: a week. With it
+#: on, a first check looks back one period (Patrick, 2026-12-23: the
+#: look-back is the schedule's, not a setting of its own).
 FIRST_WINDOW_DAYS = 7
 
 #: The furthest back any check looks, however long since the last.
@@ -134,13 +138,18 @@ def _papers_of(blob: dict) -> list[dict]:
     return list(found.values())
 
 
-def _prune() -> None:
-    """Drop the findings and checks of explorations that no longer exist."""
-    live = {row["id"] for row in sessions.list_sessions()}
-    gone = store.explorations() - live
+def _prune() -> dict[str, str]:
+    """Drop the findings and checks of explorations that no longer exist.
+
+    Returns:
+        The explorations that do, ``{id: name}``.
+    """
+    live = {row["id"]: row["name"] for row in sessions.list_sessions()}
+    gone = store.explorations() - live.keys()
     if gone:
         log.info("watch: forgot %d finding(s) of %d deleted exploration(s)",
                  store.forget(gone), len(gone))
+    return live
 
 
 def watched(now: float | None = None) -> list[dict]:
@@ -183,7 +192,7 @@ def window(exploration_id: str, today: datetime.date | None = None) -> tuple[str
         # Checked already today: look at today again rather than at nothing.
         since = min(since, today)
     else:
-        since = today - datetime.timedelta(days=FIRST_WINDOW_DAYS)
+        since = today - datetime.timedelta(days=_extras()["every_days"] or FIRST_WINDOW_DAYS)
     return max(since, floor).isoformat(), today.isoformat()
 
 
@@ -390,11 +399,13 @@ def _run(explorations: list[dict]) -> None:
             _state["stopping"] = False
 
 
-def start_check(*, wait: bool = False) -> bool:
+def start_check(*, wait: bool = False, scheduled: bool = False) -> bool:
     """Check every watched exploration, on a background thread.
 
     Args:
         wait: Run on this thread instead and return when done (tests).
+        scheduled: The schedule started it, not Check now (only the log
+            differs: nothing to watch is said quietly, every tick).
 
     Returns:
         False when a check is already running (nothing new starts).
@@ -416,7 +427,7 @@ def start_check(*, wait: bool = False) -> bool:
         _state["total"] = len(explorations)
         _state["nothing_to_watch"] = not explorations
     if not explorations:
-        log.info("watch: nothing to watch (no exploration saved in the last %d days "
+        (log.debug if scheduled else log.info)("watch: nothing to watch (no exploration saved in the last %d days "
                  "has a paper opened in it)", _extras()["recent_days"])
     if wait:
         _run(explorations)
@@ -424,6 +435,16 @@ def start_check(*, wait: bool = False) -> bool:
         threading.Thread(target=_run, args=(explorations,), name="watch-check",
                          daemon=True).start()
     return True
+
+
+def running() -> bool:
+    """Whether a check is running.
+
+    Returns:
+        True while one runs (Check now's or the schedule's).
+    """
+    with _lock:
+        return bool(_state["running"])
 
 
 def stop_check() -> bool:
@@ -445,10 +466,16 @@ def status() -> dict[str, Any]:
 
     Returns:
         ``{items, unread, checking: {running, done, total, current, error,
-        nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days}``.
+        nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days,
+        every_days, next_check}``; ``next_check`` is when the schedule
+        checks next (epoch seconds; now or earlier when one is due), None
+        with the schedule off.
     """
-    _prune()
+    live = _prune()
     found = store.items()
+    # Each under its exploration's name now, not when it was found (renamed).
+    for item in found:
+        item["exploration_name"] = live.get(item["exploration_id"], item["exploration_name"])
     with _lock:
         checking = dict(_state)
     return {
@@ -458,4 +485,6 @@ def status() -> dict[str, Any]:
         "last_checked": store.last_checked(),
         "sentinel_ready": sentinel.ready(),
         "recent_days": _extras()["recent_days"],
+        "every_days": _extras()["every_days"],
+        "next_check": schedule.next_check(),
     }

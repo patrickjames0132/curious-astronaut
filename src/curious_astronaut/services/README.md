@@ -40,7 +40,9 @@ Each feature is its own package; see each package's README:
 - **`watch/`** — Nova keeps watch (stage 1, v10.10.0): Frontier's engine run
   over the papers opened in each recent exploration, shortlisted for free
   and picked by the `sentinel` agent, kept in an inbox (`storage/watch`), on
-  a background thread one check at a time. Depends on the agent tier, as
+  a background thread one check at a time; since stage 2 (v10.14.0,
+  `watch/schedule.py`) also on its own, every `every_days` while `serve`
+  runs. Depends on the agent tier, as
   `reviews/` and `frontier/` do.
 - **`skylab/`** — Skylab's files layer (v9.17.0): the reader's notes as
   plain files in one global workspace folder, a folder per exploration and a

@@ -342,6 +342,52 @@ function ExtrasNumber({
   )
 }
 
+/**
+ * An agent-extras knob chosen from a short list: shows the config's
+ * override when present, else the code default; choosing the default
+ * removes the override, so the config only holds what differs.
+ *
+ * @returns The select.
+ */
+function ExtrasSelect({
+  draft,
+  edit,
+  agentId,
+  extrasKey,
+  fallback,
+  options,
+}: {
+  draft: AppConfig
+  edit: Edit
+  agentId: string
+  extrasKey: string
+  fallback: number
+  /** Each choice: its value and its words. */
+  options: { value: number; label: string }[]
+}) {
+  const entry = draft.llm.agents.find((candidate) => candidate.id === agentId)
+  const current = entry?.extras?.[extrasKey] ?? fallback
+  return (
+    <select
+      value={String(current)}
+      onChange={(event) =>
+        edit((next) => {
+          const extras = agentEntry(next, agentId).extras
+          const value = Number(event.target.value)
+          if (value === fallback) delete extras[extrasKey]
+          else extras[extrasKey] = value
+        })
+      }
+    >
+      {options.map((option) => (
+        <option key={option.value} value={String(option.value)}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /** One agent-extras knob a slider edits: its key and the code default it falls back to. */
 interface SliderKnob {
   key: string
@@ -1825,6 +1871,29 @@ const ROW_DEFS: RowDef[] = [
     hint: 'The LLM that picks, from what’s new around your recent explorations, the few papers that matter, with a line on why. One call per exploration per check, unattended, so a cheap model does well; it started on the summarizer’s. Not set up, Sentinel still lists what it finds, ranked without its picks.',
     control: (draft, edit, models) => (
       <ModelInput draft={draft} edit={edit} agentId="sentinel" models={models} />
+    ),
+  },
+  {
+    key: 'sentinel-every-days',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Check automatically',
+    hint: 'How often Sentinel looks for new papers on its own, while the app is running; a check that came due while it was closed runs soon after you start it. A first check of an exploration looks back one period. Off = only when you press Check now.',
+    control: (draft, edit) => (
+      <ExtrasSelect
+        draft={draft}
+        edit={edit}
+        agentId="sentinel"
+        extrasKey="every_days"
+        fallback={7}
+        options={[
+          { value: 0, label: 'Off' },
+          { value: 1, label: 'Daily' },
+          { value: 7, label: 'Weekly' },
+          { value: 14, label: 'Every two weeks' },
+        ]}
+      />
     ),
   },
   {

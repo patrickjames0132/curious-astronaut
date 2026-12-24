@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import os
 import threading
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from flask_cors import CORS
 
 from .config import CHECKOUT_ROOT, config
 from .routes import register_blueprints
+from .services.watch import schedule as watch_schedule
 from .storage import figures
 
 # Where the built React app lives, which differs by how this package is running.
@@ -197,6 +199,11 @@ def main(host: str | None = None, port: int | None = None) -> None:
     # Drop pinned figures nothing links any more (storage/figures.py), off
     # the request path: it reads every saved exploration that links one.
     threading.Thread(target=_sweep_pinned_figures, name="figure-sweep", daemon=True).start()
+    # Nova keeps watch's schedule (v10.14.0): Sentinel checks on its own while
+    # the server runs. Under the debug reloader only the serving child starts
+    # it, or the watching parent would check too.
+    if not config.server.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        watch_schedule.start()
     app.run(
         host=config.server.host if host is None else host,
         port=config.server.port if port is None else port,

@@ -3,7 +3,8 @@
  *
  * Description:
  * Sentinel's way in, in the rail (Nova keeps watch, v10.10.0): an item with
- * the unread count on its beacon (a spinner while a check runs), opening
+ * the unread count on its beacon (transmitting, and a Checking… pill
+ * beside it while the rail is open, while a check runs), opening
  * the inbox in a centred modal (`WatchModal`), as the Library and Skills
  * open theirs. **This is the badge**, and the rail is its place (Patrick,
  * 2026-12-24): the ticket first put it in the app's top-right, which has no
@@ -48,14 +49,21 @@ export default function WatchRailItem({ railOpen }: { railOpen: boolean }) {
         onClick={() => setShown(true)}
       >
         <span className="rail-glyph rail-glyph-in watch-glyph" aria-hidden="true">
-          <SentinelGlyph size={17} />
-          {running ? (
-            <span className="spin" />
-          ) : (
-            unread > 0 && <span className="watch-count">{unread > 99 ? '99+' : unread}</span>
+          <SentinelGlyph size={17} transmitting={running} />
+          {!running && unread > 0 && (
+            <span className="watch-count">{unread > 99 ? '99+' : unread}</span>
           )}
         </span>
         {railOpen && <span className="rail-label">Sentinel</span>}
+        {/* While a check runs, open: Skylab's running pill, as the Library
+            wears it, in Sentinel's blue (v10.14.0, Patrick); folded, the
+            transmitting beacon says it alone. */}
+        {railOpen && running && (
+          <span className="rail-skylab-running rail-watch-working" role="status">
+            <span className="spin" aria-hidden="true" />
+            Checking…
+          </span>
+        )}
       </button>
       <WatchModal open={shown} onClose={close} />
     </>

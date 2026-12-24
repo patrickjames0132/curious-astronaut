@@ -156,7 +156,8 @@ def test_without_sentinel_the_free_ranking_stands(frontier, monkeypatch, model):
 
     monkeypatch.setattr(sentinel, "pick", pick)
     monkeypatch.setattr(watch, "_extras",
-                        lambda: {"recent_days": 30, "picks": 2, "related_from": 5})
+                        lambda: {"recent_days": 30, "picks": 2, "related_from": 5,
+                                 "every_days": 7})
     assert watch.check_exploration(EXPLORATION, TODAY) == 2
     items = store.items()
     assert {item["paper"]["id"] for item in items} == {"A", "B"}
@@ -225,3 +226,12 @@ def test_a_check_after_a_stop_runs_in_full(frontier, monkeypatch):
     watch._stop.set()
     assert watch.start_check(wait=True)
     assert watch.status()["unread"] == 4
+
+
+def test_findings_show_their_explorations_name_now(frontier, monkeypatch):
+    monkeypatch.setattr(sentinel, "ready", lambda: False)
+    exploration = save("Quantum", [paper_thread("S1", "Seed one")])
+    assert watch.start_check(wait=True)
+    sessions.rename_session(exploration, "Quantum error correction")
+    names = {item["exploration_name"] for item in watch.status()["items"]}
+    assert names == {"Quantum error correction"}
