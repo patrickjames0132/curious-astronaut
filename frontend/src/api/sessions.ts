@@ -70,6 +70,15 @@ export interface TurnTag {
   /** Asked in the source's Knowledge Graph, over its course (`library`
    *  only, 2026-12-22); absent for its home and Reader. */
   sourceTool?: 'knowledge'
+  /**
+   * The keys the paper is known by, provider-free where it can be
+   * (v10.11.0, `store/chats`'s `paperKeys`): its `provider:id` identity,
+   * `arxiv:<id>` and `doi:<doi>`. A paper's tag finds its thread by id, and
+   * by these once that thread is gone: the paper deleted and opened again,
+   * or opened from another provider, is found by the same tag. Absent on
+   * tags from before, which find only their own thread.
+   */
+  paperKeys?: string[]
 }
 
 export interface ChatMsg {

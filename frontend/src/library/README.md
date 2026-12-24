@@ -123,9 +123,14 @@ source gets a card home" ticket). Now:
   (`askReader`, `useReaderView`), tagged with the source
   (`store/chats`'s `paperTag` gives a source's thread the library tag).
 - **Where it opens.** Its row in an exploration's Sources lands on the
-  home (`requestSourceHome`), Nova staying in the chat it's in;a question's tag opens it where it was left (its Knowledge Graph for a
-  course's question, `requestSourceKnowledge`), adding it to the
-  exploration Nova is in if that one doesn't hold it.
+  home (`requestSourceHome`), Nova staying in the chat it's in; a
+  question's tag opens it where it was left (its Knowledge Graph for a
+  course's question, `requestSourceKnowledge`) while the exploration holds
+  it. A source taken out, its tag says so and a click adds it back and
+  opens it (v10.11.0; it used to add it back without a word), and one
+  removed from the library says it has been deleted and has no click
+  (`store/chats`'s `tagThread`). A citation in an answer opens, and adds, it
+  likewise.
 - **Esc goes one step at a time**: in the Reader, a selection, a drawn box,
   a lit passage or an enlarged figure first, then up to the home
   (`Reader`'s `onEscape`); on the home, Esc closes the source. The

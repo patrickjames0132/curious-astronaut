@@ -92,7 +92,7 @@ import TagFilter, { tagKey, type TagChoice } from '../assistant/TagFilter'
 import { conceptsLit, highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
-import { placePhrase, placeToolName, shownPlace, tagLabel } from '../store/chats'
+import { placePhrase, placeToolName, shownPlace, tagLabel, tagThread } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import {
   knowledgeOpened,
@@ -1864,15 +1864,19 @@ export default function Teacher({
     void dispatch(openTag({ tag, chatId: activeKey })).then(light)
   }
   const elsewhere = (message: ChatMsg, index: number) => {
-    const tag = chat[index - 1]?.tag
+    const stamped = chat[index - 1]?.tag
     // No one view holds a bridge question's papers, and no graph: its `[n]`s
     // are gold paper refs, each opening its paper (`askAt`). Answers saved
     // before that also carry graph refs, which with a click handler render
     // as the blue spotlight chip; without one they fall through to gold.
     // Checked first, so it holds wherever the question was asked.
-    if (message.role === 'assistant' && tag?.tool === 'across') return { onRefClick: undefined }
-    if (message.role !== 'assistant' || message.failed || !tag || owns(index)) return {}
-    if (!explorationRecord?.threads.some((thread) => thread.id === tag.threadId)) return {}
+    if (message.role === 'assistant' && stamped?.tool === 'across') return { onRefClick: undefined }
+    if (message.role !== 'assistant' || message.failed || !stamped || owns(index)) return {}
+    // The thread it was asked beside, found again by its paper once its own
+    // has gone (v10.11.0, `tagThread`): what it lights goes there.
+    const found = tagThread(explorationRecord, stamped)
+    if (!found) return {}
+    const tag = { ...stamped, threadId: found.id }
     const beats = message.beats ?? []
     if (tag.tool === 'graph') {
       const grounded = message.cited?.length

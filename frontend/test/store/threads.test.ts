@@ -45,7 +45,7 @@ import explorations, {
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
 import { paperTag } from '../../src/store/chats'
-import { SOURCE_CLOSE_EVENT } from '../../src/library/sourceRequest'
+import { SOURCE_CLOSE_EVENT, SOURCE_OPEN_EVENT } from '../../src/library/sourceRequest'
 import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
 
 vi.mock('../../src/api', async (original) => ({
@@ -703,6 +703,72 @@ describe('the dock’s chat (v9.0.0)', () => {
       openTag({ tag: { threadId: 'gone', title: 'Gone', tool: 'graph' }, chatId: chat }),
     )
     expect(activeThread(store).id).toBe(chat)
+  })
+
+  it('follows a paper’s tag to the paper opened again, in a new thread (v10.11.0)', async () => {
+    vi.stubGlobal('window', new EventTarget())
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const chat = activeThread(store).id
+    await store.dispatch(openPaper({ seed: 'DQN' }))
+    const tag = paperTag(activeThread(store), 'reader')
+    await store.dispatch(deleteThread(activeThread(store).id))
+    await store.dispatch(openPaper({ seed: 'DQN' }))
+    const again = activeThread(store).id
+    expect(again).not.toBe(tag.threadId)
+    await store.dispatch(activateThread(chat))
+    await store.dispatch(openTag({ tag, chatId: chat }))
+    expect(activeThread(store).id).toBe(again)
+    expect(threadTool(activeThread(store))).toBe('reader')
+    // Deleted and not opened again: the click opens it, on the tool it was asked in.
+    await store.dispatch(deleteThread(again))
+    await store.dispatch(activateThread(chat))
+    await store.dispatch(openTag({ tag, chatId: chat }))
+    expect(activeThread(store).identity).toBe('s2:DQN')
+    expect(activeThread(store).id).not.toBe(again)
+    expect(threadTool(activeThread(store))).toBe('reader')
+    vi.unstubAllGlobals()
+  })
+
+  it('asks the shell to open a source the exploration no longer holds, which adds it back (v10.11.0)', async () => {
+    const shell = new EventTarget()
+    const opens = vi.fn()
+    shell.addEventListener(SOURCE_OPEN_EVENT, opens)
+    vi.stubGlobal('window', shell)
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const chat = activeThread(store).id
+    const tag = { threadId: '', title: 'Feynman', tool: 'library' as const, sourceId: 'book1' }
+    await store.dispatch(openTag({ tag, chatId: chat }))
+    expect(opens).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the thread a paper has under another provider rather than a twin (v10.11.0)', async () => {
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    vi.mocked(api.fetchPaperDetail).mockResolvedValueOnce({
+      id: 'W99',
+      title: 'Attention',
+      arxiv_id: '1706.03762',
+      year: 2017,
+      citation_count: 1,
+      url: null,
+    } as never)
+    await store.dispatch(openPaper({ seed: 'W99', provider: 'openalex' }))
+    const first = activeThread(store).id
+    vi.mocked(api.fetchPaperDetail).mockResolvedValueOnce({
+      id: 'abc',
+      title: 'Attention',
+      arxiv_id: '1706.03762v5',
+      year: 2017,
+      citation_count: 1,
+      url: null,
+    } as never)
+    await store.dispatch(openPaper({ seed: 'abc', provider: 's2' }))
+    const { byId, activeId } = store.getState().explorations
+    expect(activeThread(store).id).toBe(first)
+    expect(byId[activeId].threads.filter((thread) => thread.identity)).toHaveLength(1)
   })
 })
 

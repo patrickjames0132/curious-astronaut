@@ -262,7 +262,7 @@ export function tagLabel(
 ): string {
   const place = shownPlace(tag)
   if (!place) return 'General'
-  const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
+  const title = (place.tool !== 'library' && tagThread(record, place)?.title) || place.title
   return `${title}${LABEL_SEPARATOR}${placeName(place)}`
 }
 
@@ -282,7 +282,7 @@ export function placePhrase(
 ): string | null {
   const place = shownPlace(tag)
   if (!place) return null
-  const title = record?.threads.find((thread) => thread.id === place.threadId)?.title ?? place.title
+  const title = (place.tool !== 'library' && tagThread(record, place)?.title) || place.title
   if (place.tool === 'skylab') return `${title} in Skylab`
   if (place.tool === 'library')
     return place.sourceTool === 'knowledge'
@@ -332,11 +332,114 @@ export function acrossTag(threads: Pick<ThreadRecord, 'id' | 'title'>[]): TurnTa
  * @returns The tag.
  */
 export function paperTag(
-  thread: Pick<ThreadRecord, 'id' | 'title'> & { identity?: string | null },
+  thread: Pick<ThreadRecord, 'id' | 'title'> & PaperKeyed,
   tool: TurnTool,
 ): TurnTag {
   const ref = thread.identity ?? thread.id
   if (ref.startsWith('source:'))
     return libraryTag({ id: ref.slice('source:'.length).split('#')[0], title: thread.title }, tool)
-  return { threadId: thread.id, title: thread.title, tool }
+  const keys = paperKeys(thread)
+  return { threadId: thread.id, title: thread.title, tool, ...(keys.length && { paperKeys: keys }) }
+}
+
+/** What a paper's keys are read from: a thread, or enough of one. */
+export interface PaperKeyed {
+  identity?: string | null
+  paper?: { arxiv_id: string | null }
+  data?: { graph_ref?: { seed: { arxiv_id?: string | null } } }
+}
+
+/** arXiv's DOI prefix: `10.48550/arXiv.<id>` names the arXiv paper `<id>`. */
+const ARXIV_DOI = /^10\.48550\/arxiv\.(.+)$/i
+
+/**
+ * An arXiv id as one key, whatever its spelling: lowercased, without an
+ * `arXiv:` prefix or its version (`arXiv:2106.01345v2` → `2106.01345`).
+ *
+ * @param id The arXiv id.
+ * @returns The bare id.
+ */
+function bareArxiv(id: string): string {
+  return id
+    .trim()
+    .toLowerCase()
+    .replace(/^arxiv:/, '')
+    .replace(/v\d+$/, '')
+}
+
+/**
+ * The keys a paper thread is known by (v10.11.0, Patrick): a provider's id
+ * alone can't say two threads are one paper, since Semantic Scholar,
+ * OpenAlex and arXiv each name it their own way. So a paper is known by its
+ * `provider:id` identity, its arXiv id (`arxiv:<id>`, the version dropped)
+ * and its DOI (`doi:<doi>`, from an OpenAlex `DOI:` id; arXiv's own DOI
+ * gives the arXiv key). A tag stamps them (`paperTag`), and finds its paper
+ * by them once its own thread has gone (`tagThread`). None for a chat or a
+ * library source, which is known by its source id.
+ *
+ * @param thread The thread, or its identity, paper and graph reference.
+ * @returns Its keys, the identity first.
+ */
+export function paperKeys(thread: PaperKeyed): string[] {
+  const identity = thread.identity
+  if (!identity || identity.startsWith('source:')) return []
+  const keys = new Set([identity])
+  const id = identity.slice(identity.indexOf(':') + 1)
+  if (/^doi:/i.test(id)) {
+    const doi = id.slice('doi:'.length).toLowerCase()
+    keys.add(`doi:${doi}`)
+    const fromDoi = ARXIV_DOI.exec(doi)
+    if (fromDoi) keys.add(`arxiv:${bareArxiv(fromDoi[1])}`)
+  }
+  const arxiv = thread.paper?.arxiv_id ?? thread.data?.graph_ref?.seed.arxiv_id
+  if (arxiv) keys.add(`arxiv:${bareArxiv(arxiv)}`)
+  return [...keys]
+}
+
+/**
+ * How to open a paper tag's paper again once its thread has gone (v10.11.0,
+ * Patrick: a click brings it back): its provider and id, read off the
+ * identity the tag stamped first among its keys. Null for a tag from before
+ * keys (it knows only a thread id, random, which names no paper) and for
+ * anything but a paper.
+ *
+ * @param tag The tag.
+ * @returns The paper's seed and provider, or null.
+ */
+export function tagReopening(tag: TurnTag): { seed: string; provider: 's2' | 'openalex' } | null {
+  const identity = tag.paperKeys?.[0]
+  if (!identity || tag.tool === 'library' || tag.tool === 'skylab' || tag.tool === 'across')
+    return null
+  const split = identity.indexOf(':')
+  const provider = identity.slice(0, split)
+  const seed = identity.slice(split + 1)
+  return (provider === 's2' || provider === 'openalex') && seed ? { seed, provider } : null
+}
+
+/**
+ * The thread a tag's question was asked beside, in an exploration (v10.11.0):
+ * a paper's own thread, else, once that has gone, another of the same paper
+ * (by `paperKeys`: deleted and opened again, or from another provider); a
+ * library source's thread while the exploration holds it. A tag finding
+ * none names a place no longer here: its click brings it back, saying so
+ * (`workspace.openTag`, `tagReopening`).
+ *
+ * @param record The exploration.
+ * @param tag The tag.
+ * @returns The thread, or undefined (and always for a Skylab tag, which
+ *   names a file).
+ */
+export function tagThread(
+  record: Pick<ExplorationRecord, 'threads'> | undefined,
+  tag: TurnTag,
+): ThreadRecord | undefined {
+  if (!record || tag.tool === 'skylab') return undefined
+  if (tag.tool === 'library') {
+    const identity = `source:${tag.sourceId}`
+    return tag.sourceId ? record.threads.find((thread) => thread.identity === identity) : undefined
+  }
+  const own = record.threads.find((thread) => thread.id === tag.threadId)
+  if (own || !tag.paperKeys?.length) return own
+  const wanted = new Set(tag.paperKeys)
+  return record.threads.find((thread) => paperKeys(thread).some((key) => wanted.has(key)))
 }

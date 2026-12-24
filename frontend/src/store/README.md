@@ -202,7 +202,25 @@ An exploration is **a set of papers plus several chats** (the OnePager's
   `TurnTag`): a paper thread and its tool, or no tag for General. A label
   reads the paper's current title (`tagLabel`), falling back to the title
   stamped on the tag once the paper is deleted. `workspace.openTag` goes
-  there: the paper on that tool, or the chat itself. A question about
+  there: the paper on that tool, or the chat itself.
+- **A tag finds its place again** (v10.11.0, Patrick). A paper's thread id
+  is random, so a paper deleted and opened again, or opened from another
+  provider, used to leave its tags saying "deleted" beside it. A paper's
+  tag now stamps the keys the paper is known by (`paperKeys`: its
+  `provider:id` identity, `arxiv:<id>` without a version, `doi:<doi>` from
+  an OpenAlex `DOI:` id, arXiv's DOI giving the arXiv key), since no one
+  provider's id says two threads are one paper. `tagThread` finds the tag's
+  own thread, else one sharing a key; a library tag finds the source's
+  thread only while the exploration holds it. Found nowhere, a tag says
+  so and its click brings the place back (`assistant/useTurnTags`): a
+  source is added back to the exploration, a paper opened here again by the
+  `provider:id` its tag stamped first (`tagReopening`), on the tool it was
+  asked in. It used to put a dropped source back without a word. Tags from
+  before carry no keys: they find only their own thread, and once it's gone
+  name no paper to open. `openPaper` uses the same keys,
+  so a paper already here under another provider's id opens rather than a
+  twin. Content hashes were weighed and left out: most papers have no PDF
+  to hash, and providers' abstracts differ. A question about
   several papers at once (stage 4c) is tagged `across`, naming each of
   them (`acrossTag`, `tagPapers`), which is what asks it again across
   them; but it **reads as General** (`shownPlace`: its label, its filter
