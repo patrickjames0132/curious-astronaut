@@ -1867,7 +1867,7 @@ than deleted so the plan doesn't get re-proposed.
       - **Verified resources** — links to e.g. 3Blue1Brown's neural-network
         series. Never a URL taken straight from the model: a curated list or
         a confirmed lookup first.
-      - **Interactive visuals built on the fly** — Brilliant.org-style
+      - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:
         no server render, nothing to install, and actually interactive.
@@ -2033,23 +2033,11 @@ than deleted so the plan doesn't get re-proposed.
           view's included, and declines that suggest what to draw instead,
           with ✦ Try the suggestion:
           `docs/history/nova-and-lectures/v10.15.0-reader-figures-and-suggestions.md`.
-        - **What's left** (listed 2026-12-22, after step 3). Patrick put
-          two items ahead of the rest ("they are higher priority"); both
-          shipped in v10.4.0, and figures in v10.11.0:
-          1. *(Shipped in v10.4.0: Nova judges a highlight before it grows
-             the graph, the visualizer judges too, and the lesson's tools
-             sit in a header. The story:
-             `docs/history/nova-and-lectures/v10.4.0-nova-judges-highlights-and-the-lesson-header.md`.)*
-          2. *(Shipped in v10.11.0, as figures made interactive from any
-             chat rather than in the lesson alone; see above.)*
-          3. **More than one visual per lesson**, as the long-term vision
-             asked ("as many per lesson as the tutor needs"); today a node
-             keeps one.
-          4. **Visuals on the pyramid cards**, offered in step 3 and not
-             chosen; open if wanted.
-          5. **Maybe:** paging at the foot of a visual too (Patrick unsure);
-             Mafs back as a house part, for concepts that really are a
-             function's graph.
+        - **Done** (Patrick, 2026-12-24, after v10.15.0: "I think we can
+          call what we have done for the KG done"). The rest of the list
+          (more than one visual per lesson, visuals on the pyramid cards,
+          paging at a visual's foot, Mafs back as a house part) was dropped,
+          not deferred.
 
       **The landscape, swept 2026-10-06** (so it isn't re-searched; and per
       "Why it exists" above, overlap is not a reason to stop):
