@@ -56,7 +56,7 @@ def figure_source(raw: str) -> str | None:
     return raw if arxiv.is_render_url(raw) else None
 
 
-def _as_png(data: bytes, content_type: str) -> bytes | None:
+def as_png(data: bytes, content_type: str) -> bytes | None:
     """An image as PNG bytes.
 
     Args:
@@ -108,7 +108,7 @@ def figure_pngs(raw: object) -> list[bytes]:
         except Exception:
             log.warning("figure fetch failed for %s", url, exc_info=True)
             continue
-        png = _as_png(data, content_type)
+        png = as_png(data, content_type)
         if png:
             images.append(png)
     return images

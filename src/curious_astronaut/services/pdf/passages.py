@@ -819,6 +819,60 @@ def find_quotes(path: str | Path, quotes: list[str]) -> list[list[Place]]:
     return found
 
 
+#: Vector drawings inside a box that make it a figure, not text (v10.11.0):
+#: a plot's axes, ticks, curves and markers run to dozens of paths, while a
+#: paragraph has none and a rule or an underline one or two.
+FIGURE_DRAWINGS = 8
+#: How much of a box an embedded image must cover to count (v10.11.0).
+FIGURE_IMAGE_SHARE = 0.2
+
+
+def pictured_in(path: str | Path, places: list[Place]) -> bool:
+    """Whether a box holds a picture: an embedded image or a vector plot (v10.11.0).
+
+    What lets the Reader offer to rebuild a boxed figure as an interactive
+    visual, and only then: a box over plain text has nothing to rebuild.
+
+    Args:
+        path: Filesystem path to the PDF.
+        places: The box.
+
+    Returns:
+        True when an embedded image covers ``FIGURE_IMAGE_SHARE`` of the box
+        (or the box sits inside one), or ``FIGURE_DRAWINGS`` vector paths
+        fall inside it.
+
+    Raises:
+        PdfError: When pymupdf can't open the file or read a page.
+    """
+    fitz = optional.require("fitz", "pdf")
+    try:
+        doc = fitz.open(path)
+    except Exception as exc:
+        raise PdfError(f"pymupdf couldn't open {path}") from exc
+    try:
+        for place in places:
+            if not 1 <= place["page"] <= doc.page_count or not place["rects"]:
+                continue
+            page = doc.load_page(place["page"] - 1)
+            for raw in place["rects"]:
+                box = fitz.Rect(raw) & page.rect
+                if box.is_empty:
+                    continue
+                for info in page.get_image_info():
+                    overlap = box & fitz.Rect(info["bbox"])
+                    if not overlap.is_empty and overlap.get_area() >= FIGURE_IMAGE_SHARE * box.get_area():
+                        return True
+                inside = sum(1 for drawing in page.get_drawings() if box.intersects(drawing["rect"]))
+                if inside >= FIGURE_DRAWINGS:
+                    return True
+        return False
+    except Exception as exc:
+        raise PdfError(f"reading the pictures of {path} failed") from exc
+    finally:
+        doc.close()
+
+
 def render_places(path: str | Path, places: list[Place]) -> list[bytes]:
     """A picture of each page's part of a passage, for the model to see.
 

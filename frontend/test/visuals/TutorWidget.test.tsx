@@ -144,6 +144,17 @@ function label(): string | undefined {
 }
 
 describe('TutorWidget', () => {
+  it('stops a first draft from its bar, and draws it again on asking (v10.11.0)', async () => {
+    writeWidget.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce('return 1')
+    show({ concept: 'Momentum' })
+    fireEvent.click(screen.getByRole('button', { name: 'Stop drawing' }))
+    expect(screen.getByText(/Stopped before Nova drew “Momentum”/)).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '✦ Draw it' }))
+    expect(screen.getByRole('status').textContent).toMatch(/Nova is drawing/)
+    expect((await screen.findByTestId('checker')).dataset.source).toBe('return 1')
+  })
+
   it('repairs a refused draft once, then gives up with a notice; Try again asks afresh', async () => {
     writeWidget.mockResolvedValueOnce('return 1').mockResolvedValueOnce('return 2')
     show({ concept: 'Momentum' })

@@ -280,6 +280,55 @@ def test_every_view_receives_client_lecture_history(client, monkeypatch):
     assert seen == [history, history]
 
 
+def test_a_chosen_figure_rides_with_any_chats_question(client, monkeypatch, tmp_path):
+    """v10.11.0: a figure card's ✦ sends its image, read where it lives,
+    last among the pictures, with its credit for the visual."""
+    from curious_astronaut.storage import figures as pinned
+
+    monkeypatch.setattr(pinned, "figure_dir", lambda: tmp_path)
+    png = b"\x89PNG\r\n\x1a\nfigure"
+    link = pinned.pin(png)
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen["kwargs"] = kwargs
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    body = {
+        "question": "Make Figure 2 interactive",
+        "view": {"kind": "general"},
+        "figure": {"image": link, "label": "Figure 2", "title": "Deep RL"},
+    }
+    assert client.post("/api/assistant", json=body).status_code == 200
+    kwargs = seen["kwargs"]
+    assert kwargs["images"] == [png]
+    assert kwargs["picture_credits"] == {1: ("Figure 2", "Deep RL")}
+    assert "THE FIGURE THEY CHOSE (Figure 2 of “Deep RL”)" in kwargs["question"]
+
+    # A lesson's web image is read as its own route reads it, by its handle,
+    # and made a PNG (v10.11.0's browser test: Nova got no picture).
+    from curious_astronaut.agents.orchestrators.assistant import context as assistant_context
+
+    asked = []
+    monkeypatch.setattr(
+        assistant_context.tutor_images,
+        "image_bytes",
+        lambda key: asked.append(key) or (b"jpeg", "image/jpeg"),
+    )
+    monkeypatch.setattr(assistant_context.reader_figures, "as_png", lambda data, media: b"png:" + data)
+    body["figure"] = {"image": "/api/web_image/938e04b8e0b27b87", "title": "Wikipedia: Gradient descent"}
+    client.post("/api/assistant", json=body)
+    assert asked == ["web:938e04b8e0b27b87"]
+    assert seen["kwargs"]["images"] == [b"png:jpeg"]
+
+    # An address that isn't one of ours sends no picture.
+    body["figure"] = {"image": "https://evil.example/x.png"}
+    client.post("/api/assistant", json=body)
+    assert "images" not in seen["kwargs"]
+    assert seen["kwargs"]["question"] == "Make Figure 2 interactive"
+
+
 def test_the_general_view_runs_the_researcher_without_a_graph(client, monkeypatch):
     """The general chat is the same agent as the Citation Graph's, just
     seedless — with paper search on, and no embedder probe or refusal."""

@@ -255,6 +255,21 @@ follows the page as it scrolls. While drawn and its menu is up the box is a
 dashed outline in the selection's accent (`.reader-pdf-box`); once asked
 about, it lights in red like any lit passage.
 
+### ✦ over a figure: make it interactive (v10.11.0)
+
+A box over a figure offers **✦** at the head of its menu (Patrick: Nova
+"should be able to invoke the visualizer agent in a chat if the user
+selects an image"). Over the PDF, its read (`/pdf-passage`) says whether
+the box holds a picture (`pictured`: an embedded image, or a vector plot's
+paths, `services/pdf/passages.py`'s `pictured_in`), and ✦ appears once that
+read is back; over the text, when the box took a figure. ✦ asks Nova in
+words, with the box sent as for Explain (its place, pictured, or the
+figures' images): "Make this figure from page 3 interactive, as a visual
+I can play with". Nova hands the picture to the visualizer
+(`make_interactive`) and the visual draws under its answer, in the chat
+(`teacher/transcript/AnswerVisuals`). Over a box with no figure the menu
+is as it was.
+
 ### In the text view: whole elements (v8.48.0)
 
 The same ⌥-drag and dashed box draw over the text's article, for the same

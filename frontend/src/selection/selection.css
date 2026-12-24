@@ -36,6 +36,14 @@
 .selection-menu button:focus-visible {
   background: var(--selection-menu-hover);
 }
+/* ✦, make it interactive (v10.11.0): Nova's blue star, glowing, leading
+   the pill over a boxed figure. */
+.selection-menu button.selection-star {
+  padding-inline: 11px;
+  color: var(--accent);
+  font-size: 15px;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
+}
 /* A thin pipe between neighbours, inset from the pill's edges, as
    SpatialRead's menu has (Patrick). Drawn in the gap, so a hovered button's
    highlight never covers it. */

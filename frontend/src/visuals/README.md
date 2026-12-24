@@ -228,6 +228,26 @@ goes bare inside the frame, `frame/frame.css`, so the two read as one),
 and the conversation at the foot (v10.9.0; the visual is no longer dimmed
 while Nova works, since a turn may only answer a question).
 
+**From a figure, in Nova's chat** (v10.11.0, "figures as a source"): Nova
+can hand the visualizer a real figure, one it showed or one the reader
+boxed in the Reader (✦ on the box's menu), with a brief on what it shows
+(the researcher's `make_interactive`). The visual draws under the answer
+(`teacher/transcript/AnswerVisuals`), keyed `chat-visual:<id>`, under a
+credit naming the figure. Its job's spec carries the pinned figure
+(`/api/figures/<digest>`) and the brief, which go with **every** call,
+drafts, repairs and turns of the conversation alike, so a change can look
+at the figure again ("closer to the original"); the server reads the
+figure only from its pinned store. The prompt's FROM A FIGURE section asks
+for the same picture, its notation and readable numbers, made playable,
+never inventing data the figure doesn't show.
+
+A visual asked for from the chat has no Show me to stop it, so a **first
+draft stops from the bar** too (v10.11.0, Patrick): the button that says
+"Regenerating" over a version says "Drawing" before there is one, and
+turns to Stop under the pointer. A first draft stopped leaves a note with
+**✦ Draw it**, which asks afresh; the Knowledge Graph's lessons get the
+same.
+
 **In the Knowledge Graph** (step 3, v10.1.0): a finished lesson's footer
 has **✦ Show me**. Nova draws the concept from its lesson (the text without
 image markers) and the visual sits **in the lesson**, after what it

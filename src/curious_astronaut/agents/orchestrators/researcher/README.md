@@ -26,7 +26,7 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
      on a private loop (the sync bridge)
   3  tools fire: read_paper / expand_node / find_papers / search_web /
      show_figure / search_sources / show_source_figure /
-     read_lesson (beside a course) /
+     make_interactive (v10.11.0) / read_lesson (beside a course) /
      run_cell / write_cell / insert_cell (Skylab, running.py) —
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
@@ -365,6 +365,35 @@ needs one to head it; `_prompt` says so, that none of them is the focus,
 and that they aren't a citation graph. No graph is built for it (Patrick,
 2026-10-27): the papers themselves are the context, which `read_node` and
 `expand_node` still reach, and `paper_search` is off as over any view.
+
+## Making a figure interactive (v10.11.0)
+
+`make_interactive(concept, brief, figure=0, picture=1)` hands a figure to
+the **visualizer** (`tutor/widgets.py`, its own model) to rebuild as an
+interactive visual drawn under the answer. Patrick: Nova "should be able to
+invoke the visualizer agent in a chat". The figure is a picture sent with
+the question (`figure=0`: a box over the Reader's PDF, pictured, or the
+figures a box over its text took; `deps.pictured`, which `answer`'s
+`images` fill; a figure card's ✦ in any chat adds its picture there too,
+credited by `picture_credits`) or one shown in this answer (`figure=n`, its `<<FIG n>>`:
+`deps.figure_slots`, which `emit` fills from every `Figure`). Either way it
+is **pinned** (`storage/figures.py`): an ar5iv figure, which keeps the
+proxy's link when shown, is fetched under the proxy's allowlist and pinned
+here. The tool emits a `Visual` event (an id, the concept, the brief, the
+pinned link, the figure's label and paper); the frontend draws it as a
+visual job, which sends the figure and the brief to the visualizer on
+every call (`/api/knowledge/widget`'s `figure`, read only from the pinned
+store).
+
+- **Only when asked**: the tool's description and `skills/figures.md` say
+  so; the Reader's ✦ on a boxed figure asks in words ("Make this figure
+  from page 3 interactive …"), so there is no flag, and asking in any chat
+  works the same.
+- **Offered only when the visualizer can draw**: `_if_visualizer` hides it
+  on a quick answer, once `VISUALS` (two per answer) are spent, or when the
+  visualizer has no model set up.
+- Nova's part of the answer is a sentence or two on what the visual will
+  let the reader explore; the visual explains its own controls.
 
 ## Design decisions worth knowing
 

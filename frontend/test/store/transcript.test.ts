@@ -37,6 +37,8 @@ import reducer, {
   tokenAppended,
   turnStarted,
   turnsDroppedFrom,
+  visualAdded,
+  visualKept,
 } from '../../src/store/transcript'
 import type { Conversation, TranscriptState } from '../../src/store/transcript'
 
@@ -416,5 +418,28 @@ describe('the chat bar model pick (v8.33.0)', () => {
     expect(active(state).model).toBeUndefined()
     state = reducer(state, conversationModelSet(null, Object.keys(state.byKey)[0]))
     expect(Object.values(state.byKey).every((conversation) => !conversation.model)).toBe(true)
+  })
+})
+
+describe('interactive visuals on a turn (v10.11.0)', () => {
+  it('lands a visual on the answer, and keeps what the reader settles on by its id', () => {
+    const visual = {
+      id: 'v1',
+      concept: 'Q-learning',
+      brief: 'Step it.',
+      figure: '/api/figures/abc',
+    }
+    let state = play(turnStarted('Make this interactive'), streamStarted(), visualAdded(visual))
+    const answer = active(state).chat.at(-1)!
+    expect(answer.role).toBe('assistant')
+    expect(answer.visuals).toEqual([visual])
+    const chat = { versions: [], messages: [{ id: 1, from: 'reader' as const, text: 'slower' }] }
+    state = reducer(state, visualKept({ id: 'v1', kept: 'export default 1' }))
+    state = reducer(state, visualKept({ id: 'v1', chat }))
+    // An id no turn holds changes nothing.
+    state = reducer(state, visualKept({ id: 'nope', kept: 'x' }))
+    expect(active(state).chat.at(-1)!.visuals).toEqual([
+      { ...visual, kept: 'export default 1', chat },
+    ])
   })
 })

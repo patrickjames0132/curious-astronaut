@@ -207,3 +207,23 @@ def test_the_visualizer_declines_what_makes_no_sense_but_never_a_repair(built):
     # A module wins over a stray word in prose.
     assert widgets.declined("DECLINE: no\n```tsx\nexport default 1\n```") is None
     assert widgets.declined("export default 1") is None
+
+
+def test_a_figure_goes_with_its_brief_as_an_image(built):
+    """v10.11.0: the visualizer reads the figure it rebuilds."""
+    seen = {}
+
+    def record(messages, info):
+        seen["content"] = messages[0].parts[-1].content
+        raise RuntimeError("stop after recording")
+
+    with widgets.widget_agent.override(model=FunctionModel(record)):
+        with pytest.raises(RuntimeError):
+            widgets.write_widget("Q-learning", figure=b"\x89PNG fake", brief="The curve rises.")
+    prompt, image = seen["content"]
+    assert "FIGURE: attached, the figure to rebuild.\n\nNOVA'S BRIEF:\nThe curve rises.\n\n" in prompt
+    assert prompt.endswith("Write the visual.")
+    assert image.data == b"\x89PNG fake" and image.media_type == "image/png"
+    # No figure, no brief: a brief alone means nothing.
+    _, plain = _prompt_for(concept="Q-learning", brief="The curve rises.")
+    assert "BRIEF" not in plain and "FIGURE" not in plain

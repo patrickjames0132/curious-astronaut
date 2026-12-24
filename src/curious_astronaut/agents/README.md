@@ -34,6 +34,7 @@ protocol for every workflow, declared in one file.
 | `Trace`     | researcher, orchestrator   | "watch the agent work" — one variant per action (below) |
 | `Discovery` | researcher            | papers + edges to merge into the live graph — only growth that *attaches* (see below) |
 | `Figure`    | researcher | a real figure attached to the answer — a paper's, or one mined from an uploaded PDF (`index=None`); its `link` (v9.35.0) is where its caption leads, so the prose needn't link it (`skills/figures.md`) |
+| `Visual`    | researcher | an interactive visual Nova asked the visualizer for (v10.11.0, `make_interactive`): its id, concept, brief and the pinned figure it rebuilds, drawn under the answer |
 | `Cited`     | researcher            | the node ids the answer draws on; since v9.71.0 also `concepts`, the course items a Knowledge Graph answer drew on (lessons read, then items named) |
 | `SourceRefs` | researcher, lecturer | `[Sn]` marker index → library source, sent *before* the prose  |
 | `PaperRefs` | researcher            | `[n]` marker index → paper (title + URL + the provider that minted the id), for when there's no graph to resolve against |

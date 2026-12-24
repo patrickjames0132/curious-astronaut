@@ -734,6 +734,24 @@ def _cached_pdf(paper_ref: str) -> Path | None:
         return None
 
 
+def _pictured(path: Path, places: list[pdf_passages.Place]) -> bool:
+    """Whether a box holds a picture, False when that can't be told (v10.11.0).
+
+    Args:
+        path: The cached PDF.
+        places: The box.
+
+    Returns:
+        ``pdf_passages.pictured_in``'s answer; False when it fails, which
+        only means the Reader doesn't offer to rebuild the box.
+    """
+    try:
+        return pdf_passages.pictured_in(path, places)
+    except pdf_service.PdfError:
+        current_app.logger.warning("PDF picture check failed for %s", path, exc_info=True)
+        return False
+
+
 @bp.post("/api/paper/<path:paper_ref>/pdf-passage")
 def api_paper_pdf_passage(paper_ref: str) -> Response:
     """What a highlight in the Reader's PDF view covers (v8.45.0).
@@ -753,13 +771,15 @@ def api_paper_pdf_passage(paper_ref: str) -> Response:
         provider: Who to ask for a non-arXiv paper's open-access PDF.
 
     Returns:
-        JSON ``{text, places, labels}``: the words, their lines'
-        rectangles, and the labels they cover (v8.48.0: "Figure 1", "(6)"),
-        which the text view lights the same things by. A nicety: anything
+        JSON ``{text, places, labels, pictured}``: the words, their lines'
+        rectangles, the labels they cover (v8.48.0: "Figure 1", "(6)"),
+        which the text view lights the same things by, and for a box
+        whether it holds a picture (v10.11.0), which the Reader offers to
+        rebuild as an interactive visual. A nicety: anything
         that goes wrong comes back empty, and the Reader keeps the browser's
         own reading.
     """
-    none: dict = {"text": "", "places": [], "labels": []}
+    none: dict = {"text": "", "places": [], "labels": [], "pictured": False}
     payload = request.get_json(silent=True) or {}
     span = pdf_passages.clean_span(payload.get("span"))
     places = pdf_passages.clean_places(payload.get("places"))
@@ -770,7 +790,10 @@ def api_paper_pdf_passage(paper_ref: str) -> Response:
         read = pdf_passages.passage_between(path, *span) if span else pdf_passages.passage_at(path, places)
         # A box's own rectangle reaches past its words (a figure has none).
         covered = read["places"] + (places if not span else [])
-        return jsonify({**read, "labels": _labels_in(paper_ref, path, covered)})
+        labels = _labels_in(paper_ref, path, covered)
+        # A box over a picture can be rebuilt as an interactive visual (v10.11.0).
+        pictured = bool(places) and not span and _pictured(path, places)
+        return jsonify({**read, "labels": labels, "pictured": pictured})
     except pdf_service.PdfError:
         current_app.logger.warning("PDF passage failed for %s", paper_ref, exc_info=True)
         return jsonify(none)

@@ -21,6 +21,7 @@ import { PROVIDER_LABEL } from '../../api'
 import type { AnswerFigure, Beat, BorrowedThread, ChatMsg, Provider, TraceEvent } from '../../api'
 import MathText from '../../notation/MathText'
 import FigCard from '../../figures/FigCard'
+import AnswerVisuals from './AnswerVisuals'
 import FigureLink from '../../figures/FigureLink'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
@@ -489,6 +490,7 @@ export default function ChatMessage({
   onThreadOpen,
   provider,
   onEnlarge,
+  onInteractive,
   onQuote,
   onConcept,
   activeBeat,
@@ -537,6 +539,9 @@ export default function ChatMessage({
   /** The selected backend, so a citation from the other one says so. */
   provider?: Provider
   onEnlarge: (figure: AnswerFigure) => void
+  /** ✦ on an answer's figure (v10.11.0): ask Nova to make it interactive.
+   *  Absent while Nova is answering, and the cards offer no ✦. */
+  onInteractive?: (figure: AnswerFigure) => void
   /** Light a ⟦quote⟧ of the paper being read (the Reader's, v8.45.0). */
   onQuote?: (quote: string) => void
   /** Open one of the course's lessons from a lesson step (v9.71.0). */
@@ -894,6 +899,7 @@ export default function ChatMessage({
               onStep={onBeatStep}
               onRefClick={onRefClick}
               onEnlarge={onEnlarge}
+              onInteractive={onInteractive}
             />
           </Fold>
         </div>
@@ -1011,17 +1017,23 @@ export default function ChatMessage({
                   )
                 ) : (
                   <div key={index} className="chat-figs chat-figs-inline">
-                    <FigCard figure={part} onEnlarge={onEnlarge} />
+                    <FigCard figure={part} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                   </div>
                 ),
               )}
               {leftover.length > 0 && (
                 <div className="chat-figs">
                   {leftover.map((figure, index) => (
-                    <FigCard key={index} figure={figure} onEnlarge={onEnlarge} />
+                    <FigCard
+                      key={index}
+                      figure={figure}
+                      onEnlarge={onEnlarge}
+                      onInteractive={onInteractive}
+                    />
                   ))}
                 </div>
               )}
+              <AnswerVisuals visuals={message.visuals} />
             </>
           )
         })()

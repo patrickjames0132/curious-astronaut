@@ -23,9 +23,22 @@ transcript/
                        (a lecture's comes from its scope instead — see below)
   FoundList.tsx      — the items behind a count ("6 new", "grounded in …"),
                        folded open in place (v9.33.0)
+  AnswerVisuals.tsx  — the interactive visuals an answer had drawn from a
+                       figure, under its prose (v10.11.0)
 ```
 
 ## The pieces
+
+- **`AnswerVisuals`** (v10.11.0) — the interactive visuals Nova asked the
+  visualizer for with its `make_interactive` tool, under the answer's prose
+  (`ChatMessage` renders it after the figures). Each sits under a credit
+  ("Rebuilt from Figure 2 of …", or "the figure you boxed", with the
+  original ↗) and is the same shell a Knowledge Graph lesson's visual is
+  (`visuals/TutorWidget`), with its conversation at the foot: a visual job
+  keyed `chat-visual:<id>`, sending the pinned figure and Nova's brief on
+  every call, so it draws in the background and carries on when the chat
+  scrolls away. The version on screen and the conversation are kept on the
+  turn (`ChatMsg.visuals`, `visualKept`), so a reload shows them at once.
 
 - **`BeatList`** — each beat is a card: heading, prose, optionally one real
   paper figure (adapted to the `AnswerFigure` shape the shared

@@ -746,9 +746,27 @@
 }
 /* What Nova is doing on the left; the wait on the right (v10.5.1,
    Patrick): "usually about a minute", then the chat's clock and the count. */
+/* One line, always (v10.11.0, Patrick): the clock stays whole at the
+   right; "Nova is drawing" stays whole on the left, and only what it is
+   drawing gives way to an ellipsis as room runs out. Narrower still, the
+   hint goes (`useHintRoom`, measured). */
 .vis-status-text {
   flex: 1;
   min-width: 0;
+}
+.vis-shell-status .vis-status-text {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+  white-space: nowrap;
+}
+.vis-status-lead {
+  flex: none;
+}
+.vis-status-rest {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vis-status-time {
   flex: none;
@@ -1165,6 +1183,11 @@
   width: 680px;
 }
 
+/* A button's mark for a narrow card, hidden while its word shows (v10.11.0). */
+.vis-tool .vis-tool-glyph {
+  display: none;
+}
+
 /* Narrow, as in a Knowledge Graph lesson (v10.1.0): the bar's words give
    way to their marks, and it wraps rather than squeezing the label out. */
 .vis-shell {
@@ -1177,6 +1200,9 @@
   }
   .vis-tool-word {
     display: none;
+  }
+  .vis-tool .vis-tool-glyph {
+    display: block;
   }
   .vis-refine .vis-pill {
     padding-inline: 14px;
@@ -1278,4 +1304,61 @@
   .vis-spin {
     animation-duration: 2.4s;
   }
+}
+
+/* A visual in a chat answer (v10.11.0): under the prose, at the answer's
+   width, with a credit naming the figure it was rebuilt from. */
+.chat-visuals {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+.chat-visual {
+  margin: 0;
+}
+.chat-visual .vis-tutor {
+  max-width: none;
+  margin: 0;
+}
+.chat-visual-credit {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.chat-visual-from {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-visual-credit a {
+  flex: none;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chat-visual-credit a:focus {
+  outline: none;
+}
+.chat-visual-credit a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chat-visual-credit a:hover {
+  color: var(--text-strong);
+}
+
+/* A first draft stopped (v10.11.0): what happened, and ✦ Draw it. */
+.vis-shell-stopped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }

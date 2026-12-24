@@ -54,6 +54,7 @@ export default function BeatList({
   onStep,
   onRefClick,
   onEnlarge,
+  onInteractive,
 }: {
   beats: Beat[]
   activeBeat: number | null
@@ -69,6 +70,8 @@ export default function BeatList({
   /** Spotlight one paper from a clicked inline `[n]` marker in a beat. */
   onRefClick?: (nodeId: string) => void
   onEnlarge: (figure: AnswerFigure) => void
+  /** ✦ on a beat's figure (v10.11.0): ask Nova to make it interactive. */
+  onInteractive?: (figure: AnswerFigure) => void
 }) {
   // Stepping through a lecture keeps the lit beat, and its Back / Next, in
   // view in the chat: Next could leave it below the fold.
@@ -128,7 +131,11 @@ export default function BeatList({
             {beat.figure && (
               // Enlarging the figure must not toggle the beat's highlight.
               <div onClick={(event) => event.stopPropagation()}>
-                <FigCard figure={asAnswerFigure(beat.figure)} onEnlarge={onEnlarge} />
+                <FigCard
+                  figure={asAnswerFigure(beat.figure)}
+                  onEnlarge={onEnlarge}
+                  onInteractive={onInteractive}
+                />
               </div>
             )}
             {onStep && activeBeat === index && (

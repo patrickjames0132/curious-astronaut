@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import threading
 import urllib.parse
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -37,6 +38,7 @@ from ....integrations.arxiv import figures as figures_mod
 from ....integrations.arxiv import fulltext
 from ....services import pdf as pdf_service
 from ....services.graph import Edge, Node, Provider, surveys
+from ....services.reader import figures as reader_figures
 from ....services.sources import retrieval
 from ....storage import figures as pinned
 from ... import captions, events, library_figures, prompts, traversal
@@ -201,6 +203,18 @@ class ResearcherDeps:
     searched: set[str] = field(default_factory=set)
     web_searched: set[str] = field(default_factory=set)
     figures_shown: dict[tuple[str, int], int] = field(default_factory=dict)
+    #: Each figure shown in this answer, by its ``<<FIG n>>`` slot: its
+    #: image link, designation and where it is from (v10.11.0), so
+    #: ``make_interactive`` can rebuild one. Filled by ``emit``.
+    figure_slots: dict[int, events.Figure] = field(default_factory=dict)
+    #: The pictures sent with the question (v10.11.0): a box over the
+    #: Reader's PDF, pictured, or the figures a box over its text took.
+    pictured: list[bytes] = field(default_factory=list)
+    #: The label and paper of a picture that came from a figure card, by
+    #: its 1-based place in ``pictured`` (its ✦, v10.11.0).
+    picture_credits: dict[int, tuple[str | None, str | None]] = field(default_factory=dict)
+    #: How many interactive visuals this answer may still ask for.
+    visuals_left: int = 0
     cited_ids: list[str] = field(default_factory=list)
     queue: list[events.Event] = field(default_factory=list)
     #: Guards ``queue``: a notebook run (``running.run_cell``) emits from the
@@ -280,6 +294,8 @@ class ResearcherDeps:
         Args:
             event: The typed event to queue.
         """
+        if isinstance(event, events.Figure):
+            self.figure_slots[event.slot] = event
         with self.queue_lock:
             self.queue.append(event)
 
@@ -1062,6 +1078,95 @@ def show_source_figure(
     # Everything past the step charge — resolution, dedupe, slot, events —
     # lives in agents/library_figures.py.
     return library_figures.attach_source_figure(deps, source_id, page, figure)
+
+
+def _pinned_figure(link: str) -> str | None:
+    """A shown figure's pinned link, pinning it first when it isn't (v10.11.0).
+
+    A PDF float or a library figure is pinned when shown; an ar5iv figure
+    keeps the proxy's link, so its image is fetched (held to the proxy's
+    allowlist) and pinned here.
+
+    Args:
+        link: The figure's image link, as its card shows it.
+
+    Returns:
+        ``/api/figures/<digest>``, or None when it can't be had.
+    """
+    found = pinned.referenced([link])
+    if link.startswith(pinned.URL_PREFIX) and len(found) == 1:
+        path = pinned.path_of(next(iter(found)))
+        if path is not None and path.is_file():
+            return link
+    images = reader_figures.figure_pngs([link])
+    return pinned.pin(images[0]) if images else None
+
+
+def make_interactive(
+    ctx: RunContext[ResearcherDeps], concept: str, brief: str, figure: int = 0, picture: int = 1
+) -> str:
+    """Have the visualizer rebuild a figure as an interactive visual the
+    reader can play with, drawn under your answer. Call it ONLY when the
+    reader asks for that ("make it interactive", "can I play with figure
+    3?"), never on your own. The figure is either one sent with their
+    question (a box they drew or a figure they chose, pictured: figure=0,
+    the default; picture=n for the nth when several came) or one you
+    showed in this answer with show_figure or show_source_figure (figure=n,
+    its <<FIG n>>). Read the figure first, then say in a sentence or two
+    what the visual will let them explore; don't describe the visual's
+    controls, which it explains itself, and place no marker for it.
+
+    Args:
+        ctx: The run context carrying the researcher's deps (framework-injected).
+        concept: The idea it shows, in a few words ("Q-learning's update",
+            "how momentum smooths descent").
+        brief: For the visualizer: what the figure shows (its axes,
+            curves, panels, the claim it supports) and what the reader
+            should be able to vary or step through to understand it.
+        figure: 0 for a picture sent with the question; n for the figure
+            you showed as <<FIG n>>.
+        picture: Which picture sent with the question, 1-based, when
+            several were (a box over several figures).
+
+    Returns:
+        That the visual is on its way, or why it can't be.
+    """
+    deps = ctx.deps
+    if not _spend_step(deps):
+        return STEPS_EXHAUSTED
+    if deps.visuals_left <= 0:
+        return "No more interactive visuals in this answer: answer with the one already asked for."
+    shown: events.Figure | None = None
+    label: str | None = None
+    title: str | None = None
+    if figure > 0:
+        shown = deps.figure_slots.get(figure)
+        if shown is None:
+            return f"There is no <<FIG {figure}>> in this answer: show the figure first."
+        link = _pinned_figure(shown.image)
+        label, title = shown.label, shown.title
+    elif 1 <= picture <= len(deps.pictured):
+        link = pinned.pin(deps.pictured[picture - 1])
+        label, title = deps.picture_credits.get(picture, (None, None))
+    else:
+        return "No picture came with the question: show the figure with show_figure first."
+    if link is None:
+        return "That figure's image can't be read, so it can't be rebuilt."
+    deps.visuals_left -= 1
+    deps.emit(
+        events.Visual(
+            id=uuid.uuid4().hex,
+            concept=" ".join(concept.split())[:120] or "This figure",
+            brief=brief.strip()[:4000],
+            figure=link,
+            label=label,
+            title=title,
+        )
+    )
+    return (
+        "The visualizer is drawing it under your answer (about a minute). Say in a "
+        "sentence or two what it will let them explore, and stop."
+    )
 
 
 #: The most of one lesson ``read_lesson`` returns: a lesson runs to a few
