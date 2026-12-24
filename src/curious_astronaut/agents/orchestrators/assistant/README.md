@@ -54,6 +54,12 @@ What `run` reads off `request["view"]`; everything else (`question`,
   lends no paper, and neither does a library source's own course
   (`source:<id>`, 2026-12-22), which no paper tool can read; Nova reaches
   that source through the library.
+- **Any view** (v10.11.0): `figure?`, `{image, label?, title?}`, a figure
+  card the reader pressed ✦ on. `context.attached_figure` reads its picture
+  where it lives (`figure_png`: a pinned figure, a library PDF's, or an
+  ar5iv one under the proxy's allowlist; any other address sends nothing),
+  adds it last to the question's pictures, tells the model so, and lends
+  its label and paper as `picture_credits` for the visual.
 - **`reader`**: `paper` (arXiv id or provider id; a library source's
   `source:<id>`, which since 2026-12-22 is lent as the page in view and its
   passages on the question, never whole: a paper's ten pages are cheap, a

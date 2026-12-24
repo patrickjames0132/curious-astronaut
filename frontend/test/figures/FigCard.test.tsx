@@ -20,6 +20,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import FigCard, { missingReason } from '../../src/figures/FigCard'
+import { chosenFigure, interactiveMessage } from '../../src/figures/interactive'
 import {
   arxivPaper,
   figureLabel,
@@ -278,5 +279,43 @@ describe('FigCard', () => {
 
   it('says only that it couldn’t load when the image isn’t a library figure', () => {
     expect(missingReason('/api/pdf_figure/token/3')).toBe('This image couldn’t be loaded.')
+  })
+})
+
+describe('✦ on a figure card (v10.11.0)', () => {
+  it('asks to make the figure interactive, and is there only when it can', () => {
+    const onInteractive = vi.fn()
+    const view = mount(
+      <FigCard figure={FIGURE} onEnlarge={() => {}} onInteractive={onInteractive} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Make it interactive' }))
+    expect(onInteractive).toHaveBeenCalledWith(FIGURE)
+    view.unmount()
+    mount(<FigCard figure={FIGURE} onEnlarge={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Make it interactive' })).toBeNull()
+  })
+
+  it('names the figure as its card does', () => {
+    const base = { image: '/api/figures/abc' }
+    expect(interactiveMessage({ ...base, label: 'Figure 2', title: 'Deep RL' })).toBe(
+      'Make Figure 2 of “Deep RL” interactive, as a visual I can play with.',
+    )
+    expect(interactiveMessage({ ...base, title: 'Deep RL' })).toBe(
+      'Make this figure of “Deep RL” interactive, as a visual I can play with.',
+    )
+    // A lesson's web image is labelled just "Image" (v10.11.0's browser test).
+    expect(
+      interactiveMessage({ ...base, label: 'Image', title: 'Wikipedia: Gradient descent' }),
+    ).toBe(
+      'Make this figure of “Wikipedia: Gradient descent” interactive, as a visual I can play with.',
+    )
+    expect(interactiveMessage(base)).toBe(
+      'Make this figure interactive, as a visual I can play with.',
+    )
+    expect(chosenFigure({ ...base, label: 'Figure 2', caption: 'x' })).toEqual({
+      image: '/api/figures/abc',
+      label: 'Figure 2',
+      title: null,
+    })
   })
 })

@@ -282,3 +282,26 @@ def test_a_section_across_pages_leaves_out_figures_and_running_headers(tmp_path)
     [method] = passages.label_places(path, FIGURE, ["§2 Method"], CONTENTS)
     lines = _lines(path, method)
     assert lines == ["2 Method", "The method begins here.", "The method goes on here."]
+
+
+def test_a_box_over_a_plot_or_an_image_is_pictured_and_over_prose_is_not(tmp_path):
+    """v10.11.0: what lets the Reader offer to rebuild a boxed figure."""
+    doc = fitz.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((72, 100), "Plain words, nothing drawn.", fontsize=10)
+    # A plot: axes and a dozen line segments of a curve.
+    page.draw_line((100, 500), (300, 500))
+    page.draw_line((100, 500), (100, 300))
+    for step in range(12):
+        page.draw_line((100 + step * 15, 480 - step * 10), (115 + step * 15, 470 - step * 10))
+    image = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 20, 20), False)
+    image.clear_with(200)
+    page.insert_image(fitz.Rect(400, 300, 500, 400), pixmap=image)
+    path = tmp_path / "figures.pdf"
+    doc.save(path)
+    doc.close()
+    assert not passages.pictured_in(path, [{"page": 1, "rects": [[60, 85, 300, 110]]}])
+    assert passages.pictured_in(path, [{"page": 1, "rects": [[90, 290, 310, 510]]}])
+    assert passages.pictured_in(path, [{"page": 1, "rects": [[390, 290, 510, 410]]}])
+    # Off the page, or a page it doesn't have: nothing.
+    assert not passages.pictured_in(path, [{"page": 9, "rects": [[90, 290, 310, 510]]}])

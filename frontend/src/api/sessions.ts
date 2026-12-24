@@ -14,7 +14,9 @@ import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
 import type {
   AnswerFigure,
+  AnswerVisual,
   Beat,
+  ChosenFigure,
   PaperRef,
   ProvenanceEvent,
   RetrieveEvent,
@@ -110,6 +112,12 @@ export interface ChatMsg {
    * records where the words came from. User turns only.
    */
   typed?: boolean
+  /**
+   * The figure card the reader pressed ✦ on (v10.11.0), its picture sent
+   * with the question: shown on the turn, and sent again on a retry. User
+   * turns only.
+   */
+  chosenFigure?: ChosenFigure
   /** Answer requested via Quick response; available before its first token. */
   quickResponse?: boolean
   /** Explicitly attached sibling discussions, with stable navigation ids. */
@@ -261,6 +269,9 @@ export interface ChatMsg {
   respondedIn?: number
   /** Figures the agent pulled into this answer (assistant turns only). */
   figures?: AnswerFigure[]
+  /** Interactive visuals Nova had drawn from a figure (v10.11.0), under the
+   *  prose, each with the version kept and its conversation. Assistant turns only. */
+  visuals?: AnswerVisual[]
   /** Library-retrieval summary — set only on the graph-free library-chat path
    *  (which retrieves passages instead of running the agent). */
   retrieve?: RetrieveEvent

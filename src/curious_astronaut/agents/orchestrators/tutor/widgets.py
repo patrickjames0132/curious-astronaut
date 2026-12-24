@@ -12,7 +12,8 @@ they have seen (v10.9.0, a multi-turn chat replacing v9.108.0's one-shot
 Refine): the module on screen, their message and the conversation so far.
 Nova either changes the visual, answering with a sentence on what it changed
 and the whole module, or answers in words with no module, for a question or
-a change that makes no sense.
+a change that makes no sense. Since v10.11.0 it can rebuild a figure:
+the PNG goes as an image, with Nova's brief, on every call.
 
 It runs on the **visualizer**'s model (v10.1.0, ``VISUALIZER_ID``), its own
 entry in ``config.llm.agents``, not the tutor's: the jobs differ, and a
@@ -38,7 +39,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.settings import ModelSettings
 
 from ... import factory, prompts, streams
@@ -262,6 +263,8 @@ def write_widget(
     request: str = "",
     conversation: list[Turn] | None = None,
     on_screen: str = "",
+    figure: bytes | None = None,
+    brief: str = "",
 ) -> WidgetAnswer:
     """Write or repair an interactive visual for one concept, or talk about one.
 
@@ -280,6 +283,11 @@ def write_widget(
             the last ``CONVERSATION_LIMIT`` turns go along.
         on_screen: Which version the reader is looking at, as "2 of 3", when
             there are several.
+        figure: A figure to rebuild as the visual (v10.11.0), a PNG: a
+            paper's figure Nova showed, or one the reader boxed. It goes
+            with every call, so a change can look at it again.
+        brief: What Nova says the figure shows and the visual should let
+            the reader explore, cut to ``LESSON_LIMIT``.
 
     Returns:
         The answer: the module, with what Nova said for a turn of the
@@ -294,6 +302,10 @@ def write_widget(
     parts = [f"CONCEPT: {concept}\n\n"]
     if lesson.strip():
         parts.append(f"ITS LESSON:\n{lesson.strip()[:LESSON_LIMIT]}\n\n")
+    if figure:
+        parts.append("FIGURE: attached, the figure to rebuild.\n\n")
+        if brief.strip():
+            parts.append(f"NOVA'S BRIEF:\n{brief.strip()[:LESSON_LIMIT]}\n\n")
     request = request.strip()[:REQUEST_LIMIT]
     repairing = bool(previous.strip() and problems)
     talking = bool(current.strip() and request and not repairing)
@@ -313,7 +325,11 @@ def write_widget(
         parts.append("Reply to the message: a change with the whole module, or an answer in words.")
     else:
         parts.append("Write the visual.")
-    result = streams.run(widget_agent.run("".join(parts), model=factory.model_for(VISUALIZER_ID)))
+    prompt = "".join(parts)
+    asked: str | list[str | BinaryContent] = (
+        [prompt, BinaryContent(data=figure, media_type="image/png")] if figure else prompt
+    )
+    result = streams.run(widget_agent.run(asked, model=factory.model_for(VISUALIZER_ID)))
     if talking:
         return _reply_of(result.output)
     reason = declined(result.output)

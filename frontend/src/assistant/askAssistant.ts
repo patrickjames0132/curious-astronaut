@@ -32,6 +32,7 @@ import { nanoid } from '@reduxjs/toolkit'
 import type {
   AskHandlers,
   Beat,
+  ChosenFigure,
   Discovery,
   HistoryTurn,
   LectureHandlers,
@@ -51,6 +52,7 @@ import {
   conceptsSet,
   conversationEnsured,
   figureAdded,
+  visualAdded,
   paperRefsSet,
   provenanceSet,
   sourceRefsSet,
@@ -84,6 +86,8 @@ export interface AssistantBody {
   places?: PdfPlace[]
   /** Figures boxed in the Reader's text, by their images' sources (v8.48.0). */
   figures?: string[]
+  /** A figure card's ✦ (v10.11.0): its picture goes with the question. */
+  figure?: ChosenFigure
 }
 
 /**
@@ -123,6 +127,9 @@ export interface AssistantQuestion {
   /** Typed in the bar, with no passage attached: kept on the user turn
    *  (`ChatMsg.typed`). */
   typed?: boolean
+  /** A figure card the reader pressed ✦ on (v10.11.0): kept on the user
+   *  turn and sent along, for the model to see. */
+  figure?: ChosenFigure
 }
 
 /** One answer's stream call, given the request's body and its handlers. */
@@ -223,6 +230,7 @@ export function streamAnswer(
         tag,
         placedFrom: request.placedFrom,
         typed: request.typed,
+        chosenFigure: request.figure,
       }),
     )
     const mentions = await mentionContext(getState(), question, key)
@@ -242,6 +250,7 @@ export function streamAnswer(
           ...(request.quick && { quick: true }),
           ...(request.places?.length && { places: request.places }),
           ...(request.figures?.length && { figures: request.figures }),
+          ...(request.figure && { figure: request.figure }),
           model: getState().transcript.byKey[key]?.model,
         },
         {
@@ -259,6 +268,7 @@ export function streamAnswer(
             if (concepts.length) dispatch(conceptsSet(concepts, key))
           },
           onFigure: (figure) => dispatch(figureAdded(figure, key)),
+          onVisual: (visual) => dispatch(visualAdded(visual, key)),
           onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
           onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),
           onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),

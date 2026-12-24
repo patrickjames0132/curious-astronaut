@@ -221,8 +221,8 @@ export async function fetchPdfPassage(
   ref: string,
   provider: string,
   where: { span: { start: PdfPoint; end: PdfPoint } } | { places: PdfPlace[] },
-): Promise<{ text: string; places: PdfPlace[]; labels: string[] }> {
-  const none = { text: '', places: [], labels: [] }
+): Promise<{ text: string; places: PdfPlace[]; labels: string[]; pictured: boolean }> {
+  const none = { text: '', places: [], labels: [], pictured: false }
   try {
     const res = await request(
       `/api/paper/${encodeURIComponent(ref)}/pdf-passage?provider=${encodeURIComponent(provider)}`,
@@ -233,8 +233,19 @@ export async function fetchPdfPassage(
       },
     )
     if (!res.ok) return none
-    const data = (await res.json()) as { text?: string; places?: PdfPlace[]; labels?: string[] }
-    return { text: data.text ?? '', places: data.places ?? [], labels: data.labels ?? [] }
+    const data = (await res.json()) as {
+      text?: string
+      places?: PdfPlace[]
+      labels?: string[]
+      pictured?: boolean
+    }
+    return {
+      text: data.text ?? '',
+      places: data.places ?? [],
+      labels: data.labels ?? [],
+      // A box over a picture (v10.11.0): the Reader offers to rebuild it.
+      pictured: data.pictured === true,
+    }
   } catch {
     return none
   }

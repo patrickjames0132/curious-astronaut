@@ -100,12 +100,20 @@ const VERBS = {
  * request, the passage, and the section it is from, so the transcript reads
  * on its own later.
  *
- * @param action Which action.
+ * @param action Which action; `interactive` for ✦ on a boxed figure
+ *   (v10.11.0), which asks Nova to have it rebuilt as a visual.
  * @param passage The highlighted text (math as `$…$`).
  * @param from Where it is from, as a phrase ("section 3.2, Attention").
  * @returns The message (plain text: a user turn renders no Markdown).
  */
-export function readerMessage(action: keyof typeof VERBS, passage: string, from: string): string {
+export function readerMessage(
+  action: keyof typeof VERBS | 'interactive',
+  passage: string,
+  from: string,
+): string {
+  // ✦ on a boxed figure (v10.11.0): Nova hands it to the visualizer.
+  if (action === 'interactive')
+    return `Make this figure from ${from} interactive, as a visual I can play with:\n\n“${passage.trim()}”`
   return passageMessage(VERBS[action], passage, from)
 }
 

@@ -410,6 +410,12 @@ visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
   module, the prose outside it the reply. A conversation never declines; a
   stray `DECLINE:` is dropped and the reason becomes the reply. A repair of
   a change carries its request, so the fix keeps the change.
+- **From a figure** (v10.11.0): `write_widget(figure=, brief=)` sends a
+  PNG (a paper's figure, or one the reader boxed, pinned) as an image with
+  Nova's brief, on every call; the prompt's FROM A FIGURE section asks for
+  that picture rebuilt and made playable, with its notation and readable
+  numbers, never invented data. Nova's `make_interactive` tool is what
+  asks for one (`researcher/README.md`).
 - The house's design system (`frontend/src/visuals/house/README.md`): the
   card's parts in order, a five-class type scale inside the picture, and a
   closed palette of the house's colour variables, spelled out in the prompt

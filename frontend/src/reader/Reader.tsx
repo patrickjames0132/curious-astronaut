@@ -95,7 +95,14 @@ import { boxesOf, findPassage, indexText, scrollToRange, type LitBox } from './p
 import { glide as glideTo } from './glide'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { selectionSpan } from './pdfPlaces'
-import { boxOnScreen, boxPlace, PDF_FRAMES, TEXT_FRAMES, useBoxDraw } from './useBoxDraw'
+import {
+  boxOnScreen,
+  boxPlace,
+  PDF_FRAMES,
+  TEXT_FRAMES,
+  useBoxDraw,
+  type DrawnBox,
+} from './useBoxDraw'
 import { labelElements, labelsInRange, labelsOf, readBox } from './textBox'
 import { usePdfPassages, type PdfLight } from './usePdfPassages'
 import PdfView, { type PdfMarginNote } from './PdfView'
@@ -1264,7 +1271,7 @@ export default function Reader({
    *   light it by.
    */
   const send = (
-    action: (typeof MENU)[number]['action'],
+    action: (typeof MENU)[number]['action'] | 'interactive',
     passage: string,
     from: string,
     places: PdfPlace[] | undefined,
@@ -1309,7 +1316,12 @@ export default function Reader({
     (view === 'pdf' && !!ref && !pdfFailure) || (view === 'text' && !!doc?.available),
     boxFrames,
   )
-  const boxRead = useRef<Promise<{ text: string; labels: string[] }> | null>(null)
+  const boxRead = useRef<Promise<{ text: string; labels: string[]; pictured: boolean }> | null>(
+    null,
+  )
+  // Whether the PDF box holds a picture (v10.11.0), once its read is back:
+  // only then does its menu offer ✦, to rebuild it as an interactive visual.
+  const [boxPictured, setBoxPictured] = useState<DrawnBox | null>(null)
   const boxDone = box?.done ? box : null
   // What a box over the text took; null for one that touched nothing.
   const textBoxed = useMemo(() => {
@@ -1320,10 +1332,15 @@ export default function Reader({
     if (boxDone && view === 'text' && !textBoxed) clearBox()
   }, [boxDone, view, textBoxed, clearBox])
   useEffect(() => {
-    boxRead.current =
+    const read =
       boxDone && view === 'pdf' && ref
         ? fetchPdfPassage(ref, provider, { places: [boxPlace(boxDone)] })
         : null
+    boxRead.current = read
+    setBoxPictured(null)
+    void read?.then((done) => {
+      if (done.pictured && boxRead.current === read) setBoxPictured(boxDone)
+    })
     if (boxDone && passagesLitNow.current) dispatch(passagesCleared())
   }, [boxDone, view, ref, provider, dispatch])
   const boxMenu = useMemo(() => {
@@ -1334,7 +1351,11 @@ export default function Reader({
     // boxMoved: the page scrolled under the box, so its menu moves too.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [boxDone, textBoxed, boxFrames, boxMoved])
-  const pickBox = async (action: (typeof MENU)[number]['action']) => {
+  // ✦ on the box (v10.11.0): over a picture in the PDF, or a box over the
+  // text that took a figure.
+  const boxHasFigure =
+    !!boxDone && (textBoxed ? textBoxed.figures.length > 0 : boxPictured === boxDone)
+  const pickBox = async (action: (typeof MENU)[number]['action'] | 'interactive') => {
     if (!boxDone) return
     if (textBoxed) {
       const holder = textBoxed.elements[0].closest<HTMLElement>('[data-passage-from]')
@@ -2006,7 +2027,8 @@ export default function Reader({
                     {nova && (
                       <p>
                         Hold ⌥ (Alt) and drag to draw a box over an equation, a figure or a table,
-                        and ask about it the same way: Nova sees a picture of it.
+                        and ask about it the same way: Nova sees a picture of it. Over a figure, ✦
+                        has Nova rebuild it as an interactive visual in the chat.
                       </p>
                     )}
                     <p>
@@ -2024,7 +2046,8 @@ export default function Reader({
                   nova && (
                     <p>
                       Hold ⌥ (Alt) and drag a box over equations, figures or tables to ask about
-                      them whole: Nova gets their LaTeX, and sees the figures.
+                      them whole: Nova gets their LaTeX, and sees the figures. Over a figure, ✦ has
+                      Nova rebuild it as an interactive visual in the chat.
                     </p>
                   )
                 )}
@@ -2047,11 +2070,24 @@ export default function Reader({
         <SelectionMenu
           selection={boxMenu}
           label="Boxed area"
-          actions={MENU.map((item) => ({
-            label: item.label,
-            title: item.title,
-            onPick: () => void pickBox(item.action),
-          }))}
+          actions={[
+            ...(boxHasFigure
+              ? [
+                  {
+                    label: '✦',
+                    title:
+                      'Make it interactive: Nova rebuilds this figure as a visual you can play with, in the chat (about a minute)',
+                    onPick: () => void pickBox('interactive'),
+                    star: true,
+                  },
+                ]
+              : []),
+            ...MENU.map((item) => ({
+              label: item.label,
+              title: item.title,
+              onPick: () => void pickBox(item.action),
+            })),
+          ]}
         />
       )}
       <Lightbox figure={enlarged} onClose={() => setEnlarged(null)} />

@@ -43,6 +43,7 @@ from pydantic_ai.tools import RunContext, ToolDefinition
 from ....services.graph import Node, Provider
 from ....services.sources import store
 from ... import events, factory, prompts, streams
+from ..tutor.config import VISUALIZER_ID
 from .config import AGENT_ID, BUDGETS, SKILLS, SYSTEM_PROMPT
 from .running import edits_for, insert_cell, run_cell, write_cell
 from .tools import (
@@ -52,6 +53,7 @@ from .tools import (
     RunBudget,
     expand_node,
     find_papers,
+    make_interactive,
     read_lesson,
     read_paper,
     search_sources,
@@ -174,6 +176,35 @@ _read_paper_tool: Tool[ResearcherDeps] = Tool(read_paper, prepare=_if_papers, se
 _expand_node_tool: Tool[ResearcherDeps] = Tool(expand_node, prepare=_if_papers, sequential=True)
 _show_figure_tool: Tool[ResearcherDeps] = Tool(show_figure, prepare=_if_papers, sequential=True)
 
+
+#: How many interactive visuals one answer may ask the visualizer for
+#: (v10.11.0): each is a minute of the costliest model, and a reader asks
+#: for one figure at a time.
+VISUALS = 2
+
+
+async def _if_visualizer(
+    ctx: RunContext[ResearcherDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    """Offer ``make_interactive`` only when the visualizer can draw (v10.11.0).
+
+    Args:
+        ctx: The run context.
+        tool_def: The tool's definition.
+
+    Returns:
+        The definition, or None (hidden) on a quick answer or when the
+        visualizer has no model set up.
+    """
+    if ctx.deps.quick or ctx.deps.visuals_left <= 0 or not factory.agent_ready(VISUALIZER_ID):
+        return None
+    return tool_def
+
+
+_make_interactive_tool: Tool[ResearcherDeps] = Tool(
+    make_interactive, prepare=_if_visualizer, sequential=True
+)
+
 # sequential=True everywhere: PydanticAI runs a turn's tool calls
 # concurrently by default, but these tools mutate shared deps state —
 # budgets, and above all the numbered list, whose indices must be assigned
@@ -256,6 +287,7 @@ agent: Agent[ResearcherDeps, Answer] = Agent(
         _show_figure_tool,
         _search_sources_tool,
         _show_source_figure_tool,
+        _make_interactive_tool,
         _read_lesson_tool,
         _run_cell_tool,
         _write_cell_tool,
@@ -789,6 +821,7 @@ def answer(
     quick: bool = False,
     model: str | None = None,
     images: list[bytes] | None = None,
+    picture_credits: dict[int, tuple[str | None, str | None]] | None = None,
     across: bool = False,
     workspace: str = "",
     kernel: str | None = None,
@@ -848,6 +881,9 @@ def answer(
         images: PNGs sent with the question (v8.45.0): a passage highlighted
             in the Reader's PDF view, pictured, which ``reading`` tells the
             model to look at. None or empty sends the question as text.
+        picture_credits: The label and paper of a picture in ``images`` that
+            came from a figure card (v10.11.0), by its 1-based place, so a
+            visual rebuilt from it can name it.
         across: A bridge question (v9.0.0): ``nodes`` are several papers as
             peers, ``seed`` the first of them, and the prompt frames them so.
         workspace: Skylab's note or notebook (v9.21.0) as prompt text, with
@@ -908,6 +944,9 @@ def answer(
         searches_left=BUDGETS["searches"] if paper_search else 0,
         source_searches_left=BUDGETS["source_searches"],
         figures_left=BUDGETS["figures"],
+        pictured=list(images or []),
+        picture_credits=dict(picture_credits or {}),
+        visuals_left=VISUALS,
         kernel=kernel,
         notebook=list(notebook or []),
         notebook_path=notebook_path,

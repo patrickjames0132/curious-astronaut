@@ -8,7 +8,10 @@ lightbox — click anywhere (or the ✕, or Escape) to close.
 figures/
   FigCard.tsx  — one figure card: image, label, credit, caption (and a lesson
                  image's description); a linked label and credit lead to its
-                 source; click to enlarge
+                 source; click to enlarge; ✦ in its corner (v10.11.0) where
+                 its owner can make it interactive
+  interactive.ts — what that ✦ asks: the question, and the figure as the
+                 request carries it (`ChosenFigure`)
   FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0)
   openFigure.ts  — where it leads: `libraryPlace`, the paper's thread here
                  (`paperThread`), its Reader at the figure (`figureTarget`,
@@ -20,6 +23,24 @@ figures/
   figures.css  — the card's and the lightbox's styles (the lightbox's fade
                  lives in index.css with the other motion rules)
 ```
+
+## ✦ makes a figure interactive (v10.11.0)
+
+Patrick: "for images in lesson or answers, we don't need to highlight the
+image/text; instead we can just add the star button somewhere in the inline
+image". A card given `onInteractive` wears Nova's ✦ in its top right
+corner, on a dark chip so it reads over a white figure. The chat passes it
+to its answers' cards (`teacher/Teacher`'s `makeInteractive`, only while
+nothing is being answered), the Knowledge Graph to its lessons' cards
+(`KnowledgeNetwork`, asking in the course's chat). Either way the question
+is `interactiveMessage`'s ("Make Figure 2 of “…” interactive, as a visual I
+can play with") and the request carries the figure (`chosenFigure`): the
+server reads the picture where it lives (pinned, an ar5iv figure, a library
+PDF's; the assistant's `context.attached_figure`), and Nova's
+`make_interactive` rebuilds it under the answer, credited with the card's
+label and paper. The figure stays on the user turn (`ChatMsg.chosenFigure`)
+so a retry or a quick response sends it again. A lecture's beats in the
+chat offer it too (Patrick); the Reader's concept cards don't.
 
 ## An enlarged figure covers the middle, never the side panels (v8.38.0)
 

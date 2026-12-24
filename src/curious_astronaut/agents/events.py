@@ -692,6 +692,33 @@ class LessonTrace(BaseModel):
     title: str | None
 
 
+class Visual(BaseModel):
+    """An interactive visual Nova asked the visualizer for (v10.11.0), rebuilt
+    from a figure: one it showed, or one the reader boxed.
+
+    The researcher's ``make_interactive`` tool emits it; the frontend draws
+    the visual in the answer, under the prose, as a visual job
+    (``visuals/jobs.ts``) that sends ``figure`` and ``brief`` to the
+    visualizer, which reads the figure and writes the module.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["visual"] = "visual"
+    id: str
+    """The visual's own id, for its job and for keeping it on the turn."""
+    concept: str
+    """The idea it shows, in a few words: its heading until it is drawn."""
+    brief: str
+    """What Nova says the figure shows and the visual should let the reader explore."""
+    figure: str
+    """The figure it rebuilds, pinned: ``/api/figures/<digest>``."""
+    label: str | None = None
+    """The figure's designation ("Figure 3"), for the credit, when known."""
+    title: str | None = None
+    """The paper or source the figure is from, for the credit, when known."""
+
+
 Trace: TypeAlias = Annotated[
     ReadTrace
     | ExpandTrace
@@ -711,6 +738,7 @@ Event: TypeAlias = Annotated[
     | Token
     | Discovery
     | Figure
+    | Visual
     | Cited
     | SourceRefs
     | PaperRefs

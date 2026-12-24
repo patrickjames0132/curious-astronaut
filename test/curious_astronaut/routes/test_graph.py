@@ -667,6 +667,8 @@ def test_pdf_passage_reads_a_highlight_from_where_it_sits(client, monkeypatch, t
         "text": "the words",
         "places": [{"page": 2, "rects": [[1.0, 2.0, 3.0, 4.0]]}],
         "labels": [],
+        # The fake PDF can't be checked for pictures: that only means no ✦.
+        "pictured": False,
     }
     assert seen["places"] == [{"page": 2, "rects": [[1.0, 2.0, 3.0, 4.0]]}]
 
@@ -686,14 +688,14 @@ def test_pdf_passage_reads_a_drag_from_its_two_ends(client, monkeypatch, tmp_pat
     monkeypatch.setattr(graph_routes.pdf_passages, "passage_between", fake_between)
     span = {"start": {"page": 3, "left": 55, "top": 670}, "end": {"page": 3, "left": 445, "top": 453}}
     response = client.post("/api/paper/1801.01290/pdf-passage", json={"span": span})
-    assert response.json == {"text": "every word between", "places": [], "labels": []}
+    assert response.json == {"text": "every word between", "places": [], "labels": [], "pictured": False}
     assert seen["ends"] == ({"page": 3, "left": 55.0, "top": 670.0}, {"page": 3, "left": 445.0, "top": 453.0})
 
 
 def test_pdf_passage_and_find_are_niceties_that_never_error(client, monkeypatch):
     monkeypatch.setattr(graph_routes.optional, "available", lambda extra: False)
     places = [{"page": 1, "rects": [[1, 2, 3, 4]]}]
-    nothing = {"text": "", "places": [], "labels": []}
+    nothing = {"text": "", "places": [], "labels": [], "pictured": False}
     assert client.post("/api/paper/x/pdf-passage", json={"places": places}).json == nothing
     assert client.post("/api/paper/x/pdf-find", json={"quotes": ["a b c d"]}).json == {"found": [[]], "labelled": []}
 
@@ -747,8 +749,10 @@ def test_pdf_find_and_passage_speak_labels(client, monkeypatch, tmp_path):
         graph_routes.pdf_passages, "labels_in", lambda path, given, places: ["Figure 1"] if places == box else []
     )
     # A box with no words (a figure) still reaches its label, by its own rectangle.
+    monkeypatch.setattr(graph_routes.pdf_passages, "pictured_in", lambda path, places: places == box)
     response = client.post("/api/paper/x/pdf-passage", json={"places": box})
-    assert response.json == {"text": "", "places": [], "labels": ["Figure 1"]}
+    # v10.11.0: a box over a picture says so, for the Reader's ✦.
+    assert response.json == {"text": "", "places": [], "labels": ["Figure 1"], "pictured": True}
 
 
 def test_the_readers_pdf_routes_serve_a_library_source(client, monkeypatch, tmp_path):

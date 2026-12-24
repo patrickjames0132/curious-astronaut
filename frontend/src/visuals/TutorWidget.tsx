@@ -42,7 +42,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SandboxedWidget from './SandboxedWidget'
 import MathText from '../notation/MathText'
 import { ClockIcon, formatDuration } from '../teacher/ResponseTimer'
@@ -79,6 +79,54 @@ function useSeconds(waiting: boolean, since: number): number {
   return waiting ? Math.max(0, Math.floor((now - since) / 1000)) : 0
 }
 
+/** The least of what Nova is drawing kept beside the hint, in px: “… */
+const REST_MIN = 28
+
+/**
+ * Whether the status line has room for "usually about a minute" (v10.11.0,
+ * Patrick): it goes only when it and what Nova is doing ("Nova is drawing",
+ * and a sliver of what) can't both fit beside the clock. Measured, since
+ * that depends on the words, not on a width CSS could name.
+ *
+ * @param on The status line is up.
+ * @returns A ref for the line, and whether the hint fits.
+ */
+function useHintRoom(on: boolean) {
+  const line = useRef<HTMLParagraphElement>(null)
+  const hintWidth = useRef(0)
+  const [room, setRoom] = useState(true)
+  useLayoutEffect(() => {
+    const element = line.current
+    if (!on || !element) return
+    const measure = () => {
+      const style = getComputedStyle(element)
+      const inner =
+        element.clientWidth -
+        parseFloat(style.paddingLeft || '0') -
+        parseFloat(style.paddingRight || '0')
+      const width = (selector: string) =>
+        element.querySelector<HTMLElement>(selector)?.getBoundingClientRect().width ?? 0
+      const hint = width('.vis-status-hint')
+      if (hint) hintWidth.current = hint
+      // The gaps: the line's between its two halves, the time's between hint and clock.
+      const need =
+        width('.vis-status-lead') +
+        REST_MIN +
+        12 +
+        hintWidth.current +
+        10 +
+        width('.vis-status-clock')
+      setRoom(!element.clientWidth || need <= inner)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [on])
+  return { line, room }
+}
+
 /**
  * What Nova is doing on a turn of the conversation, as its waiting reply says.
  *
@@ -99,6 +147,8 @@ function turnStatus(work: Work): string {
  * @param props.visualKey The job, e.g. `knowledge:<thread id>:visual:<node id>`.
  * @param props.concept The idea to show.
  * @param props.lesson Its lesson, when there is one.
+ * @param props.figure A pinned figure it rebuilds (v10.11.0).
+ * @param props.brief What Nova told the visualizer the figure shows.
  * @param props.initial A visual kept from before (the Knowledge Graph's
  *   node): the job's first version, with no call to Nova.
  * @param props.chat The conversation kept with it, and its last versions.
@@ -112,6 +162,8 @@ export default function TutorWidget({
   visualKey,
   concept,
   lesson,
+  figure,
+  brief,
   initial,
   chat,
   onKept,
@@ -122,6 +174,8 @@ export default function TutorWidget({
   visualKey: string
   concept: string
   lesson?: string
+  figure?: string
+  brief?: string
   initial?: string
   chat?: VisualChat
   onKept?: (source: string) => void
@@ -133,7 +187,7 @@ export default function TutorWidget({
   const [showCode, setShowCode] = useState(false)
   // A job begins with its first view; one already running carries on.
   useEffect(() => {
-    openVisual(visualKey, { concept, lesson, onKept, onChat }, initial, chat)
+    openVisual(visualKey, { concept, lesson, figure, brief, onKept, onChat }, initial, chat)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per job
   }, [visualKey])
   const state = useVisual(visualKey)
@@ -149,6 +203,8 @@ export default function TutorWidget({
   const messages = state?.messages ?? []
   const inThread = state?.inThread ?? false
   const [threadOpen, setThreadOpen] = useState(true)
+  const statusUp = !inThread && (waiting || work.kind === 'checking')
+  const { line: statusLine, room: hintRoom } = useHintRoom(statusUp)
   const threadRef = useRef<HTMLOListElement>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   // The box grows a line at a time as the message does (to a cap in CSS),
@@ -231,18 +287,20 @@ export default function TutorWidget({
             {current ? (current.request ? `“${current.label}”` : current.label) : concept}
           </span>
           <span className="vis-shell-actions">
-            {current &&
+            {/* A first draft stops here too (v10.11.0, Patrick): a visual
+                asked for from the chat has no Show me to stop it. */}
+            {(current || asked === 'draft') &&
               (asked === 'draft' ? (
                 <button
                   type="button"
                   className="vis-tool vis-stoppable"
-                  title="Stop: keep the visual as it is"
-                  aria-label="Stop regenerating"
+                  title={current ? 'Stop: keep the visual as it is' : 'Stop drawing it'}
+                  aria-label={current ? 'Stop regenerating' : 'Stop drawing'}
                   onClick={() => stopVisual(visualKey)}
                 >
                   <span className="vis-working">
                     <span className="vis-spin" />
-                    <span className="vis-tool-word"> Regenerating</span>
+                    <span className="vis-tool-word">{current ? ' Regenerating' : ' Drawing'}</span>
                   </span>
                   <span className="vis-stop">
                     <span className="vis-stop-glyph" aria-hidden="true" />
@@ -266,9 +324,26 @@ export default function TutorWidget({
                 type="button"
                 className={`vis-tool${showCode ? ' on' : ''}`}
                 title={showCode ? 'Hide the module Nova wrote' : 'Show the module Nova wrote'}
+                aria-label={showCode ? 'Hide code' : 'Code'}
                 onClick={() => setShowCode((on) => !on)}
               >
-                {showCode ? 'Hide code' : 'Code'}
+                {/* On a narrow card, the word gives way to </> (v10.11.0, Patrick). */}
+                <svg
+                  className="vis-tool-glyph"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M16 18l6-6-6-6M8 6l-6 6 6 6" />
+                </svg>
+                <span className="vis-tool-word">{showCode ? 'Hide code' : 'Code'}</span>
               </button>
             )}
             {onFullScreen && (
@@ -321,19 +396,46 @@ export default function TutorWidget({
             </div>
           </div>
         )}
-        {!inThread && (waiting || work.kind === 'checking') ? (
-          <p className="vis-shell-status" role="status">
-            <span className="vis-status-text">
-              {work.kind === 'writing' && <>Nova is drawing “{concept}”…</>}
+        {statusUp ? (
+          <p className="vis-shell-status" role="status" ref={statusLine}>
+            <span
+              className="vis-status-text"
+              // The whole line, under the pointer, when it's cut short.
+              title={
+                work.kind === 'writing'
+                  ? `Nova is drawing “${concept}”…`
+                  : work.kind === 'repairing'
+                    ? `Nova is fixing what went wrong (${work.problems[0]})…`
+                    : undefined
+              }
+            >
+              {/* What Nova is doing stays whole; only what it's doing it to
+                  gives way to an ellipsis (v10.11.0, Patrick). */}
+              {/* Once the hint has no room, the name goes too: just "Nova
+                  is drawing…" beside the clock (Patrick). */}
+              {work.kind === 'writing' &&
+                (hintRoom ? (
+                  <>
+                    <span className="vis-status-lead">Nova is drawing</span>{' '}
+                    <span className="vis-status-rest">“{concept}”…</span>
+                  </>
+                ) : (
+                  <span className="vis-status-lead">Nova is drawing…</span>
+                ))}
               {work.kind === 'repairing' && (
-                <>Nova is fixing what went wrong ({work.problems[0]})…</>
+                <>
+                  <span className="vis-status-lead">Nova is fixing what went wrong</span>{' '}
+                  <span className="vis-status-rest">({work.problems[0]})…</span>
+                </>
               )}
-              {work.kind === 'checking' && 'Checking it in the sandbox…'}
+              {work.kind === 'checking' && (
+                <span className="vis-status-lead">Checking it in the sandbox…</span>
+              )}
             </span>
             {/* The wait, at the right (v10.5.1, Patrick), on the chat's clock. */}
             {waiting && (
               <span className="vis-status-time">
-                {work.kind !== 'repairing' && (
+                {work.kind !== 'repairing' && hintRoom && (
                   <span className="vis-status-hint">usually about a minute</span>
                 )}
                 <span className="vis-status-clock">
@@ -344,9 +446,18 @@ export default function TutorWidget({
             )}
           </p>
         ) : null}
-        {!current && !notice && (
+        {!current && !notice && work.kind !== 'idle' && (
           <div className="vis-shell-waiting" aria-hidden="true">
             <span>✦</span>
+          </div>
+        )}
+        {/* A first draft stopped: nothing drawn, and a way to start again. */}
+        {!current && !notice && work.kind === 'idle' && (
+          <div className="vis-shell-broken vis-shell-stopped" role="note">
+            <strong>Stopped before Nova drew “{concept}”.</strong>
+            <button type="button" className="vis-pill" onClick={() => regenerateVisual(visualKey)}>
+              ✦ Draw it
+            </button>
           </div>
         )}
         {notice && !current && (

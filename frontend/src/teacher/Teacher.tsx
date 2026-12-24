@@ -131,6 +131,7 @@ import { DRAFT_EVENT, draftWaiting, takeDraft } from './composerDraft'
 import ModelPicker from './ModelPicker'
 import { useFeatureReady } from '../setup/readiness'
 import Lightbox from '../figures/Lightbox'
+import { chosenFigure, interactiveMessage } from '../figures/interactive'
 import { openPaperAt } from '../figures/openFigure'
 import ChatMessage from './transcript/ChatMessage'
 import { useConversation } from './useConversation'
@@ -1278,6 +1279,7 @@ export default function Teacher({
         figures: question.boxedFigures,
         labels: question.labels,
         typed: question.typed,
+        figure: question.chosenFigure,
       }),
     )
   }
@@ -1617,6 +1619,36 @@ export default function Teacher({
       return
     }
     awaiting(question, send(question, scopeArg, activeOptions, [], false))
+  }
+  /**
+   * ✦ on a figure card in one of Nova's answers (v10.11.0): ask Nova, here,
+   * to have the visualizer rebuild it, with the figure's picture sent along.
+   * Offered only while nothing is being answered.
+   *
+   * @param figure The card's figure.
+   */
+  const makeInteractive = (figure: AnswerFigure) => {
+    if (busy) return
+    const question = interactiveMessage(figure)
+    const chosen = chosenFigure(figure)
+    followNextTurn()
+    if (view) {
+      if (!view.available) return
+      awaiting(
+        question,
+        dispatch(
+          view.ask({
+            threadId: view.thread?.id ?? '',
+            question,
+            provider: viewProvider,
+            sourceIds: scopeArg,
+            figure: chosen,
+          }),
+        ),
+      )
+      return
+    }
+    awaiting(question, send(question, scopeArg, activeOptions, [], false, chosen))
   }
   // A tag clicked keeps its place (Patrick): going where it was asked
   // remounts this panel, which would otherwise follow the bottom, so the
@@ -2074,6 +2106,7 @@ export default function Teacher({
               onPaperRead={onPaperRead}
               provider={viewProvider}
               onEnlarge={setLightbox}
+              onInteractive={busy ? undefined : makeInteractive}
               askInstead={placedInstead(message, index)}
               onEdit={editable(message, index)}
               editHere={editHere(index)}
@@ -2127,6 +2160,7 @@ export default function Teacher({
         onPaperRead={onPaperRead}
         provider={provider}
         onEnlarge={setLightbox}
+        onInteractive={busy ? undefined : makeInteractive}
         // A lecture answered in the chat: this turn's beats, lit one at a
         // time. `activeChatBeat` addresses a beat by turn as well as index,
         // since a conversation can hold more than one lecture.

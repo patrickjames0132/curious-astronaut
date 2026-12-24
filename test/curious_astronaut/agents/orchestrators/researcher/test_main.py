@@ -1599,3 +1599,108 @@ def test_a_shown_pdf_float_is_pinned_and_an_ar5iv_figure_is_not(monkeypatch):
     assert tools._cited_link(floated).startswith("/api/figures/")
     ar5iv = {"image": "/api/figure_proxy?src=x", "caption": ""}
     assert tools._cited_link(ar5iv) == "/api/figure_proxy?src=x"
+
+
+#: A one-pixel PNG, for a picture sent with a question.
+PIXEL = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+    b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+def _visualizer_ready(monkeypatch, ready: bool = True) -> None:
+    """Say whether the visualizer has a model, for ``make_interactive``'s offer.
+
+    Args:
+        monkeypatch: The test's monkeypatch fixture.
+        ready: It has one.
+    """
+    monkeypatch.setattr(
+        researcher.main.factory,
+        "agent_ready",
+        lambda agent_id: ready if agent_id == "visualizer" else True,
+    )
+
+
+def test_make_interactive_rebuilds_a_boxed_picture(monkeypatch):
+    """v10.11.0: a picture sent with the question is pinned and handed on."""
+    _visualizer_ready(monkeypatch)
+    args = {"concept": "Q-learning's update", "brief": "The value curve rising; step the updates."}
+    model = scripted(
+        [("make_interactive", [json.dumps(args)])],
+        [final("It will let you step the updates.", [])],
+    )
+    out = run(model, monkeypatch, images=[PIXEL])
+    visual = next(event for event in out if isinstance(event, events.Visual))
+    assert visual.concept == "Q-learning's update"
+    assert visual.brief == args["brief"]
+    assert visual.figure.startswith("/api/figures/")
+    assert visual.label is None and visual.title is None
+    assert len(visual.id) == 32
+
+
+def test_make_interactive_credits_a_chosen_figure(monkeypatch):
+    """v10.11.0: a figure card's picture names its figure in the visual."""
+    _visualizer_ready(monkeypatch)
+    model = scripted(
+        [("make_interactive", ['{"concept": "The net", "brief": "Its layers.", "picture": 2}'])],
+        [final("Play with it below.", [])],
+    )
+    out = run(model, monkeypatch, images=[PIXEL, PIXEL], picture_credits={2: ("Figure 3", "A paper")})
+    visual = next(event for event in out if isinstance(event, events.Visual))
+    assert (visual.label, visual.title) == ("Figure 3", "A paper")
+
+
+def test_make_interactive_rebuilds_a_shown_figure_with_its_credit(monkeypatch):
+    _visualizer_ready(monkeypatch)
+    monkeypatch.setattr(
+        researcher.tools.figures_mod,
+        "get_figures",
+        lambda arxiv_id: {"figures": [{"image": "https://ar5iv.org/f1.png", "caption": "Figure 2: The net"}]},
+    )
+    fetched = []
+    monkeypatch.setattr(researcher.tools.reader_figures, "figure_pngs", lambda raw: fetched.append(raw) or [PIXEL])
+    model = scripted(
+        [("show_figure", ['{"index": 1, "figure": 1}'])],
+        [("make_interactive", ['{"concept": "The net", "brief": "Its layers.", "figure": 1}'])],
+        [final("<<FIG 1>> Play with it below.", [1])],
+    )
+    out = run(model, monkeypatch)
+    visual = next(event for event in out if isinstance(event, events.Visual))
+    assert visual.label == "Figure 2" and visual.title == "Playing Atari with Deep RL"
+    assert visual.figure.startswith("/api/figures/")
+    assert fetched == [["/api/figure_proxy?src=https%3A%2F%2Far5iv.org%2Ff1.png"]]
+
+
+def test_make_interactive_says_why_it_cant(monkeypatch):
+    _visualizer_ready(monkeypatch)
+    seen: dict = {}
+    model = scripted(
+        [("make_interactive", ['{"concept": "x", "brief": "y"}'])],
+        [("make_interactive", ['{"concept": "x", "brief": "y", "figure": 4}'])],
+        [final("I couldn't.", [])],
+        seen=seen,
+    )
+    out = run(model, monkeypatch)
+    assert not any(isinstance(event, events.Visual) for event in out)
+    returns = [
+        part.content
+        for messages in seen["turns"]
+        for message in messages
+        for part in getattr(message, "parts", [])
+        if getattr(part, "part_kind", "") == "tool-return"
+    ]
+    assert "No picture came with the question" in returns[0]
+    assert "There is no <<FIG 4>>" in returns[-1]
+
+
+def test_make_interactive_is_offered_only_when_the_visualizer_can_draw(monkeypatch):
+    seen: dict = {}
+    _visualizer_ready(monkeypatch, ready=False)
+    run(scripted([final("ok", [])], seen=seen), monkeypatch)
+    assert "make_interactive" not in seen["tools"]
+    _visualizer_ready(monkeypatch)
+    run(scripted([final("ok", [])], seen=seen), monkeypatch)
+    assert "make_interactive" in seen["tools"]
+    run(scripted([final("ok", [])], seen=seen), monkeypatch, quick=True)
+    assert "make_interactive" not in seen["tools"]
