@@ -368,7 +368,7 @@ function bareArxiv(id: string): string {
 }
 
 /**
- * The keys a paper thread is known by (v10.11.0, Patrick): a provider's id
+ * The keys a paper thread is known by (v10.12.0, Patrick): a provider's id
  * alone can't say two threads are one paper, since Semantic Scholar,
  * OpenAlex and arXiv each name it their own way. So a paper is known by its
  * `provider:id` identity, its arXiv id (`arxiv:<id>`, the version dropped)
@@ -397,7 +397,7 @@ export function paperKeys(thread: PaperKeyed): string[] {
 }
 
 /**
- * How to open a paper tag's paper again once its thread has gone (v10.11.0,
+ * How to open a paper tag's paper again once its thread has gone (v10.12.0,
  * Patrick: a click brings it back): its provider and id, read off the
  * identity the tag stamped first among its keys. Null for a tag from before
  * keys (it knows only a thread id, random, which names no paper) and for
@@ -417,7 +417,7 @@ export function tagReopening(tag: TurnTag): { seed: string; provider: 's2' | 'op
 }
 
 /**
- * The thread a tag's question was asked beside, in an exploration (v10.11.0):
+ * The thread a tag's question was asked beside, in an exploration (v10.12.0):
  * a paper's own thread, else, once that has gone, another of the same paper
  * (by `paperKeys`: deleted and opened again, or from another provider); a
  * library source's thread while the exploration holds it. A tag finding

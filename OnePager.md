@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.11.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.12.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1365,8 +1365,8 @@ than deleted so the plan doesn't get re-proposed.
 ### Enhancements & tech debt
 
 - [ ] **Tags follow a non-arXiv paper across providers: pass DOIs through**
-      — from Patrick, 2026-12-24, at v10.11.0's review ("the non-arXiv
-      papers bother me"). Since v10.11.0 a paper's tag remembers the keys
+      — from Patrick, 2026-12-24, at v10.12.0's review ("the non-arXiv
+      papers bother me"). Since v10.12.0 a paper's tag remembers the keys
       the paper is known by (`store/chats`' `paperKeys`: its `provider:id`,
       `arxiv:<id>`, `doi:<doi>`), so a paper deleted and opened again, or
       opened from another provider, picks its tags back up, and `openPaper`
@@ -1379,7 +1379,7 @@ than deleted so the plan doesn't get re-proposed.
       OpenAlex's `doi`), lowercased without its `https://doi.org/` prefix,
       and have `paperKeys` read it. Content hashes were weighed and left
       out: most papers have no PDF to hash, and the providers' abstracts
-      differ. Tags written before v10.11.0 carry no keys and stay as they
+      differ. Tags written before v10.12.0 carry no keys and stay as they
       are.
 
 - [ ] **A source's embedding model, chosen in its Re-chunk dialog** — from

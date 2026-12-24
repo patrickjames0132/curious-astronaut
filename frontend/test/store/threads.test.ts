@@ -705,7 +705,7 @@ describe('the dock’s chat (v9.0.0)', () => {
     expect(activeThread(store).id).toBe(chat)
   })
 
-  it('follows a paper’s tag to the paper opened again, in a new thread (v10.11.0)', async () => {
+  it('follows a paper’s tag to the paper opened again, in a new thread (v10.12.0)', async () => {
     vi.stubGlobal('window', new EventTarget())
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
@@ -730,7 +730,7 @@ describe('the dock’s chat (v9.0.0)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('asks the shell to open a source the exploration no longer holds, which adds it back (v10.11.0)', async () => {
+  it('asks the shell to open a source the exploration no longer holds, which adds it back (v10.12.0)', async () => {
     const shell = new EventTarget()
     const opens = vi.fn()
     shell.addEventListener(SOURCE_OPEN_EVENT, opens)
@@ -744,7 +744,7 @@ describe('the dock’s chat (v9.0.0)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens the thread a paper has under another provider rather than a twin (v10.11.0)', async () => {
+  it('opens the thread a paper has under another provider rather than a twin (v10.12.0)', async () => {
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
     vi.mocked(api.fetchPaperDetail).mockResolvedValueOnce({

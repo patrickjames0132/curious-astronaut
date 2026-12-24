@@ -149,7 +149,7 @@ reads and which tools it gets.
   and "Ask from … instead" says what Nova took it as and what a click asks
   instead, both from `store/chats`' `placePhrase`. Full screen, a General
   tag goes nowhere, since the chat is already there.
-  **A tag whose place has gone** (v10.11.0, Patrick) brings it back: a
+  **A tag whose place has gone** (v10.12.0, Patrick) brings it back: a
   paper "no longer in this exploration: click to open it here again"
   (by the id its tag stamped, `store/chats`' `tagReopening`), a source
   "click to add it back and open it there". A source removed from the

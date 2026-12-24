@@ -115,7 +115,7 @@ describe('a question’s tag', () => {
       tagHint:
         'Asked about the Citation Graph of Soft Actor-Critic. That paper has since been deleted.',
     })
-    // One with keys offers to open it here again (v10.11.0).
+    // One with keys offers to open it here again (v10.12.0).
     const keyed = { ...gone, tag: { ...gone.tag!, paperKeys: ['s2:sac'] } }
     const offered = tagsFor()(keyed, 0)
     expect(offered.tagHint).toMatch(/no longer in this exploration: click to open it here again/)
@@ -156,7 +156,7 @@ it('tags a question about a library source with it, a click opening it (v10.7.0)
   expect(shown.onTagOpen).toBeTypeOf('function')
 })
 
-describe('a tag whose place has gone (v10.11.0)', () => {
+describe('a tag whose place has gone (v10.12.0)', () => {
   /**
    * Tags over a store whose library holds the given sources.
    *

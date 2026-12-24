@@ -116,7 +116,7 @@ export function useTurnTags(
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
       // A library question (v9.31.0) names a source: a click opens it again,
       // on the view it was asked in. Taken out of this exploration since, the
-      // click adds it back, and the tooltip says so (v10.11.0, Patrick: it
+      // click adds it back, and the tooltip says so (v10.12.0, Patrick: it
       // used to add it back without a word). Gone from the library, it keeps
       // its label but goes nowhere.
       if (tag.tool === 'library') {
@@ -132,7 +132,7 @@ export function useTurnTags(
         return { tagLabel: label, tagHint: `${asked} Click to open it there.`, onTagOpen: go(tag) }
       }
       // A paper deleted since: its tag finds the paper opened again, by its
-      // keys (v10.11.0, `tagThread`), and else a click opens it here again by
+      // keys (v10.12.0, `tagThread`), and else a click opens it here again by
       // the id it stamped (`tagReopening`). A tag from before keys names no
       // paper, and goes nowhere.
       if (!tagThread(record, tag))

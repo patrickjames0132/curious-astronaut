@@ -1621,7 +1621,7 @@ export default function Teacher({
     awaiting(question, send(question, scopeArg, activeOptions, [], false))
   }
   /**
-   * ✦ on a figure card in one of Nova's answers (v10.11.0): ask Nova, here,
+   * ✦ on a figure card in one of Nova's answers (v10.12.0): ask Nova, here,
    * to have the visualizer rebuild it, with the figure's picture sent along.
    * Offered only while nothing is being answered.
    *
@@ -1905,7 +1905,7 @@ export default function Teacher({
     if (message.role === 'assistant' && stamped?.tool === 'across') return { onRefClick: undefined }
     if (message.role !== 'assistant' || message.failed || !stamped || owns(index)) return {}
     // The thread it was asked beside, found again by its paper once its own
-    // has gone (v10.11.0, `tagThread`): what it lights goes there.
+    // has gone (v10.12.0, `tagThread`): what it lights goes there.
     const found = tagThread(explorationRecord, stamped)
     if (!found) return {}
     const tag = { ...stamped, threadId: found.id }

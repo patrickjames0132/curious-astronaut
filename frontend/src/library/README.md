@@ -127,7 +127,7 @@ source gets a card home" ticket). Now:
   question's tag opens it where it was left (its Knowledge Graph for a
   course's question, `requestSourceKnowledge`) while the exploration holds
   it. A source taken out, its tag says so and a click adds it back and
-  opens it (v10.11.0; it used to add it back without a word), and one
+  opens it (v10.12.0; it used to add it back without a word), and one
   removed from the library says it has been deleted and has no click
   (`store/chats`'s `tagThread`). A citation in an answer opens, and adds, it
   likewise.

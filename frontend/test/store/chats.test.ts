@@ -167,7 +167,7 @@ describe('a library source in front (v9.63.0; its own space until v10.7.0)', () 
   })
 })
 
-describe('a tag finds its paper again (v10.11.0)', () => {
+describe('a tag finds its paper again (v10.12.0)', () => {
   const paper = (id: string, identity: string, arxiv: string | null = null) =>
     ({
       id,

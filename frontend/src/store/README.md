@@ -203,7 +203,7 @@ An exploration is **a set of papers plus several chats** (the OnePager's
   reads the paper's current title (`tagLabel`), falling back to the title
   stamped on the tag once the paper is deleted. `workspace.openTag` goes
   there: the paper on that tool, or the chat itself.
-- **A tag finds its place again** (v10.11.0, Patrick). A paper's thread id
+- **A tag finds its place again** (v10.12.0, Patrick). A paper's thread id
   is random, so a paper deleted and opened again, or opened from another
   provider, used to leave its tags saying "deleted" beside it. A paper's
   tag now stamps the keys the paper is known by (`paperKeys`: its

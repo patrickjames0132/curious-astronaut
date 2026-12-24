@@ -374,7 +374,7 @@ export const openPaper = createAsyncThunk<
   const identity = `${backend}:${paper.id}`
   // The paper may already be here under another provider's id: a thread
   // sharing a key with it (its arXiv id, its DOI) is the same paper, so it
-  // opens rather than a twin beside it (v10.11.0, `paperKeys`).
+  // opens rather than a twin beside it (v10.12.0, `paperKeys`).
   const keys = new Set(paperKeys({ identity, paper }))
   const existing =
     record.threads.find((thread) => thread.identity === identity) ??
@@ -717,14 +717,14 @@ export const openTag = createAsyncThunk<
   // A library question (v9.31.0) names a source: the shell opens it, on its
   // Knowledge Graph when it was asked there, else where it was left. Taken
   // out of this exploration since, it's added back (App's `showSource`;
-  // v10.11.0, Patrick: the tag says so, and a click brings it back); gone
+  // v10.12.0, Patrick: the tag says so, and a click brings it back); gone
   // from the library, the shell finds nothing to open.
   if (tag.tool === 'library') {
     if (tag.sourceId && tag.sourceTool === 'knowledge') requestSourceKnowledge(tag.sourceId)
     else if (tag.sourceId) requestSourceOpen(tag.sourceId)
     return
   }
-  // Where it was asked, found again (v10.11.0, `tagThread`): the paper's
+  // Where it was asked, found again (v10.12.0, `tagThread`): the paper's
   // thread, or another of the same paper. Gone, the paper is opened here
   // again by the id its tag stamped (`tagReopening`); a tag from before
   // keys names no paper, and goes nowhere.
