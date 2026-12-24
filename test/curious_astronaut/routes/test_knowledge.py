@@ -702,10 +702,11 @@ def test_a_turn_is_answered_fresh_and_only_the_kept_version_is_cached(client, mo
     assert calls[-1] == ("return 2", ["NaN"], "return 1", "Add a graph", None, "")
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "return 1"}
 
-    # A message with nothing to talk about is just a first draft's call.
-    stray = {**body, "request": "Add a graph", "fresh": True}
-    assert client.post("/api/knowledge/widget", json=stray).get_json() == {"source": "return 5"}
-    assert calls[-1] == ("", [], "", "", None, "")
+    # A request with nothing on screen is a decline's suggestion, accepted
+    # (v10.15.0): a first draft of what it asks, never read from the cache.
+    suggested = {**body, "request": "Add a graph"}
+    assert client.post("/api/knowledge/widget", json=suggested).get_json() == {"source": "return 5"}
+    assert calls[-1] == ("", [], "", "Add a graph", None, "")
 
     keep = client.post("/api/knowledge/widget/keep", json={**body, "source": "return 3"})
     assert keep.get_json() == {"kept": True}
@@ -902,3 +903,14 @@ def test_a_visual_from_a_figure_reads_the_pinned_figure_only(client, monkeypatch
     # Kept under the figure too.
     client.post("/api/knowledge/widget/keep", json={**body, "source": "kept"})
     assert client.post("/api/knowledge/widget", json=body).get_json() == {"source": "kept"}
+
+
+def test_a_decline_carries_its_suggestion(client, monkeypatch):
+    """v10.15.0: what the visualizer would draw instead reaches the card."""
+
+    def write_widget(*args):
+        raise knowledge.tutor.widgets.VisualDeclined("It's a photo.", "the training curve")
+
+    monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
+    answer = client.post("/api/knowledge/widget", json={"concept": "Samples"}).get_json()
+    assert answer == {"declined": "It's a photo.", "suggestion": "the training curve"}

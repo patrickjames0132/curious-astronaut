@@ -54,6 +54,7 @@ import {
   showVersion,
   showVersionNumbered,
   stopVisual,
+  trySuggestion,
   talkToVisual,
   useVisual,
   type VisualChat,
@@ -230,7 +231,23 @@ export default function TutorWidget({
   const failure = notice && (
     <>
       {notice.declined ? (
-        <p className="vis-declined">{notice.problems[0]}</p>
+        <>
+          <p className="vis-declined">{notice.problems[0]}</p>
+          {/* What Nova would draw instead, a button away (v10.15.0). */}
+          {notice.suggestion && (
+            <button
+              type="button"
+              className="vis-pill vis-suggestion"
+              title={`Draw Nova’s suggestion: ${notice.suggestion}`}
+              onClick={() => trySuggestion(visualKey)}
+            >
+              <span className="vis-shell-star" aria-hidden="true">
+                ✦
+              </span>{' '}
+              Try the suggestion
+            </button>
+          )}
+        </>
       ) : (
         <ul>
           {notice.problems.map((problem) => (

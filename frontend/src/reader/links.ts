@@ -37,6 +37,9 @@ interface ReaderLinks {
   jump: (target: string) => void
   /** Open a figure panel in the shared lightbox. */
   enlarge: (figure: AnswerFigure) => void
+  /** ✦ on a figure (v10.15.0): ask Nova to make it interactive. Absent
+   *  without Nova, and the figures offer no ✦. */
+  interactive?: (figure: AnswerFigure) => void
 }
 
 export const ReaderLinksContext = createContext<ReaderLinks>({

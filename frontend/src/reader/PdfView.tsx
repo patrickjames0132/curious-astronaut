@@ -43,7 +43,8 @@ import {
   type RefObject,
 } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { PdfPlace } from '../api'
+import type { PdfFigure, PdfPlace } from '../api'
+import '../figures/figures.css'
 import type { DrawnBox } from './useBoxDraw'
 import { PDF_TEXT_DRAWN, pdfPageId } from './links'
 import { outlineOf, pdfjs, type PdfOutlineEntry } from './pdf'
@@ -75,6 +76,8 @@ const GUTTER = 24
 const NO_NOTES: PdfMarginNote[] = []
 /** Nothing lit, likewise. */
 const NO_PLACES: PdfPlace[] = []
+/** No figures marked: one stable empty list. */
+const NO_FIGURES: PdfFigure[] = []
 /** How far beyond the visible pane a page starts drawing. */
 const DRAW_AHEAD = '1200px 0px'
 /** How long the pane's width must hold before the pages follow it, in ms:
@@ -96,6 +99,8 @@ const SETTLE = 200
  *   criticism note's passage (v8.54.0).
  * @param props.drawn A box being drawn or drawn on it, in PDF points
  *   (v8.46.0, `useBoxDraw`), or null.
+ * @param props.figures Its figures, each wearing ✦ (v10.15.0).
+ * @param props.onFigure ✦ pressed on one of them.
  * @returns The page.
  */
 function PdfPage({
@@ -108,6 +113,8 @@ function PdfPage({
   lit,
   marked,
   drawn,
+  figures,
+  onFigure,
 }: {
   pdf: PDFDocumentProxy
   page: number
@@ -118,6 +125,8 @@ function PdfPage({
   lit: number[][]
   marked: number[][]
   drawn: number[] | null
+  figures: PdfFigure[]
+  onFigure?: (figure: PdfFigure) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -229,6 +238,23 @@ function PdfPage({
         />
       )}
       <div ref={text} className="textLayer" />
+      {/* ✦ in each figure's top right corner (v10.15.0, Patrick: "What
+          about for the pdf view"), over the text layer so it takes the
+          click. */}
+      {onFigure &&
+        figures.map((figure) => (
+          <button
+            key={figure.image}
+            type="button"
+            className="chat-fig-star reader-pdf-star"
+            title="Make it interactive: Nova rebuilds this figure as a visual you can play with, in the chat (about a minute)"
+            aria-label={`Make ${figure.label ?? 'this figure'} interactive`}
+            style={{ left: figure.region[2] * scale - 38, top: figure.region[1] * scale + 8 }}
+            onClick={() => onFigure(figure)}
+          >
+            ✦
+          </button>
+        ))}
       {notes.map((note) => (
         <div
           key={note.key}
@@ -263,6 +289,8 @@ function PdfPage({
  * @param props.marked A hovered criticism note's passage, lit in orange
  *   (v8.54.0).
  * @param props.box A box drawn over a page with ⌥-drag (v8.46.0), or null.
+ * @param props.figures The PDF's figures, each wearing ✦ (v10.15.0).
+ * @param props.onFigure ✦ pressed on one: no ✦ without it.
  * @returns The pages, or a loading line.
  */
 export default function PdfView({
@@ -277,6 +305,8 @@ export default function PdfView({
   lit = NO_PLACES,
   marked = NO_PLACES,
   box = null,
+  figures = NO_FIGURES,
+  onFigure,
 }: {
   url: string
   root: RefObject<HTMLElement | null>
@@ -289,6 +319,8 @@ export default function PdfView({
   lit?: PdfPlace[]
   marked?: PdfPlace[]
   box?: DrawnBox | null
+  figures?: PdfFigure[]
+  onFigure?: (figure: PdfFigure) => void
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [sizes, setSizes] = useState<PageSize[]>([])
@@ -440,6 +472,8 @@ export default function PdfView({
             .filter((place) => place.page === index + 1)
             .flatMap((place) => place.rects)}
           drawn={box?.page === index + 1 ? box.rect : null}
+          figures={figures.filter((figure) => figure.page === index + 1)}
+          onFigure={onFigure}
         />
       ))}
     </div>

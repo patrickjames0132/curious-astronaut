@@ -493,6 +493,31 @@ def figures_near(source_id: str, page: int, reach: int) -> list[tuple[int, int, 
     return found
 
 
+def known_figures(source_id: str) -> list[tuple[int, int, dict]]:
+    """Every figure found so far, page by page, scanning nothing (v10.15.0).
+
+    For the Reader's PDF view, which marks each figure with ✦: a page vision
+    scanned keeps vision's figures, any other the layout miner's. Unlike
+    ``figures_near`` it never starts a scan, since a whole book's would
+    cost minutes and money for marks on pages nobody may open.
+
+    Args:
+        source_id: The source's id.
+
+    Returns:
+        ``(page, number, entry)`` per figure, page order, ``number`` its
+        1-based position on its page as in ``figure_url``.
+    """
+    layout = _layout_pages(source_id)
+    found: list[tuple[int, int, dict]] = []
+    for page in range(1, _page_count(source_id) + 1):
+        entries = store.get_page_figures(source_id, page) if vision_ready() else None
+        if entries is None:
+            entries = layout.get(page, [])
+        found.extend((page, number, entry) for number, entry in enumerate(entries, start=1))
+    return found
+
+
 def render_page_figure(source_id: str, page: int, number: int) -> bytes:
     """Render one page-addressed figure to PNG.
 

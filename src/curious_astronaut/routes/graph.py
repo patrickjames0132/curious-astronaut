@@ -20,6 +20,7 @@ POST /api/paper/<ref>/pdf-find    -> where an answer's quotes are in the PDF
 GET /api/paper/<arxiv_id>/code     -> code & artifact links (Hugging Face Papers)
 GET /api/paper/<arxiv_id>/categories -> the paper's own arXiv category tags
 GET /api/pdf_figure/<token>/<n>    -> one mined PDF float, rendered to PNG
+GET /api/paper/<ref>/pdf-figures   -> the figures in a paper's PDF, for the PDF view's ✦ (v10.15.0)
 GET /api/figures/<digest>          -> a figure a lesson or answer cited, pinned (v9.56.0)
 GET /api/figure_proxy?src=         -> same-origin proxy for an ar5iv image
 
@@ -46,6 +47,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
 
 from .. import optional
+from ..agents import captions
 from ..agents.failures import failure_message
 from ..agents.orchestrators import summarizer
 from ..integrations import arxiv, caps, huggingface, openalex, semantic_scholar
@@ -55,6 +57,7 @@ from ..services import reader as reader_service
 from ..services.graph import Provider, growth, surveys
 from ..services.graph.shape import BuildShape
 from ..services.pdf import passages as pdf_passages
+from ..services.sources import figures as sources_figures
 from ..storage import cache
 from ..storage import figures as pinned_figures
 from .sse import sse, sse_response
@@ -797,6 +800,62 @@ def api_paper_pdf_passage(paper_ref: str) -> Response:
     except pdf_service.PdfError:
         current_app.logger.warning("PDF passage failed for %s", paper_ref, exc_info=True)
         return jsonify(none)
+
+
+@bp.get("/api/paper/<path:paper_ref>/pdf-figures")
+def api_paper_pdf_figures(paper_ref: str) -> Response:
+    """The figures in a paper's PDF, for the PDF view's ✦ (v10.15.0).
+
+    Each with its page, its region in PDF points (where the page draws the
+    ✦), its label, and the address of its mined image, which a figure card's
+    ✦ sends with the question as any card's does. A library source's come
+    from its own finder, scanning nothing new; any other PDF's from the
+    caption-anchored miner, cached with the PDF's other floats.
+
+    Args:
+        paper_ref: The paper's arXiv id, its provider node id, or a library
+            source's ``source:<id>``.
+
+    Returns:
+        ``{figures: [{page, region, label, image}]}``; empty on any failure,
+        since the marks are a nicety.
+    """
+    figures: list[dict] = []
+    try:
+        if paper_ref.startswith("source:"):
+            source_id = paper_ref.removeprefix("source:")
+            for page, number, entry in sources_figures.known_figures(source_id):
+                if entry.get("kind", "figure") != "figure" or not entry.get("region"):
+                    continue
+                label, _ = captions.split_label(str(entry.get("caption") or ""))
+                figures.append(
+                    {
+                        "page": page,
+                        "region": entry["region"],
+                        "label": label,
+                        "image": sources_figures.figure_url(source_id, page, number),
+                    }
+                )
+        elif optional.available("pdf"):
+            url = pdf_service.paper_pdf_url(normalize_arxiv_id(paper_ref), _requested_provider())
+            mined = pdf_service.get_pdf_floats(url) if url else {}
+            token = mined.get("token")
+            for index, entry in enumerate(mined.get("floats") or []):
+                if entry.get("kind") != "figure":
+                    continue
+                label, _ = captions.split_label(str(entry.get("caption") or ""))
+                figures.append(
+                    {
+                        "page": entry["page"],
+                        "region": entry["region"],
+                        "label": label,
+                        "image": f"/api/pdf_figure/{token}/{index}",
+                    }
+                )
+    except Exception:
+        current_app.logger.warning("PDF figures failed for %s", paper_ref, exc_info=True)
+        figures = []
+    return jsonify({"figures": figures})
 
 
 @bp.post("/api/paper/<path:paper_ref>/pdf-find")

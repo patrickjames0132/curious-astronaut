@@ -781,3 +781,44 @@ def test_a_pinned_figure_is_served_for_good(client):
     response.close()
     assert client.get("/api/figures/" + "0" * 64).status_code == 404
     assert client.get("/api/figures/not-a-digest").status_code == 404
+
+
+def test_pdf_figures_list_a_papers_mined_figures_with_their_images(client, monkeypatch):
+    """v10.15.0: the PDF view's ✦ marks each figure; tables and algorithms
+    get none, and each figure names the image its ✦ sends."""
+    monkeypatch.setattr(graph_routes.optional, "available", lambda extra: True)
+    monkeypatch.setattr(graph_routes.pdf_service, "paper_pdf_url", lambda ref, provider: "https://arxiv.org/pdf/1")
+    mined = {
+        "token": "tok",
+        "floats": [
+            {"kind": "table", "page": 1, "caption": "Table 1: Scores", "region": [1, 2, 3, 4]},
+            {"kind": "figure", "page": 2, "caption": "Figure 3: The net.", "region": [10, 20, 300, 200]},
+        ],
+    }
+    monkeypatch.setattr(graph_routes.pdf_service, "get_pdf_floats", lambda url: mined)
+    data = client.get("/api/paper/1706.03762/pdf-figures").get_json()
+    assert data == {
+        "figures": [
+            {"page": 2, "region": [10, 20, 300, 200], "label": "Figure 3", "image": "/api/pdf_figure/tok/1"}
+        ]
+    }
+
+
+def test_pdf_figures_of_a_library_source_come_from_its_finder(client, monkeypatch):
+    monkeypatch.setattr(
+        graph_routes.sources_figures,
+        "known_figures",
+        lambda source_id: [(4, 1, {"caption": "Figure 2.1: Bandits", "region": [1, 2, 3, 4]})],
+    )
+    data = client.get("/api/paper/source:abc/pdf-figures").get_json()
+    assert data["figures"] == [
+        {"page": 4, "region": [1, 2, 3, 4], "label": "Figure 2.1", "image": "/api/sources/abc/page/4/figure/1"}
+    ]
+
+
+def test_pdf_figures_are_empty_on_any_failure(client, monkeypatch):
+    def broken(source_id):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(graph_routes.sources_figures, "known_figures", broken)
+    assert client.get("/api/paper/source:abc/pdf-figures").get_json() == {"figures": []}

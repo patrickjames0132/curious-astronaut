@@ -16,6 +16,7 @@ import { useContext, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ReaderBlock, ReaderCell, ReaderInline } from '../api'
 import { TeX } from '../notation/MathText'
 import { ReaderLinksContext, mathTextOf, readerDomId } from './links'
+import '../figures/figures.css'
 
 /**
  * A footnote: its mark, which opens the note's text in place.
@@ -192,34 +193,48 @@ function reservedSize(width: number | null, height: number | null): CSSPropertie
  * @returns The panels.
  */
 function FigurePanels({ block }: { block: Extract<ReaderBlock, { kind: 'figure' }> }) {
-  const { enlarge } = useContext(ReaderLinksContext)
+  const { enlarge, interactive } = useContext(ReaderLinksContext)
   return (
     <div className="reader-figure-panels">
-      {block.images.map((image, index) => (
-        <button
-          key={index}
-          type="button"
-          className="reader-figure-panel"
-          title="Enlarge"
-          onClick={() =>
-            enlarge({
-              image: image.src,
-              caption: mathTextOf(block.caption),
-              title: null,
-              label: block.tag || null,
-            })
-          }
-        >
-          <img
-            src={image.src}
-            alt={image.alt && image.alt !== 'Refer to caption' ? image.alt : block.tag}
-            width={image.width ?? undefined}
-            height={image.height ?? undefined}
-            style={reservedSize(image.width, image.height)}
-            loading="lazy"
-          />
-        </button>
-      ))}
+      {block.images.map((image, index) => {
+        const figure = {
+          image: image.src,
+          caption: mathTextOf(block.caption),
+          title: null,
+          label: block.tag || null,
+        }
+        return (
+          <span key={index} className="reader-figure-panel-wrap">
+            <button
+              type="button"
+              className="reader-figure-panel"
+              title="Enlarge"
+              onClick={() => enlarge(figure)}
+            >
+              <img
+                src={image.src}
+                alt={image.alt && image.alt !== 'Refer to caption' ? image.alt : block.tag}
+                width={image.width ?? undefined}
+                height={image.height ?? undefined}
+                style={reservedSize(image.width, image.height)}
+                loading="lazy"
+              />
+            </button>
+            {/* ✦ in the panel's corner (v10.15.0), as on a figure card. */}
+            {interactive && (
+              <button
+                type="button"
+                className="chat-fig-star"
+                title="Make it interactive: Nova rebuilds this figure as a visual you can play with, in the chat (about a minute)"
+                aria-label="Make it interactive"
+                onClick={() => interactive(figure)}
+              >
+                ✦
+              </button>
+            )}
+          </span>
+        )
+      })}
     </div>
   )
 }

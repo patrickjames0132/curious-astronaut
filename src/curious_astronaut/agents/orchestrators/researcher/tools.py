@@ -1112,7 +1112,11 @@ def make_interactive(
     question (a box they drew or a figure they chose, pictured: figure=0,
     the default; picture=n for the nth when several came) or one you
     showed in this answer with show_figure or show_source_figure (figure=n,
-    its <<FIG n>>). Read the figure first, then say in a sentence or two
+    its <<FIG n>>). Read the figure first. The visualizer judges whether it
+    has anything to explore and, when it hasn't (a photograph, a table that
+    is only read), says why on the visual with what it would draw instead,
+    a button away; so call this whenever asked, and don't decline it
+    yourself. Then say in a sentence or two
     what the visual will let them explore; don't describe the visual's
     controls, which it explains itself, and place no marker for it.
 
@@ -1164,8 +1168,9 @@ def make_interactive(
         )
     )
     return (
-        "The visualizer is drawing it under your answer (about a minute). Say in a "
-        "sentence or two what it will let them explore, and stop."
+        "The visualizer is drawing it under your answer (about a minute), or will say "
+        "there why it can't and what it would draw instead. Say in a sentence or two "
+        "what it will let them explore, and stop."
     )
 
 

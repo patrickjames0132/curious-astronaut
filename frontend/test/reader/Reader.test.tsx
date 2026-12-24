@@ -54,6 +54,8 @@ vi.mock('../../src/reader/PdfView', () => ({
     notes = [],
     zoom = 1,
     lit = [],
+    figures = [],
+    onFigure,
   }: {
     url: string
     textRef: RefObject<HTMLDivElement | null>
@@ -62,6 +64,8 @@ vi.mock('../../src/reader/PdfView', () => ({
     notes?: { key: string; page: number; top: number; node: ReactNode }[]
     zoom?: number
     lit?: { page: number; rects: number[][] }[]
+    figures?: { page: number; label: string | null; image: string }[]
+    onFigure?: (figure: { page: number; label: string | null; image: string }) => void
   }) {
     useEffect(() => {
       pdfStub.urls.push(url)
@@ -81,6 +85,18 @@ vi.mock('../../src/reader/PdfView', () => ({
             data-passage-from={`page ${page}`}
           >
             <span>{`Words on page ${page}.`}</span>
+            {/* The real view's ✦ on each figure (v10.15.0). */}
+            {onFigure &&
+              figures
+                .filter((figure) => figure.page === page)
+                .map((figure) => (
+                  <button
+                    key={figure.image}
+                    type="button"
+                    aria-label={`Make ${figure.label ?? 'this figure'} interactive`}
+                    onClick={() => onFigure(figure)}
+                  />
+                ))}
             {notes
               .filter((note) => note.page === page)
               .map((note) => (
@@ -1624,6 +1640,42 @@ it('offers ✦ on a PDF box over a picture, asking Nova to make it interactive (
       'Make this figure from page 1 interactive, as a visual I can play with:\n\n“the boxed area, pictured”',
     places: [{ page: 1, rects: [[100, 100, 300, 250]] }],
   })
+})
+
+it('marks each figure in the PDF with ✦, asking as a figure card does (v10.15.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue({ available: false, reason: 'no_render' })
+  pdfStub.fail = false
+  const ask = vi.spyOn(api, 'streamAskReader').mockResolvedValue()
+  vi.spyOn(api, 'fetchPdfFigures').mockResolvedValue([
+    { page: 1, region: [50, 60, 300, 200], label: 'Figure 2', image: '/api/pdf_figure/tok/1' },
+  ])
+  mount(<Harness onAssistant={() => {}} />)
+  await screen.findByTestId('pdf-view')
+  const star = await screen.findByRole('button', { name: 'Make Figure 2 interactive' })
+  expect(star.closest('#reader-page\\:1')).toBeTruthy()
+  fireEvent.click(star)
+  await waitFor(() => expect(ask).toHaveBeenCalled())
+  const body = ask.mock.calls[0][0]
+  expect(body.question).toMatch(
+    /^Make Figure 2 of “.+” interactive, as a visual I can play with\.$/,
+  )
+  expect(body.figure).toMatchObject({ image: '/api/pdf_figure/tok/1', label: 'Figure 2' })
+})
+
+it('offers ✦ on the paper’s own figures, credited to the paper (v10.15.0)', async () => {
+  vi.spyOn(api, 'fetchDocument').mockResolvedValue(DOCUMENT)
+  const ask = vi.spyOn(api, 'streamAskReader').mockResolvedValue()
+  mount(<Harness onAssistant={() => {}} />)
+  await screen.findByRole('heading', { name: '3.2Attention' })
+  const figure = document.querySelector('.reader-figure') as HTMLElement
+  fireEvent.click(within(figure).getByRole('button', { name: 'Make it interactive' }))
+  await waitFor(() => expect(ask).toHaveBeenCalled())
+  const body = ask.mock.calls[0][0]
+  expect(body.question).toMatch(
+    /^Make Figure 1 of “.+” interactive, as a visual I can play with\.$/,
+  )
+  expect(body.figure).toMatchObject({ image: '/api/figure_proxy?src=x', label: 'Figure 1' })
+  expect(body.figure?.title).toBeTruthy()
 })
 
 it('asks about a box over the text by the whole elements it takes, a figure as its image', async () => {

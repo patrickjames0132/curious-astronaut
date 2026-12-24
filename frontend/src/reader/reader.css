@@ -740,6 +740,12 @@
   justify-content: center;
   gap: 16px;
 }
+/* A panel and its ✦ (v10.15.0), which sits in the panel's corner. */
+.reader-figure-panel-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
 .reader-figure-panel {
   padding: 0;
   border: 0;
@@ -914,6 +920,12 @@
    selection's accent while it's drawn and its menu is up; once asked about
    it lights like a highlight (`.reader-pdf-lit`). Above the text layer, so
    it shows over the words, and never in the way of a click. */
+/* ✦ on a figure in the PDF (v10.15.0): placed at the figure's top right
+   corner by the page, over the text layer so it takes the click. */
+.reader-pdf .reader-pdf-star {
+  right: auto;
+  z-index: 3;
+}
 .reader-pdf-box {
   position: absolute;
   z-index: 2;

@@ -227,3 +227,67 @@ def test_a_figure_goes_with_its_brief_as_an_image(built):
     # No figure, no brief: a brief alone means nothing.
     _, plain = _prompt_for(concept="Q-learning", brief="The curve rises.")
     assert "BRIEF" not in plain and "FIGURE" not in plain
+
+
+def test_a_figure_with_nothing_to_explore_is_declined(built):
+    """v10.15.0: the visualizer judges a figure as it judges a concept, and
+    the prompt asks it to (a photo or a table that is only read)."""
+    assert "judge it first: a figure with nothing to explore" in widgets.WIDGET_PROMPT
+    answer = "DECLINE: It's a grid of sample photos: ask for the training curve instead."
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=answer)):
+        with pytest.raises(widgets.VisualDeclined) as caught:
+            widgets.write_widget("Samples", figure=b"\x89PNG fake", brief="Sample outputs.")
+    assert caught.value.reason.startswith("It's a grid of sample photos")
+
+
+def test_a_call_that_thinks_past_its_limit_is_asked_once_more(built):
+    """v10.15.0: a thinking model can spend the whole budget before writing a
+    line; the second try usually fits, a third isn't made."""
+    from pydantic_ai.exceptions import OutputTokenLimitExceeded
+    from pydantic_ai.messages import ModelResponse, TextPart
+
+    calls = []
+
+    def thinks_too_long(messages, info):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OutputTokenLimitExceeded("Model token limit (32000) exceeded")
+        return ModelResponse(parts=[TextPart("```tsx\nexport default 1\n```")])
+
+    with widgets.widget_agent.override(model=FunctionModel(thinks_too_long)):
+        answer = widgets.write_widget("Momentum")
+    assert answer.source == "export default 1"
+    assert len(calls) == 2
+
+    def always(messages, info):
+        raise OutputTokenLimitExceeded("Model token limit (32000) exceeded")
+
+    with widgets.widget_agent.override(model=FunctionModel(always)):
+        with pytest.raises(OutputTokenLimitExceeded):
+            widgets.write_widget("Momentum")
+
+
+def test_a_decline_may_suggest_what_to_draw_instead_and_the_suggestion_is_drawn(built):
+    """v10.15.0: INSTEAD: is the button's request; asked for, it's drawn."""
+    answer = "DECLINE: It's a grid of sample photos.\nINSTEAD: the training curve as the step size changes"
+    assert widgets.declined(answer) == "It's a grid of sample photos."
+    assert widgets.suggestion(answer) == "the training curve as the step size changes"
+    assert widgets.suggestion("DECLINE: no idea here") is None
+    assert widgets.suggestion("```tsx\nexport default 1\n```") is None
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=answer)):
+        with pytest.raises(widgets.VisualDeclined) as caught:
+            widgets.write_widget("Samples")
+    assert caught.value.suggestion == "the training curve as the step size changes"
+    # The suggestion asked for: a draft of it, never declined again.
+    seen = {}
+
+    def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop after recording")
+
+    with widgets.widget_agent.override(model=FunctionModel(record)):
+        with pytest.raises(RuntimeError):
+            widgets.write_widget("Samples", request="the training curve")
+    assert seen["prompt"].endswith("REQUEST: the training curve\n\nWrite the visual the request asks for.")
+    with widgets.widget_agent.override(model=TestModel(custom_output_text=answer)):
+        assert widgets.write_widget("Samples", request="the training curve").source is not None

@@ -389,6 +389,9 @@ store).
   so; the Reader's ✦ on a boxed figure asks in words ("Make this figure
   from page 3 interactive …"), so there is no flag, and asking in any chat
   works the same.
+- **The visualizer judges the figure, not Nova** (v10.15.0): it sees the
+  picture, and a decline on the visual carries what it would draw instead,
+  a button away; a decline in Nova's words would have none.
 - **Offered only when the visualizer can draw**: `_if_visualizer` hides it
   on a quick answer, once `VISUALS` (two per answer) are spent, or when the
   visualizer has no model set up.

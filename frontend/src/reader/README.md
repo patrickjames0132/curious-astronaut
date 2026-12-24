@@ -270,6 +270,24 @@ I can play with". Nova hands the picture to the visualizer
 (`teacher/transcript/AnswerVisuals`). Over a box with no figure the menu
 is as it was.
 
+**✦ on the Reader's own figures** (v10.15.0, Patrick: "extend the
+interactive icon to figures in the reader as well"): each of the text
+view's figure panels wears ✦ in its corner (`ReaderBody`'s
+`FigurePanels`, through `ReaderLinksContext.interactive`), as do a concept
+card's lesson images (`ConceptCard`, `FigCard`'s `onInteractive`). No box is
+needed: it asks as ✦ does on any figure card (`figures/interactive.ts`),
+the figure sent with the question, a paper's own figure credited to this
+paper ("Make Figure 1 of “…” interactive"). Only with Nova set up.
+
+**In the PDF view too** (v10.15.0, Patrick: "What about for the pdf view -
+not just the text view?"): the Reader asks the server for the PDF's
+figures (`/api/paper/<ref>/pdf-figures`, the caption-anchored miner's, or a
+library source's finder's, scanning nothing), and each page draws ✦ at its
+figures' top right corners (`PdfView`'s `figures`/`onFigure`, over the text
+layer). The figure goes as its mined image, so the question and the credit
+are a card's. A figure the miner can't anchor by a caption has no ✦; the
+box still finds it. Asked again when another copy of the PDF is attached.
+
 ### In the text view: whole elements (v8.48.0)
 
 The same ⌥-drag and dashed box draw over the text's article, for the same

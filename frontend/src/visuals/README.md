@@ -214,7 +214,11 @@ since v10.9.0, never in the conversation, where it says why in a reply), the
 route answers `{declined}` uncached, `writeWidget` throws a
 `VisualDeclinedError`, and the job's notice is marked `declined`: "Nova
 didn't draw …", with the reason and no Try again, which would only be
-judged the same.
+judged the same. Since v10.15.0 a decline may carry what Nova would draw
+instead (`suggestion`), and the notice offers **✦ Try the suggestion**
+(`trySuggestion`): a first draft with the suggestion as its request, a
+draft still (its Stop is the bar's), tried again as the suggestion if it
+fails.
 
 Turns of the conversation aren't cached by the server, since the
 reader may step back from one: the version on screen is **kept**

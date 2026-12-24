@@ -70,6 +70,8 @@ export function lessonOpening(
  * @param props.onOpen Open it in the Knowledge Graph.
  * @param props.onClose Close it.
  * @param props.onEnlarge Open one of its images in the Reader's lightbox.
+ * @param props.onInteractive Ask Nova to make one of its images interactive
+ *   (✦, v10.15.0).
  * @param props.onPointerEnter Keep a preview open while the pointer is on it.
  * @param props.onPointerLeave Let a preview close.
  * @returns The card, or nothing when the concept has left the course.
@@ -83,6 +85,7 @@ export default function ConceptCard({
   onOpen,
   onClose,
   onEnlarge,
+  onInteractive,
   onPointerEnter,
   onPointerLeave,
 }: {
@@ -94,6 +97,7 @@ export default function ConceptCard({
   onOpen: () => void
   onClose: () => void
   onEnlarge: (figure: AnswerFigure) => void
+  onInteractive?: (figure: AnswerFigure) => void
   onPointerEnter: () => void
   onPointerLeave: () => void
 }) {
@@ -138,7 +142,7 @@ export default function ConceptCard({
         <div className="reader-concept-card-lesson">
           {above.map((figure, index) => (
             <div key={figure.slot ?? index} className="reader-concept-card-figure">
-              <FigCard figure={figure} onEnlarge={onEnlarge} />
+              <FigCard figure={figure} onEnlarge={onEnlarge} onInteractive={onInteractive} />
             </div>
           ))}
           <AnswerMarkdown text={opening} />

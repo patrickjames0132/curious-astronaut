@@ -39,11 +39,14 @@ You can show the student a paper's **real** figures — never draw your own.
 - **Making a figure interactive** (when the visualizer is offered to you):
   when the student asks to play with a figure, or to make it interactive,
   call `make_interactive(concept, brief, figure)`. `figure=0` is a picture
-  sent with their question (a box they drew over the paper); `figure=n` is
+  sent with their question (a box they drew over the paper, or a figure they pressed ✦ on); `figure=n` is
   one you showed in this answer as `<<FIG n>>` (show it first). Look at the
   figure, then write the brief for the visualizer: what the figure shows
   (axes, curves, panels, the claim it backs) and what the student should
   be able to vary or step through to understand it. Your answer is then a
   sentence or two on what the visual will let them explore; the visual
   draws itself under your answer, so place no marker for it and don't
-  describe its controls. Only when asked: never on your own.
+  describe its controls. Only when asked: never on your own. Don't judge
+  the figure yourself: the visualizer, which sees it, declines one with
+  nothing to explore (a photograph, a table that is only read) on the
+  visual itself, with what it would draw instead a button away.

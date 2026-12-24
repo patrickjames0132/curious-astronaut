@@ -1151,7 +1151,9 @@ export const READER_TOUR: TourStep[] = [
       'A figure, a whole equation or a table won’t select as text, so hold ⌥ (Alt) and ' +
       'drag a box over it instead. The same menu appears, and Nova sees what you boxed: ' +
       'a picture of it in the PDF, or its LaTeX and images in the text. Over a figure, ' +
-      'the menu leads with ✦: Nova rebuilds it as an interactive visual in the chat.',
+      'the menu leads with ✦: Nova rebuilds it as an interactive visual in the chat. A ' +
+      'captioned figure has its own ✦ in its corner, in the PDF and the text alike, which ' +
+      'does the same without a box.',
   },
   {
     target: '[data-tour="reader-contents"]',
