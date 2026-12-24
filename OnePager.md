@@ -2692,10 +2692,10 @@ than deleted so the plan doesn't get re-proposed.
         3. Pins, the weekly briefing and news, "your question got
            answered", Welcome back, a full-page inbox; the notification
            sound.
-      - **Open:** **the badge's place** (Patrick's call): the app has no
-        top bar, and Nova's astronaut holds the top-right; the rail item
-        is a stand-in, and only `watch/WatchRailItem.tsx` decides it. If
-        one famous paper's citers crowd an exploration's quieter papers out
+      - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
+        Sentinel item with its unread count, not the app's top-right, which
+        has no top bar and where Nova's astronaut sits.
+      - **Open:** if one famous paper's citers crowd an exploration's quieter papers out
         of the picks: a per-paper quota on the shortlist (recommended) or
         picks per paper.
 

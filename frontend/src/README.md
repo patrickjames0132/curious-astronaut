@@ -20,8 +20,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  ├─ folded: the 🔭 popover        shell/RailPopover.tsx
 │  ├─ Sentinel (the beacon, its unread count) → its inbox, a modal
 │  │                                 watch/WatchRailItem.tsx, watch/WatchModal.tsx
-│  │                                 (Nova keeps watch, v10.10.0; a stand-in
-│  │                                 place until its badge's is settled)
+│  │                                 (Nova keeps watch, v10.10.0; its badge,
+│  │                                 settled here 2026-12-24)
 │  └─ data source · Skylab · Sentinel · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so

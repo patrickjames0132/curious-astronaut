@@ -551,8 +551,8 @@ export default function SideBar({
             </span>
           )}
         </button>
-        {/* Nova keeps watch (v10.10.0): Sentinel's inbox, here until its
-            badge's place is settled (WatchRailItem). */}
+        {/* Nova keeps watch (v10.10.0): Sentinel's badge and its inbox,
+            in the rail for good (Patrick, 2026-12-24). */}
         <WatchRailItem railOpen={open} />
         {/* The Library (v10.7.0, Patrick; its 9.x place, the rail's section
             in between): every source, managed in the Library modal. A

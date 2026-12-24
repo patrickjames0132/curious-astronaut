@@ -27,12 +27,11 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Decisions
 
-- **Where it shows is a stand-in.** The ticket settled a badge in the app's
-  top-right, but the app has no top bar, and Nova's astronaut (draggable)
-  holds the top-right of every view. Patrick is deciding where the badge
-  goes (2026-12-22), so the inbox is its own component and only
-  `WatchRailItem` says where its way in sits: the rail, beside Skylab, where
-  it can collide with nothing. A full-page inbox is to come too (Patrick:
+- **The badge lives in the rail** (Patrick, 2026-12-24, settled): the
+  Sentinel item, its unread count on the beacon, between Skylab and the
+  Library. The ticket first put it in the app's top-right, but the app has
+  no top bar, and Nova's astronaut (draggable) holds the top-right of every
+  view; the rail collides with nothing. A full-page inbox is to come too (Patrick:
   "probably need both"), for the weekly briefing.
 - **A centred modal, not a popover** (Patrick, 2026-12-23, at his browser
   test): the rail's popover sat awkwardly beside the rail with no way out

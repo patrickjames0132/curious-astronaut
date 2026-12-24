@@ -5,10 +5,9 @@
  * Sentinel's way in, in the rail (Nova keeps watch, v10.10.0): an item with
  * the unread count on its beacon (a spinner while a check runs), opening
  * the inbox in a centred modal (`WatchModal`), as the Library and Skills
- * open theirs. **A stand-in**:
- * the ticket settled a badge in the app's top-right, and where exactly is
- * Patrick's to decide (2026-12-22), so the panel is its own component and
- * only this file says where it shows.
+ * open theirs. **This is the badge**, and the rail is its place (Patrick,
+ * 2026-12-24): the ticket first put it in the app's top-right, which has no
+ * top bar and where Nova's astronaut sits.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
