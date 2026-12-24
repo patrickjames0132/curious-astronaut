@@ -40,6 +40,7 @@ from functools import cache
 from pathlib import Path
 
 from pydantic_ai import Agent, BinaryContent
+from pydantic_ai.exceptions import OutputTokenLimitExceeded
 from pydantic_ai.settings import ModelSettings
 
 from ... import factory, prompts, streams
@@ -63,8 +64,14 @@ PROBLEMS_LIMIT = 4000
 REQUEST_LIMIT = 1000
 CONVERSATION_LIMIT = 12
 TURN_EACH = 600
-#: Room for a whole visual: the examples run 5,000 tokens or so.
-SETTINGS = ModelSettings(max_tokens=16000)
+#: Room for a whole visual (the examples run 5,000 tokens or so) and for
+#: the thinking before it: a thinking model counts its thoughts against this
+#: too, and at 16,000 Gemini often spent it all before writing a line
+#: (v10.15.0, Patrick: "I see this message not all the time but often").
+SETTINGS = ModelSettings(max_tokens=32000)
+#: How many times a call that thought past the limit is asked again: the
+#: thinking varies run to run, so a second try usually fits.
+LIMIT_RETRIES = 1
 
 
 def examples_dir() -> Path:
@@ -134,18 +141,25 @@ class VisualDeclined(Exception):
     tells the reader why rather than forcing it into a visual.
     """
 
-    def __init__(self, reason: str) -> None:
-        """Hold the reason.
+    def __init__(self, reason: str, suggestion: str | None = None) -> None:
+        """Hold the reason, and what to draw instead.
 
         Args:
             reason: Why, in the words the reader sees.
+            suggestion: A visual the model would draw instead (v10.15.0), as
+                a short request the reader can send back with a button.
         """
         super().__init__(reason)
         self.reason = reason
+        self.suggestion = suggestion
 
 
 _DECLINE = re.compile(r"^\s*DECLINE:\s*(.+)", re.DOTALL)
 """A decline in place of a module: the line's prefix, then the reason."""
+_INSTEAD = re.compile(r"\n\s*INSTEAD:\s*(.+)", re.DOTALL)
+"""What a decline suggests drawing instead (v10.15.0), on a line of its own."""
+#: The longest suggestion kept: a request, not a lesson.
+SUGGESTION_LIMIT = 200
 
 
 def declined(answer: str) -> str | None:
@@ -161,7 +175,26 @@ def declined(answer: str) -> str | None:
     if _FENCE.search(answer):
         return None
     found = _DECLINE.match(answer)
-    return " ".join(found.group(1).split()) if found else None
+    if not found:
+        return None
+    return " ".join(_INSTEAD.split(found.group(1), maxsplit=1)[0].split())
+
+
+def suggestion(answer: str) -> str | None:
+    """What a decline suggests drawing instead, if it suggests anything (v10.15.0).
+
+    Args:
+        answer: What the model returned.
+
+    Returns:
+        The suggestion, as a short request; None for a module, a decline
+        that suggests nothing, or an empty one.
+    """
+    if declined(answer) is None:
+        return None
+    found = _INSTEAD.search(answer)
+    text = " ".join(found.group(1).split())[:SUGGESTION_LIMIT] if found else ""
+    return text or None
 
 
 def extract_code(answer: str) -> str:
@@ -309,6 +342,8 @@ def write_widget(
     request = request.strip()[:REQUEST_LIMIT]
     repairing = bool(previous.strip() and problems)
     talking = bool(current.strip() and request and not repairing)
+    # A first draft with a request: the suggestion of a decline, accepted.
+    suggested = bool(request and not repairing and not talking)
     if repairing:
         if request:
             parts.append(f"REQUEST: {request}\n\n")
@@ -323,16 +358,26 @@ def write_widget(
             parts.append(f"ON SCREEN: version {on_screen.strip()[:20]}\n\n")
         parts.append(f"CURRENT:\n```tsx\n{current[:SOURCE_LIMIT]}\n```\n\nMESSAGE: {request}\n\n")
         parts.append("Reply to the message: a change with the whole module, or an answer in words.")
+    elif suggested:
+        parts.append(f"REQUEST: {request}\n\n")
+        parts.append("Write the visual the request asks for.")
     else:
         parts.append("Write the visual.")
     prompt = "".join(parts)
     asked: str | list[str | BinaryContent] = (
         [prompt, BinaryContent(data=figure, media_type="image/png")] if figure else prompt
     )
-    result = streams.run(widget_agent.run(asked, model=factory.model_for(VISUALIZER_ID)))
+    for attempt in range(LIMIT_RETRIES + 1):
+        try:
+            result = streams.run(widget_agent.run(asked, model=factory.model_for(VISUALIZER_ID)))
+            break
+        except OutputTokenLimitExceeded:
+            if attempt == LIMIT_RETRIES:
+                raise
+            log.warning("visualizer thought past its token limit for %r; asking again", concept)
     if talking:
         return _reply_of(result.output)
     reason = declined(result.output)
-    if reason and not repairing:
-        raise VisualDeclined(reason)
+    if reason and not repairing and not suggested:
+        raise VisualDeclined(reason, suggestion(result.output))
     return WidgetAnswer(extract_code(result.output))

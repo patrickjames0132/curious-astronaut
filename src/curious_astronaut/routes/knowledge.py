@@ -358,7 +358,10 @@ def api_widget() -> ResponseReturnValue:
     asked = str(payload.get("request") or "").strip()
     repair = bool(previous.strip() and problems)
     talking = bool(asked and current.strip() and not repair)
-    fresh = repair or talking or payload.get("fresh") is True
+    # A first draft with a request is a decline's suggestion, accepted
+    # (v10.15.0): not the concept's usual visual, so never read from the cache.
+    suggested = bool(asked and not repair and not talking)
+    fresh = repair or talking or suggested or payload.get("fresh") is True
     figure_link, figure = _widget_figure(payload)
     brief = str(payload.get("brief") or "") if figure else ""
 
@@ -380,14 +383,17 @@ def api_widget() -> ResponseReturnValue:
             previous,
             problems,
             current,
-            asked if talking or repair else "",
+            asked,
             _widget_turns(payload) if talking else None,
             str(payload.get("onScreen") or "") if talking else "",
             figure,
             brief,
         )
     except tutor.widgets.VisualDeclined as decline:
-        return jsonify({"declined": decline.reason})
+        declined: dict[str, str] = {"declined": decline.reason}
+        if decline.suggestion:
+            declined["suggestion"] = decline.suggestion
+        return jsonify(declined)
     except Exception as error:
         log.exception("widget writing failed for %r", concept)
         return jsonify({"error": failure_message("draw this", error)}), 502

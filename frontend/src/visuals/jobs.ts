@@ -106,6 +106,9 @@ export type Notice = {
   /** Nova judged it not worth drawing (v10.4.0): `problems` holds why, and
    *  asking again would only be judged the same. */
   declined?: boolean
+  /** What Nova would draw instead (v10.15.0): ✦ Try the suggestion asks
+   *  for it. */
+  suggestion?: string
 }
 
 /** A job as a view sees it. */
@@ -181,7 +184,10 @@ function update(key: string, patch: Partial<VisualState>) {
   job.state = { ...job.state, ...patch }
   if (patch.work && patch.work.kind !== before) job.state.since = Date.now()
   const busy = job.state.work.kind !== 'idle'
-  job.state.asked = !busy || job.plan.replaces ? null : job.plan.request ? 'change' : 'draft'
+  // A suggested first draft carries a request but is a draft (v10.15.0):
+  // only a turn of the conversation is a change.
+  job.state.asked =
+    !busy || job.plan.replaces ? null : job.plan.request && job.plan.turn ? 'change' : 'draft'
   job.state.inThread = busy && !!job.plan.turn
   if (busy && !job.release) job.release = markBusy(key)
   if (!busy && job.release) {
@@ -246,14 +252,22 @@ function persist(key: string) {
  * @param problems What went wrong.
  * @param source The attempt that failed, if one came back.
  * @param declined Nova judged it not worth drawing, rather than failing.
+ * @param suggestion What Nova would draw instead, when it declined.
  * @returns Nothing; the job is idle.
  */
-function fail(key: string, problems: string[], source?: string, declined?: boolean) {
+function fail(
+  key: string,
+  problems: string[],
+  source?: string,
+  declined?: boolean,
+  suggestion?: string | null,
+) {
   const job = JOBS.get(key)
   if (!job) return
   if (!job.state.versions.length) {
     const notice: Notice = { problems, source, request: job.plan.request }
     if (declined) notice.declined = true
+    if (declined && suggestion) notice.suggestion = suggestion
     return update(key, { work: { kind: 'idle' }, notice })
   }
   const { plan } = job
@@ -316,8 +330,10 @@ function start(
       update(key, { work: { kind: 'checking', source, repairs: 0 } })
     })
     .catch((error: Error) => {
-      if (!controller.signal.aborted)
-        fail(key, [error.message], undefined, error instanceof VisualDeclinedError)
+      if (!controller.signal.aborted) {
+        const declined = error instanceof VisualDeclinedError
+        fail(key, [error.message], undefined, declined, declined ? error.suggestion : null)
+      }
     })
 }
 
@@ -341,6 +357,25 @@ function draft(key: string, fresh: boolean) {
     { kind: 'writing' },
     ({ concept, lesson, figure, brief }, signal) =>
       writeWidget({ concept, lesson, figure, brief, fresh: fresh || undefined }, signal).then(
+        (source) => ({ source }),
+      ),
+  )
+}
+
+/**
+ * A first draft of what a decline suggested instead (v10.15.0): the
+ * suggestion goes as the request, and the visualizer draws it.
+ *
+ * @param key The job.
+ * @param suggestion What Nova suggested.
+ */
+function suggested(key: string, suggestion: string) {
+  start(
+    key,
+    { request: suggestion, label: 'Nova’s suggestion', replaces: false },
+    { kind: 'writing' },
+    ({ concept, lesson, figure, brief }, signal) =>
+      writeWidget({ concept, lesson, figure, brief, request: suggestion }, signal).then(
         (source) => ({ source }),
       ),
   )
@@ -522,7 +557,21 @@ export function retryVisual(key: string): void {
   const last = job.state.messages[job.state.messages.length - 1]
   if (job.state.versions.length && last?.kind === 'failed' && last.retry)
     return talk(key, last.retry, true)
+  // A suggested draft that failed is tried again as the suggestion.
+  const asked = job.state.notice?.request
+  if (!job.state.versions.length && asked) return suggested(key, asked)
   draft(key, true)
+}
+
+/**
+ * ✦ Try the suggestion (v10.15.0, Patrick: "can we add a quick button for
+ * trying it's suggestion?"): draw what Nova suggested when it declined.
+ *
+ * @param key The job.
+ */
+export function trySuggestion(key: string): void {
+  const suggestion = JOBS.get(key)?.state.notice?.suggestion
+  if (suggestion) suggested(key, suggestion)
 }
 
 /**

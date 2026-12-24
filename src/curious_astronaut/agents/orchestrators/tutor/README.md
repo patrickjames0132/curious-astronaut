@@ -357,6 +357,17 @@ answers `{declined}`, uncached. Never for a repair: a "DECLINE:" there goes
 to the checks like any other answer, and a fenced module always wins over a
 stray "DECLINE:" in prose (`declined`).
 
+**A decline may suggest what to draw instead** (v10.15.0, Patrick: "can we
+add a quick button for trying its suggestion?"). A second line
+`INSTEAD: <a short request>` (`suggestion`, cut to `SUGGESTION_LIMIT`)
+rides on `VisualDeclined` and the route's `{declined, suggestion}`; the
+card's ✦ Try the suggestion sends it back as a first draft's `request`
+(no PREVIOUS, no CURRENT), which the prompt says to draw and which is never
+declined, nor read from the cache. A figure is judged the same way (the
+FROM A FIGURE section names a photo, sample images, a table only read):
+the visualizer judges, since it sees the picture; Nova hands any figure
+it's asked about on.
+
 **Its own agent entry, the visualizer** (v10.1.0). The visuals live in
 this package but run on `config.VISUALIZER_ID`, the `visualizer` entry in
 `config.llm.agents`, not the tutor's: a long module that must compile and
@@ -391,7 +402,11 @@ visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
   examples, and a warning; the app can't run unbuilt anyway.
 - **Plain text out**, the module in a ```tsx fence (`extract_code` takes the
   longest block): a model writes code better in a fence than escaped inside
-  JSON. Room for 16,000 tokens (`SETTINGS`); the examples run about 5,000.
+  JSON. Room for 32,000 tokens (`SETTINGS`); the examples run about 5,000,
+  and a thinking model counts its thoughts against the limit too: at
+  16,000 Gemini often thought it away before writing a line (v10.15.0,
+  "not all the time but often"). A call that does so anyway is asked once
+  more (`LIMIT_RETRIES`), the thinking varying run to run.
 - **Repair, not validation, here.** Python can't run the visual, so the
   frontend's sandbox compiles it, checks it and presses its buttons; a
   failure comes back as `previous` + `problems` and the same call repairs it

@@ -333,6 +333,30 @@ describe('TutorWidget', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
+  it('offers what Nova would draw instead, a button away (v10.15.0)', async () => {
+    writeWidget
+      .mockRejectedValueOnce(
+        new VisualDeclinedError('It’s a grid of sample photos.', 'the training curve'),
+      )
+      .mockResolvedValueOnce('curve')
+    show({ concept: 'Samples', figure: '/api/figures/abc', brief: 'Samples.' })
+    expect(await screen.findByText('It’s a grid of sample photos.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Try the suggestion/ }))
+    expect(writeWidget).toHaveBeenLastCalledWith(
+      {
+        concept: 'Samples',
+        lesson: undefined,
+        figure: '/api/figures/abc',
+        brief: 'Samples.',
+        request: 'the training curve',
+      },
+      expect.anything(),
+    )
+    // A draft, so its Stop is the bar's.
+    expect(screen.getByRole('button', { name: 'Stop drawing' })).toBeTruthy()
+    expect((await screen.findByTestId('checker')).dataset.source).toBe('curve')
+  })
+
   it('regenerates as a new version, afresh', async () => {
     writeWidget.mockResolvedValueOnce('one').mockResolvedValueOnce('two')
     show({ concept: 'Momentum' })

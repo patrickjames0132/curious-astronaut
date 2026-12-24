@@ -374,10 +374,17 @@ export interface WidgetRequest {
  * sense for the visual. Its message is the reason, for the reader.
  */
 export class VisualDeclinedError extends Error {
-  /** @param reason Why, in the visualizer's words. */
-  constructor(reason: string) {
+  /** What the visualizer would draw instead (v10.15.0), as a short request. */
+  suggestion: string | null
+
+  /**
+   * @param reason Why, in the visualizer's words.
+   * @param suggestion What it would draw instead, if it said.
+   */
+  constructor(reason: string, suggestion: string | null = null) {
     super(reason)
     this.name = 'VisualDeclinedError'
+    this.suggestion = suggestion
   }
 }
 
@@ -407,7 +414,11 @@ export async function writeWidget(body: WidgetRequest, signal?: AbortSignal): Pr
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || noReason(res.status))
-  if (typeof data.declined === 'string') throw new VisualDeclinedError(data.declined)
+  if (typeof data.declined === 'string')
+    throw new VisualDeclinedError(
+      data.declined,
+      typeof data.suggestion === 'string' && data.suggestion ? data.suggestion : null,
+    )
   return (data as { source: string }).source
 }
 

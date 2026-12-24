@@ -76,7 +76,7 @@ Dependencies flow one way (no cycles): `store`→`embeddings`;
 `catalog` stands alone (used by `routes/settings`, not re-exported). `__init__`
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
-get_source_figures/render_source_figure/page_figures/figures_near/
+get_source_figures/render_source_figure/page_figures/figures_near/known_figures (v10.15.0, every figure found so far, scanning nothing: the PDF view's ✦)/
 render_page_figure/figure_url/figure_link/available/SourceError`, …), so callers use
 `sources.search(...)` without reaching into submodules.
 

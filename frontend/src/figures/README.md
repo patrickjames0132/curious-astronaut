@@ -40,7 +40,8 @@ PDF's; the assistant's `context.attached_figure`), and Nova's
 `make_interactive` rebuilds it under the answer, credited with the card's
 label and paper. The figure stays on the user turn (`ChatMsg.chosenFigure`)
 so a retry or a quick response sends it again. A lecture's beats in the
-chat offer it too (Patrick); the Reader's concept cards don't.
+chat offer it too (Patrick), and since v10.15.0 the Reader's concept cards
+and its text view's own figures (`reader/README.md`).
 
 ## An enlarged figure covers the middle, never the side panels (v8.38.0)
 

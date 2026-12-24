@@ -287,3 +287,41 @@ export async function findPdfQuotes(
   const data = (await res.json()) as { found?: PdfPlace[][]; labelled?: PdfPlace[][] }
   return { found: data.found ?? none.found, labelled: data.labelled ?? none.labelled }
 }
+
+/** A figure in a paper's PDF (v10.15.0), for the PDF view's ✦. */
+export interface PdfFigure {
+  /** Its 1-based page. */
+  page: number
+  /** Where it is on the page, in PDF points: left, top, right, bottom. */
+  region: number[]
+  /** Its designation ("Figure 3"), when its caption opens with one. */
+  label: string | null
+  /** Its mined image's address, sent with the question as a card's is. */
+  image: string
+}
+
+/**
+ * The figures in a paper's PDF (v10.15.0): where the PDF view draws ✦.
+ *
+ * @param ref The paper's arXiv id, its provider id, or `source:<id>`.
+ * @param provider Who to ask for a non-arXiv paper's open-access PDF.
+ * @param signal Aborts the request when the paper changes.
+ * @returns The figures; empty on any failure.
+ */
+export async function fetchPdfFigures(
+  ref: string,
+  provider: string,
+  signal?: AbortSignal,
+): Promise<PdfFigure[]> {
+  try {
+    const res = await request(
+      `/api/paper/${encodeURIComponent(ref)}/pdf-figures?provider=${encodeURIComponent(provider)}`,
+      { signal },
+    )
+    if (!res.ok) return []
+    const data = (await res.json()) as { figures?: PdfFigure[] }
+    return data.figures ?? []
+  } catch {
+    return []
+  }
+}

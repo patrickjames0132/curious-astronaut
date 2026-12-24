@@ -36,11 +36,13 @@ import {
   fetchCited,
   fetchDocument,
   fetchPdfContents,
+  fetchPdfFigures,
   fetchPdfPassage,
   pdfUrl,
   type AnswerFigure,
   type Attachment,
   type CriticisedPaper,
+  type PdfFigure,
   type PdfPlace,
   type PaperDetails,
   type ReaderBibEntry,
@@ -50,6 +52,7 @@ import {
 } from '../api'
 import type { PassageQuote } from '../assistant/askAssistant'
 import Lightbox from '../figures/Lightbox'
+import { chosenFigure, interactiveMessage } from '../figures/interactive'
 import { courseOrder, nameKey } from '../knowledge/model'
 import SelectionMenu from '../selection/SelectionMenu'
 import InfoTip from '../ui/InfoTip'
@@ -522,6 +525,20 @@ export default function Reader({
     return () => controller.abort()
   }, [view, ref, provider, attached])
 
+  // The PDF's figures (v10.15.0), each wearing ✦ on its page; asked only
+  // with Nova to ask, and again when another copy of the PDF is attached.
+  const [pdfFigures, setPdfFigures] = useState<PdfFigure[]>([])
+  const asksNova = useFeatureReady('nova')
+  useEffect(() => {
+    setPdfFigures([])
+    if (view !== 'pdf' || !ref || attached === undefined || !asksNova) return
+    const controller = new AbortController()
+    void fetchPdfFigures(ref, provider, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setPdfFigures(found)
+    })
+    return () => controller.abort()
+  }, [view, ref, provider, attached, asksNova])
+
   const sections = useMemo(() => (doc?.available ? doc.sections : []), [doc])
   const outline = useMemo(
     () => (pdfContents.length ? pdfContents : (pdfInfo?.outline ?? [])),
@@ -965,9 +982,37 @@ export default function Reader({
   const openCard = citationCard.card
   const cardEntry = openCard ? bibliography.get(openCard.id) : undefined
   const cardPaper = openCard ? cited[openCard.id] : undefined
+  // ✦ on a figure (v10.15.0, Patrick: "extend the interactive icon to
+  // figures in the reader as well"): one of the paper's own, credited to
+  // it, or a concept card's. Nova has the visualizer rebuild it in the
+  // chat, the figure's picture sent along, as ✦ does on any figure card.
+  const makeInteractive = useCallback(
+    (figure: AnswerFigure) => {
+      onAssistant?.()
+      void dispatch(
+        askReader({
+          threadId: thread.id,
+          question: interactiveMessage(figure),
+          provider,
+          figure: chosenFigure(figure),
+        }),
+      )
+    },
+    [dispatch, onAssistant, provider, thread.id],
+  )
   const links = useMemo(
-    () => ({ bibliography, cite: citationCard.controls, jump, enlarge: setEnlarged }),
-    [bibliography, citationCard.controls, jump],
+    () => ({
+      bibliography,
+      cite: citationCard.controls,
+      jump,
+      enlarge: setEnlarged,
+      // The paper's own figures carry no credit of their own: it's this paper.
+      interactive: nova
+        ? (figure: AnswerFigure) =>
+            makeInteractive({ ...figure, title: figure.title ?? paperTitle })
+        : undefined,
+    }),
+    [bibliography, citationCard.controls, jump, nova, makeInteractive, paperTitle],
   )
 
   // A contents entry clicked stays the active one until the reader scrolls
@@ -1519,6 +1564,18 @@ export default function Reader({
         box={view === 'pdf' ? box : null}
         lit={pdfLit}
         marked={criticismPlaces}
+        figures={pdfFigures}
+        onFigure={
+          nova
+            ? (figure) =>
+                makeInteractive({
+                  image: figure.image,
+                  label: figure.label,
+                  title: paperTitle,
+                  caption: '',
+                })
+            : undefined
+        }
       />
     )
   } else if (sourceId) {
@@ -1818,6 +1875,7 @@ export default function Reader({
               }}
               onClose={closeConcept}
               onEnlarge={setEnlarged}
+              onInteractive={nova ? makeInteractive : undefined}
               onPointerEnter={conceptCard.keep}
               onPointerLeave={conceptCard.release}
             />
@@ -2028,7 +2086,8 @@ export default function Reader({
                       <p>
                         Hold ⌥ (Alt) and drag to draw a box over an equation, a figure or a table,
                         and ask about it the same way: Nova sees a picture of it. Over a figure, ✦
-                        has Nova rebuild it as an interactive visual in the chat.
+                        has Nova rebuild it as an interactive visual in the chat; so does ✦ in the
+                        corner of a figure the PDF names in a caption.
                       </p>
                     )}
                     <p>
@@ -2047,7 +2106,8 @@ export default function Reader({
                     <p>
                       Hold ⌥ (Alt) and drag a box over equations, figures or tables to ask about
                       them whole: Nova gets their LaTeX, and sees the figures. Over a figure, ✦ has
-                      Nova rebuild it as an interactive visual in the chat.
+                      Nova rebuild it as an interactive visual in the chat; so does ✦ in the corner
+                      of any figure in the text.
                     </p>
                   )
                 )}
