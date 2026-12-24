@@ -128,6 +128,13 @@ routes/sessions.api_sessions_title
   trailing period, both of which read wrong in a list row. The prompt bans
   the stock openings ("Chat about…", "Exploring…") and asks for the subject
   rather than the activity.
+- **A lecture is the one activity it names** (Patrick, 2026-12-24): "Lecture
+  on …". It can only because the frontend says so: `store/chats`'
+  `titlerTurns` turns a chat into its text, a question prefixed with what it
+  was asked about ("Asked about: <paper>.", since "Give me a lecture on this
+  paper" names none) and a lecture's answer, which is beats with no text,
+  given as its headings. A lecture used to reach the titler as that bare
+  request and an empty answer.
 
 ## Who uses it, and how/why
 

@@ -26,6 +26,7 @@
 import type { ChatMsg, TagPaper, TurnTag, TurnTool } from '../api'
 import type { ExplorationRecord, ThreadRecord } from './explorations'
 import type { TranscriptState } from './transcript'
+import { splitAttached } from '../mentions/attachments'
 
 /** Each tool a question can be asked from, as its card on the paper's home
  *  says it, for a tag's label. */
@@ -442,4 +443,59 @@ export function tagThread(
   if (own || !tag.paperKeys?.length) return own
   const wanted = new Set(tag.paperKeys)
   return record.threads.find((thread) => paperKeys(thread).some((key) => wanted.has(key)))
+}
+
+/**
+ * Whether a turn is an answer worth naming a chat after: words, or a
+ * lecture's beats (Patrick, 2026-12-24: a lecture is all beats and no
+ * text, so a chat that opened with one waited for a second answer before
+ * the titler ran).
+ *
+ * @param turn The turn.
+ * @returns True for an assistant turn with something in it.
+ */
+export function answered(turn: ChatMsg): boolean {
+  return turn.role === 'assistant' && Boolean(turn.text || turn.beats?.length)
+}
+
+/**
+ * A chat's turns as the titler reads them (2026-12-24). A question says
+ * what it was asked about, since "Give me a lecture on this paper" names no
+ * paper; a lecture says it is one, with its headings, so the titler can call
+ * it "Lecture on …". Before this a lecture reached the titler as its bare
+ * request and an empty answer.
+ *
+ * @param turns The chat's turns, oldest first.
+ * @param record The exploration, for a paper's title as it is now.
+ * @param questionsOnly Only the questions (Re-summarize reads every
+ *     question rather than the opening turns).
+ * @returns One line of text per turn, blanks dropped.
+ */
+export function titlerTurns(
+  turns: ChatMsg[],
+  record: Pick<ExplorationRecord, 'threads'> | undefined,
+  questionsOnly = false,
+): string[] {
+  return turns
+    .filter((turn) => !questionsOnly || turn.role === 'user')
+    .map((turn) => {
+      const index = turns.indexOf(turn)
+      if (turn.role === 'user') {
+        const body = splitAttached(turn.text).body
+        const place = shownPlace(turn.tag)
+        const lecture = turns[index + 1]?.beats?.length
+        const about = place ? (tagThread(record, place)?.title ?? place.title) : null
+        return [
+          lecture ? 'The reader asked for a lecture.' : '',
+          about ? `Asked about: ${about}.` : '',
+          body,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
+      if (turn.beats?.length)
+        return `A lecture, in parts: ${turn.beats.map((beat) => beat.heading).join('; ')}.`
+      return turn.text
+    })
+    .filter((line) => line.trim())
 }

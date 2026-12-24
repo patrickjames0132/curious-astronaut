@@ -291,6 +291,7 @@
 
 ## UI & rendering polish
 
+- `v10.13.0` [Chats keep their filters; lectures name their chats; the Library's tour stop; one line in the model picker](ui-polish/v10.13.0-chats-keep-filters-lectures-named.md)
 - `v10.8.0` [The blue buttons' hover, and lists that scroll inside steady Library and Skills modals](ui-polish/v10.8.0-blue-button-hovers-and-steady-modals.md)
 - `v9.99.0` [The folded rail's Explorations popover and the guided tour fade in and out](ui-polish/v9.99.0-the-explorations-popover-and-the-tour-fade.md)
 - `v9.89.1` [The data-source glyph stops spinning on every fold, and Help's "?" gets bolder](ui-polish/v9.89.1-the-data-source-glyph-stops-spinning.md)

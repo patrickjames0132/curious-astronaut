@@ -15,7 +15,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { paperKeys, tagReopening, tagThread } from './chats'
+import { paperKeys, tagReopening, tagThread, titlerTurns } from './chats'
 import { requestSkylabOpen } from '../skylab/openRequest'
 import {
   requestSourceClose,
@@ -44,7 +44,6 @@ import {
   type TurnTag,
 } from '../api'
 import { withoutHop } from '../graph/expansions'
-import { splitAttached } from '../mentions/attachments'
 import { chatTurns, searchOnly } from './chats'
 import { cleanNode, countRels, foldRetiredEdgeTypes, foldRetiredNodeRels } from '../graph/model'
 import type { VNode } from '../graph/model'
@@ -634,10 +633,11 @@ export const resummarizeChat = createAsyncThunk<boolean, string, { state: Naviga
       .flatMap((record) => record.threads)
       .find((each) => each.id === chatId)
     if (!thread || thread.identity) return false
-    const questions = chatTurns(state.transcript, thread)
-      .filter((turn) => turn.role === 'user')
-      .map((turn) => splitAttached(turn.text).body)
-      .filter(Boolean)
+    const record = Object.values(state.explorations.byId).find((each) =>
+      each.threads.includes(thread),
+    )
+    // Each question saying what it was about, a lecture's that it asked for one.
+    const questions = titlerTurns(chatTurns(state.transcript, thread), record, true)
     if (!questions.length) return false
     const title = await titleForConversation(questions)
     if (!title) return false
