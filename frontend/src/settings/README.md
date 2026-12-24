@@ -149,6 +149,10 @@ features on at once.
   `config.sources`. *Figures* holds the finder (vision model or layout
   rules), when to scan (page by page, or the whole book after upload), the
   pages scanned around a requested one (`SourcesNumber` with a `max`), and
+- **Sentinel** (v10.10.0, Nova keeps watch) has its own group on the Agents
+  page: its model and three `ExtrasNumber` knobs, the days an exploration
+  stays watched (`recent_days`), the papers kept per exploration (`picks`)
+  and the related-paper lookups per watched paper (`related_from`, 0 allowed).
   the **figure finder agent's model** — a `ModelInput` for `figure_finder`,
   here beside the setting it serves rather than in Agent Settings, which
   lists its agents explicitly and so doesn't show it. The section blurb says

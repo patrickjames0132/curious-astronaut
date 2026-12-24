@@ -28,6 +28,7 @@ from .skills import bp as skills_bp
 from .skylab import bp as skylab_bp
 from .skylab_kernels import bp as skylab_kernels_bp
 from .sources import bp as sources_bp
+from .watch import bp as watch_bp
 
 # Order is cosmetic — every route carries its own full /api/... path, so
 # there's no prefix overlap between blueprints.
@@ -45,6 +46,7 @@ ALL_BLUEPRINTS = [
     skills_bp,
     skylab_bp,
     skylab_kernels_bp,
+    watch_bp,
 ]
 
 

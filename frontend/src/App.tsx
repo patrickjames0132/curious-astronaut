@@ -40,6 +40,7 @@ import {
   errorSet,
   loadGraph,
   openChat,
+  openPaper,
   openTool,
   providerSet,
   switchProvider,
@@ -97,6 +98,7 @@ import {
   SKYLAB_RETURN_EVENT,
   type SkylabFollow,
 } from './skylab/openRequest'
+import { WATCH_OPEN_EVENT, type FindingAsked } from './watch/openFinding'
 import { lendExplorationOpener, setSkylabStatus, type SkylabTrip } from './skylab/readerTrip'
 import { keepChatInView } from './assistant/keepChatInView'
 import Tour from './tour/Tour'
@@ -716,6 +718,22 @@ export default function App() {
       window.removeEventListener(SKYLAB_CLOSE_EVENT, onClose)
     }
   }, [])
+
+  // A finding in Sentinel's inbox opens its paper in its exploration (Nova
+  // keeps watch, v10.10.0): that exploration first, then the paper's card
+  // home there, as a Frontier row opens one; Skylab steps aside for it.
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const asked = (event as CustomEvent<FindingAsked>).detail
+      if (!asked) return
+      setSkylab(null)
+      void openExploration(asked.exploration).then(() =>
+        dispatch(openPaper({ seed: asked.seed, provider: asked.provider })),
+      )
+    }
+    window.addEventListener(WATCH_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(WATCH_OPEN_EVENT, onOpen)
+  }, [dispatch, openExploration])
 
   // Nova's panel in front of a chat shown full screen (Skylab stage 5's
   // review, Patrick: "locked out of switching to the other chat"). Skylab

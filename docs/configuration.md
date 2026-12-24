@@ -222,7 +222,11 @@ workers it sends out, `paper_scout` and `web_scout`, `tutor`,
 from before it gets the entry at load, carrying the tutor's model), and
 `figure_finder` (v9.64.0: the vision model that boxes figures in uploaded
 PDFs — see `sources.figures` below; its model is set on Settings ▸ Library ▸
-Figures, and a file from before it gets the entry added at load). Each entry:
+Figures, and a file from before it gets the entry added at load), and
+`sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
+matter to each recent exploration; extras `recent_days` (30, ≤365), `picks`
+(5, ≤10) and `related_from` (5, 0–20); a file from before it gets the entry
+at load, carrying the summarizer's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

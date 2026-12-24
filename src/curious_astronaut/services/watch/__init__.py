@@ -1,0 +1,461 @@
+"""Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+
+Description:
+Nova keeps watch, stage 1 (v10.10.0): Frontier's engine run over each
+watched exploration, the few new papers that matter picked by Sentinel, and
+kept in an inbox.
+
+**What's watched.** Every exploration saved in the last ``recent_days``
+(Sentinel's knob, default 30; a library source's space never is), and in
+each, **the papers opened in it** (Patrick, 2026-12-22): every paper
+thread's seed, on the thread's own provider.
+
+**A check**, per exploration:
+
+1. **The window** runs from where its last check ended (the day after) to
+   today; a first check looks back a week (the watch's default rhythm), and
+   no window reaches back past :data:`MAX_WINDOW_DAYS`.
+2. **Candidates**: Frontier's :func:`~curious_astronaut.services.frontier.latest`
+   for each paper, citers and (on S2) the papers its newest
+   ``related_from`` citers are related to; merged by id, each with **ties**,
+   the reader's papers it cites or was found near. The exploration's own
+   papers, and papers already found for it, are left out.
+3. **A free shortlist**: by how many of the reader's papers a candidate is
+   tied to, then how alike its title reads to theirs (the local embedder,
+   when the ``sources`` extra is installed), then citations and recency —
+   the ticket's "relevance before volume": a famous paper's citers flood in
+   weekly, so citing one isn't relevance.
+4. **Sentinel picks** at most ``picks`` from the summarized shortlist, each
+   with a line on why. With no model set up (keyless) or when its call
+   fails, the shortlist's top ``picks`` are kept without a why, and the
+   inbox shows their summaries instead.
+5. **Kept**: the findings go in ``storage/watch``; the check is recorded.
+
+**One check at a time**, on a background thread (:func:`start_check`): the
+inbox polls :func:`status` for its progress. A paper whose provider call
+fails is skipped and logged; the rest of the check goes on. A check with
+nothing to watch says so (``nothing_to_watch``) rather than finishing
+unseen.
+
+**Stop** (:func:`stop_check`, Patrick, 2026-12-23): cooperative, since a
+provider or model call under way can't be cut off. The check looks at the
+stop flag before each paper's Frontier call, before the summaries and
+before Sentinel's call, so it ends within one call. The exploration it was
+on keeps nothing and records no check, so the next check covers its window
+afresh; explorations already checked keep their findings.
+
+**A deleted exploration's findings go with it** (:func:`_prune`, on every
+read of the inbox and before a check): the store keeps findings by
+exploration id, and one left behind opened nowhere (Patrick's browser test,
+2026-12-23).
+
+Authors:
+Charles Patrick James <charles.patrick.james@gmail.com>
+"""
+
+from __future__ import annotations
+
+import datetime
+import logging
+import threading
+import time
+from typing import Any
+
+from ...agents import factory
+from ...agents.orchestrators import sentinel
+from ...config import config
+from ...storage import sessions
+from ...storage import watch as store
+from .. import frontier
+from ..graph import Provider
+from ..sources import embeddings
+
+log = logging.getLogger(__name__)
+
+#: How far back a first check looks: the watch's default weekly rhythm.
+FIRST_WINDOW_DAYS = 7
+
+#: The furthest back any check looks, however long since the last.
+MAX_WINDOW_DAYS = 30
+
+_lock = threading.Lock()
+_state: dict[str, Any] = {"running": False, "done": 0, "total": 0, "current": None,
+                          "error": None, "nothing_to_watch": False, "stopping": False}
+_stop = threading.Event()
+
+
+class Stopped(Exception):
+    """The check was asked to stop (:func:`stop_check`)."""
+
+
+def _check_stop() -> None:
+    """Raise when the check was asked to stop.
+
+    Raises:
+        Stopped: When :func:`stop_check` was called.
+    """
+    if _stop.is_set():
+        raise Stopped
+
+
+def _extras() -> dict[str, Any]:
+    """Sentinel's knobs, read per check so Settings applies at once.
+
+    Returns:
+        ``{recent_days, picks, related_from}``.
+    """
+    return dict(factory.agent_entry(sentinel.AGENT_ID).extras)
+
+
+def _papers_of(blob: dict) -> list[dict]:
+    """The papers opened in an exploration: each paper thread's seed.
+
+    Args:
+        blob: The saved exploration (``{exploration: {threads}}``).
+
+    Returns:
+        ``[{paper: {id, arxiv_id, title}, provider}]``, each paper once.
+    """
+    exploration = blob.get("exploration")
+    threads = exploration.get("threads") if isinstance(exploration, dict) else None
+    found: dict[str, dict] = {}
+    for thread in threads if isinstance(threads, list) else []:
+        data = thread.get("data") if isinstance(thread, dict) else None
+        graph_ref = data.get("graph_ref") if isinstance(data, dict) else None
+        seed = graph_ref.get("seed") if isinstance(graph_ref, dict) else None
+        if not isinstance(seed, dict) or not isinstance(seed.get("id"), str):
+            continue
+        provider = data.get("provider") if isinstance(data, dict) else None
+        if provider not in ("s2", "openalex"):
+            provider = config.providers.default_provider
+        paper = {"id": seed["id"], "arxiv_id": seed.get("arxiv_id"),
+                 "title": seed.get("title") or thread.get("title")}
+        found.setdefault(seed["id"], {"paper": paper, "provider": provider})
+    return list(found.values())
+
+
+def _prune() -> None:
+    """Drop the findings and checks of explorations that no longer exist."""
+    live = {row["id"] for row in sessions.list_sessions()}
+    gone = store.explorations() - live
+    if gone:
+        log.info("watch: forgot %d finding(s) of %d deleted exploration(s)",
+                 store.forget(gone), len(gone))
+
+
+def watched(now: float | None = None) -> list[dict]:
+    """The explorations Sentinel watches, newest first.
+
+    Args:
+        now: The time to count back from (tests); now by default.
+
+    Returns:
+        ``[{id, name, papers}]``, ``papers`` as :func:`_papers_of`; an
+        exploration with no paper opened in it is left out.
+    """
+    horizon = (now or time.time()) - _extras()["recent_days"] * 86400
+    explorations = []
+    for row in sessions.list_sessions():
+        if row["updated_at"] < horizon:
+            continue
+        saved = sessions.get_session(row["id"])
+        papers = _papers_of((saved or {}).get("data") or {})
+        if papers:
+            explorations.append({"id": row["id"], "name": row["name"], "papers": papers})
+    return explorations
+
+
+def window(exploration_id: str, today: datetime.date | None = None) -> tuple[str, str]:
+    """The days a check of an exploration covers.
+
+    Args:
+        exploration_id: The exploration.
+        today: The window's last day (tests); today by default.
+
+    Returns:
+        ``(since, until)``, ISO days, both included.
+    """
+    today = today or datetime.date.today()
+    floor = today - datetime.timedelta(days=MAX_WINDOW_DAYS)
+    last = store.last_check(exploration_id)
+    if last:
+        since = datetime.date.fromisoformat(last["until"]) + datetime.timedelta(days=1)
+        # Checked already today: look at today again rather than at nothing.
+        since = min(since, today)
+    else:
+        since = today - datetime.timedelta(days=FIRST_WINDOW_DAYS)
+    return max(since, floor).isoformat(), today.isoformat()
+
+
+def candidates(exploration: dict, since: str, until: str,
+               related_from: int) -> list[dict[str, Any]]:
+    """The new papers around an exploration's papers, merged, with their ties.
+
+    Args:
+        exploration: As :func:`watched` gives it.
+        since: The window's first day.
+        until: Its last day.
+        related_from: Frontier's ``related_from`` for each paper.
+
+    Returns:
+        ``[{row, provider, ties}]``: the Frontier row, the provider that
+        listed it, and the titles of the reader's papers it's tied to; the
+        exploration's own papers and those found for it before left out.
+    """
+    own = {entry["paper"]["id"] for entry in exploration["papers"]}
+    own_arxiv = {entry["paper"]["arxiv_id"] for entry in exploration["papers"]
+                 if entry["paper"].get("arxiv_id")}
+    known = store.known_papers(exploration["id"])
+    merged: dict[str, dict[str, Any]] = {}
+    for entry in exploration["papers"]:
+        _check_stop()
+        paper, provider = entry["paper"], entry["provider"]
+        try:
+            card = frontier.latest(paper, provider, since, until, related_from=related_from)
+        except Exception:
+            log.warning("watch: couldn't list what's new around %r", paper.get("title"),
+                        exc_info=True)
+            continue
+        for row in card["papers"]:
+            row_id = row.get("id")
+            if (not row_id or row_id in own or row_id in known
+                    or (row.get("arxiv_id") and row["arxiv_id"] in own_arxiv)):
+                continue
+            found = merged.setdefault(row_id, {"row": row, "provider": card["source"] or provider,
+                                               "ties": []})
+            title = paper.get("title") or "one of your papers"
+            if title not in found["ties"]:
+                found["ties"].append(title)
+    return list(merged.values())
+
+
+def _similarity(exploration: dict, found: list[dict[str, Any]]) -> list[float] | None:
+    """How alike each candidate's title reads to the exploration's papers.
+
+    Args:
+        exploration: The exploration.
+        found: The candidates.
+
+    Returns:
+        Each candidate's best cosine against the reader's papers' titles, or
+        None when the local embedder isn't there.
+    """
+    titles = [entry["paper"].get("title") or "" for entry in exploration["papers"]]
+    texts = [entry["row"].get("title") or "" for entry in found]
+    if not found or not any(titles):
+        return None
+    try:
+        vectors = embeddings.embed_texts(titles + texts)
+    except Exception:
+        log.warning("watch: the embedder failed; ranking without it", exc_info=True)
+        return None
+    if not vectors:
+        return None
+    reader, theirs = vectors[: len(titles)], vectors[len(titles):]
+    return [max(sum(left * right for left, right in zip(vector, mine, strict=True))
+                for mine in reader) for vector in theirs]
+
+
+def shortlist(exploration: dict, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The candidates, best first, by the free signals.
+
+    Args:
+        exploration: The exploration.
+        found: The candidates.
+
+    Returns:
+        At most ``sentinel.MAX_CANDIDATES``, best first.
+    """
+    alike = _similarity(exploration, found) or [0.0] * len(found)
+    ranked = sorted(
+        zip(found, alike, strict=True),
+        key=lambda pair: (len(pair[0]["ties"]), pair[1],
+                          pair[0]["row"].get("citation_count") or 0,
+                          pair[0]["row"].get("pub_date") or ""),
+        reverse=True,
+    )
+    return [entry for entry, _ in ranked[: sentinel.MAX_CANDIDATES]]
+
+
+def _summarized(short: list[dict[str, Any]]) -> None:
+    """Fill each shortlisted row's summary in place: a TL;DR, else the abstract.
+
+    Args:
+        short: The shortlist; each row gains ``tldr`` and ``abstract``.
+    """
+    by_provider: dict[Provider, list[dict[str, Any]]] = {}
+    for entry in short:
+        by_provider.setdefault(entry["provider"], []).append(entry)
+    for provider, entries in by_provider.items():
+        ids = [entry["row"]["detail_id"] for entry in entries if entry["row"].get("detail_id")]
+        try:
+            summaries = frontier.details(provider, ids, write=False) if ids else {}
+        except Exception:
+            log.warning("watch: couldn't fetch summaries", exc_info=True)
+            summaries = {}
+        for entry in entries:
+            summary = summaries.get(entry["row"].get("detail_id") or "", {})
+            entry["row"]["tldr"] = summary.get("tldr")
+            entry["row"]["abstract"] = summary.get("abstract")
+
+
+def _picked(exploration: dict, short: list[dict[str, Any]], picks: int) -> list[dict]:
+    """The findings: Sentinel's picks, or the shortlist's top without it.
+
+    Args:
+        exploration: The exploration.
+        short: The summarized shortlist.
+        picks: The most to keep.
+
+    Returns:
+        ``[{paper, ties, why}]``, ``paper`` the row with the ``provider``
+        that listed it, so the inbox opens it there.
+    """
+    for entry in short:
+        entry["row"]["provider"] = entry["provider"]
+    if sentinel.ready():
+        target = sentinel.Target(
+            name=exploration["name"],
+            papers=[entry["paper"].get("title") or "untitled" for entry in exploration["papers"]])
+        reads = [sentinel.Candidate(title=entry["row"].get("title") or "untitled",
+                                    ties=entry["ties"], venue=entry["row"].get("venue"),
+                                    pub_date=entry["row"].get("pub_date"),
+                                    summary=entry["row"].get("tldr")
+                                    or entry["row"].get("abstract"))
+                 for entry in short]
+        try:
+            chosen = sentinel.pick(target, reads, picks)
+            return [{"paper": short[choice.index]["row"], "ties": short[choice.index]["ties"],
+                     "why": choice.why} for choice in chosen]
+        except Exception:
+            log.warning("watch: Sentinel's call failed for %r; keeping the free ranking",
+                        exploration["name"], exc_info=True)
+    return [{"paper": entry["row"], "ties": entry["ties"], "why": None}
+            for entry in short[:picks]]
+
+
+def check_exploration(exploration: dict, today: datetime.date | None = None) -> int:
+    """Check one exploration and keep what matters.
+
+    Args:
+        exploration: As :func:`watched` gives it.
+        today: The window's last day (tests).
+
+    Returns:
+        How many new findings were kept.
+    """
+    extras = _extras()
+    since, until = window(exploration["id"], today)
+    found = candidates(exploration, since, until, extras["related_from"])
+    short = shortlist(exploration, found)
+    _check_stop()
+    _summarized(short)
+    _check_stop()
+    findings = _picked(exploration, short, extras["picks"])
+    _check_stop()
+    added = store.add_items(exploration["id"], exploration["name"], findings)
+    store.record_check(exploration["id"], since, until, added)
+    log.info("watch: %s, %s to %s: %d candidate(s), %d kept", exploration["name"], since,
+             until, len(found), added)
+    return added
+
+
+def _run(explorations: list[dict]) -> None:
+    """The background check over every watched exploration.
+
+    Args:
+        explorations: The explorations to check.
+    """
+    try:
+        for exploration in explorations:
+            if _stop.is_set():
+                break
+            with _lock:
+                _state["current"] = exploration["name"]
+            try:
+                check_exploration(exploration)
+            except Stopped:
+                log.info("watch: stopped during %r; it keeps nothing", exploration["name"])
+                break
+            except Exception:
+                log.exception("watch: the check of %r failed", exploration["name"])
+                with _lock:
+                    _state["error"] = f"The check of “{exploration['name']}” didn’t work out."
+            with _lock:
+                _state["done"] += 1
+    finally:
+        with _lock:
+            _state["running"] = False
+            _state["current"] = None
+            _state["stopping"] = False
+
+
+def start_check(*, wait: bool = False) -> bool:
+    """Check every watched exploration, on a background thread.
+
+    Args:
+        wait: Run on this thread instead and return when done (tests).
+
+    Returns:
+        False when a check is already running (nothing new starts).
+    """
+    with _lock:
+        if _state["running"]:
+            return False
+        _state.update(running=True, done=0, total=0, current=None, error=None,
+                      nothing_to_watch=False, stopping=False)
+        _stop.clear()
+    try:
+        _prune()
+        explorations = watched()
+    except Exception:
+        with _lock:
+            _state.update(running=False, error="The watched explorations couldn’t be read.")
+        raise
+    with _lock:
+        _state["total"] = len(explorations)
+        _state["nothing_to_watch"] = not explorations
+    if not explorations:
+        log.info("watch: nothing to watch (no exploration saved in the last %d days "
+                 "has a paper opened in it)", _extras()["recent_days"])
+    if wait:
+        _run(explorations)
+    else:
+        threading.Thread(target=_run, args=(explorations,), name="watch-check",
+                         daemon=True).start()
+    return True
+
+
+def stop_check() -> bool:
+    """Ask the running check to stop; it ends within one provider or model call.
+
+    Returns:
+        False when no check is running.
+    """
+    with _lock:
+        if not _state["running"]:
+            return False
+        _state["stopping"] = True
+        _stop.set()
+    return True
+
+
+def status() -> dict[str, Any]:
+    """The inbox: the findings, and the check's progress.
+
+    Returns:
+        ``{items, unread, checking: {running, done, total, current, error,
+        nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days}``.
+    """
+    _prune()
+    found = store.items()
+    with _lock:
+        checking = dict(_state)
+    return {
+        "items": found,
+        "unread": sum(1 for item in found if not item["read"]),
+        "checking": checking,
+        "last_checked": store.last_checked(),
+        "sentinel_ready": sentinel.ready(),
+        "recent_days": _extras()["recent_days"],
+    }

@@ -27,6 +27,9 @@ Then dig in:
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
   PDFs and the web, and cites its sources. Highlight part of an answer to have
   it explained or simplified, or to ask about it.
+- **Sentinel**: Nova keeps watch over the explorations you've opened lately.
+  Press Check now and it looks for new papers around yours, keeping the few
+  that matter, each with a line on why.
 - **Skills**: tell Nova how to work with you, in Markdown files of your own
   (shorter answers, a way into the literature, a house coding style). Switch
   each on or off; Nova still searches and cites whatever they say.
