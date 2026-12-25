@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.18.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.19.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2738,7 +2738,16 @@ than deleted so the plan doesn't get re-proposed.
            Nova's recap and one step to start with (a fixed order without
            a model); see
            [docs/history](docs/history/nova-and-lectures/v10.16.0-nova-keeps-watch-welcome-back.md).
-           Still to come in stage 3: pins, the weekly briefing and news,
+           ~~**Pins**~~ **Shipped v10.19.0**: pin explorations or papers
+           from the rail's ⋮ menus or the Sentinel modal's new Watching
+           tab, and Sentinel watches only the pins; a pinned exploration
+           covers its papers (greyed 📌s); Clear all in the inbox and on
+           Watching; see
+           [docs/history](docs/history/nova-and-lectures/v10.19.0-nova-keeps-watch-pins.md).
+           **Sources aren't pinnable or watched yet** (Patrick: "let's put a
+           pin in it" until sources join Sentinel's workflow; a library
+           PDF has no paper id, and a title lookup was built and taken
+           out). Still to come in stage 3: the weekly briefing and news,
            "your question got answered", a full-page inbox; the
            notification sound.
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the

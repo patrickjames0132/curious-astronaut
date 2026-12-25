@@ -69,6 +69,23 @@ CREATE TABLE IF NOT EXISTS watch_seen (
 """
 
 
+# Pins (v10.19.0): what the reader pinned for Sentinel to watch, in place
+# of every recent exploration. ``kind`` is exploration (``ref`` empty) or
+# paper (``ref`` the paper's thread). ``paper`` is unused for now: kept for
+# sources, once Sentinel watches them.
+_PINS = """
+CREATE TABLE IF NOT EXISTS watch_pins (
+    exploration_id  TEXT NOT NULL,
+    kind            TEXT NOT NULL,
+    ref             TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    paper           TEXT,
+    pinned_at       REAL NOT NULL,
+    PRIMARY KEY (exploration_id, kind, ref)
+)
+"""
+
+
 @contextmanager
 def _connect() -> Iterator[sqlite3.Connection]:
     """Open the watch store, both tables ensured.
@@ -79,6 +96,7 @@ def _connect() -> Iterator[sqlite3.Connection]:
     with utils.connect(config.storage.watch_db, _SCHEMA) as conn:
         conn.execute(_CHECKS)
         conn.execute(_SEEN)
+        conn.execute(_PINS)
         yield conn
 
 
@@ -249,13 +267,14 @@ def explorations() -> set[str]:
     """
     with _connect() as conn:
         rows = conn.execute("SELECT exploration_id FROM watch_items UNION "
-                            "SELECT exploration_id FROM watch_checks").fetchall()
+                            "SELECT exploration_id FROM watch_checks UNION "
+                            "SELECT exploration_id FROM watch_pins").fetchall()
     return {row["exploration_id"] for row in rows}
 
 
 def forget(exploration_ids: set[str]) -> int:
     """Drop everything kept for explorations that are gone: their findings,
-    dismissed ones too, and their checks.
+    dismissed ones too, their checks and their pins.
 
     Args:
         exploration_ids: The explorations.
@@ -270,6 +289,7 @@ def forget(exploration_ids: set[str]) -> int:
     with _connect() as conn:
         cursor = conn.execute(f"DELETE FROM watch_items WHERE exploration_id IN ({marks})", ids)
         conn.execute(f"DELETE FROM watch_checks WHERE exploration_id IN ({marks})", ids)
+        conn.execute(f"DELETE FROM watch_pins WHERE exploration_id IN ({marks})", ids)
         return cursor.rowcount
 
 
@@ -289,3 +309,96 @@ def seen(now: float | None = None) -> float | None:
         conn.execute("INSERT INTO watch_seen (id, seen_at) VALUES (1, ?) "
                      "ON CONFLICT(id) DO UPDATE SET seen_at = excluded.seen_at", (now,))
     return row["seen_at"] if row else None
+
+
+def pins() -> list[dict]:
+    """Every pin, oldest first.
+
+    Returns:
+        ``[{exploration_id, kind, ref, title, paper, pinned_at}]``, ``paper``
+        parsed (unused for now; None).
+    """
+    with _connect() as conn:
+        # Only what can be pinned now: a source pinned while that was allowed
+        # (v10.19.0's browser test) is left out.
+        rows = conn.execute("SELECT * FROM watch_pins WHERE kind IN ('exploration', 'paper') "
+                            "ORDER BY pinned_at").fetchall()
+    return [{**dict(row), "paper": json.loads(row["paper"]) if row["paper"] else None}
+            for row in rows]
+
+
+def pin(exploration_id: str, kind: str, ref: str, title: str,
+        paper: dict | None = None) -> None:
+    """Pin something for Sentinel; pinning it again updates its title and paper.
+
+    Args:
+        exploration_id: The exploration it's in.
+        kind: ``exploration`` or ``paper``.
+        ref: The paper's thread; empty for an exploration.
+        title: Its name, for the Watching list.
+        paper: Unused for now (sources, later).
+    """
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO watch_pins (exploration_id, kind, ref, title, paper, pinned_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(exploration_id, kind, ref) DO UPDATE "
+            "SET title = excluded.title, paper = excluded.paper",
+            (exploration_id, kind, ref, title, json.dumps(paper) if paper else None,
+             time.time()))
+
+
+def unpin(exploration_id: str, kind: str, ref: str) -> bool:
+    """Take a pin away.
+
+    Args:
+        exploration_id: The exploration it's in.
+        kind: Its kind.
+        ref: Its ref.
+
+    Returns:
+        Whether there was one.
+    """
+    with _connect() as conn:
+        cursor = conn.execute(
+            "DELETE FROM watch_pins WHERE exploration_id = ? AND kind = ? AND ref = ?",
+            (exploration_id, kind, ref))
+    return cursor.rowcount > 0
+
+
+def unpin_within(exploration_id: str) -> int:
+    """Take away the pins inside an exploration (its papers'),
+    leaving the exploration's own: pinning it covers them.
+
+    Args:
+        exploration_id: The exploration.
+
+    Returns:
+        How many went.
+    """
+    with _connect() as conn:
+        cursor = conn.execute(
+            "DELETE FROM watch_pins WHERE exploration_id = ? AND kind != 'exploration'",
+            (exploration_id,))
+    return cursor.rowcount
+
+
+def unpin_all() -> int:
+    """Take every pin away.
+
+    Returns:
+        How many went.
+    """
+    with _connect() as conn:
+        return conn.execute("DELETE FROM watch_pins").rowcount
+
+
+def dismiss_all() -> int:
+    """Hide every finding for good (the inbox's Clear all).
+
+    Returns:
+        How many were hidden.
+    """
+    with _connect() as conn:
+        return conn.execute(
+            "UPDATE watch_items SET dismissed = 1, read_at = COALESCE(read_at, ?) "
+            "WHERE dismissed = 0", (time.time(),)).rowcount

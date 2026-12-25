@@ -79,6 +79,7 @@ function inbox(fields: Partial<Inbox> = {}): Inbox {
     recent_days: 30,
     every_days: 7,
     next_check: null,
+    pins: [],
     ...fields,
   }
 }
@@ -193,6 +194,15 @@ it('marks read, dismisses and opens a finding in its exploration', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
   await waitFor(() => expect(read).toHaveBeenLastCalledWith(undefined))
   window.removeEventListener(WATCH_OPEN_EVENT, listen)
+})
+
+it('clears every finding with Clear all', async () => {
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
+  const cleared = vi.spyOn(api, 'dismissAllWatchItems').mockResolvedValue()
+  render(<WatchInbox onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear all' }))
+  expect(screen.queryByText('Paper 1')).toBeNull()
+  await waitFor(() => expect(cleared).toHaveBeenCalledTimes(1))
 })
 
 it('says why there is no why without a model', async () => {

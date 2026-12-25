@@ -671,10 +671,14 @@ An `id` is the file's name without `.md`, never a path: anything else is a
 
 | Route | What it does |
 |---|---|
-| `GET /api/watch` | the inbox: `{items: [{id, exploration_id, exploration_name, paper, ties, why, found_at, read}], unread, checking: {running, done, total, current, error, nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days, every_days, next_check}` (`next_check` null with the schedule off); dismissed findings left out, and so are those of a deleted exploration |
+| `GET /api/watch` | the inbox: `{items: [{id, exploration_id, exploration_name, paper, ties, why, found_at, read}], unread, checking: {running, done, total, current, error, nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days, every_days, next_check, pins: [{exploration_id, kind, ref}]}` (`next_check` null with the schedule off; `pins` since v10.19.0, the rail's 📌); dismissed findings left out, and so are those of a deleted exploration |
 | `POST /api/watch/check` | Check now: start a check of every watched exploration on a background thread; **202** with the inbox, **409** when one already runs |
 | `POST /api/watch/check/stop` | stop the running check: it ends within one provider or model call, the exploration under way keeping nothing; **202** with the inbox (`checking.stopping`), **409** when none runs |
 | `POST /api/watch/seen` | the app is open (v10.16.0; each page load and return to the tab): records it and answers `{welcome}`, Welcome back after three days away (`{away_days, recap, next: {text, action, by}, explorations: [{exploration_id, name, last_used, summary, facts, new: {count, titles}, stopped: [{kind, text, action}]}], elsewhere: [{exploration_id, name, count}]}`) or null; with Sentinel's model set up its recap is a model call, so it can take a few seconds |
+| `GET /api/watch/watching` | the Sentinel modal's Watching tab (v10.19.0): `{mode: "pins"\|"recent", recent_days, explorations: [{id, name, pinned, watched, papers: [{ref, title, pinned, inherited, watched}]}]}` |
+| `POST /api/watch/pins` | pin `{exploration_id, kind: exploration\|paper, ref?}` (a paper's thread) for Sentinel: `{pin, pins}`; pinning the last unpinned paper pins the exploration; 400 malformed, 404 not there |
+| `DELETE /api/watch/pins` | unpin the same: `{pins}` (unpinning a paper under a pinned exploration unpins it, pinning the rest); `{all: true}` takes every pin (Clear all) |
+| `DELETE /api/watch/items` | dismiss every finding (the inbox's Clear all, v10.19.0): `{cleared}` |
 | `POST /api/watch/read` | mark findings read, `{ids}`, or every unread one without `ids`; 400 when `ids` isn't a list of strings |
 | `DELETE /api/watch/items/<id>` | dismiss a finding for good (204; 404 when there's none) |
 

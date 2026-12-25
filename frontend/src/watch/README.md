@@ -11,7 +11,11 @@ window, the free shortlist, Sentinel's picks) is in
 
 ```
 WatchModal.tsx    — the inbox as a centred modal: the house dialog's shell
-                    and header (ui/DialogHeader, its ✕), portalled to the body
+                    and header (ui/DialogHeader, its ✕), portalled to the
+                    body; two tabs (v10.19.0), Inbox and Watching
+WatchWatching.tsx — the Watching tab (v10.19.0): what Sentinel watches, a
+                    📌 toggle on each exploration and paper, Clear all,
+                    what isn't watched dimmed
 WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
                     days away, Nova's recap and the step to start with,
                     then each exploration used last: Nova's summary (else
@@ -24,7 +28,9 @@ WatchRailItem.tsx — the rail's Sentinel item (the beacon and its unread
                     arcs lit from the centre out, and open, a Checking…
                     pill as Skylab's and the Library's) opening the modal
 useWatch.ts       — the inbox's store, shared by the item and the inbox,
-                    polled while shown; checkNow, markRead, dismiss
+                    polled while shown; checkNow, markRead, dismiss; the
+                    pins (usePins, setPin, togglePin, isPinned), which the
+                    rail's rows read for their 📌
 openFinding.ts    — the request to open a finding's paper in its exploration
                     (a window event App answers)
 SentinelGlyph.tsx — the beacon
@@ -34,6 +40,24 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Decisions
 
+- **Pins** (v10.19.0, Patrick, 2026-12-24): with any pin, Sentinel watches
+  only the pins (`services/watch/pins.py` says how). Pinned **in the
+  rail**: Pin for Sentinel is the first item of each exploration's and
+  paper's ⋮ menu (`SessionRow`'s `onPin`; chats have none, and sources
+  none for now: "let's put a pin in it"), a 📌 after a pinned name; and
+  **on the Watching tab**, which also shows what's watched now. Not on the
+  paper's home card (Patrick: not necessary). A pin shows at once and
+  settles to the server's list. A **pinned exploration covers every paper
+  in it** (Patrick): their pins show greyed, in the rail (`pinInherited`)
+  and on the tab, and the pins it made redundant are cleared. Unpinning
+  one of them (its menu's Unpin, or its greyed pin) unpins the exploration
+  and leaves the rest pinned one by one; pinning the last unpinned paper
+  pins the exploration instead (the server's answer, which the store
+  takes); unpinning an exploration clears everything in it.
+- **Clear all** (v10.19.0, Patrick): beside Mark all read in the inbox, in
+  its font and size, dismissing every finding as × does one (no confirm:
+  Patrick likes plain); and on the Watching tab with any pin, taking every
+  pin away.
 - **Welcome back** (v10.16.0, Patrick, 2026-12-24): a centred modal in the
   inbox's shell, **about the app, not one exploration**: `App` reports the
   app open (`recordSeen`) on every page load and every return to the tab,
@@ -103,7 +127,8 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Verified by
 
-`test/watch/WelcomeModal.test.tsx` (the next step, what's new, where the
+`test/watch/WatchWatching.test.tsx` (the mode, dimming, covered pins, Clear all,
+pinning and reloading), `test/watch/WelcomeModal.test.tsx` (the next step, what's new, where the
 reader stopped, each button and closing) and `test/watch/WatchInbox.test.tsx`: grouping with why or summary and ties,
 Last checked, Check now and its progress, read, dismiss and open (the event
 and its payload), the keyless note, and the rail item's count.

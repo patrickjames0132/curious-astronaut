@@ -120,6 +120,10 @@
   color: var(--muted);
   font-size: 12px;
 }
+.watch-head-actions {
+  display: inline-flex;
+  gap: 14px;
+}
 .watch-mark-all {
   padding: 0;
   border: 0;
@@ -450,4 +454,127 @@
 .welcome-row-go:focus-visible {
   text-decoration: underline;
   outline: none;
+}
+
+/* The modal's tabs (v10.19.0): Inbox and Watching, underlined in the
+   accent like Frontier's. */
+.watch-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+.watch-tab {
+  position: relative;
+  padding: 8px 12px 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.watch-tab::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform var(--motion-pop) var(--ease-rise);
+}
+.watch-tab:hover,
+.watch-tab:focus-visible {
+  color: var(--text-strong);
+  outline: none;
+}
+.watch-tab.active {
+  color: var(--text-strong);
+}
+.watch-tab.active::after {
+  transform: scaleX(1);
+}
+
+/* The Watching tab: each exploration, its papers and pinned sources, a pin
+   on each; what isn't watched is dimmed. */
+.watching {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.watching-mode {
+  margin: 0;
+}
+.watching-exploration {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.watching-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+.watching-head .watching-name {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.watching-paper {
+  padding-left: 14px;
+  font-size: 13px;
+}
+.watching-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unwatched > .watching-name,
+.watching-exploration.unwatched .watching-name {
+  opacity: 0.55;
+}
+.watching-pin {
+  flex: none;
+  width: 28px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+  filter: grayscale(1);
+  opacity: 0.4;
+  transition:
+    opacity var(--motion-pop) ease,
+    filter var(--motion-pop) ease;
+}
+.watching-pin:hover,
+.watching-pin:focus-visible {
+  opacity: 0.9;
+  border-color: var(--border);
+  outline: none;
+}
+.watching-pin.pinned {
+  filter: none;
+  opacity: 1;
+}
+/* Covered by its exploration's pin: on, but greyed. */
+.watching-pin.inherited {
+  filter: grayscale(0.6);
+  opacity: 0.45;
+}
+.watching-pin.inherited:hover,
+.watching-pin.inherited:focus-visible {
+  opacity: 0.8;
 }

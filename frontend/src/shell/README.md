@@ -114,7 +114,10 @@ deletions. `saveQueue.test.ts` covers ordered writes and browser-close recovery.
 
 Explorations and threads share `SessionRow`: identical typography, spacing,
 hover controls, Rename/Delete menu and inline name editing (Enter or blur saves;
-Escape cancels). Deleting an active thread returns to a General chat and
+Escape cancels). Since v10.19.0 an exploration's and paper's menu
+opens with 📌 Pin for Sentinel (`onPin`, from `watch/useWatch`), and a
+pinned row shows a 📌 after its name; a greyed one (`pinInherited`) when
+its exploration's pin covers it. Deleting an active thread returns to a General chat and
 discards its transcript.
 
 **The ⋮ menu floats free of its list** (Patrick). It is `position: fixed`

@@ -906,6 +906,19 @@
    the only status the rail carries: saving is silent by design, but a reader
    who walks away from a running answer has no other way to know it is still
    going — or that it has finished. */
+/* Pinned for Sentinel (v10.19.0): a small 📌 after the name, before any
+   working dots. */
+.rail-pin {
+  flex: none;
+  margin-left: 4px;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.rail-pin.inherited {
+  filter: grayscale(0.6);
+  opacity: 0.4;
+}
 .rail-working {
   display: inline-flex;
   align-items: center;
