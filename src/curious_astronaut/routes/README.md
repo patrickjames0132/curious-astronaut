@@ -685,10 +685,11 @@ why). The design is in `services/watch/README.md`.
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/skylab/python` | where the notebooks' own Python stands: `{state, detail, packages, lab}` (`lab` false without the extra) |
-| `POST /api/skylab/python` | build it in the background (uv); 503 `{extra: "lab"}` without the extra |
+| `GET /api/skylab/python` | where the notebooks' own Python stands: `{state, detail, packages, lab, server}` (`lab` false without the extra); with a Jupyter server set (v10.18.0), `ready` and `server: host:port`, since nothing is built here |
+| `POST /api/skylab/python` | build it in the background (uv); 503 `{extra: "lab"}` without the extra; does nothing with a server set |
+| `POST /api/skylab/kernel-server/check` | Settings' Check (v10.18.0): `{url, token}` in, `{kernel, host, warning}` out; 400 for a bad address, 502 with the server's reason, 503 without the extra |
 | `POST /api/skylab/notebooks` | start an empty notebook (`Untitled.ipynb`, numbered if taken) |
-| `POST /api/skylab/kernels` | start a kernel for a notebook, in its folder: `{kernel}`; **409 `{notReady}`** until the Python is built |
+| `POST /api/skylab/kernels` | start a kernel for a notebook, in its folder: `{kernel}`; **409 `{notReady}`** until the Python is built; **502** when the Jupyter server fails |
 | `POST /api/skylab/kernels/<id>/execute` | run a cell: `{cell}` |
 | `GET /api/skylab/kernels/<id>/cells/<cell>` | the cell's output as SSE: `count`, `output` (`.ipynb` form), `clear`, `ping`, then `done` or `gone` |
 | `POST /api/skylab/kernels/<id>/interrupt` | stop the running cell; the variables stay |

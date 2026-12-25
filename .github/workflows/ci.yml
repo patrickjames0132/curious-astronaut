@@ -111,3 +111,19 @@ jobs:
           done
           docker logs ca
           exit 1
+
+      # Skylab's kernel image (v10.18.0), a target of the same Dockerfile:
+      # built, started with a token, and asked for its kernels, so a broken
+      # install or a server that won't start fails here, not on a reader.
+      - name: Build the kernel image
+        run: docker build --target kernel -t curious-astronaut-kernel:ci .
+
+      - name: Start it and ask for its kernels
+        run: |
+          docker run -d --name kernel -p 127.0.0.1:8888:8888 -e JUPYTER_TOKEN=ci-token curious-astronaut-kernel:ci
+          for attempt in $(seq 1 30); do
+            if curl -sf -H "Authorization: token ci-token" http://127.0.0.1:8888/api/kernelspecs; then exit 0; fi
+            sleep 2
+          done
+          docker logs kernel
+          exit 1

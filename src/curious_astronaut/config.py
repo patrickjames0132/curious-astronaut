@@ -1164,6 +1164,22 @@ class OpenWithConfig(ConfigModel):
     )
 
 
+class KernelServerConfig(ConfigModel):
+    """A Jupyter server Skylab's notebooks run on instead of this computer (v10.18.0)."""
+
+    url: str = Field(
+        default="",
+        description="The server's address, e.g. 'http://127.0.0.1:8888'. Empty runs "
+        "notebooks on this computer. Its root folder must be Skylab's folder, mounted: "
+        "a notebook's kernel starts in the matching folder there.",
+    )
+    token: str = Field(
+        default="",
+        description="The server's token. Anyone holding it can run code on that "
+        "machine, so it is kept like an API key.",
+    )
+
+
 class SkylabConfig(ConfigModel):
     """Skylab, the reader's notes and notebooks (the folder itself is ``storage.skylab_dir``)."""
 
@@ -1177,6 +1193,11 @@ class SkylabConfig(ConfigModel):
         description="Found apps the reader removed from 'Open in…' (v9.21.0), by id "
         "('vscode', 'cursor', 'pycharm', 'pycharm-ce'). Remembered, so they don't come "
         "back on the next start; an app installed later still appears.",
+    )
+    kernel_server: KernelServerConfig = Field(
+        default_factory=KernelServerConfig,
+        description="Where notebooks run (v10.18.0): a Jupyter server, or this computer "
+        "when its url is empty.",
     )
 
 

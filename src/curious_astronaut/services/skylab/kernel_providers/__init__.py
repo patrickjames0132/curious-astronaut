@@ -3,9 +3,9 @@
 Description:
 Where Skylab's kernels run (v9.91.1, the Lab's stage 7, step 1): the seam
 (``base``: a provider starts a kernel and returns a connection) and its
-providers. Today there is one, ``local``: a process on this machine through
-``jupyter_client``. A remote Jupyter server is next. See this package's
-README.
+providers: ``local``, a process on this machine through ``jupyter_client``,
+and (v10.18.0) ``remote``, a kernel on a Jupyter server the reader runs. See
+this package's README.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -13,5 +13,16 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from .base import KernelConnection, KernelProvider, NotReady
 from .local import LocalConnection, LocalProvider
+from .remote import KernelServer, KernelServerError, RemoteConnection, RemoteProvider
 
-__all__ = ["KernelConnection", "KernelProvider", "LocalConnection", "LocalProvider", "NotReady"]
+__all__ = [
+    "KernelConnection",
+    "KernelProvider",
+    "KernelServer",
+    "KernelServerError",
+    "LocalConnection",
+    "LocalProvider",
+    "NotReady",
+    "RemoteConnection",
+    "RemoteProvider",
+]

@@ -2603,6 +2603,13 @@ button.chat-tag:hover {
   background: color-mix(in srgb, #d9a23f 10%, transparent);
   border-radius: 4px;
 }
+
+/* On a Jupyter server (v10.18.0) it's information, not a warning: the
+   accent's colour, not amber. */
+.run-warning.remote {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
 .run-budget {
   margin-top: 6px;
   padding: 6px 8px 2px;

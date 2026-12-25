@@ -17,7 +17,9 @@ site-packages is not writable, and v8.0.0 shipped with
 The **Docker image** (`Dockerfile`) installs the same package, so two of its
 promises are checked here without a Docker daemon: `.dockerignore` keeps the
 local secrets and state (`config.json`, `.env`, `data/`) out of the build
-context, and the Dockerfile's pinned uv is the one `.tool-versions` pins.
+context, the Dockerfile's pinned uv is the one `.tool-versions` pins, and
+(v10.18.0) its `kernel` target installs the notebooks' own packages and is
+never the default target.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -183,3 +185,25 @@ class TestDockerImage:
         dockerfile = (self.REPO / "Dockerfile").read_text(encoding="utf-8")
 
         assert f"ghcr.io/astral-sh/uv:{tool_versions['uv'].strip()} " in dockerfile
+
+    def test_the_kernel_image_has_the_notebooks_packages(self) -> None:
+        """The kernel image is where notebooks run, so it carries what they expect.
+
+        A package added to the notebooks' own Python (``PACKAGES``) and not
+        here would be missing only when notebooks run on the server.
+        """
+        from curious_astronaut.services.skylab.environment import PACKAGES
+
+        dockerfile = (self.REPO / "Dockerfile").read_text(encoding="utf-8")
+        stage = dockerfile.split(" AS kernel", 1)[1].split("\nFROM ", 1)[0]
+        install = next(line for line in stage.splitlines() if "pip install" in line).split()
+
+        assert set(PACKAGES) | {"jupyter-server"} <= set(install)
+
+    def test_a_plain_build_still_builds_the_app(self) -> None:
+        """``docker build`` builds the last stage, which must be the app's runtime."""
+        dockerfile = (self.REPO / "Dockerfile").read_text(encoding="utf-8")
+        stages = [line.split()[-1] for line in dockerfile.splitlines() if line.startswith("FROM ")]
+
+        assert stages[-1] == "runtime"
+        assert "kernel" in stages

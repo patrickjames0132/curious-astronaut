@@ -4,7 +4,7 @@
 # `docker run`, and the image ECR/ECS deploys. See docs/docker.md.
 #
 # Three stages, so the shipped image carries neither Node nor uv nor the
-# source tree:
+# source tree (a fourth, `kernel`, is a separate image: see below):
 #   1. frontend  builds frontend/dist with Node.
 #   2. build     installs the package into /app/.venv with uv, NOT editable,
 #                so hatch_build.py bundles the frontend into it exactly as it
@@ -54,6 +54,25 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable \
       $(for extra in $EXTRAS; do printf -- '--extra %s ' "$extra"; done) \
  && test -f /app/.venv/lib/python*/site-packages/curious_astronaut/_frontend/index.html
+
+# --- the kernel image (a target of its own, v10.18.0) -------------------------
+# Skylab's notebooks on a Jupyter server instead of in the app (the Lab's
+# stage 7): `docker build --target kernel -t curious-astronaut-kernel .`.
+# Not part of the app image, and never given its keys: the point is that the
+# code Nova runs can't reach config.json. The packages are the notebooks'
+# own Python's (services/skylab/environment.py's PACKAGES, which
+# test_packaging.py keeps in step) plus the server. Its root is Skylab's
+# folder, mounted at the same path the app image uses. The token comes from
+# JUPYTER_TOKEN; with none, the server makes one and prints it in its log.
+# Kept before the runtime stage, so a plain `docker build` still builds the app.
+FROM python:${PYTHON_VERSION}-slim AS kernel
+RUN useradd --create-home --uid 1000 astronaut \
+ && pip install --no-cache-dir jupyter-server ipykernel numpy matplotlib pandas
+USER astronaut
+WORKDIR /home/astronaut/skylab
+EXPOSE 8888
+CMD ["jupyter", "server", "--no-browser", "--ip=0.0.0.0", "--port=8888", \
+     "--ServerApp.root_dir=/home/astronaut/skylab"]
 
 # --- 3. the runtime ----------------------------------------------------------
 FROM python:${PYTHON_VERSION}-slim AS runtime

@@ -73,6 +73,7 @@ import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
+import KernelServerInput from './KernelServerInput'
 import SecretInput from './SecretInput'
 import './settings.css'
 
@@ -176,7 +177,7 @@ const SECTIONS = [
     icon: '🧪',
     label: 'Skylab',
     blurb:
-      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
+      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, where notebooks run, and the apps a notebook can be opened in besides Skylab.',
   },
   {
     id: 'skills',
@@ -1222,6 +1223,22 @@ const ROW_DEFS: RowDef[] = [
         onChange={(folder) =>
           edit((next) => {
             next.storage.skylab_dir = folder
+          })
+        }
+      />
+    ),
+  },
+  {
+    key: 'skylab-kernel-server',
+    section: 'skylab',
+    label: 'Jupyter server',
+    hint: 'A Jupyter server’s address and token, to run notebooks (and Nova’s code) there instead of on this device: a Docker container here, or a machine of your own. Its root folder must be your Skylab folder, mounted, so a notebook starts in its own folder there. Check asks the server before you save. With no address, notebooks run on this device. The change applies to notebooks opened next.',
+    control: (draft, edit) => (
+      <KernelServerInput
+        value={draft.skylab?.kernel_server ?? { url: '', token: '' }}
+        onChange={(server) =>
+          edit((next) => {
+            next.skylab = { open_with: [], ...next.skylab, kernel_server: server }
           })
         }
       />

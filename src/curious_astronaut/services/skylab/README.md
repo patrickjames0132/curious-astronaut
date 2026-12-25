@@ -14,8 +14,9 @@ skylab/
   environment.py — the notebooks' own Python, built by uv on first use
   kernels.py     — one kernel per open notebook, wherever its provider
                    runs it; completion and docs from it (v9.20.0)
-  kernel_providers/ — where kernels run (v9.91.1): the seam, and the
-                   local provider (jupyter_client); its own README
+  kernel_providers/ — where kernels run (v9.91.1): the seam, the local
+                   provider (jupyter_client) and a Jupyter server's
+                   (v10.18.0); its own README
   lint.py        — the notebook's squiggles: ruff over the .ipynb (v9.20.0)
   apps.py        — "Open in…": the IDEs installed here, and opening one
 ```
@@ -222,9 +223,16 @@ third of `jupyter_server`'s size.
 - **Where a kernel runs is a provider's business** (v9.91.1,
   `kernel_providers/`, which has its own README). The pool asks its provider
   to start a kernel and drives the connection it gets back; it never touches
-  `jupyter_client` itself. Today's only provider runs kernels as processes
-  here, with **the app's own kernel spec** so the user's global Jupyter setup
-  is never read or touched; a remote Jupyter server is stage 7's next step.
+  `jupyter_client` itself. By default kernels run as processes here, with
+  **the app's own kernel spec** so the user's global Jupyter setup is never
+  read or touched. With a **Jupyter server** set in Settings (v10.18.0),
+  they run there instead, in the matching folder of the mounted Skylab
+  folder; the choice is read at each start, so the change applies to
+  notebooks opened next. The browser still talks only to our app.
+- **A kernel whose connection fails is forgotten** (`_lost`, v10.18.0): its
+  waiting cells end `gone`, and the next request is a 404, which the
+  notebook answers by starting a fresh kernel. A server's idle cull is the
+  usual cause.
 - **One kernel per open notebook**, started in the notebook's folder.
 - **One reader thread per kernel** takes its iopub messages and puts each on
   the queue of the cell that caused it (by `parent_header.msg_id`), already in
@@ -333,9 +341,11 @@ after shutdown, and (v9.20.0) completion that
 knows the live variables, docs at the cursor, and a completion asked during a
 running cell giving up instead of freezing. Since v9.91.1 it also drives the
 pool through a scripted fake provider, and `kernel_providers/test_local.py`
-checks the private kernel spec. `test_apps.py` covers only
+checks the private kernel spec; `kernel_providers/test_remote.py` runs
+kernels on a real Jupyter server (its README lists what). `test_apps.py` covers only
 installed IDEs offered (macOS bundles, PATH launchers), the reader's own
 apps with `{file}` as one argument, no shell, and the file manager's name. `test_environment.py` stubs uv and
 checks the seeded, app-Python build, `ready` only after a full install, and a
 failure's reason. `routes/test_skylab_kernels.py` runs a cell over the real app
-and reads its SSE back.
+and reads its SSE back, and (v10.18.0) checks the status with a server set,
+Settings' Check against a real server, and a 502 from an unreachable one.

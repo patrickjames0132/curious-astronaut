@@ -6,12 +6,13 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import RunModePicker from '../../src/skylab/RunModePicker'
 import { reloadRunSettingsForTest, runSettings } from '../../src/skylab/runSettings'
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   localStorage.clear()
   reloadRunSettingsForTest()
 })
@@ -54,4 +55,17 @@ it('opens and closes through the bar', () => {
   expect(screen.queryByRole('radio')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /how Nova may run/ }))
   expect(asked).toEqual([true])
+})
+
+it('says where the code runs when notebooks run on a Jupyter server', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ state: 'ready', detail: '', packages: [], lab: true, server: 'gpu:8888' }),
+    ),
+  )
+  render(<RunModePicker open onOpenChange={() => {}} />)
+  fireEvent.click(screen.getByRole('radio', { name: /Autonomous/ }))
+  expect(await screen.findByText(/your Jupyter server at gpu:8888/)).toBeTruthy()
+  expect(screen.getByRole('note').textContent).not.toContain('with your permissions')
 })
