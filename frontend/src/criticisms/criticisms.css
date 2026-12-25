@@ -71,10 +71,10 @@
 
 .criticisms-loading,
 .criticisms-empty,
+/* A block, not a flex row (v10.20.0), as Frontier's: Try again follows the
+   message's last word instead of standing apart in a column of its own. */
 .criticisms-error {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   max-width: 68ch;
   margin: 0;
   color: var(--muted);
@@ -82,6 +82,7 @@
   line-height: 1.5;
 }
 .criticisms-error button {
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -151,6 +152,149 @@
 .criticisms-briefing {
   --briefing-ink: var(--criticisms-ink);
   margin: 0 0 18px;
+}
+
+/* --- the timeline (Chart.tsx, v10.20.0) -------------------------------------
+   Back from refs/wip/criticisms-chart as a folded panel under the briefing,
+   in the briefing panel's shape and the card's orange; the chart inside it
+   keeps its own rows, now without a frame of its own. */
+
+.criticisms-timeline {
+  --briefing-ink: var(--criticisms-ink);
+  margin: -6px 0 18px;
+}
+.criticisms-timeline-body {
+  padding: 4px 8px 12px;
+}
+.criticisms-chart {
+  margin: 0;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 300px) minmax(0, 1fr) 128px;
+  column-gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.chart-head {
+  align-items: end;
+  padding-bottom: 6px;
+}
+.chart-caption,
+.chart-year,
+.chart-legend {
+  color: var(--muted);
+  font-size: 12px;
+}
+.chart-year {
+  position: absolute;
+  bottom: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-head .chart-track {
+  height: 16px;
+}
+.chart-lane {
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity var(--motion-pop) var(--ease-rise),
+    background var(--motion-pop) var(--ease-rise);
+}
+.chart-lane:hover,
+.chart-lane.lit {
+  background: var(--chip);
+}
+.chart-lane.dim {
+  opacity: 0.3;
+}
+.chart-number {
+  color: var(--criticisms-ink);
+  font-size: 15px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.chart-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart-track {
+  position: relative;
+  height: 24px;
+}
+.chart-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+/* From the first paper raising it on to today: addressed isn't settled. */
+.chart-line {
+  position: absolute;
+  right: 0;
+  top: 11px;
+  border-top: 2px solid color-mix(in srgb, var(--criticisms-ink) 35%, var(--border));
+}
+.chart-line.open {
+  border-top-style: dashed;
+  border-top-color: color-mix(in srgb, var(--muted) 60%, var(--border));
+}
+.chart-dot {
+  position: absolute;
+  top: 7px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--criticisms-ink);
+}
+.chart-dot.addressed {
+  background: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.chart-tag {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chart-tag.open {
+  color: var(--muted);
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 8px 0;
+}
+.chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The legend's markers (not `.legend`: that's the Citation Graph's, global). */
+.chart-dot.chart-key,
+.chart-line.chart-key {
+  position: static;
+  flex: none;
+  margin: 0;
+}
+.chart-line.chart-key {
+  width: 18px;
 }
 
 /* --- filters ------------------------------------------------------------- */
@@ -428,6 +572,13 @@
   }
 }
 @container criticisms (max-width: 760px) {
+  .chart-row {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .chart-tag,
+  .chart-head > :last-child {
+    display: none;
+  }
   .criticism {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--pair-height) 32px calc(var(--pair-height) * 0.8);
@@ -492,6 +643,14 @@
 }
 .criticism-quote figcaption {
   padding-left: 16px;
+}
+/* A way's quote (v10.20.0): the abstract's sentence showing it, under the
+   ways' teal bar as a problem's quotes sit under its orange one. */
+.criticism-way-quote {
+  margin-top: 4px;
+}
+.criticism-way-quote blockquote {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .criticism-ways-kicker {
   margin: 0;

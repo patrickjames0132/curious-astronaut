@@ -29,7 +29,10 @@
  *
  * Stage 4 (v9.101.0) adds the tabs: **What's new** (all of the above) and **What's
  * still open** (`OpenQuestions.tsx`), the problems the window's papers say
- * they left unsolved. Both share the window controls.
+ * they left unsolved. Both share the window controls. Since v10.20.0 What's
+ * still open finds them by itself once What's new's papers are in, and the
+ * tabs say so: a chevron joins the two, and its tab waits, greyed and
+ * spinning, while the papers come; In the news stands apart past a divider.
  *
  * The server sends the whole window once, as light rows; the TL;DRs are
  * fetched a page at a time, when that page is shown, and written by the
@@ -39,7 +42,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import {
   fetchFrontier,
@@ -110,7 +113,7 @@ import Briefing, { forgetBriefings } from './Briefing'
 import News, { forgetNews } from './News'
 import { BriefingSkeleton } from '../ui/BriefingPanel'
 import { NewsSkeletons, QuestionSkeletons, SkelLines } from './skeletons'
-import OpenQuestions, { forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
+import OpenQuestions, { findOpen, forgetOpenQuestions, type QuoteActions } from './OpenQuestions'
 import { NewIcon, NewsIcon, OpenIcon } from './tabIcons'
 import './frontier.css'
 
@@ -997,8 +1000,8 @@ const SKEL_WIDTHS: Record<ColumnId, number[]> = {
 
 /**
  * What's still open while the card loads, or waits for the rest of the
- * window: its intro line and three questions' frames, shimmering. (Its
- * Find open questions waits for the tab itself, in the header's slot.)
+ * window: its intro line and three questions' frames, shimmering. It finds
+ * them by itself once the papers are in (v10.20.0).
  *
  * @returns The tab's body, loading.
  */
@@ -1037,25 +1040,39 @@ function NewsLoading() {
  * the summary line's place, then the tab's parts. What's new: the briefing
  * bar waiting, the search and chips greyed, the bar, and the table's own
  * header over rows shimmering where the papers will be. What's still open
- * and In the news: their intro line and three cards' frames.
+ * and In the news: their intro line and three cards' frames. In the news
+ * isn't here: it never waits on the papers (v10.20.0), so the card draws
+ * it under this line, live.
  *
  * @param props Component props.
  * @param props.tab The tab shown.
  * @param props.layout The table's columns as they'll be laid out.
+ * @param props.related Whether related papers can come (S2, Related papers
+ *        from above 0), so the Citers and Related chips wait with the rest.
+ * @param props.paperTitle The paper's title, for the line.
  * @returns The card's body, loading.
  */
-function LoadingCard({ tab, layout }: { tab: Tab; layout: ColumnLayout }) {
+function LoadingCard({
+  tab,
+  layout,
+  related,
+  paperTitle,
+}: {
+  tab: Tab
+  layout: ColumnLayout
+  related: boolean
+  paperTitle: string
+}) {
   return (
     <>
+      {/* Patrick's words (v10.20.0), as the Criticisms card's say it. */}
       <p className="frontier-source frontier-loading" role="status">
-        <span className="spin" /> Looking for papers that cite it… A busy paper’s first look can
-        take up to a minute; after that, changing the window is quick.
+        <span className="spin" /> Looking for papers that cite <em>{paperTitle}</em>… this takes
+        about a minute. Explore elsewhere meanwhile if you like. It keeps going without you.
       </p>
       {tab === 'open' ? (
         <OpenLoading />
-      ) : tab === 'news' ? (
-        <NewsLoading />
-      ) : (
+      ) : tab === 'news' ? null : (
         <div className="frontier-waiting" aria-hidden="true">
           <BriefingSkeleton className="frontier-briefing" />
           <div className="frontier-filters">
@@ -1079,6 +1096,21 @@ function LoadingCard({ tab, layout }: { tab: Tab; layout: ColumnLayout }) {
               <span className="frontier-dot survey" aria-hidden="true" />
               Surveys
             </span>
+            {/* The chips the papers will bring, waiting with the rest
+                (v10.20.0, Patrick: missing on a first open, they popped
+                in when the card came). */}
+            {related && (
+              <>
+                <span className="frontier-chip">
+                  <span className="frontier-dot citer" aria-hidden="true" />
+                  Citers
+                </span>
+                <span className="frontier-chip">
+                  <span className="frontier-dot related" aria-hidden="true" />
+                  Related
+                </span>
+              </>
+            )}
           </div>
           <div className="frontier-bar">
             <p className="frontier-range-line">
@@ -1286,6 +1318,16 @@ export default function Frontier({
   useEffect(() => load(false), [load])
 
   const card = state.status === 'ready' ? state.card : null
+  // What's still open follows from these papers (v10.20.0, Patrick): it
+  // finds its open questions by itself the moment they're all here,
+  // whichever tab is showing (a cut from a wider window when it can).
+  const openReady = useFeatureReady('open')
+  const papersIn = state.status === 'ready' && !state.partial && state.card.papers.length > 0
+  useEffect(() => {
+    if (papersIn && openReady && query) findOpen(query)
+  }, [papersIn, openReady, query])
+  // While the papers come, What's still open waits on them.
+  const openWaiting = state.status === 'loading' || (state.status === 'ready' && !!state.partial)
   const today = isoDay(new Date())
   const listed = useMemo(
     () => (card ? sortPapers(filterPapers(card.papers, filter), sort) : []),
@@ -1560,34 +1602,57 @@ export default function Frontier({
               aria-label="Frontier"
               data-tour="frontier-tabs"
             >
-              {TABS.map((entry) => (
-                <button
-                  key={entry.tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === entry.tab}
-                  className={`frontier-tab${tab === entry.tab ? ' active' : ''}`}
-                  title={entry.label}
-                  onClick={() => {
-                    setTab(entry.tab)
-                    remember({ tab: entry.tab })
-                  }}
-                >
-                  {entry.icon()}
-                  <span className="frontier-tab-label">{entry.label}</span>
-                  {tabBusy[entry.tab] && (
-                    <span
-                      className="spin frontier-tab-spin"
-                      role="status"
-                      aria-label={
-                        entry.tab === 'new' && looking
-                          ? 'Looking for papers that cite it'
-                          : TAB_WORK[entry.tab]
+              {/* What's still open follows from What's new's papers, so the
+                  two are joined by a chevron; In the news stands apart,
+                  past a divider (v10.20.0, Patrick). */}
+              {TABS.map((entry) => {
+                const waiting = entry.tab === 'open' && openWaiting
+                return (
+                  <Fragment key={entry.tab}>
+                    {entry.tab === 'open' && (
+                      <span className="frontier-tab-follows" aria-hidden="true">
+                        ›
+                      </span>
+                    )}
+                    {entry.tab === 'news' && (
+                      <span className="frontier-tab-divider" aria-hidden="true" />
+                    )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === entry.tab}
+                      className={`frontier-tab${tab === entry.tab ? ' active' : ''}${waiting ? ' waiting' : ''}`}
+                      title={
+                        waiting
+                          ? 'Waiting for What’s new’s papers: the open questions are found from them'
+                          : entry.tab === 'open'
+                            ? 'What’s still open: found from What’s new’s papers'
+                            : entry.label
                       }
-                    />
-                  )}
-                </button>
-              ))}
+                      onClick={() => {
+                        setTab(entry.tab)
+                        remember({ tab: entry.tab })
+                      }}
+                    >
+                      {entry.icon()}
+                      <span className="frontier-tab-label">{entry.label}</span>
+                      {(tabBusy[entry.tab] || waiting) && (
+                        <span
+                          className="spin frontier-tab-spin"
+                          role="status"
+                          aria-label={
+                            waiting
+                              ? 'Waiting for What’s new’s papers'
+                              : entry.tab === 'new' && looking
+                                ? 'Looking for papers that cite it'
+                                : TAB_WORK[entry.tab]
+                          }
+                        />
+                      )}
+                    </button>
+                  </Fragment>
+                )
+              })}
             </div>
             <div className="frontier-controls">
               <div className="frontier-window" data-tour="frontier-window">
@@ -1718,7 +1783,12 @@ export default function Frontier({
               </form>
             )}
             {!dates ? null : state.status === 'loading' ? (
-              <LoadingCard tab={tab} layout={layout} />
+              <LoadingCard
+                tab={tab}
+                layout={layout}
+                related={provider === 's2' && relatedFrom > 0}
+                paperTitle={title ?? thread.title}
+              />
             ) : state.status === 'error' ? (
               <p className="frontier-error">
                 {state.message}{' '}
@@ -1741,8 +1811,6 @@ export default function Frontier({
                       rest of the window…
                     </p>
                   )}
-                  {tab === 'news' &&
-                    (query ? <News query={query} slot={actionSlot} /> : <NewsLoading />)}
                   {tab === 'open' &&
                     (query && state.partial !== 'start' ? (
                       <OpenQuestions
@@ -2002,6 +2070,12 @@ export default function Frontier({
                 </>
               ))
             )}
+            {/* In the news never waits on the papers (v10.20.0, Patrick):
+                under whatever the window's line says (looking, the count,
+                none, an error), it's live from the start. */}
+            {dates &&
+              tab === 'news' &&
+              (query ? <News query={query} slot={actionSlot} /> : <NewsLoading />)}
           </div>
         </div>
         {children}

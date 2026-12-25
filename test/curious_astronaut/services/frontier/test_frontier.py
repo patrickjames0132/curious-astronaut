@@ -171,6 +171,15 @@ def test_the_card_is_cached_until_asked_fresh(calls):
     assert len(calls["batch"]) == 2 and calls["pool"] == 2
 
 
+def test_cached_latest_reads_only_whats_cached(calls):
+    window = ("2026-11-01", "2026-12-19")
+    assert frontier.cached_latest(PAPER, "s2", *window) is None and calls["pool"] == 0
+    card = frontier.latest(PAPER, "s2", *window)
+    assert frontier.cached_latest(PAPER, "s2", *window) == card
+    # Another related_from is another card.
+    assert frontier.cached_latest(PAPER, "s2", *window, related_from=5) is None
+
+
 def test_a_failed_fill_in_still_lists_the_papers(calls, monkeypatch):
     def down(ids, fields=""):
         raise s2.S2Error("batch down")

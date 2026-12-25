@@ -424,6 +424,43 @@ def _from_openalex(paper: dict, since: str, until: str) -> dict[str, Any]:
             "total": total, "capped": False, "related_total": 0, "papers": rows}
 
 
+def _latest_key(paper: dict, provider: Provider, since: str, until: str, related_from: int) -> str:
+    """The cache key of a window's card.
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        related_from: As for :func:`latest`, already clamped.
+
+    Returns:
+        The key.
+    """
+    return f"frontier:{_CACHE_VERSION}:latest:{provider}:{paper['id']}:{since}:{until}:{related_from}"
+
+
+def cached_latest(
+    paper: dict, provider: Provider, since: str, until: str, *, related_from: int = RELATED_FROM
+) -> dict[str, Any] | None:
+    """A window's card if one is cached, never fetching one: for what can
+    do without the papers, so it doesn't wait on them (In the news, v10.20.0).
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        related_from: As for :func:`latest`.
+
+    Returns:
+        The cached card, or None.
+    """
+    related_from = max(0, min(RELATED_FROM_MAX, related_from))
+    cached = cache.get(_latest_key(paper, provider, since, until, related_from), max_age=CACHE_SECONDS)
+    return cached if isinstance(cached, dict) else None
+
+
 def latest(
     paper: dict,
     provider: Provider,
@@ -461,8 +498,7 @@ def latest(
         openalex.OpenAlexError: When OpenAlex fails.
     """
     related_from = max(0, min(RELATED_FROM_MAX, related_from))
-    key = (f"frontier:{_CACHE_VERSION}:latest:{provider}:{paper['id']}:{since}:{until}"
-           f":{related_from}")
+    key = _latest_key(paper, provider, since, until, related_from)
     if not fresh:
         cached = cache.get(key, max_age=CACHE_SECONDS)
         if isinstance(cached, dict):

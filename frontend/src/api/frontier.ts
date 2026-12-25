@@ -241,6 +241,9 @@ export interface FrontierOpen {
   arxiv: number
   /** The card's rows. */
   total: number
+  /** Set when cut from a wider window's answer, not found for this one
+   *  (v10.20.0): that window's dates. */
+  narrowed_from?: { since: string; until: string }
 }
 
 /** How far the reading has got: papers fetched of those to fetch. */

@@ -22,6 +22,15 @@ Streamed as ``("progress", {read, total})`` while the papers are fetched,
 then one ``("done", answer)``; cached a day like the card it reads, and
 ``peek`` asks only for that.
 
+**A narrower window reuses a wider one** (v10.20.0, Patrick: the card now
+finds its open questions by itself as soon as the papers land, so every
+window looked at would be a model call). With no answer of its own, a
+window inside one already answered today (same provider, paper and
+``related_from``) is cut from it (:func:`narrowed`): each question keeps
+only the quotes of papers inside the window, a question left with none
+goes, and the answer says which window it came from (``narrowed_from``).
+No model call; Look again (``fresh``) finds the window's own.
+
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
@@ -30,7 +39,9 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date
 from typing import Any, Iterator
 
 from ...agents.orchestrators import questioner
@@ -178,7 +189,81 @@ def _cache_key(paper: dict, provider: Provider, since: str, until: str, related_
     Returns:
         The key.
     """
-    return f"frontier:v1:open:{provider}:{paper['id']}:{since}:{until}:{related_from}"
+    return f"{_key_prefix(paper, provider)}{since}:{until}:{related_from}"
+
+
+def _key_prefix(paper: dict, provider: Provider) -> str:
+    """What every window's key for a paper and provider starts with.
+
+    ``v2`` (v10.20.0): answers name the papers they read (``tried_ids``,
+    ``read_ids``), so a narrower window can be cut from them.
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+
+    Returns:
+        The prefix.
+    """
+    return f"frontier:v2:open:{provider}:{paper['id']}:"
+
+
+def narrowed(
+    paper: dict, provider: Provider, since: str, until: str, related_from: int
+) -> dict[str, Any] | None:
+    """The window's open questions cut from a wider window answered today,
+    if there is one; the narrowest such window, so the fewest quotes go.
+
+    Args:
+        paper: The thread's paper.
+        provider: The thread's provider.
+        since: The window's first day.
+        until: Its last day.
+        related_from: Already clamped.
+
+    Returns:
+        The answer, with ``narrowed_from: {since, until}``; None when no wider
+        window is answered, or when the cut leaves no question.
+    """
+    prefix = _key_prefix(paper, provider)
+    best: tuple[int, str, str, dict[str, Any]] | None = None
+    now = time.time()
+    for key, value, created in cache.scan(prefix):
+        parts = key[len(prefix):].rsplit(":", 2)
+        if len(parts) != 3 or not isinstance(value, dict) or now - created > CACHE_SECONDS:
+            continue
+        wide_since, wide_until, wide_from = parts
+        if wide_from != str(related_from) or "narrowed_from" in value:
+            continue
+        if not (wide_since <= since and until <= wide_until) or (wide_since, wide_until) == (since, until):
+            continue
+        span = (date.fromisoformat(wide_until) - date.fromisoformat(wide_since)).days
+        if best is None or span < best[0]:
+            best = (span, wide_since, wide_until, value)
+    if best is None:
+        return None
+    _span, wide_since, wide_until, wide = best
+    card = latest(paper, provider, since, until, related_from=related_from)
+    inside = {row["id"] for row in card["papers"]}
+    questions = []
+    for question in wide.get("questions", []):
+        raisers = [raiser for raiser in question.get("raisers", []) if raiser.get("paper_id") in inside]
+        if raisers:
+            questions.append({**question, "raisers": raisers})
+    if not questions:
+        return None
+    tried = [paper_id for paper_id in wide.get("tried_ids", []) if paper_id in inside]
+    read = [paper_id for paper_id in wide.get("read_ids", []) if paper_id in inside]
+    return {
+        "questions": questions,
+        "read": len(read),
+        "tried": len(tried),
+        "arxiv": sum(1 for row in card["papers"] if row.get("arxiv_id")),
+        "total": len(card["papers"]),
+        "tried_ids": tried,
+        "read_ids": read,
+        "narrowed_from": {"since": wide_since, "until": wide_until},
+    }
 
 
 def open_events(
@@ -208,7 +293,10 @@ def open_events(
         each question ``{question, summary, raisers}`` and each raiser
         ``{paper_id, quote, section}``, newest paper first; ``read`` counts
         the papers that gave sentences, ``tried`` those fetched, ``arxiv``
-        the window's rows on arXiv and ``total`` all its rows.
+        the window's rows on arXiv and ``total`` all its rows;
+        ``tried_ids`` and ``read_ids`` name them. With no answer of the
+        window's own, one cut from a wider window (:func:`narrowed`), on a
+        peek too.
 
     Raises:
         s2.S2Error: When Semantic Scholar fails.
@@ -221,6 +309,12 @@ def open_events(
         cached = cache.get(key, max_age=CACHE_SECONDS)
         if isinstance(cached, dict):
             yield "done", cached
+            return
+        # Cut from a wider window answered today, when there is one: not
+        # cached, so it never outlives the answer it came from.
+        cut = narrowed(paper, provider, since, until, related_from)
+        if cut is not None:
+            yield "done", cut
             return
     if peek:
         return
@@ -260,6 +354,8 @@ def open_events(
         "tried": len(rows),
         "arxiv": len(on_arxiv),
         "total": len(card["papers"]),
+        "tried_ids": [row["id"] for row in rows],
+        "read_ids": [open_paper.id for open_paper in papers],
     }
     # Not when a fetch failed: arXiv down would keep "nothing open" for a day.
     # The renders that came are cached on their own, so asking again is cheap.

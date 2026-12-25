@@ -79,8 +79,10 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
    │  │                              objected to, quoted from its citers, beside
    │  │                              the ways they addressed it
-   │  └─ briefing                  criticisms/Briefing.tsx — where the critique
-   │                                 stands, by Nova, citing the criticisms
+   │  ├─ briefing                  criticisms/Briefing.tsx — where the critique
+   │  │                              stands, by Nova, citing the criticisms
+   │  └─ timeline                  criticisms/Chart.tsx — when each was raised
+   │                                 and addressed, folded (v10.20.0)
    ├─ Reader                       reader/Reader.tsx — the paper itself from
    │  │                              its ar5iv render (v8.37.0)
    │  ├─ contents rail             contents/ContentsRail.tsx (its own;

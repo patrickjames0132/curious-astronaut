@@ -14,6 +14,11 @@ searched, and the answer says which.
 Cached a day per provider, paper, window and ``related_from``, as the
 briefing is, and asked for quietly on load (``peek``) so a refresh keeps it.
 
+**Never waits on the papers** (v10.20.0, Patrick): the window's newest
+titles, which name the field as it is now, are read from the window's card
+only when it's already cached (``cached_latest``); a search started while
+What's new still loads searches on the paper's title alone.
+
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
 """
@@ -25,7 +30,7 @@ from typing import Any
 from ...agents.workers.search.web import news as web_news
 from ...storage import cache
 from ..graph import Provider
-from . import CACHE_SECONDS, RELATED_FROM, RELATED_FROM_MAX, latest
+from . import CACHE_SECONDS, RELATED_FROM, RELATED_FROM_MAX, cached_latest
 
 #: How many of the window's newest papers name the field for the search.
 RECENT_TITLES = 12
@@ -113,10 +118,12 @@ def news(
     if peek:
         return None
     themes = briefed_themes(paper, provider, since, until, related_from)
-    # The window's card (cached: the tab sits on it) names the field as it
-    # is now; a paper's own title is often years old.
-    card = latest(paper, provider, since, until, related_from=related_from)
-    recent = [row["title"] for row in card["papers"][:RECENT_TITLES] if row.get("title")]
+    # The window's card names the field as it is now (a paper's own title is
+    # often years old), but only when it's already here: the news never
+    # waits on the papers (v10.20.0, Patrick), so a search started while
+    # What's new still loads goes on the paper's title alone.
+    card = cached_latest(paper, provider, since, until, related_from=related_from)
+    recent = [row["title"] for row in (card or {}).get("papers", [])[:RECENT_TITLES] if row.get("title")]
     target = web_news.Target(title=paper.get("title") or "this paper", since=since,
                              until=until, recent=recent, themes=themes)
     items = web_news.find(target)
