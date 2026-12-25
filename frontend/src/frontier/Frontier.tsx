@@ -57,6 +57,7 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import { openReaderAt } from '../reader/openReaderAt'
+import { trackOpening } from '../ui/opening'
 import ScrollNav, { useAtTop } from '../tools/ScrollNav'
 import { trackBusy, useBusy } from '../tools/busy'
 import { useFeatureReady } from '../setup/readiness'
@@ -1536,12 +1537,17 @@ export default function Frontier({
         )
       },
       onRead: (paper, quote) => {
-        // The id as onOpen picks it, then the Reader, at the quote.
-        void dispatch(
-          openReaderAt(
-            paper.arxiv_id
-              ? { seed: paper.arxiv_id, provider, quote }
-              : { seed: paper.id, provider: source ?? provider, quote },
+        // The id as onOpen picks it, then the Reader, at the quote;
+        // "Opening …" in the corner meanwhile, in the card's green (v10.21.0).
+        void trackOpening(
+          `“${paper.title}”`,
+          'var(--frontier-ink)',
+          dispatch(
+            openReaderAt(
+              paper.arxiv_id
+                ? { seed: paper.arxiv_id, provider, quote }
+                : { seed: paper.id, provider: source ?? provider, quote },
+            ),
           ),
         )
       },

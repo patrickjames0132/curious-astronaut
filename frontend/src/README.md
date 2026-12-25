@@ -36,6 +36,9 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   tutor-written widget runs in a sandboxed
 │                                   frame, a second page: visual.html →
 │                                   visuals/frame/main.tsx (v9.107.0)
+├─ (beside <App>) "Opening …"      ui/OpeningToasts.tsx — the top-right toast
+│                                   while a link's paper or source opens
+│                                   (v10.21.0)
 ├─ Library modal (📚)             library/LibraryModal.tsx — add · re-chunk ·
 │                                   remove, and Add to an exploration when
 │                                   picking (v10.7.0; a rail section v10.0–10.6)

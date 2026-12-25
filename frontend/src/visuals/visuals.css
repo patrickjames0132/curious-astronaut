@@ -609,14 +609,25 @@
 }
 
 /* The versions: ‹ 2 / 3 ›, in a pill of its own. */
+/* The versions pill: the bar's buttons' 28px, in their 12px type
+   (v10.21.0, Patrick: it stood taller than Regenerate, Code and ✕, its
+   count in the bar's bigger type). */
 .vis-pager {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
+  height: 28px;
+  padding: 0 2px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--chip);
+  box-sizing: border-box;
+  font-size: var(--vis-size-note);
+}
+.vis-pager .vis-icon-button {
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
 }
 .vis-pager-count {
   padding: 0 6px;
@@ -666,6 +677,22 @@
     border-color 0.15s ease,
     color 0.15s ease,
     box-shadow 0.15s ease;
+}
+/* Every button on the bar one height, ⤢'s 28px (v10.21.0): the worded
+   ones stood a pixel or two shorter, by their line's height. The stoppable
+   one keeps its own grid, which stacks its two faces. */
+.vis-shell-bar .vis-tool {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  box-sizing: border-box;
+}
+.vis-shell-bar .vis-tool:not(.vis-stoppable):not(.vis-tool-icon) {
+  display: inline-flex;
+  align-items: center;
+}
+.vis-shell-bar .vis-stoppable {
+  align-content: center;
 }
 .vis-tool:hover:not(:disabled) {
   border-color: var(--vis-input);

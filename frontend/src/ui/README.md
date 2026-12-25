@@ -136,7 +136,28 @@ ui/
                          focused and reports the clamped number (v9.34.0;
                          Settings' knobs and the Library's re-chunk form;
                          a `className` since v10.0.0, for `.field`)
+  opening.ts,          — "Opening “…”…" in the window's top-right corner
+  OpeningToasts.tsx      (v10.21.0, Patrick: a paper's Reader could take
+                         seconds to come up with nothing to say so):
+                         `trackOpening(label, ink, work)` shows a toast
+                         until the work settles, in the ink of the card the
+                         link was clicked in; mounted once beside `<App>`
+                         (`main.tsx`); `openingToasts.css`
 ```
+
+## `OpeningToasts` — what's opening (v10.21.0)
+
+A link that opens a paper's Reader, or a library source, may wait on a
+fetch before anything moves. `trackOpening` takes that open's promise, a
+label and an ink, and keeps it in a module-level list (as `tools/busy`
+does, so a thunk's caller or an event handler can track one without a
+hook) until the promise settles either way; the caller still handles its
+own failure. The toasts take no clicks and **fade in only after a quarter
+second** (an `animation-delay`, no timer), so an open that lands at once
+never flashes one. Who tracks: a Nova answer's read chips and figure links
+and its library citations (the shell's source-open handler), in the
+accent blue; Criticisms' and Frontier's Open in Reader, in their own inks.
+Verified by `test/ui/OpeningToasts.test.tsx`.
 
 ## `useSmoothWrap` — a reflow that eases (2026-12-18)
 

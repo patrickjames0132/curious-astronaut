@@ -146,6 +146,7 @@ import { useResizablePanel } from '../ui/useResizablePanel'
 import { useTheme } from '../ui/theme'
 import { usePresence } from '../ui/usePresence'
 import SendGlyph from '../ui/SendGlyph'
+import { trackOpening } from '../ui/opening'
 import './teacher.css'
 
 /**
@@ -503,9 +504,15 @@ export default function Teacher({
     surface: 'reader' | 'cards',
     refProvider?: Provider,
     url?: string,
+    title?: string,
   ) => {
     leaving()
-    dispatch(openPaperAt(nodeId, refProvider ?? provider, surface)).catch(() => {
+    // "Opening …" in the corner meanwhile (v10.21.0), in Nova's blue.
+    trackOpening(
+      title ? `“${title}”` : 'the paper',
+      'var(--accent)',
+      dispatch(openPaperAt(nodeId, refProvider ?? provider, surface)),
+    ).catch(() => {
       if (url) window.open(url, '_blank', 'noreferrer')
     })
   }
