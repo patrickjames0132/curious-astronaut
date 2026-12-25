@@ -402,7 +402,9 @@ export const HOME_TOUR: TourStep[] = [
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
       'on why. It checks on its own every week while the app runs, and Check now looks at ' +
       'once (point at Checking to stop it); the count is what you haven’t read. Click a ' +
-      'paper to open it in its exploration, or × to dismiss it for good. How often, which ' +
+      'paper to open it in its exploration, or × to dismiss it for good. Pin explorations ' +
+      'or papers (📌 in the rail’s ⋮ menus, or the Watching tab) to watch only those. ' +
+      'How often, which ' +
       'explorations, and how many papers are in Settings → Sentinel. Back after three ' +
       'days away, Welcome back recaps where you left off and what’s new.',
   },

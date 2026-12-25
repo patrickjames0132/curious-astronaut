@@ -58,7 +58,10 @@ list backed by it would work all afternoon and then quietly empty overnight.
   drops both for explorations that are gone (`explorations()` lists every
   id the store holds); the service decides which are gone. Since v10.16.0
   `watch_seen` holds, in one row, when the app was last open (`seen`
-  records now and says when the time before was), for Welcome back.
+  records now and says when the time before was), for Welcome back; and
+  since v10.19.0 `watch_pins` the reader's pins (`pins`, `pin`, `unpin`,
+  `unpin_within`, `unpin_all`), forgotten with their exploration;
+  `dismiss_all` is the inbox's Clear all.
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,

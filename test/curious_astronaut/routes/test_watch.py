@@ -48,3 +48,36 @@ def test_being_seen_answers_with_welcome_back_or_null(client, monkeypatch):
     assert client.post("/api/watch/seen").get_json() == {"welcome": None}
     monkeypatch.setattr(route.welcome, "seen", lambda: {"away_days": 4})
     assert client.post("/api/watch/seen").get_json() == {"welcome": {"away_days": 4}}
+
+
+def test_pins_are_set_and_taken_away(client):
+    from curious_astronaut.storage import sessions
+    exploration = sessions.save_session({"name": "Deep RL", "exploration": {"threads": []}})["id"]
+    made = client.post("/api/watch/pins", json={"exploration_id": exploration,
+                                                "kind": "exploration"})
+    assert made.status_code == 200
+    assert made.get_json()["pins"] == [{"exploration_id": exploration, "kind": "exploration",
+                                        "ref": ""}]
+    assert client.get("/api/watch").get_json()["pins"] == made.get_json()["pins"]
+    assert client.get("/api/watch/watching").get_json()["mode"] == "pins"
+    gone = client.delete("/api/watch/pins", json={"exploration_id": exploration,
+                                                  "kind": "exploration"})
+    assert gone.get_json() == {"pins": []}
+
+
+def test_a_bad_or_missing_pin_is_refused(client):
+    assert client.post("/api/watch/pins", json={"kind": "exploration"}).status_code == 400
+    assert client.post("/api/watch/pins", json={"exploration_id": "x",
+                                                "kind": "paper"}).status_code == 400
+    assert client.post("/api/watch/pins", json={"exploration_id": "gone",
+                                                "kind": "exploration"}).status_code == 404
+
+
+def test_clear_all_empties_the_inbox_and_the_pins(client):
+    from curious_astronaut.storage import sessions
+    store.add_items("exp", "Deep RL", [{"paper": {"id": "A", "title": "New A"}, "ties": [],
+                                        "why": None}])
+    assert client.delete("/api/watch/items").get_json() == {"cleared": 1}
+    exploration = sessions.save_session({"name": "Deep RL", "exploration": {"threads": []}})["id"]
+    client.post("/api/watch/pins", json={"exploration_id": exploration, "kind": "exploration"})
+    assert client.delete("/api/watch/pins", json={"all": True}).get_json() == {"pins": []}

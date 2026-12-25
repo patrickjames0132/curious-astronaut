@@ -76,6 +76,75 @@ export interface WatchInbox {
   every_days: number
   /** When the schedule checks next (epoch seconds; past when due), null when it's off. */
   next_check: number | null
+  /** Every pin, for the rail's 📌 (v10.19.0). */
+  pins: WatchPin[]
+}
+
+/** What can be pinned for Sentinel (v10.19.0); not sources, for now. */
+export type PinKind = 'exploration' | 'paper'
+
+/** A pin: an exploration (ref '') or a paper (ref its thread). */
+export interface WatchPin {
+  exploration_id: string
+  kind: PinKind
+  ref: string
+}
+
+/** One paper on the Watching tab. */
+export interface WatchingPaper {
+  /** Its thread. */
+  ref: string
+  title: string
+  pinned: boolean
+  /** Its exploration is pinned, which covers it (a greyed 📌). */
+  inherited: boolean
+  /** Sentinel watches it now. */
+  watched: boolean
+}
+
+/** One exploration on the Watching tab. */
+export interface WatchingExploration {
+  id: string
+  name: string
+  pinned: boolean
+  watched: boolean
+  papers: WatchingPaper[]
+}
+
+/** The Watching tab: what Sentinel watches, pinned or not (v10.19.0). */
+export interface Watching {
+  /** Only the pins, or every exploration used in the last `recent_days`. */
+  mode: 'pins' | 'recent'
+  recent_days: number
+  explorations: WatchingExploration[]
+}
+
+/**
+ * The Watching tab.
+ *
+ * @returns What's watched.
+ */
+export async function fetchWatching(): Promise<Watching> {
+  const res = await request('/api/watch/watching')
+  if (!res.ok) throw new Error(noReason(res.status))
+  return (await res.json()) as Watching
+}
+
+/**
+ * Pin something for Sentinel, or take the pin away.
+ *
+ * @param pin What.
+ * @param pinned Pin it (true) or unpin it.
+ * @returns Every pin after.
+ */
+export async function setWatchPin(pin: WatchPin, pinned: boolean): Promise<WatchPin[]> {
+  const res = await request('/api/watch/pins', {
+    method: pinned ? 'POST' : 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pin),
+  })
+  if (!res.ok) throw new Error(noReason(res.status))
+  return ((await res.json()) as { pins: WatchPin[] }).pins
 }
 
 /**
@@ -191,4 +260,18 @@ export async function recordSeen(): Promise<Welcome | null> {
   } catch {
     return null
   }
+}
+
+/** Dismiss every finding (the inbox's Clear all, v10.19.0). */
+export async function dismissAllWatchItems(): Promise<void> {
+  await request('/api/watch/items', { method: 'DELETE' })
+}
+
+/** Take every pin away (the Watching tab's Clear all, v10.19.0). */
+export async function clearWatchPins(): Promise<void> {
+  await request('/api/watch/pins', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ all: true }),
+  })
 }

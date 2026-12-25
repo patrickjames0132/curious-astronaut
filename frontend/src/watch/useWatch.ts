@@ -15,12 +15,16 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import {
+  clearWatchPins,
+  dismissAllWatchItems,
   dismissWatchItem,
   fetchWatch,
   markWatchRead,
+  setWatchPin,
   startWatchCheck,
   stopWatchCheck,
   type WatchInbox,
+  type WatchPin,
 } from '../api'
 
 /** How often to ask while a check runs (ms). */
@@ -201,6 +205,111 @@ export async function dismiss(id: string): Promise<void> {
   }
   await dismissWatchItem(id).catch(() => {})
   await refresh()
+}
+
+/** Dismiss every finding (Clear all), at once on screen. */
+export async function clearInbox(): Promise<void> {
+  if (inbox) {
+    inbox = { ...inbox, items: [], unread: 0 }
+    changed()
+  }
+  await dismissAllWatchItems().catch(() => {})
+  await refresh()
+}
+
+/** Take every pin away (Clear all), at once on screen. */
+export async function clearPins(): Promise<void> {
+  if (inbox) {
+    inbox = { ...inbox, pins: [] }
+    changed()
+  }
+  await clearWatchPins().catch(() => {})
+  await refresh()
+  for (const listener of pinListeners) listener()
+}
+
+/**
+ * Whether something is pinned.
+ *
+ * @param pins Every pin.
+ * @param pin What.
+ * @returns True when it is.
+ */
+export function isPinned(pins: WatchPin[] | undefined, pin: WatchPin): boolean {
+  return !!pins?.some(
+    (each) =>
+      each.exploration_id === pin.exploration_id && each.kind === pin.kind && each.ref === pin.ref,
+  )
+}
+
+const pinListeners = new Set<() => void>()
+
+/** No pins (one array, so the snapshot stays the same). */
+const NO_PINS: WatchPin[] = []
+
+/**
+ * Follow pins changing (the Watching tab reloads).
+ *
+ * @param listener Called after each change.
+ * @returns The unsubscribe.
+ */
+export function onPinsChanged(listener: () => void): () => void {
+  pinListeners.add(listener)
+  return () => pinListeners.delete(listener)
+}
+
+/**
+ * Pin something for Sentinel, or take the pin away (v10.19.0), at once on
+ * screen.
+ *
+ * @param pin What.
+ * @param pinned Pin it, or unpin it.
+ */
+export async function setPin(pin: WatchPin, pinned: boolean): Promise<void> {
+  // Unpinning what an exploration's pin covers: the server works out the
+  // rest, so nothing moves on screen until it answers.
+  const covering =
+    !pinned &&
+    pin.kind !== 'exploration' &&
+    isPinned(inbox?.pins, { exploration_id: pin.exploration_id, kind: 'exploration', ref: '' })
+  if (inbox && !covering) {
+    // Pinning an exploration covers what's in it: its inner pins go.
+    const others = inbox.pins.filter(
+      (each) =>
+        !isPinned([each], pin) &&
+        !(pinned && pin.kind === 'exploration' && each.exploration_id === pin.exploration_id),
+    )
+    inbox = { ...inbox, pins: pinned ? [...others, pin] : others }
+    changed()
+  }
+  try {
+    const pins = await setWatchPin(pin, pinned)
+    if (inbox) inbox = { ...inbox, pins }
+  } catch (error) {
+    failed = (error as Error).message
+  }
+  changed()
+  for (const listener of pinListeners) listener()
+}
+
+/**
+ * Pin it if it isn't, unpin it if it is (the rail's menu item).
+ *
+ * @param pin What.
+ * @param covered Its exploration's pin covers it, so it's on: unpinning it
+ *   unpins the exploration and the server pins the rest one by one.
+ */
+export function togglePin(pin: WatchPin, covered = false): void {
+  void setPin(pin, !(covered || isPinned(inbox?.pins, pin)))
+}
+
+/**
+ * Every pin, for the rail's 📌 (kept fresh by the rail's Sentinel item).
+ *
+ * @returns The pins (empty before the first answer).
+ */
+export function usePins(): WatchPin[] {
+  return useSyncExternalStore(subscribe, () => inbox?.pins ?? NO_PINS)
 }
 
 /**

@@ -19,7 +19,7 @@ import WorkingDots from '../ui/WorkingDots'
 import '../ui/workingRing.css'
 import { agoText, untilText } from './ago'
 import { requestFindingOpen } from './openFinding'
-import { checkNow, dismiss, markRead, stopCheck, useWatch } from './useWatch'
+import { checkNow, clearInbox, dismiss, markRead, stopCheck, useWatch } from './useWatch'
 import './watch.css'
 
 /**
@@ -153,11 +153,23 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
               </span>
             )}
           </span>
-          {inbox && inbox.unread > 0 && (
-            <button type="button" className="watch-mark-all" onClick={() => void markRead()}>
-              Mark all read
-            </button>
-          )}
+          <span className="watch-head-actions">
+            {inbox && inbox.unread > 0 && (
+              <button type="button" className="watch-mark-all" onClick={() => void markRead()}>
+                Mark all read
+              </button>
+            )}
+            {inbox && inbox.items.length > 0 && (
+              <button
+                type="button"
+                className="watch-mark-all"
+                title="Dismiss every finding, as × does one: they won’t be found again"
+                onClick={() => void clearInbox()}
+              >
+                Clear all
+              </button>
+            )}
+          </span>
         </p>
         {running && checking?.stopping ? (
           <span

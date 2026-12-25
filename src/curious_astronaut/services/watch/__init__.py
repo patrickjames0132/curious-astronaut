@@ -8,7 +8,8 @@ kept in an inbox.
 **What's watched.** Every exploration saved in the last ``recent_days``
 (Sentinel's knob, default 30; a library source's space never is), and in
 each, **the papers opened in it** (Patrick, 2026-12-22): every paper
-thread's seed, on the thread's own provider.
+thread's seed, on the thread's own provider. **With anything pinned**
+(:mod:`.pins`, v10.19.0), only what's pinned instead.
 
 **A check**, per exploration:
 
@@ -64,13 +65,12 @@ from typing import Any
 
 from ...agents import factory
 from ...agents.orchestrators import sentinel
-from ...config import config
 from ...storage import sessions
 from ...storage import watch as store
 from .. import frontier
 from ..graph import Provider
 from ..sources import embeddings
-from . import schedule
+from . import pins, schedule
 
 log = logging.getLogger(__name__)
 
@@ -120,21 +120,9 @@ def _papers_of(blob: dict) -> list[dict]:
     Returns:
         ``[{paper: {id, arxiv_id, title}, provider}]``, each paper once.
     """
-    exploration = blob.get("exploration")
-    threads = exploration.get("threads") if isinstance(exploration, dict) else None
     found: dict[str, dict] = {}
-    for thread in threads if isinstance(threads, list) else []:
-        data = thread.get("data") if isinstance(thread, dict) else None
-        graph_ref = data.get("graph_ref") if isinstance(data, dict) else None
-        seed = graph_ref.get("seed") if isinstance(graph_ref, dict) else None
-        if not isinstance(seed, dict) or not isinstance(seed.get("id"), str):
-            continue
-        provider = data.get("provider") if isinstance(data, dict) else None
-        if provider not in ("s2", "openalex"):
-            provider = config.providers.default_provider
-        paper = {"id": seed["id"], "arxiv_id": seed.get("arxiv_id"),
-                 "title": seed.get("title") or thread.get("title")}
-        found.setdefault(seed["id"], {"paper": paper, "provider": provider})
+    for entry in pins.paper_threads(blob).values():
+        found.setdefault(entry["paper"]["id"], entry)
     return list(found.values())
 
 
@@ -158,10 +146,15 @@ def watched(now: float | None = None) -> list[dict]:
     Args:
         now: The time to count back from (tests); now by default.
 
+    With anything pinned, only what's pinned (:func:`.pins.watched`).
+
     Returns:
         ``[{id, name, papers}]``, ``papers`` as :func:`_papers_of`; an
         exploration with no paper opened in it is left out.
     """
+    narrowed = pins.watched()
+    if narrowed is not None:
+        return narrowed
     horizon = (now or time.time()) - _extras()["recent_days"] * 86400
     explorations = []
     for row in sessions.list_sessions():
@@ -467,7 +460,8 @@ def status() -> dict[str, Any]:
     Returns:
         ``{items, unread, checking: {running, done, total, current, error,
         nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days,
-        every_days, next_check}``; ``next_check`` is when the schedule
+        every_days, next_check, pins}``; ``pins`` every pin's
+        ``{exploration_id, kind, ref}`` (the rail's 📌); ``next_check`` is when the schedule
         checks next (epoch seconds; now or earlier when one is due), None
         with the schedule off.
     """
@@ -487,4 +481,16 @@ def status() -> dict[str, Any]:
         "recent_days": _extras()["recent_days"],
         "every_days": _extras()["every_days"],
         "next_check": schedule.next_check(),
+        "pins": [{key: each[key] for key in ("exploration_id", "kind", "ref")}
+                 for each in store.pins()],
     }
+
+
+def watching() -> dict[str, Any]:
+    """The Watching tab: what Sentinel watches, and what could be pinned.
+
+    Returns:
+        :func:`.pins.listing`'s.
+    """
+    _prune()
+    return pins.listing(_extras()["recent_days"])

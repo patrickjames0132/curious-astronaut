@@ -1921,7 +1921,7 @@ const ROW_DEFS: RowDef[] = [
     page: 'agents',
     group: 'Sentinel',
     label: 'Watch explorations opened in the last',
-    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Empty = 30.',
+    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Pinning anything (📌 in the rail’s ⋮ menus) narrows the watch to just the pins, however old. Empty = 30.',
     control: (draft, edit) => (
       <ExtrasNumber
         draft={draft}

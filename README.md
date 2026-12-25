@@ -30,8 +30,9 @@ Then dig in:
 - **Sentinel**: Nova keeps watch over the explorations you've opened lately.
   It looks for new papers around yours on its own, weekly by default, or
   when you press Check now, keeping the few that matter, each with a line on
-  why. Come back after a few days away and it welcomes you with where you
-  left off and what's new, and one place to start.
+  why. Pin the explorations or papers you care about most and it watches
+  only those. Come back after a few days away and it welcomes you with
+  where you left off and what's new, and one place to start.
 - **Skills**: tell Nova how to work with you, in Markdown files of your own
   (shorter answers, a way into the literature, a house coding style). Switch
   each on or off; Nova still searches and cites whatever they say.

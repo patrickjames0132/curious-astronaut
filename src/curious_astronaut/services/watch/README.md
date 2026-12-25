@@ -17,6 +17,19 @@ and Welcome back are the ticket's later steps.
 - **In each, the papers opened in it**: every paper thread's seed
   (`graph_ref.seed`), on the thread's own provider. An exploration with no
   paper opened (chats only) isn't watched.
+- **Unless something is pinned** (`pins.py`, v10.19.0, Patrick,
+  2026-12-24): then only the pins. A pinned exploration is watched however
+  old, with every paper in it (Patrick: "everything underneath is
+  auto-pinned"), and the pins inside it go, being redundant; pinned papers
+  narrow an exploration that isn't itself pinned to those. Pinning every
+  paper in an exploration one by one pins the exploration; unpinning one
+  paper under a pinned exploration unpins it, the rest staying pinned;
+  unpinning an exploration clears everything in it; Clear all takes every
+  pin. **Not library sources, for now** (Patrick: "let's put a pin in it"
+  until sources join Sentinel's workflow). A pin whose paper left its
+  exploration is dropped on the next read; a deleted exploration's go with
+  it. Pinned from the rail's ⋮ menus and the Sentinel modal's Watching tab
+  (`GET /api/watch/watching`, `POST`/`DELETE /api/watch/pins`).
 
 ## A check (`check_exploration`)
 
@@ -156,5 +169,9 @@ Sentinel's picks, the keyless and failing fallbacks, one check at a time),
 window of one period, one thread per process), `test_welcome.py` (last
 seen, the three days, the explorations used last, each place, what's new
 since and elsewhere, the fixed order, Nova's recap and its fallback),
+`test_pins.py` (only the pins, a pinned exploration however old, papers
+narrowing, both ways between paper and exploration pins, stale pins, Clear
+all, the listing, what can't be
+pinned),
 `storage/test_watch.py` and `routes/test_watch.py`. Frontier and Sentinel
 stubbed; no network.

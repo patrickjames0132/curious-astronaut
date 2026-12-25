@@ -9,7 +9,11 @@ POST   /api/watch/check        -> start a check of every watched exploration; 40
 POST   /api/watch/check/stop   -> stop the running check (within one call); 409 if none runs
 POST   /api/watch/read         -> mark findings read: ``{ids?}``, every unread one without
 DELETE /api/watch/items/<id>   -> dismiss a finding for good
+DELETE /api/watch/items        -> dismiss every finding (Clear all, v10.19.0)
 POST   /api/watch/seen         -> the app is open: ``{welcome}``, Welcome back or null
+GET    /api/watch/watching     -> the Watching tab: what's watched, pinned or not (v10.19.0)
+POST   /api/watch/pins         -> pin ``{exploration_id, kind, ref?}`` for Sentinel: ``{pin, pins}``
+DELETE /api/watch/pins         -> unpin the same: ``{pins}``; ``{all: true}`` takes every pin
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -21,7 +25,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..services import watch
-from ..services.watch import welcome
+from ..services.watch import pins, welcome
 from ..storage import watch as store
 
 bp = Blueprint("watch", __name__)
@@ -95,6 +99,16 @@ def dismiss(item_id: str) -> ResponseReturnValue:
     return "", 204
 
 
+@bp.delete("/api/watch/items")
+def dismiss_all() -> ResponseReturnValue:
+    """Dismiss every finding (the inbox's Clear all).
+
+    Returns:
+        ``{cleared}``.
+    """
+    return jsonify({"cleared": store.dismiss_all()})
+
+
 @bp.post("/api/watch/seen")
 def seen() -> ResponseReturnValue:
     """Record that the app is open; welcome a return after time away.
@@ -106,3 +120,76 @@ def seen() -> ResponseReturnValue:
         seconds.
     """
     return jsonify({"welcome": welcome.seen()})
+
+
+@bp.get("/api/watch/watching")
+def watching() -> ResponseReturnValue:
+    """The Watching tab.
+
+    Returns:
+        ``services.watch.watching()`` as JSON.
+    """
+    return jsonify(watch.watching())
+
+
+def _pin_body() -> tuple[str, str, str] | None:
+    """A pin's ``{exploration_id, kind, ref?}`` from the request.
+
+    Returns:
+        ``(exploration_id, kind, ref)``, or None when it's malformed.
+    """
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return None
+    exploration_id, kind, ref = body.get("exploration_id"), body.get("kind"), body.get("ref", "")
+    if not (isinstance(exploration_id, str) and exploration_id and kind in pins.KINDS
+            and isinstance(ref, str) and (kind == "exploration" or ref)):
+        return None
+    return exploration_id, kind, "" if kind == "exploration" else ref
+
+
+def _all_pins() -> list[dict]:
+    """Every pin as the rail marks it.
+
+    Returns:
+        ``[{exploration_id, kind, ref}]``.
+    """
+    return [{key: each[key] for key in ("exploration_id", "kind", "ref")}
+            for each in store.pins()]
+
+
+@bp.post("/api/watch/pins")
+def pin() -> ResponseReturnValue:
+    """Pin an exploration or a paper for Sentinel.
+
+    Returns:
+        ``{pin, pins}``; 400 when the body is malformed, 404 when what's
+        named isn't there.
+    """
+    asked = _pin_body()
+    if not asked:
+        return jsonify({"error": "Give exploration_id, kind (exploration or paper) "
+                                 "and, for a paper, ref."}), 400
+    try:
+        made = pins.pin(*asked)
+    except pins.PinError as error:
+        return jsonify({"error": str(error)}), 404
+    return jsonify({"pin": made, "pins": _all_pins()})
+
+
+@bp.delete("/api/watch/pins")
+def unpin() -> ResponseReturnValue:
+    """Take a pin away; with ``{all: true}``, every pin (Clear all).
+
+    Returns:
+        ``{pins}``; 400 when the body is malformed.
+    """
+    body = request.get_json(silent=True)
+    if isinstance(body, dict) and body.get("all") is True:
+        pins.clear()
+        return jsonify({"pins": []})
+    asked = _pin_body()
+    if not asked:
+        return jsonify({"error": "Give exploration_id, kind and, for a paper, ref."}), 400
+    pins.unpin(*asked)
+    return jsonify({"pins": _all_pins()})

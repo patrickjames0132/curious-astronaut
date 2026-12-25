@@ -95,3 +95,51 @@ describe('SessionRow menu placement', () => {
     elsewhere.remove()
   })
 })
+
+describe('SessionRow pin (v10.19.0)', () => {
+  it('shows a 📌 when pinned and offers Pin or Unpin first in its menu', () => {
+    const onPin = vi.fn()
+    const { rerender } = render(
+      <SessionRow session={{ name: 'Atari' }} active={false} onOpen={() => {}} onPin={onPin} />,
+    )
+    expect(screen.queryByLabelText('Pinned')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Atari' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '📌 Pin for Sentinel' }))
+    expect(onPin).toHaveBeenCalledTimes(1)
+    rerender(
+      <SessionRow
+        session={{ name: 'Atari' }}
+        active={false}
+        onOpen={() => {}}
+        onPin={onPin}
+        pinned
+      />,
+    )
+    expect(screen.getByLabelText('Pinned')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Atari' }))
+    expect(screen.getByRole('menuitem', { name: '📌 Unpin' })).toBeTruthy()
+  })
+
+  it('greys a pin its exploration covers, and its menu still unpins it', () => {
+    const onPin = vi.fn()
+    render(
+      <SessionRow
+        session={{ name: 'Atari' }}
+        active={false}
+        onOpen={() => {}}
+        onPin={onPin}
+        pinInherited
+      />,
+    )
+    expect(screen.getByLabelText('Pinned with its exploration')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Atari' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '📌 Unpin' }))
+    expect(onPin).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no pin without onPin', () => {
+    render(<SessionRow session={{ name: 'Chat' }} active={false} onOpen={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Chat' }))
+    expect(screen.queryByRole('menuitem', { name: /Pin/ })).toBeNull()
+  })
+})
