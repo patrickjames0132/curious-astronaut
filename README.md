@@ -113,3 +113,14 @@ New to the app? Click **?** at the bottom of the sidebar for a guided tour.
 
 [MIT](LICENSE). Curious Astronaut is free software, built to put research and
 self-teaching within reach of anyone who wants to learn.
+
+If it helps your research or teaching, please cite it: GitHub's **Cite this
+repository** button gives the reference, from [CITATION.cff](CITATION.cff).
+
+## Name
+
+"Curious Astronaut" is the project's name and a trademark of Charles Patrick
+James. The MIT License covers the code, not the name. You're welcome to fork,
+change and redistribute the software, but please give your version its own
+name and don't present it as the official project. Saying it's "based on
+Curious Astronaut" is fine, and appreciated.

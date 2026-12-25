@@ -1814,6 +1814,94 @@ than deleted so the plan doesn't get re-proposed.
       grep-based pre-commit hook so it can't creep back.
       *(Patrick, 2026-12-01.)*
 
+### Authorship & credit
+
+> Filed 2026-12-25, after Patrick asked how worried to be about someone
+> presenting Curious Astronaut as their own. The short answer: not very. MIT
+> already requires anyone who copies the code to keep the copyright notice,
+> and stripping it is infringement that a DMCA notice can take down. The
+> years of git history, tags, PyPI timestamps and Sigstore attestations are
+> strong evidence of authorship. What MIT does **not** require is credit in
+> a fork's UI, README or marketing, and no license protects the *ideas*. The
+> items below close those gaps cheaply. They are deliberately not about the
+> license, which [docs/licensing.md](docs/licensing.md) settles. Shipped so
+> far: `CITATION.cff` (GitHub's "Cite this repository" button) and a "Name"
+> section in the README saying the MIT License covers the code, not the
+> name. *Not legal advice; the two registrations are worth a short consult
+> with an IP attorney if money ever rides on them.*
+
+- [ ] **A Zenodo DOI for every release** — turn citations into credit nobody
+      can strip, for the audience most likely to cite software. Free.
+      **Catch found while filing:** Zenodo's GitHub integration archives on
+      a GitHub **Release**, not a tag, and this repo has never cut one
+      (`gh release list` is empty; `release.yml` publishes only to PyPI).
+      So the work is: (1) Patrick enables the repo in Zenodo's GitHub
+      settings (a manual step in his Zenodo account); (2) add a job to
+      `release.yml` that creates the GitHub Release for the `v*` tag
+      (`gh release create`, after the PyPI upload succeeds, so a failed
+      release isn't archived permanently. Zenodo DOIs, like PyPI versions,
+      can't be taken back); (3) once the concept DOI exists, add it to
+      `CITATION.cff` (`doi:`) and a DOI badge to the README. If Patrick has
+      an ORCID, add it to the `CITATION.cff` author then too. Update
+      `docs/releasing.md` with the new step.
+- [ ] **Register the copyright with the US Copyright Office** — about $45–65
+      online (eCO; the "Single Application" fits: one work, one author).
+      You hold the copyright without registering. What registration adds is
+      the right to sue in the US, and it unlocks statutory damages and
+      legal fees only if it comes **before** an infringement starts (or
+      within three months of first publication). That makes it cheap
+      insurance, not urgent. Later versions are derivative works, so one
+      registration of a current release covers the work to date;
+      re-register a major version now and then. **Two things to settle
+      before filing:** (a) **AI-assisted code.** The Office registers only
+      human authorship and requires the application to disclose and exclude
+      AI-generated material that is more than trivial. Much of this repo
+      was written with Claude (the `Co-Authored-By` trailers say so). The
+      human contribution (the design, the selection and arrangement, the
+      edits) can still be claimed, but the claim has to be described
+      honestly, and it makes the copyright on the literal code thinner than
+      it looks. That is a real reason to lean on the DOI, the trademark and
+      the write-up below more than on the copyright. (b) **Ownership.**
+      Check the work employment agreement for an IP-assignment clause that
+      reaches side projects; the claimant has to be the owner.
+- [ ] **Register "Curious Astronaut" as a trademark (USPTO)** — the code is
+      free to take, but the name isn't, and the name is what someone passing
+      off a fork would trade on. Common-law rights already exist from use,
+      and the README's "Name" section asserts them. Registration (about $350
+      per class) makes them enforceable nationwide and allows ®. Start with
+      a clearance search on the USPTO's trademark search. Class 9
+      (downloadable software) on actual use: free open-source distribution
+      under a name counts as use in commerce. Add Class 42 (hosted software)
+      on an intent-to-use basis **only if** the paid hosted UI being weighed
+      goes ahead; that's the scenario where a hosted copy under a confusable
+      name would actually hurt. Until registration, ™ is the right mark.
+- [ ] **Archive the repo at Software Heritage** — a free, permanent,
+      independent timestamp that doesn't depend on GitHub. Check whether
+      their crawler already has it, and if not, submit it through "Save
+      code now". Five minutes; no upkeep (they re-crawl).
+- [ ] **Write up the research as a dated preprint** — the citation-coverage
+      and landmark-selection work ([docs/citation-coverage.md](docs/citation-coverage.md),
+      [docs/landmark-vocabulary.md](docs/landmark-vocabulary.md)) as an
+      arXiv preprint (cs.DL; a first-time submitter needs an endorsement)
+      or at least a blog post. This is the only item that establishes
+      authorship of the **ideas**, which neither copyright nor the license
+      covers, and it doubles as a discoverability item for *Reach &
+      access*. Do the writing on the `research` branch.
+- [ ] **Credit in the app itself** — a line in Settings (or an About
+      panel) naming the author, linking the repo and the license. MIT
+      doesn't make a fork keep it, but a removed credit is conspicuous, and
+      it tells users where the original lives. Small; mind the in-app-help
+      rule if it adds a control.
+- [ ] **A plagiarism runbook and a light watch** — a short
+      `docs/authorship.md`: what MIT obliges a fork to keep, how to file a
+      DMCA notice with GitHub (its web form) and with PyPI and other hosts
+      (look up each one's current process when needed), and what evidence
+      to gather first (the tags, PyPI upload dates, the Zenodo and Software
+      Heritage records). Plus the watch: a Google Alert on the name, a look
+      at GitHub's fork network, and a GitHub code search for a distinctive
+      string, folded into the existing competitive sweeps rather than a new
+      cadence.
+
 ### Larger phases
 
 - [ ] **Phase 5 — Knowledge network: a short course on a paper's

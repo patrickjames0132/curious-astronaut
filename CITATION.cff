@@ -1,0 +1,32 @@
+# How to cite Curious Astronaut. GitHub reads this file for the repository's
+# "Cite this repository" button, and Zenodo reads it when it archives a
+# release. There is deliberately no `version` or `date-released`: they would
+# go stale with every release, and Zenodo fills both in from the release
+# itself. Format: https://citation-file-format.github.io/
+cff-version: 1.2.0
+message: >-
+  If Curious Astronaut helps your research or teaching, please cite it
+  using the metadata below.
+type: software
+title: Curious Astronaut
+abstract: >-
+  An open-source, self-hosted research explorer. It draws an interactive
+  citation and similarity graph around a paper, using Semantic Scholar or
+  OpenAlex, and pairs it with an AI teacher. The teacher narrates how the
+  field got there, builds a short course on the concepts the paper rests
+  on, reads the paper beside you, and answers questions grounded in the
+  papers on screen.
+authors:
+  - given-names: Charles Patrick
+    family-names: James
+repository-code: "https://github.com/patrickjames0132/curious-astronaut"
+url: "https://pypi.org/project/curious-astronaut/"
+license: MIT
+keywords:
+  - research
+  - citation graph
+  - literature review
+  - knowledge graph
+  - AI tutor
+  - Semantic Scholar
+  - OpenAlex
