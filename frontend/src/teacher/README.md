@@ -335,9 +335,11 @@ one keeps its time across a reload. A failed or stopped answer never
 completes, so it shows none.
 - **`SourcePicker.tsx`** and **`useSourceScope.ts`**, the 📚 picker and its
   choice (tracked by exclusion, so a new upload is searchable by default).
-  Each chat keeps its own choice, by chat id, for the sitting (Patrick,
-  2026-12-24): held in the panel's state, it reset on every switch of view
-  or exploration that remounted the panel, as the "Showing" filter did. Since v8.28.0 it is named **Library
+  Each chat keeps its own choice, saved with it (`store/explorations`'
+  `ChatChoices`, Patrick, 2026-12-24), as are its model and its ▽ Paper
+  filters: held in the panel's state, the picks and the filters reset on
+  every switch of view or exploration that remounted the panel (the filters
+  also carried over to the next chat), and none outlasted a reload. Since v8.28.0 it is named **Library
   filters**, beside **▽ Paper filters** (`search/SearchControls`); it said
   "All sources" beside a "Filters" chip until then, and readers couldn't tell
   which narrowed what. The trigger wears the name alone: the state ("· 2 of

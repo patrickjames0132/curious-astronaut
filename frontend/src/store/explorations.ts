@@ -11,6 +11,7 @@ import type {
   LessonGrounding,
   PaperDetails,
   Provider,
+  SearchOptions,
   SessionData,
 } from '../api'
 import {
@@ -83,6 +84,28 @@ export interface ThreadRecord {
   returnTo?: { tool: ThreadTool; from: ThreadTool }
   /** The knowledge network's course (v8.14.0), once its card has been opened. */
   knowledge?: KnowledgeMap
+  /** A chat's choices for how Nova answers it, saved with it (`ChatChoices`). */
+  choices?: ChatChoices
+}
+
+/**
+ * What a chat chose for how Nova answers it, saved with the chat (Patrick,
+ * 2026-12-24): each lasts as long as the chat, through view and exploration
+ * switches and a reload. They used to live in the chat panel's state, the
+ * model in the transcript's: the panel's reset whenever it remounted, and
+ * none survived a reload, so the next answer could run on another model or
+ * cite a source left out, without a word. What only changes the view (the
+ * "Showing" filter, `assistant/TagFilter`) is left to the sitting. Absent,
+ * each is its default.
+ */
+export interface ChatChoices {
+  /** The model picked for it, `provider:model` (`teacher/ModelPicker`). */
+  model?: string
+  /** The exploration's sources unchecked in its 📚 Sources
+   *  (`teacher/useSourceScope`): by exclusion, so one added later is in. */
+  excludedSources?: string[]
+  /** Its ▽ Paper filters (`search/SearchControls`). */
+  paperFilters?: SearchOptions
 }
 
 /**
@@ -102,6 +125,20 @@ function findThread(
     if (thread) return { record, thread }
   }
   return undefined
+}
+
+/** No choices made: one object, so a selector's answer is stable. */
+const NO_CHOICES: ChatChoices = {}
+
+/**
+ * A chat's saved choices, in whichever exploration holds it.
+ *
+ * @param state Exploration state.
+ * @param chatId The chat.
+ * @returns Its choices, empty when it has made none.
+ */
+export function chatChoices(state: ExplorationsState, chatId: string): ChatChoices {
+  return findThread(state, chatId)?.thread.choices ?? NO_CHOICES
 }
 
 /**
@@ -618,6 +655,32 @@ const slice = createSlice({
         record.revision++
       }
     },
+    /** Set or clear a chat's choices (`ChatChoices`): null or absent is the
+     * default. Saved with the exploration.
+     * @param state Exploration state.
+     * @param action The chat, and the choices to change.
+     */
+    chatChoicesSet(
+      state,
+      action: PayloadAction<{
+        id: string
+        choices: { [Key in keyof ChatChoices]?: ChatChoices[Key] | null }
+      }>,
+    ) {
+      const found = findThread(state, action.payload.id)
+      if (!found) return
+      const choices: ChatChoices = { ...found.thread.choices }
+      for (const [key, value] of Object.entries(action.payload.choices) as [
+        keyof ChatChoices,
+        unknown,
+      ][]) {
+        if (value === null || value === undefined) delete choices[key]
+        else (choices as Record<string, unknown>)[key] = value
+      }
+      if (Object.keys(choices).length) found.thread.choices = choices
+      else delete found.thread.choices
+      found.record.revision++
+    },
     /** Switch a given thread between its card home and its tools, active or
      * not: a library source's thread, shown in front of the shell.
      * @param state Exploration state.
@@ -1080,6 +1143,7 @@ export const {
   threadRenamed,
   threadSummarized,
   threadToolSet,
+  chatChoicesSet,
   threadToolSetFor,
   threadCardsShown,
   threadPaperSet,

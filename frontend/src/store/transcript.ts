@@ -212,6 +212,8 @@ function seedThread(state: TranscriptState, thread: ThreadRecord): void {
   state.byKey[thread.id] ??= {
     ...emptyConversation(),
     chat: thread.identity ? [] : thread.data.chat,
+    // The model it was left on, saved with it (2026-12-24, `ChatChoices`).
+    ...(thread.choices?.model && { model: thread.choices.model }),
   }
 }
 

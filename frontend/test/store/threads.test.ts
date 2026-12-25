@@ -42,6 +42,7 @@ import explorations, {
   threadReturnSet,
   threadTool,
   threadToolSet,
+  chatChoicesSet,
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
 import { paperTag } from '../../src/store/chats'
@@ -1019,5 +1020,49 @@ describe('a library source’s thread (2026-12-22; in explorations since v10.7.0
       tool: 'library',
       sourceId: 'book1',
     })
+  })
+})
+
+describe('a chat’s choices, saved with it (2026-12-24)', () => {
+  it('saves the model, sources and paper filters on the chat, and a reload restores the model', () => {
+    const store = makeStore()
+    const record = newExploration('explore')
+    store.dispatch(explorationOpened(record))
+    const chat = record.activeThreadId
+    const filters = { yearFrom: 2015, yearTo: null, fields: [] }
+    store.dispatch(
+      chatChoicesSet({
+        id: chat,
+        choices: {
+          model: 'anthropic:claude-haiku-5-5',
+          excludedSources: ['vol2'],
+          paperFilters: filters,
+        },
+      }),
+    )
+    const saved = store.getState().explorations.byId[record.id]
+    expect(saved.threads[0].choices).toEqual({
+      model: 'anthropic:claude-haiku-5-5',
+      excludedSources: ['vol2'],
+      paperFilters: filters,
+    })
+    // Its save carries them.
+    const body = explorationBody(store.getState(), saved)
+    expect(body.exploration!.threads[0].choices?.model).toBe('anthropic:claude-haiku-5-5')
+    // A reload: a fresh store opening the saved exploration seeds the model.
+    const reloaded = makeStore()
+    reloaded.dispatch(
+      explorationOpened(
+        migrateExploration({ id: record.id, name: body.name, data: body } as SavedSession),
+      ),
+    )
+    expect(reloaded.getState().transcript.byKey[chat].model).toBe('anthropic:claude-haiku-5-5')
+    // Null clears one; clearing all leaves no choices.
+    store.dispatch(chatChoicesSet({ id: chat, choices: { model: null, excludedSources: null } }))
+    expect(store.getState().explorations.byId[record.id].threads[0].choices).toEqual({
+      paperFilters: filters,
+    })
+    store.dispatch(chatChoicesSet({ id: chat, choices: { paperFilters: null } }))
+    expect(store.getState().explorations.byId[record.id].threads[0].choices).toBeUndefined()
   })
 })
