@@ -28,9 +28,10 @@ columns.ts   — the reader's columns: hidden ones and dragged widths,
 Briefing.tsx — the briefing panel over the table (stage 3): Write
                briefing, the summary's numbered citations, the themes;
                its panel is the shared `ui/BriefingPanel` (v9.104.0)
-OpenQuestions.tsx — the What's still open tab (stage 4): Find open
-               questions, its progress, each question with who raises it
-               and their quotes
+OpenQuestions.tsx — the What's still open tab (stage 4): found by itself
+               once What's new's papers are in (`findOpen`, v10.20.0),
+               its progress, each question with who raises it and their
+               quotes
 News.tsx     — the In the news tab (stage 5): Find news, and each dated
                item with who published it, what it reports and its topic,
                paged as the open questions are
@@ -260,16 +261,24 @@ tab spinner (v10.6.0: before, the tab spun only for its briefing).
 While the card looks, **its parts stay on screen** (`LoadingCard`;
 Patrick: not "the whole page being blank with a spinner and some short
 dialogue"): the header, the tabs and the window controls as ever (a window
-can be changed mid-look), "Looking for papers that cite it…" in the
-summary line's place, then the tab's parts, waiting. What's new: the
+can be changed mid-look), "Looking for papers that cite *<title>*… this
+takes about a minute. Explore elsewhere meanwhile if you like. It keeps
+going without you." (Patrick's words, v10.20.0) in the summary line's place, then the tab's parts, waiting. What's new: the
 briefing bar (`ui/BriefingPanel`'s `BriefingSkeleton`), the search and
-chips greyed, the bar's range to come, and the table's own header (the
+chips greyed (**Citers and Related among them** whenever related papers can
+come, on S2 with Related papers from above 0: v10.20.0, Patrick, since on
+a first open they popped in only once the card came), the bar's range to come, and the table's own header (the
 columns as they'll be laid out) over eight rows shimmering where the
 papers will be (`SKEL_WIDTHS` staggers each column's lines, so they don't
 stack like bricks). What's still open (`OpenLoading`, also while the rest
-of a window is still being found) and In the news (`NewsLoading`, also
-while the window is found): the tab's intro line and three cards' frames
-(its Find button waits for the tab itself, in the header's slot). The
+of a window is still being found): the tab's intro line and three cards'
+frames (its Find button waits for the tab itself, in the header's slot).
+**In the news doesn't wait** (v10.20.0, Patrick: it shouldn't be gated on
+What's new's papers): the tab is live under the window's line whatever
+that line says (looking, the count, no papers, an error), so its kept
+answer is peeked and Find news can start at once; the server reads the
+window's newest titles only from a card already cached
+(`services/frontier`'s `cached_latest`), never fetching one first. The
 tabs' lists to come are `skeletons.tsx`'s, and **Find and Look again show
 them too** while they run, under the progress, as Look again shows the
 table's (v10.5.0, Patrick). The shimmer is `ui/skeleton.css`'s
@@ -280,8 +289,8 @@ looks (a first look, Look again, a new window), Look again's place reads
 "Looking…" with a spinner, in `ui/workingRing.css`'s working ring in
 green, as the briefing's panel does while it writes; What's still open's
 and In the news's working pills (`TabAction`) wear it too. Before a first
-search, Find open questions and Find news look like every other button
-there, green only on hover.
+search, Find news looks like every other button there, green only on
+hover.
 
 ## Saying what it is
 
@@ -379,24 +388,38 @@ titles hide and only the marks show (Patrick, 2026-12-22): the header's
 title still names the tab, and each tab keeps its title in its tooltip and,
 clipped rather than removed, as its accessible name.
 
-What's still open works like the briefing: **Find open questions** on the
-reader's word (`POST /api/frontier/open`; Patrick, 2026-12-21: opt-in, like
-the briefing), answers and requests kept per window (`ANSWERS`, `ASKING`),
-a quiet `peek` on load so a refresh keeps the day's answer, and **Look
-again** for a fresh one. (It was "Find again" until v10.5.0, to keep it
+What's still open **finds by itself** (v10.20.0, Patrick: it reads What's
+new's papers, so it follows from them, and Find open questions went; it
+was opt-in, like the briefing, from 2026-12-21). The moment a window's
+papers are all in (not a head start still filling in), the card calls
+`findOpen` whichever tab is showing: a quiet `peek` first (the day's
+answer, or one the server cuts from a wider window already found, at no
+model cost: `services/frontier`'s `narrowed`), then `POST
+/api/frontier/open` if there's none. Once per window a session; a failure
+shows with Try again and isn't retried by itself. The answers, requests,
+peeks, errors and progress live in one store the tab subscribes to
+(`ANSWERS`, `ASKING`, `PEEKING`, `ERRORS`, `PROGRESS`), so a find started
+while another tab showed is there the moment the tab opens. A cut answer
+says which window it was cut from, and **Look again** finds the window's
+own (or a fresh one).
+**The tabs show the dependency** (Patrick picked both of the two offered):
+a chevron joins What's new › What's still open, a divider sets In the news
+apart (it follows from nothing), and while the papers come the open tab
+waits, greyed and spinning, its tooltip saying it waits for What's new's
+papers. Keyless, the tab says to set up a model instead. (It was "Find again" until v10.5.0, to keep it
 apart from What's new's Look again, which re-asks the provider for the
 papers; Patrick renamed it for consistency: each tab's one button in that
 row, once it has an answer, says Look again for its own tab's work.) While the
 quiet peek is out, the button's place holds a shimmer (`TabAction`'s
-`checking`, the tab's `peeking` state), so it doesn't flash "Find open
-questions" before a kept answer turns it into Look again; In the news
-does the same. While it works, a sage progress bar and "Reading papers, 12 of
+`checking`, the tab's `peeking` state); In the news does the same, so it
+doesn't flash "Find news" before a kept answer turns it into Look again. While it works, a sage progress bar and "Reading papers, 12 of
 30" as each render arrives, then "Finding the open questions" (`PROGRESS`,
 a store a remount rejoins).
 
 **One button in the controls row per tab** (Patrick, 2026-12-22): Look
 again shows on What's new only; on What's still open and In the news that
-place holds the tab's own Find button (`TabAction.tsx`), and the boxed bar
+place holds the tab's own button (`TabAction.tsx`: its work, then Look
+again; In the news's Find news first), and the boxed bar
 that held it over the list is gone. The tab owns its state, so it portals
 the button into a slot the card keeps in the row (`actionSlot`, a callback
 ref). While the work runs the button's place says what's happening with a
@@ -474,7 +497,10 @@ apart from papers and labelled as news). **Find news** has the web scout's
 model search the web for the paper's field inside the window (named by
 the window's newest papers' titles, which the server passes on), the paper
 by name, and, once a briefing is
-written, its themes (the server reads them from the briefing's cache); the
+written, its themes (the server reads them from the briefing's cache).
+It never waits on the papers (v10.20.0): drawn under the window's line in
+every state of it, a search started before the window's card is here
+goes on the paper's title alone; the
 range line says which were searched, and the empty line suggests a briefing
 when there was none.
 While it searches, "Searching the web" pulses in Find's place with `ui/WorkingDots`, and
@@ -519,8 +545,10 @@ while writing the briefing, opening a quoted paper, a
 kept answer with its empty reason, a failure and its retry; its client's
 stream in the same API test), In the news (found on the word with its
 spinners, the items' dates, bylines, links and topics, Look again, a
-failure and its retry, the empty reason; its client in the same API test),
-the dots and the Citers/Related chips, the page box and
+failure and its retry, the empty reason, Find news there while the
+papers still load and when they fail; its client in the same API test),
+the dots and the Citers/Related chips (waiting with the rest while the
+card looks, unless no related papers can come), the page box and
 « », window changes and the custom dates' Search, the head start from
 another window's card, both retries, empty, opening a citer,
 the Columns menu and the columns it leaves, folding on a narrow card, a

@@ -100,12 +100,23 @@ since `__init__` was long; it reads the card through `latest`.
   skipped: a form, not the paper's view. At most `SENTENCES_PER_PAPER`
   (14) a paper, numbered across the window.
 * **Streamed**: `("progress", {read, total})` as each render arrives, then
-  `("done", answer)`: `{questions, read, tried, arxiv, total}`, each
-  question's raisers newest paper first. `read` counts papers that gave
-  sentences, `tried` those fetched, `arxiv` the window's rows on arXiv.
+  `("done", answer)`: `{questions, read, tried, arxiv, total, tried_ids,
+  read_ids}`, each question's raisers newest paper first. `read` counts
+  papers that gave sentences, `tried` those fetched, `arxiv` the window's
+  rows on arXiv; the two id lists name them (v10.20.0).
 * **Cached** a day per provider, paper, window and `related_from`
-  (`frontier:v1:open:…`), like the briefing; `peek` answers only that, never
-  reading or asking. **Not cached when a fetch failed**: arXiv down would
+  (`frontier:v2:open:…`; v1 didn't name the papers read), like the
+  briefing; `peek` answers only that, never reading or asking.
+* **A narrower window is cut from a wider one** (`narrowed`, v10.20.0,
+  Patrick: the card finds its open questions by itself once the papers
+  land, so each window looked at would otherwise be a model call). With no
+  answer of its own, a window inside one answered today (the narrowest
+  such, same `related_from`) keeps that answer's questions with only the
+  quotes of its own papers; a question left with none goes, and the counts
+  are recounted from the id lists. Marked `narrowed_from: {since, until}`,
+  never cached (it mustn't outlive its source), answered on a peek too; no
+  model call. `fresh` (Look again) finds the window's own. A wider window
+  can't be built from narrower ones: their papers would be missing. **Not cached when a fetch failed**: arXiv down would
   otherwise read as "nothing open" for a day; the renders that came are
   cached on their own, so asking again is cheap.
 
@@ -219,6 +230,10 @@ output and a budget of its own: `news_searches`, default 4).
   (`RECENT_TITLES`, 12, from the cached card): a paper's own title is
   often years old, and given it alone the model found only the paper's
   release coverage, long before the window, so every item was dropped.
+  **Only a card already cached** (`cached_latest`, v10.20.0, Patrick: the
+  news shouldn't wait on What's new's papers): a search started before the
+  window's card is here goes on the paper's title alone, rather than
+  fetching the card first.
   The prompt has it search the field with the window's month and year in
   its queries, spend every search, and look up the paper by name once.
   Also **the briefing's themes** when the window has one written

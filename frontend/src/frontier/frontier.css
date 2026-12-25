@@ -375,9 +375,30 @@
 .frontier-tab.active::after {
   transform: scaleX(1);
 }
+/* What's still open follows from What's new's papers: a chevron joins the
+   two, and In the news, which follows from nothing, stands past a divider
+   (v10.20.0, Patrick). While the papers come, the open tab waits, greyed,
+   its spinner turning; it can still be opened. */
+.frontier-tab-follows {
+  align-self: center;
+  margin: 0 -6px 2px;
+  color: var(--muted);
+  font-size: 16px;
+  opacity: 0.7;
+}
+.frontier-tab-divider {
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 10px 2px;
+  background: var(--border);
+}
+.frontier-tab.waiting {
+  opacity: 0.6;
+}
 
 /* --- What's still open (stage 4) ------------------------------------------- */
-/* Its Find open questions button and "Reading papers…" wear the briefing
+/* Its Look again and "Reading papers…" wear the briefing
    panel's (ui/briefingPanel.css), in Frontier's green. */
 .frontier-open {
   --briefing-ink: var(--frontier-ink);
@@ -733,10 +754,11 @@ span.frontier-quote-paper {
 
 .frontier-loading,
 .frontier-empty,
+/* A block, not a flex row (v10.20.0): as a row, a long message and its Try
+   again stood apart as two columns, the button wrapped in its own. Now Try
+   again follows the message's last word. */
 .frontier-error {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   max-width: 68ch;
   margin: 16px 0 0;
   color: var(--muted);
@@ -744,6 +766,7 @@ span.frontier-quote-paper {
   line-height: 1.5;
 }
 .frontier-error button {
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;

@@ -34,7 +34,10 @@ grouping: the researcher's model reads each criticism with its candidates
 (the papers raising it that have an abstract: id, title, year, the abstract
 cut to `ADDRESS_ABSTRACT_CHARS`, and the sentence raising it) and returns,
 for each paper whose abstract shows it **addressing** the criticism, a way:
-an approach headline, how, and a trade-off. Patrick's word is *addressed*,
+an approach headline, how, a trade-off, and **a quote**: the abstract's one
+sentence that best shows the paper addressing it, word for word (v10.20.0,
+Patrick: so the ways' side reads as the quotes' side does, each under a
+quote's bar). Patrick's word is *addressed*,
 never *solved*: a way has its own downsides and a criticism can be met
 several ways and stay live, so the prompt says so, asks for a trade-off
 **only where the abstract or a sentence states one** (else null, never from
@@ -43,8 +46,12 @@ and works around it isn't addressing it. A wrong way is worse than none.
 
 `verify_ways` keeps a way only when its paper is **one of that criticism's
 own candidates**, at most `ADDRESS_MAX_WAYS` a criticism and one per paper;
-a blank trade-off becomes None. Like the quotes: the model chooses among
-real papers; the how is its prose, held to the abstract by the prompt.
+a blank trade-off becomes None, and so does a **quote that isn't in the
+paper's abstract** (compared as `comparable` compares a pin's, spacing,
+case and punctuation aside, and at least 12 letters long); the way is kept
+without it, since its how still stands. Like the quotes: the model chooses
+among real papers and real sentences; the how is its prose, held to the
+abstract by the prompt.
 
 ## Pins for the Reader (v8.54.0)
 
@@ -99,6 +106,7 @@ is nothing to judge or nothing to group; a pin kept only where its quote is
 the section's own words (spacing and case aside), at most two a criticism,
 the placer shown every section and criticism, and no call without either;
 a way kept only when its paper raised that criticism (one per paper, at most
-three a criticism, a blank trade-off None), the addresser shown each
+three a criticism, a blank trade-off None, a quote kept only when it's in
+the paper's abstract), the addresser shown each
 criticism's candidates with their sentences and cut abstracts, and no call
 without a candidate.

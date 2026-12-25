@@ -55,6 +55,9 @@ export interface CriticismWay {
   how: string
   /** Its own cost or risk, only where a source states one. */
   tradeoff: string | null
+  /** The abstract's sentence showing it, word for word (v10.20.0); null
+   *  when the model's wasn't really in the abstract. */
+  quote: string | null
   paper: CitingPaper
 }
 

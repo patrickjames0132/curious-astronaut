@@ -2,8 +2,9 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * What's still open's and In the news's own button (Find open questions /
- * Find news, then Look again, as What's new's is named since v10.5.0), in
+ * What's still open's and In the news's own button (Find news, then Look
+ * again, as What's new's is named since v10.5.0; What's still open finds
+ * by itself since v10.20.0, so it shows only its work and Look again), in
  * the window controls' row where What's new has Look again (Patrick,
  * 2026-12-22: one button there per tab, and no
  * bar over the tab's list). The tab owns its state, so it portals the

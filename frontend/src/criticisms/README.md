@@ -22,6 +22,9 @@ criticisms.css — its reading column, the pairs and their full view (stacked on
 Briefing.tsx   — the briefing: where the critique stands, by Nova,
                  citing the criticisms by number; its panel is the
                  shared `ui/BriefingPanel` (v9.104.0)
+Chart.tsx      — the timeline, folded under the briefing (v10.20.0): a
+                 lane per criticism over the years, a row opening it in
+                 full; its arithmetic (span, years, dots) pure and tested
 focus.ts       — which criticism to open at, handed over by the Reader's
                  criticism card
 ```
@@ -93,8 +96,9 @@ straight rip off the Reader". What it settled:
   A chart above the pairs (a row per criticism over the years, an orange
   dot per paper raising it, teal for one that also addressed it) replaced
   the old contents rail, then came out at review (Patrick found it "kind of
-  useless"); its last version is kept at the local git ref
-  `refs/wip/criticisms-chart`, since a timeline may find a use elsewhere.
+  useless"); its last version was kept at the local git ref
+  `refs/wip/criticisms-chart`, and came back in v10.20.0 as the folded
+  timeline (below).
   In its place, **Frontier's briefing panel in the card's orange** (one
   component, `ui/BriefingPanel`, since v9.104.0; the Criticisms copy had
   missed Frontier's fix for leaving mid-write and coming back, which
@@ -115,6 +119,23 @@ straight rip off the Reader". What it settled:
   turning ring in orange, and **Stop** ends it (v10.5.0; the request
   aborted, the model call with it, nothing kept, back to the briefing it
   was replacing or to Write briefing), as Frontier's does.
+- **The timeline, folded under the briefing** (v10.20.0, `Chart.tsx`'s
+  `TimelinePanel`; Patrick: "add timeline stash back into play
+  somewhere", and of the places offered, a folded panel above the pairs).
+  The stashed lane chart, whole: a row per criticism over the years from
+  the paper (or its first critic, when its year is unknown) to today, an
+  orange dot per paper raising it in the year it did, stacked a few pixels
+  apart within a year, teal for one that also addressed it; the lane runs
+  on to today either way, since addressed isn't settled, dashed where
+  nothing addressed it. Its bar is the briefing's shape and orange
+  (`ui/briefingPanel.css`'s classes): its mark, **Timeline**, what it
+  spans ("When each of the 7 criticisms were raised and addressed, 2017 to
+  2026"), the caret at the far end. **Folded at first**, then as the reader
+  left it for the session, on every paper's card. A row **opens its
+  criticism in full**, as a briefing's citation does (on its page first);
+  a row the filter hides is dimmed, and a Reader note's criticism is lit
+  there too. While the card gathers, its bar waits with the briefing's
+  (`TimelineSkeleton`). On a narrow card the per-row tags go.
 - **Paged** (v9.100.0): the pairs come a page at a time, with **the
   paging tools Frontier's table has** (`ui/Pager`, shared, so the two
   can't drift apart): « ‹ Page [n] of N › », the n a box to type a page
@@ -143,8 +164,17 @@ straight rip off the Reader". What it settled:
   "taking the user to the Reader where the quote is on the paper",
   `reader/openReaderAt`): the paper's thread here (or its own, never a new
   exploration) on its Reader, the quote lit and scrolled to as a Nova
-  answer's quotes are. A way has no quote (it's written from the
-  abstract), so its Open in Reader opens the paper at the top.
+  answer's quotes are. A way's Open in Reader opens at its quote.
+- **A way quotes its abstract** (v10.20.0, Patrick: each way's paper should
+  read as a quote's does, "so that the teal left bar has somewhere to
+  go"). Under its approach, how and trade-off, the abstract's sentence
+  showing it, word for word, under the **teal** bar a problem's quotes
+  wear in orange, with its paper line beneath as a quote's figcaption, so
+  the two sides of a pair read alike. The reviewer picks the sentence and
+  the server keeps it only when it really is in the abstract
+  (`agents/orchestrators/reviewer`); a way whose quote didn't check out
+  (or a card gathered before) has its paper line alone, as before. Every
+  cached card was gathered again once for it (`reviews:v3`).
 
 ## From the Reader (v8.54.0)
 
@@ -186,8 +216,10 @@ recent conversation rather than the field's verdict.
 
 ## States
 
-- **Loading**, with "about half a minute" and an invitation to explore
-  elsewhere meanwhile (Patrick): the server judges a few hundred sentences
+- **Loading**: "Reading what later papers said about *<title>*… this
+  takes about half a minute. Explore elsewhere meanwhile if you like. It
+  keeps going without you." (Patrick's words since v10.20.0, matching
+  Frontier's): the server judges a few hundred sentences
   and groups the critiques on a first open, then caches the card for a
   month, and the gather survives leaving the card (below). **The card's
   parts stay on screen while it gathers** (`LoadingCard`, v10.5.0;
@@ -200,7 +232,9 @@ recent conversation rather than the field's verdict.
   Gather again's place reads "Gathering…" meanwhile, in
   `ui/workingRing.css`'s working ring in orange (v10.6.0), as Frontier's
   Look again does.
-- **Error**, with "Try again", which asks fresh.
+- **Error**, with "Try again", which asks fresh, following the message's
+  last word (a flex row until v10.20.0 stood a long message and the
+  button apart as two columns).
 - **Empty**, saying why (`emptyReason`): Semantic Scholar doesn't know the
   paper, no widely cited paper cites it yet, or none of the sentences read
   criticises it. Always shown: the card never hides itself.
@@ -263,7 +297,8 @@ step, and the CRITICISMS tour phase (`tour/steps.ts`), which anchors on
 `"criticisms-filters"`, `"criticisms-pager"`, the first criticism's `"criticism-first"`, the first
 quote's paper line's `"criticism-actions"`, the first quote list's
 `"criticism-quotes"`,
-the first pair's right side `"criticism-ways"` and `"criticisms-again"`,
+the first pair's right side `"criticism-ways"`, `"criticisms-timeline"`
+(v10.20.0) and `"criticisms-again"`,
 and the Citation Graph tour's "Back to Criticisms" step (on the pill's
 `data-return="reviews"`, the tool id). Change what the card does and update
 those with it.
@@ -280,7 +315,10 @@ where it was scrolled), a click on a card opening the full view (but not
 a click on its links or buttons) and the dark, Esc and the corner mark
 closing it, each source's and each empty card's
 wording, the ways (every one, a trade-off only where there is one, Not yet
-addressed), the briefing (written only on the word, streamed with its
+addressed, a way's quote under its bar or its paper line alone), the
+timeline (folded at first, its lanes, a row opening its criticism in
+full, its bar waiting while the card gathers; `Chart.test.ts` its span,
+years and dots), the briefing (written only on the word, streamed with its
 numbers plain until it ends, its citations opening their criticism in full,
 folding, and a kept one shown without a write), the filters, none on an
 empty card, a Reader note's criticism opened lit, and the paging (five to

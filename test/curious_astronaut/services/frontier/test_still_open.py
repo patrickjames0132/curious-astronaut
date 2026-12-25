@@ -106,6 +106,8 @@ def test_it_reads_the_arxiv_rows_streams_progress_and_is_cached(monkeypatch):
     assert [sentence.id for paper in asked[0] for sentence in paper.sentences] == [1, 2]
     done = events[-1][1]
     assert (done["read"], done["tried"], done["arxiv"], done["total"]) == (2, 2, 2, 3)
+    # It names the papers it read, so a narrower window can be cut from it.
+    assert sorted(done["tried_ids"]) == sorted(done["read_ids"]) == ["CorpusId:2", "CorpusId:3"]
     # The newest paper raising it first.
     assert [raiser["paper_id"] for raiser in done["questions"][0]["raisers"]] == [
         "CorpusId:3", "CorpusId:2"]
@@ -126,6 +128,49 @@ def test_a_failed_render_reads_as_nothing_to_read(monkeypatch):
 
     monkeypatch.setattr(still_open.arxiv_document, "get_document", get_document)
     events = list(still_open.open_events(PAPER, "s2", "2026-11-01", "2026-12-19"))
-    assert events[-1] == ("done", {"questions": [], "read": 0, "tried": 1, "arxiv": 1, "total": 1})
+    assert events[-1] == ("done", {"questions": [], "read": 0, "tried": 1, "arxiv": 1, "total": 1,
+                                   "tried_ids": ["CorpusId:2"], "read_ids": []})
     # Not kept: arXiv down mustn't read as "nothing open" for a day.
     assert list(still_open.open_events(PAPER, "s2", "2026-11-01", "2026-12-19", peek=True)) == []
+
+
+def test_a_narrower_window_is_cut_from_a_wider_one_without_a_model_call(monkeypatch):
+    wide_card = {"source": "s2", "papers": [
+        {"id": "CorpusId:2", "arxiv_id": "2612.00001", "title": "Old", "pub_date": "2026-10-05"},
+        {"id": "CorpusId:3", "arxiv_id": "2612.00002", "title": "New", "pub_date": "2026-12-10"},
+        {"id": "CorpusId:4", "arxiv_id": None, "title": "Offline", "pub_date": "2026-12-11"},
+    ]}
+    narrow_card = {"source": "s2", "papers": [row for row in wide_card["papers"] if row["pub_date"] >= "2026-12"]}
+    monkeypatch.setattr(still_open, "latest",
+                        lambda paper, provider, since, until, **kwargs: wide_card if since < "2026-12" else narrow_card)
+    monkeypatch.setattr(still_open.arxiv_document, "get_document",
+                        lambda arxiv_id: document(section("Limitations", f"Paper {arxiv_id} leaves long horizons open.")))
+    asked = []
+
+    def ask(target, papers):
+        asked.append(papers)
+        ids = [paper.sentences[0].id for paper in papers]
+        return questioner.verify(questioner.Draft(questions=[
+            questioner.DraftQuestion(question="Both?", summary="Both.", sentence_ids=ids),
+            questioner.DraftQuestion(question="Only the old one?", summary="Old.", sentence_ids=ids[:1]),
+        ]), papers)
+
+    monkeypatch.setattr(questioner, "ask", ask)
+    narrow = (PAPER, "s2", "2026-12-01", "2026-12-19")
+    # Nothing answered yet: a peek has nothing to cut from.
+    assert list(still_open.open_events(*narrow, peek=True)) == []
+    list(still_open.open_events(PAPER, "s2", "2026-09-01", "2026-12-19"))
+    assert len(asked) == 1
+    # Inside the answered window: cut from it, on a peek too, with no call.
+    [(kind, cut)] = list(still_open.open_events(*narrow, peek=True))
+    assert kind == "done" and len(asked) == 1
+    assert cut["narrowed_from"] == {"since": "2026-09-01", "until": "2026-12-19"}
+    # The old paper's quotes go, and the question only it raised.
+    assert [question["question"] for question in cut["questions"]] == ["Both?"]
+    assert [raiser["paper_id"] for raiser in cut["questions"][0]["raisers"]] == ["CorpusId:3"]
+    assert (cut["read"], cut["tried"], cut["arxiv"], cut["total"]) == (1, 1, 1, 2)
+    # Look again finds the window's own.
+    events = list(still_open.open_events(*narrow, fresh=True))
+    assert "narrowed_from" not in events[-1][1] and len(asked) == 2
+    # Another related_from is another window: nothing to cut from.
+    assert list(still_open.open_events(*narrow, peek=True, related_from=5)) == []

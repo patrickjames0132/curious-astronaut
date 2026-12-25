@@ -10,7 +10,9 @@
  * ways scrolling within it. Addressed isn't settled
  * (Patrick): a way has its own downsides, and a criticism can be met several
  * ways and stay live. A click on a pair opens it in full; above the pairs,
- * Nova's briefing (`Briefing`) says where the critique stands. Every paper on the
+ * Nova's briefing (`Briefing`) says where the critique stands, and under it
+ * a folded timeline (`Chart`, v10.20.0) maps when each was raised and
+ * addressed. Every paper on the
  * card opens in a new Exploration by its title, with Abstract, PDF and Show
  * in Citation Graph beside it. Not conference reviews: the card reads the
  * literature, and says where its critiques come from.
@@ -52,6 +54,7 @@ import { trackBusy } from '../tools/busy'
 import { Pager, PerPage, pageOf } from '../ui/Pager'
 import { FullView, ResizeMark } from '../ui/openInFull'
 import Briefing from './Briefing'
+import { TimelinePanel, TimelineSkeleton } from './Chart'
 import { takeFocus } from './focus'
 import './criticisms.css'
 
@@ -301,7 +304,10 @@ function Quote({
 
 /**
  * One way a criticism was addressed: the approach, how, its trade-off (only
- * where a source states one), and the paper.
+ * where a source states one), then the abstract's sentence showing it under
+ * a teal bar with its paper beneath, as a quote and its paper are on the
+ * problem's side (v10.20.0, Patrick). A way whose quote didn't check out
+ * has its paper line alone.
  *
  * @param props Component props.
  * @param props.way The way.
@@ -309,6 +315,8 @@ function Quote({
  * @returns The way.
  */
 function Way({ way, actions }: { way: CriticismWay; actions: PaperActions }) {
+  // A card gathered before v10.20.0 has no quote at all.
+  const quote = way.quote ?? null
   return (
     <div className="criticism-way">
       <h3>{way.approach}</h3>
@@ -318,7 +326,16 @@ function Way({ way, actions }: { way: CriticismWay; actions: PaperActions }) {
           <span>Trade-off:</span> {way.tradeoff}
         </p>
       )}
-      <PaperLine paper={way.paper} quote={null} actions={actions} />
+      {quote ? (
+        <figure className="criticism-quote criticism-way-quote">
+          <blockquote>“{quote}”</blockquote>
+          <figcaption>
+            <PaperLine paper={way.paper} quote={quote} actions={actions} />
+          </figcaption>
+        </figure>
+      ) : (
+        <PaperLine paper={way.paper} quote={null} actions={actions} />
+      )}
     </div>
   )
 }
@@ -559,15 +576,19 @@ function SkeletonPair() {
  * pager greyed with their counts to come, and three pairs shimmering where
  * the criticisms will be.
  *
+ * @param props Component props.
+ * @param props.paperTitle The paper's title, for the line.
  * @returns The card's body, loading.
  */
-function LoadingCard() {
+function LoadingCard({ paperTitle }: { paperTitle: string }) {
   return (
     <>
       <div className="criticisms-top">
         <p className="criticisms-source criticisms-loading" role="status">
-          <span className="spin" /> Reading what later papers said about it… about half a minute.
-          Explore elsewhere meanwhile if you like: it keeps going without you.
+          {/* Patrick's words (v10.20.0), as Frontier's say it. */}
+          <span className="spin" /> Reading what later papers said about <em>{paperTitle}</em>… this
+          takes about half a minute. Explore elsewhere meanwhile if you like. It keeps going without
+          you.
         </p>
         {/* Gather again's place, saying so in the working ring, as
             Frontier's Look again does (v10.6.0, Patrick). */}
@@ -578,6 +599,7 @@ function LoadingCard() {
         </span>
       </div>
       <BriefingSkeleton className="criticisms-briefing" />
+      <TimelineSkeleton />
       <div className="criticisms-bar is-waiting" aria-hidden="true">
         <div className="criticisms-filters">
           {['All', 'Addressed', 'Not yet addressed'].map((label) => (
@@ -845,7 +867,9 @@ export default function Criticisms({
                 ways and stay live.
               </p>
             </header>
-            {state.status === 'loading' && <LoadingCard />}
+            {state.status === 'loading' && (
+              <LoadingCard paperTitle={paper?.title ?? thread.title} />
+            )}
             {state.status === 'error' && (
               <p className="criticisms-error">
                 {state.message}{' '}
@@ -900,6 +924,21 @@ export default function Criticisms({
                         onOpen={openFromBriefing}
                       />
                     )}
+                    {/* Folded under the briefing (v10.20.0, Patrick): a row
+                        opens its criticism in full, as a citation does. */}
+                    <TimelinePanel
+                      criticisms={state.card.themes}
+                      paperYear={paper?.year ?? null}
+                      shown={(criticism) => passes(criticism, filter)}
+                      litNumber={
+                        pinnedId
+                          ? state.card.themes.findIndex(
+                              (_, index) => criticismDomId(index + 1) === pinnedId,
+                            ) + 1 || null
+                          : null
+                      }
+                      onPick={openFromBriefing}
+                    />
                     <div className="criticisms-list-top" ref={listTop} />
                     <div className="criticisms-bar">
                       <div

@@ -231,6 +231,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.20.0` [Criticisms' timeline back, folded, and a quote under every way; Frontier's What's still open finds by itself, the news never waits](saved-sessions/v10.20.0-criticisms-frontier-tickets.md)
 - `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
 - `v10.17.0` [A chat's choices are saved with it: model, Sources picks and Paper filters survive a reload](saved-sessions/v10.17.0-chat-choices-saved.md)
 - `v10.12.0` [Tags follow their paper or source: found again by the paper's keys, brought back on a click](saved-sessions/v10.12.0-tags-follow-their-paper-or-source.md)
