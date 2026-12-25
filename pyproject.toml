@@ -108,7 +108,7 @@ lab = [
 Homepage = "https://github.com/patrickjames0132/curious-astronaut"
 Repository = "https://github.com/patrickjames0132/curious-astronaut"
 Issues = "https://github.com/patrickjames0132/curious-astronaut/issues"
-Changelog = "https://github.com/patrickjames0132/curious-astronaut/blob/main/docs/history.md"
+Changelog = "https://github.com/patrickjames0132/curious-astronaut/blob/main/docs/history/README.md"
 
 [project.scripts]
 astronaut = "curious_astronaut.cli:cli"
