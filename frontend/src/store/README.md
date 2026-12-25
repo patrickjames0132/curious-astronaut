@@ -203,6 +203,14 @@ An exploration is **a set of papers plus several chats** (the OnePager's
   reads the paper's current title (`tagLabel`), falling back to the title
   stamped on the tag once the paper is deleted. `workspace.openTag` goes
   there: the paper on that tool, or the chat itself.
+- **A chat's choices are saved with it** (`ChatChoices` on its thread,
+  `chatChoicesSet`, `chatChoices`; Patrick, 2026-12-24): its model, its
+  unchecked 📚 Sources and its ▽ Paper filters, so each lasts as long as
+  the chat, through switches and a reload. The rule: a choice that changes
+  what Nova does is saved; one that only changes the view (the "Showing"
+  filter, `assistant/TagFilter`) lasts for the sitting. The model is still
+  read from the conversation (`transcript.byKey[...].model`), seeded from
+  the thread when it's first seeded, and the picker writes both.
 - **A tag finds its place again** (v10.12.0, Patrick). A paper's thread id
   is random, so a paper deleted and opened again, or opened from another
   provider, used to leave its tags saying "deleted" beside it. A paper's
