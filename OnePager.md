@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.17.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.18.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2433,15 +2433,16 @@ than deleted so the plan doesn't get re-proposed.
            the per-kernel isolation we built and parked, maintained by
            someone else.
          - **The kernel-provider seam: shipped in v9.91.1** (step 1, a pure
-           refactor; see `docs/history/`). `KernelPool` now drives a
-           connection a provider hands it (`services/skylab/kernel_providers/`),
-           and the local process is the only provider so far. **Next, step
-           2:** the remote provider (a Settings row for URL + token, a REST +
-           WebSocket client delivering the same Jupyter message dicts, the
-           kernel image as a second Dockerfile target, the mounted folder
-           only), then dropping the RunModePicker warning. **Step 3:**
-           syncing files for truly remote kernels. The multi-language
-           ticket below reuses the same seam.
+           refactor; see `docs/history/`). `KernelPool` drives a connection
+           a provider hands it (`services/skylab/kernel_providers/`).
+         - **The remote provider: shipped in v10.18.0** (step 2; see
+           `docs/history/`). Settings → Skylab → Jupyter server (address and
+           an optional token), the `kernel` Dockerfile target, the mounted
+           Skylab folder as the server's root, the header's "On host:port",
+           and the RunModePicker warning naming the server rather than
+           dropped. **Next, step 3:** syncing files for truly remote kernels,
+           a server that can't mount the folder. The multi-language ticket
+           below reuses the same seam.
          - **Files are the hard part.** "Files are the app's; kernels are only
            compute" means a remote kernel can't see the workspace. Locally,
            mount the folder into the container; remotely, Skylab syncs

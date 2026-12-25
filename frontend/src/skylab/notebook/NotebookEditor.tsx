@@ -125,7 +125,17 @@ interface NotebookEditorProps {
  */
 export default function NotebookEditor({ path, onMissing, controls }: NotebookEditorProps) {
   const [session, view] = useNotebookSession(path)
-  const { notebook, epoch, selected, kernelState, notice, running, queued, canTravel } = view
+  const {
+    notebook,
+    epoch,
+    selected,
+    kernelState,
+    kernelServer,
+    notice,
+    running,
+    queued,
+    canTravel,
+  } = view
   const { state, message } = useSyncExternalStore(session.saver.subscribe, session.saver.snapshot)
   const { updateCells, updateCell, travel, setNotice, run } = session
   const setSelected = session.select
@@ -458,6 +468,18 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           >
             {KERNEL_TEXT[kernelState]}
           </span>
+          {kernelServer !== undefined && (
+            <span
+              className={`nb-kernel-where${kernelServer ? ' is-remote' : ''}`}
+              title={
+                kernelServer
+                  ? `This notebook’s code runs on the Jupyter server at ${kernelServer}, set in Settings → Skylab.`
+                  : 'This notebook’s code runs on this device. Set a Jupyter server in Settings → Skylab to run it there instead.'
+              }
+            >
+              {kernelServer ? `On ${kernelServer}` : 'On this device'}
+            </span>
+          )}
           <span
             className={`nb-run-mode${autonomous ? ' is-autonomous' : ''}`}
             title={

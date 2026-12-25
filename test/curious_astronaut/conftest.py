@@ -11,7 +11,8 @@ any un-overridden agent run raise before it can touch the network — agent
 tests swap in ``TestModel`` / ``FunctionModel`` via ``agent.override(...)``.
 ``stub_embeddings`` swaps the sentence-transformers model for a cheap
 deterministic hash embedder so the sources pipeline can be tested without
-loading torch.
+loading torch. ``jupyter_server`` starts a real Jupyter server on a local port
+(once per run) for Skylab's remote kernels.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -21,6 +22,13 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
 
 import pytest
 from pydantic_ai import models as ai_models
@@ -74,6 +82,10 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr(config.storage, "skylab_dir", tmp_path / "skylab")
     # Nor the reader's real skills, which every agent's prompt now reads.
     monkeypatch.setattr(config.storage, "skills_dir", tmp_path / "nova-skills")
+    # And its notebooks run here: a Jupyter server set on the developer's
+    # machine must not take the kernel tests to it.
+    monkeypatch.setattr(config.skylab.kernel_server, "url", "")
+    monkeypatch.setattr(config.skylab.kernel_server, "token", "")
     monkeypatch.setattr(config.sources, "semantic_enabled", False)
     # The web scout is forced **off**, for the third time and the same reason:
     # a capability configured on the developer's machine must not silently
@@ -157,3 +169,68 @@ def stub_embeddings(monkeypatch):
     )
     monkeypatch.setattr(embeddings, "max_tokens", lambda: 254)
     monkeypatch.setattr(embeddings, "dimension", lambda: dim)
+
+
+@pytest.fixture(scope="session")
+def jupyter_server(tmp_path_factory):
+    """A real Jupyter server on a free local port, its root a folder of its own.
+
+    It's the one the kernel image runs (``jupyter-server``, a dev
+    dependency), with a token, and Jupyter's config, data and runtime
+    folders all temporary, so the developer's own Jupyter setup is never
+    read. Its kernels are ipykernel from the app's own Python.
+
+    Args:
+        tmp_path_factory: pytest's session-wide temporary folders.
+
+    Yields:
+        ``(url, token, root)``: point ``storage.skylab_dir`` at ``root`` so
+        Skylab's folder and the server's are the same, as a mount makes them.
+    """
+    pytest.importorskip("jupyter_server")
+    pytest.importorskip("ipykernel")
+    root = tmp_path_factory.mktemp("jupyter-root")
+    home = tmp_path_factory.mktemp("jupyter-home")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    token = "test-token"
+    environment = {
+        **os.environ,
+        "JUPYTER_CONFIG_DIR": str(home / "config"),
+        "JUPYTER_DATA_DIR": str(home / "data"),
+        "JUPYTER_RUNTIME_DIR": str(home / "runtime"),
+    }
+    server = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "jupyter_server",
+            "--no-browser",
+            f"--port={port}",
+            "--ServerApp.port_retries=0",
+            "--ServerApp.ip=127.0.0.1",
+            f"--ServerApp.root_dir={root}",
+            f"--IdentityProvider.token={token}",
+        ],
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    url = f"http://127.0.0.1:{port}"
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            urllib.request.urlopen(f"{url}/api/status?token={token}", timeout=2)
+            break
+        except OSError:
+            if server.poll() is not None or time.monotonic() > deadline:
+                server.kill()
+                pytest.fail("the test Jupyter server didn't start")
+            time.sleep(0.2)
+    yield url, token, Path(root)
+    server.terminate()
+    try:
+        server.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        server.kill()

@@ -171,6 +171,10 @@
   },
   "skylab": {
     "open_with": [],
-    "hidden_apps": []
+    "hidden_apps": [],
+    "kernel_server": {
+      "url": "",
+      "token": ""
+    }
   }
 }

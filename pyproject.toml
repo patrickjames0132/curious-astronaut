@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "10.17.0"
+version = "10.18.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -92,7 +92,17 @@ corpus = ["duckdb>=1.5"]
 # friends live in THAT environment, not here.
 # ruff (v9.20.0) puts the red squiggles under a notebook's broken code: it lints
 # .ipynb natively, cell by cell, and a single binary needs nothing else.
-lab = ["jupyter-client>=8.6", "uv>=0.9", "ruff>=0.14"]
+lab = [
+    "jupyter-client>=8.6",
+    "uv>=0.9",
+    "ruff>=0.14",
+    # A remote Jupyter server's kernels (v10.18.0, the Lab's stage 7): its REST
+    # API over httpx, each kernel's messages over a websocket. Both are already
+    # in the core install through google-genai; named here because Skylab
+    # imports them itself.
+    "httpx>=0.28",
+    "websockets>=15",
+]
 
 [project.urls]
 Homepage = "https://github.com/patrickjames0132/curious-astronaut"
@@ -198,6 +208,9 @@ dev = [
     # app's own Python so the gate never builds the notebook environment, which
     # would need the network.
     "ipykernel>=7.0",
+    # A real Jupyter server for the remote-kernel tests (v10.18.0), started on a
+    # local port with a token: the same server the kernel image runs.
+    "jupyter-server>=2.14",
 ]
 # --- quality tooling (all driven by `uv run nox`) ---
 

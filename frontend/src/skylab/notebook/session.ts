@@ -84,6 +84,9 @@ export interface SessionState {
   /** The cell in focus. */
   selected: string | null
   kernelState: KernelState
+  /** Where the kernel runs: a Jupyter server's `host:port`, null for this
+   *  computer, undefined until the first start has asked. */
+  kernelServer?: string | null
   /** A message for the reader (a kernel that had to be replaced, a failure). */
   notice: string
   /** The cell running now. */
@@ -409,7 +412,7 @@ export class NotebookSession {
         this.set({ notice: python.detail, kernelState: 'setup-failed' })
         return null
       }
-      this.set({ kernelState: 'starting' })
+      this.set({ kernelState: 'starting', kernelServer: python.server ?? null })
       const started = await startSkylabKernel(this.path)
       if (this.disposed) {
         shutdownSkylabKernel(started)

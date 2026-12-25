@@ -440,6 +440,40 @@
   cursor: default;
 }
 
+/* Skylab's Jupyter server row (v10.18.0): the address and Check, the token
+   under them, and what the check found. */
+.settings-kernel-server {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-kernel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-kernel-check {
+  align-self: flex-start;
+}
+
+.settings-kernel-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-kernel-note.ok {
+  color: var(--done-ink);
+}
+
+.settings-kernel-note.failed {
+  color: var(--stop-ink);
+}
+
 .settings-loading {
   color: var(--muted);
   padding: 30px 0;

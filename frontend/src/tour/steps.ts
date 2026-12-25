@@ -902,7 +902,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'runs until you run it. Autonomous: Nova edits and runs the notebook itself, within a ' +
       'budget you set here, and when it’s done, Keep all or Revert all decides what stays ' +
       '(the cells it changed wear a purple edge until then). Shift+Tab in the question box ' +
-      'switches too.',
+      'switches too. Its code runs where your notebooks do: this device, or a Jupyter ' +
+      'server set in Settings → Skylab.',
   },
 ]
 

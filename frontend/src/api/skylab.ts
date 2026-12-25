@@ -307,6 +307,22 @@ export interface SkylabPython {
   packages: string[]
   /** False on an install without the `lab` extra, which can't build it at all. */
   lab: boolean
+  /**
+   * The Jupyter server notebooks run on (`host:port`), or null when they run
+   * on this computer (v10.18.0). With one, `state` is `ready`: nothing is
+   * built here.
+   */
+  server: string | null
+}
+
+/** What a Jupyter server said when Settings checked it. */
+export interface KernelServerCheck {
+  /** Its default kernel (`python3`). */
+  kernel: string
+  /** Its `host:port`. */
+  host: string
+  /** Why the address isn't safe (plain http off this machine), or null. */
+  warning: string | null
 }
 
 /** A kernel request the server refused, with what the notebook should do about it. */
@@ -364,6 +380,19 @@ async function kernelCall<Result>(url: string, body?: unknown): Promise<Result> 
  */
 export function fetchSkylabPython(): Promise<SkylabPython> {
   return kernelCall('/api/skylab/python')
+}
+
+/**
+ * Whether a Jupyter server answers and takes its token, before Settings
+ * saves it (v10.18.0).
+ *
+ * @param url Its address, as typed or pasted (a `?token=` in it counts).
+ * @param token Its token.
+ * @returns What it said.
+ * @throws {KernelRequestError} When it can't be reached or refuses the token.
+ */
+export function checkKernelServer(url: string, token: string): Promise<KernelServerCheck> {
+  return kernelCall('/api/skylab/kernel-server/check', { url, token })
 }
 
 /**

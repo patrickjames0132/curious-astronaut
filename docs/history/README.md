@@ -230,6 +230,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
 - `v10.17.0` [A chat's choices are saved with it: model, Sources picks and Paper filters survive a reload](saved-sessions/v10.17.0-chat-choices-saved.md)
 - `v10.12.0` [Tags follow their paper or source: found again by the paper's keys, brought back on a click](saved-sessions/v10.12.0-tags-follow-their-paper-or-source.md)
 - `v10.6.0` [The working ring on every working pill; What's new's tab spins for its look](saved-sessions/v10.6.0-working-ring-on-every-pill.md)

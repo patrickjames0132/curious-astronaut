@@ -61,6 +61,8 @@ export interface AppConfig {
     open_with: { name: string; command: string }[]
     /** Found apps removed from "Open in…", by id (v9.21.0). */
     hidden_apps?: string[]
+    /** A Jupyter server notebooks run on; an empty url means this computer (v10.18.0). */
+    kernel_server?: { url: string; token: string }
     [key: string]: unknown
   }
   sources: {
