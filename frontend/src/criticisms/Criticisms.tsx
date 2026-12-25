@@ -45,6 +45,7 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { threadReturnSet, type ThreadRecord } from '../store/explorations'
 import { openPaper, showCiterInGraph } from '../store/workspace'
 import { openReaderAt } from '../reader/openReaderAt'
+import { trackOpening } from '../ui/opening'
 import QuoteTools from '../ui/QuoteTools'
 import WorkingDots from '../ui/WorkingDots'
 import '../ui/workingRing.css'
@@ -814,12 +815,17 @@ export default function Criticisms({
   )
   const onRead = useCallback(
     (citer: CitingPaper, quote: string | null) => {
-      // As onOpen picks the id, then the Reader, at the quote.
-      void dispatch(
-        openReaderAt(
-          citer.arxiv_id
-            ? { seed: citer.arxiv_id, provider, quote }
-            : { seed: citer.id, provider: 's2', quote },
+      // As onOpen picks the id, then the Reader, at the quote; "Opening …"
+      // in the corner meanwhile, in the card's orange (v10.21.0).
+      void trackOpening(
+        `“${citer.title}”`,
+        'var(--criticisms-ink)',
+        dispatch(
+          openReaderAt(
+            citer.arxiv_id
+              ? { seed: citer.arxiv_id, provider, quote }
+              : { seed: citer.id, provider: 's2', quote },
+          ),
         ),
       )
     },

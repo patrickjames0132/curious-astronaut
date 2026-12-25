@@ -151,6 +151,7 @@
   }
 }
 .knowledge-failed button {
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -641,12 +642,22 @@
   font-size: 12px;
 }
 .lesson-error button {
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent);
   font: inherit;
   cursor: pointer;
+}
+/* Try again, underlined under the pointer or the keyboard (v10.21.0,
+   Patrick), as a link is. */
+.lesson-error button:hover,
+.lesson-error button:focus-visible,
+.knowledge-failed button:hover,
+.knowledge-failed button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .lesson-action {
   padding: 5px 12px;
@@ -678,10 +689,10 @@
   text-align: center;
 }
 .lesson-status,
+/* Plain text that wraps, Try again after its last word and never broken
+   (v10.21.0, Patrick): as a flex row, a long error squeezed the button into
+   a column of "Try / aga / in", as Criticisms' and Frontier's did (v10.20.0). */
 .lesson-error {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 13.5px;
@@ -1017,6 +1028,9 @@
 .lesson-stop {
   display: inline-flex;
   align-items: center;
+  /* Centred, for the folded footer's 34px square, where its ■ alone sat
+     left of the middle (v10.21.0, Patrick). */
+  justify-content: center;
   gap: 6px;
 }
 .lesson-stop .stop-glyph {

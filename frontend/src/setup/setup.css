@@ -94,14 +94,14 @@
 /* The data providers' page: the rail's data-source cylinder in the same
    corner, in the rail's own colour. A 44px box draws it about 29 by 34px
    (Patrick: a bit smaller than it was at 52), and stays that size beside
-   Nova's bigger 58px picture. Centred where Nova is: Nova's picture is 48px
-   wide and 58 tall, so 7px above and below keep its height (the header
-   doesn't jump between pages), and 2px on the right puts both centres
-   about 24px in from the right edge. */
+   Nova's bigger 58px picture. Centred where Nova is: Nova's picture is 51px
+   wide and 58 tall (the launcher's first frame, v10.21.0), so 7px above
+   and below keep its height (the header doesn't jump between pages), and
+   3px on the right puts both centres about 25px in from the right edge. */
 .setup-db {
   height: 44px;
   width: 44px;
-  margin: 7px 2px 7px 0;
+  margin: 7px 3px 7px 0;
   flex: none;
   color: var(--text);
 }

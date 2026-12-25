@@ -106,6 +106,7 @@ describe('AnswerMarkdown library citations', () => {
     expect((opened.mock.calls[0][0] as CustomEvent<SourceOpen>).detail).toEqual({
       sourceId: 'src-rl',
       page: 460,
+      title: 'Reinforcement Learning: An Introduction',
     })
     expect(fireEvent.click(link, { metaKey: true })).toBe(true)
     window.removeEventListener(SOURCE_OPEN_EVENT, opened)
@@ -136,6 +137,7 @@ describe('AnswerMarkdown library citations', () => {
       sourceId: 'src-rl',
       page: 460,
       passages: ['The Bellman equation.', 'Its optimality form.'],
+      title: 'Reinforcement Learning: An Introduction',
     })
   })
 

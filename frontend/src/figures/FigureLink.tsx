@@ -23,6 +23,7 @@ import type { Provider } from '../api'
 import { requestSourceOpen } from '../library/sourceRequest'
 import { shallowEqual } from 'react-redux'
 import { useAppDispatch, useAppSelector } from '../store'
+import { trackOpening } from '../ui/opening'
 import {
   arxivPaper,
   figureLabel,
@@ -100,10 +101,14 @@ export default function FigureLink({
       return
     }
     // No thread here reads it (v9.68.0): open one of its own, in this
-    // exploration; if the paper can't be had, its page after all.
-    dispatch(openFigurePaper(paper, provider, figureTarget(label), figureLabel(label))).catch(() =>
-      window.open(link, '_blank', 'noreferrer'),
-    )
+    // exploration; if the paper can't be had, its page after all. It has
+    // to be fetched, so "Opening Figure 3…" shows meanwhile, in Nova's blue
+    // (v10.21.0).
+    trackOpening(
+      figureLabel(label) ?? 'the paper',
+      'var(--accent)',
+      dispatch(openFigurePaper(paper, provider, figureTarget(label), figureLabel(label))),
+    ).catch(() => window.open(link, '_blank', 'noreferrer'))
   }
   return (
     <a
