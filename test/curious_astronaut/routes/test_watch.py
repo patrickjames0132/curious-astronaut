@@ -73,11 +73,52 @@ def test_a_bad_or_missing_pin_is_refused(client):
                                                 "kind": "exploration"}).status_code == 404
 
 
-def test_clear_all_empties_the_inbox_and_the_pins(client):
+def test_deleting_messages_and_clearing_the_pins(client):
     from curious_astronaut.storage import sessions
     store.add_items("exp", "Deep RL", [{"paper": {"id": "A", "title": "New A"}, "ties": [],
-                                        "why": None}])
-    assert client.delete("/api/watch/items").get_json() == {"cleared": 1}
+                                        "why": None}], "P")
+    store.save_issue("exp", "P", "a", "b", {"summary": "S.", "papers": {}})
+    message = {"exploration_id": "exp", "period": "P"}
+    assert client.delete("/api/watch/messages",
+                         json={"messages": [message]}).get_json() == {"deleted": 1}
+    assert store.items() == [] and store.issues()[0]["hidden"]
+    # Undo brings it back.
+    assert client.post("/api/watch/messages/restore",
+                       json={"messages": [message]}).get_json() == {"restored": 1}
+    assert len(store.items()) == 1
+    assert client.post("/api/watch/messages/restore", json={}).status_code == 400
+    assert client.delete("/api/watch/messages", json={"messages": "exp"}).status_code == 400
     exploration = sessions.save_session({"name": "Deep RL", "exploration": {"threads": []}})["id"]
     client.post("/api/watch/pins", json={"exploration_id": exploration, "kind": "exploration"})
     assert client.delete("/api/watch/pins", json={"all": True}).get_json() == {"pins": []}
+
+
+def test_a_new_issue_is_unread_until_opened_and_can_be_unread_again(client):
+    from curious_astronaut.storage import sessions
+    first = sessions.save_session({"name": "Deep RL", "exploration": {"threads": []}})["id"]
+    second = sessions.save_session({"name": "Quantum", "exploration": {"threads": []}})["id"]
+    store.open_period("P", "a")
+    store.add_items(first, "Deep RL", [{"paper": {"id": "A", "title": "A"}, "ties": [],
+                                        "why": None}], "P")
+    store.save_issue(first, "P", "a", "b", {"summary": "S.", "papers": {}})
+    store.save_issue(second, "P", "a", "b", {"summary": "T.", "papers": {}})
+    inbox = client.get("/api/watch").get_json()
+    assert inbox["unread"] == 3 and not any(each["seen"] for each in inbox["briefings"])
+    assert inbox["periods"] == [{"start": "P", "since": "a", "until": None, "glance": None}]
+    opened = {"exploration_id": first, "period": "P"}
+    item = inbox["items"][0]["id"]
+    assert client.post("/api/watch/read", json={"ids": [item], "briefings": [opened]}
+                       ).get_json() == {"marked": 2}
+    seen = {each["exploration_id"]: each["seen"]
+            for each in client.get("/api/watch").get_json()["briefings"]}
+    assert seen == {first: True, second: False}
+    assert client.post("/api/watch/read", json={"briefings": ["x"]}).status_code == 400
+    # Mark as unread puts both back (v10.23.0).
+    assert client.post("/api/watch/unread", json={"ids": [item], "briefings": [opened]}
+                       ).get_json() == {"marked": 2}
+    assert client.get("/api/watch").get_json()["unread"] == 3
+    # Mark all read covers the issues; a rewrite is unread again.
+    assert client.post("/api/watch/read").get_json() == {"marked": 3}
+    assert client.get("/api/watch").get_json()["unread"] == 0
+    store.save_issue(first, "P", "a", "c", {"summary": "S2.", "papers": {}})
+    assert client.get("/api/watch").get_json()["unread"] == 1

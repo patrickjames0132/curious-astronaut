@@ -17,6 +17,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+from . import watch, welcome
 from .config import AGENT_ID, MAX_PAPERS, MAX_THEMES
 from .main import (
     Briefing,
@@ -61,4 +62,6 @@ __all__ = [
     "stream_criticisms",
     "verify",
     "verify_criticisms",
+    "watch",
+    "welcome",
 ]

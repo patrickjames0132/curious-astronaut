@@ -61,7 +61,26 @@ list backed by it would work all afternoon and then quietly empty overnight.
   records now and says when the time before was), for Welcome back; and
   since v10.19.0 `watch_pins` the reader's pins (`pins`, `pin`, `unpin`,
   `unpin_within`, `unpin_all`), forgotten with their exploration;
-  `dismiss_all` is the inbox's Clear all.
+  Since v10.23.0 the inbox is **dated issues**, kept rather than
+  overwritten (Patrick, 2026-12-26): `watch_periods` holds a row per
+  schedule period (`open_period`, `periods`; its first day, the first day
+  its issues read from, and its At a glance, `save_glance`), only the last
+  `KEEP_PERIODS` (8) kept: an older one's issues go and its findings are
+  dismissed, so they're never found again. `watch_issues` keeps each
+  exploration's briefing per period as JSON (`save_issue`, `issues`,
+  forgotten with its exploration): rewritten in place by a later check in
+  the period, keeping `created_at`. `watch_items.period` ties each finding
+  to its period. `delete_messages` deletes messages (an exploration in a
+  period; in place of Clear all) softly, as mail's: their findings and
+  issues hidden (`hidden`), not dismissed, so `deleted=False` brings them
+  back (Undo); their papers stay known, so never found twice. A rewritten
+  issue stays hidden. An issue is unread
+  until its message is opened: `issues` gives `seen` False until
+  `mark_issues` sets it in the JSON (`seen=False` for Mark as unread, as
+  `mark_unread` does for findings), and a rewrite is unread again. The
+  first open after this landed moved the findings kept so far into a
+  period starting that day and dropped the first cut's `watch_briefings`
+  and `watch_overview` (`_move_to_periods`; a clean switch, one reader).
 
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,
