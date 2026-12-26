@@ -38,6 +38,13 @@ interface SessionRowProps {
   onResummarize?: () => void
   /** Remove it; the item only shows when this is given. */
   onDelete?: () => void
+  /** Pinned for Sentinel to watch (v10.19.0): a 📌 by the name. */
+  pinned?: boolean
+  /** Pin or unpin it for Sentinel; the menu's first item, shown when given. */
+  onPin?: () => void
+  /** Its exploration is pinned, which covers it: a greyed 📌; the menu's
+   *  Unpin unpins the exploration, the rest staying pinned. */
+  pinInherited?: boolean
 }
 
 /**
@@ -61,6 +68,9 @@ interface SessionRowProps {
  * @param onDelete Remove it (absent: the menu offers no Delete).
  * @param menu    The row's own menu, replacing the three above (a library source's).
  * @param tooltip The open button's tooltip (default: the name).
+ * @param pinned  Pinned for Sentinel: a 📌 by the name.
+ * @param onPin   Pin or unpin it for Sentinel (the menu's first item).
+ * @param pinInherited Covered by its exploration's pin: a greyed 📌.
  * @returns The rendered row.
  */
 export default function SessionRow({
@@ -76,6 +86,9 @@ export default function SessionRow({
   onDelete,
   menu: ownMenu,
   tooltip,
+  pinned = false,
+  onPin,
+  pinInherited = false,
 }: SessionRowProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   // Stays mounted through its exit fade after the menu closes (ui/usePresence).
@@ -195,6 +208,21 @@ export default function SessionRow({
       >
         {!onToggle && <span className="rail-dot" aria-hidden="true" />}
         <span className="rail-label">{session.name}</span>
+        {pinInherited ? (
+          <span
+            className="rail-pin inherited"
+            title="Pinned with its exploration: Sentinel watches it"
+            aria-label="Pinned with its exploration"
+          >
+            📌
+          </span>
+        ) : (
+          pinned && (
+            <span className="rail-pin" title="Pinned: Sentinel watches it" aria-label="Pinned">
+              📌
+            </span>
+          )
+        )}
         {/* Deliberately the only status the rail shows. It is not chatter
             about saving — it is the one thing a reader cannot otherwise know
             once they have walked away from a running answer. */}
@@ -231,6 +259,36 @@ export default function SessionRow({
             role="menu"
             onAnimationEnd={menu.onAnimationEnd}
           >
+            {onPin && pinInherited && (
+              <button
+                type="button"
+                role="menuitem"
+                title="Pinned with its exploration. Unpinning this unpins the exploration; everything else in it stays pinned."
+                onClick={() => {
+                  setMenuOpen(false)
+                  onPin()
+                }}
+              >
+                📌 Unpin
+              </button>
+            )}
+            {onPin && !pinInherited && (
+              <button
+                type="button"
+                role="menuitem"
+                title={
+                  pinned
+                    ? 'Stop watching it for Sentinel. With no pins left, Sentinel watches every recent exploration again.'
+                    : 'Sentinel watches only what you pin: pinned, this is watched however long ago you used it.'
+                }
+                onClick={() => {
+                  setMenuOpen(false)
+                  onPin()
+                }}
+              >
+                {pinned ? '📌 Unpin' : '📌 Pin for Sentinel'}
+              </button>
+            )}
             {ownMenu?.map((item) => (
               <button
                 key={item.label}

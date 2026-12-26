@@ -230,6 +230,32 @@ def test_address_keeps_only_ways_by_a_criticisms_own_citers():
     assert "x" * 3000 not in prompt
 
 
+def test_a_ways_quote_is_kept_only_when_its_in_the_abstract():
+    abstract = ("We propose FlashAttention, an IO-aware exact attention algorithm that uses tiling "
+                "to reduce memory reads. It trains Transformers faster.")
+    candidates = {1: [reviewer.Candidate(id="P1", title="FlashAttention", abstract=abstract, sentence="Slow."),
+                      reviewer.Candidate(id="P2", title="Other", abstract="Something else entirely.",
+                                         sentence="Slow.")]}
+    ways = reviewer.Ways(ways=[
+        # Its own words, spacing and case aside: kept, its spacing tidied.
+        reviewer.Way(criticism=1, paper="P1", approach="Tiles", how="Tiles it.",
+                     quote="we propose  FlashAttention, an IO-aware exact attention algorithm that uses "
+                           "tiling to reduce memory reads."),
+        # Words its abstract doesn't hold: the way stays, the quote goes.
+        reviewer.Way(criticism=1, paper="P2", approach="Else", how="Does else.",
+                     quote="We make attention linear in sequence length."),
+    ])
+    kept = reviewer.verify_ways(ways, candidates)
+    assert [way.quote for way in kept] == [
+        "we propose FlashAttention, an IO-aware exact attention algorithm that uses tiling to reduce "
+        "memory reads.",
+        None,
+    ]
+    # Too short to say anything, or blank: none.
+    short = reviewer.Ways(ways=[reviewer.Way(criticism=1, paper="P1", approach="A", how="B.", quote="It trains.")])
+    assert reviewer.verify_ways(short, candidates)[0].quote is None
+
+
 def test_address_caps_the_ways_per_criticism():
     many = {1: [reviewer.Candidate(id=f"P{index}", title=f"Paper {index}", abstract="A fix.", sentence="Bad.")
                 for index in range(1, 6)]}

@@ -25,7 +25,10 @@ grouping. The strong model reads each criticism's citers' abstracts and
 says which of them *address* the criticism, how, and at what cost; code
 keeps a way only when its paper is one of that criticism's own citers. The
 model writes the how, so it's held to the abstract: addressed is never
-"solved", and a trade-off is given only where a source states one.
+"solved", and a trade-off is given only where a source states one. Each
+way also quotes the abstract's sentence that shows it (v10.20.0, Patrick:
+the ways' side should read as the quotes' side does), and code keeps that
+quote only when it really is in the abstract, word for word.
 
 **Pins** (v8.54.0, ``place``): a third, separate call for the Reader's margin
 notes, once a card exists. The strong model reads the paper's sections and
@@ -186,6 +189,7 @@ class Way(BaseModel):
     approach: str
     how: str
     tradeoff: str | None = None
+    quote: str | None = None
 
 
 class Ways(BaseModel):
@@ -340,7 +344,8 @@ def review(target: Target, sentences: list[Sentence]) -> Review:
 
 
 def verify_ways(ways: Ways, candidates: dict[int, list[Candidate]]) -> list[Way]:
-    """Keep only ways whose paper raised that criticism.
+    """Keep only ways whose paper raised that criticism, and only quotes
+    that are in its abstract.
 
     Args:
         ways: The addresser's output.
@@ -350,15 +355,16 @@ def verify_ways(ways: Ways, candidates: dict[int, list[Candidate]]) -> list[Way]
     Returns:
         Ways whose criticism exists and whose paper is one of its candidates,
         at most ``ADDRESS_MAX_WAYS`` a criticism and one per paper, in the
-        model's order; a blank trade-off becomes None. Each one dropped is
-        logged.
+        model's order; a blank trade-off becomes None, and so does a quote
+        that isn't in the paper's abstract (compared as :func:`comparable`),
+        the way kept without it. Each one dropped is logged.
     """
     kept: list[Way] = []
     seen: set[tuple[int, str]] = set()
     per_criticism: dict[int, int] = {}
     for way in ways.ways:
-        allowed = {candidate.id for candidate in candidates.get(way.criticism, [])}
-        if way.paper not in allowed or not way.approach.strip() or not way.how.strip():
+        abstracts = {candidate.id: candidate.abstract for candidate in candidates.get(way.criticism, [])}
+        if way.paper not in abstracts or not way.approach.strip() or not way.how.strip():
             log.info("reviewer: dropped way %s by %r", way.criticism, way.paper)
             continue
         if (way.criticism, way.paper) in seen or per_criticism.get(way.criticism, 0) >= ADDRESS_MAX_WAYS:
@@ -366,7 +372,11 @@ def verify_ways(ways: Ways, candidates: dict[int, list[Candidate]]) -> list[Way]
         seen.add((way.criticism, way.paper))
         per_criticism[way.criticism] = per_criticism.get(way.criticism, 0) + 1
         tradeoff = (way.tradeoff or "").strip() or None
-        kept.append(way.model_copy(update={"tradeoff": tradeoff}))
+        quote = " ".join((way.quote or "").split()) or None
+        if quote and (len(comparable(quote)) < 12 or comparable(quote) not in comparable(abstracts[way.paper])):
+            log.info("reviewer: way %s by %r quotes text not in its abstract: %r", way.criticism, way.paper, quote)
+            quote = None
+        kept.append(way.model_copy(update={"tradeoff": tradeoff, "quote": quote}))
     return kept
 
 

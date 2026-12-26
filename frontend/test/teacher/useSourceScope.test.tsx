@@ -34,20 +34,26 @@ import { useSourceScope } from '../../src/teacher/useSourceScope'
 const pdf = (id: string) => ({ id, title: id, kind: 'pdf' }) as Source
 
 /**
- * Hold a scope over a library of three, in an exploration holding none.
+ * Hold a scope over a library of three, in an exploration holding none,
+ * for its chat (or another chat added beside it).
  *
- * @returns The hook's result and the store.
+ * @param second Hold the scope for a second chat instead.
+ * @returns The hook's result, a remount, the store and the chat's id.
  */
-function setup(chatId = `chat-${Math.random()}`) {
+function setup(second = false) {
   const store = configureStore({ reducer: { explorations, library } })
   store.dispatch({
     type: loadLibrary.fulfilled.type,
     payload: { available: true, sources: [pdf('vol1'), pdf('vol2'), pdf('sutton')] },
   })
-  store.dispatch(explorationOpened(newExploration()))
+  const record = newExploration()
+  const other = { ...record.threads[0], id: 'second chat' }
+  store.dispatch(explorationOpened({ ...record, threads: [...record.threads, other] }))
+  const chatId = second ? other.id : record.activeThreadId
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(Provider, { store }, children)
-  return { result: renderHook(() => useSourceScope(chatId), { wrapper }).result, store }
+  const mount = (id = chatId) => renderHook(() => useSourceScope(id), { wrapper }).result
+  return { result: mount(), mount, store, chatId, firstId: record.activeThreadId }
 }
 
 it('offers nothing and searches nothing in an exploration holding no source', () => {
@@ -89,10 +95,10 @@ it('checks a source that joins later, and drops one that leaves', () => {
   expect(result.current.scope).toEqual([])
 })
 
-it('keeps each chat’s unchecked sources across a remount, apart from other chats’ (2026-12-24)', () => {
-  const first = setup('kept')
+it('saves each chat’s unchecked sources with it, apart from other chats’ (2026-12-24)', () => {
+  const { result, mount, store, chatId } = setup()
   act(() => {
-    first.store.dispatch(
+    store.dispatch(
       sourcesAdded({
         sources: [
           { id: 'vol1', title: 'vol1' },
@@ -101,24 +107,19 @@ it('keeps each chat’s unchecked sources across a remount, apart from other cha
       }),
     )
   })
-  act(() => first.result.current.toggle('vol1'))
-  expect(first.result.current.scope).toEqual(['vol2'])
+  act(() => result.current.toggle('vol1'))
+  expect(result.current.scope).toEqual(['vol2'])
+  // Saved on the chat's thread, so a reload brings it back.
+  const { byId, activeId } = store.getState().explorations
+  const thread = byId[activeId].threads.find((each) => each.id === chatId)!
+  expect(thread.choices).toEqual({ excludedSources: ['vol1'] })
   // The view remounts (a view switch, another exploration and back).
-  const again = setup('kept')
-  act(() => {
-    again.store.dispatch(
-      sourcesAdded({
-        sources: [
-          { id: 'vol1', title: 'vol1' },
-          { id: 'vol2', title: 'vol2' },
-        ],
-      }),
-    )
-  })
-  expect(again.result.current.scope).toEqual(['vol2'])
-  const other = setup('other')
-  act(() => {
-    other.store.dispatch(sourcesAdded({ sources: [{ id: 'vol1', title: 'vol1' }] }))
-  })
-  expect(other.result.current.scope).toEqual(['vol1'])
+  expect(mount().current.scope).toEqual(['vol2'])
+  expect(mount('second chat').current.scope).toEqual(['vol1', 'vol2'])
+  // Everything checked again is no choice at all.
+  act(() => result.current.selectAll())
+  expect(
+    store.getState().explorations.byId[activeId].threads.find((each) => each.id === chatId)!
+      .choices,
+  ).toBeUndefined()
 })

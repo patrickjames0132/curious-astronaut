@@ -192,7 +192,8 @@ with what went wrong and Try again on the last line, which sends the message
 again rather than adding it again. Only a first draft that fails uses the
 notice in place of the visual.
 
-Versions stack (‹ 2 / 3 › on Nova's bar) and are **only ever added**, each
+Versions stack (‹ 2 / 3 › on Nova's bar, a pill held to the bar's buttons'
+28px and 12px type since v10.21.0) and are **only ever added**, each
 with a number of its own (`Version.id`), so a chip always names the same
 one: a change made from an earlier version is a new version at the end,
 where v9.108.0 dropped the ones after it. The thread scrolls inside the

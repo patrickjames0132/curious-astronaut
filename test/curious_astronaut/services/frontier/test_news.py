@@ -21,7 +21,7 @@ WINDOW = ("2026-11-01", "2026-11-30")
 
 def found(monkeypatch):
     targets = []
-    monkeypatch.setattr(news, "latest", lambda paper, provider, since, until, related_from=20: {
+    monkeypatch.setattr(news, "cached_latest", lambda paper, provider, since, until, related_from=20: {
         "papers": [{"title": "Newest"}, {"title": None}, {"title": "Older"}]})
 
     def find(target):
@@ -63,3 +63,12 @@ def test_the_briefings_themes_widen_the_search(monkeypatch):
     # Another related_from is another window: no briefing there.
     news.news(PAPER, "s2", *WINDOW, related_from=5)
     assert targets[1].themes == []
+
+
+def test_the_news_never_waits_on_the_papers(monkeypatch):
+    targets = found(monkeypatch)
+    # No card cached for the window: the search goes on the paper alone,
+    # without fetching the papers first.
+    monkeypatch.setattr(news, "cached_latest", lambda *args, **kwargs: None)
+    news.news(PAPER, "s2", *WINDOW)
+    assert targets[0].title == "Playing Atari" and targets[0].recent == []

@@ -36,6 +36,9 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │                                   tutor-written widget runs in a sandboxed
 │                                   frame, a second page: visual.html →
 │                                   visuals/frame/main.tsx (v9.107.0)
+├─ (beside <App>) "Opening …"      ui/OpeningToasts.tsx — the top-right toast
+│                                   while a link's paper or source opens
+│                                   (v10.21.0)
 ├─ Library modal (📚)             library/LibraryModal.tsx — add · re-chunk ·
 │                                   remove, and Add to an exploration when
 │                                   picking (v10.7.0; a rail section v10.0–10.6)
@@ -79,8 +82,10 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
    ├─ Criticisms                   criticisms/Criticisms.tsx — what the field
    │  │                              objected to, quoted from its citers, beside
    │  │                              the ways they addressed it
-   │  └─ briefing                  criticisms/Briefing.tsx — where the critique
-   │                                 stands, by Nova, citing the criticisms
+   │  ├─ briefing                  criticisms/Briefing.tsx — where the critique
+   │  │                              stands, by Nova, citing the criticisms
+   │  └─ timeline                  criticisms/Chart.tsx — when each was raised
+   │                                 and addressed, folded (v10.20.0)
    ├─ Reader                       reader/Reader.tsx — the paper itself from
    │  │                              its ar5iv render (v8.37.0)
    │  ├─ contents rail             contents/ContentsRail.tsx (its own;

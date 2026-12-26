@@ -34,6 +34,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getAgentModels, getSettings, type AgentModels } from '../api/settings'
 import { useAppDispatch, useAppSelector } from '../store'
+import { chatChoicesSet } from '../store/explorations'
 import { conversationModelSet } from '../store/transcript'
 import { usePresence } from '../ui/usePresence'
 
@@ -250,6 +251,8 @@ export default function ModelPicker({
    */
   const choose = (model: string | null) => {
     dispatch(conversationModelSet(model, conversationKey))
+    // Saved with the chat, so it outlasts a reload (2026-12-24).
+    dispatch(chatChoicesSet({ id: conversationKey, choices: { model } }))
     onOpenChange(false)
   }
 

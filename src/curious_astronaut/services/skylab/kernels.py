@@ -7,9 +7,11 @@ output comes back over SSE).
 
 **Where a kernel runs is a provider's business** (``kernel_providers``,
 v9.91.1): the pool asks its provider to start one and gets back a
-connection, and drives it through that alone. The default provider runs
-kernels as processes here, in the notebooks' own Python; a remote Jupyter
-server is the next one (the Lab's stage 7).
+connection, and drives it through that alone. Unless a test fixes one, the
+provider is chosen **each time a kernel starts**, from Settings: a Jupyter
+server when ``skylab.kernel_server.url`` is set (v10.18.0), else a process
+here, in the notebooks' own Python. So a change in Settings applies to the
+next notebook opened, and kernels already running stay where they are.
 
 **One reader per kernel.** Each kernel's iopub messages (its output) come in
 on one socket. A daemon thread reads it and puts each message on the queue of
@@ -46,7 +48,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .kernel_providers import KernelConnection, KernelProvider, LocalProvider
+from ...config import config
+from .kernel_providers import (
+    KernelConnection,
+    KernelProvider,
+    KernelServer,
+    LocalProvider,
+    RemoteProvider,
+)
 from .kernel_providers import NotReady as NotReady  # re-exported: the routes catch kernels.NotReady
 from .workspace import SkylabError
 
@@ -137,6 +146,28 @@ def _to_event(message: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def configured_server() -> KernelServer | None:
+    """The Jupyter server Settings names, if any.
+
+    Returns:
+        The server, or None when notebooks run on this computer.
+    """
+    settings = config.skylab.kernel_server
+    return KernelServer.parse(settings.url, settings.token) if settings.url.strip() else None
+
+
+def configured_provider() -> KernelProvider:
+    """Where a kernel started now should run, as Settings say.
+
+    Returns:
+        A remote provider when a Jupyter server is set, else a local one.
+    """
+    server = configured_server()
+    if server is None:
+        return LocalProvider()
+    return RemoteProvider(server, config.storage.skylab_root)
+
+
 class KernelPool:
     """The running kernels, one per open notebook."""
 
@@ -144,12 +175,15 @@ class KernelPool:
         """Make an empty pool.
 
         Args:
-            python: The interpreter local kernels run in; the notebooks' own
-                environment's when None (tests pass the app's own, which has
-                ipykernel as a dev dependency). Ignored with ``provider``.
-            provider: Where kernels run; processes on this machine when None.
+            python: The interpreter local kernels run in (tests pass the
+                app's own, which has ipykernel as a dev dependency): fixes
+                the provider to a local one. Ignored with ``provider``.
+            provider: Where kernels run, fixed. With neither, each start
+                chooses from Settings (:func:`configured_provider`).
         """
-        self._provider: KernelProvider = provider if provider is not None else LocalProvider(python)
+        self._provider: KernelProvider | None = provider
+        if provider is None and python is not None:
+            self._provider = LocalProvider(python)
         self._kernels: dict[str, _Kernel] = {}
         self._lock = threading.Lock()
 
@@ -163,7 +197,8 @@ class KernelPool:
         Returns:
             The kernel's id.
         """
-        kernel = _Kernel(connection=self._provider.start(cwd, READY_TIMEOUT))
+        provider = self._provider if self._provider is not None else configured_provider()
+        kernel = _Kernel(connection=provider.start(cwd, READY_TIMEOUT))
         kernel_id = uuid.uuid4().hex
         self._start_reader(kernel)
         with self._lock:
@@ -178,7 +213,9 @@ class KernelPool:
         """
         stop = threading.Event()
         kernel.stop = stop
-        kernel.reader = threading.Thread(target=self._pump, args=(kernel, stop), name="skylab-iopub", daemon=True)
+        kernel.reader = threading.Thread(
+            target=self._pump, args=(kernel, stop), name="skylab-iopub", daemon=True
+        )
         kernel.reader.start()
 
     @staticmethod
@@ -201,14 +238,15 @@ class KernelPool:
             stop: This reader's own stop flag.
         """
         while not stop.is_set():
-            self._drain_shell(kernel)
             try:
+                self._drain_shell(kernel)
                 message = kernel.connection.get_iopub_msg(POLL_SECONDS)
             except queue.Empty:
                 continue
             except Exception:  # the channel closed under us: the kernel is going
                 if not stop.is_set():
                     logger.exception("Skylab kernel output reader stopped")
+                    self._lost(kernel)
                 return
             event = _to_event(message)
             if event is None:
@@ -217,6 +255,29 @@ class KernelPool:
                 inbox = kernel.cells.get(message["parent_header"].get("msg_id", ""))
             if inbox is not None:
                 inbox.put(event)
+
+    def _lost(self, kernel: _Kernel) -> None:
+        """Forget a kernel whose connection died under its reader.
+
+        Not a stop anyone asked for: a remote server stopped the kernel
+        (culled as idle, say) or went away (v10.18.0). Its waiting cells end
+        ``gone`` rather than ping forever, and the pool drops it, so the
+        next request for it is :class:`NoSuchKernel`: the notebook takes
+        that 404 as its cue to start a fresh kernel and say so, as after an
+        app restart.
+
+        Args:
+            kernel: The kernel.
+        """
+        with self._lock:
+            for kernel_id, held in list(self._kernels.items()):
+                if held is kernel:
+                    del self._kernels[kernel_id]
+        self._abandon_cells(kernel)
+        try:
+            kernel.connection.shutdown()
+        except Exception:
+            logger.warning("A lost Skylab kernel didn't shut down cleanly", exc_info=True)
 
     @staticmethod
     def _drain_shell(kernel: _Kernel) -> None:
@@ -257,7 +318,9 @@ class KernelPool:
         kernel = self._get(kernel_id)
         inbox: queue.Queue[dict[str, Any]] = queue.Queue()
         with kernel.gate, kernel.lock:
-            send = kernel.connection.complete if request == "complete" else kernel.connection.inspect
+            send = (
+                kernel.connection.complete if request == "complete" else kernel.connection.inspect
+            )
             message_id = send(code, cursor)
             kernel.replies[message_id] = inbox
         try:

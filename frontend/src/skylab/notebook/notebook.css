@@ -36,6 +36,17 @@
   border-color: #c0523f;
   color: #d9705c;
 }
+/* Where the kernel runs (v10.18.0): quiet text beside its chip, the accent
+   when it's a Jupyter server, so a notebook running elsewhere is visible
+   at a glance. Set at each kernel start, from the Settings of that moment. */
+.nb-kernel-where {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.nb-kernel-where.is-remote {
+  color: var(--skylab-ink);
+}
 /* Nova's run mode (stage 5), beside the kernel: a quiet grey while its
    edits wait to be accepted (Patrick: nothing alarming there), and the
    amber of the warning in Nova's switch in Autonomous, since it runs code

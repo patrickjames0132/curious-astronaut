@@ -3,43 +3,81 @@
  *
  * Description:
  * Nova keeps watch's inbox panel (stage 1, v10.10.0): what Sentinel found
- * around the explorations opened recently, grouped by exploration, newest
- * first, each finding with why it matters (or its summary, when no model
- * picked it), the reader's papers it's tied to, and a way to open it in its
- * exploration or dismiss it; Check now starts a check and shows its
- * progress. Only the body: `WatchModal` gives it its shell and header.
+ * around the explorations opened recently; Check now starts a check and
+ * shows its progress. Since v10.23.0 it reads as mail (Patrick, 2026-12-25:
+ * "that sort of Outlook email feel"), and keeps what it was told (2026-12-26):
+ *
+ * - **A section per schedule period**, newest first, its dates as its title
+ *   ("Dec 19 – today", then "Dec 12 – 18"), folding (animated, `ui/Fold`;
+ *   the current one open, older ones folded). Inside, the period's **At a
+ *   glance** across every exploration, then its messages, newest first.
+ * - **A message per exploration per period** (`MessageRow`): its issue's
+ *   briefing and the picks found in that period. Check now inside a period
+ *   updates the period's messages rather than adding new ones.
+ * - **The reading pane** shows the message the reader opens (none on its
+ *   own: opening is the reader's to do; `MessagePane`). The line between
+ *   them drags (`useSplit`).
+ * - **Selecting several** (Patrick: as Outlook does): a row's checkbox, ⌘-
+ *   or Ctrl-click to toggle, Shift-click for a range, a section's checkbox
+ *   for its whole period. With any selected, the status line gives way to
+ *   how many, **Mark as ▾** (read or unread), **Delete** and ✕ to clear.
+ * - **Delete is soft**, as mail's (Patrick, 2026-12-26, after a test
+ *   Delete dismissed every pick for good): the messages leave the inbox and
+ *   **Undo** shows in the status line a while (`UNDO_MS`); only a paper's ×
+ *   dismisses it for good.
+ *
+ * Only the body: `WatchModal` gives it its shell and header.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { WatchItem } from '../api'
-import { publishedOn } from '../frontier/window'
+import { useEffect, useRef, useState } from 'react'
+import Fold from '../ui/Fold'
+import { usePresence } from '../ui/usePresence'
 import WorkingDots from '../ui/WorkingDots'
 import '../ui/workingRing.css'
 import { agoText, untilText } from './ago'
-import { requestFindingOpen } from './openFinding'
-import { checkNow, dismiss, markRead, stopCheck, useWatch } from './useWatch'
+import MessagePane from './MessagePane'
+import MessageRow, { markMessage, type Pick } from './MessageRow'
+import { isUnread, periodTitle, sectioned, type Message, type Section } from './messages'
+import { columns, useSplit } from './useSplit'
+import {
+  checkNow,
+  deleteMessages,
+  forgetDelete,
+  markRead,
+  stopCheck,
+  undoDelete,
+  useDeleted,
+  useWatch,
+} from './useWatch'
+import { WatchOverview } from './WatchBriefing'
 import './watch.css'
 
+/** How long Undo stays after a Delete. */
+export const UNDO_MS = 10_000
+
 /**
- * The findings, by exploration, in the order each exploration first comes.
+ * Undo, in the status line a while after a Delete.
  *
- * @param items The findings, newest first.
- * @returns ``[name, id, items]`` per exploration.
+ * @param props Component props.
+ * @param props.count How many messages went.
+ * @returns The line.
  */
-function grouped(items: WatchItem[]): { id: string; name: string; items: WatchItem[] }[] {
-  const groups = new Map<string, { id: string; name: string; items: WatchItem[] }>()
-  for (const item of items) {
-    const group = groups.get(item.exploration_id) ?? {
-      id: item.exploration_id,
-      name: item.exploration_name,
-      items: [],
-    }
-    group.items.push(item)
-    groups.set(item.exploration_id, group)
-  }
-  return [...groups.values()]
+function UndoLine({ count }: { count: number }) {
+  useEffect(() => {
+    const timer = window.setTimeout(forgetDelete, UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [count])
+  return (
+    <span className="watch-undo" role="status">
+      {count === 1 ? 'Message deleted' : `${count} messages deleted`}
+      <button type="button" className="watch-mark-all" onClick={() => void undoDelete()}>
+        Undo
+      </button>
+    </span>
+  )
 }
 
 /**
@@ -56,64 +94,217 @@ function scheduleWords(days: number): string {
 }
 
 /**
- * One finding.
+ * A checkbox that can show "some": a section's, or the selection bar's.
  *
  * @param props Component props.
- * @param props.item The finding.
- * @param props.onOpened Called after it asks to open (to close the panel).
- * @returns Its row.
+ * @param props.checked Every one is selected.
+ * @param props.some Some, not all, are.
+ * @param props.label Its name.
+ * @param props.onToggle Select every one, or none.
+ * @returns The checkbox.
  */
-function Finding({ item, onOpened }: { item: WatchItem; onOpened: () => void }) {
-  const paper = item.paper
-  const facts = [
-    publishedOn(paper.pub_date, paper.year ?? null),
-    paper.venue,
-    paper.relation === 'related' ? 'related, doesn’t cite yours' : null,
-  ].filter(Boolean)
-  const open = () => {
-    if (!item.read) void markRead([item.id])
-    requestFindingOpen({
-      exploration: item.exploration_id,
-      seed: paper.arxiv_id || paper.id,
-      provider: paper.provider,
-    })
-    onOpened()
-  }
+function SomeCheckbox({
+  checked,
+  some,
+  label,
+  onToggle,
+}: {
+  checked: boolean
+  some: boolean
+  label: string
+  onToggle: () => void
+}) {
+  const box = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = some && !checked
+  }, [some, checked])
   return (
-    <li className={`watch-item${item.read ? '' : ' unread'}`}>
-      {!item.read && <span className="watch-dot" aria-label="New" role="img" />}
-      <div className="watch-item-body">
+    <input
+      ref={box}
+      type="checkbox"
+      className="watch-check-box"
+      aria-label={label}
+      checked={checked}
+      onChange={onToggle}
+    />
+  )
+}
+
+/**
+ * A period's section: its dates folding its At a glance and its messages.
+ *
+ * @param props Component props.
+ * @param props.section The period and its messages.
+ * @param props.current Whether it's the current period.
+ * @param props.open Whether it's unfolded.
+ * @param props.onToggle Fold or unfold it.
+ * @param props.chosen The selected messages' keys.
+ * @param props.openKey The message the reading pane shows.
+ * @param props.onPick A click on one of its messages, and what it meant.
+ * @param props.onSelectAll Select its every message, or none of them.
+ * @returns The section.
+ */
+function PeriodSection({
+  section,
+  current,
+  open,
+  onToggle,
+  chosen,
+  openKey,
+  onPick,
+  onSelectAll,
+}: {
+  section: Section
+  current: boolean
+  open: boolean
+  onToggle: () => void
+  chosen: Set<string>
+  openKey: string | null
+  onPick: (message: Message, pick: Pick) => void
+  onSelectAll: (select: boolean) => void
+}) {
+  const title = periodTitle(section.period)
+  const count = section.messages.length
+  const unread = section.messages.filter(isUnread).length
+  const picked = section.messages.filter((message) => chosen.has(message.key)).length
+  const glance = section.period.glance
+  return (
+    <section className={`watch-period${open ? ' open' : ''}`} aria-label={title}>
+      <div className="watch-period-head">
+        <SomeCheckbox
+          checked={picked === count}
+          some={picked > 0}
+          label={`Select ${title}`}
+          onToggle={() => onSelectAll(picked !== count)}
+        />
         <button
           type="button"
-          className="watch-title"
-          onClick={open}
-          title="Open this paper in its exploration"
+          className="watch-period-toggle"
+          aria-expanded={open}
+          aria-label={open ? `Fold ${title}` : `Open ${title}`}
+          onClick={onToggle}
         >
-          {paper.title || 'Untitled paper'}
+          <span className="watch-period-title">{title}</span>
+          <span className="watch-period-meta">
+            {count} {count === 1 ? 'message' : 'messages'}
+            {unread > 0 && <span className="watch-period-unread"> · {unread} unread</span>}
+          </span>
+          <span className={`briefing-caret${open ? ' open' : ''}`} aria-hidden="true" />
         </button>
-        <p className="watch-facts">{facts.join(' · ')}</p>
-        {item.why ? (
-          <p className="watch-why">{item.why}</p>
-        ) : (
-          (paper.tldr || paper.abstract) && (
-            <p className="watch-summary">{paper.tldr || paper.abstract}</p>
-          )
-        )}
-        <p className="watch-ties">
-          {paper.relation === 'related' ? 'Found near ' : 'Cites '}
-          {item.ties.join('; ')}
-        </p>
       </div>
+      <Fold open={open}>
+        <div className="watch-period-body">
+          {glance && <WatchOverview summary={glance.summary} writtenAt={glance.written_at} />}
+          <ul className="watch-rows" aria-label={`Messages, ${title}`}>
+            {section.messages.map((message, index) => (
+              <MessageRow
+                key={message.key}
+                message={message}
+                index={index}
+                current={current}
+                open={message.key === openKey}
+                checked={chosen.has(message.key)}
+                selecting={chosen.size > 0}
+                onPick={(pick) => onPick(message, pick)}
+              />
+            ))}
+          </ul>
+        </div>
+      </Fold>
+    </section>
+  )
+}
+
+/**
+ * With messages selected: how many, Mark as ▾, Delete, and ✕ to clear.
+ *
+ * @param props Component props.
+ * @param props.chosen The selected messages.
+ * @param props.total How many messages there are.
+ * @param props.onSelectAll Select every message, or none.
+ * @param props.onClear Clear the selection.
+ * @returns The bar.
+ */
+function SelectionBar({
+  chosen,
+  total,
+  onSelectAll,
+  onClear,
+}: {
+  chosen: Message[]
+  total: number
+  onSelectAll: (select: boolean) => void
+  onClear: () => void
+}) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menu = usePresence(menuOpen)
+  const mark = (read: boolean) => {
+    setMenuOpen(false)
+    for (const message of chosen) markMessage(message, read)
+  }
+  return (
+    <div className="watch-selection" role="toolbar" aria-label="Selected messages">
+      <SomeCheckbox
+        checked={chosen.length === total}
+        some={chosen.length > 0}
+        label="Select every message"
+        onToggle={() => onSelectAll(chosen.length !== total)}
+      />
+      <span className="watch-selection-count">{chosen.length} selected</span>
+      <span className="watch-selection-mark">
+        <button
+          type="button"
+          className="watch-selection-action"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((was) => !was)}
+        >
+          Mark as <span aria-hidden="true">▾</span>
+        </button>
+        {menu.present && (
+          <>
+            {menuOpen && <div className="rail-menu-scrim" onClick={() => setMenuOpen(false)} />}
+            <div
+              className={`rail-menu watch-selection-menu${menu.closing ? ' closing' : ''}`}
+              role="menu"
+              onAnimationEnd={menu.onAnimationEnd}
+            >
+              <button type="button" role="menuitem" onClick={() => mark(true)}>
+                Mark as read
+              </button>
+              <button type="button" role="menuitem" onClick={() => mark(false)}>
+                Mark as unread
+              </button>
+            </div>
+          </>
+        )}
+      </span>
       <button
         type="button"
-        className="watch-dismiss"
-        aria-label={`Dismiss ${paper.title || 'this paper'}`}
-        title="Dismiss: it won’t be found again for this exploration"
-        onClick={() => void dismiss(item.id)}
+        className="watch-selection-action danger"
+        title="They leave the inbox; Undo brings them back"
+        onClick={() => {
+          void deleteMessages(
+            chosen.map((message) => ({
+              exploration_id: message.exploration_id,
+              period: message.period,
+            })),
+          )
+          onClear()
+        }}
       >
-        ×
+        Delete
       </button>
-    </li>
+      <button
+        type="button"
+        className="watch-selection-clear"
+        aria-label="Clear the selection"
+        title="Clear the selection"
+        onClick={onClear}
+      >
+        ✕
+      </button>
+    </div>
   )
 }
 
@@ -126,39 +317,106 @@ function Finding({ item, onOpened }: { item: WatchItem; onOpened: () => void }) 
  */
 export default function WatchInbox({ onClose }: { onClose: () => void }) {
   const { inbox, error } = useWatch()
+  const deleted = useDeleted()
   const checking = inbox?.checking
   const running = Boolean(checking?.running)
-  const groups = grouped(inbox?.items ?? [])
+  const sections = sectioned(inbox?.items ?? [], inbox?.briefings ?? [], inbox?.periods ?? [])
+  const order = sections.flatMap((section) => section.messages)
+  const current = inbox?.periods[0]?.start ?? null
+  // The message the reading pane shows: only the reader's pick (Patrick:
+  // opening one on its own read the inbox for them).
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const opened = order.find((message) => message.key === openKey)
+  // Which sections are folded or open, the reader's choice over the default
+  // (the newest open).
+  const [folds, setFolds] = useState<Record<string, boolean>>({})
+  // The selection, and where a Shift-click's range starts.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const chosen = order.filter((message) => picked.has(message.key))
+  const chosenKeys = new Set(chosen.map((message) => message.key))
+  // The line between the list and the reading pane, dragged (useSplit).
+  const mail = useRef<HTMLDivElement>(null)
+  const { split, dragging, handle } = useSplit(mail)
+
+  const onPick = (message: Message, pick: Pick) => {
+    if (pick === 'open') {
+      setOpenKey(message.key)
+      setAnchor(message.key)
+      return
+    }
+    const next = new Set(chosenKeys)
+    if (pick === 'range' && anchor) {
+      const from = order.findIndex((each) => each.key === anchor)
+      const to = order.findIndex((each) => each.key === message.key)
+      if (from >= 0 && to >= 0) {
+        for (const each of order.slice(Math.min(from, to), Math.max(from, to) + 1))
+          next.add(each.key)
+        setPicked(next)
+        return
+      }
+    }
+    if (next.has(message.key)) next.delete(message.key)
+    else next.add(message.key)
+    setPicked(next)
+    setAnchor(message.key)
+  }
+  const selectAll = (messages: Message[], select: boolean) => {
+    const next = new Set(chosenKeys)
+    for (const message of messages) {
+      if (select) next.add(message.key)
+      else next.delete(message.key)
+    }
+    setPicked(next)
+  }
+
   const progress = checking?.current
     ? `Checking ${checking.current}, ${Math.min(checking.done + 1, checking.total)} of ${checking.total}`
     : 'Checking'
   return (
     <div className="watch-inbox" data-tour="watch-inbox">
       <div className="watch-head">
-        <p className="watch-status">
-          <span>
-            {inbox?.last_checked
-              ? `Last checked ${agoText(inbox.last_checked)}`
-              : inbox
-                ? 'Not checked yet'
-                : 'Loading…'}
-            {/* The schedule's next check (v10.14.0); nothing with it off. */}
-            {inbox && !running && inbox.next_check !== null && (
-              <span
-                className="watch-next"
-                title={`Sentinel checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
-              >
-                {' · next check '}
-                {untilText(inbox.next_check)}
-              </span>
-            )}
-          </span>
-          {inbox && inbox.unread > 0 && (
-            <button type="button" className="watch-mark-all" onClick={() => void markRead()}>
-              Mark all read
-            </button>
-          )}
-        </p>
+        {chosen.length > 0 ? (
+          <SelectionBar
+            chosen={chosen}
+            total={order.length}
+            onSelectAll={(select) => selectAll(order, select)}
+            onClear={() => setPicked(new Set())}
+          />
+        ) : (
+          <p className="watch-status">
+            <span>
+              {inbox?.last_checked
+                ? `Last checked ${agoText(inbox.last_checked)}`
+                : inbox
+                  ? 'Not checked yet'
+                  : 'Loading…'}
+              {/* The schedule's next check (v10.14.0); nothing with it off. */}
+              {inbox && !running && inbox.next_check !== null && (
+                <span
+                  className="watch-next"
+                  title={`Sentinel checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
+                >
+                  {' · next check '}
+                  {untilText(inbox.next_check)}
+                </span>
+              )}
+            </span>
+            <span className="watch-head-actions">
+              {deleted && (
+                <UndoLine
+                  key={deleted.map((ref) => ref.exploration_id + ref.period).join()}
+                  count={deleted.length}
+                />
+              )}
+              {inbox && inbox.unread > 0 && (
+                <button type="button" className="watch-mark-all" onClick={() => void markRead()}>
+                  Mark all read
+                </button>
+              )}
+            </span>
+          </p>
+        )}
         {running && checking?.stopping ? (
           <span
             className="watch-check watch-checking working-ring"
@@ -196,7 +454,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
             type="button"
             className="watch-check"
             onClick={() => void checkNow()}
-            title="Look for new papers around every watched exploration now (provider calls, and a model call each)"
+            title="Look for new papers around every watched exploration now (provider calls, and a model call each). Inside a period, it updates the period’s messages"
           >
             Check now
           </button>
@@ -219,7 +477,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
       )}
       {(error || checking?.error) && <p className="watch-error">{checking?.error || error}</p>}
       {inbox &&
-        (groups.length === 0 ? (
+        (sections.length === 0 ? (
           !checking?.nothing_to_watch && (
             <p className="watch-empty">
               {inbox.last_checked
@@ -228,17 +486,48 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
             </p>
           )
         ) : (
-          <div className="watch-groups">
-            {groups.map((group) => (
-              <section key={group.id} className="watch-group" aria-label={group.name}>
-                <h3 className="watch-group-name">{group.name}</h3>
-                <ol className="watch-list">
-                  {group.items.map((item) => (
-                    <Finding key={item.id} item={item} onOpened={onClose} />
-                  ))}
-                </ol>
-              </section>
-            ))}
+          <div
+            ref={mail}
+            className={`watch-mail${dragging ? ' dragging' : ''}`}
+            style={{ gridTemplateColumns: columns(split) }}
+          >
+            <div className="watch-groups">
+              {sections.map((section, index) => (
+                <PeriodSection
+                  key={section.period.start}
+                  section={section}
+                  current={section.period.start === current}
+                  open={folds[section.period.start] ?? index === 0}
+                  onToggle={() =>
+                    setFolds((was) => ({
+                      ...was,
+                      [section.period.start]: !(was[section.period.start] ?? index === 0),
+                    }))
+                  }
+                  chosen={chosenKeys}
+                  openKey={opened?.key ?? null}
+                  onPick={onPick}
+                  onSelectAll={(select) => selectAll(section.messages, select)}
+                />
+              ))}
+            </div>
+            <div
+              className="watch-split"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize the message list"
+              aria-valuenow={split}
+              tabIndex={0}
+              title="Drag to resize. Double-click to reset"
+              {...handle}
+            />
+            <div className="watch-reading">
+              {opened ? (
+                <MessagePane key={opened.key} message={opened} onOpened={onClose} />
+              ) : (
+                <p className="watch-reading-empty">Pick a message to read it.</p>
+              )}
+            </div>
           </div>
         ))}
     </div>

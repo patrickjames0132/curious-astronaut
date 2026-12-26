@@ -6,6 +6,7 @@ field got here.**
 [![PyPI](https://img.shields.io/pypi/v/curious-astronaut)](https://pypi.org/project/curious-astronaut/)
 [![CI](https://github.com/patrickjames0132/curious-astronaut/actions/workflows/ci.yml/badge.svg)](https://github.com/patrickjames0132/curious-astronaut/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640055.svg)](https://doi.org/10.5281/zenodo.25640055)
 
 Drop in a paper and Curious Astronaut draws an interactive graph of the
 literature around it: what it cites, what cites it, and its nearest neighbors.
@@ -30,8 +31,12 @@ Then dig in:
 - **Sentinel**: Nova keeps watch over the explorations you've opened lately.
   It looks for new papers around yours on its own, weekly by default, or
   when you press Check now, keeping the few that matter, each with a line on
-  why. Come back after a few days away and it welcomes you with where you
-  left off and what's new, and one place to start.
+  why. Each check also writes a briefing, so the inbox reads like mail: a
+  section per week with the week at a glance, and a message per exploration
+  with what came out, Sentinel's picks and why, the themes and the news.
+  Pin the explorations or papers you care about most and it watches only
+  those. Come back after a few days away and it welcomes you with
+  where you left off and what's new, and one place to start.
 - **Skills**: tell Nova how to work with you, in Markdown files of your own
   (shorter answers, a way into the literature, a house coding style). Switch
   each on or off; Nova still searches and cites whatever they say.
@@ -112,3 +117,14 @@ New to the app? Click **?** at the bottom of the sidebar for a guided tour.
 
 [MIT](LICENSE). Curious Astronaut is free software, built to put research and
 self-teaching within reach of anyone who wants to learn.
+
+If it helps your research or teaching, please cite it: GitHub's **Cite this
+repository** button gives the reference, from [CITATION.cff](CITATION.cff).
+
+## Name
+
+"Curious Astronaut" is the project's name and a trademark of Charles Patrick
+James. The MIT License covers the code, not the name. You're welcome to fork,
+change and redistribute the software, but please give your version its own
+name and don't present it as the official project. Saying it's "based on
+Curious Astronaut" is fine, and appreciated.

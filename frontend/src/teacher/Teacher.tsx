@@ -100,6 +100,8 @@ import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel, tagThread } from '../store/chats'
 import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
 import {
+  chatChoices,
+  chatChoicesSet,
   knowledgeOpened,
   threadSourceId,
   threadTool,
@@ -144,6 +146,7 @@ import { useResizablePanel } from '../ui/useResizablePanel'
 import { useTheme } from '../ui/theme'
 import { usePresence } from '../ui/usePresence'
 import SendGlyph from '../ui/SendGlyph'
+import { trackOpening } from '../ui/opening'
 import './teacher.css'
 
 /**
@@ -501,9 +504,15 @@ export default function Teacher({
     surface: 'reader' | 'cards',
     refProvider?: Provider,
     url?: string,
+    title?: string,
   ) => {
     leaving()
-    dispatch(openPaperAt(nodeId, refProvider ?? provider, surface)).catch(() => {
+    // "Opening …" in the corner meanwhile (v10.21.0), in Nova's blue.
+    trackOpening(
+      title ? `“${title}”` : 'the paper',
+      'var(--accent)',
+      dispatch(openPaperAt(nodeId, refProvider ?? provider, surface)),
+    ).catch(() => {
       if (url) window.open(url, '_blank', 'noreferrer')
     })
   }
@@ -614,8 +623,16 @@ export default function Teacher({
   // assistant's own included — which is why they sit beside the input rather
   // than inside any one search control. The "Find papers" toggle they used to
   // sit outside is gone in v7.18.0: a search is now something you say, with
-  // `@`, not a mode you arm.
-  const [searchOptions, setSearchOptions] = useState<SearchOptions>(DEFAULT_SEARCH_OPTIONS)
+  // `@`, not a mode you arm. Each chat's own, saved with it (2026-12-24,
+  // `ChatChoices`): in this view's state they reset on every remount, and
+  // carried over to whichever chat the panel showed next.
+  const searchOptions = useAppSelector(
+    (state) => chatChoices(state.explorations, activeKey).paperFilters ?? DEFAULT_SEARCH_OPTIONS,
+  )
+  const setSearchOptions = (options: SearchOptions) => {
+    const unset = options.yearFrom === null && options.yearTo === null && !options.fields.length
+    dispatch(chatChoicesSet({ id: activeKey, choices: { paperFilters: unset ? null : options } }))
+  }
   // The answer figure opened full-screen (null = closed).
   const [lightbox, setLightbox] = useState<AnswerFigure | null>(null)
   // The paper scout's own failure slot. Separate from the conversation's

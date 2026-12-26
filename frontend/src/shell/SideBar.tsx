@@ -39,6 +39,7 @@ import TelescopeSparkles from './TelescopeSparkles'
 import LibraryLetters from './LibraryLetters'
 import RailPopover from './RailPopover'
 import WatchRailItem from '../watch/WatchRailItem'
+import { isPinned, togglePin, usePins } from '../watch/useWatch'
 import { selectLibraryEmbedding } from '../store/library'
 import { useAppSelector } from '../store'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
@@ -270,6 +271,8 @@ export default function SideBar({
   // The notebooks still running (Skylab stage 5), for the Skylab item.
   const runningNotebooks = useRunningNotebooks()
   const libraryReady = useExtraReady('sources')
+  // Pinned for Sentinel (v10.19.0): a 📌 on the row, Pin in its menu.
+  const pins = usePins()
   // The library at work (Patrick, 2026-12-17): a source embedding. (Nova
   // answering about a source said so here too until v10.7.0, when a source's
   // chats became its exploration's, whose row shows it.)
@@ -336,6 +339,8 @@ export default function SideBar({
             onRename={(name) => onRenameSession(session.id, name)}
             onResummarize={() => onResummarizeSession(session.id)}
             onDelete={() => onDeleteSession(session.id)}
+            pinned={isPinned(pins, { exploration_id: session.id, kind: 'exploration', ref: '' })}
+            onPin={() => togglePin({ exploration_id: session.id, kind: 'exploration', ref: '' })}
           />
           {/* Eases open and shut (`ui/Fold`) rather than snapping. */}
           <Fold open={session.id === openSessionId && expandedId === session.id}>

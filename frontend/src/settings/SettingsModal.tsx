@@ -73,6 +73,7 @@ import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import NumberInput from '../ui/NumberInput'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
+import KernelServerInput from './KernelServerInput'
 import SecretInput from './SecretInput'
 import './settings.css'
 
@@ -176,7 +177,7 @@ const SECTIONS = [
     icon: '🧪',
     label: 'Skylab',
     blurb:
-      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, and the apps a notebook can be opened in besides Skylab.',
+      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, where notebooks run, and the apps a notebook can be opened in besides Skylab.',
   },
   {
     id: 'skills',
@@ -855,7 +856,7 @@ const GROUP_BLURBS: Record<string, string> = {
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
-    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why. Back after three days away, it writes Welcome back’s recap of where you left off.',
+    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
 }
 
 /** Display names for the vendors the backend can construct. */
@@ -1222,6 +1223,22 @@ const ROW_DEFS: RowDef[] = [
         onChange={(folder) =>
           edit((next) => {
             next.storage.skylab_dir = folder
+          })
+        }
+      />
+    ),
+  },
+  {
+    key: 'skylab-kernel-server',
+    section: 'skylab',
+    label: 'Jupyter server',
+    hint: 'A Jupyter server’s address and token, to run notebooks (and Nova’s code) there instead of on this device: a Docker container here, or a machine of your own. Its root folder must be your Skylab folder, mounted, so a notebook starts in its own folder there. Check asks the server before you save. With no address, notebooks run on this device. The change applies to notebooks opened next.',
+    control: (draft, edit) => (
+      <KernelServerInput
+        value={draft.skylab?.kernel_server ?? { url: '', token: '' }}
+        onChange={(server) =>
+          edit((next) => {
+            next.skylab = { open_with: [], ...next.skylab, kernel_server: server }
           })
         }
       />
@@ -1904,7 +1921,7 @@ const ROW_DEFS: RowDef[] = [
     page: 'agents',
     group: 'Sentinel',
     label: 'Watch explorations opened in the last',
-    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Empty = 30.',
+    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Pinning anything (📌 in the rail’s ⋮ menus) narrows the watch to just the pins, however old. Empty = 30.',
     control: (draft, edit) => (
       <ExtrasNumber
         draft={draft}

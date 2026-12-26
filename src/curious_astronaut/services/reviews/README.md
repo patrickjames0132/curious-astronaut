@@ -51,7 +51,10 @@ show the line and open the paper.
 ## The ways (the Criticisms redesign, 2026-12-21)
 
 Each theme also carries **`ways`**: how some of the papers raising it
-addressed it, `{approach, how, tradeoff, paper}`. `_ways` takes each theme's
+addressed it, `{approach, how, tradeoff, quote, paper}` (the `quote`, since
+v10.20.0, the abstract's sentence showing it, checked by the reviewer to
+be really there, else null; the cache went to `v3` with it, so every card
+is gathered again once). `_ways` takes each theme's
 first `ADDRESS_CITERS` distinct papers (the most cited, since quotes are
 ordered by citation count), hydrates their abstracts in one
 `POST /paper/batch` (`s2.get_papers`, the corpus has no abstracts), and

@@ -26,7 +26,8 @@ sentences and citing papers, and caches the card.
 **The ways** (the Criticisms redesign): each criticism's most-cited citers
 are hydrated with their abstracts (one ``POST /paper/batch``) and the
 reviewer says which of them address it, how, and at what cost
-(``reviewer.address``). A citer with no abstract can't be one: the how is
+(``reviewer.address``), quoting the abstract's sentence that shows it (since
+v10.20.0; ``v3`` cards on). A citer with no abstract can't be one: the how is
 written from it.
 
 **The briefing** (v9.98.0, :func:`briefing_events`): the state of the
@@ -77,7 +78,7 @@ CACHE_SECONDS = 30 * 24 * 3600
 LIVE_CACHE_SECONDS = 24 * 3600
 
 #: Bump when the payload's shape or the reviewer's prompts change.
-_CACHE_VERSION = "v2"
+_CACHE_VERSION = "v3"
 
 Source = Literal["corpus", "live"]
 
@@ -174,8 +175,10 @@ def _ways(paper: dict, themes: list[dict]) -> list[list[dict]]:
         themes: The card's themes, quotes already ranked by citation count.
 
     Returns:
-        One list per theme, in order, of ``{approach, how, tradeoff,
-        paper}``: ``paper`` a trimmed citer node, ``tradeoff`` None when no
+        One list per theme, in order, of ``{approach, how, tradeoff, quote,
+        paper}``: ``paper`` a trimmed citer node, ``quote`` the abstract's
+        sentence showing it (None when the model's wasn't in the abstract),
+        ``tradeoff`` None when no
         source states one. Empty lists (and no call) when no citer has an
         abstract.
 
@@ -214,6 +217,7 @@ def _ways(paper: dict, themes: list[dict]) -> list[list[dict]]:
     for way in reviewer.address(_byline(paper), criticisms, candidates):
         ways[way.criticism - 1].append({
             "approach": way.approach, "how": way.how, "tradeoff": way.tradeoff,
+            "quote": way.quote,
             "paper": by_key[way.paper],
         })
     return ways
@@ -229,7 +233,7 @@ def build(paper: dict) -> dict[str, Any]:
         ``{source, citers, sentences, critiques, themes}``. ``source`` is
         ``"corpus"``, ``"live"`` or None (the paper couldn't be found); each
         theme is ``{name, summary, papers, quotes: [{text, paper}], ways:
-        [{approach, how, tradeoff, paper}]}``, its quotes ordered by the
+        [{approach, how, tradeoff, quote, paper}]}``, its quotes ordered by the
         citing paper's citation count, ``papers`` the number of distinct
         papers raising it, and ``ways`` how some of them addressed it (none
         when none did). No themes is an answer, not

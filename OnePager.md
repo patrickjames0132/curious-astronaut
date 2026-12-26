@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.16.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.24.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1814,6 +1814,76 @@ than deleted so the plan doesn't get re-proposed.
       grep-based pre-commit hook so it can't creep back.
       *(Patrick, 2026-12-01.)*
 
+### Authorship & credit
+
+> Filed 2026-12-25, after Patrick asked how worried to be about someone
+> presenting Curious Astronaut as their own. The short answer: not very. MIT
+> already requires anyone who copies the code to keep the copyright notice,
+> and stripping it is infringement that a DMCA notice can take down. The
+> years of git history, tags, PyPI timestamps and Sigstore attestations are
+> strong evidence of authorship. What MIT does **not** require is credit in
+> a fork's UI, README or marketing, and no license protects the *ideas*. The
+> items below close those gaps cheaply. They are deliberately not about the
+> license, which [docs/licensing.md](docs/licensing.md) settles. Shipped so
+> far: `CITATION.cff` (GitHub's "Cite this repository" button), a "Name"
+> section in the README saying the MIT License covers the code, not the
+> name, and (v10.22.0) a Zenodo DOI for every release, concept DOI
+> `10.5281/zenodo.25640055`.
+> On 2026-12-26, untagged: the repo was submitted to **Software Heritage**
+> ("Save code now", request 2812459; they re-crawl it from then on), and
+> **[docs/authorship.md](docs/authorship.md)** became the plagiarism runbook:
+> which cases are actionable, the evidence to gather first, a polite first
+> request, DMCA notices, the name, and a light watch folded into the
+> competitive sweeps. *Not legal advice; the two registrations are worth a short consult
+> with an IP attorney if money ever rides on them.*
+
+- [ ] **Register "Curious Astronaut" as a trademark (USPTO)** — the code is
+      free to take, but the name isn't, and the name is what someone passing
+      off a fork would trade on. Common-law rights already exist from use,
+      and the README's "Name" section asserts them. Registration (about $350
+      per class) makes them enforceable nationwide and allows ®. Start with
+      a clearance search on the USPTO's trademark search. Class 9
+      (downloadable software) on actual use: free open-source distribution
+      under a name counts as use in commerce. Add Class 42 (hosted software)
+      on an intent-to-use basis **only if** the paid hosted UI being weighed
+      goes ahead; that's the scenario where a hosted copy under a confusable
+      name would actually hurt. Until registration, ™ is the right mark.
+- [ ] **Write up the research as a dated preprint** — the citation-coverage
+      and landmark-selection work ([docs/citation-coverage.md](docs/citation-coverage.md),
+      [docs/landmark-vocabulary.md](docs/landmark-vocabulary.md)) as an
+      arXiv preprint (cs.DL; a first-time submitter needs an endorsement)
+      or at least a blog post. This is the only item that establishes
+      authorship of the **ideas**, which neither copyright nor the license
+      covers, and it doubles as a discoverability item for *Reach &
+      access*. Do the writing on the `research` branch.
+- [ ] **Register the copyright with the US Copyright Office** — *moved below
+      the trademark and the preprint on 2026-12-25: with AI-assisted code the
+      copyright is the thinnest of these protections, while the name, the DOI
+      and the dated ideas don't depend on who typed the code.* about $45–65
+      online (eCO; the "Single Application" fits: one work, one author).
+      You hold the copyright without registering. What registration adds is
+      the right to sue in the US, and it unlocks statutory damages and
+      legal fees only if it comes **before** an infringement starts (or
+      within three months of first publication). That makes it cheap
+      insurance, not urgent. Later versions are derivative works, so one
+      registration of a current release covers the work to date;
+      re-register a major version now and then. **Two things to settle
+      before filing:** (a) **AI-assisted code.** The Office registers only
+      human authorship and requires the application to disclose and exclude
+      AI-generated material that is more than trivial. Much of this repo
+      was written with Claude (the `Co-Authored-By` trailers say so). The
+      human contribution (the design, the selection and arrangement, the
+      edits) can still be claimed, but the claim has to be described
+      honestly, and it makes the copyright on the literal code thinner than
+      it looks. That is a real reason to lean on the DOI, the trademark and
+      the write-up below more than on the copyright. (b) **Ownership.**
+      Check the work employment agreement for an IP-assignment clause that
+      reaches side projects; the claimant has to be the owner.
+- [ ] **Credit in the app itself** — a line in Settings (or an About
+      panel) naming the author, linking the repo and the license. MIT
+      doesn't make a fork keep it, but a removed credit is conspicuous, and
+      it tells users where the original lives. Small; mind the in-app-help
+      rule if it adds a control.
 ### Larger phases
 
 - [ ] **Phase 5 — Knowledge network: a short course on a paper's
@@ -2433,15 +2503,16 @@ than deleted so the plan doesn't get re-proposed.
            the per-kernel isolation we built and parked, maintained by
            someone else.
          - **The kernel-provider seam: shipped in v9.91.1** (step 1, a pure
-           refactor; see `docs/history/`). `KernelPool` now drives a
-           connection a provider hands it (`services/skylab/kernel_providers/`),
-           and the local process is the only provider so far. **Next, step
-           2:** the remote provider (a Settings row for URL + token, a REST +
-           WebSocket client delivering the same Jupyter message dicts, the
-           kernel image as a second Dockerfile target, the mounted folder
-           only), then dropping the RunModePicker warning. **Step 3:**
-           syncing files for truly remote kernels. The multi-language
-           ticket below reuses the same seam.
+           refactor; see `docs/history/`). `KernelPool` drives a connection
+           a provider hands it (`services/skylab/kernel_providers/`).
+         - **The remote provider: shipped in v10.18.0** (step 2; see
+           `docs/history/`). Settings → Skylab → Jupyter server (address and
+           an optional token), the `kernel` Dockerfile target, the mounted
+           Skylab folder as the server's root, the header's "On host:port",
+           and the RunModePicker warning naming the server rather than
+           dropped. **Next, step 3:** syncing files for truly remote kernels,
+           a server that can't mount the folder. The multi-language ticket
+           below reuses the same seam.
          - **Files are the hard part.** "Files are the app's; kernels are only
            compute" means a remote kernel can't see the workspace. Locally,
            mount the folder into the container; remotely, Skylab syncs
@@ -2667,9 +2738,9 @@ than deleted so the plan doesn't get re-proposed.
            each with who raises it and their own words, opening in full and
            paged as the Criticisms card's are; see
            [docs/history](docs/history/saved-sessions/v9.101.0-frontier-card-stage-4-whats-still-open.md).
-           **Still open:** non-arXiv papers (no sections to read), and the
-           citing sentences that say "remains open" (the Criticisms card's
-           signal) as a second source.
+           **Still open:** non-arXiv papers (no sections to read). (Feeding
+           it Criticisms' "remains open" sentences and unaddressed
+           criticisms was dropped, 2026-12-25, Patrick.)
         5. ~~**News from the web scout.**~~ **Shipped v10.3.0** as a
            **third tab**, In the news: the web scout searches the paper's
            field inside the window (named by its newest papers' titles),
@@ -2737,9 +2808,30 @@ than deleted so the plan doesn't get re-proposed.
            Nova's recap and one step to start with (a fixed order without
            a model); see
            [docs/history](docs/history/nova-and-lectures/v10.16.0-nova-keeps-watch-welcome-back.md).
-           Still to come in stage 3: pins, the weekly briefing and news,
-           "your question got answered", a full-page inbox; the
-           notification sound.
+           ~~**Pins**~~ **Shipped v10.19.0**: pin explorations or papers
+           from the rail's ⋮ menus or the Sentinel modal's new Watching
+           tab, and Sentinel watches only the pins; a pinned exploration
+           covers its papers (greyed 📌s); Clear all in the inbox and on
+           Watching; see
+           [docs/history](docs/history/nova-and-lectures/v10.19.0-nova-keeps-watch-pins.md).
+           **Sources aren't pinnable or watched yet** (Patrick: "let's put a
+           pin in it" until sources join Sentinel's workflow; a library
+           PDF has no paper id, and a title lookup was built and taken
+           out). ~~**The weekly briefing and news**~~ **Shipped v10.23.0**:
+           the inbox as mail, dated issues per schedule period (Check now
+           inside one updates it), At a glance per period, each message's
+           briefing with picks, themes and news tabs, multi-select, soft
+           Delete with Undo; see
+           [docs/history](docs/history/nova-and-lectures/v10.23.0-nova-keeps-watch-the-briefing.md).
+           ~~**Late papers**~~ **Shipped v10.24.0**: each check looks
+           again at the 2 days before the last one's end, for papers a
+           provider indexes late; see
+           [docs/history](docs/history/nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md).
+           **What's left of stage 3** (Patrick, 2026-12-26, narrowed): the
+           **badge notification** and the **notification sound** (off by
+           default). The full-page inbox is dropped: the wide mail-style
+           modal already is one. "Your question got answered" is dropped
+           from stage 3 too.
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
         Sentinel item with its unread count, not the app's top-right, which
         has no top bar and where Nova's astronaut sits.

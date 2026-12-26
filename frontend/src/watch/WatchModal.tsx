@@ -6,20 +6,22 @@
  * house dialog's shell and header (`ui/DialogHeader`, its round ✕), as the
  * Library and Skills are (Patrick: the rail's popover sat awkwardly, with
  * no way out but a click elsewhere). One height whatever it holds; the
- * findings scroll inside it. Escape, the ✕ or the scrim close it. Portalled
+ * findings scroll inside it. Since v10.23.0 it's wide enough for the
+ * inbox's message list and reading pane side by side. Escape, the ✕ or the scrim close it. Portalled
  * to the body, so the rail's own stacking can't clip it.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import DialogHeader from '../ui/DialogHeader'
 import { usePresence } from '../ui/usePresence'
 import { refresh } from './useWatch'
 import SentinelGlyph from './SentinelGlyph'
 import WatchInbox from './WatchInbox'
+import WatchWatching from './WatchWatching'
 
 /**
  * Render the inbox modal.
@@ -32,8 +34,13 @@ import WatchInbox from './WatchInbox'
 export default function WatchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   // Read afresh on every open: the rail item keeps the store polling, so
   // opening alone wouldn't ask (v10.14.0).
+  // Two tabs (v10.19.0): the inbox, and what's watched with its pins. Each
+  // open starts on the inbox.
+  const [tab, setTab] = useState<'inbox' | 'watching'>('inbox')
   useEffect(() => {
-    if (open) void refresh()
+    if (!open) return
+    void refresh()
+    setTab('inbox')
   }, [open])
 
   useEffect(() => {
@@ -66,11 +73,30 @@ export default function WatchModal({ open, onClose }: { open: boolean; onClose: 
         <DialogHeader
           icon={<SentinelGlyph size={18} />}
           title="Sentinel"
-          subtitle="New papers around the explorations you’ve opened lately"
+          subtitle="New papers around the explorations you’ve opened lately, or what you pin"
           onClose={onClose}
         />
+        <div className="watch-tabs" role="tablist" aria-label="Sentinel">
+          {(
+            [
+              ['inbox', 'Inbox'],
+              ['watching', 'Watching'],
+            ] as const
+          ).map(([name, label]) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={tab === name}
+              className={`watch-tab${tab === name ? ' active' : ''}`}
+              onClick={() => setTab(name)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="dialog-body watch-body">
-          <WatchInbox onClose={onClose} />
+          {tab === 'inbox' ? <WatchInbox onClose={onClose} /> : <WatchWatching />}
         </div>
       </section>
     </div>,

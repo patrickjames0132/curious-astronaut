@@ -54,6 +54,17 @@ Skylab entry has the numbers):
   is still there on return); closing the page does (`pagehide`, with a
   `keepalive` fetch), and so does sending the notebook to the Trash. Until
   then, each notebook opened this page-load keeps one Python process.
+- **The kernel may run on a Jupyter server** (stage 7, v10.18.0), set in
+  Settings → Skylab. The browser doesn't change: it still talks only to our
+  app, which talks to the server. `GET /api/skylab/python` then answers
+  `ready` (with the server's host), so nothing is built here. A kernel the
+  server stops (culled as idle, say) ends its waiting cell, and the next
+  run's 404 starts a fresh one with the same notice as after an app restart.
+  The header says where it runs, beside the kernel's chip: "On this
+  device", or "On host:port" in the Lab's colour. The session records the
+  server from the status it asked just before starting (`kernelServer`), so
+  a kernel already running keeps its label when Settings change, as it
+  keeps its place.
 
 ## The session: runs that outlive the view (stage 5, step 2)
 

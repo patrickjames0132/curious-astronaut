@@ -15,6 +15,7 @@ import Criticisms, {
 } from '../../src/criticisms/Criticisms'
 import { forgetCriticismsBriefings } from '../../src/criticisms/Briefing'
 import { focusCriticism } from '../../src/criticisms/focus'
+import { forgetTimeline } from '../../src/criticisms/Chart'
 import workspace from '../../src/store/workspace'
 import transcript from '../../src/store/transcript'
 import explorations, {
@@ -28,6 +29,7 @@ import type { CitingPaper, CriticismsCard } from '../../src/api'
 beforeEach(() => {
   forgetGathered()
   forgetCriticismsBriefings()
+  forgetTimeline()
   // No briefing kept on the server unless a test says so.
   vi.spyOn(api, 'peekCriticismsBriefing').mockResolvedValue(null)
 })
@@ -103,12 +105,14 @@ const ADDRESSED: CriticismsCard = {
           approach: 'Exact attention in on-chip tiles',
           how: 'Never writes the full matrix.',
           tradeoff: 'Tied to particular GPUs.',
+          quote: 'We compute exact attention in tiles that fit on-chip.',
           paper: citer('CorpusId:3', 'FlashAttention'),
         },
         {
           approach: 'A low-rank projection',
           how: 'Projects keys and values down.',
           tradeoff: null,
+          quote: null,
           paper: citer('CorpusId:2', 'Linformer', '2006.04768'),
         },
       ],
@@ -148,8 +152,11 @@ it('keeps the card’s parts on screen while it gathers, shimmering where data g
   mount()
   // What it's doing, the briefing bar waiting, the filters greyed, and three
   // pairs in their frames.
-  expect(screen.getByRole('status').textContent).toMatch(/Reading what later papers said/)
+  expect(screen.getByRole('status').textContent).toMatch(
+    /Reading what later papers said about Attention Is All You Need… this takes about half a minute/,
+  )
   expect(document.querySelector('.criticisms-briefing.is-waiting')).toBeTruthy()
+  expect(document.querySelector('.criticisms-timeline.is-waiting')).toBeTruthy()
   expect(document.querySelector('.criticisms-bar.is-waiting')?.textContent).toMatch(
     /All.*Addressed.*Not yet addressed/,
   )
@@ -320,6 +327,48 @@ it('pairs a criticism with every way it was addressed', async () => {
   )
 })
 
+it('quotes the abstract under a way, as a quote sits on the problem’s side (v10.20.0)', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  mount()
+  await screen.findByText('2 ways it was addressed')
+  const [flash, linformer] = document.querySelectorAll('#criticism-1 .criticism-way')
+  // Its words under the bar, its paper beneath them, Open in Reader at them.
+  const quote = flash.querySelector('.criticism-way-quote')!
+  expect(quote.querySelector('blockquote')!.textContent).toBe(
+    '“We compute exact attention in tiles that fit on-chip.”',
+  )
+  expect(within(quote as HTMLElement).getByText('FlashAttention')).toBeTruthy()
+  expect(
+    within(quote as HTMLElement)
+      .getByRole('button', { name: 'Open in Reader' })
+      .getAttribute('title'),
+  ).toBe('Open this paper in the Reader, at this quote, lit')
+  // A way whose quote didn't check out keeps its paper line alone.
+  expect(linformer.querySelector('.criticism-way-quote')).toBeNull()
+  expect(within(linformer as HTMLElement).getByText('Linformer')).toBeTruthy()
+})
+
+it('folds the timeline under the briefing, its rows opening a criticism in full (v10.20.0)', async () => {
+  vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
+  mount()
+  await screen.findByText('2 ways it was addressed')
+  const panel = document.querySelector<HTMLElement>('[data-tour="criticisms-timeline"]')!
+  // Folded at first: its bar says what it holds.
+  const toggle = within(panel).getByRole('button', { name: /Timeline/ })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(panel.textContent).toMatch(/When each of the 2 criticisms were raised and addressed/)
+  expect(panel.querySelector('.criticisms-chart')).toBeNull()
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  const lanes = panel.querySelectorAll('.chart-lane')
+  expect(lanes).toHaveLength(2)
+  expect(lanes[0].textContent).toMatch(/2 ways addressed/)
+  expect(lanes[1].textContent).toMatch(/not yet addressed/)
+  // A row opens its criticism in full, as a briefing's citation does.
+  fireEvent.click(lanes[1])
+  expect(screen.getByRole('dialog', { name: /Criticism 2:/ })).toBeTruthy()
+})
+
 it('opens a criticism in the full view from a click on its cards, and closes it', async () => {
   vi.spyOn(api, 'fetchCriticisms').mockResolvedValue(ADDRESSED)
   mount()
@@ -432,6 +481,7 @@ const SEVEN: CriticismsCard = {
               approach: `Way ${index + 1}`,
               how: 'How.',
               tradeoff: null,
+              quote: null,
               paper: citer('CorpusId:9', 'W'),
             },
           ]

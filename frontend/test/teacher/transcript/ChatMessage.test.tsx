@@ -965,8 +965,8 @@ it('opens a read chip’s paper in its Reader for “full text”, on its cards 
   fireEvent.click(full)
   fireEvent.click(screen.getByRole('button', { name: 'summary' }))
   expect(onPaperRead.mock.calls).toEqual([
-    ['p1', 'reader', 'openalex', undefined],
-    ['p2', 'cards', 'openalex', 'https://example.org/ppo'],
+    ['p1', 'reader', 'openalex', undefined, 'DQN'],
+    ['p2', 'cards', 'openalex', 'https://example.org/ppo', 'PPO'],
   ])
 })
 

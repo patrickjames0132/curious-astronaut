@@ -48,8 +48,10 @@ app honest about what it can do.
   nothing.
 
 **Pictures.** The Nova page shows Nova in its top-right corner
-(`public/nova-icon.webp`, cut out of Patrick's painting onto a transparent
-background), and the data providers' page the rail's data-source cylinder
+(`public/nova-still.webp`, since v10.21.0 the first frame of the launcher's
+animation, cut tight from `astronaut-frames.webp` at its full 113×129:
+Patrick, it has more detail and lighting than the painting's cut-out,
+`nova-icon.webp`, which it replaced), and the data providers' page the rail's data-source cylinder
 in the same corner and slot, a little smaller, in the rail's colour
 (`ui/DatabaseGlyph.tsx`, v9.57.0, Patrick). Each AI provider's box on
 the Nova page carries its mark in its own top-right corner

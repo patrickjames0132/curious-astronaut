@@ -529,12 +529,14 @@ export default function ChatMessage({
   /** Build a graph seeded on a cited paper (graph-free answers only). */
   onPaperSeed?: (nodeId: string, refProvider?: Provider) => void
   /** Open a paper from a read chip (v9.91.0): its Reader for "full text",
-   *  its cards for "summary"; `url`, its page, for when it can't be had. */
+   *  its cards for "summary"; `url`, its page, for when it can't be had;
+   *  `title`, for the "Opening …" toast (v10.21.0). */
   onPaperRead?: (
     nodeId: string,
     tool: 'reader' | 'cards',
     refProvider?: Provider,
     url?: string,
+    title?: string,
   ) => void
   /** The selected backend, so a citation from the other one says so. */
   provider?: Provider
@@ -635,6 +637,7 @@ export default function ChatMessage({
             detail === 'full' ? 'reader' : 'cards',
             refProvider ?? provider,
             paper.url,
+            paper.title,
           )
       : undefined,
     sourceRefs: message.sourceRefs,

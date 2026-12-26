@@ -57,6 +57,8 @@ export interface SourceOpen {
   /** Open it in its Reader even with no page to go to (2026-12-22): a place
    *  link in its Skylab folder, the Reader where it was left. */
   reader?: boolean
+  /** Its title, for the "Opening …" toast while it opens (v10.21.0). */
+  title?: string
 }
 
 /**
@@ -79,15 +81,19 @@ export function requestSourceReader(sourceId: string): void {
  * @param page The 1-based page to go to (a citation's), if any.
  * @param passages Passages to light there, word for word, if any.
  * @param box A figure's box on the page to light, if any (v9.67.0).
+ * @param title Its title, for the "Opening …" toast (v10.21.0), if known.
  */
 export function requestSourceOpen(
   sourceId: string,
   page?: number,
   passages?: string[],
   box?: number[],
+  title?: string,
 ): void {
   window.dispatchEvent(
-    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, { detail: { sourceId, page, passages, box } }),
+    new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, {
+      detail: { sourceId, page, passages, box, title },
+    }),
   )
 }
 

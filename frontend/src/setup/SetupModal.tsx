@@ -273,7 +273,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
             {/* The data providers' page carries the rail's data-source
                 cylinder in its corner, and Nova's page Nova. Decorative. */}
             {page === 0 && <DatabaseGlyph className="setup-db" />}
-            {page === 1 && <img className="setup-nova" src="/nova-icon.webp" alt="" />}
+            {page === 1 && <img className="setup-nova" src="/nova-still.webp" alt="" />}
           </header>
 
           <div className="setup-body">

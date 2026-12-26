@@ -3,10 +3,13 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Nova keeps watch's inbox (src/watch): findings grouped by exploration
- * with their why or summary, Check now and its progress, read, dismiss,
- * opening a finding in its exploration, the keyless note, the rail
- * item's count, and the modal it opens. The API is mocked; no server.
+ * Nova keeps watch's inbox (src/watch): a section per period, a message per
+ * exploration in it, the opened one in the reading pane with its briefing
+ * and its findings (their why or summary), selecting several, Check now and
+ * its progress, read and unread, dismiss, delete, opening a finding in its
+ * exploration, the keyless note, the rail item's count, and the modal it
+ * opens. The API is mocked; no server. Only `Date` is faked (to
+ * 2026-12-26), so the periods' titles hold whenever this runs.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -15,7 +18,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
-import type { WatchInbox as Inbox, WatchItem } from '../../src/api'
+import type { WatchBriefing, WatchInbox as Inbox, WatchItem, WatchPeriod } from '../../src/api'
 import { agoText, untilText } from '../../src/watch/ago'
 import { WATCH_OPEN_EVENT, type FindingAsked } from '../../src/watch/openFinding'
 import {
@@ -27,6 +30,13 @@ import {
 } from '../../src/watch/useWatch'
 import WatchInbox from '../../src/watch/WatchInbox'
 import WatchRailItem from '../../src/watch/WatchRailItem'
+
+/** The current period's start, and the one before. */
+const CURRENT = '2026-12-19'
+const EARLIER = '2026-12-12'
+
+/** The current period. */
+const PERIOD: WatchPeriod = { start: CURRENT, since: '2026-12-13', until: null, glance: null }
 
 /** A finding. */
 function item(id: string, fields: Partial<WatchItem> = {}): WatchItem {
@@ -49,8 +59,9 @@ function item(id: string, fields: Partial<WatchItem> = {}): WatchItem {
     },
     ties: ['Comp-BP'],
     why: `Why ${id}.`,
-    found_at: 1797990000,
+    found_at: Date.now() / 1000 - 3600,
     read: false,
+    period: CURRENT,
     ...fields,
   }
 }
@@ -79,14 +90,66 @@ function inbox(fields: Partial<Inbox> = {}): Inbox {
     recent_days: 30,
     every_days: 7,
     next_check: null,
+    pins: [],
+    periods: [PERIOD],
+    briefings: [],
     ...fields,
   }
 }
 
-beforeEach(() => forgetWatch())
+/** A weekly briefing for Quantum. */
+function briefing(fields: Partial<WatchBriefing> = {}): WatchBriefing {
+  return {
+    exploration_id: 'exp',
+    exploration_name: 'Quantum',
+    period: CURRENT,
+    since: '2026-12-13',
+    until: '2026-12-22',
+    created_at: Date.now() / 1000 - 600,
+    written_at: Date.now() / 1000 - 600,
+    summary: 'Gates got **faster** [1], and codes grew [2][3].',
+    sources: { '1': 'P1', '2': 'PX' },
+    themes: [{ label: 'Faster gates', summary: 'On speed.', paper_ids: ['P1', 'PX'] }],
+    papers: {
+      P1: { id: 'P1', arxiv_id: '2412.1', title: 'Paper 1', provider: 's2' },
+      PX: {
+        id: 'PX',
+        arxiv_id: null,
+        title: 'Paper X',
+        provider: 'openalex',
+        pub_date: '2026-12-19',
+        venue: 'NeurIPS',
+        tldr: 'X is faster.',
+      },
+    },
+    picked: ['P1'],
+    read: 12,
+    news: [
+      {
+        title: 'A lab’s new chip',
+        url: 'https://example.org/chip',
+        published: '2026-12-18',
+        source: 'Lab blog',
+        note: 'It is faster.',
+        topic: 'Faster gates',
+      },
+    ],
+    news_summary: 'Labs shipped faster chips.',
+    picks_summary: 'Both extend your gate work.',
+    seen: true,
+    ...fields,
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 26, 12))
+  forgetWatch()
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.useRealTimers()
   forgetWatch()
 })
 
@@ -115,17 +178,30 @@ it('says when the schedule checks next, and nothing with it off', async () => {
   expect(screen.queryByText(/next check/)).toBeNull()
 })
 
-it('groups findings by exploration, each with its why or summary and its ties', async () => {
+it('lists a message per exploration and reads the picked one in the pane', async () => {
   vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
+  const read = vi.spyOn(api, 'markWatchRead').mockResolvedValue()
   render(<WatchInbox onClose={() => {}} />)
-  const quantum = await screen.findByRole('region', { name: 'Quantum' })
+  const list = await screen.findByRole('list', { name: /^Messages/ })
+  expect(within(list).getByRole('button', { name: 'Quantum, unread' })).toBeTruthy()
+  expect(within(list).getByText('2 picked for you')).toBeTruthy()
+  // Nothing opens on its own (Patrick: reading is the reader's to do).
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.getByText('Pick a message to read it.')).toBeTruthy()
+  expect(read).not.toHaveBeenCalled()
+  fireEvent.click(within(list).getByRole('button', { name: 'Quantum, unread' }))
+  const quantum = screen.getByRole('article', { name: 'Quantum' })
   expect(within(quantum).getByText('Why 1.')).toBeTruthy()
   // Unpicked (no why): its summary instead.
   expect(within(quantum).getByText('TL;DR 2')).toBeTruthy()
-  const rl = screen.getByRole('region', { name: 'Deep RL' })
-  expect(within(rl).getByText('Cites DQN; PPO')).toBeTruthy()
+  expect(within(quantum).getAllByRole('img', { name: 'New' })).toHaveLength(1)
   expect(screen.getByText('Last checked 3 hours ago')).toBeTruthy()
-  expect(screen.getAllByRole('img', { name: 'New' })).toHaveLength(2)
+  // Shown a moment, its papers count as read, as mail does.
+  await waitFor(() => expect(read).toHaveBeenCalledWith(['1'], []), { timeout: 3000 })
+  fireEvent.click(within(list).getByRole('button', { name: /^Deep RL/ }))
+  const rl = screen.getByRole('article', { name: 'Deep RL' })
+  expect(within(rl).getByText('Cites DQN; PPO')).toBeTruthy()
+  expect(screen.queryByRole('article', { name: 'Quantum' })).toBeNull()
 })
 
 it('checks now and shows the progress', async () => {
@@ -183,16 +259,57 @@ it('marks read, dismisses and opens a finding in its exploration', async () => {
   window.addEventListener(WATCH_OPEN_EVENT, listen)
   const close = vi.fn()
   render(<WatchInbox onClose={close} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Paper 3' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Deep RL/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Paper 3' }))
   expect(opened).toEqual([{ exploration: 'rl', seed: 'P3', provider: 's2' }])
-  expect(read).toHaveBeenCalledWith(['3'])
+  expect(read).toHaveBeenCalledWith(['3'], undefined)
   expect(close).toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: /^Quantum/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss Paper 2' }))
   expect(screen.queryByText('Paper 2')).toBeNull()
   expect(gone).toHaveBeenCalledWith('2')
   fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
-  await waitFor(() => expect(read).toHaveBeenLastCalledWith(undefined))
+  await waitFor(() => expect(read).toHaveBeenLastCalledWith(undefined, undefined))
   window.removeEventListener(WATCH_OPEN_EVENT, listen)
+})
+
+it('deletes a message from its ⋯ menu, or marks it read or unread', async () => {
+  // Read once marked, so the refresh after keeps it so.
+  const marked = inbox()
+  vi.spyOn(api, 'fetchWatch')
+    .mockResolvedValueOnce(inbox())
+    .mockResolvedValue({
+      ...marked,
+      items: marked.items.map((entry) => (entry.id === '3' ? { ...entry, read: true } : entry)),
+    })
+  const read = vi.spyOn(api, 'markWatchRead').mockResolvedValue()
+  const deleted = vi.spyOn(api, 'deleteWatchMessages').mockResolvedValue()
+  render(<WatchInbox onClose={() => {}} />)
+  // No Clear all any more: each message's ⋯ deletes it, as mail does.
+  await screen.findByRole('list', { name: /^Messages/ })
+  expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Options for Deep RL' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as read' }))
+  expect(read).toHaveBeenCalledWith(['3'], [])
+  // Read now, so its menu offers unread again.
+  const unread = vi.spyOn(api, 'markWatchUnread').mockResolvedValue()
+  fireEvent.click(screen.getByRole('button', { name: 'Options for Deep RL' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as unread' }))
+  expect(unread).toHaveBeenCalledWith(['3'], [])
+  fireEvent.click(screen.getByRole('button', { name: 'Options for Quantum' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  expect(screen.queryByRole('button', { name: /^Quantum/ })).toBeNull()
+  await waitFor(() =>
+    expect(deleted).toHaveBeenCalledWith([{ exploration_id: 'exp', period: CURRENT }]),
+  )
+  // Soft, as mail's: Undo brings it back (Patrick, 2026-12-26).
+  const restored = vi.spyOn(api, 'restoreWatchMessages').mockResolvedValue()
+  expect(screen.getByRole('status').textContent).toContain('Message deleted')
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() =>
+    expect(restored).toHaveBeenCalledWith([{ exploration_id: 'exp', period: CURRENT }]),
+  )
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
 
 it('says why there is no why without a model', async () => {
@@ -204,20 +321,20 @@ it('says why there is no why without a model', async () => {
 it('shows the unread count on the rail item', async () => {
   vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  expect(await screen.findByRole('button', { name: 'Sentinel — 2 new papers' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Sentinel — 2 unread' })).toBeTruthy()
   expect(screen.getByText('2')).toBeTruthy()
 })
 
 it('opens the inbox in a modal that the ✕ and Escape close', async () => {
   vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Sentinel — 2 new papers' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Sentinel — 2 unread' }))
   const dialog = await screen.findByRole('dialog', { name: 'Sentinel' })
-  expect(within(dialog).getByText('Paper 1')).toBeTruthy()
+  expect(within(dialog).getByRole('button', { name: 'Quantum, unread' })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sentinel — 2 new papers' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sentinel — 2 unread' }))
   await screen.findByRole('dialog', { name: 'Sentinel' })
   fireEvent.keyDown(window, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -273,9 +390,206 @@ it('transmits on the rail while a check runs, with a Checking pill when open', a
 it('reads the inbox afresh each time the modal opens', async () => {
   const fetch = vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  const item = await screen.findByRole('button', { name: 'Sentinel — 2 new papers' })
+  const item = await screen.findByRole('button', { name: 'Sentinel — 2 unread' })
   const before = fetch.mock.calls.length
   fireEvent.click(item)
   await screen.findByRole('dialog', { name: 'Sentinel' })
   await waitFor(() => expect(fetch.mock.calls.length).toBe(before + 1))
+})
+
+it('heads the period with At a glance and each message with its briefing', async () => {
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(
+    inbox({
+      briefings: [briefing(), briefing({ exploration_id: 'old', exploration_name: 'Old' })],
+      periods: [
+        {
+          ...PERIOD,
+          glance: { summary: '**Quantum** moved fastest.', written_at: Date.now() / 1000 - 600 },
+        },
+      ],
+    }),
+  )
+  const opened: FindingAsked[] = []
+  const listen = (event: Event) => opened.push((event as CustomEvent<FindingAsked>).detail)
+  window.addEventListener(WATCH_OPEN_EVENT, listen)
+  const close = vi.fn()
+  render(<WatchInbox onClose={close} />)
+  // Bold renders as bold, never as asterisks (Patrick, 2026-12-25).
+  const week = await screen.findByRole('region', { name: 'At a glance' })
+  expect(within(week).getByText('Quantum').tagName).toBe('STRONG')
+  expect(week.textContent).not.toContain('**')
+  // Its head folds it.
+  fireEvent.click(within(week).getByRole('button', { name: 'Fold At a glance' }))
+  expect(within(week).getByRole('button', { name: 'Open At a glance' })).toBeTruthy()
+  // The row previews the briefing as plain words.
+  const list = screen.getByRole('list', { name: /^Messages/ })
+  expect(within(list).getAllByText('Gates got faster, and codes grew.')).toHaveLength(2)
+  fireEvent.click(within(list).getByRole('button', { name: /^Quantum/ }))
+  const quantum = screen.getByRole('article', { name: 'Quantum' })
+  const head = within(quantum).getByRole('region', { name: 'Briefing' })
+  expect(within(head).getByText(/12 papers read/)).toBeTruthy()
+  expect(within(head).getByText('faster').tagName).toBe('STRONG')
+  // Its citations are numbered afresh as the text cites them, and listed by
+  // title (Patrick: "I have no idea which papers"); one it doesn't know is
+  // dropped.
+  // Folded behind its count, as Nova's answers keep theirs.
+  expect(within(head).queryByRole('list', { name: 'Papers cited' })).toBeNull()
+  fireEvent.click(within(head).getByRole('button', { name: /grounded in 2 papers/ }))
+  const cited = within(head).getByRole('list', { name: 'Papers cited' })
+  expect(cited.textContent).toBe('1Paper 12Paper X')
+  expect(within(head).queryByRole('button', { name: '3' })).toBeNull()
+  fireEvent.click(within(head).getByRole('button', { name: '2' }))
+  expect(opened).toEqual([{ exploration: 'exp', seed: 'PX', provider: 'openalex' }])
+  expect(close).toHaveBeenCalled()
+  // The card folds.
+  fireEvent.click(within(head).getByRole('button', { name: 'Fold Briefing' }))
+  expect(within(head).getByRole('button', { name: 'Open Briefing' })).toBeTruthy()
+  // Under it, three tabs saying whose each list is; the picks open first.
+  const tabs = within(quantum).getByRole('tablist', { name: 'Picks, themes and news' })
+  expect(head.contains(tabs)).toBe(false)
+  expect(
+    within(tabs)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent),
+  ).toEqual(['Picked for you2', 'Themes1', 'In the news1'])
+  expect(within(quantum).getByRole('tabpanel').textContent).toContain('Why 1.')
+  // A line over the picks on why they were picked (Patrick, 2026-12-26).
+  expect(within(quantum).getByText('Both extend your gate work.')).toBeTruthy()
+  fireEvent.click(within(tabs).getByRole('tab', { name: /Themes/ }))
+  // Each theme a card: the first open, its papers as the picks' cards read.
+  const theme = within(quantum).getByRole('region', { name: 'Faster gates' })
+  expect(within(theme).getByText('On speed.')).toBeTruthy()
+  expect(within(theme).getByRole('button', { name: 'Paper X' })).toBeTruthy()
+  expect(within(theme).getByText('Dec 19, 2026 · NeurIPS')).toBeTruthy()
+  expect(within(theme).getByText('X is faster.')).toBeTruthy()
+  // The pick among the theme's papers says so, with Sentinel's why in place
+  // of its TL;DR.
+  expect(within(theme).getByText('Picked')).toBeTruthy()
+  expect(within(theme).getByText('Why 1.')).toBeTruthy()
+  fireEvent.click(within(theme).getByRole('button', { name: 'Fold Faster gates' }))
+  expect(within(theme).getByRole('button', { name: 'Open Faster gates' })).toBeTruthy()
+  fireEvent.click(within(tabs).getByRole('tab', { name: /In the news/ }))
+  expect(within(quantum).queryByText('On speed.')).toBeNull()
+  // A line over the news.
+  expect(within(quantum).getByText('Labs shipped faster chips.')).toBeTruthy()
+  expect(within(quantum).getByRole('link', { name: /A lab’s new chip/ })).toBeTruthy()
+  // A briefing with no findings left is still a message.
+  fireEvent.click(within(list).getByRole('button', { name: 'Old' }))
+  const old = screen.getByRole('article', { name: 'Old' })
+  // No picks: no tab for them, so the themes open.
+  expect(within(old).queryByRole('tab', { name: /Picked for you/ })).toBeNull()
+  expect(
+    within(old)
+      .getByRole('tab', { name: /Themes/ })
+      .getAttribute('aria-selected'),
+  ).toBe('true')
+  window.removeEventListener(WATCH_OPEN_EVENT, listen)
+})
+
+it('counts a new briefing unread until its message has shown', async () => {
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(
+    inbox({
+      items: [item('1', { read: true })],
+      briefings: [
+        briefing({ seen: true }),
+        briefing({ exploration_id: 'new', exploration_name: 'Fresh', seen: false }),
+      ],
+    }),
+  )
+  const read = vi.spyOn(api, 'markWatchRead').mockResolvedValue()
+  render(<WatchInbox onClose={() => {}} />)
+  const list = await screen.findByRole('list', { name: /^Messages/ })
+  expect(within(list).getByRole('button', { name: 'Quantum' })).toBeTruthy()
+  // Unread until opened, and read once it has shown.
+  expect(read).not.toHaveBeenCalled()
+  fireEvent.click(within(list).getByRole('button', { name: 'Fresh, unread' }))
+  expect(screen.getByRole('article', { name: 'Fresh' })).toBeTruthy()
+  await waitFor(
+    () => expect(read).toHaveBeenCalledWith([], [{ exploration_id: 'new', period: CURRENT }]),
+    { timeout: 3000 },
+  )
+})
+
+it('keeps a section per period, the newest open, the older folded', async () => {
+  const DEC_16 = new Date(2026, 11, 16, 12).getTime() / 1000
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(
+    inbox({
+      items: [item('1'), item('9', { period: EARLIER, read: true, found_at: DEC_16 })],
+      periods: [
+        { ...PERIOD, until: null },
+        { start: EARLIER, since: '2026-12-06', until: '2026-12-18', glance: null },
+      ],
+      briefings: [
+        // Written again by Check now inside the period: "updated".
+        briefing({ created_at: Date.now() / 1000 - 7200, written_at: Date.now() / 1000 - 600 }),
+        briefing({ period: EARLIER, written_at: DEC_16, created_at: DEC_16 }),
+      ],
+    }),
+  )
+  render(<WatchInbox onClose={() => {}} />)
+  const now = await screen.findByRole('region', { name: 'Dec 13 – today' })
+  const before = screen.getByRole('region', { name: 'Dec 6 – 18' })
+  expect(within(now).getByRole('button', { name: 'Fold Dec 13 – today' })).toBeTruthy()
+  expect(now.textContent).toContain('1 message · 1 unread')
+  // The older is folded; opened, its rows give their day, not how long ago.
+  const toggle = within(before).getByRole('button', { name: 'Open Dec 6 – 18' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(toggle)
+  expect(within(before).getByRole('button', { name: 'Fold Dec 6 – 18' })).toBeTruthy()
+  expect(within(before).getByText('Dec 16')).toBeTruthy()
+  // Each period's Quantum is its own message.
+  const current = within(now).getByRole('button', { name: 'Quantum, unread' })
+  expect(current.textContent).toContain('Briefing · 1 picked for you · updated')
+  fireEvent.click(current)
+  expect(screen.getByRole('article', { name: 'Quantum' }).textContent).toContain(
+    'Updated 10 minutes ago',
+  )
+  fireEvent.click(within(before).getByRole('button', { name: 'Quantum' }))
+  expect(screen.getByRole('article', { name: 'Quantum' }).textContent).toContain('Paper 9')
+})
+
+it('selects several messages, as mail does, to mark or delete at once', async () => {
+  const others = [
+    item('4', { exploration_id: 'gen', exploration_name: 'Genomics', found_at: 1797900000 }),
+  ]
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox({ items: [...inbox().items, ...others] }))
+  vi.spyOn(api, 'markWatchRead').mockResolvedValue()
+  const unread = vi.spyOn(api, 'markWatchUnread').mockResolvedValue()
+  const deleted = vi.spyOn(api, 'deleteWatchMessages').mockResolvedValue()
+  render(<WatchInbox onClose={() => {}} />)
+  const list = await screen.findByRole('list', { name: /^Messages/ })
+  expect(screen.queryByRole('toolbar')).toBeNull()
+  // A row's checkbox selects it, without opening it.
+  fireEvent.click(within(list).getByRole('checkbox', { name: 'Select Quantum' }))
+  const bar = screen.getByRole('toolbar', { name: 'Selected messages' })
+  expect(within(bar).getByText('1 selected')).toBeTruthy()
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.queryByText(/Last checked/)).toBeNull()
+  // Shift-click selects the range to it; ⌘-click toggles one.
+  fireEvent.click(within(list).getByRole('button', { name: /^Genomics/ }), { shiftKey: true })
+  expect(within(bar).getByText('3 selected')).toBeTruthy()
+  fireEvent.click(within(list).getByRole('button', { name: /^Deep RL/ }), { metaKey: true })
+  expect(within(bar).getByText('2 selected')).toBeTruthy()
+  // Mark as ▾ → unread.
+  fireEvent.click(within(bar).getByRole('button', { name: /Mark as/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as unread' }))
+  expect(unread).toHaveBeenCalledWith(['1', '2'], [])
+  expect(unread).toHaveBeenCalledWith(['4'], [])
+  // The section's checkbox: every message in the period.
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Dec 13 – today' }))
+  expect(within(bar).getByText('3 selected')).toBeTruthy()
+  fireEvent.click(within(bar).getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(deleted).toHaveBeenCalledTimes(1))
+  expect(deleted.mock.calls[0][0]).toHaveLength(3)
+  expect(screen.queryByRole('toolbar')).toBeNull()
+  expect(screen.getByText('3 messages deleted')).toBeTruthy()
+})
+
+it('clears the selection with its ✕', async () => {
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
+  render(<WatchInbox onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Deep RL' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }))
+  expect(screen.queryByRole('toolbar')).toBeNull()
+  expect(screen.getByText(/Last checked/)).toBeTruthy()
 })

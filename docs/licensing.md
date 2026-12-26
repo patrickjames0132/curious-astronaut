@@ -93,3 +93,8 @@ docstring / file comment, in three parts:
 
 The `LICENSE` file at the repo root is the authoritative text; the per-file
 lines make each file self-describing about its terms.
+
+## Related
+
+If someone copies the code and strips the notice, or uses the name, the
+response is in [authorship.md](authorship.md).

@@ -64,3 +64,33 @@ def test_forgetting_an_exploration_drops_its_findings_and_checks():
     assert watch.explorations() == {"other"} and watch.last_check("exp") is None
     assert [item["exploration_id"] for item in watch.items()] == ["other"]
     assert watch.forget(set()) == 0
+
+
+def test_a_store_from_before_periods_moves_its_findings_into_one():
+    """v10.23.0's clean switch: the findings kept so far go into a period
+    starting today; the first cut's one-briefing tables are dropped."""
+    import datetime
+    import sqlite3
+
+    from curious_astronaut.config import config
+
+    config.storage.ensure_dirs()
+    with sqlite3.connect(config.storage.watch_db) as conn:
+        conn.execute(
+            "CREATE TABLE watch_items (id TEXT PRIMARY KEY, exploration_id TEXT NOT NULL, "
+            "exploration_name TEXT NOT NULL, paper_id TEXT NOT NULL, paper TEXT NOT NULL, "
+            "ties TEXT NOT NULL, why TEXT, found_at REAL NOT NULL, read_at REAL, "
+            "dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE (exploration_id, paper_id))")
+        conn.execute("INSERT INTO watch_items VALUES ('i', 'exp', 'Q', 'A', '{\"id\": \"A\"}', "
+                     "'[]', NULL, 1, NULL, 0)")
+        conn.execute("CREATE TABLE watch_briefings (exploration_id TEXT PRIMARY KEY)")
+        conn.execute("CREATE TABLE watch_overview (id INTEGER PRIMARY KEY)")
+    today = datetime.date.today()
+    [item] = watch.items()
+    assert item["period"] == today.isoformat()
+    [period] = watch.periods()
+    assert period["start"] == today.isoformat()
+    assert period["since"] == (today - datetime.timedelta(days=6)).isoformat()
+    with sqlite3.connect(config.storage.watch_db) as conn:
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master")}
+    assert "watch_briefings" not in tables and "watch_overview" not in tables

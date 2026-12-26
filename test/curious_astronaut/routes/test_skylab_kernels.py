@@ -19,9 +19,10 @@ from pathlib import Path
 
 import pytest
 
+from curious_astronaut.config import config
 from curious_astronaut.optional import MissingExtra
 from curious_astronaut.routes import skylab_kernels
-from curious_astronaut.services.skylab import environment, kernels
+from curious_astronaut.services.skylab import environment, kernels, workspace
 
 
 def events(body: str):
@@ -178,3 +179,39 @@ def test_found_apps_route_lists_them_hidden_or_not(client, monkeypatch):
     found = [{"id": "vscode", "name": "VS Code", "where": "/Applications/Visual Studio Code.app", "hidden": True}]
     monkeypatch.setattr(apps, "found_apps", lambda: found)
     assert client.get("/api/skylab/apps/found").json == {"found": found}
+
+
+# --- a Jupyter server (v10.18.0) ---
+
+
+def test_with_a_server_set_the_python_is_ready_and_named(client, monkeypatch):
+    assert client.get("/api/skylab/python").json["server"] is None
+    monkeypatch.setattr(config.skylab.kernel_server, "url", "http://127.0.0.1:8888/lab?token=abc")
+    built = []
+    monkeypatch.setattr(environment, "build", lambda: built.append(True))
+    status = client.get("/api/skylab/python").json
+    assert (status["state"], status["server"]) == ("ready", "127.0.0.1:8888")
+    assert client.post("/api/skylab/python", json={}).json["state"] == "ready"
+    assert built == []  # nothing to build here
+
+
+def test_checking_a_server_before_saving_it(client, jupyter_server):
+    url, token, _root = jupyter_server
+    found = client.post("/api/skylab/kernel-server/check", json={"url": url, "token": token})
+    assert found.status_code == 200
+    assert found.json == {"kernel": "python3", "host": url.split("://")[1], "warning": None}
+    # A pasted address carries its own token.
+    assert client.post("/api/skylab/kernel-server/check", json={"url": f"{url}/lab?token={token}"}).status_code == 200
+
+    refused = client.post("/api/skylab/kernel-server/check", json={"url": url, "token": "wrong"})
+    assert refused.status_code == 502
+    assert "refused the token" in refused.json["error"]
+    assert client.post("/api/skylab/kernel-server/check", json={"url": "not a url"}).status_code == 400
+
+
+def test_a_kernel_on_an_unreachable_server_is_a_502(client, monkeypatch):
+    notebook = workspace.create_notebook("")
+    monkeypatch.setattr(config.skylab.kernel_server, "url", "http://127.0.0.1:9")
+    started = client.post("/api/skylab/kernels", json={"path": notebook.path})
+    assert started.status_code == 502
+    assert "Couldn't reach" in started.json["error"]

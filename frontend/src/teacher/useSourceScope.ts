@@ -18,22 +18,22 @@
  * inert. The library itself is read live from the store, so the filter
  * appears the moment a source joins.
  *
- * **Per chat, kept for the sitting** (Patrick, 2026-12-24): the exclusions
- * are held by chat id outside the view, as the "Showing" filter's are
- * (`assistant/TagFilter`'s `chatFilter`). In the view's own state they were
- * forgotten on every switch of view or exploration that remounted it.
+ * **Per chat, saved with it** (Patrick, 2026-12-24): the exclusions are the
+ * chat's `choices.excludedSources` (`store/explorations`' `ChatChoices`).
+ * In the view's own state they were forgotten on every switch of view or
+ * exploration that remounted it, and on a reload.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '../store'
-import { explorationSourceIds } from '../store/explorations'
+import { chatChoices, chatChoicesSet, explorationSourceIds } from '../store/explorations'
 import { loadLibrary, selectLibrary } from '../store/library'
 
-/** Each chat's unchecked sources, by chat id, for the sitting. */
-const EXCLUDED = new Map<string, string[]>()
+/** No source unchecked: one array, so a selector's answer is stable. */
+const NONE: string[] = []
 
 /**
  * Hold an assistant's source scope, over the exploration Nova is in.
@@ -50,11 +50,14 @@ export function useSourceScope(chatId: string) {
   const held = useAppSelector((state) =>
     explorationSourceIds(state.explorations.byId[state.explorations.activeId]).join('\n'),
   )
-  const [, changed] = useState(0)
-  const excluded = EXCLUDED.get(chatId) ?? []
+  const excluded = useAppSelector(
+    (state) => chatChoices(state.explorations, chatId).excludedSources,
+  )
   const setExcluded = (update: (previous: string[]) => string[]) => {
-    EXCLUDED.set(chatId, update(EXCLUDED.get(chatId) ?? []))
-    changed((count) => count + 1)
+    const next = update(excluded ?? NONE)
+    dispatch(
+      chatChoicesSet({ id: chatId, choices: { excludedSources: next.length ? next : null } }),
+    )
   }
   // The first reader fetches; the loaded flag keeps remounts from re-fetching.
   useEffect(() => {
@@ -69,7 +72,7 @@ export function useSourceScope(chatId: string) {
     [held, library],
   )
   const checkedIds = items
-    .filter((source) => !excluded.includes(source.id))
+    .filter((source) => !excluded?.includes(source.id))
     .map((source) => source.id)
   return {
     items,

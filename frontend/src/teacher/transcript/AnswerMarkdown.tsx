@@ -311,7 +311,7 @@ export default function AnswerMarkdown({
                     ?.filter((passage) => passage.page === pageNumber)
                     .map((passage) => passage.text)
                 : undefined
-              requestSourceOpen(source.source_id, pageNumber, passages)
+              requestSourceOpen(source.source_id, pageNumber, passages, undefined, source.title)
             }}
           >
             {label}

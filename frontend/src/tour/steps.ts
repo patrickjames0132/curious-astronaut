@@ -401,8 +401,16 @@ export const HOME_TOUR: TourStep[] = [
       'Nova keeps watch: Sentinel looks for new papers around the papers you’ve opened in ' +
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
       'on why. It checks on its own every week while the app runs, and Check now looks at ' +
-      'once (point at Checking to stop it); the count is what you haven’t read. Click a ' +
-      'paper to open it in its exploration, or × to dismiss it for good. How often, which ' +
+      'once (point at Checking to stop it); the count is what you haven’t read. Each check ' +
+      'also writes a briefing: the inbox reads as mail, a section per period (Check now ' +
+      'inside one updates it), each with At a glance on top and a message per exploration ' +
+      'headed by its briefing, then tabs for what Sentinel picked for you, the themes and ' +
+      'the news. Pick a message to read it, or ⋯ to mark or delete it; tick several (or ' +
+      '⌘- and Shift-click) to mark or delete them at once; drag the line between list ' +
+      'and message for room; click a ' +
+      'paper to open it in its exploration, or × to dismiss it for good. Pin explorations ' +
+      'or papers (📌 in the rail’s ⋮ menus, or the Watching tab) to watch only those. ' +
+      'How often, which ' +
       'explorations, and how many papers are in Settings → Sentinel. Back after three ' +
       'days away, Welcome back recaps where you left off and what’s new.',
   },
@@ -547,6 +555,15 @@ export const CRITICISMS_TOUR: TourStep[] = [
       'and kept with the card.',
   },
   {
+    target: '[data-tour="criticisms-timeline"]',
+    title: 'Every criticism over the years',
+    body:
+      'Open the timeline for one row per criticism, from this paper to today. An orange dot ' +
+      'is a paper raising it, in the year it did; a teal one also addressed it. The line ' +
+      'runs on to today either way, since addressing a criticism doesn’t settle it, and is ' +
+      'dashed where nothing has addressed it yet. Click a row to open that criticism in full.',
+  },
+  {
     target: '[data-tour="criticisms-filters"]',
     title: 'Addressed or not',
     body:
@@ -651,8 +668,10 @@ export const FRONTIER_TOUR: TourStep[] = [
     body:
       'What’s new is the window’s papers, in a table. What’s still open is what those papers ' +
       'say they left unsolved: their limitations and future work, grouped into open questions. ' +
-      'In the news is what the web said: announcements, posts, talks and coverage. All three ' +
-      'share the window below, and a tab spins while its work runs.',
+      'In the news is what the web said: announcements, posts, talks and coverage. The ' +
+      'chevron says What’s still open follows from What’s new: it waits, greyed, while the ' +
+      'papers come. In the news stands apart, past the divider. All three share the window ' +
+      'below, and a tab spins while its work runs.',
   },
   {
     target: '[data-tour="frontier-window"]',
@@ -690,7 +709,7 @@ export const FRONTIER_TOUR: TourStep[] = [
     presentIf: '[data-tour="frontier-open"]',
     title: 'What’s still open',
     body:
-      'Find open questions (in the window row, where What’s new has Look again) has Nova read the limitations and future-work sections of the ' +
+      'Once What’s new’s papers are in, Nova reads the limitations and future-work sections of the ' +
       'window’s arXiv papers (up to 30: the most cited, and the related ones most citers ' +
       'recommended) and group what they left unsolved into a few questions. Each shows who ' +
       'raises it, newest first, in their own words; click a question to open it in full, ' +
@@ -698,7 +717,8 @@ export const FRONTIER_TOUR: TourStep[] = [
       'Criticisms card: Abstract, PDF, “Show in Citation Graph”, and “Open in Reader”, ' +
       'at that quote. Page through them from the bar above them. ' +
       'While it works, the tab spins. One model call ' +
-      'per window, kept for the day.',
+      'per window, kept for the day; a window inside one already found is cut from it, at ' +
+      'no cost. Look again, in the window row, finds them anew.',
   },
   {
     target: '[data-tour="frontier-news"]',
@@ -902,7 +922,8 @@ export const SKYLAB_TOUR: TourStep[] = [
       'runs until you run it. Autonomous: Nova edits and runs the notebook itself, within a ' +
       'budget you set here, and when it’s done, Keep all or Revert all decides what stays ' +
       '(the cells it changed wear a purple edge until then). Shift+Tab in the question box ' +
-      'switches too.',
+      'switches too. Its code runs where your notebooks do: this device, or a Jupyter ' +
+      'server set in Settings → Skylab.',
   },
 ]
 

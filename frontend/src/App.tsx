@@ -134,6 +134,8 @@ import KnowledgeNetwork from './knowledge/KnowledgeNetwork'
 import { FigureLayerContext } from './figures/figureLayer'
 import type { PassageQuote } from './assistant/askAssistant'
 import { lessonSource } from './knowledge/assistant/askCourse'
+import { useWorkingVisuals } from './visuals/jobs'
+import { trackOpening } from './ui/opening'
 import './app.css'
 
 /**
@@ -520,8 +522,11 @@ export default function App() {
     [dispatch, welcomeStore, openExploration],
   )
   // Nova still answering anywhere, which the launcher shows while the chat
-  // is closed (Patrick, 2026-12-17).
-  const novaThinking = workingSessionIds.length > 0
+  // is closed (Patrick, 2026-12-17): a chat drawing one of an answer's
+  // visuals too, which carries on after the answer's words are done
+  // (v10.21.0, Patrick: the visualizer didn't make him think).
+  const chatVisuals = useWorkingVisuals('chat-visual:')
+  const novaThinking = workingSessionIds.length > 0 || chatVisuals.length > 0
 
   /**
    * Open Skylab at a folder ("" for the top).
@@ -671,10 +676,12 @@ export default function App() {
   showSourceNow.current = showSource
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages, box, home, knowledge, reader } = (
+      const { sourceId, page, passages, box, home, knowledge, reader, title } = (
         event as CustomEvent<SourceOpen>
       ).detail
-      void dispatch(loadLibrary())
+      // "Opening …" in the corner until it shows (v10.21.0), in Nova's blue:
+      // its links are an answer's citations.
+      const opening = dispatch(loadLibrary())
         .unwrap()
         .then(({ sources }) => {
           const source = sources.find((each) => each.id === sourceId && each.kind === 'pdf')
@@ -719,7 +726,9 @@ export default function App() {
               }),
             )
         })
-        .catch(() => {})
+      void trackOpening(title ? `“${title}”` : 'the source', 'var(--accent)', opening).catch(
+        () => {},
+      )
     }
     window.addEventListener(SOURCE_OPEN_EVENT, onOpen)
     return () => window.removeEventListener(SOURCE_OPEN_EVENT, onOpen)

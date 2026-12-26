@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from curious_astronaut.agents.orchestrators import sentinel
+from curious_astronaut.agents.orchestrators import briefer, sentinel
 from curious_astronaut.services import watch
 from curious_astronaut.storage import sessions
 from curious_astronaut.storage import watch as store
@@ -53,6 +53,14 @@ EXPLORATION = {"id": "exp", "name": "Quantum",
                            "provider": "s2"}]}
 
 
+@pytest.fixture(autouse=True)
+def no_briefing(monkeypatch):
+    """No briefing model call and no web search here: test_briefing's job."""
+    monkeypatch.setattr(briefer.watch, "digest", lambda *args: briefer.Briefing(
+        summary="", sources={}, themes=[], read=0))
+    monkeypatch.setattr(watch.briefing.news, "can_search", lambda: False)
+
+
 @pytest.fixture
 def frontier(monkeypatch):
     """Stub Frontier: each seed's rows, and no summaries but S2's."""
@@ -85,12 +93,14 @@ def test_watches_recent_explorations_and_the_papers_opened_in_them(monkeypatch):
     assert watch.watched(now=time.time() + 31 * 86400) == []
 
 
-def test_the_window_starts_where_the_last_check_ended():
+def test_the_window_starts_where_the_last_check_ended_looking_back_two_days():
+    """A check looks again at the two days before the last one's end, for
+    papers a provider indexes late (Patrick, 2026-12-26)."""
     assert watch.window("exp", TODAY) == ("2026-12-15", "2026-12-22")
     store.record_check("exp", "2026-12-15", "2026-12-18", 0)
-    assert watch.window("exp", TODAY) == ("2026-12-19", "2026-12-22")
+    assert watch.window("exp", TODAY) == ("2026-12-17", "2026-12-22")
     store.record_check("exp", "2026-12-19", "2026-12-22", 0)
-    assert watch.window("exp", TODAY) == ("2026-12-22", "2026-12-22")
+    assert watch.window("exp", TODAY) == ("2026-12-20", "2026-12-22")
     store.record_check("exp", "2026-01-01", "2026-01-31", 0)
     assert watch.window("exp", TODAY) == ("2026-11-22", "2026-12-22")
 

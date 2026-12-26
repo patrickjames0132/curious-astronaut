@@ -242,6 +242,23 @@ it('sets up Python first when it isn’t there, saying so', async () => {
   await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
 })
 
+it('says where the kernel runs: this device, or the Jupyter server', async () => {
+  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
+    path: 'n.ipynb',
+    content: notebookOf('1'),
+    version: '1',
+  })
+  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
+  await waitFor(() => expect(screen.getByText('On this device')).toBeTruthy())
+  cleanup()
+
+  // Another notebook, since a session (and its kernel) outlives its view.
+  vi.mocked(api.fetchSkylabPython).mockResolvedValue({ ...READY, server: '127.0.0.1:8888' })
+  renderInStore(<NotebookEditor path="m.ipynb" onMissing={() => {}} />)
+  const where = await screen.findByText('On 127.0.0.1:8888')
+  expect(where.className).toContain('is-remote')
+})
+
 it('says what to install when the lab extra is missing, and starts no kernel', async () => {
   vi.mocked(api.fetchSkylabPython).mockResolvedValue({ ...READY, lab: false })
   vi.spyOn(api, 'readSkylabNote').mockResolvedValue({

@@ -15,12 +15,19 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import {
+  clearWatchPins,
+  deleteWatchMessages,
   dismissWatchItem,
   fetchWatch,
   markWatchRead,
+  markWatchUnread,
+  restoreWatchMessages,
+  setWatchPin,
   startWatchCheck,
   stopWatchCheck,
   type WatchInbox,
+  type WatchMessageRef,
+  type WatchPin,
 } from '../api'
 
 /** How often to ask while a check runs (ms). */
@@ -44,6 +51,8 @@ const listeners = new Set<() => void>()
 let users = 0
 let timer: ReturnType<typeof setTimeout> | null = null
 let asking: Promise<void> | null = null
+// The messages deleted last, for the inbox's Undo; null once undone or gone.
+let deleted: WatchMessageRef[] | null = null
 
 /** Tell every reader the store changed. */
 function changed() {
@@ -125,6 +134,7 @@ export function refresh(): Promise<void> {
 export function forgetWatch() {
   inbox = null
   failed = null
+  deleted = null
   dueSince = null
   users = 0
   asking = null
@@ -171,21 +181,74 @@ export async function stopCheck(): Promise<void> {
 }
 
 /**
- * Mark findings read, at once on screen.
+ * A message's key: its exploration and period.
  *
- * @param ids The findings; omitted, every unread one.
+ * @param message The message.
+ * @returns `exploration|period`.
  */
-export async function markRead(ids?: string[]): Promise<void> {
-  if (inbox) {
-    const marking = ids ? new Set(ids) : null
-    const items = inbox.items.map((item) =>
-      !marking || marking.has(item.id) ? { ...item, read: true } : item,
-    )
-    inbox = { ...inbox, items, unread: items.filter((item) => !item.read).length }
-    changed()
-  }
-  await markWatchRead(ids).catch(() => {})
+export function messageKey(message: WatchMessageRef): string {
+  return `${message.exploration_id}|${message.period}`
+}
+
+/**
+ * Set findings' and issues' read state on screen.
+ *
+ * @param read Read (true) or unread.
+ * @param ids The findings; null for every one.
+ * @param refs The issues; null for every one.
+ */
+function setRead(read: boolean, ids: string[] | null, refs: WatchMessageRef[] | null) {
+  if (!inbox) return
+  const marking = new Set(ids ?? [])
+  const opened = new Set((refs ?? []).map(messageKey))
+  const items = inbox.items.map((item) =>
+    ids === null || marking.has(item.id) ? { ...item, read } : item,
+  )
+  const kept = inbox.briefings.map((briefing) =>
+    refs === null || opened.has(messageKey(briefing)) ? { ...briefing, seen: read } : briefing,
+  )
+  inbox = { ...inbox, items, briefings: kept, unread: unreadOf(items, kept) }
+  changed()
+}
+
+/**
+ * Mark findings and issues read, at once on screen.
+ *
+ * @param ids The findings.
+ * @param briefings The issues opened.
+ * Both omitted, every finding and issue (Mark all read).
+ */
+export async function markRead(ids?: string[], briefings?: WatchMessageRef[]): Promise<void> {
+  const every = !ids && !briefings
+  setRead(true, every ? null : (ids ?? []), every ? null : (briefings ?? []))
+  await markWatchRead(ids, briefings).catch(() => {})
   await refresh()
+}
+
+/**
+ * Mark findings and issues unread again, at once on screen (Mark as unread).
+ *
+ * @param ids The findings.
+ * @param briefings The issues.
+ */
+export async function markUnread(ids: string[], briefings: WatchMessageRef[]): Promise<void> {
+  setRead(false, ids, briefings)
+  await markWatchUnread(ids, briefings).catch(() => {})
+  await refresh()
+}
+
+/**
+ * What counts as unread: the unread findings and the unopened briefings.
+ *
+ * @param items The findings.
+ * @param briefings The briefings.
+ * @returns How many.
+ */
+function unreadOf(items: WatchInbox['items'], briefings: WatchInbox['briefings']): number {
+  return (
+    items.filter((item) => !item.read).length +
+    briefings.filter((briefing) => !briefing.seen).length
+  )
 }
 
 /**
@@ -196,11 +259,157 @@ export async function markRead(ids?: string[]): Promise<void> {
 export async function dismiss(id: string): Promise<void> {
   if (inbox) {
     const items = inbox.items.filter((item) => item.id !== id)
-    inbox = { ...inbox, items, unread: items.filter((item) => !item.read).length }
+    inbox = { ...inbox, items, unread: unreadOf(items, inbox.briefings) }
     changed()
   }
   await dismissWatchItem(id).catch(() => {})
   await refresh()
+}
+
+/**
+ * Delete messages, at once on screen: their findings and issues leave the
+ * inbox, and a period's At a glance with its last issue. Soft, as mail's:
+ * `undoDelete` brings them back.
+ *
+ * @param messages The messages.
+ */
+export async function deleteMessages(messages: WatchMessageRef[]): Promise<void> {
+  deleted = messages
+  if (inbox) {
+    const gone = new Set(messages.map(messageKey))
+    const items = inbox.items.filter(
+      (item) => !gone.has(messageKey({ exploration_id: item.exploration_id, period: item.period })),
+    )
+    const briefings = inbox.briefings.filter((briefing) => !gone.has(messageKey(briefing)))
+    const left = new Set(briefings.map((briefing) => briefing.period))
+    const periods = inbox.periods.map((period) =>
+      left.has(period.start) ? period : { ...period, glance: null },
+    )
+    inbox = { ...inbox, items, briefings, periods, unread: unreadOf(items, briefings) }
+    changed()
+  }
+  await deleteWatchMessages(messages).catch(() => {})
+  await refresh()
+}
+
+/** Bring the messages deleted last back (Undo). */
+export async function undoDelete(): Promise<void> {
+  const messages = deleted
+  if (!messages) return
+  deleted = null
+  changed()
+  await restoreWatchMessages(messages).catch(() => {})
+  await refresh()
+}
+
+/** Forget the last delete (its Undo timed out). */
+export function forgetDelete() {
+  deleted = null
+  changed()
+}
+
+/**
+ * The messages deleted last, while Undo can bring them back.
+ *
+ * @returns They, or null.
+ */
+export function useDeleted(): WatchMessageRef[] | null {
+  return useSyncExternalStore(subscribe, () => deleted)
+}
+
+/** Take every pin away (Clear all), at once on screen. */
+export async function clearPins(): Promise<void> {
+  if (inbox) {
+    inbox = { ...inbox, pins: [] }
+    changed()
+  }
+  await clearWatchPins().catch(() => {})
+  await refresh()
+  for (const listener of pinListeners) listener()
+}
+
+/**
+ * Whether something is pinned.
+ *
+ * @param pins Every pin.
+ * @param pin What.
+ * @returns True when it is.
+ */
+export function isPinned(pins: WatchPin[] | undefined, pin: WatchPin): boolean {
+  return !!pins?.some(
+    (each) =>
+      each.exploration_id === pin.exploration_id && each.kind === pin.kind && each.ref === pin.ref,
+  )
+}
+
+const pinListeners = new Set<() => void>()
+
+/** No pins (one array, so the snapshot stays the same). */
+const NO_PINS: WatchPin[] = []
+
+/**
+ * Follow pins changing (the Watching tab reloads).
+ *
+ * @param listener Called after each change.
+ * @returns The unsubscribe.
+ */
+export function onPinsChanged(listener: () => void): () => void {
+  pinListeners.add(listener)
+  return () => pinListeners.delete(listener)
+}
+
+/**
+ * Pin something for Sentinel, or take the pin away (v10.19.0), at once on
+ * screen.
+ *
+ * @param pin What.
+ * @param pinned Pin it, or unpin it.
+ */
+export async function setPin(pin: WatchPin, pinned: boolean): Promise<void> {
+  // Unpinning what an exploration's pin covers: the server works out the
+  // rest, so nothing moves on screen until it answers.
+  const covering =
+    !pinned &&
+    pin.kind !== 'exploration' &&
+    isPinned(inbox?.pins, { exploration_id: pin.exploration_id, kind: 'exploration', ref: '' })
+  if (inbox && !covering) {
+    // Pinning an exploration covers what's in it: its inner pins go.
+    const others = inbox.pins.filter(
+      (each) =>
+        !isPinned([each], pin) &&
+        !(pinned && pin.kind === 'exploration' && each.exploration_id === pin.exploration_id),
+    )
+    inbox = { ...inbox, pins: pinned ? [...others, pin] : others }
+    changed()
+  }
+  try {
+    const pins = await setWatchPin(pin, pinned)
+    if (inbox) inbox = { ...inbox, pins }
+  } catch (error) {
+    failed = (error as Error).message
+  }
+  changed()
+  for (const listener of pinListeners) listener()
+}
+
+/**
+ * Pin it if it isn't, unpin it if it is (the rail's menu item).
+ *
+ * @param pin What.
+ * @param covered Its exploration's pin covers it, so it's on: unpinning it
+ *   unpins the exploration and the server pins the rest one by one.
+ */
+export function togglePin(pin: WatchPin, covered = false): void {
+  void setPin(pin, !(covered || isPinned(inbox?.pins, pin)))
+}
+
+/**
+ * Every pin, for the rail's 📌 (kept fresh by the rail's Sentinel item).
+ *
+ * @returns The pins (empty before the first answer).
+ */
+export function usePins(): WatchPin[] {
+  return useSyncExternalStore(subscribe, () => inbox?.pins ?? NO_PINS)
 }
 
 /**

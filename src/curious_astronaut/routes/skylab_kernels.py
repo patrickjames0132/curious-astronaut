@@ -6,7 +6,10 @@ kernel per open notebook. The browser talks only to these routes: a cell runs
 on a POST and its output streams back over SSE (``services/skylab/kernels``).
 
 GET  /api/skylab/python                        -> where the notebooks' Python stands
+                                                  (ready, naming the server, when a
+                                                  Jupyter server runs them: v10.18.0)
 POST /api/skylab/python                        -> build it (in the background)
+POST /api/skylab/kernel-server/check           -> does this Jupyter server answer? (Settings)
 POST /api/skylab/notebooks                     -> start a new, empty notebook
 POST /api/skylab/kernels                       -> start a kernel for a notebook
 POST /api/skylab/kernels/<id>/execute          -> run a cell; returns its id
@@ -26,7 +29,8 @@ GET  /api/skylab/apps/found                    -> the IDEs found here, hidden or
 POST /api/skylab/open                          -> open a notebook in one of them
 
 An install without the ``lab`` extra answers 503 with ``{error, extra}``, so
-the notebook can say exactly what to install.
+the notebook can say exactly what to install. A Jupyter server that can't be
+reached, or refuses the token, is a 502 with its reason.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -34,13 +38,14 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..optional import MissingExtra, available
 from ..services.skylab import apps, environment, kernels, lint, workspace
+from ..services.skylab.kernel_providers import KernelServer, KernelServerError
 from ..services.skylab.workspace import SkylabError
 from .sse import sse, sse_response
 
@@ -68,8 +73,11 @@ def _refusal(error: SkylabError) -> ResponseReturnValue:
     Returns:
         ``{error}``, with 404 for a kernel or cell that isn't running, 409
         for a Python not yet built, 400 otherwise (``notReady`` true for
-        the 409, so the notebook knows to offer the build).
+        the 409, so the notebook knows to offer the build), 502 for a
+        Jupyter server that failed.
     """
+    if isinstance(error, KernelServerError):
+        return jsonify({"error": str(error)}), 502
     if isinstance(error, kernels.NoSuchKernel):
         return jsonify({"error": str(error)}), 404
     if isinstance(error, kernels.NotReady):
@@ -82,10 +90,37 @@ def api_skylab_python() -> Response:
     """Where the notebooks' Python stands.
 
     Returns:
-        JSON ``{state, detail, packages, lab}``: ``lab`` is false on an
-        install without the extra, which can't build it at all.
+        JSON ``{state, detail, packages, lab, server}``: ``lab`` is false on
+        an install without the extra, which can't build it at all.
+        ``server`` names the Jupyter server notebooks run on (its
+        ``host:port``), or is null when they run here; with one, the state
+        is ``ready``, since the local Python isn't needed.
     """
-    return jsonify({**environment.status(), "lab": available("lab")})
+    return jsonify(_python_status(environment.status()))
+
+
+def _python_status(local: Mapping[str, object]) -> dict[str, object]:
+    """The notebooks' Python as the browser sees it: the server's, when there is one.
+
+    Args:
+        local: This computer's environment status.
+
+    Returns:
+        The status, with ``lab`` and ``server`` added.
+    """
+    try:
+        server = kernels.configured_server()
+    except KernelServerError:
+        server = None  # a malformed address: starting a kernel says why
+    if server is not None:
+        return {
+            "state": "ready",
+            "detail": "",
+            "packages": [],
+            "lab": available("lab"),
+            "server": server.host,
+        }
+    return {**local, "lab": available("lab"), "server": None}
 
 
 @bp.post("/api/skylab/python")
@@ -97,9 +132,44 @@ def api_skylab_python_build() -> ResponseReturnValue:
         ``lab`` extra.
     """
     try:
-        return jsonify({**environment.build(), "lab": True})
+        if kernels.configured_server() is not None:
+            return jsonify(_python_status({}))  # nothing to build here
+        return jsonify({**environment.build(), "lab": True, "server": None})
     except MissingExtra as error:
         return _missing(error)
+    except KernelServerError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@bp.post("/api/skylab/kernel-server/check")
+def api_skylab_kernel_server_check() -> ResponseReturnValue:
+    """Whether a Jupyter server answers and takes its token, before Settings saves it.
+
+    Body:
+        ``{url, token}``: the address and token as typed (a pasted address
+        carrying ``?token=`` works without a token).
+
+    Returns:
+        JSON ``{kernel, host, warning}``: the server's default kernel, its
+        host, and a warning for plain http off this machine (or null); 400
+        for an address that isn't one, 502 when the server fails, 503
+        without the ``lab`` extra.
+    """
+    payload = request.get_json(silent=True)
+    payload = payload if isinstance(payload, dict) else {}
+    url = payload.get("url") if isinstance(payload.get("url"), str) else ""
+    token = payload.get("token") if isinstance(payload.get("token"), str) else ""
+    try:
+        server = KernelServer.parse(url or "", token or "")
+    except KernelServerError as error:
+        return jsonify({"error": str(error)}), 400
+    try:
+        found = server.check()
+    except MissingExtra as error:
+        return _missing(error)
+    except KernelServerError as error:
+        return jsonify({"error": str(error), "warning": server.plain_text_warning}), 502
+    return jsonify({**found, "host": server.host, "warning": server.plain_text_warning})
 
 
 @bp.post("/api/skylab/notebooks")

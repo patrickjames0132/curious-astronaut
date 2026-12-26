@@ -74,6 +74,9 @@
 
 ## AI teacher & lectures
 
+- `v10.24.0` [Sentinel looks back two days, for papers a provider indexes late; stage 3 narrowed to the badge notification and sound](nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md)
+- `v10.23.0` [Nova keeps watch, stage 3: the briefing and news, so the inbox reads as mail: a section per period with At a glance, a message per exploration with its briefing and Picked for you, Themes and In the news tabs; multi-select; soft Delete with Undo](nova-and-lectures/v10.23.0-nova-keeps-watch-the-briefing.md)
+- `v10.19.0` [Nova keeps watch, stage 3: pins, so Sentinel watches only the explorations and papers you pin; Inbox and Watching tabs; Clear all](nova-and-lectures/v10.19.0-nova-keeps-watch-pins.md)
 - `v10.16.0` [Nova keeps watch, stage 3 begins: Welcome back, after three days away, Nova's recap of where you left off in the explorations used last and what's new, with one step to start with](nova-and-lectures/v10.16.0-nova-keeps-watch-welcome-back.md)
 - `v10.15.0` [✦ on the Reader's figures, the PDF view's too; declines that suggest, with ✦ Try the suggestion; the visualizer's room to think](nova-and-lectures/v10.15.0-reader-figures-and-suggestions.md)
 - `v10.14.0` [Nova keeps watch, stage 2: Sentinel checks on its own while the app runs, daily, weekly or every two weeks, catching up at launch](nova-and-lectures/v10.14.0-nova-keeps-watch-stage-2-the-schedule.md)
@@ -230,6 +233,9 @@
 
 ## Saved sessions & workspaces
 
+- `v10.20.0` [Criticisms' timeline back, folded, and a quote under every way; Frontier's What's still open finds by itself, the news never waits](saved-sessions/v10.20.0-criticisms-frontier-tickets.md)
+- `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
+- `v10.17.0` [A chat's choices are saved with it: model, Sources picks and Paper filters survive a reload](saved-sessions/v10.17.0-chat-choices-saved.md)
 - `v10.12.0` [Tags follow their paper or source: found again by the paper's keys, brought back on a click](saved-sessions/v10.12.0-tags-follow-their-paper-or-source.md)
 - `v10.6.0` [The working ring on every working pill; What's new's tab spins for its look](saved-sessions/v10.6.0-working-ring-on-every-pill.md)
 - `v10.5.0` [Criticisms and Frontier load in place; the briefing's ring turns as it writes, and Stop ends it; Frontier's caveats float and close](saved-sessions/v10.5.0-cards-load-in-place-briefing-stop.md)
@@ -294,6 +300,8 @@
 
 ## UI & rendering polish
 
+- `v10.22.1` [Try again underlined on hover in Criticisms and Frontier too](ui-polish/v10.22.1-try-again-underlined-everywhere.md)
+- `v10.21.0` ["Opening …" toasts, Nova thinks while a chat visual draws, the pager matches the bar, the setup modal's Nova, lesson errors wrap](ui-polish/v10.21.0-opening-toasts-and-visual-polish.md)
 - `v10.13.0` [Chats keep their filters; lectures name their chats; the Library's tour stop; one line in the model picker](ui-polish/v10.13.0-chats-keep-filters-lectures-named.md)
 - `v10.8.0` [The blue buttons' hover, and lists that scroll inside steady Library and Skills modals](ui-polish/v10.8.0-blue-button-hovers-and-steady-modals.md)
 - `v9.99.0` [The folded rail's Explorations popover and the guided tour fade in and out](ui-polish/v9.99.0-the-explorations-popover-and-the-tour-fade.md)
@@ -439,6 +447,7 @@
 
 ## Infrastructure, quality & tooling
 
+- `v10.22.0` [A Zenodo DOI for every release: `release.yml` cuts the GitHub Release Zenodo archives](infrastructure/v10.22.0-a-zenodo-doi-for-every-release.md)
 - `v9.22.2` [Dead `restoreSession` thunk removed](infrastructure/v9.22.2-dead-restoresession-thunk-removed.md)
 - `v9.16.1` [Flaky Reader tests fixed at the cause](infrastructure/v9.16.1-flaky-reader-tests-fixed-at-the-cause.md)
 - `v8.38.1` [`filelock` upgraded past a HIGH CVE](infrastructure/v8.38.1-filelock-upgraded-past-a-high-cve.md)

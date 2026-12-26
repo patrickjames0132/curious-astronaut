@@ -5,10 +5,13 @@
  * The Frontier card's **What's still open** tab (stage 4, v9.101.0): the problems the
  * window's papers say they left unsolved, read from their own limitations
  * and future-work sections (arXiv papers only: their render has sections)
- * and grouped by the researcher's model into a few open questions. Found on
- * the reader's word ("Find open questions"), with progress while the papers
- * are fetched; kept for the day on the server, and asked for quietly on load
- * (`peek`) so a refresh doesn't lose them, as the briefing does.
+ * and grouped by the researcher's model into a few open questions. **Found
+ * by itself** as soon as What's new's papers land (`findOpen`, v10.20.0,
+ * Patrick: it reads those papers, so it follows from them; Find open
+ * questions is gone), whichever tab is showing, with progress while the
+ * papers are fetched; kept for the day on the server and asked for first
+ * (`peek`), which also answers a window inside a wider one already found
+ * by cutting that one down, so a narrower window costs no model call.
  *
  * Each question shows who raises it, newest first, and quotes each paper's
  * own sentence (the server checked it's one it read), scrolling within a
@@ -47,7 +50,7 @@ import { FullView } from '../ui/openInFull'
 import QuoteTools from '../ui/QuoteTools'
 import { QuestionSkeletons } from './skeletons'
 import TabAction from './TabAction'
-import { publishedOn } from './window'
+import { publishedOn, windowPhrase } from './window'
 
 /** Answers this session, by window, and the requests still out: leaving
  *  mid-search and coming back joins the same request. */
@@ -64,23 +67,40 @@ export const DEFAULT_PER_PAGE = 5
 /** Where the reader was in each window's questions this session. */
 const PLACES = new Map<string, { page: number; perPage: number }>()
 
-/** The windows already asked whether the server kept an answer. */
+/** The windows already asked whether the server kept an answer, and those
+ *  still being asked. */
 const PEEKED = new Set<string>()
+const PEEKING = new Set<string>()
 
-/** Each search's progress, and who's listening: a remount mid-search
- *  picks the count up where it is. */
+/** The windows whose last find failed, with why: shown until Try again,
+ *  and never found again by itself meanwhile. */
+const ERRORS = new Map<string, string>()
+
+/** Each search's progress: a remount mid-search picks the count up where
+ *  it is. */
 const PROGRESS = new Map<string, FrontierOpenProgress>()
-const PROGRESS_LISTENERS = new Set<() => void>()
+
+/** Who's listening to any of the above, and a count of its changes: the
+ *  tab reads its state from here, so a find started while it wasn't on
+ *  screen shows the moment it is. */
+const LISTENERS = new Set<() => void>()
+let changes = 0
+
+/** Tell every listener something changed. */
+function notify() {
+  changes += 1
+  for (const listener of LISTENERS) listener()
+}
 
 /**
- * Listen for progress.
+ * Listen for changes.
  *
  * @param listener Called on each change.
  * @returns The unsubscribe.
  */
-function subscribeProgress(listener: () => void): () => void {
-  PROGRESS_LISTENERS.add(listener)
-  return () => PROGRESS_LISTENERS.delete(listener)
+function subscribe(listener: () => void): () => void {
+  LISTENERS.add(listener)
+  return () => LISTENERS.delete(listener)
 }
 
 /**
@@ -92,7 +112,7 @@ function subscribeProgress(listener: () => void): () => void {
 function setProgress(key: string, progress: FrontierOpenProgress | null) {
   if (progress === null) PROGRESS.delete(key)
   else PROGRESS.set(key, progress)
-  for (const listener of PROGRESS_LISTENERS) listener()
+  notify()
 }
 
 /** Forget every answer (the tests' isolation). */
@@ -100,6 +120,8 @@ export function forgetOpenQuestions() {
   ANSWERS.clear()
   ASKING.clear()
   PEEKED.clear()
+  PEEKING.clear()
+  ERRORS.clear()
   PROGRESS.clear()
   PLACES.clear()
 }
@@ -125,6 +147,7 @@ function ask(query: FrontierQuery, fresh: boolean): Promise<FrontierOpen> {
   const key = keyOf(query)
   const out = ASKING.get(key)
   if (out && !fresh) return out
+  ERRORS.delete(key)
   setProgress(key, { read: 0, total: 0 })
   // Registered with the card home's spinner and the tab's, by the paper id
   // Frontier's look uses (`tools/busy`).
@@ -133,14 +156,38 @@ function ask(query: FrontierQuery, fresh: boolean): Promise<FrontierOpen> {
     fetchFrontierOpen(query, fresh, (progress) => setProgress(key, progress)),
   )
   ASKING.set(key, request)
+  notify()
   request
     .then((found) => ANSWERS.set(key, found))
-    .catch(() => {})
+    .catch((error: Error) => ERRORS.set(key, error.message))
     .finally(() => {
-      ASKING.delete(key)
+      if (ASKING.get(key) === request) ASKING.delete(key)
       setProgress(key, null)
     })
   return request
+}
+
+/**
+ * Find a window's open questions by itself, once its papers are in
+ * (v10.20.0): what the server kept (or can cut from a wider window) first,
+ * else a find. Once per window for the session; a failure waits for Try
+ * again.
+ *
+ * @param query The window.
+ */
+export function findOpen(query: FrontierQuery) {
+  const key = keyOf(query)
+  if (ANSWERS.has(key) || ASKING.has(key) || ERRORS.has(key) || PEEKED.has(key)) return
+  PEEKED.add(key)
+  PEEKING.add(key)
+  notify()
+  // The peek never throws: anything wrong is "nothing kept".
+  void peekFrontierOpen(query).then((found) => {
+    PEEKING.delete(key)
+    if (found && !ANSWERS.has(key)) ANSWERS.set(key, found)
+    if (ANSWERS.has(key) || ASKING.has(key)) notify()
+    else ask(query, false).catch(() => {})
+  })
 }
 
 /**
@@ -407,82 +454,28 @@ export default function OpenQuestions({
 }) {
   const key = keyOf(query)
   const ready = useFeatureReady('open')
-  const [state, setState] = useState<
-    | { status: 'idle' }
-    // Asking the server quietly whether it kept an answer today: the
-    // button holds its place until it knows which to say (v10.5.0).
-    | { status: 'peeking' }
-    | { status: 'asking' }
-    | { status: 'ready'; answer: FrontierOpen }
-    | { status: 'error'; message: string }
-  >(() => {
-    // A search still out wins over the answer it's replacing (Look again,
-    // leave and come back), as the briefing's write does.
-    if (ASKING.has(key)) return { status: 'asking' }
-    const known = ANSWERS.get(key)
-    if (known) return { status: 'ready', answer: known }
-    return ready && !PEEKED.has(key) ? { status: 'peeking' } : { status: 'idle' }
-  })
-  // The window on screen now, so an answer that lands after the reader moved
-  // on doesn't show on the new window (it's kept in ANSWERS for later).
-  const shownKey = useRef(key)
-  shownKey.current = key
-
-  // A new window: join a search still out, else its own answer, else ask
-  // the server quietly whether it kept one today.
+  // Its state lives with the finds (above), so one started by itself while
+  // another tab showed is here the moment this one is.
+  useSyncExternalStore(subscribe, () => changes)
+  const status: 'idle' | 'peeking' | 'asking' | 'ready' | 'error' = ASKING.has(key)
+    ? 'asking'
+    : ERRORS.has(key)
+      ? 'error'
+      : ANSWERS.has(key)
+        ? 'ready'
+        : PEEKING.has(key)
+          ? 'peeking'
+          : 'idle'
+  // Here too, for a window whose papers were already in when it showed.
   useEffect(() => {
-    let cancelled = false
-    const known = ANSWERS.get(key)
-    if (ASKING.has(key)) {
-      setState({ status: 'asking' })
-      ASKING.get(key)!
-        .then((found) => !cancelled && setState({ status: 'ready', answer: found }))
-        .catch(
-          (error: Error) => !cancelled && setState({ status: 'error', message: error.message }),
-        )
-    } else if (known) setState({ status: 'ready', answer: known })
-    else {
-      setState({ status: 'idle' })
-      if (ready && !PEEKED.has(key)) {
-        PEEKED.add(key)
-        setState({ status: 'peeking' })
-        const controller = new AbortController()
-        // The peek never throws: anything wrong is "nothing kept".
-        void peekFrontierOpen(query, controller.signal).then((found) => {
-          if (found && !ANSWERS.has(key)) ANSWERS.set(key, found)
-          const kept = ANSWERS.get(key)
-          if (cancelled || ASKING.has(key)) return
-          setState((prev) =>
-            kept
-              ? { status: 'ready', answer: kept }
-              : prev.status === 'peeking'
-                ? { status: 'idle' }
-                : prev,
-          )
-        })
-        return () => {
-          cancelled = true
-          controller.abort()
-          PEEKED.delete(key)
-        }
-      }
-    }
-    return () => {
-      cancelled = true
-    }
+    if (ready) findOpen(query)
     // The query is the key's: a new key is a new query.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready])
 
   const start = (fresh: boolean) => {
-    setState({ status: 'asking' })
     movePlace({ ...place, page: 1 })
-    ask(query, fresh)
-      .then((found) => shownKey.current === key && setState({ status: 'ready', answer: found }))
-      .catch(
-        (error: Error) =>
-          shownKey.current === key && setState({ status: 'error', message: error.message }),
-      )
+    ask(query, fresh).catch(() => {})
   }
 
   // The question open in full, by number: a moment's view, never
@@ -515,9 +508,9 @@ export default function OpenQuestions({
     if (above < 0) scroller.scrollTop += above
   }
 
-  const progress = useSyncExternalStore(subscribeProgress, () => PROGRESS.get(key) ?? null)
+  const progress = PROGRESS.get(key) ?? null
   const byId = new Map(papers.map((paper) => [paper.id, paper]))
-  const answer = state.status === 'ready' ? state.answer : null
+  const answer = status === 'ready' ? ANSWERS.get(key)! : null
   const fetched = progress && progress.total > 0 && progress.read >= progress.total
   const numbered = (answer?.questions ?? []).map((question, index) => ({
     question,
@@ -528,38 +521,47 @@ export default function OpenQuestions({
 
   return (
     <section className="frontier-open" data-tour="frontier-open" ref={section}>
-      <TabAction
-        slot={slot}
-        checking={state.status === 'peeking'}
-        working={
-          state.status !== 'asking'
-            ? null
-            : !progress || progress.total === 0
-              ? 'Gathering the papers'
-              : fetched
-                ? 'Finding the open questions'
-                : `Reading papers, ${progress.read} of ${progress.total}`
-        }
-        label={answer ? 'Look again' : 'Find open questions'}
-        again={Boolean(answer)}
-        disabled={!ready}
-        onClick={() => start(Boolean(answer))}
-        title={
-          !ready
-            ? 'Set up a model for the researcher in Settings to find open questions'
-            : answer
-              ? 'Read the papers and group them again (a model call)'
-              : 'Read the papers’ limitations and future work, and group them into open questions (a model call)'
-        }
-      />
-      {!answer && state.status !== 'error' && state.status !== 'peeking' && (
+      {/* No Find button (v10.20.0): it finds by itself, so the slot shows
+          only its work, and Look again once there's an answer. */}
+      {status !== 'idle' && status !== 'error' && (
+        <TabAction
+          slot={slot}
+          checking={status === 'peeking'}
+          working={
+            status !== 'asking'
+              ? null
+              : !progress || progress.total === 0
+                ? 'Gathering the papers'
+                : fetched
+                  ? 'Finding the open questions'
+                  : `Reading papers, ${progress.read} of ${progress.total}`
+          }
+          label="Look again"
+          again
+          disabled={!ready}
+          onClick={() => start(true)}
+          title="Read this window’s papers and group them again (a model call)"
+        />
+      )}
+      {!ready && !answer && (
         <p className="frontier-tab-intro">
-          {state.status === 'asking'
-            ? 'Reading this window’s papers’ limitations and future work…'
-            : 'Find open questions (above) has Nova read this window’s papers’ own limitations and future work, and group the problems they left unsolved.'}
+          Set up a model for the researcher in Settings, and Nova reads this window’s papers’ own
+          limitations and future work for the problems they left unsolved.
         </p>
       )}
-      {state.status === 'asking' && progress && progress.total > 0 && (
+      {status === 'asking' && (
+        <p className="frontier-tab-intro">
+          Reading this window’s papers’ limitations and future work…
+        </p>
+      )}
+      {answer?.narrowed_from && (
+        <p className="frontier-tab-intro frontier-narrowed">
+          Cut down from the open questions found for the papers{' '}
+          {windowPhrase({ preset: 'custom' }, answer.narrowed_from)}, keeping this window’s papers
+          and their quotes. Look again finds this window’s own.
+        </p>
+      )}
+      {status === 'asking' && progress && progress.total > 0 && (
         <div
           className="frontier-open-progress"
           role="progressbar"
@@ -573,10 +575,10 @@ export default function OpenQuestions({
       )}
       {/* Its list still to come while it reads, as Look again's loading
           shows the table's (v10.5.0, Patrick). */}
-      {state.status === 'asking' && <QuestionSkeletons />}
-      {state.status === 'error' && (
+      {status === 'asking' && <QuestionSkeletons />}
+      {status === 'error' && (
         <p className="frontier-error frontier-open-error">
-          {state.message}{' '}
+          {ERRORS.get(key)}{' '}
           <button type="button" onClick={() => start(false)}>
             Try again
           </button>

@@ -44,7 +44,8 @@ export default function WatchRailItem({ railOpen }: { railOpen: boolean }) {
   const label = running
     ? 'Sentinel — checking your explorations'
     : unread
-      ? `Sentinel — ${unread} new ${unread === 1 ? 'paper' : 'papers'}`
+      ? // The picks and, since v10.23.0, the briefings not yet opened.
+        `Sentinel — ${unread} unread`
       : 'Sentinel — new papers around your explorations'
   return (
     <>

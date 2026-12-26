@@ -278,8 +278,12 @@ and the server is never sent leave to run.
   question box (`onShiftTab`, as in Claude Code). Autonomous shows the
   budget (cell runs, tries per cell, minutes; each field keeps a typed
   draft, digits only, 1 to its cap) and a plain warning that Nova's code
-  runs with the reader's permissions: **remove it when stage 7's Docker
-  sandbox lands** (Patrick). The line over the bar names the mode, and the
+  runs with the reader's permissions, pointing to Settings → Skylab to run
+  it elsewhere. **With a Jupyter server set** (stage 7, v10.18.0) it says
+  where instead, in the accent's colour rather than amber: the server's
+  host, reaching what that machine and its mounted folder allow. It asks
+  `GET /api/skylab/python` (whose `server` names it) each time it opens
+  in Autonomous, since Settings may have changed. The line over the bar names the mode, and the
   notebook's header wears a pill: grey "Nova: Accept edits", amber "Nova:
   Autonomous". The mode was called *Ask before running* until Patrick
   renamed it to match the pill.

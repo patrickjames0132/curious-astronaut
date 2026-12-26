@@ -18,6 +18,7 @@ import {
 import { chatDeletable, isChat } from '../store/chats'
 import { useExtraReady } from '../setup/readiness'
 import { requestLibrary, requestSourceClose, requestSourceHome } from '../library/sourceRequest'
+import { isPinned, togglePin, usePins } from '../watch/useWatch'
 import SessionRow from './SessionRow'
 import Fold from '../ui/Fold'
 
@@ -124,6 +125,14 @@ export default function ThreadList({
   const [chatsOpen, setChatsOpen] = useState(true)
   const [papersOpen, setPapersOpen] = useState(true)
   const [sourcesOpen, setSourcesOpen] = useState(true)
+  // Pinned for Sentinel (v10.19.0): papers, not chats or sources (not yet).
+  const pins = usePins()
+  // A pinned exploration covers everything in it: greyed pins below.
+  const wholePinned = isPinned(pins, {
+    exploration_id: explorationId,
+    kind: 'exploration',
+    ref: '',
+  })
   if (activeId !== explorationId || !record) return null
   const chats = record.threads.filter((thread) => !thread.identity)
   const papers = record.threads.filter((thread) => thread.identity && !threadSourceId(thread))
@@ -164,6 +173,14 @@ export default function ThreadList({
           : undefined
       }
       onResummarize={thread.identity ? undefined : () => void dispatch(resummarizeChat(thread.id))}
+      {...(thread.identity
+        ? {
+            pinned: isPinned(pins, { exploration_id: record.id, kind: 'paper', ref: thread.id }),
+            pinInherited: wholePinned,
+            onPin: () =>
+              togglePin({ exploration_id: record.id, kind: 'paper', ref: thread.id }, wholePinned),
+          }
+        : {})}
     />
   )
   /**

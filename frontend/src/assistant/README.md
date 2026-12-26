@@ -309,7 +309,10 @@ reads and which tools it gets.
 
   **Thinking, with the chat closed** (Patrick, 2026-12-17). While Nova is
   still answering in any exploration (`App`'s `novaThinking`, from
-  `useExplorations`' `working`; a source's space counted too until v10.7.0),
+  `useExplorations`' `working`; a source's space counted too until v10.7.0;
+  since v10.21.0 also while a chat answer's visual is still being drawn,
+  `visuals/jobs`' `useWorkingVisuals('chat-visual:')`, which carries on
+  after the answer's words are done),
   the launcher is Nova's thinking painting (`public/nova-thinking.webp`, the
   ⁰₀° face) and a bright star travels the constellation across his forehead.
   Patrick painted five frames, rest plus the star on each of the four points;

@@ -62,11 +62,73 @@ removing the volume (`docker volume rm curious-astronaut-home`) is the reset.
 
 The container keeps the app and Skylab's notebooks **away from your machine**:
 code Nova runs in Autonomous mode can reach the container's files and the
-folders you mount, not the rest of your disk. It does **not** keep that code
-away from your **keys**: notebooks run as the same user, in the same
-container, as the app and its `config.json`. Keeping the keys out of reach is
-Skylab's remote kernels stage (see `OnePager.md`), which moves notebooks into
-a separate container. Until then, Nova's run-mode warning still applies.
+folders you mount, not the rest of your disk. On its own it does **not** keep
+that code away from your **keys**: notebooks run as the same user, in the
+same container, as the app and its `config.json`. To keep the keys out of
+reach too, run notebooks in the **kernel image** below, a container of their
+own that never sees `config.json` (since v10.18.0).
+
+## Skylab's notebooks in a container of their own
+
+The same `Dockerfile` builds a second image, the **kernel image**: a Jupyter
+server with the notebooks' usual packages (ipykernel, numpy, matplotlib,
+pandas). Skylab connects to it by address and token, so notebooks, and the
+code Nova runs in them, execute there instead of next to the app and its
+keys. It works whether the app runs in Docker or straight from `pip install`.
+
+```bash
+docker build --target kernel -t curious-astronaut-kernel .
+docker run -d --name skylab-kernel \
+  -p 127.0.0.1:8888:8888 \
+  -e JUPYTER_TOKEN="$(openssl rand -hex 24)" \
+  -v ~/skylab:/home/astronaut/skylab \
+  curious-astronaut-kernel
+docker exec skylab-kernel printenv JUPYTER_TOKEN   # the token, for Settings
+```
+
+Then in the app: **Settings → Skylab → Jupyter server**, address
+`http://127.0.0.1:8888` and the token, then **Check**. Notebooks opened from
+then on run in the container (one already open keeps its kernel until it's
+closed). Nova's run-mode warning changes to say where its code runs. To go
+back, empty the address.
+
+Three things to know:
+
+- **Mount your Skylab folder at `/home/astronaut/skylab`.** That's the
+  server's root, and a notebook's kernel starts in the folder matching its
+  own, so relative paths (`pd.read_csv("data.csv")`) work as on your
+  machine. A server that mounts nothing still runs code, but it can't see
+  your files. If you set a different Skylab folder in Settings, mount that
+  one.
+- **The token is the key to that container.** Anyone who has it and can
+  reach the port can run code there, so publish the port on `127.0.0.1`
+  only, as above, and keep the token like an API key (Skylab masks it in
+  Settings and stores it in `config.json`).
+- **What the code can reach:** the container's own files, your mounted
+  Skylab folder, and the network. Not your API keys, the app's `data/`, or
+  the rest of your disk.
+
+**With the app in Docker too**, mount the same Skylab folder into both and
+put them on one network, so the app reaches the kernel by name:
+
+```bash
+docker network create skylab
+docker run -d --name skylab-kernel --network skylab \
+  -e JUPYTER_TOKEN=… -v ~/skylab:/home/astronaut/skylab curious-astronaut-kernel
+docker run -d --name curious-astronaut --network skylab \
+  -p 127.0.0.1:5000:5000 -v curious-astronaut-home:/home/astronaut \
+  -v ~/skylab:/home/astronaut/skylab curious-astronaut
+```
+
+and give Settings `http://skylab-kernel:8888`. Check warns that this is plain
+http off the app's machine; on a private Docker network that only the two
+containers share, that's fine.
+
+**Running it elsewhere**, a GPU machine or your own AWS, is the same image
+and the same two settings. Reach it over `https` or a tunnel (SSH, SSM) to
+`127.0.0.1`, never plain http across a network: the token and your code
+would travel readable. The AWS recipe is Skylab's stage 8 in `OnePager.md`;
+until then the server has to mount, or sync, your Skylab folder itself.
 
 ### What's in the image
 
@@ -134,7 +196,15 @@ nor uv, nor the source tree:
 of the build context, so local keys and chats can never land in an image
 layer; the image starts from `config.example.json` like any fresh install.
 
+The **kernel** target is separate: `python:3.14-slim`, the server and the
+notebooks' packages from PyPI, the same unprivileged uid 1000, and the
+server's root at `/home/astronaut/skylab`. It sits before the runtime stage
+in the file, so a plain `docker build` still builds the app.
+
 **How it's verified.** `test/test_packaging.py` checks the `.dockerignore`
-exclusions and that the Dockerfile's uv is the one `.tool-versions` pins. CI's
-`docker` job (`.github/workflows/ci.yml`) builds the image, starts it and
-waits for `/api/health`, since nothing else ever builds it.
+exclusions, that the Dockerfile's uv is the one `.tool-versions` pins, that
+the kernel image installs every package the notebooks' own Python does, and
+that the app is still the default target. CI's `docker` job
+(`.github/workflows/ci.yml`) builds the image, starts it and waits for
+`/api/health`, then builds the kernel image, starts it with a token and asks
+it for its kernels, since nothing else ever builds either.

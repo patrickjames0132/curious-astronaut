@@ -69,7 +69,8 @@ def calls(monkeypatch):
     def address(target, criticisms, candidates):
         seen["address"].append((criticisms, candidates))
         return [reviewer.Way(criticism=1, paper="P1", approach="Tiled exact attention",
-                             how="Computes it in on-chip tiles.", tradeoff=None)]
+                             how="Computes it in on-chip tiles.", tradeoff=None,
+                             quote="IO-aware exact attention.")]
 
     monkeypatch.setattr(reviews.reviewer, "address", address)
     return seen
@@ -112,8 +113,8 @@ def test_build_asks_for_ways_from_the_citers_with_abstracts(calls):
     assert (candidate.id, candidate.title, candidate.abstract, candidate.sentence) == (
         "P1", "FlashAttention", "IO-aware exact attention.", "Standard attention [1] is memory-bound.")
     [way] = theme["ways"]
-    assert (way["approach"], way["how"], way["tradeoff"]) == (
-        "Tiled exact attention", "Computes it in on-chip tiles.", None)
+    assert (way["approach"], way["how"], way["tradeoff"], way["quote"]) == (
+        "Tiled exact attention", "Computes it in on-chip tiles.", None, "IO-aware exact attention.")
     assert way["paper"]["title"] == "FlashAttention" and set(way["paper"]) == set(theme["quotes"][0]["paper"])
 
 
