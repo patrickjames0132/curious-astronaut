@@ -204,7 +204,7 @@ def test_skylab_lays_a_notebook_out_cell_by_cell_with_the_focus_marked():
     assert read == ""
 
 
-def test_skylab_lends_a_note_and_the_paper_its_folder_belongs_to(monkeypatch):
+def test_skylab_lends_a_note_and_the_paper_its_folder_belongs_to(monkeypatch, skylab):
     from curious_astronaut.agents.orchestrators.assistant import context
     from curious_astronaut.services.skylab import workspace
 
@@ -302,7 +302,7 @@ def test_a_library_sources_course_lends_no_numbered_paper():
     assert course_paper({"source": {"id": "source:sutton", "title": "Sutton & Barto"}}) is None
 
 
-def test_skylab_lends_a_library_source_by_its_passages_alone(monkeypatch):
+def test_skylab_lends_a_library_source_by_its_passages_alone(monkeypatch, skylab):
     """2026-12-22 (Patrick: reading a textbook whole cost too much): never the
     whole source, no "Read" step; its passages on the question, said to be excerpts."""
     from curious_astronaut.agents.orchestrators.assistant import context

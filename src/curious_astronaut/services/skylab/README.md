@@ -1,24 +1,33 @@
 # `services/skylab`
 
 Skylab's **files layer** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one
-global workspace folder of the reader's own plain files, with a folder per
+global workspace of the reader's notes and notebooks, with a folder per
 exploration and a subfolder per paper inside it; and since v9.19.0 (stage 2)
-its **compute layer**, the kernels that run its notebooks.
+its **compute layer**, the kernels that run its notebooks. **Since v10.23.0
+both live on a Jupyter server** (Patrick: "Skylab should only work over
+HTTP; no file handling on the machine/server"): the files over its contents
+API, the kernels over its kernel gateway. Nothing of Skylab's is kept on, or
+run on, this machine, and with no server set every request raises
+`NoServer` (a 409 at the routes, the frontend's connect prompt).
 `routes/skylab.py` and `routes/skylab_kernels.py` are thin wrappers.
 
 ```
 skylab/
-  workspace.py   — containment, the tree, notes and notebooks (read/write
-                   with a conflict check), new/rename/move/copy/trash, and the
-                   folders explorations and papers own
-  environment.py — the notebooks' own Python, built by uv on first use
-  kernels.py     — one kernel per open notebook, wherever its provider
-                   runs it; completion and docs from it (v9.20.0)
-  kernel_providers/ — where kernels run (v9.91.1): the seam, the local
-                   provider (jupyter_client) and a Jupyter server's
-                   (v10.18.0); its own README
+  workspace.py   — names and containment, the tree, notes and notebooks
+                   (read/write with a conflict check), new/rename/move/copy/
+                   trash, and the folders explorations and papers own, by
+                   workspace-relative path, through the store
+  stores/        — where the files are (v10.23.0): the seam and the Jupyter
+                   server's contents API; its own README
+  server.py      — the Jupyter server Settings names (`configured_server`):
+                   its address, token and HTTP requests, shared by the store
+                   and the kernels (v10.23.0, out of the remote provider)
+  errors.py      — what the layer refuses with (NotFound, Conflict, NoServer…)
+  kernels.py     — one kernel per open notebook, on the server; completion
+                   and docs from it (v9.20.0)
+  kernel_providers/ — the seam kernels start through (v9.91.1) and the
+                   Jupyter server's provider (v10.18.0); its own README
   lint.py        — the notebook's squiggles: ruff over the .ipynb (v9.20.0)
-  apps.py        — "Open in…": the IDEs installed here, and opening one
 ```
 
 ## The shape, and why
@@ -26,30 +35,27 @@ skylab/
 The Lab was workshopped with Patrick from 2026-11-03 to 2026-12-02. The full
 story is in the OnePager's Lab entry. The decisions that shape this package:
 
-- **Files and compute are separate layers.** This package is the files
-  layer: plain `.md` notes now, `.ipynb` notebooks later. The later stages'
-  kernels (a local Jupyter server, Pyodide, Docker, the reader's AWS) are
-  only compute, and none of them may change where these files live.
+- **Files and compute are separate layers.** The files are notes (`.md`)
+  and notebooks (`.ipynb`); the kernels are only compute. Both have a seam
+  (`stores/`, `kernel_providers/`), and today one server answers both.
 - **One global workspace, organised by exploration and then paper.** It is
   not one per exploration: notes cross explorations, and the compute later
   is one instance anyway.
-- **The root is somewhere visible**: `storage.skylab_dir`, or
-  `~/skylab` when that is null (`StorageConfig.skylab_root`;
-  `~/Documents/Skylab` until v9.84.0, moved with the Docker image, whose
-  home folder is the app's own). It is
-  deliberately not under `data_dir`: these are the reader's files, to open in
-  Finder or an editor and to outlive the app. The settings page edits it
-  under General.
+- **The root is the Jupyter server's root folder** (since v10.23.0).
+  Until then it was `storage.skylab_dir` on this machine (`~/skylab` by
+  default), plain files to open in Finder; that setting, and the files
+  there, are no longer read. The reader opens the files in JupyterLab on
+  the same server instead, and a server in Docker keeps them in its volume.
 
 ## Containment
 
 The browser only ever names **workspace-relative** paths
-(`Deep RL/Playing Atari/notes.md`). `resolve` turns one into a real path and
-refuses (`OutsideRoot`) an absolute path, a drive letter, `..`, a symlink
-that resolves outside the root, or any hidden component. That last rule
-protects the ownership markers below, and keeps the tree free of
-`.DS_Store` and friends. `tree()` lists a symlink where it sits but never
-walks into it, so a link can't pull in, or loop through, anything outside.
+(`Deep RL/Playing Atari/notes.md`), and everything here works on those
+paths: `_clean` normalises one and refuses (`OutsideRoot`) an absolute path,
+a drive letter, `..`, or any hidden component. That last rule protects the
+ownership markers below. `server_folder` spells a file's folder as the
+server names it, for a kernel's working folder. (A symlink check went with
+the local folder: the server's own contents manager keeps its root.)
 
 ## Ownership markers
 
@@ -57,11 +63,11 @@ Each folder an exploration or paper owns holds a hidden `.skylab.json`:
 `{"kind": "exploration" | "paper", "id": "…"}`. **The marker, not the name,
 is how Skylab finds the folder again**, so:
 
-- A folder renamed in Finder, or **dragged anywhere in the tree** (`move`,
+- A folder renamed in JupyterLab, or **dragged anywhere in the tree** (`move`,
   v9.18.0), is still found: `locate` **searches the whole tree** for the
-  marker (`_marked_folders`: breadth-first, never through a symlink, within
+  marker (`_marked_folders`: breadth-first, within
   the tree's entry cap). The shallowest copy wins, so a folder duplicated in
-  Finder resolves the same way every time.
+  JupyterLab resolves the same way every time.
 - **A paper's marker names its exploration too** (`{"kind": "paper", "id",
   "exploration"}`, v9.18.0): one paper can have a folder in several
   explorations, and once the search spans the tree the paper id alone is
@@ -108,9 +114,9 @@ frontend opens Skylab at the top instead.
   never had: a false conflict on every keystroke (v9.17.0's first browser
   test; `docs/bugs/`). The route refuses a numeric version with a 400
   rather than guess.
-- **Writes are atomic**: a temporary file beside the note, then
-  `os.replace`, so a crash mid-save never leaves half a note. The temporary
-  file is hidden (`.skylab-…tmp`), so it never shows in the tree.
+- **A write is one PUT** of the whole file to the contents API, which the
+  server's own contents manager saves atomically. (On this machine it was a
+  hidden temporary file and `os.replace`, until v10.23.0.)
 - Limits: a note is at most 2 MB (`MAX_NOTE_BYTES`), and the tree lists at
   most 5,000 entries (`MAX_TREE_ENTRIES`), saying `truncated` when it stops.
 
@@ -151,10 +157,12 @@ the original stay with the original.
 
 ## Deleting
 
-Nothing is ever deleted for good. `trash` hands the path to **send2trash**
-(the system Trash on macOS, Windows and Linux), a small pure-Python core
-dependency since v9.17.0. The tree's 🗑 Delete calls it at once, like the rail's
-Delete; a confirmation for every Delete in the app is a OnePager ticket.
+`trash` is the server's `DELETE` (since v10.23.0; `send2trash` and the
+system Trash before): into the server's trash where it keeps one, which a
+stock Jupyter server does (`delete_to_trash`), gone otherwise. The tree's
+🗑 Delete calls it at once, like the rail's Delete; a confirmation for every
+Delete in the app is a OnePager ticket, and matters more now that a server
+without a trash deletes for good.
 
 ## The paper a file belongs to (v9.21.0)
 
@@ -198,50 +206,49 @@ a `.ipynb` must be a JSON object with a list of cells (`_check_notebook`). The
 browser owns the format beyond that. `create_notebook` writes an empty
 nbformat 4.5 notebook that Jupyter and VS Code open as-is.
 
-## The notebooks' Python (`environment.py`)
+## The notebooks' Python
 
-Kernels run in an environment of their own, **never the app's venv**, so a
-`%pip install` in a cell can't break the app. It lives at
-`data_dir/skylab-python`, built by uv (the `lab` extra ships it, so installs
-from PyPI have it) from the app's own interpreter (`--python sys.executable`,
-so uv never downloads a Python). It holds `PACKAGES`: ipykernel, numpy,
-matplotlib and pandas, about 160 MB. It is **made with pip in it**
-(`uv venv --seed`): a bare uv venv has none, and `%pip` would fail.
-
-The build runs in a background thread; `status()` reports `missing`,
-`building`, `ready` or `failed` (with the last lines of uv's error). It is
-`ready` only once a marker file is written after every package installed, so
-a build killed halfway is `missing` again, and the next one starts clean.
+The server's (since v10.23.0). Until then the app built a Python of its
+own for local kernels, in `data_dir/skylab-python`, with uv
+(`environment.py`, v9.19.0); a stale copy may still be there to delete. The kernel image in the
+`Dockerfile` brings ipykernel, numpy, matplotlib and pandas; `%pip install`
+in a cell adds to the server's environment, never the app's.
 
 ## Kernels (`kernels.py`)
 
-Settled by stage 2's spike (2026-12-03) over `jupyter_server`: **the browser
-only talks to our Flask app.** A cell runs on a POST, and its output streams
-back over SSE. There's no second server, port, token, CORS or websocket, at a
-third of `jupyter_server`'s size.
+Settled by stage 2's spike (2026-12-03): **the browser only talks to our
+Flask app.** A cell runs on a POST, and its output streams back over SSE.
+The app talks to the Jupyter server (its websocket, its token), so the
+browser needs no CORS, port or token of its own.
 
 - **Where a kernel runs is a provider's business** (v9.91.1,
   `kernel_providers/`, which has its own README). The pool asks its provider
-  to start a kernel and drives the connection it gets back; it never touches
-  `jupyter_client` itself. By default kernels run as processes here, with
-  **the app's own kernel spec** so the user's global Jupyter setup is never
-  read or touched. With a **Jupyter server** set in Settings (v10.18.0),
-  they run there instead, in the matching folder of the mounted Skylab
-  folder; the choice is read at each start, so the change applies to
-  notebooks opened next. The browser still talks only to our app.
+  to start a kernel and drives the connection it gets back. Since v10.23.0
+  there is one provider, the Jupyter server's (v10.18.0); the local one
+  (`jupyter_client`, with the app's own kernel spec) went with the rest of
+  Skylab on this machine. The server is read at each start
+  (`configured_provider`, `NoServer` when none is set), so a change in
+  Settings applies to notebooks opened next. A kernel starts in the
+  notebook's folder on the server.
 - **A kernel whose connection fails is forgotten** (`_lost`, v10.18.0): its
   waiting cells end `gone`, and the next request is a 404, which the
   notebook answers by starting a fresh kernel. A server's idle cull is the
   usual cause.
 - **One kernel per open notebook**, started in the notebook's folder.
+- **Ready means both channels answer** (v10.23.0, `wait_for_ready`). After
+  a restart, the server can answer on the shell channel before it has
+  rejoined the new kernel's output channel; the next cell's output, its
+  idle included, was then lost and the cell hung forever. So readiness
+  waits for a shell reply *and* an iopub message from the same
+  `kernel_info` request, asking again until both come, as JupyterLab does.
 - **One reader thread per kernel** takes its iopub messages and puts each on
   the queue of the cell that caused it (by `parent_header.msg_id`), already in
   `.ipynb` output form. A cell's queue is registered under the kernel's lock
   in the same breath as the send, so not even its first message can be lost.
-  **Nothing else may read iopub while the reader runs**: ZeroMQ sockets aren't
-  thread-safe, and a restart's wait for the new kernel reads iopub too. The
-  first test run hung on exactly that. So a restart stops the reader, waits,
-  and starts a fresh one. The reader also drains each cell's `execute_reply`
+  **Nothing else may read iopub while the reader runs**: a restart's wait
+  for the new kernel reads it too (the first test run, on ZeroMQ, hung on
+  exactly that). So a restart stops the reader, waits, and starts a fresh
+  one. The reader also drains each cell's `execute_reply`
   from the shell channel (under the lock, as `execute` sends there), so
   replies never pile up.
 - **A restart holds a gate** for its whole length, and a cell sent meanwhile
@@ -260,9 +267,10 @@ third of `jupyter_server`'s size.
   in the browser, not its view, so leaving the notebook no longer stops it,
   and Nova's run goes on; the page closing does (`pagehide`), and a run in
   progress then ends `gone`.
-- **No orphans.** The page closing shuts its notebooks' kernels down; `shutdown_all` runs at exit;
-  and a crash of the app takes its kernels with it, because ipykernel watches
-  its parent (the spike checked it with `kill -9`).
+- **No orphans, mostly.** The page closing shuts its notebooks' kernels
+  down, and `shutdown_all` runs at exit. A crash of the app leaves its
+  kernels on the server until the server ends them (a Jupyter server culls
+  idle kernels only when told to, `--MappingKernelManager.cull_idle_timeout`).
 
 ## IDE intelligence (v9.20.0)
 
@@ -283,69 +291,32 @@ third of `jupyter_server`'s size.
   (0.1s, down from 0.5s). A kernel busy running a cell answers only after it,
   so a request gives up after `ASK_TIMEOUT` (3s) with no suggestions rather
   than freezing the editor.
-- **`absolute` and `reveal`** give a file's real path (for "Open in VS Code"
-  and for configuring PyCharm) and show it in Finder, Explorer, or the Linux
-  file manager. Both sit behind the same containment as everything else.
-
-## "Open in…" (`apps.py`)
-
-**Only what's installed is offered.** At review, a `vscode://` link on a
-machine without VS Code did nothing, so the server finds the IDEs itself:
-- **Known IDEs** (`KNOWN`: VS Code, Cursor, PyCharm, PyCharm CE). On macOS
-  they're found by their app bundles in `/Applications`, `~/Applications` and
-  JetBrains Toolbox's folders, with Spotlight by bundle id as a fallback.
-  Spotlight alone found nothing on Patrick's Mac, though both apps were in
-  `/Applications`. Elsewhere, they're found by their launchers on the PATH,
-  **then where their installers put them** (`KnownApp.installs`, glob
-  patterns over `${ProgramFiles}` and `${LOCALAPPDATA}`, JetBrains Toolbox's
-  scripts and snap), the newest version winning. PyCharm's Windows installer
-  leaves the PATH alone by default, so on Windows that second look is how it's
-  found. The tests simulate these folders; the real check is a Windows
-  machine.
-- **The reader's own**: `skylab.open_with` in config.json (Settings →
-  Skylab → Open notebooks with), each a name and a command.
-- **Found apps are defaults the reader can remove** (v9.21.0, Patrick):
-  Settings lists them first (`found_apps`, `GET /api/skylab/apps/found`),
-  and removing one records its id in `skylab.hidden_apps`, which
-  `available` skips. Hiding rather than copying the found apps into
-  config.json is the point: a removed app stays removed across restarts,
-  and an app installed later still appears by itself.
-
-**Commands never come from the browser:** it sends an app's id
-(`custom:<n>` for the reader's own). A custom command is split like a shell
-would (`shlex`) but **run without one**, with `{file}` replaced by the
-notebook's path as one argument, or the path appended when there's no
-`{file}`. macOS opens a found app with `open -a <bundle> <file>`, and
-elsewhere the launcher is run with the file. `file_manager()` names "Show in
-…" for the server's platform.
 
 ## Verified by
 
-`test/curious_astronaut/services/skylab/test_workspace.py` runs against a real
-temporary root: the autouse isolation in `test/curious_astronaut/conftest.py`
-points `skylab_dir` at the test's temp dir, so no test can touch the real
-`~/skylab`. The system Trash is stubbed. The tests cover
-containment (including a symlink out), the tree's order and truncation, the
-note round trip and its conflict, atomic saves, numbering, `clean_name`,
-rename, copy (numbering, refusals, a copied paper folder), trash, and `locate` surviving a Finder rename and never taking over
-another folder. `test/curious_astronaut/routes/test_skylab.py` covers the
-HTTP surface and each refusal's status code.
+Everything here runs against a **real Jupyter server**: the `jupyter_server`
+fixture in `test/curious_astronaut/conftest.py` starts one per session (with
+the hidden-files flag), and the `skylab` fixture gives each test a folder of
+its own on it, set as Settings' server, so no test can touch a reader's
+files. `test_workspace.py` covers containment, the tree's order and
+truncation, the note round trip and its conflict, numbering, `clean_name`,
+rename, copy (numbering, refusals, a copied paper folder), trash, `locate`
+surviving a rename and never taking over another folder, and `NoServer`
+with no server set. `stores/test_stores.py` holds the store's own contract.
+`test/curious_astronaut/routes/test_skylab.py` covers the HTTP surface and
+each refusal's status code, the 409 `noServer` among them. The server rounds
+times to the microsecond, so a version check allows 1µs.
 
 `test_lint.py` runs real ruff: errors placed in the right cell counting
 Markdown, names across cells and magics fine, unused imports off, and the
-repo's own config never applied. `test_kernels.py` runs a **real ipykernel** from the app's own Python (a dev
-dependency, so no test builds the environment or touches the network): outputs
-in `.ipynb` form, variables kept between cells, the working folder, rich
-display and errors, interrupt, restart ending a waiting cell, no process left
-after shutdown, and (v9.20.0) completion that
-knows the live variables, docs at the cursor, and a completion asked during a
-running cell giving up instead of freezing. Since v9.91.1 it also drives the
-pool through a scripted fake provider, and `kernel_providers/test_local.py`
-checks the private kernel spec; `kernel_providers/test_remote.py` runs
-kernels on a real Jupyter server (its README lists what). `test_apps.py` covers only
-installed IDEs offered (macOS bundles, PATH launchers), the reader's own
-apps with `{file}` as one argument, no shell, and the file manager's name. `test_environment.py` stubs uv and
-checks the seeded, app-Python build, `ready` only after a full install, and a
-failure's reason. `routes/test_skylab_kernels.py` runs a cell over the real app
-and reads its SSE back, and (v10.18.0) checks the status with a server set,
-Settings' Check against a real server, and a 502 from an unreachable one.
+repo's own config never applied. `test_kernels.py` runs **real kernels on
+the server**: outputs in `.ipynb` form, variables kept between cells, the
+working folder, rich display and errors, interrupt, restart ending a waiting
+cell, shutdown, completion that knows the live variables, docs at the
+cursor, a completion asked during a running cell giving up, and `NoServer`;
+it also drives the pool through a scripted fake provider.
+`test_server.py` covers the address parsing, the plain-http warning, an
+unreachable server and the token header; `kernel_providers/test_remote.py`
+what its README lists. `routes/test_skylab_kernels.py` runs a cell over the
+real app and reads its SSE back, and checks the server status, no server,
+Settings' Check (hidden files included) and a 502 from an unreachable server.

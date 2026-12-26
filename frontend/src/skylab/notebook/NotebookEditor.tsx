@@ -53,16 +53,10 @@ import {
 } from 'react'
 import {
   KernelRequestError,
-  buildSkylabPython,
   completeSkylabCode,
-  fetchSkylabApps,
   inspectSkylabCode,
-  openSkylabFileIn,
   lintSkylabNotebook,
-  revealSkylabFile,
-  whereSkylabFile,
   type LintDiagnostic,
-  type SkylabApps,
 } from '../../api'
 import type { NoteEditorHandle } from '../NoteEditor'
 import { STATUS_TEXT } from '../useAutosave'
@@ -76,7 +70,7 @@ import { askSkylab } from '../useSkylabView'
 import { keepChatInView } from '../../assistant/keepChatInView'
 import { useAppDispatch, useAppSelector } from '../../store'
 import BroomGlyph from './BroomGlyph'
-import { CodeGlyph, MarkdownGlyph, OpenGlyph, RedoGlyph, RestartGlyph, UndoGlyph } from './icons'
+import { CodeGlyph, MarkdownGlyph, RedoGlyph, RestartGlyph, UndoGlyph } from './icons'
 import Cell from './Cell'
 import { useRunSettings } from '../runSettings'
 import { useStatusUnderActions } from './statusUnderActions'
@@ -88,16 +82,15 @@ import './notebook.css'
 /** How long after the last change the notebook is linted, in ms. */
 export const LINT_DELAY_MS = 500
 
-export { SETUP_POLL_MS, type KernelState } from './session'
+export { type KernelState } from './session'
 
 /** No problems: one shared empty list, so a clean cell's underlines don't redraw. */
 const NO_PROBLEMS: LintDiagnostic[] = []
 
 /** The chip's words for each kernel state. */
 const KERNEL_TEXT: Record<KernelState, string> = {
-  checking: 'Checking Python…',
-  building: 'Setting up Python…',
-  'setup-failed': 'Python setup failed',
+  checking: 'Connecting…',
+  'no-server': 'No Jupyter server',
   'no-lab': 'Code can’t run here',
   starting: 'Starting…',
   idle: 'Ready',
@@ -143,12 +136,8 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
   // Nova's run mode, shown in the header (stage 5): grey for accepting
   // edits, amber while Nova may run the notebook itself.
   const autonomous = useRunSettings().mode === 'autonomous'
-  // ruff's problems, by cell id (v9.20.0); and the "Open in…" menu.
+  // ruff's problems, by cell id (v9.20.0).
   const [problems, setProblems] = useState<Map<string, LintDiagnostic[]>>(() => new Map())
-  const [openMenu, setOpenMenu] = useState(false)
-  // What "Open in…" can offer: asked of the server each time the menu opens,
-  // so an IDE installed (or added in Settings) meanwhile shows up.
-  const [apps, setApps] = useState<SkylabApps | null>(null)
   const lintable = useRef(true)
 
   const dispatch = useAppDispatch()
@@ -344,46 +333,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     [session],
   )
 
-  /** Open or close "Open in…", asking the server what it can offer as it opens. */
-  const toggleOpenMenu = () => {
-    setOpenMenu((prev) => !prev)
-    if (!openMenu)
-      void fetchSkylabApps()
-        .then(setApps)
-        .catch(() => setApps({ apps: [], fileManager: 'file manager' }))
-  }
-
-  /**
-   * One of "Open in…"'s choices: an IDE by its id, the file manager, or the
-   * Python path for an IDE's interpreter.
-   *
-   * @param choice Where to open it.
-   */
-  const openElsewhere = async (choice: { app: string } | 'reveal' | 'python') => {
-    setOpenMenu(false)
-    try {
-      if (choice === 'reveal') {
-        await revealSkylabFile(path)
-        return
-      }
-      if (typeof choice === 'object') {
-        // Save first, so the IDE opens what's on screen.
-        await session.saver.flush()
-        await openSkylabFileIn(path, choice.app)
-        return
-      }
-      const where = await whereSkylabFile(path)
-      if (where.python) {
-        await navigator.clipboard.writeText(where.python)
-        setNotice(`Copied ${where.python}. In PyCharm or VS Code, choose it as the interpreter.`)
-      } else {
-        setNotice('Skylab’s Python isn’t set up yet: open a notebook’s kernel first.')
-      }
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
-    }
-  }
-
   /**
    * Fix with Nova (v9.21.0): focus the failing cell, open Nova's dock, and
    * ask why the cell failed; the answer's Replace aims at this cell.
@@ -410,7 +359,7 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
     )
   }
 
-  const canRun = !['no-lab', 'setup-failed', 'building', 'checking'].includes(kernelState)
+  const canRun = !['no-lab', 'no-server', 'checking'].includes(kernelState)
   const cells = notebook?.cells ?? []
 
   // Nova's proposals for this notebook (v9.21.0): a changed cell shows its
@@ -468,16 +417,12 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
           >
             {KERNEL_TEXT[kernelState]}
           </span>
-          {kernelServer !== undefined && (
+          {kernelServer && (
             <span
-              className={`nb-kernel-where${kernelServer ? ' is-remote' : ''}`}
-              title={
-                kernelServer
-                  ? `This notebook’s code runs on the Jupyter server at ${kernelServer}, set in Settings → Skylab.`
-                  : 'This notebook’s code runs on this device. Set a Jupyter server in Settings → Skylab to run it there instead.'
-              }
+              className="nb-kernel-where"
+              title={`This notebook and its code are on the Jupyter server at ${kernelServer}, set in Settings → Skylab.`}
             >
-              {kernelServer ? `On ${kernelServer}` : 'On this device'}
+              On {kernelServer}
             </span>
           )}
           <span
@@ -491,62 +436,6 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             {autonomous ? 'Nova: Autonomous' : 'Nova: Accept edits'}
           </span>
           <span className="nb-actions" ref={actionsRef}>
-            <span className="nb-open">
-              <button
-                type="button"
-                onClick={toggleOpenMenu}
-                aria-expanded={openMenu}
-                aria-label="Open in…"
-                title="Open this notebook in an IDE, for heavy debugging"
-              >
-                <OpenGlyph />
-                <span className="nb-label">Open in…</span>
-                <span className="nb-caret" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
-              {openMenu && (
-                <>
-                  <div className="skylab-menu-scrim" onClick={() => setOpenMenu(false)} />
-                  <div className="skylab-menu nb-open-menu" role="menu">
-                    {apps === null ? (
-                      <span className="nb-open-note">Looking for IDEs…</span>
-                    ) : apps.apps.length === 0 ? (
-                      <span className="nb-open-note">
-                        No IDE found here. Add one in Settings → General → Open notebooks with.
-                      </span>
-                    ) : (
-                      apps.apps.map((app) => (
-                        <button
-                          key={app.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => void openElsewhere({ app: app.id })}
-                        >
-                          {app.name}
-                        </button>
-                      ))
-                    )}
-                    <div className="nb-open-divider" role="separator" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void openElsewhere('reveal')}
-                    >
-                      Show in {apps?.fileManager ?? 'Finder'}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void openElsewhere('python')}
-                      title="For PyCharm (or any IDE): use this as the interpreter, and its packages match the notebook's"
-                    >
-                      Copy Python path
-                    </button>
-                  </div>
-                </>
-              )}
-            </span>
             <button
               type="button"
               onClick={() => run(cells.map((cell) => cell.id))}
@@ -656,14 +545,13 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
               Keep this version
             </button>
             <button type="button" onClick={() => void session.loadTheirs()}>
-              Load the one on disk
+              Load the saved one
             </button>
           </div>
         )}
-        {kernelState === 'building' && (
-          <p className="nb-banner" role="status">
-            Setting up Python for notebooks: numpy, matplotlib and pandas, in a folder of their own.
-            The first time takes about a minute; it only happens once.
+        {kernelState === 'no-server' && (
+          <p className="nb-banner is-problem" role="alert">
+            Notebooks run on a Jupyter server: set one in Settings → Skylab → Jupyter server.
           </p>
         )}
         {kernelState === 'no-lab' && (
@@ -673,28 +561,21 @@ export default function NotebookEditor({ path, onMissing, controls }: NotebookEd
             write and save cells.
           </p>
         )}
-        {(kernelState === 'setup-failed' || kernelState === 'failed') && (
+        {kernelState === 'failed' && (
           <div className="nb-banner is-problem" role="alert">
-            <span>
-              {kernelState === 'setup-failed'
-                ? 'Setting up Python for notebooks failed.'
-                : 'The kernel didn’t start.'}{' '}
-              {notice}
-            </span>
+            <span>The kernel didn’t start. {notice}</span>
             <button
               type="button"
               onClick={() => {
                 setNotice('')
-                void (kernelState === 'setup-failed'
-                  ? buildSkylabPython().then(() => session.ensureKernel())
-                  : session.ensureKernel())
+                void session.ensureKernel()
               }}
             >
               Try again
             </button>
           </div>
         )}
-        {notice && kernelState !== 'setup-failed' && kernelState !== 'failed' && (
+        {notice && kernelState !== 'failed' && (
           <div className="nb-banner" role="status">
             <span>{notice}</span>
             <button

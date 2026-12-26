@@ -33,7 +33,6 @@ export interface AppConfig {
   storage: {
     data_dir: string
     s2_corpus: string | null
-    skylab_dir: string | null
     skills_dir: string | null
     [key: string]: unknown
   }
@@ -56,12 +55,9 @@ export interface AppConfig {
   }
   graph: { cache_ttl: number; [key: string]: unknown }
   ui: { default_theme: 'dark' | 'light'; [key: string]: unknown }
-  /** Skylab (v9.20.0): the reader's own apps for a notebook's "Open in…". */
+  /** Skylab: the Jupyter server its files and kernels live on (v10.18.0;
+   *  only there since v10.23.0). An empty url leaves Skylab off. */
   skylab?: {
-    open_with: { name: string; command: string }[]
-    /** Found apps removed from "Open in…", by id (v9.21.0). */
-    hidden_apps?: string[]
-    /** A Jupyter server notebooks run on; an empty url means this computer (v10.18.0). */
     kernel_server?: { url: string; token: string }
     [key: string]: unknown
   }

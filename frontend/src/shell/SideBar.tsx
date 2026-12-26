@@ -529,7 +529,7 @@ export default function SideBar({
                   }`
                 : skylabOpen
                   ? 'Close Skylab, back to where you were'
-                  : 'Skylab — your notes and Python notebooks, as files in a folder on this machine'
+                  : 'Skylab — your notes and Python notebooks, on your Jupyter server'
           }
         >
           {/* A place link opening its paper (v9.21.0): the beaker bubbling

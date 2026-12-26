@@ -1,22 +1,22 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Skylab workspace on disk: list it, read and write its Markdown notes and
+The Skylab workspace: list it, read and write its Markdown notes and
 (since v9.19.0) notebooks, make, rename, move and trash its folders and
 files, and find (or make) the folder an exploration or a paper owns.
 
 **Every path is relative to the root and stays inside it.** The browser only
-ever names paths like ``Attention/notes.md``; :func:`resolve` turns one into
-a real path and refuses anything that would land outside the root (``..``,
-an absolute path, a symlink pointing out), or that names a hidden file. Hidden
+ever names paths like ``Attention/notes.md``; :func:`_clean` normalises one
+and refuses anything that would land outside the root (``..``, an absolute
+path), or that names a hidden file. Hidden
 files are where the ownership markers live, so the reader's UI can neither
 see nor overwrite them.
 
 **A folder knows whose it is by a hidden marker** (:data:`MARKER`, a small
 JSON file inside it holding ``{"kind", "id"}``, and for a paper its
 ``exploration`` too), not by its name or place. Folders are named after the
-exploration or paper when they're made; the reader may rename them in Finder
-or drag them anywhere in the tree (:func:`move`), and the marker is how
+exploration or paper when they're made; the reader may rename them (in
+JupyterLab too) or drag them anywhere in the tree (:func:`move`), and the marker is how
 Skylab still finds them, searching the whole tree. Renaming
 an exploration in the app leaves its folder's name alone (Patrick,
 2026-12-02): the files are the reader's, and renaming them behind their back
@@ -31,8 +31,16 @@ folder outlives the source: removing it from the library leaves the notes.
 
 **Saves refuse to clobber an edit made elsewhere.** A note is read with its
 modification time, and a save names the time it expects; if the file has
-changed on disk since (an editor, a sync client), the save raises
+changed since (JupyterLab, a kernel, another tab), the save raises
 :class:`Conflict` instead of overwriting, and the reader chooses.
+
+**The files live on a Jupyter server, never on this device** (v10.23.0, the
+Lab's stage 7, step 3; Patrick, 2026-12-26: Skylab works only over HTTP).
+Everything here works on workspace-relative paths and asks :func:`store`,
+the server's contents API (``stores/``), to list, read and write them. With
+no server set, every call raises :class:`NoServer`, and Skylab shows the
+reader where to set one. What the files *mean* (notes, notebooks, markers,
+conflicts) is decided here, the store only carries them.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -41,19 +49,17 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import json
-import os
+import posixpath
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any
 
-from send2trash import send2trash
+from .errors import AlreadyExists, Conflict, NoServer, NotFound, OutsideRoot, SkylabError
+from .server import configured_server
+from .stores import Entry, JupyterStore, Store, is_within, join, parent
 
-from ...config import config
+__all__ = ["AlreadyExists", "Conflict", "NoServer", "NotFound", "OutsideRoot", "SkylabError"]
 
 #: The hidden file inside an exploration's or paper's folder naming its owner.
 MARKER = ".skylab.json"
@@ -110,37 +116,6 @@ _FORBIDDEN = re.compile(r'[\x00-\x1f<>:"/\\|?*]')
 _RESERVED = {"con", "prn", "aux", "nul"} | {f"{port}{num}" for port in ("com", "lpt") for num in range(1, 10)}
 
 
-class SkylabError(Exception):
-    """A request Skylab can't honour; the message is safe to show the reader."""
-
-
-class OutsideRoot(SkylabError):
-    """The path would leave the workspace, or names a hidden file."""
-
-
-class NotFound(SkylabError):
-    """Nothing is at that path."""
-
-
-class AlreadyExists(SkylabError):
-    """Something already has that name."""
-
-
-class Conflict(SkylabError):
-    """The note changed on disk since the editor read it."""
-
-    def __init__(self, message: str, mtime_ns: int) -> None:
-        """Carry the file's current modification time with the message.
-
-        Args:
-            message: What happened, for the reader.
-            mtime_ns: The file's modification time now, so the editor can
-                overwrite deliberately by naming it.
-        """
-        super().__init__(message)
-        self.mtime_ns = mtime_ns
-
-
 @dataclass(frozen=True)
 class Note:
     """One note's text and the modification time it was read at."""
@@ -150,132 +125,192 @@ class Note:
     mtime_ns: int
 
 
-def root() -> Path:
-    """The workspace folder, created if missing.
+def store() -> JupyterStore:
+    """Where the Skylab folder is: the Jupyter server Settings name.
 
     Returns:
-        The absolute root, resolved (so containment checks compare like with
-        like on a machine where the home folder is a symlink).
+        The store holding it, made for this one request.
+
+    Raises:
+        NoServer: No server is set.
     """
-    folder = config.storage.skylab_root
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder.resolve()
+    server = configured_server()
+    if server is None:
+        raise NoServer()
+    return JupyterStore(server)
 
 
 def display_root() -> str:
-    """The root as the reader would write it, with ``~`` for the home folder.
+    """The folder's name for the tree's heading: the server's host.
 
     Returns:
-        The path, shortened under the home folder.
+        ``host:port``.
     """
-    folder = root()
-    home = Path.home().resolve()
-    return f"~/{folder.relative_to(home).as_posix()}" if folder.is_relative_to(home) else str(folder)
+    return store().display_root()
 
 
-def resolve(relative: str) -> Path:
-    """Turn a workspace-relative path into a real one inside the root.
+def _clean(relative: str) -> str:
+    """Turn the browser's path into a safe workspace-relative one.
 
     Args:
         relative: A ``/``-separated path relative to the root; empty or
             ``.`` is the root itself.
 
     Returns:
-        The absolute path. It need not exist yet.
+        The path, normalised (``""`` for the root). It need not exist yet.
 
     Raises:
-        OutsideRoot: The path is absolute, climbs out of the root, passes
-            through a symlink that points outside it, or names a hidden
-            file or folder.
+        OutsideRoot: The path is absolute, climbs out of the root, or names
+            a hidden file or folder.
     """
-    base = root()
     parts = [part for part in relative.replace("\\", "/").split("/") if part not in ("", ".")]
     if relative.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", relative):
         raise OutsideRoot("Paths are relative to the Skylab folder.")
     if any(part == ".." or part.startswith(".") for part in parts):
         raise OutsideRoot("That path is outside the Skylab folder.")
-    candidate = base.joinpath(*parts)
-    # A symlink inside the root may point anywhere; resolve before comparing.
-    if not candidate.resolve().is_relative_to(base):
-        raise OutsideRoot("That path is outside the Skylab folder.")
-    return candidate
+    return "/".join(parts)
 
 
-def relative_to_root(path: Path) -> str:
-    """The workspace-relative, ``/``-separated form of a real path.
+def server_folder(relative: str) -> str:
+    """The folder a notebook sits in, as the server names it: where its
+    kernel starts, so its relative paths find its neighbours.
 
     Args:
-        path: A path inside the root.
+        relative: The notebook's workspace-relative path.
 
     Returns:
-        Its path relative to the root ("" for the root itself).
+        Its folder's path from the server's root.
     """
-    relative = path.resolve().relative_to(root()).as_posix()
-    return "" if relative == "." else relative
+    return store().server_path(parent(_clean(relative)))
+
+
+def _suffix(path: str) -> str:
+    """A path's extension, lower-cased (``.md``).
+
+    Args:
+        path: The path.
+
+    Returns:
+        Its suffix as :class:`pathlib.PurePath` gives it, lower-cased.
+    """
+    return PurePosixPath(path).suffix.lower()
+
+
+def _kind(name: str) -> str:
+    """What the tree calls a file.
+
+    Args:
+        name: Its name.
+
+    Returns:
+        ``note``, ``notebook`` or ``file``.
+    """
+    return {NOTE_SUFFIX: "note", NOTEBOOK_SUFFIX: "notebook"}.get(_suffix(name), "file")
 
 
 def tree() -> dict[str, Any]:
     """List the whole workspace, folders first, hidden files left out.
 
     Returns:
-        ``{root, entries, truncated}``: the root for display, a nested list
-        of ``{name, path, kind, children?}`` (``kind`` is ``folder``,
-        ``note``, ``notebook`` or ``file``), and whether :data:`MAX_TREE_ENTRIES` cut it
-        short.
+        ``{root, root_path, entries, truncated}``: the root for display and
+        in full, a nested list of ``{name, path, kind, children?}``
+        (``kind`` is ``folder``, ``note``, ``notebook`` or ``file``), and
+        whether :data:`MAX_TREE_ENTRIES` cut it short.
     """
-    base = root()
+    files = store()
     budget = [MAX_TREE_ENTRIES]
 
-    def walk(folder: Path) -> list[dict[str, Any]]:
+    def walk(folder: str) -> list[dict[str, Any]]:
         try:
-            children = [child for child in folder.iterdir() if not child.name.startswith(".")]
+            children = files.list(folder)
         except OSError:
             return []
-        children.sort(key=lambda child: (not child.is_dir(), child.name.casefold()))
+        children.sort(key=lambda child: (not child.folder, child.name.casefold()))
         entries: list[dict[str, Any]] = []
         for child in children:
             if budget[0] <= 0:
                 break
             budget[0] -= 1
-            # Relative by name, not resolved: a symlink may point anywhere,
-            # and it is listed where it sits but never walked into.
-            path = child.relative_to(base).as_posix()
-            if child.is_dir() and not child.is_symlink():
-                entries.append({"name": child.name, "path": path, "kind": "folder", "children": walk(child)})
+            # A symlink may point anywhere: it is listed where it sits but
+            # never walked into.
+            if child.folder and not child.link:
+                entries.append({"name": child.name, "path": child.path, "kind": "folder",
+                                "children": walk(child.path)})
             else:
-                suffix = child.suffix.lower()
-                kind = {NOTE_SUFFIX: "note", NOTEBOOK_SUFFIX: "notebook"}.get(suffix, "file")
-                entries.append({"name": child.name, "path": path, "kind": kind})
+                entries.append({"name": child.name, "path": child.path, "kind": _kind(child.name)})
         return entries
 
-    entries = walk(base)
+    entries = walk("")
     return {
-        "root": display_root(),
-        "root_path": str(root()),
+        "root": files.display_root(),
+        "root_path": files.root_path(),
         "entries": entries,
         "truncated": budget[0] <= 0,
     }
 
 
-def _note_path(relative: str) -> Path:
-    """Resolve a path that must name a note or a notebook.
+def _walk_files(files: Store, folder: str) -> list[Entry]:
+    """Every file at any depth in a folder, hidden ones and links' insides
+    left out, within the tree's own entry cap.
+
+    Args:
+        files: The store.
+        folder: The workspace-relative folder.
+
+    Returns:
+        The files' entries, in no set order.
+    """
+    found: list[Entry] = []
+    budget = MAX_TREE_ENTRIES
+    queue = [folder]
+    while queue and budget > 0:
+        current = queue.pop(0)
+        try:
+            children = files.list(current)
+        except OSError:
+            continue
+        for child in children:
+            budget -= 1
+            if child.folder:
+                if not child.link:
+                    queue.append(child.path)
+            else:
+                found.append(child)
+    return found
+
+
+def files_under(folder: str) -> list[Entry]:
+    """The notes and notebooks at any depth in a folder (v10.23.0, for
+    Welcome back, which looks in an exploration's folders).
+
+    Args:
+        folder: The workspace-relative folder, as :func:`folders_of` gives it.
+
+    Returns:
+        Their entries, in no set order.
+    """
+    return [entry for entry in _walk_files(store(), folder) if _suffix(entry.name) in OPENABLE]
+
+
+def _note_path(relative: str) -> str:
+    """Clean a path that must name a note or a notebook.
 
     Args:
         relative: The workspace-relative path.
 
     Returns:
-        The absolute path.
+        The path.
 
     Raises:
         SkylabError: It doesn't end in ``.md`` or ``.ipynb``.
     """
-    path = resolve(relative)
-    if path.suffix.lower() not in OPENABLE:
+    path = _clean(relative)
+    if _suffix(path) not in OPENABLE:
         raise SkylabError("Skylab opens Markdown notes (.md) and notebooks (.ipynb).")
     return path
 
 
-def _size_limit(path: Path) -> int:
+def _size_limit(path: str) -> int:
     """The largest file of this kind Skylab opens or saves.
 
     Args:
@@ -284,7 +319,7 @@ def _size_limit(path: Path) -> int:
     Returns:
         The limit in bytes.
     """
-    return MAX_NOTEBOOK_BYTES if path.suffix.lower() == NOTEBOOK_SUFFIX else MAX_NOTE_BYTES
+    return MAX_NOTEBOOK_BYTES if _suffix(path) == NOTEBOOK_SUFFIX else MAX_NOTE_BYTES
 
 
 def read_note(relative: str) -> Note:
@@ -300,24 +335,27 @@ def read_note(relative: str) -> Note:
         NotFound: No such file.
         SkylabError: It's too large, or not UTF-8 text.
     """
+    files = store()
     path = _note_path(relative)
-    if not path.is_file():
+    entry = files.stat(path)
+    if entry is None or entry.folder:
         raise NotFound("That note isn't there any more.")
-    stat = path.stat()
-    if stat.st_size > _size_limit(path):
+    if entry.size > _size_limit(path):
         raise SkylabError("That file is too large to open here.")
     try:
-        content = path.read_text(encoding="utf-8")
+        content = files.read(path).decode("utf-8")
+    except FileNotFoundError as error:
+        raise NotFound("That note isn't there any more.") from error
     except UnicodeDecodeError as error:
         raise SkylabError("That file isn't text Skylab can read.") from error
-    return Note(path=relative_to_root(path), content=content, mtime_ns=stat.st_mtime_ns)
+    return Note(path=path, content=content, mtime_ns=entry.mtime_ns)
 
 
 def write_note(relative: str, content: str, expected_mtime_ns: int | None) -> Note:
     """Save a note, refusing to overwrite a change made elsewhere.
 
-    The write goes to a temporary file beside the note, then replaces it, so
-    a crash mid-save never leaves half a note.
+    The store writes it whole or not at all, so a crash mid-save never
+    leaves half a note.
 
     Args:
         relative: The note's workspace-relative path.
@@ -330,29 +368,22 @@ def write_note(relative: str, content: str, expected_mtime_ns: int | None) -> No
         The saved note with its new modification time.
 
     Raises:
-        Conflict: The file changed on disk since ``expected_mtime_ns``.
+        Conflict: The file changed since ``expected_mtime_ns``.
         SkylabError: The text is too large, or a notebook's isn't a notebook.
     """
+    files = store()
     path = _note_path(relative)
     data = content.encode("utf-8")
     if len(data) > _size_limit(path):
         raise SkylabError("That is too large to save.")
-    if path.suffix.lower() == NOTEBOOK_SUFFIX:
+    if _suffix(path) == NOTEBOOK_SUFFIX:
         _check_notebook(content)
-    if expected_mtime_ns is not None and path.exists():
-        current = path.stat().st_mtime_ns
-        if current != expected_mtime_ns:
-            raise Conflict("This note changed on disk since you opened it.", current)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".skylab-", suffix=".tmp")
-    try:
-        with os.fdopen(handle, "wb") as stream:
-            stream.write(data)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-    return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
+    if expected_mtime_ns is not None:
+        current = files.stat(path)
+        if current is not None and current.mtime_ns != expected_mtime_ns:
+            raise Conflict("This note changed on disk since you opened it.", current.mtime_ns)
+    saved = files.write(path, data)
+    return Note(path=path, content=content, mtime_ns=saved.mtime_ns)
 
 
 def clean_name(title: str, fallback: str) -> str:
@@ -377,41 +408,68 @@ def clean_name(title: str, fallback: str) -> str:
     return name
 
 
-def _free_name(folder: Path, name: str, suffix: str = "") -> Path:
+def _free_name(files: Store, folder: str, name: str, suffix: str = "") -> str:
     """The first ``name``, ``name 2``, ``name 3``… not yet taken in a folder.
 
     Args:
+        files: The store.
         folder: Where the new entry goes.
         name: The name it would like.
         suffix: Its extension, kept after the number (``.md``).
 
     Returns:
-        A path in ``folder`` that doesn't exist yet.
+        A workspace-relative path in ``folder`` that doesn't exist yet.
     """
-    candidate = folder / f"{name}{suffix}"
+    candidate = join(folder, f"{name}{suffix}")
     number = 2
-    while candidate.exists():
-        candidate = folder / f"{name} {number}{suffix}"
+    while files.stat(candidate) is not None:
+        candidate = join(folder, f"{name} {number}{suffix}")
         number += 1
     return candidate
 
 
-def _folder_or_root(relative: str) -> Path:
-    """Resolve a path that must be an existing folder.
+def _folder_or_root(relative: str, files: Store) -> str:
+    """Clean a path that must be an existing folder.
 
     Args:
         relative: The workspace-relative path ("" is the root).
+        files: The store.
 
     Returns:
-        The absolute folder.
+        The folder's path.
 
     Raises:
         NotFound: It isn't a folder.
     """
-    folder = resolve(relative)
-    if not folder.is_dir():
+    folder = _clean(relative)
+    entry = files.stat(folder)
+    if entry is None or not entry.folder:
         raise NotFound("That folder isn't there any more.")
     return folder
+
+
+def _existing(relative: str, files: Store, verb: str) -> tuple[str, Entry]:
+    """Clean a path that must name something other than the root.
+
+    Args:
+        relative: The workspace-relative path.
+        files: The store.
+        verb: What is being done, for the refusal (``renamed``).
+
+    Returns:
+        The path and its entry.
+
+    Raises:
+        SkylabError: It's the root itself.
+        NotFound: Nothing is there.
+    """
+    path = _clean(relative)
+    if not path:
+        raise SkylabError(f"The Skylab folder itself can't be {verb} here.")
+    entry = files.stat(path)
+    if entry is None:
+        raise NotFound("That isn't there any more.")
+    return path, entry
 
 
 def create_note(folder: str, name: str | None = None) -> Note:
@@ -424,11 +482,11 @@ def create_note(folder: str, name: str | None = None) -> Note:
     Returns:
         The new, empty note.
     """
-    parent = _folder_or_root(folder)
+    files = store()
+    parent_folder = _folder_or_root(folder, files)
     stem = clean_name(name.removesuffix(NOTE_SUFFIX), "Untitled") if name else "Untitled"
-    path = _free_name(parent, stem, NOTE_SUFFIX)
-    path.write_text("", encoding="utf-8")
-    return Note(path=relative_to_root(path), content="", mtime_ns=path.stat().st_mtime_ns)
+    path = _free_name(files, parent_folder, stem, NOTE_SUFFIX)
+    return Note(path=path, content="", mtime_ns=files.write(path, b"").mtime_ns)
 
 
 def _check_notebook(content: str) -> None:
@@ -461,33 +519,34 @@ def create_notebook(folder: str, name: str | None = None) -> Note:
     Returns:
         The new notebook.
     """
-    parent = _folder_or_root(folder)
+    files = store()
+    parent_folder = _folder_or_root(folder, files)
     stem = clean_name(name.removesuffix(NOTEBOOK_SUFFIX), "Untitled") if name else "Untitled"
-    path = _free_name(parent, stem, NOTEBOOK_SUFFIX)
+    path = _free_name(files, parent_folder, stem, NOTEBOOK_SUFFIX)
     notebook = json.loads(json.dumps(EMPTY_NOTEBOOK))
     # Made beside a paper: it carries the paper from the start.
-    paper = _paper_above(parent)
+    paper = _paper_above(files, parent_folder)
     if paper:
         notebook["metadata"][NOTEBOOK_KEY] = {"paper": paper}
     content = json.dumps(notebook, indent=1, ensure_ascii=False) + "\n"
-    path.write_text(content, encoding="utf-8")
-    return Note(path=relative_to_root(path), content=content, mtime_ns=path.stat().st_mtime_ns)
+    return Note(path=path, content=content, mtime_ns=files.write(path, content.encode("utf-8")).mtime_ns)
 
 
-def create_folder(parent: str, name: str | None = None) -> str:
+def create_folder(parent_folder: str, name: str | None = None) -> str:
     """Make a folder, numbered if the name is taken.
 
     Args:
-        parent: The workspace-relative folder it goes in ("" is the root).
+        parent_folder: The workspace-relative folder it goes in ("" is the root).
         name: Its name; None for "New folder".
 
     Returns:
         The new folder's workspace-relative path.
     """
-    base = _folder_or_root(parent)
-    path = _free_name(base, clean_name(name, "New folder") if name else "New folder")
-    path.mkdir()
-    return relative_to_root(path)
+    files = store()
+    base = _folder_or_root(parent_folder, files)
+    path = _free_name(files, base, clean_name(name, "New folder") if name else "New folder")
+    files.make_folder(path)
+    return path
 
 
 def rename(relative: str, new_name: str) -> str:
@@ -503,27 +562,22 @@ def rename(relative: str, new_name: str) -> str:
         Its new workspace-relative path.
 
     Raises:
-        SkylabError: It's the root itself.
-        NotFound: Nothing is there.
         AlreadyExists: The name is taken in that folder.
     """
-    path = resolve(relative)
-    if path == root():
-        raise SkylabError("The Skylab folder itself can't be renamed here.")
-    if not path.exists():
-        raise NotFound("That isn't there any more.")
-    suffix = path.suffix.lower()
-    if path.is_file() and suffix in OPENABLE:
-        target = path.with_name(clean_name(new_name.removesuffix(path.suffix), "Untitled") + path.suffix)
+    files = store()
+    path, entry = _existing(relative, files, "renamed")
+    name = posixpath.basename(path)
+    suffix = PurePosixPath(name).suffix
+    if not entry.folder and suffix.lower() in OPENABLE:
+        target = join(parent(path), clean_name(new_name.removesuffix(suffix), "Untitled") + suffix)
     else:
-        target = path.with_name(clean_name(new_name, path.name))
+        target = join(parent(path), clean_name(new_name, name))
     if target == path:
-        return relative_to_root(path)
-    # Case-only renames are the same file on macOS and Windows; let them through.
-    if target.exists() and not (target.resolve() == path.resolve()):
-        raise AlreadyExists(f"Something called “{target.name}” is already there.")
-    path.rename(target)
-    return relative_to_root(target)
+        return path
+    if files.stat(target) is not None:
+        raise AlreadyExists(f"Something called “{posixpath.basename(target)}” is already there.")
+    files.rename(path, target)
+    return target
 
 
 def move(relative: str, folder: str) -> str:
@@ -537,27 +591,24 @@ def move(relative: str, folder: str) -> str:
         Its new workspace-relative path (unchanged if it was already there).
 
     Raises:
-        SkylabError: It's the root itself, or a folder going inside itself.
-        NotFound: Nothing is there, or the destination isn't a folder.
+        SkylabError: A folder going inside itself.
         AlreadyExists: The destination already has something by that name.
     """
-    path = resolve(relative)
-    if path == root():
-        raise SkylabError("The Skylab folder itself can't be moved here.")
-    if not path.exists():
-        raise NotFound("That isn't there any more.")
-    destination = _folder_or_root(folder)
-    if destination == path or destination.is_relative_to(path):
+    files = store()
+    path, entry = _existing(relative, files, "moved")
+    destination = _folder_or_root(folder, files)
+    if is_within(destination, path):
         raise SkylabError("A folder can't go inside itself.")
-    if destination == path.parent:
-        return relative_to_root(path)
-    target = destination / path.name
-    if target.exists():
-        raise AlreadyExists(f"Something called “{path.name}” is already there.")
+    if destination == parent(path):
+        return path
+    name = posixpath.basename(path)
+    target = join(destination, name)
+    if files.stat(target) is not None:
+        raise AlreadyExists(f"Something called “{name}” is already there.")
     # Notebooks leaving their paper's folder take the paper with them.
-    _carry_papers_under(path)
-    path.rename(target)
-    return relative_to_root(target)
+    _carry_papers_under(files, path, entry)
+    files.rename(path, target)
+    return target
 
 
 def copy(relative: str, folder: str) -> str:
@@ -580,100 +631,52 @@ def copy(relative: str, folder: str) -> str:
         The copy's workspace-relative path.
 
     Raises:
-        SkylabError: It's the root itself, or a folder copied inside itself.
-        NotFound: Nothing is there, or the destination isn't a folder.
+        SkylabError: A folder copied inside itself.
     """
-    path = resolve(relative)
-    if path == root():
-        raise SkylabError("The Skylab folder itself can't be copied here.")
-    if not path.exists():
-        raise NotFound("That isn't there any more.")
-    destination = _folder_or_root(folder)
-    if path.is_dir() and (destination == path or destination.is_relative_to(path)):
+    files = store()
+    path, entry = _existing(relative, files, "copied")
+    destination = _folder_or_root(folder, files)
+    if entry.folder and is_within(destination, path):
         raise SkylabError("A folder can't be copied inside itself.")
-    if path.is_file():
-        target = _free_name(destination, path.stem, path.suffix)
-        shutil.copy2(path, target)
-        copied = [(path, target)]
-    else:
-        target = _free_name(destination, path.name)
-        shutil.copytree(path, target, ignore=shutil.ignore_patterns(".*"))
+    name = PurePosixPath(posixpath.basename(path))
+    if entry.folder:
+        target = _free_name(files, destination, name.name)
+        files.copy(path, target)
         copied = [
-            (path / each.relative_to(target), each)
-            for each in target.rglob(f"*{NOTEBOOK_SUFFIX}")
-            if each.is_file()
+            (join(path, each.path[len(target) + 1:]), each.path)
+            for each in _walk_files(files, target)
+            if _suffix(each.name) == NOTEBOOK_SUFFIX
         ]
+    else:
+        target = _free_name(files, destination, name.stem, name.suffix)
+        files.copy(path, target)
+        copied = [(path, target)]
     for original, duplicate in copied:
-        if duplicate.suffix.lower() != NOTEBOOK_SUFFIX:
+        if _suffix(duplicate) != NOTEBOOK_SUFFIX:
             continue
-        paper = _paper_above(original.parent)
+        paper = _paper_above(files, parent(original))
         if paper:
-            _carry_paper(duplicate, paper)
-    return relative_to_root(target)
+            _carry_paper(files, duplicate, paper)
+    return target
 
 
 def trash(relative: str) -> None:
-    """Move a file or folder to the system Trash; never delete it outright.
+    """Throw a file or folder away, recoverably (the system Trash on this
+    device); never delete it outright.
 
     Args:
         relative: What to throw away.
-
-    Raises:
-        SkylabError: It's the root itself.
-        NotFound: Nothing is there.
     """
-    path = resolve(relative)
-    if path == root():
-        raise SkylabError("The Skylab folder itself can't be thrown away here.")
-    if not path.exists():
-        raise NotFound("That isn't there any more.")
-    send2trash(path)
+    files = store()
+    path, _ = _existing(relative, files, "thrown away")
+    files.trash(path)
 
 
-def absolute(relative: str) -> Path:
-    """The real path of something in the workspace, for opening it elsewhere.
-
-    Args:
-        relative: Its workspace-relative path.
-
-    Returns:
-        Its absolute path.
-
-    Raises:
-        NotFound: Nothing is there.
-    """
-    path = resolve(relative)
-    if not path.exists():
-        raise NotFound("That isn't there any more.")
-    return path
-
-
-def reveal(relative: str) -> None:
-    """Show a file or folder in the system's file manager (Finder, Explorer…).
-
-    The file itself is selected where the platform allows (macOS, Windows);
-    elsewhere its folder opens.
-
-    Args:
-        relative: Its workspace-relative path.
-
-    Raises:
-        NotFound: Nothing is there.
-    """
-    path = absolute(relative)
-    if sys.platform == "darwin":
-        command = ["open", "-R", str(path)]
-    elif os.name == "nt":
-        command = ["explorer", f"/select,{path}"]
-    else:
-        command = ["xdg-open", str(path if path.is_dir() else path.parent)]
-    subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def _marker(folder: Path) -> dict[str, str] | None:
+def _marker(files: Store, folder: str) -> dict[str, str] | None:
     """Read a folder's ownership marker.
 
     Args:
+        files: The store.
         folder: The folder to check.
 
     Returns:
@@ -682,7 +685,7 @@ def _marker(folder: Path) -> dict[str, str] | None:
         (or a marker that can't be read).
     """
     try:
-        data = json.loads((folder / MARKER).read_text(encoding="utf-8"))
+        data = json.loads(files.read(join(folder, MARKER)))
     except (OSError, ValueError):
         return None
     if not (isinstance(data, dict) and isinstance(data.get("kind"), str) and isinstance(data.get("id"), str)):
@@ -690,17 +693,18 @@ def _marker(folder: Path) -> dict[str, str] | None:
     return {key: value for key, value in data.items() if isinstance(value, str)}
 
 
-def _mark(folder: Path, marker: dict[str, str]) -> None:
+def _mark(files: Store, folder: str, marker: dict[str, str]) -> None:
     """Write a folder's ownership marker.
 
     Args:
+        files: The store.
         folder: The folder.
         marker: Its owner: ``kind``, ``id``, and a paper's ``exploration``.
     """
-    (folder / MARKER).write_text(json.dumps(marker), encoding="utf-8")
+    files.write(join(folder, MARKER), json.dumps(marker).encode("utf-8"))
 
 
-def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
+def _marked_folders(files: Store) -> list[tuple[str, dict[str, str]]]:
     """Every folder in the workspace that carries a marker, shallowest first.
 
     The whole tree is searched (v9.18.0, Patrick: a folder dragged anywhere
@@ -708,30 +712,33 @@ def _marked_folders() -> list[tuple[Path, dict[str, str]]]:
     own entry cap. Shallowest first, then by name, so a folder copied in
     Finder (two folders with one marker) resolves the same way every time.
 
+    Args:
+        files: The store.
+
     Returns:
         ``(folder, marker)`` pairs.
     """
-    found: list[tuple[Path, dict[str, str]]] = []
+    found: list[tuple[str, dict[str, str]]] = []
     budget = MAX_TREE_ENTRIES
-    queue = [root()]
+    queue = [""]
     while queue and budget > 0:
         folder = queue.pop(0)
         try:
-            children = sorted(child for child in folder.iterdir() if not child.name.startswith("."))
+            children = sorted(files.list(folder), key=lambda child: child.name)
         except OSError:
             continue
         for child in children:
             budget -= 1
-            if not child.is_dir() or child.is_symlink():
+            if not child.folder or child.link:
                 continue
-            marker = _marker(child)
+            marker = _marker(files, child.path)
             if marker:
-                found.append((child, marker))
-            queue.append(child)
+                found.append((child.path, marker))
+            queue.append(child.path)
     return found
 
 
-def folders_of(exploration_id: str) -> list[Path]:
+def folders_of(exploration_id: str) -> list[str]:
     """The folders an exploration owns: its own, and its papers' (v10.16.0,
     Welcome back looks in them for a notebook whose last run failed).
 
@@ -739,9 +746,10 @@ def folders_of(exploration_id: str) -> list[Path]:
         exploration_id: The exploration.
 
     Returns:
-        The folders, shallowest first; none when it has no folder yet.
+        Their workspace-relative paths, shallowest first; none when it has no
+        folder yet.
     """
-    return [folder for folder, marker in _marked_folders()
+    return [folder for folder, marker in _marked_folders(store())
             if (marker.get("kind") == "exploration" and marker.get("id") == exploration_id)
             or (marker.get("kind") == "paper" and marker.get("exploration") == exploration_id)]
 
@@ -762,20 +770,23 @@ def paper_of(relative: str) -> dict[str, str] | None:
         falling back to the id; ``title`` falling back to the folder's name;
         ``exploration`` the one whose folder it sits in, so a link from
         another exploration goes to that exploration's paper thread), or
-        None when no folder above it belongs to a paper.
+        None when no folder above it belongs to a paper, or the server
+        can't be asked (no server set, or one that fails: Nova still
+        answers, only without the paper).
     """
     try:
-        path = resolve(relative)
+        files = store()
+        path = _clean(relative)
+        return _carried_paper(files, path) or _paper_above(files, parent(path))
     except SkylabError:
         return None
-    carried = _carried_paper(path)
-    return carried or _paper_above(path.parent)
 
 
-def _paper_above(folder: Path) -> dict[str, str] | None:
+def _paper_above(files: Store, folder: str) -> dict[str, str] | None:
     """The paper of the nearest folder at or above this one marked a paper's.
 
     Args:
+        files: The store.
         folder: Where to start looking, upwards.
 
     Returns:
@@ -783,9 +794,8 @@ def _paper_above(folder: Path) -> dict[str, str] | None:
         ``{id, ref, title, source}`` (``id`` and ``ref`` its ``source:<id>``),
         or None.
     """
-    base = root()
-    while folder.is_relative_to(base) and folder != base:
-        marker = _marker(folder)
+    while folder:
+        marker = _marker(files, folder)
         if marker and marker.get("kind") == "source":
             # A library source's folder (2026-12-22): read by the address the
             # Reader and the PDF routes know it by, owned by no exploration.
@@ -793,37 +803,55 @@ def _paper_above(folder: Path) -> dict[str, str] | None:
             return {
                 "id": address,
                 "ref": address,
-                "title": marker.get("title") or folder.name,
+                "title": marker.get("title") or posixpath.basename(folder),
                 "source": marker["id"],
             }
         if marker and marker.get("kind") == "paper":
             found = {
                 "id": marker["id"],
                 "ref": marker.get("ref") or marker["id"],
-                "title": marker.get("title") or folder.name,
+                "title": marker.get("title") or posixpath.basename(folder),
             }
-            owner = marker.get("exploration") or _exploration_above(folder.parent, base)
+            owner = marker.get("exploration") or _exploration_above(files, parent(folder))
             return {**found, "exploration": owner} if owner else found
-        folder = folder.parent
+        folder = parent(folder)
     return None
 
 
-def _carried_paper(path: Path) -> dict[str, str] | None:
+def _read_notebook(files: Store, path: str) -> dict[str, Any] | None:
+    """A notebook's JSON, if it is a notebook that can be read.
+
+    Args:
+        files: The store.
+        path: The file.
+
+    Returns:
+        The notebook, or None: not a notebook, unreadable, or not an object.
+    """
+    if _suffix(path) != NOTEBOOK_SUFFIX:
+        return None
+    entry = files.stat(path)
+    if entry is None or entry.folder:
+        return None
+    try:
+        notebook = json.loads(files.read(path))
+    except (OSError, ValueError):
+        return None
+    return notebook if isinstance(notebook, dict) else None
+
+
+def _carried_paper(files: Store, path: str) -> dict[str, str] | None:
     """The paper a notebook carries in its own metadata, if it carries one.
 
     Args:
+        files: The store.
         path: The file.
 
     Returns:
         The paper, or None: not a notebook, unreadable, or carrying none.
     """
-    if path.suffix.lower() != NOTEBOOK_SUFFIX or not path.is_file():
-        return None
-    try:
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    metadata = notebook.get("metadata") if isinstance(notebook, dict) else None
+    notebook = _read_notebook(files, path)
+    metadata = notebook.get("metadata") if notebook else None
     ours = metadata.get(NOTEBOOK_KEY) if isinstance(metadata, dict) else None
     paper = ours.get("paper") if isinstance(ours, dict) else None
     if not isinstance(paper, dict) or not isinstance(paper.get("id"), str):
@@ -831,23 +859,21 @@ def _carried_paper(path: Path) -> dict[str, str] | None:
     return {key: str(value) for key, value in paper.items() if isinstance(value, str) and value}
 
 
-def _carry_paper(path: Path, paper: dict[str, str]) -> None:
+def _carry_paper(files: Store, path: str, paper: dict[str, str]) -> None:
     """Write a paper into a notebook's metadata, unless it carries one.
 
-    Written in place like a save (a temporary file, then a rename), keeping
-    the file's own indentation of one space, as Jupyter writes it.
+    Written whole like a save, keeping the file's own indentation of one
+    space, as Jupyter writes it.
 
     Args:
+        files: The store.
         path: The notebook.
         paper: The paper to carry.
     """
-    if _carried_paper(path) is not None:
+    if _carried_paper(files, path) is not None:
         return
-    try:
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    if not isinstance(notebook, dict):
+    notebook = _read_notebook(files, path)
+    if notebook is None:
         return
     metadata = notebook.setdefault("metadata", {})
     if not isinstance(metadata, dict):
@@ -856,39 +882,26 @@ def _carry_paper(path: Path, paper: dict[str, str]) -> None:
     if not isinstance(ours, dict):
         return
     ours["paper"] = paper
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".skylab-", suffix=".tmp")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(json.dumps(notebook, indent=1, ensure_ascii=False) + "\n")
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+    files.write(path, (json.dumps(notebook, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
-def _carry_papers_under(path: Path) -> None:
+def _carry_papers_under(files: Store, path: str, entry: Entry) -> None:
     """Before a move: every notebook at or under this path takes the paper
     its folder gives it now, if it carries none, so it keeps it wherever it
     lands.
 
     Args:
+        files: The store.
         path: The file or folder about to move.
+        entry: Its entry.
     """
-    notebooks = (
-        [path]
-        if path.is_file()
-        else [
-            each
-            for each in path.rglob(f"*{NOTEBOOK_SUFFIX}")
-            if not any(part.startswith(".") for part in each.relative_to(path).parts)
-        ]
-    )
+    notebooks = [each.path for each in _walk_files(files, path)] if entry.folder else [path]
     for notebook in notebooks:
-        if notebook.suffix.lower() != NOTEBOOK_SUFFIX:
+        if _suffix(notebook) != NOTEBOOK_SUFFIX:
             continue
-        paper = _paper_above(notebook.parent)
+        paper = _paper_above(files, parent(notebook))
         if paper:
-            _carry_paper(notebook, paper)
+            _carry_paper(files, notebook, paper)
 
 
 def exploration_of(relative: str) -> str | None:
@@ -900,52 +913,54 @@ def exploration_of(relative: str) -> str | None:
 
     Returns:
         The exploration's id, or None (Skylab's top level, or a folder no
-        exploration made).
+        exploration made, or the server can't be asked).
     """
     try:
-        path = resolve(relative)
+        files = store()
+        path = _clean(relative)
+        paper = _paper_above(files, parent(path))
+        if paper and paper.get("exploration"):
+            return paper["exploration"]
+        return _exploration_above(files, parent(path))
     except SkylabError:
         return None
-    paper = _paper_above(path.parent)
-    if paper and paper.get("exploration"):
-        return paper["exploration"]
-    return _exploration_above(path.parent, root())
 
 
-def _exploration_above(folder: Path, base: Path) -> str | None:
+def _exploration_above(files: Store, folder: str) -> str | None:
     """The exploration whose folder holds this one, for a paper marker made
     before markers named it.
 
     Args:
+        files: The store.
         folder: Where to start looking, upwards.
-        base: The workspace root, where looking stops.
 
     Returns:
         The exploration's id, or None.
     """
-    while folder.is_relative_to(base) and folder != base:
-        marker = _marker(folder)
+    while folder:
+        marker = _marker(files, folder)
         if marker and marker.get("kind") == "exploration":
             return str(marker["id"])
-        folder = folder.parent
+        folder = parent(folder)
     return None
 
 
-def _new_owned_folder(parent: Path, marker: dict[str, str], title: str, fallback: str) -> Path:
+def _new_owned_folder(files: Store, parent_folder: str, marker: dict[str, str], title: str, fallback: str) -> str:
     """Make an owner's folder, named after it and numbered if the name is taken.
 
     Args:
-        parent: Where it goes.
+        files: The store.
+        parent_folder: Where it goes.
         marker: Its owner.
         title: Its owner's name now.
         fallback: The name to use when the title leaves nothing usable.
 
     Returns:
-        The new folder.
+        The new folder's path.
     """
-    folder = _free_name(parent, clean_name(title, fallback))
-    folder.mkdir(parents=True)
-    _mark(folder, marker)
+    folder = _free_name(files, parent_folder, clean_name(title, fallback))
+    files.make_folder(folder)
+    _mark(files, folder, marker)
     return folder
 
 
@@ -981,7 +996,8 @@ def locate(
     Returns:
         The folder's workspace-relative path.
     """
-    marked = _marked_folders()
+    files = store()
+    marked = _marked_folders(files)
     owner = {"kind": "paper", "id": paper_id or "", "exploration": exploration_id}
     # What the marker also carries for Nova (v9.21.0); not part of who owns it.
     extra = {key: value for key, value in (("ref", paper_ref), ("title", paper_title)) if value}
@@ -989,8 +1005,8 @@ def locate(
         for folder, marker in marked:
             if all(marker.get(key) == value for key, value in owner.items()):
                 if any(marker.get(key) != value for key, value in extra.items()):
-                    _mark(folder, {**marker, **extra})
-                return relative_to_root(folder)
+                    _mark(files, folder, {**marker, **extra})
+                return folder
     exploration = next(
         (
             folder
@@ -1001,18 +1017,16 @@ def locate(
     )
     if exploration is None:
         exploration = _new_owned_folder(
-            root(), {"kind": "exploration", "id": exploration_id}, exploration_name, "Untitled exploration"
+            files, "", {"kind": "exploration", "id": exploration_id}, exploration_name, "Untitled exploration"
         )
     if not paper_id:
-        return relative_to_root(exploration)
-    for child in sorted(exploration.iterdir()):
-        legacy = _marker(child) if child.is_dir() else None
+        return exploration
+    for child in sorted(files.list(exploration), key=lambda each: each.name):
+        legacy = _marker(files, child.path) if child.folder else None
         if legacy == {"kind": "paper", "id": paper_id}:
-            _mark(child, {**owner, **extra})
-            return relative_to_root(child)
-    return relative_to_root(
-        _new_owned_folder(exploration, {**owner, **extra}, paper_title or "", "Untitled paper")
-    )
+            _mark(files, child.path, {**owner, **extra})
+            return child.path
+    return _new_owned_folder(files, exploration, {**owner, **extra}, paper_title or "", "Untitled paper")
 
 
 def locate_source(source_id: str, source_title: str | None = None) -> str:
@@ -1032,14 +1046,15 @@ def locate_source(source_id: str, source_title: str | None = None) -> str:
     Returns:
         The folder's workspace-relative path.
     """
-    marked = _marked_folders()
+    files = store()
+    marked = _marked_folders(files)
     for folder, marker in marked:
         if marker.get("kind") == "source" and marker.get("id") == source_id:
             if source_title and marker.get("title") != source_title:
-                _mark(folder, {**marker, "title": source_title})
-            return relative_to_root(folder)
+                _mark(files, folder, {**marker, "title": source_title})
+            return folder
     library = next((folder for folder, marker in marked if marker.get("kind") == "library"), None)
     if library is None:
-        library = _new_owned_folder(root(), {"kind": "library", "id": "library"}, LIBRARY_FOLDER, LIBRARY_FOLDER)
+        library = _new_owned_folder(files, "", {"kind": "library", "id": "library"}, LIBRARY_FOLDER, LIBRARY_FOLDER)
     owner = {"kind": "source", "id": source_id, **({"title": source_title} if source_title else {})}
-    return relative_to_root(_new_owned_folder(library, owner, source_title or "", "Untitled source"))
+    return _new_owned_folder(files, library, owner, source_title or "", "Untitled source")

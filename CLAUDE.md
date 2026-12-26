@@ -308,8 +308,8 @@ it does not wait on a PyPI release.)*
 - **Run backend:** `uv run astronaut serve` (Python 3.14 in `.venv`; the
   console script comes from the editable src-layout install — `cli.py`).
 - **Optional extras (v7.15.0).** `sources` (sentence-transformers + torch),
-  `pdf` (PyMuPDF), `corpus` (DuckDB) and, since v9.19.0, `lab` (jupyter-client
-  + uv, for Skylab's notebooks) are `[project.optional-dependencies]`,
+  `pdf` (PyMuPDF), `corpus` (DuckDB) and, since v9.19.0, `lab` (httpx +
+  websockets + ruff, for Skylab, a client of a Jupyter server since v10.23.0) are `[project.optional-dependencies]`,
   not core — 83 MB vs 1.0 GB. **Import them only through
   `curious_astronaut.optional.require`, never at module scope**; a test walks the tree and
   fails otherwise. `bin/setup` installs all of them locally.
@@ -447,8 +447,9 @@ The five sessions:
   both gitignored, both *meant* to hold live keys, so failing on them would
   leave the gate permanently red on any machine that has run the app; a key in
   a **tracked** file is still caught. It skips the gitignored `data/` too
-  (since v9.36.0): Skylab's notebook Python lives in `data/skylab-python`,
-  and walking its site-packages hung the scan for 53 minutes. Waive a specific finding in a
+  (since v9.36.0): Skylab's notebook Python lived in `data/skylab-python`
+  until v10.23.0, and walking its site-packages hung the scan for 53 minutes;
+  a stale copy can still be there. Waive a specific finding in a
   `.trivyignore` with a comment saying why and when to revisit — don't raise
   `--severity` or drop the exit code. It still **skips cleanly when `trivy`
   isn't on PATH**, so the gate stays green locally without it; trivy is pinned

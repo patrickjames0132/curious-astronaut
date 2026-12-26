@@ -20,14 +20,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Protocol
-
-from ..workspace import SkylabError
-
-
-class NotReady(SkylabError):
-    """The provider can't start kernels yet (e.g. the notebooks' Python isn't built)."""
 
 
 class KernelConnection(Protocol):
@@ -124,14 +117,15 @@ class KernelConnection(Protocol):
 class KernelProvider(Protocol):
     """Where kernels come from."""
 
-    def start(self, cwd: Path, timeout: float) -> KernelConnection:
+    def start(self, cwd: str, timeout: float) -> KernelConnection:
         """Start a kernel and wait until it answers.
 
         A kernel that never answers is stopped again before this raises, so
         a failed start leaves nothing running.
 
         Args:
-            cwd: Its working directory: the notebook's folder.
+            cwd: Its working directory: the notebook's folder, as the
+                server names it.
             timeout: How long it may take to answer, in seconds.
 
         Returns:

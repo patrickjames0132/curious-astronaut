@@ -1,12 +1,14 @@
 # `src/skylab`
 
 **Skylab** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one global place
-for the reader's notes, as plain Markdown files in a folder on their own disk,
-with a folder per exploration and a subfolder per paper. **Since v9.19.0
+for the reader's notes, as Markdown files with a folder per exploration and
+a subfolder per paper; **since v10.23.0 they live on the reader's Jupyter
+server** (Settings → Skylab), never this machine, and with none set Skylab
+shows a connect prompt instead of its tree. **Since v9.19.0
 (stage 2) it holds notebooks too**: Python cells that run, beside Markdown,
 saved as `.ipynb` (`notebook/`, which has its own README). The backend half is
 `services/skylab/` (its README holds the files-layer decisions: containment,
-the ownership markers, conflicts, the Trash).
+the ownership markers, conflicts, deleting).
 
 ```
 skylab/
@@ -14,12 +16,12 @@ skylab/
                    on the right; owns the tree, the selection and the
                    actions
   FileTree.tsx   — the rows: fold, open, ⌘/⇧-click picks, a folder's +
-                   (new note, notebook, folder), ⋮ (rename, delete to the
-                   system Trash), a right-click's copy, paste, delete (for
+                   (new note, notebook, folder), ⋮ (rename, delete on the
+                   server), a right-click's copy, paste, delete (for
                    the pick), all floating free of the tree; a spinner on a running
                    notebook, and on a folded folder holding one (stage 5)
   NoteEditor.tsx — one note: CodeMirror 6, the KaTeX preview, Undo and
-                   Redo, and the "changed on disk" banner
+                   Redo, and the "changed on the server" banner
   useAutosave.ts — saving a file a moment after each change, never over an
                    edit made elsewhere; shared by notes and notebooks
                    (v9.19.0, lifted out of NoteEditor; the `Autosaver`
@@ -92,12 +94,13 @@ dock in Skylab yet.
 home at review, each in its own accent (`tools/README.md`).
 
 
-**The header says where you are** (v9.21.0, `SkylabCrumbs`): the Skylab
-folder, the folders, and the open file (or the folder whose page is
+**The header says where you are** (v9.21.0, `SkylabCrumbs`): the Jupyter
+server (by its host, since v10.23.0), the folders, and the open file (or the folder whose page is
 showing) as one breadcrumb, which replaced the root alone up here and each
 editor's own path bar below (Patrick). Long paths shorten in the middle,
-the folders first; the whole path on disk is its tooltip, and ⧉ copies it
-(the tree sends `root_path` for that). A folder in it opens its page, as
+the folders first; the whole path is its tooltip, and ⧉ copies it as the
+server names it (the server's address at the top, which the tree sends as
+`root_path`). A folder in it opens its page, as
 the tree does. The header's status lines ("Opening …", "Now in …") keep
 their words beside it, up to a cap, and the breadcrumb gives way.
 ## Nova beside Skylab (v9.21.0, stage 4)
@@ -380,9 +383,9 @@ What follows from that:
 - **A note (or a loose notebook) moved to Skylab's top level or an
   exploration's folder** has no paper: places are words again, and Nova
   answers about it without a paper.
-- **A notebook copied in Finder** keeps the paper it carries, wherever the
+- **A notebook copied in JupyterLab** keeps the paper it carries, wherever the
   copy lands, even into another paper's folder.
-- **A notebook moved in Finder** out of its paper's folder, if it was made
+- **A notebook moved in JupyterLab** out of its paper's folder, if it was made
   before notebooks carried their paper, goes by its new folder: only a move
   made in Skylab gives it its paper first.
 
@@ -405,7 +408,7 @@ show "Opening … in the Reader…" meanwhile.
 its path. Renaming or moving the file, or a folder above it, **in Skylab**
 rewrites those tags in every saved exploration (and in the chats loaded
 here), and its waiting proposals follow it. Not covered:
-- **Moves and renames made in Finder**: the tags keep the old path, so those
+- **Moves and renames made in JupyterLab**: the tags keep the old path, so those
   answers lose their Accept/Reject and links beside the file, and their tags
   open nothing.
 - **A deleted file**: its tags open nothing.
@@ -430,8 +433,9 @@ editor doesn't steal the focus from that rename.
 Rename is in place, like the rail's rows (Enter or blur commits, Esc
 abandons). Renaming a folder carries the selection, the unfolded folders and
 the open note along with it (`movedPath`). **🗑 Delete acts at once**, like
-the rail's own Delete, and sends the item to the system Trash rather than
-deleting it for good (its tooltip says so), so a slip can be put back. Two
+the rail's own Delete. Since v10.23.0 it is the Jupyter server's delete,
+into its trash where it keeps one (its tooltip says so); until then it was
+the system Trash, so a slip could always be put back. Two
 confirmations were tried at review, a sentence with two buttons and then the
 row itself turned into Trash / ✕, and Patrick found both awkward. **A
 confirmation is a OnePager ticket for the whole app** (explorations, threads
@@ -520,8 +524,16 @@ the container query that dropped its words when narrow and its tour stop.
 Things are made from a folder's **+** and the empty page's buttons.
 
 The tree is re-read after every change and **whenever the window regains
-focus**, so notes made or moved in Finder show up on return. A refusal from
-the server (a name taken, a note gone) shows in the header.
+focus**, so notes made or moved in JupyterLab show up on return, and when
+Settings closes, so a server set there shows its files at once. A refusal
+from the server (a name taken, a note gone) shows in the header.
+
+**No Jupyter server set** (v10.23.0, Patrick's call: a connect prompt): the
+tree comes back 409 `noServer` (`needsServer`), and the whole body says
+Skylab works on a Jupyter server, how to start one
+(`jupyter server --ContentsManager.allow_hidden=True`, or the kernel image),
+with **Open Settings** at Skylab's section. A paper's Skylab card opens it
+the same way, since its folder can't be found without a server.
 
 ## The note
 
@@ -543,14 +555,14 @@ the server (a name taken, a note gone) shows in the header.
   Below 900px it stacks under the note.
 - **Autosave**: `SAVE_DELAY_MS` (700ms) after the last keystroke. The status
   line says Editing…, Saving…, Saved, Couldn't save (with the reason on
-  hover) or Changed on disk.
+  hover) or Changed elsewhere.
 - **It never clobbers an edit made elsewhere.** Every save names the
   version the note was read at: its modification time, kept as the string
   the server sent. As a number it was rounded (19 digits, past 2^53), and
   every save was a false conflict (`docs/bugs/`). If the file changed since,
   because another editor or a sync client touched it, the server answers 409
-  and a banner offers **Keep this version** (save again, naming the time on
-  disk) or **Load the one on disk**. Autosave waits while the banner is up.
+  and a banner offers **Keep this version** (save again, naming the time the
+  server has) or **Load the saved one**. Autosave waits while the banner is up.
 - **Leaving a note sends a save still waiting** (unmount). Skylab calls the
   editor's `flush()` before renaming the open note or a folder above it, so
   the save can't land under the old path and resurrect it, and `discard()`
@@ -584,7 +596,7 @@ Two readings worth knowing (`highlight.ts`):
 `tour/steps.ts` has a **SKYLAB_TOUR**, auto-run on the first open under
 `TOUR_KEYS.skylab`. Reorganized in v9.49.0 (Patrick: thin, out of order, and
 pointing at a folded tree) to run in the order the work does: what Skylab
-is and its two ways in; the files (the folder on disk, then the tree, whose
+is and its two ways in; the files (the server they're on, then the tree, whose
 stop also says what a note and a notebook are, since v9.53.0 dropped the
 stop on the + Note / + Notebook / + Folder row along with the row);
 writing a note; running a notebook; then Nova (what it reads, Chat with

@@ -9,18 +9,18 @@
  * the bar's others; Autonomous wears a dot on it, as a model picked for a
  * chat does. What it sets lives in `runSettings`.
  *
- * The warning is the OnePager's (decision 4, 2026-12-09): on this computer,
- * Autonomous runs model-written code with the reader's own permissions, and
- * the switch says so where it's turned on. Since stage 7 (v10.18.0) notebooks
- * can run on a Jupyter server instead, and then the warning says where the
- * code runs, and what it can reach, rather than warn.
+ * Where the code runs is said where Autonomous is turned on (the OnePager's
+ * decision 4, 2026-12-09, when it warned that code ran on this computer with
+ * the reader's permissions). Since v10.23.0 notebooks run only on the
+ * reader's Jupyter server, so the note names that server and what the code
+ * can reach, or says none is set yet.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useEffect, useState } from 'react'
-import { fetchSkylabPython, type SkylabRunMode } from '../api'
+import { fetchSkylabServer, type SkylabRunMode } from '../api'
 import { usePresence } from '../ui/usePresence'
 import { BUDGET_BOUNDS, setRunSettings, useRunSettings, type RunBudget } from './runSettings'
 
@@ -157,16 +157,15 @@ export default function RunModePicker({
   const { mode, budget } = useRunSettings()
   const popover = usePresence(open)
   const autonomous = mode === 'autonomous'
-  // Where notebooks run, asked each time the warning shows: Settings may
-  // have changed it since. Unknown (or unanswered) reads as this computer,
-  // the case that needs the warning.
+  // Where notebooks run, asked each time the note shows: Settings may have
+  // changed it since.
   const [server, setServer] = useState<string | null>(null)
   useEffect(() => {
     if (!open || !autonomous) return
     let current = true
-    fetchSkylabPython()
-      .then((python) => {
-        if (current) setServer(python.server ?? null)
+    fetchSkylabServer()
+      .then((status) => {
+        if (current) setServer(status.server)
       })
       .catch(() => {})
     return () => {
@@ -229,18 +228,16 @@ export default function RunModePicker({
           ))}
           {autonomous && (
             <>
-              {/* Stage 7 (v10.18.0): with a Jupyter server set, the code runs
-                  there, so this says where instead of warning (Patrick,
-                  2026-12-09; the OnePager's stage 7). */}
+              {/* Stage 7: the code runs on the Jupyter server (only there
+                  since v10.23.0), so this says where, and what it reaches. */}
               {server ? (
                 <p className="run-warning remote" role="note">
                   Nova’s code runs on your Jupyter server at {server}: it reaches what that machine
-                  and its mounted folder let it, not this device.
+                  lets it, not this device.
                 </p>
               ) : (
                 <p className="run-warning" role="note">
-                  Nova’s code runs on this device with your permissions, as a script you ran would.
-                  To keep it off this device, run notebooks on a Jupyter server (Settings → Skylab).
+                  Nova runs code on your Jupyter server, and none is set yet (Settings → Skylab).
                 </p>
               )}
               <div className="run-budget" role="group" aria-label="Each answer’s budget">

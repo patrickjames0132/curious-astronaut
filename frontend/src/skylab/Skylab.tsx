@@ -32,6 +32,7 @@ import {
   copySkylabEntry,
   createSkylabNotebook,
   fetchSkylabTree,
+  needsServer,
   moveSkylabEntry,
   renameSkylabEntry,
   trashSkylabEntry,
@@ -105,6 +106,11 @@ interface SkylabProps {
    *  (Chat); absent while Nova isn't set up, which hides the highlight
    *  menu (v9.55.0). */
   onAssistant?: (quote?: PassageQuote) => void
+  /** Open Settings at Skylab, for the connect prompt (v10.23.0). */
+  onOpenSettings?: () => void
+  /** Whether Settings is open: Skylab looks again when it closes, so a
+   *  server set there shows its files at once. */
+  settingsOpen?: boolean
 }
 
 /**
@@ -146,6 +152,8 @@ export default function Skylab({
   children,
   tourStage,
   onAssistant,
+  onOpenSettings,
+  settingsOpen = false,
 }: SkylabProps) {
   const dispatch = useAppDispatch()
   const provider = useAppSelector((state) => state.workspace.provider)
@@ -153,6 +161,9 @@ export default function Skylab({
   const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
+  // No Jupyter server set (v10.23.0): Skylab's files live on one, so it says
+  // where to set one instead of showing an empty tree.
+  const [noServer, setNoServer] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [selected, setSelected] = useState<string | null>(null)
   const [openNote, setOpenNote] = useState<string | null>(null)
@@ -248,15 +259,20 @@ export default function Skylab({
     if (treeShown && filesDialog.current?.open) filesDialog.current.close()
   }, [treeShown])
 
-  /** Read the tree again from disk; the reader may have changed it in Finder. */
+  /** Read the tree again from the server; the reader may have changed it in JupyterLab. */
   const reload = useCallback(async () => {
     try {
       const next = await fetchSkylabTree()
       setTree(next)
       setFailure('')
+      setNoServer(false)
       return next
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error))
+      if (needsServer(error)) {
+        setTree(null)
+        setFailure('')
+        setNoServer(true)
+      } else setFailure(error instanceof Error ? error.message : String(error))
       return null
     }
   }, [])
@@ -272,7 +288,14 @@ export default function Skylab({
     setOpenNote(/\.(md|ipynb)$/i.test(at) ? at : null)
   }, [at, atSeq, reload])
 
-  // Coming back to the window re-reads the tree: notes made or moved in Finder show up.
+  // Settings closing re-reads the tree: a server set there shows its files.
+  const settingsWasOpen = useRef(settingsOpen)
+  useEffect(() => {
+    if (settingsWasOpen.current && !settingsOpen) void reload()
+    settingsWasOpen.current = settingsOpen
+  }, [settingsOpen, reload])
+
+  // Coming back to the window re-reads the tree: notes made or moved in JupyterLab show up.
   useEffect(() => {
     const onFocus = () => void reload()
     window.addEventListener('focus', onFocus)
@@ -720,161 +743,181 @@ export default function Skylab({
           </button>
         </span>
       </header>
-      <div className="skylab-body">
-        {/* One panel whose width animates between open and folded (v9.20.1,
+      {noServer ? (
+        <div className="skylab-no-server" role="status">
+          <SkylabIcon size={40} />
+          <h2>Skylab works on a Jupyter server</h2>
+          <p>
+            Your notes and notebooks live in its folder, and notebooks run there. Set its address
+            and token in Settings → Skylab → Jupyter server.
+          </p>
+          <p className="skylab-no-server-how">
+            No server yet? Run <code>jupyter server --ContentsManager.allow_hidden=True</code>, or
+            Curious Astronaut’s kernel image in Docker (see <code>docs/docker.md</code>).
+          </p>
+          {onOpenSettings && (
+            <button type="button" className="skylab-start" onClick={onOpenSettings}>
+              Open Settings
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="skylab-body">
+          {/* One panel whose width animates between open and folded (v9.20.1,
             Patrick: smooth). Its contents keep their open width in an inner
             layer, so folding clips them away rather than reflowing them, and
             they fade as they go. No animation mid-drag: the edge tracks the
             pointer. */}
-        <nav
-          className={`skylab-side${treeShown ? '' : ' folded'}${treePanel.dragging ? ' dragging' : ''}`}
-          style={{ width: treeShown ? treePanel.width : TREE_FOLDED_WIDTH }}
-          // Folded, the tour's files stop finds nothing and is skipped.
-          data-tour={treeShown ? 'skylab-tree' : undefined}
-          aria-label="Skylab files"
-        >
-          {/* Folded, the strip's purple folder opens the files in a modal
+          <nav
+            className={`skylab-side${treeShown ? '' : ' folded'}${treePanel.dragging ? ' dragging' : ''}`}
+            style={{ width: treeShown ? treePanel.width : TREE_FOLDED_WIDTH }}
+            // Folded, the tour's files stop finds nothing and is skipped.
+            data-tour={treeShown ? 'skylab-tree' : undefined}
+            aria-label="Skylab files"
+          >
+            {/* Folded, the strip's purple folder opens the files in a modal
               beside it (Patrick, 2026-12-15), as the folded rail's bubble
               opens the explorations; » at its foot unfolds the panel. */}
-          {!treeShown && (
-            <button
-              type="button"
-              className={`skylab-side-reopen${filesDialogOpen ? ' active' : ''}`}
-              onClick={(event) => {
-                const place = event.currentTarget.getBoundingClientRect()
-                setFilesDialogAt({ left: place.right + 6, top: place.top })
-                filesDialog.current?.showModal()
-              }}
-              title="File Explorer"
+            {!treeShown && (
+              <button
+                type="button"
+                className={`skylab-side-reopen${filesDialogOpen ? ' active' : ''}`}
+                onClick={(event) => {
+                  const place = event.currentTarget.getBoundingClientRect()
+                  setFilesDialogAt({ left: place.right + 6, top: place.top })
+                  filesDialog.current?.showModal()
+                }}
+                title="File Explorer"
+                aria-label="File Explorer"
+                aria-haspopup="dialog"
+                aria-expanded={filesDialogOpen}
+                aria-controls={filesDialogId}
+              >
+                <FolderGlyph open={false} />
+              </button>
+            )}
+            <div
+              className="skylab-side-inner"
+              style={{ width: treePanel.width }}
+              inert={!treeShown}
+              aria-hidden={!treeShown}
+            >
+              {!filesDialogOpen && treeView}
+            </div>
+            <dialog
+              ref={filesDialog}
+              id={filesDialogId}
+              className="explorations-dialog skylab-files-dialog"
+              style={
+                filesDialogAt
+                  ? {
+                      left: `max(8px, min(${filesDialogAt.left}px, calc(100vw - 374px)))`,
+                      top: `${filesDialogAt.top}px`,
+                      maxHeight: `calc(100dvh - ${filesDialogAt.top + 16}px)`,
+                    }
+                  : undefined
+              }
               aria-label="File Explorer"
-              aria-haspopup="dialog"
-              aria-expanded={filesDialogOpen}
-              aria-controls={filesDialogId}
+              onClose={() => setFilesDialogAt(null)}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) filesDialog.current?.close()
+              }}
             >
-              <FolderGlyph open={false} />
-            </button>
-          )}
-          <div
-            className="skylab-side-inner"
-            style={{ width: treePanel.width }}
-            inert={!treeShown}
-            aria-hidden={!treeShown}
-          >
-            {!filesDialogOpen && treeView}
-          </div>
-          <dialog
-            ref={filesDialog}
-            id={filesDialogId}
-            className="explorations-dialog skylab-files-dialog"
-            style={
-              filesDialogAt
-                ? {
-                    left: `max(8px, min(${filesDialogAt.left}px, calc(100vw - 374px)))`,
-                    top: `${filesDialogAt.top}px`,
-                    maxHeight: `calc(100dvh - ${filesDialogAt.top + 16}px)`,
-                  }
-                : undefined
-            }
-            aria-label="File Explorer"
-            onClose={() => setFilesDialogAt(null)}
-            onKeyDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) filesDialog.current?.close()
-            }}
-          >
-            <div className="explorations-dialog-content">
-              <div className="explorations-dialog-header">
-                <p className="rail-heading">Files</p>
-                <button
-                  type="button"
-                  aria-label="Close the files"
-                  onClick={() => filesDialog.current?.close()}
-                >
-                  ×
-                </button>
+              <div className="explorations-dialog-content">
+                <div className="explorations-dialog-header">
+                  <p className="rail-heading">Files</p>
+                  <button
+                    type="button"
+                    aria-label="Close the files"
+                    onClick={() => filesDialog.current?.close()}
+                  >
+                    ×
+                  </button>
+                </div>
+                {filesDialogOpen && treeView}
               </div>
-              {filesDialogOpen && treeView}
+            </dialog>
+            <div className="skylab-side-foot">
+              <button
+                type="button"
+                className="skylab-fold"
+                onClick={() => foldTree(!treeShown)}
+                title={treeShown ? 'Hide the files' : 'Show the files'}
+                aria-label={treeShown ? 'Hide the files' : 'Show the files'}
+                aria-expanded={treeShown}
+              >
+                {treeShown ? '«' : '»'}
+              </button>
             </div>
-          </dialog>
-          <div className="skylab-side-foot">
-            <button
-              type="button"
-              className="skylab-fold"
-              onClick={() => foldTree(!treeShown)}
-              title={treeShown ? 'Hide the files' : 'Show the files'}
-              aria-label={treeShown ? 'Hide the files' : 'Show the files'}
-              aria-expanded={treeShown}
-            >
-              {treeShown ? '«' : '»'}
-            </button>
-          </div>
-          <div
-            className="skylab-side-handle"
-            onPointerDown={treePanel.onHandlePointerDown}
-            title={
-              treeShown
-                ? 'Drag to resize the files; drag it narrow to fold them away'
-                : 'Drag to open the files'
-            }
-            aria-hidden="true"
-          />
-        </nav>
-        <div className="skylab-main" data-tour="skylab-note" ref={fileArea}>
-          {children}
-          {/* Where this file's earlier chats with Nova are, when they're in
+            <div
+              className="skylab-side-handle"
+              onPointerDown={treePanel.onHandlePointerDown}
+              title={
+                treeShown
+                  ? 'Drag to resize the files; drag it narrow to fold them away'
+                  : 'Drag to open the files'
+              }
+              aria-hidden="true"
+            />
+          </nav>
+          <div className="skylab-main" data-tour="skylab-note" ref={fileArea}>
+            {children}
+            {/* Where this file's earlier chats with Nova are, when they're in
               another exploration (v9.21.0), as in Nova's panel. */}
-          {openNote && /\.(md|ipynb)$/i.test(openNote) && <EarlierChatsBanner path={openNote} />}
-          {openNote && openIsNotebook ? (
-            <NotebookEditor
-              key={openNote}
-              path={openNote}
-              controls={editor}
-              onMissing={() => {
-                setOpenNote(null)
-                void reload()
-              }}
-            />
-          ) : openNote ? (
-            <NoteEditor
-              key={openNote}
-              path={openNote}
-              preview={preview}
-              controls={editor}
-              onMissing={() => {
-                setOpenNote(null)
-                void reload()
-              }}
-            />
-          ) : (
-            <div className="skylab-empty">
-              <SkylabIcon size={44} />
-              <p>
-                {selectedEntry?.kind === 'folder'
-                  ? `Nothing open in ${rowName(selectedEntry)} yet.`
-                  : 'Pick a note or notebook on the left, or start one.'}
-              </p>
-              <div className="skylab-start-row">
-                <button
-                  type="button"
-                  className="skylab-start"
-                  onClick={() => void newNote(folder)}
-                  title={`New note in ${folderName}`}
-                >
-                  + New Note
-                </button>
-                <button
-                  type="button"
-                  className="skylab-start"
-                  onClick={() => void newNotebook(folder)}
-                  title={`New notebook in ${folderName}`}
-                >
-                  + New Notebook
-                </button>
+            {openNote && /\.(md|ipynb)$/i.test(openNote) && <EarlierChatsBanner path={openNote} />}
+            {openNote && openIsNotebook ? (
+              <NotebookEditor
+                key={openNote}
+                path={openNote}
+                controls={editor}
+                onMissing={() => {
+                  setOpenNote(null)
+                  void reload()
+                }}
+              />
+            ) : openNote ? (
+              <NoteEditor
+                key={openNote}
+                path={openNote}
+                preview={preview}
+                controls={editor}
+                onMissing={() => {
+                  setOpenNote(null)
+                  void reload()
+                }}
+              />
+            ) : (
+              <div className="skylab-empty">
+                <SkylabIcon size={44} />
+                <p>
+                  {selectedEntry?.kind === 'folder'
+                    ? `Nothing open in ${rowName(selectedEntry)} yet.`
+                    : 'Pick a note or notebook on the left, or start one.'}
+                </p>
+                <div className="skylab-start-row">
+                  <button
+                    type="button"
+                    className="skylab-start"
+                    onClick={() => void newNote(folder)}
+                    title={`New note in ${folderName}`}
+                  >
+                    + New Note
+                  </button>
+                  <button
+                    type="button"
+                    className="skylab-start"
+                    onClick={() => void newNotebook(folder)}
+                    title={`New notebook in ${folderName}`}
+                  >
+                    + New Notebook
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {onAssistant && selection && (
         <SelectionMenu
           selection={selection}

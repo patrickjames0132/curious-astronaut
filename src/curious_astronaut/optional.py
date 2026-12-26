@@ -6,8 +6,8 @@ Importing the packages that only some installs have.
 Four capabilities are optional extras (see ``pyproject.toml``): ``sources``
 (sentence-transformers + torch, for searching your own uploads), ``pdf``
 (PyMuPDF, for mining figures), ``corpus`` (DuckDB, for the offline S2
-citations corpus), and ``lab`` (jupyter-client + uv, for running Skylab's
-notebooks, since v9.19.0). Together they are the difference between a 1.0 GB install
+citations corpus), and ``lab`` (httpx + websockets + ruff, for Skylab's
+notebooks on its Jupyter server, since v9.19.0). Together they are the difference between a 1.0 GB install
 and an 83 MB one, and a reader who only wants the graph and the teacher needs
 none of them — see ``docs/first-run.md``.
 
@@ -109,7 +109,7 @@ def available(extra: str) -> bool:
         "sources": ("sentence_transformers",),
         "pdf": ("fitz",),
         "corpus": ("duckdb",),
-        "lab": ("jupyter_client", "uv", "ruff"),
+        "lab": ("httpx", "websockets", "ruff"),
     }
     return all(_importable(name) for name in modules[extra])
 

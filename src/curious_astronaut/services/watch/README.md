@@ -149,7 +149,8 @@ the exploration you just opened says nothing.
   thread on screen and its card; a lesson left open (a course's `openId`);
   a chat whose last turn is the reader's, a question nothing answered; and
   the newest notebook in the exploration's Skylab folders
-  (`workspace.folders_of`) whose saved outputs hold an error. Any other
+  (`workspace.folders_of`, walked with `workspace.files_under` since
+  v10.23.0, so it reads them wherever the Skylab folder is) whose saved outputs hold an error. Any other
   exploration with new findings gets one line (`elsewhere`).
 - **The step to start with**: by a fixed order (unanswered questions,
   failed notebooks, the new papers, open lessons, back to what was on

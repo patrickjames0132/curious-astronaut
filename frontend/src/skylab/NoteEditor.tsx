@@ -262,12 +262,12 @@ export default function NoteEditor({ path, preview, onMissing, controls }: NoteE
         </div>
         {state === 'conflict' && (
           <div className="skylab-conflict" role="alert">
-            <span>This note changed on disk since you opened it.</span>
+            <span>This note changed on the server since you opened it.</span>
             <button type="button" onClick={keepMine}>
               Keep this version
             </button>
             <button type="button" onClick={() => void loadTheirs()}>
-              Load the one on disk
+              Load the saved one
             </button>
           </div>
         )}

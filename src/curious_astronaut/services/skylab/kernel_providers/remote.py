@@ -1,24 +1,22 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Kernels on a Jupyter server the reader runs (v10.18.0, the Lab's stage 7):
-in a Docker container on this machine, or on their own AWS. Skylab is given
-the server's address and token (``skylab.kernel_server``), and nothing else
-about it, so the app never drives Docker and never needs to know where the
-server is.
+Kernels on a Jupyter server the reader runs (v10.18.0, the Lab's stage 7;
+since v10.23.0 the only place they run): in a Docker container on this
+machine, or on their own AWS. Skylab is given the server's address and token
+(``skylab.kernel_server``, see ``../server.py``), and nothing else about it,
+so the app never drives Docker and never needs to know where the server is.
 
 **The kernel gateway API**, which plain Jupyter servers and Jupyter
 Enterprise Gateway share: ``POST /api/kernels`` starts one, its messages
 travel over the websocket at ``/api/kernels/<id>/channels`` (JSON, each
 tagged with its ``channel``), and interrupt, restart and shutdown are REST
-calls. The token goes in the ``Authorization`` header, never the URL, so it
-stays out of the server's access logs.
+calls.
 
-**Files stay the app's.** The server's root folder must be Skylab's folder,
-mounted: a kernel is started at the notebook folder's workspace-relative
-path, which the server turns into its working directory. A server that
-mounts nothing still runs code, but its relative paths find nothing
-(syncing files to such a server is stage 7's step 3).
+**The files are the server's too** (v10.23.0): Skylab's folder *is* the
+server's, read and written over its contents API (``../stores/jupyter.py``),
+so a kernel started at the notebook folder's server path finds the notebook's
+neighbours where they are. Nothing is mounted or copied by the app.
 
 **One reader per connection.** A daemon thread receives every frame and
 sorts it onto the iopub or shell inbox, which ``get_iopub_msg`` and
@@ -40,27 +38,18 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 import queue
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from ....optional import require
-from ..workspace import SkylabError
-from .base import NotReady
+from ..server import JupyterServer, JupyterServerError
 
 logger = logging.getLogger(__name__)
-
-#: How long a plain REST call may take, in seconds.
-REQUEST_TIMEOUT = 10.0
 
 #: How often the reader looks up from the websocket, in seconds: also how
 #: long a closing connection may take to notice.
@@ -77,206 +66,10 @@ PROTOCOL_VERSION = "5.3"
 _CLOSED: dict[str, Any] = {"closed": True}
 
 
-class KernelServerError(SkylabError):
-    """The Jupyter server couldn't be reached, or refused what was asked."""
-
-    def __init__(self, message: str, status: int | None = None) -> None:
-        """Say what went wrong.
-
-        Args:
-            message: Why, for the reader.
-            status: The server's HTTP status, when it answered at all.
-        """
-        super().__init__(message)
-        self.status = status
-
-
-@dataclass(frozen=True)
-class KernelServer:
-    """Where a Jupyter server is, and how to get in."""
-
-    #: Its base URL, with no trailing slash (``http://127.0.0.1:8888``).
-    url: str
-    token: str
-
-    @classmethod
-    def parse(cls, url: str, token: str = "") -> KernelServer:
-        """Read the address a reader typed or pasted.
-
-        Jupyter prints its address as ``http://127.0.0.1:8888/lab?token=…``,
-        so a pasted one is taken as it comes: the token is read from the
-        query when none is given, and a trailing ``/lab`` or ``/tree`` (the
-        web pages, not the API) is dropped.
-
-        Args:
-            url: The address.
-            token: The token; taken from the address when empty.
-
-        Returns:
-            The server.
-
-        Raises:
-            KernelServerError: The address isn't an http(s) URL.
-        """
-        parts = urlsplit(url.strip())
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise KernelServerError(
-                "The Jupyter server's address should start with http:// or https://."
-            )
-        if not token.strip():
-            token = parse_qs(parts.query).get("token", [""])[0]
-        path = parts.path.rstrip("/")
-        for page in ("/lab", "/tree"):
-            if path.endswith(page):
-                path = path[: -len(page)]
-        return cls(urlunsplit((parts.scheme, parts.netloc, path, "", "")), token.strip())
-
-    @property
-    def host(self) -> str:
-        """Its host and port, to name it to the reader.
-
-        Returns:
-            ``host:port`` as typed.
-        """
-        return urlsplit(self.url).netloc
-
-    @property
-    def plain_text_warning(self) -> str | None:
-        """Why this address isn't safe, if it isn't.
-
-        The token is remote code execution on the server's machine, and
-        plain ``http`` sends it, and every cell, readable by anyone on the
-        network between. Loopback never leaves this machine (an SSH or SSM
-        tunnel arrives there too), so it is fine.
-
-        Returns:
-            The warning, or None for ``https`` or a loopback address.
-        """
-        parts = urlsplit(self.url)
-        if parts.scheme == "https":
-            return None
-        hostname = parts.hostname or ""
-        if hostname == "localhost":
-            return None
-        try:
-            if ipaddress.ip_address(hostname).is_loopback:
-                return None
-        except ValueError:
-            pass
-        return (
-            "This address is plain http to another machine: the token and your code "
-            "cross the network unencrypted. Use https, or a tunnel (SSH, SSM) to localhost."
-        )
-
-    def _headers(self) -> dict[str, str]:
-        """The headers every request carries.
-
-        Returns:
-            The token's ``Authorization`` header, when there is a token.
-        """
-        return {"Authorization": f"token {self.token}"} if self.token else {}
-
-    def request(
-        self,
-        method: str,
-        endpoint: str,
-        timeout: float = REQUEST_TIMEOUT,
-        body: dict[str, Any] | None = None,
-    ) -> Any:
-        """Call the server's REST API.
-
-        Args:
-            method: The HTTP method.
-            endpoint: The API path, from ``/api``.
-            timeout: How long it may take, in seconds.
-            body: The JSON body, if any.
-
-        Returns:
-            The parsed JSON reply, or None for an empty one.
-
-        Raises:
-            KernelServerError: The server couldn't be reached, refused the
-                token, or answered with an error.
-        """
-        httpx = require("httpx", "lab")
-        try:
-            response = httpx.request(
-                method,
-                self.url + endpoint,
-                headers=self._headers(),
-                json=body,
-                timeout=timeout,
-            )
-        except httpx.HTTPError as error:
-            raise KernelServerError(
-                f"Couldn't reach the Jupyter server at {self.host}: {error}"
-            ) from error
-        if response.status_code in (401, 403):
-            raise KernelServerError(
-                f"The Jupyter server at {self.host} refused the token.", response.status_code
-            )
-        if response.is_error:
-            detail = response.text.strip()[:200]
-            raise KernelServerError(
-                f"The Jupyter server at {self.host} answered {response.status_code}: {detail}",
-                response.status_code,
-            )
-        return response.json() if response.content else None
-
-    def check(self) -> dict[str, Any]:
-        """Whether the server answers and accepts the token.
-
-        Returns:
-            ``{kernel}``: the server's default kernel's name (``python3``).
-        """
-        specs = self.request("GET", "/api/kernelspecs")
-        return {"kernel": specs.get("default", "") if isinstance(specs, dict) else ""}
-
-    def socket_url(self, kernel_id: str, session: str) -> str:
-        """The websocket address of a kernel's channels.
-
-        Args:
-            kernel_id: The server's id for the kernel.
-            session: Our session id, which the server echoes in replies.
-
-        Returns:
-            ``ws(s)://…/api/kernels/<id>/channels?session_id=…``.
-        """
-        scheme = "wss" if self.url.startswith("https") else "ws"
-        rest = self.url.split("://", 1)[1]
-        return f"{scheme}://{rest}/api/kernels/{kernel_id}/channels?session_id={session}"
-
-    def connect(self, kernel_id: str, session: str) -> Any:
-        """Open a kernel's websocket.
-
-        Args:
-            kernel_id: The server's id for the kernel.
-            session: Our session id.
-
-        Returns:
-            The open ``websockets`` connection.
-
-        Raises:
-            KernelServerError: The socket wouldn't open.
-        """
-        client = require("websockets.sync.client", "lab")
-        try:
-            return client.connect(
-                self.socket_url(kernel_id, session),
-                additional_headers=self._headers(),
-                open_timeout=REQUEST_TIMEOUT,
-                max_size=None,  # a plot's PNG arrives as one message
-            )
-        except Exception as error:
-            raise KernelServerError(
-                f"Couldn't open the kernel's connection on {self.host}: {error}"
-            ) from error
-
-
 class RemoteConnection:
     """One kernel on a Jupyter server, over its websocket."""
 
-    def __init__(self, server: KernelServer, kernel_id: str, socket: Any, session: str) -> None:
+    def __init__(self, server: JupyterServer, kernel_id: str, socket: Any, session: str) -> None:
         """Wrap a started kernel and start reading its socket.
 
         Args:
@@ -343,7 +136,7 @@ class RemoteConnection:
             Its message id.
 
         Raises:
-            KernelServerError: The connection is closed.
+            JupyterServerError: The connection is closed.
         """
         message_id = uuid.uuid4().hex
         header = {
@@ -362,12 +155,12 @@ class RemoteConnection:
             "channel": "shell",
         }
         if self._closed.is_set():
-            raise KernelServerError(f"The kernel on {self._server.host} has stopped.")
+            raise JupyterServerError(f"The kernel on {self._server.host} has stopped.")
         try:
             with self._send_lock:
                 self._socket.send(json.dumps(message))
         except Exception as error:
-            raise KernelServerError(
+            raise JupyterServerError(
                 f"The kernel on {self._server.host} is unreachable: {error}"
             ) from error
         return message_id
@@ -431,12 +224,12 @@ class RemoteConnection:
             The message.
 
         Raises:
-            KernelServerError: The connection closed.
+            JupyterServerError: The connection closed.
         """
         message = inbox.get(timeout=timeout) if timeout > 0 else inbox.get_nowait()
         if message is _CLOSED:
             inbox.put(_CLOSED)  # every later read sees it too
-            raise KernelServerError("The kernel's connection closed.")
+            raise JupyterServerError("The kernel's connection closed.")
         return message
 
     def get_iopub_msg(self, timeout: float) -> dict[str, Any]:
@@ -465,29 +258,41 @@ class RemoteConnection:
         """Wait until the kernel answers a kernel_info request.
 
         A kernel still starting drops requests, so one is sent every
-        :data:`READY_RETRY_SECONDS` until a reply to any of them arrives.
-        Other shell replies met meanwhile are dropped: nothing waits for
-        them while the pool's reader is stopped.
+        :data:`READY_RETRY_SECONDS` until it has answered on **both**
+        channels: the shell reply, and an output-channel message (the
+        ``status`` every request causes) from any of them. The shell reply
+        alone isn't enough: after a restart the server can still be joining
+        the new kernel's output channel, and a cell sent then loses its
+        output, its "done" with it, so it waits for ever (v10.23.0, found
+        when the kernel tests moved onto a server; JupyterLab "nudges" for
+        the same reason). Other messages met meanwhile are dropped: nothing
+        waits for them while the pool's reader is stopped.
 
         Args:
             timeout: How long it may take, in seconds.
 
         Raises:
-            KernelServerError: It didn't answer in time.
+            JupyterServerError: It didn't answer in time.
         """
         deadline = time.monotonic() + timeout
         asked: set[str] = set()
+        answered = {"shell": False, "iopub": False}
         while time.monotonic() < deadline:
             asked.add(self._send("kernel_info_request", {}))
             retry = min(deadline, time.monotonic() + READY_RETRY_SECONDS)
             while time.monotonic() < retry:
-                try:
-                    reply = self.get_shell_msg(max(0.01, retry - time.monotonic()))
-                except queue.Empty:
-                    break
-                if reply.get("parent_header", {}).get("msg_id") in asked:
+                for channel, inbox in (("shell", self._shell), ("iopub", self._iopub)):
+                    while not answered[channel]:
+                        try:
+                            message = self._take(inbox, 0)
+                        except queue.Empty:
+                            break
+                        if message.get("parent_header", {}).get("msg_id") in asked:
+                            answered[channel] = True
+                if all(answered.values()):
                     return
-        raise KernelServerError(
+                time.sleep(0.02)
+        raise JupyterServerError(
             f"The kernel on {self._server.host} didn't answer within {timeout:.0f}s."
         )
 
@@ -524,63 +329,40 @@ class RemoteConnection:
         restarted) is fine: it's gone either way.
 
         Raises:
-            KernelServerError: The server couldn't be asked.
+            JupyterServerError: The server couldn't be asked.
         """
         self.close()
         try:
             self._server.request("DELETE", f"/api/kernels/{self._kernel_id}")
-        except KernelServerError as error:
+        except JupyterServerError as error:
             if error.status != 404:
                 raise
 
 
 class RemoteProvider:
-    """Starts kernels on a Jupyter server whose root is Skylab's folder."""
+    """Starts kernels on the Jupyter server that holds Skylab's folder."""
 
-    def __init__(self, server: KernelServer, root: Path) -> None:
+    def __init__(self, server: JupyterServer) -> None:
         """Make the provider.
 
         Args:
             server: The Jupyter server.
-            root: Skylab's folder here, which the server's root mirrors.
         """
         self._server = server
-        self._root = root
 
-    def _api_path(self, cwd: Path) -> str:
-        """A notebook folder's path as the server names it.
-
-        Args:
-            cwd: The folder, here.
-
-        Returns:
-            Its path relative to Skylab's folder, with forward slashes
-            (empty for the folder itself).
-
-        Raises:
-            NotReady: The folder isn't inside Skylab's folder.
-        """
-        try:
-            relative = cwd.resolve().relative_to(self._root.resolve())
-        except ValueError as error:
-            raise NotReady(
-                "Only notebooks inside Skylab's folder run on a Jupyter server."
-            ) from error
-        posix = PurePosixPath(*relative.parts)
-        return "" if str(posix) == "." else str(posix)
-
-    def start(self, cwd: Path, timeout: float) -> RemoteConnection:
+    def start(self, cwd: str, timeout: float) -> RemoteConnection:
         """Start a kernel on the server, in the notebook's folder, and wait until it answers.
 
         Args:
-            cwd: The notebook's folder, here.
+            cwd: The notebook's folder, as the server names it (relative
+                to its root).
             timeout: How long it may take to answer, in seconds.
 
         Returns:
             The ready kernel's connection.
         """
         started = self._server.request(
-            "POST", "/api/kernels", timeout, {"path": self._api_path(cwd)}
+            "POST", "/api/kernels", timeout, {"path": cwd}
         )
         kernel_id = str(started["id"])
         session = uuid.uuid4().hex
@@ -595,7 +377,7 @@ class RemoteProvider:
                 connection.close()
             try:
                 self._server.request("DELETE", f"/api/kernels/{kernel_id}")
-            except KernelServerError:
+            except JupyterServerError:
                 logger.warning(
                     "Couldn't stop a kernel that never answered on %s", self._server.host
                 )

@@ -21,8 +21,10 @@ Then dig in:
   reads from your own copy of its PDF, once you upload it.
 - **Criticisms**: the weaknesses later papers found, quoted from the papers that
   raised them.
-- **Skylab**: your notes and Python notebooks, as plain files in a folder on
-  your machine, one folder per exploration and paper. Nova works beside them:
+- **Skylab**: your notes and Python notebooks, on a Jupyter server of your
+  own (the repo's kernel image in Docker, or any `jupyter server` started
+  with `--ContentsManager.allow_hidden=True`), one folder per exploration
+  and paper. Nova works beside them:
   it reads the paper, explains it in code, fixes a failing cell, and proposes
   its changes inline for you to accept or reject.
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
@@ -60,7 +62,7 @@ A few heavier features are optional extras:
 | `pdf` | figures and tables mined from PDFs, and the Reader's PDF view | +54 MB |
 | `corpus` | an offline Semantic Scholar citations corpus | +44 MB |
 | `sources` | search over your own uploaded books and PDFs | +778 MB |
-| `lab` | running Python in Skylab's notebooks, with squiggles (ruff) and completion (the notebooks' own Python, ~160 MB, is built on first use) | +38 MB |
+| `lab` | Skylab, a client of your Jupyter server: its files and kernels over HTTP, with squiggles (ruff) and completion | +24 MB |
 
 ```bash
 pip install 'curious-astronaut[pdf,sources]'

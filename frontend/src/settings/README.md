@@ -117,41 +117,28 @@ features on at once.
   not a control on the table): how many of a window's newest citers the
   card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,
   kept in the browser like the Knowledge Graph's "Lessons at once").
-- **Skylab has its own section** (v9.21.0, Patrick: not in General): the
-  folder it keeps notes in (`storage.skylab_dir`) and the reader's own apps
-  for a notebook's "Open in…" (`skylab.open_with`). A plain section, no
-  sub-pages, until it holds more. **Those apps are a list editor**
-  (`OpenWithList`), the way Windows edits the PATH (Patrick): a row per
-  app, New / Edit / Delete / Move up / Move down beside it, a row edited in
-  place (Enter keeps it, Escape leaves it, one left empty goes). It replaced
-  a box of `Name: command` lines, where a mistyped line silently wasn't an
-  app. No Browse: a page can't learn an app's path on disk. **The apps
-  Skylab finds here come first**, marked *found* with where they are: Delete
-  hides one (`skylab.hidden_apps`, remembered across restarts, while an app
-  installed later still shows), *Show hidden* brings them back, and their
-  command, being Skylab's, isn't edited or moved. **The Skylab folder shows
-  the folder it is** (`FolderInput`): the default written out, not an
-  empty box meaning it; the default, or the box left empty, saves as no
-  setting. Its **📁 Browse** button (v9.30.2; "📁 Change", a blue pill, until
-  v9.41.0, now the Open-with list's button, blue only on hover) opens the OS folder chooser
-  through the same `POST /api/settings/pick` as the config file's Location
-  row, with `{kind: "folder"}` — a browser's own picker never reveals an
-  absolute path. **Jupyter server** (v10.18.0, `KernelServerInput`): a
+- **Skylab has its own section** (v9.21.0, Patrick: not in General). Since
+  v10.23.0 it holds one row, the Jupyter server, because Skylab keeps
+  nothing on this machine: the folder row (`storage.skylab_dir`) and the
+  "Open notebooks with" list (`OpenWithList`, `skylab.open_with` and
+  `hidden_apps`) went with the local files they served. **Jupyter server** (v10.18.0, `KernelServerInput`): a
   Jupyter server's address and token (`skylab.kernel_server`), and nothing
   else: **Server address** and **Token (optional)**, each named above its
   field, then a note, then **Check** under them all (Patrick's layout). An
-  empty address *is* "this device", which the note says (Patrick: the
+  empty address leaves Skylab off, which the note says (Patrick: the
   row is just the address and token, not a choice of where), so there's
   no on/off switch. The placeholder is an example address; a server run
   without a token gets no `Authorization` header. The token is a `SecretInput`, since it is code execution on that
   machine. **Check** asks the server with what's typed, before saving
   (`POST /api/skylab/kernel-server/check`), and says what it found, or
-  why not, plus a warning for plain http off this machine; an edit forgets
-  the last check.
+  why not, plus a warning for plain http off this machine, and an alert
+  with the flag to start it with when the server refuses hidden files
+  (`--ContentsManager.allow_hidden=True`, v10.23.0); an edit forgets the
+  last check.
 - **Skills has its own section** (2026-12-21, Patrick), beside Skylab's
   and shaped like it: for now one row, the folder the reader's skills for
   Nova are kept in (`storage.skills_dir`, default `~/nova-skills`), the same
-  `FolderInput` Skylab's folder uses with its own default. The skills
+  `FolderInput` Skylab's folder used until v10.23.0. The skills
   themselves are written in the Skills modal on the rail (`../skills/`),
   not here; more settings may join the section as they come.
 - **Library is a section of five sub-pages** (since v7.29.0; the config

@@ -52,7 +52,7 @@ source of truth (hand-edits and modal edits are the same thing). Endpoints:
   the sidecar needs one; the server and the browser are the same machine in
   this app's model, so the OS dialog is the honest picker. A
   ``{"kind": "folder"}`` body asks for a folder instead of a config file
-  (the Skylab folder row's 📁).
+  (the Skills folder row's 📁).
 
 The raw file JSON (not ``model_dump``) is what GET returns and PUT accepts,
 so values round-trip byte-for-byte and the modal never has to understand

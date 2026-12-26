@@ -50,19 +50,35 @@ export interface SkylabNote {
 /** A request Skylab refused, with its HTTP status (404: it isn't there any more). */
 export class SkylabRequestError extends Error {
   status: number
+  /** No Jupyter server is set, so Skylab has nowhere to work (v10.23.0). */
+  noServer: boolean
 
   /**
    * @param message The server's message, for the reader.
    * @param status The HTTP status.
+   * @param noServer No Jupyter server is set.
    */
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, noServer = false) {
     super(message)
     this.name = 'SkylabRequestError'
     this.status = status
+    this.noServer = noServer
   }
 }
 
-/** A save the server refused because the note changed on disk since it was read. */
+/**
+ * Whether a failed Skylab request failed for want of a Jupyter server.
+ *
+ * @param error What was thrown.
+ * @returns True when Skylab needs a server set first.
+ */
+export function needsServer(error: unknown): boolean {
+  return (
+    (error instanceof SkylabRequestError || error instanceof KernelRequestError) && error.noServer
+  )
+}
+
+/** A save the server refused because the note changed since it was read. */
 export class SkylabConflict extends Error {
   /** The file's version now: saving with it overwrites deliberately. */
   version: string
@@ -101,7 +117,11 @@ async function call<Result>(
   const data = await res.json().catch(() => ({}))
   if (res.status === 409 && data.conflict) throw new SkylabConflict(data.error, data.version)
   if (!res.ok)
-    throw new SkylabRequestError(data.error || `Skylab request failed (${res.status})`, res.status)
+    throw new SkylabRequestError(
+      data.error || `Skylab request failed (${res.status})`,
+      res.status,
+      Boolean(data.noServer),
+    )
   return data as Result
 }
 
@@ -297,22 +317,14 @@ export async function fetchSkylabChats(path: string): Promise<SkylabFileChats> {
   return { explorations, home: home ?? null }
 }
 
-// --- Notebooks (v9.19.0): the notebooks' Python, and one kernel per open notebook ---
+// --- Notebooks (v9.19.0): one kernel per open notebook, on the Jupyter server ---
 
-/** Where the notebooks' own Python stands (`GET /api/skylab/python`). */
-export interface SkylabPython {
-  state: 'missing' | 'building' | 'ready' | 'failed'
-  /** What went wrong, for `failed`. */
-  detail: string
-  packages: string[]
-  /** False on an install without the `lab` extra, which can't build it at all. */
-  lab: boolean
-  /**
-   * The Jupyter server notebooks run on (`host:port`), or null when they run
-   * on this computer (v10.18.0). With one, `state` is `ready`: nothing is
-   * built here.
-   */
+/** The Jupyter server Skylab works on (`GET /api/skylab/server`, v10.23.0). */
+export interface SkylabServer {
+  /** Its `host:port`, or null when none is set: Skylab is off until one is. */
   server: string | null
+  /** False on an install without the `lab` extra, which can't run code. */
+  lab: boolean
 }
 
 /** What a Jupyter server said when Settings checked it. */
@@ -321,6 +333,12 @@ export interface KernelServerCheck {
   kernel: string
   /** Its `host:port`. */
   host: string
+  /**
+   * Whether it keeps hidden files (v10.23.0): Skylab marks whose each folder
+   * is with one, so a server that refuses them needs
+   * `--ContentsManager.allow_hidden=True`.
+   */
+  hidden: boolean
   /** Why the address isn't safe (plain http off this machine), or null. */
   warning: string | null
 }
@@ -328,22 +346,22 @@ export interface KernelServerCheck {
 /** A kernel request the server refused, with what the notebook should do about it. */
 export class KernelRequestError extends Error {
   status: number
-  /** The notebooks' Python isn't built yet (409). */
-  notReady: boolean
+  /** No Jupyter server is set (409, v10.23.0). */
+  noServer: boolean
   /** The install lacks the `lab` extra (503). */
   missingExtra: boolean
 
   /**
    * @param message The server's message.
    * @param status The HTTP status.
-   * @param notReady The Python isn't built.
+   * @param noServer No Jupyter server is set.
    * @param missingExtra The `lab` extra is missing.
    */
-  constructor(message: string, status: number, notReady: boolean, missingExtra: boolean) {
+  constructor(message: string, status: number, noServer: boolean, missingExtra: boolean) {
     super(message)
     this.name = 'KernelRequestError'
     this.status = status
-    this.notReady = notReady
+    this.noServer = noServer
     this.missingExtra = missingExtra
   }
 }
@@ -367,19 +385,19 @@ async function kernelCall<Result>(url: string, body?: unknown): Promise<Result> 
     throw new KernelRequestError(
       data.error || `Request failed (${res.status})`,
       res.status,
-      Boolean(data.notReady),
+      Boolean(data.noServer),
       data.extra === 'lab',
     )
   return data as Result
 }
 
 /**
- * Where the notebooks' Python stands.
+ * The Jupyter server Skylab works on, if one is set.
  *
- * @returns Its state.
+ * @returns The server's `host:port` (or null), and whether code can run.
  */
-export function fetchSkylabPython(): Promise<SkylabPython> {
-  return kernelCall('/api/skylab/python')
+export function fetchSkylabServer(): Promise<SkylabServer> {
+  return kernelCall('/api/skylab/server')
 }
 
 /**
@@ -393,15 +411,6 @@ export function fetchSkylabPython(): Promise<SkylabPython> {
  */
 export function checkKernelServer(url: string, token: string): Promise<KernelServerCheck> {
   return kernelCall('/api/skylab/kernel-server/check', { url, token })
-}
-
-/**
- * Start building the notebooks' Python (in the background).
- *
- * @returns Its state, normally `building`.
- */
-export function buildSkylabPython(): Promise<SkylabPython> {
-  return kernelCall('/api/skylab/python', {})
 }
 
 /**
@@ -571,72 +580,4 @@ export async function inspectSkylabCode(
       { code, cursor },
     )
   ).text
-}
-
-/**
- * Where a file really is, and the notebooks' Python, for opening it in an IDE.
- *
- * @param path The file's workspace-relative path.
- * @returns Absolute paths; `python` is null until the notebooks' Python is built.
- */
-export function whereSkylabFile(path: string): Promise<{ file: string; python: string | null }> {
-  return kernelCall(`/api/skylab/where?path=${encodeURIComponent(path)}`)
-}
-
-/**
- * Show a file in the system's file manager (Finder, Explorer…).
- *
- * @param path The file's workspace-relative path.
- * @returns Once it's asked.
- */
-export function revealSkylabFile(path: string): Promise<unknown> {
-  return kernelCall('/api/skylab/reveal', { path })
-}
-
-/** What "Open in…" can offer on this machine. */
-export interface SkylabApps {
-  /** Installed IDEs Skylab found, then the reader's own from Settings. */
-  apps: { id: string; name: string }[]
-  /** `Finder`, `Explorer` or `file manager`: the machine the files are on. */
-  fileManager: string
-}
-
-/**
- * The IDEs that can open a notebook here, and the file manager's name.
- *
- * @returns What "Open in…" can offer.
- */
-export function fetchSkylabApps(): Promise<SkylabApps> {
-  return kernelCall('/api/skylab/apps')
-}
-
-/** An IDE found on this machine, as Settings lists it (v9.21.0). */
-export interface FoundApp {
-  id: string
-  name: string
-  /** Where it is: its app bundle or launcher. */
-  where: string
-  /** Removed from "Open in…" (`skylab.hidden_apps`). */
-  hidden: boolean
-}
-
-/**
- * The IDEs found on this machine, hidden or not: the defaults Settings lists.
- *
- * @returns They, in Skylab's order.
- */
-export async function fetchFoundApps(): Promise<FoundApp[]> {
-  const { found } = await kernelCall<{ found: FoundApp[] }>('/api/skylab/apps/found')
-  return found
-}
-
-/**
- * Open a notebook in one of the IDEs (by its id; the command is the server's).
- *
- * @param path The notebook's path.
- * @param app The app's id, from {@link fetchSkylabApps}.
- * @returns Once it's started.
- */
-export function openSkylabFileIn(path: string, app: string): Promise<unknown> {
-  return kernelCall('/api/skylab/open', { path, app })
 }

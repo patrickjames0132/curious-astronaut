@@ -52,12 +52,9 @@ test/
     prepareMath.test.ts       — money is not math: what remark-math is
                                 allowed to see
   settings/
-    OpenWithList.test.tsx     — the apps list: New, edit in place, Enter
-                                and Escape, empty rows going, move, delete;
-                                found apps hidden and shown again
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
-    FolderInput.test.tsx      — a folder setting (Skylab's, Skills'): the
+    FolderInput.test.tsx      — a folder setting (Skills'): the
                                 default written out, saved as no setting,
                                 and the 📁 folder pick
   store/

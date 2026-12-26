@@ -3,17 +3,19 @@
 Description:
 Skylab routes (v9.17.0): the reader's workspace of plain files, a folder per
 exploration and a subfolder per paper. Every ``path`` is relative to the
-Skylab folder; ``services/skylab/workspace`` keeps it inside.
+Skylab folder; ``services/skylab/workspace`` keeps it inside. The folder is on
+the Jupyter server Settings name (v10.23.0): with none set, every route here
+answers 409 ``{noServer: true}``, and a server that fails is a 502.
 
 GET  /api/skylab/tree     -> the whole workspace, folders first
 GET  /api/skylab/note     -> one note's text (?path=)
-PUT  /api/skylab/note     -> save a note; 409 if it changed on disk
+PUT  /api/skylab/note     -> save a note; 409 if it changed since it was read
 POST /api/skylab/notes    -> start a new note in a folder
 POST /api/skylab/folders  -> make a folder
 POST /api/skylab/rename   -> rename a file or folder where it sits
 POST /api/skylab/copy     -> copy a file or folder into a folder (v9.54.0)
 POST /api/skylab/move     -> move a file or folder into another folder
-POST /api/skylab/trash    -> move a file or folder to the system Trash
+POST /api/skylab/trash    -> throw a file or folder away (to the server's trash)
 POST /api/skylab/locate   -> an exploration's (or paper's, or library source's) folder, made if missing
 GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
 GET  /api/skylab/paper    -> the paper a file's folder belongs to
@@ -35,7 +37,8 @@ from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..services.skylab import workspace
-from ..services.skylab.workspace import Note, SkylabError
+from ..services.skylab.server import JupyterServerError
+from ..services.skylab.workspace import NoServer, Note, SkylabError
 from ..storage import sessions
 
 bp = Blueprint("skylab", __name__)
@@ -46,6 +49,8 @@ _STATUS: dict[type[SkylabError], int] = {
     workspace.NotFound: 404,
     workspace.AlreadyExists: 409,
     workspace.Conflict: 409,
+    NoServer: 409,
+    JupyterServerError: 502,
 }
 
 
@@ -57,12 +62,28 @@ def _refusal(error: SkylabError) -> ResponseReturnValue:
 
     Returns:
         ``{error}`` (plus ``version`` and ``conflict: true`` for a note
-        changed on disk) with the refusal's HTTP status.
+        changed since it was read, ``noServer: true`` with no Jupyter server
+        set) with the refusal's HTTP status.
     """
     body: dict[str, Any] = {"error": str(error)}
     if isinstance(error, workspace.Conflict):
         body |= {"conflict": True, "version": str(error.mtime_ns)}
+    if isinstance(error, NoServer):
+        body["noServer"] = True
     return jsonify(body), _STATUS.get(type(error), 400)
+
+
+@bp.errorhandler(SkylabError)
+def _unhandled(error: SkylabError) -> ResponseReturnValue:
+    """Any refusal a route didn't catch itself (no server, mostly).
+
+    Args:
+        error: What was refused.
+
+    Returns:
+        The refusal, as :func:`_refusal` gives it.
+    """
+    return _refusal(error)
 
 
 def _body() -> dict[str, Any]:
@@ -261,12 +282,12 @@ def api_skylab_copy() -> ResponseReturnValue:
     except SkylabError as error:
         return _refusal(error)
     except OSError:
-        return jsonify({"error": "The copy couldn't be made on disk."}), 500
+        return jsonify({"error": "The copy couldn't be made on the Jupyter server."}), 500
 
 
 @bp.post("/api/skylab/trash")
 def api_skylab_trash() -> ResponseReturnValue:
-    """Move a file or folder to the system Trash.
+    """Throw a file or folder away, to the Jupyter server's trash where it keeps one.
 
     Body:
         ``{path}``.
@@ -282,7 +303,7 @@ def api_skylab_trash() -> ResponseReturnValue:
     except SkylabError as error:
         return _refusal(error)
     except OSError:
-        return jsonify({"error": "The system Trash refused it."}), 500
+        return jsonify({"error": "The Jupyter server couldn't throw it away."}), 500
     return jsonify({"trashed": True})
 
 

@@ -43,7 +43,7 @@ export const STATUS_TEXT: Record<SaveState, string> = {
   unsaved: 'Editing…',
   saving: 'Saving…',
   error: 'Couldn’t save',
-  conflict: 'Changed on disk',
+  conflict: 'Changed elsewhere',
 }
 
 /** What an editor gets from {@link useAutosave}. */

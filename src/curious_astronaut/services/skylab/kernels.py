@@ -8,10 +8,11 @@ output comes back over SSE).
 **Where a kernel runs is a provider's business** (``kernel_providers``,
 v9.91.1): the pool asks its provider to start one and gets back a
 connection, and drives it through that alone. Unless a test fixes one, the
-provider is chosen **each time a kernel starts**, from Settings: a Jupyter
-server when ``skylab.kernel_server.url`` is set (v10.18.0), else a process
-here, in the notebooks' own Python. So a change in Settings applies to the
-next notebook opened, and kernels already running stay where they are.
+provider is chosen **each time a kernel starts**, from Settings: the Jupyter
+server ``skylab.kernel_server`` names (v10.18.0; since v10.23.0 the only
+place kernels run, as Skylab's files live there too). So a change in
+Settings applies to the next notebook opened, and kernels already running
+stay where they are.
 
 **One reader per kernel.** Each kernel's iopub messages (its output) come in
 on one socket. A daemon thread reads it and puts each message on the queue of
@@ -45,19 +46,11 @@ import threading
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
-from ...config import config
-from .kernel_providers import (
-    KernelConnection,
-    KernelProvider,
-    KernelServer,
-    LocalProvider,
-    RemoteProvider,
-)
-from .kernel_providers import NotReady as NotReady  # re-exported: the routes catch kernels.NotReady
-from .workspace import SkylabError
+from .errors import NoServer, SkylabError
+from .kernel_providers import KernelConnection, KernelProvider, RemoteProvider
+from .server import configured_server
 
 logger = logging.getLogger(__name__)
 
@@ -146,53 +139,43 @@ def _to_event(message: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def configured_server() -> KernelServer | None:
-    """The Jupyter server Settings names, if any.
-
-    Returns:
-        The server, or None when notebooks run on this computer.
-    """
-    settings = config.skylab.kernel_server
-    return KernelServer.parse(settings.url, settings.token) if settings.url.strip() else None
-
-
 def configured_provider() -> KernelProvider:
-    """Where a kernel started now should run, as Settings say.
+    """Where a kernel started now runs: the Jupyter server Settings name.
 
     Returns:
-        A remote provider when a Jupyter server is set, else a local one.
+        The server's provider.
+
+    Raises:
+        NoServer: No server is set.
     """
     server = configured_server()
     if server is None:
-        return LocalProvider()
-    return RemoteProvider(server, config.storage.skylab_root)
+        raise NoServer()
+    return RemoteProvider(server)
 
 
 class KernelPool:
     """The running kernels, one per open notebook."""
 
-    def __init__(self, python: Path | None = None, provider: KernelProvider | None = None) -> None:
+    def __init__(self, provider: KernelProvider | None = None) -> None:
         """Make an empty pool.
 
         Args:
-            python: The interpreter local kernels run in (tests pass the
-                app's own, which has ipykernel as a dev dependency): fixes
-                the provider to a local one. Ignored with ``provider``.
-            provider: Where kernels run, fixed. With neither, each start
-                chooses from Settings (:func:`configured_provider`).
+            provider: Where kernels run, fixed (the tests' scripted one).
+                Without one, each start asks Settings
+                (:func:`configured_provider`).
         """
         self._provider: KernelProvider | None = provider
-        if provider is None and python is not None:
-            self._provider = LocalProvider(python)
         self._kernels: dict[str, _Kernel] = {}
         self._lock = threading.Lock()
 
-    def start(self, cwd: Path) -> str:
+    def start(self, cwd: str) -> str:
         """Start a kernel for a notebook.
 
         Args:
-            cwd: Its working directory: the notebook's folder, so relative
-                paths in its code mean what they look like.
+            cwd: Its working directory: the notebook's folder as the server
+                names it, so relative paths in its code mean what they look
+                like.
 
         Returns:
             The kernel's id.
