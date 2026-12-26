@@ -856,7 +856,7 @@ const GROUP_BLURBS: Record<string, string> = {
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
-    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why. Back after three days away, it writes Welcome back’s recap of where you left off.',
+    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
 }
 
 /** Display names for the vendors the backend can construct. */

@@ -7,7 +7,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import Frontier, {
   caveats,
   emptyReason,
@@ -284,6 +284,12 @@ it('jumps to a typed page, and to the first and last', async () => {
 })
 
 it('sorts by a column header, and again the other way', async () => {
+  // The date sections count back from today, and the fixture's papers end
+  // on Dec 19: pinned, so "This week" holds on any day (it broke once the
+  // real date passed Dec 26). Only Date is faked; timers stay real.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 20, 12))
+  onTestFinished(() => vi.useRealTimers())
   vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   mount()

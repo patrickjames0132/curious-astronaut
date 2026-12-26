@@ -6,7 +6,8 @@
  * house dialog's shell and header (`ui/DialogHeader`, its round ✕), as the
  * Library and Skills are (Patrick: the rail's popover sat awkwardly, with
  * no way out but a click elsewhere). One height whatever it holds; the
- * findings scroll inside it. Escape, the ✕ or the scrim close it. Portalled
+ * findings scroll inside it. Since v10.23.0 it's wide enough for the
+ * inbox's message list and reading pane side by side. Escape, the ✕ or the scrim close it. Portalled
  * to the body, so the rail's own stacking can't clip it.
  *
  * Authors:

@@ -1,12 +1,13 @@
-# `services/watch` — Nova keeps watch, stages 1–3 (v10.10.0, v10.14.0, v10.16.0)
+# `services/watch` — Nova keeps watch, stages 1–3 (v10.10.0, v10.14.0, v10.16.0, v10.19.0, v10.23.0)
 
 Still Nova to the reader, a sub-agent working in the background: **Sentinel**
 runs Frontier's engine over the papers of each recent exploration, picks the
 few new papers that matter, and keeps them in an inbox. Stage 1 is the
 engine and the inbox with **Check now**; stage 2 (`schedule.py`, v10.14.0)
 checks on its own, catching up at launch, then on a timer, weekly by
-default. Pins, the weekly briefing and news, "your question got answered"
-and Welcome back are the ticket's later steps.
+default. Stage 3 has added Welcome back (v10.16.0), pins (v10.19.0) and
+the weekly briefing and news (`briefing.py`, v10.23.0); "your question got
+answered", the full-page inbox and a sound are the ticket's later steps.
 
 ## What's watched (Patrick, 2026-12-22)
 
@@ -59,6 +60,62 @@ and Welcome back are the ticket's later steps.
    inbox shows with their summaries.
 6. **Kept** in `storage/watch`, each paper once per exploration; the check
    is recorded so the next starts where it ended.
+7. **Briefed** (`briefing.write`, v10.23.0): see below.
+
+## The briefing (`briefing.py`, stage 3, v10.23.0)
+
+**Periods and issues** (Patrick, 2026-12-26: "a refresh of Sentinel
+overwrites current message explorations entirely"; mail keeps what it was
+told). A check belongs to the **current period** (`current_period`): the
+schedule's length (`every_days`, a week with it off), begun by the first
+check after the last one ran out, so **Check now inside a period updates
+its issues** rather than starting new ones. Each finding is kept with its
+period, and each exploration has an **issue** per period: its briefing,
+rewritten by the period's later checks (unread again each time). The last
+eight periods are kept (`storage/watch.KEEP_PERIODS`).
+
+After a check keeps its findings, the **briefer** (`agents/orchestrators/
+briefer/watch.py`, on **Sentinel's model**) writes the exploration's issue
+over **the period's window**: from one period before its first day to the
+check's last day, growing with each check in it; not the check's own
+window, which is a single day on a second check the same day (Patrick,
+2026-12-25: the first version briefed that day and had nothing to read).
+It reads that period's **whole shortlist** (up to 30), papers found before
+included, every finding still in the inbox marked as picked, not only the
+picks; the findings marked are the period's. Frontier's lists are cached a
+day per window, so a check whose window is the period fetches nothing
+twice; a check that kept nothing new leaves an issue of the same window as
+it is. The briefing is a short
+paragraph and at most four themes, every `[n]` and theme member a real paper (Frontier's `verify`). Then, when the web
+scout can search (`news.can_search`), its **news run** adds the window's
+dated news around the exploration: given its papers' titles, the
+shortlist's newest titles and the briefing's themes, as Frontier's In the
+news is, and with news a line over it (`briefer.watch.news`, kept as
+`news_summary`; a failed line is news without one). The picks get their
+line too, on why Sentinel picked them for the reader, from its whys
+(`briefer.watch.picks`, kept as `picks_summary`; none without a why). At the end of a check that briefed anything, and wasn't stopped,
+**the period's At a glance** across every live exploration's issue in it.
+
+Decided with Patrick (2026-12-24): the week's shortlist; written after
+every check, never on demand; on Sentinel's model; shown as Welcome back
+lays out its recap, **At a glance atop each period's section and each
+briefing atop its message**. Deleting a message (its ⋯ in the inbox, or a
+selection's Delete, which replaced Clear all) hides its issue and findings
+until Undo, or until a check finds new picks for it in the period, which
+bring it back as new mail; At a glance leaves a deleted message out. The inbox counts a
+new or rewritten issue unread until its message is opened, and Mark as
+unread puts one back (`POST /api/watch/unread`).
+
+**Never in the way of the findings**: no model for Sentinel, no briefing;
+a failed briefing keeps the period's last and the check goes on; a failed news run
+is a briefing without news (`news` null). Stop between the findings and
+the briefing ends the check there, the findings kept. The papers a
+briefing cites, groups or picked are kept with it, each with its provider
+and (since the inbox shows them as cards, `_card`) its date, venue and
+TL;DR, else its abstract's opening (a briefing kept in an older shape,
+`briefing.SHAPE`, is written again at the next check even with nothing
+new),
+so the inbox opens one in its exploration as it opens a finding.
 
 **One pool per exploration, not per paper** (Patrick, 2026-12-23): every
 paper's candidates are ranked together and Sentinel keeps `picks` for the
@@ -72,7 +129,8 @@ still picks `picks` overall; the one recommended), or picks per paper
 ## Running
 
 **One check at a time, on a daemon thread** (`start_check`), over every
-watched exploration in turn; `status()` is the inbox (findings, unread,
+watched exploration in turn; `status()` is the inbox (findings, unread — the unread findings and,
+since v10.23.0, the unopened briefings —
 `checking` with done/total and the exploration under way, `last_checked`,
 `sentinel_ready`), which the frontend polls. A failing exploration sets
 `checking.error` and the rest go on. The thread dies with the server, which
@@ -156,7 +214,8 @@ the exploration you just opened says nothing.
   screen; the most recent exploration first within each), or, with
   Sentinel's model set up, Nova's choice among exactly those steps, with a
   recap across the explorations and a summary of each, which the page shows
-  in place of the plain list (`agents/orchestrators/sentinel/welcome.py`);
+  in place of the plain list (`agents/orchestrators/briefer/welcome.py`,
+  a briefer job since v10.23.0, still on Sentinel's model);
   its failure (a 429, a bad pick) leaves the fixed order's and no recap.
   Patrick: "saved state without an API key; Nova writes it with one".
 
@@ -172,6 +231,11 @@ since and elsewhere, the fixed order, Nova's recap and its fallback),
 `test_pins.py` (only the pins, a pinned exploration however old, papers
 narrowing, both ways between paper and exploration pins, stale pins, Clear
 all, the listing, what can't be
-pinned),
+pinned), `test_briefing.py` (written from the shortlist with the picks,
+the whole period read whatever the check's window, no rewrite with nothing new,
+kept in place of the last, kept when there's nothing, no model or a
+failure, the news run's window and its failure, the news line and its
+failure, a card's abstract standing in for a TL;DR, the overview over live
+briefings, a whole check briefing then overviewing, deleting a message),
 `storage/test_watch.py` and `routes/test_watch.py`. Frontier and Sentinel
 stubbed; no network.

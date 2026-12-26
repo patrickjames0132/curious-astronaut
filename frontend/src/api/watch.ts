@@ -12,6 +12,7 @@
  */
 
 import { noReason, request } from './fetch'
+import type { FrontierNewsItem } from './frontier'
 import type { Provider } from './graph'
 
 /** A found paper: Frontier's row, its summary, and the provider that listed it. */
@@ -45,6 +46,26 @@ export interface WatchItem {
   /** When it was found (epoch seconds). */
   found_at: number
   read: boolean
+  /** The period it was found in (v10.23.0): its message is that period's. */
+  period: string
+}
+
+/** A message in the inbox (v10.23.0): one exploration's issue for a period. */
+export interface WatchMessageRef {
+  exploration_id: string
+  period: string
+}
+
+/** A schedule period the inbox keeps (v10.23.0), newest first. */
+export interface WatchPeriod {
+  /** Its first day. */
+  start: string
+  /** The first day its issues read from. */
+  since: string
+  /** The day before the next began; null for the current one. */
+  until: string | null
+  /** At a glance across its explorations; null until written. */
+  glance: { summary: string; written_at: number } | null
 }
 
 /** A check's progress. */
@@ -78,6 +99,57 @@ export interface WatchInbox {
   next_check: number | null
   /** Every pin, for the rail's 📌 (v10.19.0). */
   pins: WatchPin[]
+  /** The periods kept (v10.23.0), newest (the current one) first. */
+  periods: WatchPeriod[]
+  /** Each exploration's issue in each period (v10.23.0), newest first. */
+  briefings: WatchBriefing[]
+}
+
+/** A paper a weekly briefing cites or groups: how to open it, and (since
+ *  v10.23.0's cards; absent on briefings written before) its date, venue and
+ *  TL;DR, else its abstract's opening. */
+export interface WatchBriefingPaper {
+  id: string
+  arxiv_id: string | null
+  title: string
+  provider: Provider
+  pub_date?: string | null
+  year?: number | null
+  venue?: string | null
+  tldr?: string | null
+}
+
+/**
+ * An exploration's weekly briefing (v10.23.0): its window's shortlist,
+ * summarized by the briefer on Sentinel's model, each `[n]` in `summary` a
+ * paper (`sources[n]`, an id in `papers`); the window's news when the web
+ * scout could search, else null.
+ */
+export interface WatchBriefing {
+  exploration_id: string
+  exploration_name: string
+  since: string
+  until: string
+  written_at: number
+  summary: string
+  sources: Record<string, string>
+  themes: { label: string; summary: string; paper_ids: string[] }[]
+  papers: Record<string, WatchBriefingPaper>
+  /** The ids Sentinel picked (the inbox's findings). */
+  picked: string[]
+  read: number
+  news: FrontierNewsItem[] | null
+  /** A sentence or two over the news, atop its tab; null without news (or
+   *  absent, on briefings written before). */
+  news_summary?: string | null
+  /** A line over Sentinel's picks; absent on briefings written before. */
+  picks_summary?: string | null
+  /** Its period's start (v10.23.0). */
+  period: string
+  /** When the period's first check wrote it; `written_at` is its latest. */
+  created_at: number
+  /** Opened since it was written; a new one counts as unread until then. */
+  seen: boolean
 }
 
 /** What can be pinned for Sentinel (v10.19.0); not sources, for now. */
@@ -184,15 +256,17 @@ export async function stopWatchCheck(): Promise<WatchInbox | null> {
 }
 
 /**
- * Mark findings read.
+ * Mark findings and issues read (a new issue is unread until opened).
  *
- * @param ids The findings; omitted, every unread one.
+ * @param ids The findings.
+ * @param briefings The issues opened.
+ * Both omitted, every finding and issue.
  */
-export async function markWatchRead(ids?: string[]): Promise<void> {
+export async function markWatchRead(ids?: string[], briefings?: WatchMessageRef[]): Promise<void> {
   await request('/api/watch/read', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(ids ? { ids } : {}),
+    body: JSON.stringify({ ...(ids ? { ids } : {}), ...(briefings ? { briefings } : {}) }),
   })
 }
 
@@ -262,9 +336,46 @@ export async function recordSeen(): Promise<Welcome | null> {
   }
 }
 
-/** Dismiss every finding (the inbox's Clear all, v10.19.0). */
-export async function dismissAllWatchItems(): Promise<void> {
-  await request('/api/watch/items', { method: 'DELETE' })
+/**
+ * Mark findings and issues unread again (Mark as unread, v10.23.0).
+ *
+ * @param ids The findings.
+ * @param briefings The issues.
+ */
+export async function markWatchUnread(ids: string[], briefings: WatchMessageRef[]): Promise<void> {
+  await request('/api/watch/unread', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, briefings }),
+  })
+}
+
+/**
+ * Bring deleted messages back (the inbox's Undo).
+ *
+ * @param messages The messages.
+ */
+export async function restoreWatchMessages(messages: WatchMessageRef[]): Promise<void> {
+  await request('/api/watch/messages/restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+  })
+}
+
+/**
+ * Delete messages (v10.23.0, in place of the inbox's Clear all): their
+ * findings and issues hidden, not dismissed, so `restoreWatchMessages`
+ * brings them back.
+ *
+ * @param messages The messages.
+ */
+export async function deleteWatchMessages(messages: WatchMessageRef[]): Promise<void> {
+  await request('/api/watch/messages', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+  })
 }
 
 /** Take every pin away (the Watching tab's Clear all, v10.19.0). */

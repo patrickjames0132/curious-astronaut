@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from curious_astronaut.agents.orchestrators import sentinel
+from curious_astronaut.agents.orchestrators import briefer, sentinel
 from curious_astronaut.services import watch
 from curious_astronaut.storage import sessions
 from curious_astronaut.storage import watch as store
@@ -51,6 +51,14 @@ EXPLORATION = {"id": "exp", "name": "Quantum",
                            "provider": "s2"},
                           {"paper": {"id": "S2", "arxiv_id": None, "title": "Seed two"},
                            "provider": "s2"}]}
+
+
+@pytest.fixture(autouse=True)
+def no_briefing(monkeypatch):
+    """No briefing model call and no web search here: test_briefing's job."""
+    monkeypatch.setattr(briefer.watch, "digest", lambda *args: briefer.Briefing(
+        summary="", sources={}, themes=[], read=0))
+    monkeypatch.setattr(watch.briefing.news, "can_search", lambda: False)
 
 
 @pytest.fixture

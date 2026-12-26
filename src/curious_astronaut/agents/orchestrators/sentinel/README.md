@@ -42,17 +42,11 @@ main.py   — Target, Candidate, the structured Draft, verify, pick, ready
 prompt's numbered candidates, ties and room; verify's dropping and capping;
 no call without candidates. Scripted models only.
 
-## `welcome.py` — Welcome back's recap (v10.16.0)
+## Its prose is the briefer's (v10.23.0)
 
-A second call on Sentinel's model, made when the reader opens the app after
-three days or more away: given how long they were away and, for the
-explorations used last, what each is about, what they did there, where
-they stopped and what Sentinel found, plus a numbered list of steps the app
-can take them to, it **writes a summary of each exploration, a recap across
-them, and chooses the step to start with**. (Its first version wrote one
-line that only restated the step; Patrick saw no remark at all.) It's told
-never to pad or guess when little is recorded.
-It only ever chooses among the steps it's given, so its answer is always
-somewhere the app can go; `verify` refuses a number it wasn't given, and
-`services/watch/welcome` falls back to its fixed order then, on any
-failure, and with no model set up.
+Sentinel picks; the **briefer** writes, on Sentinel's model
+(Patrick, 2026-12-24: one agent for the app's synthesis). Welcome back's
+recap (`briefer/welcome.py`, here until v10.23.0) and the weekly briefing
+and the week's overview (`briefer/watch.py`) are briefer jobs that
+`services/watch` calls with `sentinel.AGENT_ID`, so all of Nova keeps
+watch still runs on the one cheap model the reader set for it.

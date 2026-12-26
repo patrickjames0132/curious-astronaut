@@ -12,9 +12,10 @@
   /* Below the tour's 60–62, so its spotlight can single the card out. */
   z-index: 50;
 }
+/* Wide enough for the inbox's list and reading pane side by side (v10.23.0). */
 .watch-modal {
-  width: min(680px, 92vw);
-  height: min(640px, 85vh);
+  width: min(1080px, 94vw);
+  height: min(720px, 88vh);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -37,10 +38,14 @@
   flex-direction: column;
   gap: 8px;
 }
-.watch-inbox > :not(.watch-groups) {
+.watch-inbox > :not(.watch-groups, .watch-mail) {
   flex-shrink: 0;
 }
+/* Above the list (its period heads stick at z-index 4), so the selection's
+   Mark as ▾ menu opens over them rather than under (Patrick, 2026-12-26). */
 .watch-head {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -124,6 +129,12 @@
   display: inline-flex;
   gap: 14px;
 }
+.watch-undo {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--text);
+  animation: watch-rise var(--motion-pop) var(--ease-rise) both;
+}
 .watch-mark-all {
   padding: 0;
   border: 0;
@@ -132,6 +143,12 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+.watch-mark-all:hover,
+.watch-mark-all:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
 }
 .watch-note,
 .watch-error,
@@ -180,6 +197,9 @@
   border-radius: 12px;
   background: var(--bg);
 }
+.watch-item {
+  transition: border-color var(--motion-panel) var(--ease-rise);
+}
 .watch-item.unread {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
@@ -191,6 +211,12 @@
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--motion-panel) var(--ease-fade);
+}
+/* Being read fades the dot rather than snapping it away. */
+.watch-item.unread .watch-dot {
+  opacity: 1;
 }
 .watch-item-body {
   flex: 1;
@@ -226,8 +252,10 @@
   font-size: 12.5px;
   line-height: 1.45;
 }
+/* A card's TL;DR reads in the body's ink, as a why does; only its date and
+   venue stay grey (Patrick, 2026-12-26). */
 .watch-summary {
-  color: var(--muted);
+  color: var(--text);
 }
 .watch-dismiss {
   flex: none;
@@ -577,4 +605,871 @@
 .watching-pin.inherited:hover,
 .watching-pin.inherited:focus-visible {
   opacity: 0.8;
+}
+
+/* The inbox as mail (v10.23.0; Patrick, 2026-12-25: "that sort of Outlook
+   email feel"). The message list on the left, the week's overview pinned
+   atop it; the reading pane on the right, the picked message's briefing as
+   its header and its papers under it. Everything moves: rows rise in turn,
+   the reading pane slides in on each pick, chips rise and press, what a chip
+   opens cross-fades in and staggers its papers, read dots fade. Reduced
+   motion stills it. */
+.watch-mail {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /* Its columns come from the dragged line (useSplit), held to both
+     sides' floors; a reset slides there, a drag follows the pointer. */
+  grid-template-columns: clamp(220px, 340px, calc(100% - 329px)) 9px minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+  margin: 0 -18px -18px;
+  transition: grid-template-columns var(--motion-panel) var(--ease-rise);
+}
+.watch-mail.dragging {
+  transition: none;
+  cursor: col-resize;
+  user-select: none;
+}
+.watch-mail .watch-groups {
+  min-width: 0;
+  padding: 12px 6px 16px 14px;
+  gap: 10px;
+}
+/* The line: a hairline that firms up in the accent under the pointer, the
+   drag, or the keyboard. */
+.watch-split {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+.watch-split::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--border);
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    box-shadow var(--motion-pop) var(--ease-rise);
+}
+.watch-split:hover::before,
+.watch-split:focus-visible::before,
+.watch-mail.dragging .watch-split::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.watch-split:focus-visible {
+  outline: none;
+}
+.watch-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-rows > li,
+.watch-list > li,
+.watch-theme-papers > li,
+.watch-news > li {
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+  animation-delay: calc(var(--index, 0) * 45ms);
+}
+@keyframes watch-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.watch-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 12px 10px 22px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    transform var(--motion-pop) var(--ease-rise);
+}
+/* The picked row's bar, growing from its middle. */
+.watch-row::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 4px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transition: transform var(--motion-panel) var(--ease-rise);
+}
+.watch-row:hover,
+.watch-row:focus-visible {
+  background: var(--chip);
+  outline: none;
+}
+.watch-row:active {
+  transform: scale(0.99);
+}
+.watch-row.selected {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.watch-row.selected::before {
+  transform: scaleY(1);
+}
+/* The row's ⋯, over its time under the pointer, and its menu
+   (shell.css's .rail-menu). */
+.watch-row-item {
+  position: relative;
+}
+/* Each row rises in on an animation, which leaves it its own stacking
+   context, so a later row painted over an earlier one's menu (Patrick:
+   "delete message is buried"); the row with its menu open sits above. */
+.watch-row-item.menu-open {
+  z-index: 3;
+}
+.watch-row-more {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-pop) var(--ease-rise);
+}
+.watch-row-item:hover .watch-row-more,
+.watch-row-item:focus-within .watch-row-more,
+.watch-row-item.menu-open .watch-row-more {
+  opacity: 1;
+}
+.watch-row-item:hover .watch-row-time,
+.watch-row-item:focus-within .watch-row-time,
+.watch-row-item.menu-open .watch-row-time {
+  visibility: hidden;
+}
+.watch-row-more:hover,
+.watch-row-more:focus-visible {
+  color: var(--text-strong);
+  outline: none;
+}
+/* Under the ⋯, its right edge on the ⋯'s (doubled, to outweigh
+   .rail-menu's `top: 100%`, which hung it under the whole row). */
+.watch-row-item .watch-row-menu {
+  top: 32px;
+  right: 8px;
+  min-width: 140px;
+}
+.watch-row-dot {
+  position: absolute;
+  top: 15px;
+  left: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--motion-panel) var(--ease-fade),
+    transform var(--motion-panel) var(--ease-rise);
+}
+.watch-row.unread .watch-row-dot {
+  opacity: 1;
+  transform: none;
+}
+.watch-row-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.watch-row-sender {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.watch-row.unread .watch-row-sender {
+  color: var(--text-strong);
+  font-weight: 650;
+}
+.watch-row-time {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.watch-row.unread .watch-row-time {
+  color: var(--accent);
+}
+.watch-row-subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.watch-row.unread .watch-row-subject {
+  color: var(--accent);
+  font-weight: 600;
+}
+.watch-row-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  animation: pop var(--motion-pop) var(--ease-rise) both;
+}
+.watch-row-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A period's section (v10.23.0): its dates head it, folding its At a
+   glance and its messages (ui/Fold); the head stays in view while its
+   messages scroll under it. */
+.watch-period {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+}
+/* Each section's entrance leaves it a stacking context, so a row's ⋯ menu
+   near a section's end would open under the next section's head: the
+   section with an open menu sits above the rest. */
+.watch-period:has(.menu-open) {
+  position: relative;
+  z-index: 5;
+}
+.watch-period-head {
+  position: sticky;
+  top: -12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.watch-period-toggle {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-period-toggle:focus-visible {
+  outline: none;
+}
+.watch-period-toggle .briefing-caret {
+  align-self: center;
+  margin-left: auto;
+}
+.watch-period-toggle:hover .briefing-caret,
+.watch-period-toggle:focus-visible .briefing-caret {
+  border-color: var(--text-strong);
+}
+.watch-period-title {
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+.watch-period-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+.watch-period-unread {
+  color: var(--accent);
+}
+.watch-period-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+/* The checkboxes: a section's at its head; a row's over its dot, under the
+   pointer and on every row once any is selected (Patrick, 2026-12-26: "as
+   Outlook does"). */
+.watch-check-box,
+.watch-row-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.watch-row-check {
+  position: absolute;
+  top: 12px;
+  left: 6px;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--motion-pop) var(--ease-rise),
+    transform var(--motion-pop) var(--ease-rise);
+}
+.watch-row-item:hover .watch-row-check,
+.watch-row-item:focus-within .watch-row-check,
+.watch-row-item.selecting .watch-row-check {
+  opacity: 1;
+  transform: none;
+}
+.watch-row-item:hover .watch-row-dot,
+.watch-row-item:focus-within .watch-row-dot,
+.watch-row-item.selecting .watch-row-dot {
+  opacity: 0;
+}
+.watch-row-item .watch-row {
+  padding-left: 26px;
+}
+.watch-row-item.checked .watch-row {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* With messages selected, in the status line's place: how many, Mark as ▾,
+   Delete, ✕. */
+.watch-selection {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 8px;
+  font-size: 12px;
+  animation: watch-rise var(--motion-pop) var(--ease-rise) both;
+}
+.watch-selection-count {
+  color: var(--text-strong);
+  font-weight: 650;
+}
+.watch-selection-mark {
+  position: relative;
+}
+.watch-selection-action,
+.watch-selection-clear {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.watch-selection-action:hover,
+.watch-selection-action:focus-visible,
+.watch-selection-clear:hover,
+.watch-selection-clear:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.watch-selection-action.danger {
+  color: var(--danger, #e07a7a);
+}
+.watch-selection-action.danger:hover,
+.watch-selection-action.danger:focus-visible {
+  border-color: var(--danger, #e07a7a);
+}
+.watch-selection-clear {
+  padding: 3px 8px;
+  color: var(--muted);
+}
+.watch-selection-mark .watch-selection-menu {
+  top: calc(100% + 4px);
+  left: 0;
+  right: auto;
+  z-index: 6;
+  min-width: 150px;
+}
+
+/* A period at a glance, atop its section: tinted, its text folding away. */
+.watch-overview {
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+}
+.watch-overview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-overview-head:focus-visible {
+  outline: none;
+}
+.watch-overview-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+}
+.watch-overview-title {
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+.watch-overview-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.watch-overview-head:hover .briefing-caret,
+.watch-overview-head:focus-visible .briefing-caret {
+  border-color: var(--text-strong);
+}
+.watch-overview-text {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.watch-overview-text strong,
+.watch-briefing-text strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+/* The reading pane: the picked message, sliding in on each pick. */
+.watch-reading {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 24px;
+}
+.watch-letter {
+  animation: watch-letter-in var(--motion-panel) var(--ease-rise) both;
+}
+@keyframes watch-letter-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+.watch-letter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.watch-letter-subject {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.watch-letter-when {
+  flex: none;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.watch-reading-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+}
+
+/* The briefing, the message's header card: tinted, folding under its head;
+   its citations numbered afresh and listed under it by title. */
+.watch-briefing {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+.watch-briefing-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-briefing-label:focus-visible {
+  outline: none;
+}
+.watch-briefing-label:hover .briefing-caret,
+.watch-briefing-label:focus-visible .briefing-caret {
+  border-color: var(--text-strong);
+}
+.watch-briefing-title {
+  font-weight: 650;
+}
+.watch-briefing-meta {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.watch-briefing-body {
+  padding: 0 16px 16px;
+}
+.watch-briefing-text {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.watch-grounding {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.watch-cited {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  list-style: none;
+}
+.watch-cited li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.watch-cited-number {
+  flex: none;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--chip);
+  color: var(--text-strong);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.watch-cited-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--motion-pop) var(--ease-rise);
+}
+.watch-cited-title:hover,
+.watch-cited-title:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}
+
+/* The message's body (Patrick: "like the body of an email"): three tabs
+   underlined as the modal's are, saying whose each list is — Sentinel's
+   picks, the briefing's themes, the news — the view cross-fading on each
+   switch. */
+.watch-body-tabs {
+  margin-top: 18px;
+}
+.watch-body-tablist {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.watch-body-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+  animation-delay: calc(80ms + var(--index, 0) * 50ms);
+  transition: color var(--motion-pop) var(--ease-rise);
+}
+.watch-body-tab::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform var(--motion-panel) var(--ease-rise);
+}
+.watch-body-tab:hover,
+.watch-body-tab:focus-visible {
+  color: var(--text-strong);
+  outline: none;
+}
+.watch-body-tab[aria-selected='true'] {
+  color: var(--text-strong);
+}
+.watch-body-tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+.watch-body-tab svg {
+  color: var(--accent);
+}
+.watch-chip-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--motion-pop) var(--ease-rise),
+    color var(--motion-pop) var(--ease-rise);
+}
+.watch-body-tab[aria-selected='true'] .watch-chip-count {
+  background: var(--accent);
+  color: var(--bg);
+}
+.watch-view {
+  padding-top: 16px;
+  animation: watch-swap var(--motion-panel) var(--ease-rise) both;
+}
+@keyframes watch-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* The week's themes, a card each in the Criticisms and Frontier cards'
+   idiom: rounded and bordered, a light number in the ink, a head that
+   folds the papers, the sentence always showing. */
+.watch-theme-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.watch-theme-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
+  animation-delay: calc(var(--index, 0) * 60ms);
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.watch-theme-card:hover,
+.watch-theme-card.open {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.watch-theme-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px 4px;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-theme-head:focus-visible {
+  outline: none;
+}
+.watch-theme-head:hover .briefing-caret,
+.watch-theme-head:focus-visible .briefing-caret {
+  border-color: var(--text-strong);
+}
+.watch-theme-number {
+  flex: none;
+  min-width: 1.4ch;
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.watch-theme-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.watch-theme-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.watch-theme-card .briefing-caret {
+  align-self: center;
+}
+.watch-theme-summary {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.watch-theme-card .watch-theme-summary {
+  margin: 0;
+  padding: 0 16px 12px calc(16px + 1.4ch + 10px);
+}
+.watch-theme-card .watch-theme-papers {
+  padding: 0 14px 14px;
+}
+.watch-news-summary {
+  margin-bottom: 12px;
+}
+.watch-picked-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* The window's news: Frontier's In the news cards, in blue. */
+.watch-news {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-news-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  transition: border-color var(--motion-pop) var(--ease-rise);
+}
+.watch-news-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+.watch-news-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.watch-news-date {
+  color: var(--accent);
+  font-weight: 600;
+}
+.watch-news-source {
+  color: var(--muted);
+}
+.watch-news-title {
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.watch-news-title:hover,
+.watch-news-title:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.watch-news-note {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-rows > li,
+  .watch-list > li,
+  .watch-theme-papers > li,
+  .watch-news > li,
+  .watch-overview,
+  .watch-letter,
+  .watch-body-tab,
+  .watch-theme-card,
+  .watch-reading-empty,
+  .watch-view,
+  .watch-row-count {
+    animation: none;
+  }
 }
