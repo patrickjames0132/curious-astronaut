@@ -12,7 +12,7 @@ web UIs that no diff can see.
 
 ## What a tag push actually does
 
-`.github/workflows/release.yml` runs four jobs in order. Any failure stops the
+`.github/workflows/release.yml` runs five jobs in order. Any failure stops the
 ones after it.
 
 | Job | Does | Fails when |
@@ -21,11 +21,18 @@ ones after it.
 | `build` | `npm ci` → `npm run build` → `uv build` → **verify artifacts** | The frontend didn't build, or an artifact looks wrong (below) |
 | `testpypi` | Uploads to TestPyPI (`skip-existing: true`) | The version is new but the upload is rejected |
 | `pypi` | Uploads to **PyPI**. `if: github.ref_type == 'tag'` | Anything above failed |
+| `github-release` | Creates the GitHub Release for the tag (titled from the tag's annotation, wheel + sdist attached), which **Zenodo archives and gives a DOI**. Tag only; skips if the release already exists | Anything above failed |
 
 `pypi` declares `needs: testpypi`, and both download the **same artifact** from
 the one `build` job. That is the property the whole design exists to protect:
 what gets rehearsed on TestPyPI is byte-for-byte what lands on PyPI. Don't
 restructure this into separate builds — the rehearsal stops meaning anything.
+
+**`github-release` runs last on purpose.** Zenodo archives a version the moment
+its GitHub Release is published, and a Zenodo DOI can no more be withdrawn than
+a PyPI version can be replaced. Putting it after `pypi` means a release that
+failed partway is never archived. (Releases before v10.22.0 have no GitHub
+Release, and so no DOI.)
 
 **`skip-existing` is on TestPyPI only, deliberately.** It lets a re-run pass
 when TestPyPI already holds that version. It is *not* on the `pypi` job: a
@@ -113,6 +120,16 @@ tags* needs a rule per **ref type**, and the type dropdown defaults to *Branch*:
 thing on purpose. Change one without the other and publishing either widens
 silently or starts failing.
 
+**Zenodo** (zenodo.org, signed in with GitHub → *GitHub* in the account menu)
+has this repo switched **On**. That switch installs a repository webhook, and the
+webhook is what turns each GitHub Release into an archived version with its own
+DOI, plus one **concept DOI** that always resolves to the latest version (the
+one the README badge and `CITATION.cff` cite). Zenodo reads the release's
+metadata from `CITATION.cff`. Two things to know: a release published while the
+switch is off is never archived (re-publishing it is the only fix), and the
+webhook shows up under repo Settings → Webhooks, where deleting it quietly stops
+every future DOI.
+
 **Required reviewers** on `pypi` are what make the irreversible upload wait for a
 human. As of 2026-09-27 none were set, and 8.3.0 published with no prompt —
 check this rather than assuming a tag push pauses.
@@ -156,6 +173,7 @@ Worth stating because each one has already cost something:
 - **TestPyPI is not skippable.** There is no manual route to PyPI: the dispatch
   takes no inputs, and `pypi` only runs on a tag.
 - **A tag is the only route to PyPI.**
+- **The GitHub Release comes after PyPI.** It is what Zenodo archives, permanently.
 - **Verify artifacts never gets relaxed.** It exists because the failure modes
   are permanent.
 - **`uv build` must not see a cache directory inside the source tree** — that's

@@ -8,7 +8,7 @@
 # today; `version-matches-tag` makes it loud.
 #
 # Since v8.2.0 this file also BUILDS and PUBLISHES, which the packaging work in
-# v8.1.0 unblocked. Three things about how it does that are load-bearing:
+# v8.1.0 unblocked. Five things about how it does that are load-bearing:
 #
 #   1. **The frontend is built before the wheel, always.** `hatch_build.py`
 #      bundles `frontend/dist` into the wheel *when it exists* and skips
@@ -44,6 +44,10 @@
 #      to make the sdist and fails with "The cache directory `.uv-cache` is
 #      inside the build source directory". A release builds once, so a uv cache
 #      bought nothing here anyway.
+#
+#   5. **The GitHub Release is created last** (since v10.22.0), after PyPI
+#      accepted the upload, because Zenodo archives every published release
+#      under a permanent DOI. See the `github-release` job.
 #
 # The gate itself is not re-run here: the tag sits on a merge commit that the
 # CI workflow already tested on push to main.
@@ -253,3 +257,60 @@ jobs:
           path: dist/
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  # A GitHub Release for the tag, which is what Zenodo archives (since v10.22.0).
+  # Zenodo's GitHub integration listens for *published releases*, not tag
+  # pushes, so without this job no version ever gets a DOI. It runs last, after
+  # PyPI accepted the upload, because a Zenodo DOI is as permanent as a PyPI
+  # version: a release that failed partway must not be archived for good.
+  # The release events GITHUB_TOKEN creates don't trigger other *workflows*,
+  # but repository webhooks (which is how Zenodo hears about them) still fire.
+  #
+  # Re-runnable: if the release already exists (a re-run after a flaky
+  # Sigstore step, say), it says so and stops rather than failing. The title
+  # is the annotated tag's first line, read through the API because
+  # `actions/checkout` doesn't fetch annotated tag objects. The wheel and sdist
+  # are attached so the Release carries the exact bytes PyPI got; Zenodo
+  # itself archives the tagged source tree.
+  github-release:
+    needs: pypi
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            echo "::notice::Release ${TAG} already exists; nothing to do."
+            exit 0
+          fi
+          read -r object_type object_sha < <(
+            gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.type + " " + .object.sha'
+          )
+          title="${TAG}"
+          if [ "${object_type}" = "tag" ]; then
+            message="$(gh api "repos/${REPO}/git/tags/${object_sha}" --jq '.message')"
+            title="${message%%$'\n'*}"
+          fi
+          version="${TAG#v}"
+          notes="Install with \`pip install curious-astronaut==${version}\`, then run \`astronaut serve\`.
+
+          - PyPI: https://pypi.org/project/curious-astronaut/${version}/
+          - What shipped: https://github.com/${REPO}/blob/main/docs/history/README.md"
+          gh release create "${TAG}" dist/* \
+            --repo "${REPO}" \
+            --verify-tag \
+            --title "${title}" \
+            --notes "${notes}"

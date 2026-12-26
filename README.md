@@ -6,6 +6,7 @@ field got here.**
 [![PyPI](https://img.shields.io/pypi/v/curious-astronaut)](https://pypi.org/project/curious-astronaut/)
 [![CI](https://github.com/patrickjames0132/curious-astronaut/actions/workflows/ci.yml/badge.svg)](https://github.com/patrickjames0132/curious-astronaut/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640055.svg)](https://doi.org/10.5281/zenodo.25640055)
 
 Drop in a paper and Curious Astronaut draws an interactive graph of the
 literature around it: what it cites, what cites it, and its nearest neighbors.
