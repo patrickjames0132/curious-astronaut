@@ -93,12 +93,14 @@ def test_watches_recent_explorations_and_the_papers_opened_in_them(monkeypatch):
     assert watch.watched(now=time.time() + 31 * 86400) == []
 
 
-def test_the_window_starts_where_the_last_check_ended():
+def test_the_window_starts_where_the_last_check_ended_looking_back_two_days():
+    """A check looks again at the two days before the last one's end, for
+    papers a provider indexes late (Patrick, 2026-12-26)."""
     assert watch.window("exp", TODAY) == ("2026-12-15", "2026-12-22")
     store.record_check("exp", "2026-12-15", "2026-12-18", 0)
-    assert watch.window("exp", TODAY) == ("2026-12-19", "2026-12-22")
+    assert watch.window("exp", TODAY) == ("2026-12-17", "2026-12-22")
     store.record_check("exp", "2026-12-19", "2026-12-22", 0)
-    assert watch.window("exp", TODAY) == ("2026-12-22", "2026-12-22")
+    assert watch.window("exp", TODAY) == ("2026-12-20", "2026-12-22")
     store.record_check("exp", "2026-01-01", "2026-01-31", 0)
     assert watch.window("exp", TODAY) == ("2026-11-22", "2026-12-22")
 

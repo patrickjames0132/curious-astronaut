@@ -39,7 +39,11 @@ answered", the full-page inbox and a sound are the ticket's later steps.
    2026-12-23: not a setting of its own, it becomes one schedule period
    when the schedule stage lands), and none
    reaches back past `MAX_WINDOW_DAYS` (30). Checked already today, it looks
-   at today again.
+   at today again. **And it looks back `LOOKBACK_DAYS` (2) before that**
+   (v10.24.0, Patrick, 2026-12-26), for papers a provider indexes days
+   after their date, which a check of only the days not checked yet
+   missed; a paper is found once per exploration, so looking again never
+   finds one twice.
 2. **Candidates** (`candidates`): `frontier.latest` for each paper, with
    Sentinel's `related_from` (5 by default, below Frontier's 20: a check
    runs over every paper in every watched exploration, and each related
@@ -59,7 +63,7 @@ answered", the full-page inbox and a sound are the ticket's later steps.
    its call fails, the shortlist's top `picks`** without one, which the
    inbox shows with their summaries.
 6. **Kept** in `storage/watch`, each paper once per exploration; the check
-   is recorded so the next starts where it ended.
+   is recorded so the next starts where it ended (less the look-back).
 7. **Briefed** (`briefing.write`, v10.23.0): see below.
 
 ## The briefing (`briefing.py`, stage 3, v10.23.0)
@@ -78,7 +82,7 @@ After a check keeps its findings, the **briefer** (`agents/orchestrators/
 briefer/watch.py`, on **Sentinel's model**) writes the exploration's issue
 over **the period's window**: from one period before its first day to the
 check's last day, growing with each check in it; not the check's own
-window, which is a single day on a second check the same day (Patrick,
+window, which is a few days on a second check the same day (Patrick,
 2026-12-25: the first version briefed that day and had nothing to read).
 It reads that period's **whole shortlist** (up to 30), papers found before
 included, every finding still in the inbox marked as picked, not only the

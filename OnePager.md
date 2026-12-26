@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.23.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.24.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2823,10 +2823,15 @@ than deleted so the plan doesn't get re-proposed.
            briefing with picks, themes and news tabs, multi-select, soft
            Delete with Undo; see
            [docs/history](docs/history/nova-and-lectures/v10.23.0-nova-keeps-watch-the-briefing.md).
-           **Open from it:** a check looks only at days not checked yet, so
-           a paper a provider indexes late is missed (a 2-day look-back
-           offered, not decided). Still to come in stage 3: "your question
-           got answered", a full-page inbox; the notification sound.
+           ~~**Late papers**~~ **Shipped v10.24.0**: each check looks
+           again at the 2 days before the last one's end, for papers a
+           provider indexes late; see
+           [docs/history](docs/history/nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md).
+           **What's left of stage 3** (Patrick, 2026-12-26, narrowed): the
+           **badge notification** and the **notification sound** (off by
+           default). The full-page inbox is dropped: the wide mail-style
+           modal already is one. "Your question got answered" is dropped
+           from stage 3 too.
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
         Sentinel item with its unread count, not the app's top-right, which
         has no top bar and where Nova's astronaut sits.
