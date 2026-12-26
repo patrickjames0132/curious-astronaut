@@ -444,6 +444,7 @@
 
 ## Infrastructure, quality & tooling
 
+- `v10.22.0` [A Zenodo DOI for every release: `release.yml` cuts the GitHub Release Zenodo archives](infrastructure/v10.22.0-a-zenodo-doi-for-every-release.md)
 - `v9.22.2` [Dead `restoreSession` thunk removed](infrastructure/v9.22.2-dead-restoresession-thunk-removed.md)
 - `v9.16.1` [Flaky Reader tests fixed at the cause](infrastructure/v9.16.1-flaky-reader-tests-fixed-at-the-cause.md)
 - `v8.38.1` [`filelock` upgraded past a HIGH CVE](infrastructure/v8.38.1-filelock-upgraded-past-a-high-cve.md)

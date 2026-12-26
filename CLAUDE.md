@@ -356,7 +356,8 @@ worth knowing before you edit either the workflow or `bin/setup.sh`:
 version — the one automated check on the otherwise manual release ritual — and
 **since v8.2.0 also builds and publishes to PyPI**. Pushing a `v*` tag now
 builds the frontend, builds the sdist + wheel, verifies the artifacts, uploads
-to **TestPyPI**, and then uploads to **PyPI**. The runbook is
+to **TestPyPI**, then uploads to **PyPI**, and (since v10.22.0) creates the
+**GitHub Release**, which Zenodo archives under a DOI. The runbook is
 [docs/releasing.md](docs/releasing.md); four things are worth knowing here
 because they constrain how you edit the workflow:
 

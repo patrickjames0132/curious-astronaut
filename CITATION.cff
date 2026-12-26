@@ -19,6 +19,9 @@ abstract: >-
 authors:
   - given-names: Charles Patrick
     family-names: James
+# The Zenodo *concept* DOI: it always resolves to the latest archived release.
+# Each release also gets its own version DOI, listed on the Zenodo record.
+doi: 10.5281/zenodo.25640055
 repository-code: "https://github.com/patrickjames0132/curious-astronaut"
 url: "https://pypi.org/project/curious-astronaut/"
 license: MIT
