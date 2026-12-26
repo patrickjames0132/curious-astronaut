@@ -172,7 +172,7 @@ def test_a_check_briefs_each_exploration_then_writes_the_overview(written, monke
 
 
 def test_the_briefing_reads_the_whole_period_found_before_included(written, monkeypatch):
-    """A second check the same day looks at one day; the briefing, the week
+    """A second check the same day looks at today (and two days back); the briefing, the week
     (Patrick, 2026-12-25: it had nothing to read), and once written it isn't
     rewritten while nothing new comes."""
     asked = []
@@ -191,7 +191,8 @@ def test_the_briefing_reads_the_whole_period_found_before_included(written, monk
                                                    "related_from": 5, "every_days": 7})
     store.record_check("exp", "2026-12-15", "2026-12-22", 0)
     watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 22))
-    assert asked == [("2026-12-22", "2026-12-22", True), ("2026-12-16", "2026-12-22", False)]
+    # The check's own window: today, and two days back for late papers.
+    assert asked == [("2026-12-20", "2026-12-22", True), ("2026-12-16", "2026-12-22", False)]
     [kept] = store.issues()
     assert (kept["since"], kept["until"]) == ("2026-12-16", "2026-12-22")
     assert written[0][2] == {"B"}  # the finding still in the inbox, marked

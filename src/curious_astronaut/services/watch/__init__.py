@@ -82,6 +82,13 @@ FIRST_WINDOW_DAYS = 7
 #: The furthest back any check looks, however long since the last.
 MAX_WINDOW_DAYS = 30
 
+#: How many days before the last check's end a check looks again, for the
+#: papers a provider indexes days after their date (v10.24.0, Patrick,
+#: 2026-12-26: a check that looked only at days not checked yet missed
+#: them). A paper is found once per exploration (``known_papers``), so
+#: looking again never finds the same one twice.
+LOOKBACK_DAYS = 2
+
 _lock = threading.Lock()
 _state: dict[str, Any] = {"running": False, "done": 0, "total": 0, "current": None,
                           "error": None, "nothing_to_watch": False, "stopping": False}
@@ -182,8 +189,9 @@ def window(exploration_id: str, today: datetime.date | None = None) -> tuple[str
     last = store.last_check(exploration_id)
     if last:
         since = datetime.date.fromisoformat(last["until"]) + datetime.timedelta(days=1)
-        # Checked already today: look at today again rather than at nothing.
-        since = min(since, today)
+        # Checked already today: look at today again rather than at nothing;
+        # and either way the days before again, for papers indexed late.
+        since = min(since, today) - datetime.timedelta(days=LOOKBACK_DAYS)
     else:
         since = today - datetime.timedelta(days=_extras()["every_days"] or FIRST_WINDOW_DAYS)
     return max(since, floor).isoformat(), today.isoformat()
