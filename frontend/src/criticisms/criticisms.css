@@ -90,6 +90,13 @@
   font: inherit;
   cursor: pointer;
 }
+/* Try again, underlined under the pointer or the keyboard, as the
+   Knowledge Graph's is (v10.22.1, Patrick). */
+.criticisms-error button:hover,
+.criticisms-error button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 /* "Gather again": a pill like the filters at the top (no fill of its own,
    which read darker than they do), its replay arrow leading, lit in the
    card's orange on hover. */

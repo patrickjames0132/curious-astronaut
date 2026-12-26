@@ -774,6 +774,13 @@ span.frontier-quote-paper {
   font: inherit;
   cursor: pointer;
 }
+/* Try again, underlined under the pointer or the keyboard, as the
+   Knowledge Graph's is (v10.22.1, Patrick). */
+.frontier-error button:hover,
+.frontier-error button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 /* "Look again": the pill Criticisms' "Gather again" is, lit in green. */
 .frontier-again {
   display: flex;
