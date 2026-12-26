@@ -571,6 +571,23 @@ def _pictures(payload: dict) -> tutor.Pictures | None:
     )
 
 
+def _paper_full_text(payload: dict) -> str:
+    """The course paper's full text, for its own lesson (v10.16.0).
+
+    Args:
+        payload: The request body: ``paper: {id, arxiv_id?}``, ``provider``.
+
+    Returns:
+        ``tutor.paper_text``'s text; '' without a paper or a text.
+    """
+    raw_paper = payload.get("paper")
+    paper: dict = raw_paper if isinstance(raw_paper, dict) else {}
+    provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
+    arxiv_id = str(paper.get("arxiv_id") or "")
+    ref = str(paper.get("id") or payload.get("paper_id") or "")
+    return tutor.paper_text(arxiv_id, ref, provider)
+
+
 def _with_images(pictures: tutor.Pictures | None) -> list[Any]:
     """The part of a lesson's cache key that says how it was written.
 
@@ -700,6 +717,10 @@ def api_lesson() -> ResponseReturnValue:
         if passages
         else []
     )
+    # The paper's own lesson reads the paper (v10.16.0), not its abstract
+    # alone; keyed only when there is a text, so other lessons keep theirs.
+    full_text = _paper_full_text(payload) if item.kind == "paper" else ""
+    read = [["full text", _digest([full_text])]] if full_text else []
     # v4: lessons end with a marked "How it fits in" section covering every
     # item that needs them (v8.23.0). A v3 entry has no such section.
     key = "tutor:lesson:v4:" + _digest(
@@ -712,6 +733,7 @@ def api_lesson() -> ResponseReturnValue:
             paper_id,
             *_with_images(pictures),
             *library,
+            *read,
         ]
     )
     cached = None if payload.get("fresh") is True else cache.get(key)
@@ -719,7 +741,9 @@ def api_lesson() -> ResponseReturnValue:
         return sse_response(_relay(key, cached, iter([])))
     return sse_response(
         _relay(
-            key, None, tutor.lesson(item, why, path, abstract, needed_by, pictures, passages)
+            key,
+            None,
+            tutor.lesson(item, why, path, abstract, needed_by, pictures, passages, full_text),
         )
     )
 

@@ -1007,6 +1007,10 @@
 .lesson-grounding {
   margin-top: 14px;
 }
+/* Read from the paper alone (v10.16.0): nothing to open, so no underline. */
+.lesson-grounding-paper {
+  cursor: default;
+}
 
 /* Stop writing (v9.78.0), a footer pill like Break it down in the footer's
    left corner (with Write the lesson, which takes its place once stopped),

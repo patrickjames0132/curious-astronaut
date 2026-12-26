@@ -50,6 +50,7 @@ from .main import (
     library_passages,
     name_phrase,
     name_synthesis,
+    paper_text,
     place,
     synthesis_lesson,
 )
@@ -75,6 +76,7 @@ __all__ = [
     "library_passages",
     "name_phrase",
     "name_synthesis",
+    "paper_text",
     "place",
     "synthesis_lesson",
     "widgets",
