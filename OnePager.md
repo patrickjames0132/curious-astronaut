@@ -1828,7 +1828,13 @@ than deleted so the plan doesn't get re-proposed.
 > far: `CITATION.cff` (GitHub's "Cite this repository" button), a "Name"
 > section in the README saying the MIT License covers the code, not the
 > name, and (v10.22.0) a Zenodo DOI for every release, concept DOI
-> `10.5281/zenodo.25640055`. *Not legal advice; the two registrations are worth a short consult
+> `10.5281/zenodo.25640055`.
+> On 2026-12-26, untagged: the repo was submitted to **Software Heritage**
+> ("Save code now", request 2812459; they re-crawl it from then on), and
+> **[docs/authorship.md](docs/authorship.md)** became the plagiarism runbook:
+> which cases are actionable, the evidence to gather first, a polite first
+> request, DMCA notices, the name, and a light watch folded into the
+> competitive sweeps. *Not legal advice; the two registrations are worth a short consult
 > with an IP attorney if money ever rides on them.*
 
 - [ ] **Register "Curious Astronaut" as a trademark (USPTO)** — the code is
@@ -1842,10 +1848,6 @@ than deleted so the plan doesn't get re-proposed.
       on an intent-to-use basis **only if** the paid hosted UI being weighed
       goes ahead; that's the scenario where a hosted copy under a confusable
       name would actually hurt. Until registration, ™ is the right mark.
-- [ ] **Archive the repo at Software Heritage** — a free, permanent,
-      independent timestamp that doesn't depend on GitHub. Check whether
-      their crawler already has it, and if not, submit it through "Save
-      code now". Five minutes; no upkeep (they re-crawl).
 - [ ] **Write up the research as a dated preprint** — the citation-coverage
       and landmark-selection work ([docs/citation-coverage.md](docs/citation-coverage.md),
       [docs/landmark-vocabulary.md](docs/landmark-vocabulary.md)) as an
@@ -1882,16 +1884,6 @@ than deleted so the plan doesn't get re-proposed.
       doesn't make a fork keep it, but a removed credit is conspicuous, and
       it tells users where the original lives. Small; mind the in-app-help
       rule if it adds a control.
-- [ ] **A plagiarism runbook and a light watch** — a short
-      `docs/authorship.md`: what MIT obliges a fork to keep, how to file a
-      DMCA notice with GitHub (its web form) and with PyPI and other hosts
-      (look up each one's current process when needed), and what evidence
-      to gather first (the tags, PyPI upload dates, the Zenodo and Software
-      Heritage records). Plus the watch: a Google Alert on the name, a look
-      at GitHub's fork network, and a GitHub code search for a distinctive
-      string, folded into the existing competitive sweeps rather than a new
-      cadence.
-
 ### Larger phases
 
 - [ ] **Phase 5 — Knowledge network: a short course on a paper's
