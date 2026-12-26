@@ -54,8 +54,10 @@ Do this first: once contacted, they can change or delete things.
    - the Zenodo records under concept DOI
      [10.5281/zenodo.25640055](https://doi.org/10.5281/zenodo.25640055);
    - the Software Heritage archive of
-     `https://github.com/patrickjames0132/curious-astronaut`, submitted
-     2026-12-26 and re-crawled by them afterwards.
+     `https://github.com/patrickjames0132/curious-astronaut`, first archived
+     2026-12-26 as snapshot `swh:1:snp:7b980daf6080fd9dd9ae55736bd53a393483ebca`
+     and re-crawled by them afterwards (look it up at
+     archive.softwareheritage.org).
 4. **Which of their releases, and when.** If they publish packages, note the
    names and dates.
 
