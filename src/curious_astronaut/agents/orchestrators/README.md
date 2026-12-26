@@ -12,8 +12,9 @@ orchestrators/
   summarizer/     — one-shot paper TL;DRs
   figure_finder/  — one-shot: boxes the figures on one page image (v9.64.0)
   reviewer/       — the Criticisms card: what later papers objected to
-  briefer/        — the Frontier card's briefing: a window's papers
-                    summarized and grouped into themes (v9.95.0)
+  briefer/        — the app's synthesis: Frontier's and Criticisms' briefings
+                    (v9.95.0), and Sentinel's weekly briefing, overview and
+                    Welcome back recap, on Sentinel's model (v10.23.0)
   questioner/     — the Frontier card's What's still open (v9.101.0): the problems a
                     window's papers left unsolved, as open questions
   sentinel/       — Nova keeps watch (v10.10.0): from what's new around an

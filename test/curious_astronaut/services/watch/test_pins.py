@@ -167,12 +167,14 @@ def test_clear_all_takes_every_pin(two):
     assert watched_papers() == {"Deep RL": ["A", "B"], "Diffusion": ["C"]}
 
 
-def test_clear_all_dismisses_every_finding():
+def test_deleting_a_message_takes_its_findings_out_of_the_inbox():
     store.add_items("exp", "Deep RL", [
         {"paper": {"id": "A", "title": "New A"}, "ties": [], "why": None},
-        {"paper": {"id": "B", "title": "New B"}, "ties": [], "why": None}])
-    assert store.dismiss_all() == 2
-    assert store.items() == []
+        {"paper": {"id": "B", "title": "New B"}, "ties": [], "why": None}], "P")
+    store.add_items("other", "Diffusion", [
+        {"paper": {"id": "C", "title": "New C"}, "ties": [], "why": None}], "P")
+    assert store.delete_messages([("exp", "P")]) == 2
+    assert [item["paper"]["id"] for item in store.items()] == ["C"]
 
 
 def test_a_source_pinned_before_is_left_out(two):

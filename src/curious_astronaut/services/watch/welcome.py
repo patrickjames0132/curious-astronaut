@@ -44,7 +44,7 @@ import logging
 import time
 from typing import Any
 
-from ...agents.orchestrators import sentinel
+from ...agents.orchestrators import briefer, sentinel
 from ...storage import sessions
 from ...storage import watch as store
 from ..skylab import workspace
@@ -419,8 +419,8 @@ def _recap(away_days: int, recent: list[dict[str, Any]],
     if not steps:
         return None, None
     if sentinel.ready():
-        back = sentinel.welcome.Return(away_days=away_days, places=[
-            sentinel.welcome.Place(
+        back = briefer.welcome.Return(away_days=away_days, places=[
+            briefer.welcome.Place(
                 exploration=exploration["name"],
                 last_used_days=int((now - exploration["last_used"]) // 86400),
                 about=exploration["about"],
@@ -431,8 +431,9 @@ def _recap(away_days: int, recent: list[dict[str, Any]],
                    if exploration["new"]["count"] > len(exploration["new"]["titles"]) else []))
             for exploration in recent])
         try:
-            choice = sentinel.welcome.choose(
-                back, [sentinel.welcome.Step(text=step["text"]) for step in steps])
+            choice = briefer.welcome.choose(
+                back, [briefer.welcome.Step(text=step["text"]) for step in steps],
+                sentinel.AGENT_ID)
             if choice:
                 for index, summary in choice.summaries.items():
                     recent[index]["summary"] = summary

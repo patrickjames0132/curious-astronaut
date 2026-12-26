@@ -19,7 +19,7 @@ import time
 
 import pytest
 
-from curious_astronaut.agents.orchestrators import sentinel
+from curious_astronaut.agents.orchestrators import briefer, sentinel
 from curious_astronaut.services.watch import welcome
 from curious_astronaut.storage import sessions
 from curious_astronaut.storage import watch as store
@@ -124,11 +124,11 @@ def test_nova_writes_the_recap_and_chooses_the_step(monkeypatch):
     monkeypatch.setattr(sentinel, "ready", lambda: True)
     asked = []
 
-    def choose(back, steps):
+    def choose(back, steps, agent_id):
         asked.append((back, steps))
-        return sentinel.welcome.Choice(index=1, line="You left off in the Reader; go back.")
+        return briefer.welcome.Choice(index=1, line="You left off in the Reader; go back.")
 
-    monkeypatch.setattr(sentinel.welcome, "choose", choose)
+    monkeypatch.setattr(briefer.welcome, "choose", choose)
     exploration = save([PAPER], "p1")
     found = welcome.build(NOW - 3 * DAY, NOW)
     assert found["recap"] == "You left off in the Reader; go back."
@@ -145,20 +145,20 @@ def test_nova_writes_the_recap_and_chooses_the_step(monkeypatch):
 def test_when_novas_call_fails_the_fixed_order_stands(monkeypatch):
     monkeypatch.setattr(sentinel, "ready", lambda: True)
 
-    def choose(back, steps):
+    def choose(back, steps, agent_id):
         raise RuntimeError("no credits")
 
-    monkeypatch.setattr(sentinel.welcome, "choose", choose)
+    monkeypatch.setattr(briefer.welcome, "choose", choose)
     save([PAPER], "p1")
     found = welcome.build(NOW - 3 * DAY, NOW)
     assert found["next"]["by"] == "rules" and found["recap"] is None
 
 
 def test_nova_choosing_a_step_it_wasnt_given_is_refused():
-    draft = sentinel.welcome.Draft(number=4, recap="Something")
-    assert sentinel.welcome.verify(draft, 3) is None
-    kept = sentinel.welcome.verify(sentinel.welcome.Draft(number=2, recap="  Go   on. "), 3)
-    assert kept == sentinel.welcome.Choice(index=1, line="Go on.")
+    draft = briefer.welcome.Draft(number=4, recap="Something")
+    assert briefer.welcome.verify(draft, 3) is None
+    kept = briefer.welcome.verify(briefer.welcome.Draft(number=2, recap="  Go   on. "), 3)
+    assert kept == briefer.welcome.Choice(index=1, line="Go on.")
 
 
 def test_a_chat_on_screen_is_where_the_reader_was():
@@ -187,7 +187,7 @@ def test_what_the_reader_did_is_summed_up_plainly(monkeypatch, skylab):
 
 def test_novas_summaries_go_to_their_explorations(monkeypatch):
     monkeypatch.setattr(sentinel, "ready", lambda: True)
-    monkeypatch.setattr(sentinel.welcome, "choose", lambda back, steps: sentinel.welcome.Choice(
+    monkeypatch.setattr(briefer.welcome, "choose", lambda back, steps, agent_id: briefer.welcome.Choice(
         index=0, line="Recap.", summaries={0: "You were deep in Atari."}))
     save([PAPER], "p1")
     (part,) = welcome.build(NOW - 3 * DAY, NOW)["explorations"]
@@ -195,7 +195,7 @@ def test_novas_summaries_go_to_their_explorations(monkeypatch):
 
 
 def test_a_summary_for_an_exploration_it_wasnt_given_is_dropped():
-    draft = sentinel.welcome.Draft(recap="Recap.", number=1, summaries=[
-        sentinel.welcome.Summary(exploration_number=1, text=" One. "),
-        sentinel.welcome.Summary(exploration_number=3, text="Nowhere.")])
-    assert sentinel.welcome.verify(draft, 1, 2).summaries == {0: "One."}
+    draft = briefer.welcome.Draft(recap="Recap.", number=1, summaries=[
+        briefer.welcome.Summary(exploration_number=1, text=" One. "),
+        briefer.welcome.Summary(exploration_number=3, text="Nowhere.")])
+    assert briefer.welcome.verify(draft, 1, 2).summaries == {0: "One."}

@@ -10,7 +10,8 @@ window, the free shortlist, Sentinel's picks) is in
 ## Files
 
 ```
-WatchModal.tsx    — the inbox as a centred modal: the house dialog's shell
+WatchModal.tsx    — the inbox as a centred modal (1080px wide since v10.23.0,
+                    for the list and reading pane): the house dialog's shell
                     and header (ui/DialogHeader, its ✕), portalled to the
                     body; two tabs (v10.19.0), Inbox and Watching
 WatchWatching.tsx — the Watching tab (v10.19.0): what Sentinel watches, a
@@ -21,8 +22,22 @@ WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
                     then each exploration used last: Nova's summary (else
                     what the reader did there), what's new and where the
                     reader stopped, each with its button
-WatchInbox.tsx    — the inbox's body: findings by exploration, Check now and
-                    its progress, Mark all read, the keyless note
+WatchInbox.tsx    — the inbox's body, as mail (v10.23.0): a folding section
+                    per period, the list beside the reading pane, the
+                    selection and its bar (Mark as ▾, Delete); Check now
+                    and its progress, Mark all read, the keyless note
+messages.ts       — the messages worked out from the inbox: one per
+                    exploration per period, sectioned newest first; the
+                    periods' titles and the rows' times in words
+MessageRow.tsx    — a message's row: sender, subject, preview, time, its
+                    checkbox and its ⋯ (Mark as read/unread, Delete)
+MessagePane.tsx   — the open message in the reading pane: its head, its
+                    briefing card, its body's tabs; read after 1.5 s
+WatchBriefing.tsx — the briefings (v10.23.0): a period's At a glance atop
+                    its section, each exploration's briefing card heading
+                    its message (renumbered citations listed by title,
+                    **bold** bold), and the body's three tabs: picked for
+                    you, themes, in the news
 WatchRailItem.tsx — the rail's Sentinel item (the beacon and its unread
                     count; while a check runs the beacon transmits, its
                     arcs lit from the centre out, and open, a Checking…
@@ -33,6 +48,8 @@ useWatch.ts       — the inbox's store, shared by the item and the inbox,
                     rail's rows read for their 📌
 openFinding.ts    — the request to open a finding's paper in its exploration
                     (a window event App answers)
+useSplit.ts       — the line between the list and the reading pane, dragged
+                    (v10.23.0), held to both sides' floors
 SentinelGlyph.tsx — the beacon
 ago.ts            — "3 hours ago", for Last checked
 watch.css         — the modal, the inbox and the count bubble
@@ -54,10 +71,9 @@ watch.css         — the modal, the inbox and the count bubble
   and leaves the rest pinned one by one; pinning the last unpinned paper
   pins the exploration instead (the server's answer, which the store
   takes); unpinning an exploration clears everything in it.
-- **Clear all** (v10.19.0, Patrick): beside Mark all read in the inbox, in
-  its font and size, dismissing every finding as × does one (no confirm:
-  Patrick likes plain); and on the Watching tab with any pin, taking every
-  pin away.
+- **Clear all** (v10.19.0, Patrick): on the Watching tab with any pin,
+  taking every pin away (no confirm: Patrick likes plain). The inbox's
+  Clear all went in v10.23.0, for a message's ⋯ Delete.
 - **Welcome back** (v10.16.0, Patrick, 2026-12-24): a centred modal in the
   inbox's shell, **about the app, not one exploration**: `App` reports the
   app open (`recordSeen`) on every page load and every return to the tab,
@@ -122,13 +138,136 @@ watch.css         — the modal, the inbox and the count bubble
   `untilText`; "soon" when one is due), its tooltip saying how often;
   nothing with the schedule off. A scheduled check shows as Check now's
   does.
+- **The weekly briefing** (stage 3, v10.23.0; Patrick, 2026-12-24: "a
+  overall briefing at the top over all explorations, and a per
+  exploration", as Welcome back is laid out): the server writes it after
+  every check, on Sentinel's model, so there's no Write button.
+- **The inbox reads as mail** (v10.23.0; Patrick, 2026-12-25: panels
+  stacked on findings "doesn't feel like an inbox anymore… I want that sort
+  of Outlook email feel"). The modal widens to hold a **message list** and
+  a **reading pane**.
+  - **A section per period** (Patrick, 2026-12-26: a refresh overwrote the
+    messages, where mail keeps what it was told). A period is the
+    schedule's (a week with it off), begun by the first check after the
+    last ran out; **Check now inside one updates its messages** rather than
+    adding more (the message unread again, "updated" in its subject,
+    "Updated …" in its head). The last eight periods are kept. Each
+    section is titled by its dates ("Dec 19 – today", then "Dec 12 – 18";
+    `periodTitle`) with how many messages and how many unread, and **folds**
+    (`ui/Fold`): the current open, the older folded, the reader's choice
+    kept while the modal stays open. The head stays in view while its rows
+    scroll.
+  - Inside, **At a glance**, tinted, folding under its head: the period
+    across every exploration. (Named for its scope alone: "week" went once
+    a period needn't be one.)
+  - Below it, **one message per exploration in the period**: the
+    exploration as sender, "Briefing · N picked for you" as subject, the
+    briefing's words as its preview (`plainText`), its time at the top
+    right (how long ago in the current period, its day in older ones).
+    **A message is unread** (bold, a blue dot) while its briefing is
+    unopened (a newly written one is unread until its message shows) or a
+    pick is unread; the count beside it is the unread picks. **Its ⋯**
+    (over its time under the pointer; Patrick: delete as mail does, in
+    place of Clear all) has Mark as read (or unread) and **Delete**,
+    **soft, as mail's** (Patrick, 2026-12-26, after a test Delete
+    dismissed every pick for good): the message leaves the inbox, its
+    papers still never found twice, and **Undo** shows in the status line
+    for 10 seconds (`UNDO_MS`, `undoDelete`); only a paper's × dismisses it
+    for good. New picks in its period bring a deleted message back, as new
+    mail arrives.
+  - **Selecting several** (Patrick, 2026-12-26: "as Outlook might do it"):
+    a checkbox over each row's dot, shown under the pointer and on every
+    row once any is selected; ⌘- or Ctrl-click toggles a row, Shift-click
+    selects the range from the last one clicked; a section's checkbox
+    takes its whole period. With any selected, the status line gives way
+    to **N selected**, **Mark as ▾** (read, unread), **Delete** and ✕.
+  - **Nothing opens on its own** (Patrick: opening the inbox started
+    reading the messages; that's the reader's to do): the pane asks to pick
+    a message. **Shown 1.5 seconds (`READ_AFTER_MS`), a message is read**
+    (its briefing and its picks), as mail marks one; the dots fade.
+  - The message: its head (the exploration and when; no sender line,
+    Patrick: every message is Sentinel's), then its **Briefing** card,
+    folding under its head (the names say the scope — Patrick found "This
+    week" beside "Weekly briefing" read as one thing). The paragraph
+    bolds `**name**` (the prompts allow that Markdown and no other) and
+    **numbers its citations afresh** in the order it cites them, each the
+    house `CiteButton` (`citedPapers`; Patrick: the model's numbers ran to
+    30 and said nothing of which paper was which); **the cited papers fold
+    behind "grounded in N papers ✦"**, the toggle and caret Nova's answers
+    use for their grounding (`FoundToggle`), listed by title when open.
+  - **Under the card, the body in three tabs** (`BriefingBody`; Patrick:
+    the chips crowded the card, "like the body of an email", and the tabs
+    say whose each list is), a page icon on the two about papers (a ticked
+    page for the picks, a stack for the themes):
+    - **Picked for you**, Sentinel's picks (the findings: the few new
+      papers it kept as mattering, each with why, to open or dismiss),
+      under a grey line on **why they were picked for you** (`picks_summary`,
+      Patrick, 2026-12-26, drawn from Sentinel's whys);
+    - **Themes**, the briefing's grouping of every paper it
+      read: **each theme a card** in the Criticisms and Frontier cards'
+      idiom (rounded, bordered, a light number in the ink), its head
+      folding its papers (the first open), its sentence (the model's
+      numbers dropped) always showing; its papers **read as the picks'
+      cards do**, the same card — title, date and venue, TL;DR (else the
+      abstract's opening), a pick tagged Picked with **Sentinel's why in
+      place of its TL;DR** (Patrick, 2026-12-26: so the two agents speak
+      of the same paper in one place). A briefing kept before
+      its papers carried those is written again at the next check
+      (`briefing.SHAPE`), even with nothing new;
+    - **In the news**: a grey line over it (`news_summary`, Patrick: "a
+      short briefing over the news", grey as a theme's sentence is), then
+      Frontier's news cards.
+    The first that has anything opens.
+  - **The line between the list and the reading pane drags** (`useSplit`,
+    Patrick: "expand/collapse whichever side for more space"), **held to
+    each side's floor** (220px for the list, 320px for the message): a first
+    cut folded a side away past its floor, and Patrick wanted neither able
+    to hide the other. The grid's own `clamp` keeps the floors when the
+    window narrows under a remembered width. Arrow keys move it, Home and
+    End take it to either floor, a double-click resets it; the place is
+    remembered. A reset slides; a drag follows the pointer.
+  - An exploration whose findings were all dismissed is still a message,
+    for its briefing. Findings kept before periods carry the current one.
+- **It moves** (Patrick, 2026-12-25: "way more animation"): the rows, the
+  papers, a theme's papers and the news cards rise in turn; the reading
+  pane slides in on each pick, the picked row's bar growing from its
+  middle; the tabs rise in turn, their underline growing on the chosen;
+  the view cross-fades on each switch and a theme's papers stagger in,
+  sliding aside under the pointer; the period sections, At a glance and the
+  briefing card fold (`ui/Fold`); a row's checkbox pops in over its dot, the
+  selection bar rises in the status line's place; as do the theme cards, which rise in turn, and the
+  cited papers; the ⋯ fades in and its menu pops just under it, its right
+  edge on the ⋯'s (above the rows below: each row's entrance leaves it a
+  stacking context, which buried the menu until the open row was lifted;
+  and `.rail-menu`'s `top: 100%` had hung it under the whole row). Reduced
+  motion stills all of it.
 - **Read-only by default** (the ticket): Sentinel only lists; nothing is
   added to a graph or opened unless the reader clicks.
 
 ## Verified by
 
-`test/watch/WatchWatching.test.tsx` (the mode, dimming, covered pins, Clear all,
-pinning and reloading), `test/watch/WelcomeModal.test.tsx` (the next step, what's new, where the
-reader stopped, each button and closing) and `test/watch/WatchInbox.test.tsx`: grouping with why or summary and ties,
-Last checked, Check now and its progress, read, dismiss and open (the event
-and its payload), the keyless note, and the rail item's count.
+`test/watch/useSplit.test.ts` (the line held to both floors however far it's
+dragged, the grid's columns, the keys, the reset and remembering),
+`test/watch/messages.test.ts` (a message per exploration per period,
+sectioned newest first, a period the server didn't list still sectioned,
+the periods' titles with the month once, the rows' times),
+`test/watch/WatchWatching.test.tsx` (the mode, dimming, covered pins, Clear
+all, pinning and reloading), `test/watch/WelcomeModal.test.tsx` (the next
+step, what's new, where the reader stopped, each button and closing) and
+`test/watch/WatchInbox.test.tsx`: nothing opening on its own, opening one
+and its being read once shown, why or summary and ties, Last checked, Check
+now and its progress, read, dismiss and open (the event and its payload),
+the keyless note, the rail item's count; the periods (a section each, the
+newest open and the older folded, their titles and counts, older rows
+giving their day, "updated" after Check now, each period's message its
+own); selecting several (the checkbox, Shift's range, ⌘'s toggle, the
+section's checkbox, Mark as unread, Delete, ✕); and the briefing (At a
+glance atop its section and folding, bold rendered, the row's plain
+preview, the briefing heading its message, citations opening their papers,
+renumbered and listed by title behind the grounding line, unknown ones
+dropped, the card's fold, the body's three tabs — picks first, the theme
+cards folding with their papers' date, venue, TL;DR and the pick tagged,
+the news under its line — a message kept for a briefing alone, a new
+briefing unread until shown, the ⋯ menu's Mark as read, Mark as unread and
+Delete). Only `Date` is faked there, to 2026-12-26, so the titles hold on
+any day.
