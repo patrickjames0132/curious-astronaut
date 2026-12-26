@@ -2,7 +2,7 @@
 
 Description:
 Skylab's kernel pool against real kernels on the test Jupyter server (since
-v10.23.0 the only place kernels run; its kernels are ipykernel from the app's
+v10.25.0 the only place kernels run; its kernels are ipykernel from the app's
 own Python, a dev dependency), started in the test's own folder there: output
 in ``.ipynb`` form, state kept between cells, errors, interrupt, restart
 ending a waiting cell, and a shutdown that leaves no process behind. One test drives the pool through a

@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Where you are in Skylab — the Jupyter server, the folders, the open file as one
  *   breadcrumb; a folder opening its page; the path as the server names it as the tooltip and
- *   copied by ⧉, and the server's address at the top (v10.23.0).
+ *   copied by ⧉, and the server's address at the top (v10.25.0).
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'

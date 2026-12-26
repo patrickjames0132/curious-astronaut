@@ -11,7 +11,7 @@
  *
  * Where the code runs is said where Autonomous is turned on (the OnePager's
  * decision 4, 2026-12-09, when it warned that code ran on this computer with
- * the reader's permissions). Since v10.23.0 notebooks run only on the
+ * the reader's permissions). Since v10.25.0 notebooks run only on the
  * reader's Jupyter server, so the note names that server and what the code
  * can reach, or says none is set yet.
  *
@@ -229,7 +229,7 @@ export default function RunModePicker({
           {autonomous && (
             <>
               {/* Stage 7: the code runs on the Jupyter server (only there
-                  since v10.23.0), so this says where, and what it reaches. */}
+                  since v10.25.0), so this says where, and what it reaches. */}
               {server ? (
                 <p className="run-warning remote" role="note">
                   Nova’s code runs on your Jupyter server at {server}: it reaches what that machine

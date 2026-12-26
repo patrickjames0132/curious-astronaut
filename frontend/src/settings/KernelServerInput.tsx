@@ -3,7 +3,7 @@
  *
  * Description:
  * Skylab's Jupyter server row (v10.18.0, the Lab's stage 7): the address and
- * token of the server Skylab works on (since v10.23.0 its files live there
+ * token of the server Skylab works on (since v10.25.0 its files live there
  * too, and its notebooks run only there), and a Check button that asks the
  * server, with what's typed, before anything is saved: whether it answers,
  * and whether it keeps the hidden files Skylab marks its folders with.

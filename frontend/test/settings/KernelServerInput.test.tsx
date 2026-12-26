@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Skylab's Jupyter server row (v10.18.0) — empty leaves Skylab off and a note
  *   says so, Check asks the server with what's typed (and whether it keeps hidden files,
- *   v10.23.0), and an edit forgets the last check.
+ *   v10.25.0), and an edit forgets the last check.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'

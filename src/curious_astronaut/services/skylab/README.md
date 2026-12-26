@@ -3,7 +3,7 @@
 Skylab's **files layer** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one
 global workspace of the reader's notes and notebooks, with a folder per
 exploration and a subfolder per paper inside it; and since v9.19.0 (stage 2)
-its **compute layer**, the kernels that run its notebooks. **Since v10.23.0
+its **compute layer**, the kernels that run its notebooks. **Since v10.25.0
 both live on a Jupyter server** (Patrick: "Skylab should only work over
 HTTP; no file handling on the machine/server"): the files over its contents
 API, the kernels over its kernel gateway. Nothing of Skylab's is kept on, or
@@ -17,11 +17,11 @@ skylab/
                    (read/write with a conflict check), new/rename/move/copy/
                    trash, and the folders explorations and papers own, by
                    workspace-relative path, through the store
-  stores/        — where the files are (v10.23.0): the seam and the Jupyter
+  stores/        — where the files are (v10.25.0): the seam and the Jupyter
                    server's contents API; its own README
   server.py      — the Jupyter server Settings names (`configured_server`):
                    its address, token and HTTP requests, shared by the store
-                   and the kernels (v10.23.0, out of the remote provider)
+                   and the kernels (v10.25.0, out of the remote provider)
   errors.py      — what the layer refuses with (NotFound, Conflict, NoServer…)
   kernels.py     — one kernel per open notebook, on the server; completion
                    and docs from it (v9.20.0)
@@ -41,7 +41,7 @@ story is in the OnePager's Lab entry. The decisions that shape this package:
 - **One global workspace, organised by exploration and then paper.** It is
   not one per exploration: notes cross explorations, and the compute later
   is one instance anyway.
-- **The root is the Jupyter server's root folder** (since v10.23.0).
+- **The root is the Jupyter server's root folder** (since v10.25.0).
   Until then it was `storage.skylab_dir` on this machine (`~/skylab` by
   default), plain files to open in Finder; that setting, and the files
   there, are no longer read. The reader opens the files in JupyterLab on
@@ -116,7 +116,7 @@ frontend opens Skylab at the top instead.
   rather than guess.
 - **A write is one PUT** of the whole file to the contents API, which the
   server's own contents manager saves atomically. (On this machine it was a
-  hidden temporary file and `os.replace`, until v10.23.0.)
+  hidden temporary file and `os.replace`, until v10.25.0.)
 - Limits: a note is at most 2 MB (`MAX_NOTE_BYTES`), and the tree lists at
   most 5,000 entries (`MAX_TREE_ENTRIES`), saying `truncated` when it stops.
 
@@ -157,7 +157,7 @@ the original stay with the original.
 
 ## Deleting
 
-`trash` is the server's `DELETE` (since v10.23.0; `send2trash` and the
+`trash` is the server's `DELETE` (since v10.25.0; `send2trash` and the
 system Trash before): into the server's trash where it keeps one, which a
 stock Jupyter server does (`delete_to_trash`), gone otherwise. The tree's
 🗑 Delete calls it at once, like the rail's Delete; a confirmation for every
@@ -208,7 +208,7 @@ nbformat 4.5 notebook that Jupyter and VS Code open as-is.
 
 ## The notebooks' Python
 
-The server's (since v10.23.0). Until then the app built a Python of its
+The server's (since v10.25.0). Until then the app built a Python of its
 own for local kernels, in `data_dir/skylab-python`, with uv
 (`environment.py`, v9.19.0); a stale copy may still be there to delete. The kernel image in the
 `Dockerfile` brings ipykernel, numpy, matplotlib and pandas; `%pip install`
@@ -223,7 +223,7 @@ browser needs no CORS, port or token of its own.
 
 - **Where a kernel runs is a provider's business** (v9.91.1,
   `kernel_providers/`, which has its own README). The pool asks its provider
-  to start a kernel and drives the connection it gets back. Since v10.23.0
+  to start a kernel and drives the connection it gets back. Since v10.25.0
   there is one provider, the Jupyter server's (v10.18.0); the local one
   (`jupyter_client`, with the app's own kernel spec) went with the rest of
   Skylab on this machine. The server is read at each start
@@ -235,7 +235,7 @@ browser needs no CORS, port or token of its own.
   notebook answers by starting a fresh kernel. A server's idle cull is the
   usual cause.
 - **One kernel per open notebook**, started in the notebook's folder.
-- **Ready means both channels answer** (v10.23.0, `wait_for_ready`). After
+- **Ready means both channels answer** (v10.25.0, `wait_for_ready`). After
   a restart, the server can answer on the shell channel before it has
   rejoined the new kernel's output channel; the next cell's output, its
   idle included, was then lost and the cell hung forever. So readiness

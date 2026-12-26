@@ -9,7 +9,7 @@ output comes back over SSE).
 v9.91.1): the pool asks its provider to start one and gets back a
 connection, and drives it through that alone. Unless a test fixes one, the
 provider is chosen **each time a kernel starts**, from Settings: the Jupyter
-server ``skylab.kernel_server`` names (v10.18.0; since v10.23.0 the only
+server ``skylab.kernel_server`` names (v10.18.0; since v10.25.0 the only
 place kernels run, as Skylab's files live there too). So a change in
 Settings applies to the next notebook opened, and kernels already running
 stay where they are.

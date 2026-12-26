@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Jupyter server Skylab works on (v10.18.0 for kernels; since v10.23.0
+The Jupyter server Skylab works on (v10.18.0 for kernels; since v10.25.0
 its files too, so it moved here from ``kernel_providers/remote.py``): its
 address and token as Settings name them (``skylab.kernel_server``), and its
 REST API. The token goes in the ``Authorization`` header, never the URL, so

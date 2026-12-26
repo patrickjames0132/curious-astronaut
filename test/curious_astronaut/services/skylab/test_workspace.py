@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab's files layer against a real Jupyter server (since v10.23.0, the only
+Skylab's files layer against a real Jupyter server (since v10.25.0, the only
 place Skylab's files live): each test's ``skylab`` fixture is a fresh folder
 of its own there, which the test can also look at on disk. Containment, the
 tree, notes and their conflict check, names, and the ownership markers that

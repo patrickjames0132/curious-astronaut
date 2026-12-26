@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab's folder on a Jupyter server (v10.23.0, the Lab's stage 7, step 3):
+Skylab's folder on a Jupyter server (v10.25.0, the Lab's stage 7, step 3):
 every file read and written over the server's **contents API**, the one
 JupyterLab's file browser uses, so the app touches no files of its own.
 

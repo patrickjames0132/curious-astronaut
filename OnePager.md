@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.24.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.25.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -14,7 +14,7 @@
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library (managed in its Library modal, each source added
-> to the explorations that read it, with its own home there, since v10.7.0), **Skylab** (notes and Python notebooks on disk,
+> to the explorations that read it, with its own home there, since v10.7.0), **Skylab** (notes and Python notebooks on your Jupyter server,
 > which Nova can edit and run), **Skills** (the reader's own Markdown
 > instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
@@ -2510,14 +2510,18 @@ than deleted so the plan doesn't get re-proposed.
            an optional token), the `kernel` Dockerfile target, the mounted
            Skylab folder as the server's root, the header's "On host:port",
            and the RunModePicker warning naming the server rather than
-           dropped. **Next, step 3:** syncing files for truly remote kernels,
-           a server that can't mount the folder. The multi-language ticket
-           below reuses the same seam.
-         - **Files are the hard part.** "Files are the app's; kernels are only
-           compute" means a remote kernel can't see the workspace. Locally,
-           mount the folder into the container; remotely, Skylab syncs
-           through Jupyter's contents API or S3/EFS. The notebook's working
-           directory must match the paper's folder, or relative paths break.
+           dropped.
+         - **Skylab on the server alone: shipped in v10.25.0** (step 3; see
+           `docs/history/`). Not a sync after all: Skylab's files live on the
+           Jupyter server, over its contents API, behind a storage seam
+           (`services/skylab/stores/`), and Patrick's design decision
+           (2026-12-26) made it the only way: "Skylab should only work over
+           HTTP; no file handling on the machine/server." The local kernels,
+           Skylab's own Python, "Open in…" and `storage.skylab_dir` went; with
+           no server, Skylab shows a connect prompt. **Stage 7 is done** but
+           for the later hardening below. The multi-language ticket reuses
+           the kernel seam, and a hosted home for the files would be a new
+           store.
          - **Transport.** Accept `https`/`wss` or a tunnel (SSH, SSM); warn
            on plain `http` to anything but localhost. The token is remote
            code execution on that machine, so store it like an API key.
@@ -2555,8 +2559,9 @@ than deleted so the plan doesn't get re-proposed.
       call stack, like PyCharm's Jupyter debugger. The hard part is borrowed:
       ipykernel speaks the Debug Adapter Protocol through debugpy (the
       `debug_request` messages JupyterLab's visual debugger uses), so the work
-      is the UI. Stages 3–5 come first: "Open in VS Code / PyCharm" covers
-      heavy debugging meanwhile, and "Fix with Nova" covers the common case
+      is the UI. Stages 3–5 come first: an IDE attached to the Jupyter server
+      covers heavy debugging meanwhile ("Open in VS Code / PyCharm" went in
+      v10.25.0, with Skylab's local files), and "Fix with Nova" covers the common case
       of a first attempt at a paper's idea not working.
 
       **Weighed and set aside (2026-12-03): swapping our notebook UI for a

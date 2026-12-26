@@ -691,8 +691,8 @@ why). The design is in `services/watch/README.md`.
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/skylab/server` | the Jupyter server Skylab works on (v10.23.0): `{server, lab}`, `server` its `host:port` or null when none is set, `lab` false without the extra |
-| `POST /api/skylab/kernel-server/check` | Settings' Check (v10.18.0): `{url, token}` in, `{kernel, host, warning, hidden}` out (`hidden`: the server keeps hidden files, v10.23.0); 400 for a bad address, 502 with the server's reason, 503 without the extra |
+| `GET /api/skylab/server` | the Jupyter server Skylab works on (v10.25.0): `{server, lab}`, `server` its `host:port` or null when none is set, `lab` false without the extra |
+| `POST /api/skylab/kernel-server/check` | Settings' Check (v10.18.0): `{url, token}` in, `{kernel, host, warning, hidden}` out (`hidden`: the server keeps hidden files, v10.25.0); 400 for a bad address, 502 with the server's reason, 503 without the extra |
 | `POST /api/skylab/notebooks` | start an empty notebook (`Untitled.ipynb`, numbered if taken) |
 | `POST /api/skylab/kernels` | start a kernel on the Jupyter server, in the notebook's folder there: `{kernel}`; **409 `{noServer}`** with no server set; **502** when the server fails |
 | `POST /api/skylab/kernels/<id>/execute` | run a cell: `{cell}` |
@@ -707,9 +707,9 @@ why). The design is in `services/watch/README.md`.
 
 A kernel or cell that isn't running is a 404. Every Skylab route answers
 **409 `{noServer: true}`** when no Jupyter server is set and **502** when the
-server fails (a blueprint error handler, v10.23.0), so the frontend shows
+server fails (a blueprint error handler, v10.25.0), so the frontend shows
 its connect prompt rather than an error. The design (the kernel gateway
 over websockets, SSE to the browser, the restart gate) is in
 `services/skylab/README.md`. (`/python`, `/where`, `/reveal`, `/apps`,
-`/apps/found` and `/open` went in v10.23.0, with everything Skylab did on
+`/apps/found` and `/open` went in v10.25.0, with everything Skylab did on
 this machine.)

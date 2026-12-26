@@ -2,12 +2,12 @@
 
 Description:
 Skylab's notebook kernels (v9.19.0): one per open notebook, on the Jupyter
-server that holds Skylab's folder (since v10.23.0 the only place they run).
+server that holds Skylab's folder (since v10.25.0 the only place they run).
 The browser talks only to these routes: a cell runs on a POST and its output
 streams back over SSE (``services/skylab/kernels``).
 
 GET  /api/skylab/server                        -> the Jupyter server Skylab works on,
-                                                  if one is set (v10.23.0)
+                                                  if one is set (v10.25.0)
 POST /api/skylab/kernel-server/check           -> does this Jupyter server answer, and
                                                   keep hidden files? (Settings)
 POST /api/skylab/notebooks                     -> start a new, empty notebook
@@ -96,7 +96,7 @@ def _unhandled(error: SkylabError) -> ResponseReturnValue:
 
 @bp.get("/api/skylab/server")
 def api_skylab_server() -> Response:
-    """The Jupyter server Skylab works on (v10.23.0).
+    """The Jupyter server Skylab works on (v10.25.0).
 
     Returns:
         JSON ``{server, lab}``: the server's ``host:port``, or null when none
@@ -121,7 +121,7 @@ def api_skylab_kernel_server_check() -> ResponseReturnValue:
     Returns:
         JSON ``{kernel, host, hidden, warning}``: the server's default
         kernel, its host, whether it keeps hidden files (Skylab's folder
-        markers need them: v10.23.0), and a warning for plain http off this
+        markers need them: v10.25.0), and a warning for plain http off this
         machine (or null); 400
         for an address that isn't one, 502 when the server fails, 503
         without the ``lab`` extra.

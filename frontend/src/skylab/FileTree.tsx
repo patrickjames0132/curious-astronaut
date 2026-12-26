@@ -10,7 +10,7 @@
  * and a right-click offers Copy, Paste and Delete, for the pick it's part
  * of, or the row alone. Both menus float (fixed),
  * so the Files modal or the panel never clips them. Delete is the Jupyter
- * server's (v10.23.0): into its trash where it keeps one (a stock Jupyter
+ * server's (v10.25.0): into its trash where it keeps one (a stock Jupyter
  * server does, `delete_to_trash`), out of reach of Skylab either way.
  * It asks nothing first, like the rail's Delete; a confirmation for both is
  * a OnePager ticket.

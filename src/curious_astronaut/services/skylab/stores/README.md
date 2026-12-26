@@ -1,6 +1,6 @@
 # `services/skylab/stores`
 
-**Where Skylab's files are** (v10.23.0, the Lab's stage 7, step 3 in
+**Where Skylab's files are** (v10.25.0, the Lab's stage 7, step 3 in
 `OnePager.md`): on a **Jupyter server**, read and written over its contents
 API, the way JupyterLab does it. The files layer (`../workspace.py`) owns
 everything about what the files *mean*: notes and notebooks, the ownership

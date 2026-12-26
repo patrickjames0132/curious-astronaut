@@ -7,7 +7,7 @@
  * breadcrumb. It replaced the root alone up here and each editor's own path
  * bar below, which said half of the same thing twice.
  *
- * - **The root is the Jupyter server** (v10.23.0: Skylab's files live
+ * - **The root is the Jupyter server** (v10.25.0: Skylab's files live
  *   there), named by its host.
  * - **Long paths shorten in the middle**: the folders give way first, the
  *   server and the file last, so where you are stays readable; the whole

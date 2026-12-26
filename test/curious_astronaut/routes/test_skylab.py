@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab routes over the real app and, since v10.23.0, a real Jupyter server
+Skylab routes over the real app and, since v10.25.0, a real Jupyter server
 (each test's ``skylab`` fixture is a folder of its own there): the note round
 trip, the conflict a change made elsewhere raises, the folder actions,
 locating an exploration's or paper's folder, each refusal's status code, and
@@ -30,7 +30,7 @@ def test_note_round_trip_and_tree(client, skylab):
     assert read == saved
 
     tree = client.get("/api/skylab/tree").json
-    # The folder's server, for the breadcrumb (v10.23.0).
+    # The folder's server, for the breadcrumb (v10.25.0).
     assert tree["root_path"] == workspace.store().root_path()
     assert [entry["path"] for entry in tree["entries"]] == ["Untitled.md"]
     assert tree["truncated"] is False

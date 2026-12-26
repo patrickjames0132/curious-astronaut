@@ -43,7 +43,7 @@ Those are the installed layout's ordinary paths (see `config.py`'s
 `PROJECT_ROOT`), because the image installs the package exactly as
 `pip install` would; nothing about the app is container-specific.
 
-Skylab's notes and notebooks are **not** here: since v10.23.0 they live on
+Skylab's notes and notebooks are **not** here: since v10.25.0 they live on
 the Jupyter server Skylab works on (the kernel image below), never in the
 app's container or on the machine it runs on.
 
@@ -54,12 +54,12 @@ removing the volume (`docker volume rm curious-astronaut-home`) is the reset.
 
 The container keeps the app **away from your machine**. Skylab's notebooks,
 and the code Nova runs in them in Autonomous mode, don't run in it at all:
-since v10.23.0 they run only on a Jupyter server, which never sees the
+since v10.25.0 they run only on a Jupyter server, which never sees the
 app's `config.json` and keys. Run that server in the kernel image below.
 
 ## Skylab's server: the kernel image
 
-Skylab works on a **Jupyter server** (since v10.23.0; it ran notebooks
+Skylab works on a **Jupyter server** (since v10.25.0; it ran notebooks
 there by choice from v10.18.0): its notes and notebooks live in the
 server's folder, read and written over the server's contents API, and its
 notebooks run on the server's kernels. With no server set, Skylab shows

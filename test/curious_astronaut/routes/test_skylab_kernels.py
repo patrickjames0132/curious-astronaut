@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab's kernel routes over the real app and, since v10.23.0, the test Jupyter
+Skylab's kernel routes over the real app and, since v10.25.0, the test Jupyter
 server (the ``skylab`` fixture: Settings name it, and the test has a folder of
 its own there): the server's status, a new notebook, a cell run and streamed
 back as SSE then the kernel shut down, Check before saving a server, and the

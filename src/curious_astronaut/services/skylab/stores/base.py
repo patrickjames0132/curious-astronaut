@@ -2,7 +2,7 @@
 
 Description:
 The seam between Skylab's files layer (``workspace.py``) and wherever the
-files actually are (v10.23.0, the Lab's stage 7, step 3). A **store** holds
+files actually are (v10.25.0, the Lab's stage 7, step 3). A **store** holds
 the Skylab folder: it lists, reads, writes, renames, copies and throws away
 what is in it, by **workspace-relative paths** (``/``-separated, ``""`` for
 the top), and nothing else. Everything Skylab *means* by those files (what

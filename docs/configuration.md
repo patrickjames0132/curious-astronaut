@@ -64,7 +64,7 @@ the whole root.) See
 
 ## `skylab.kernel_server` — the Jupyter server Skylab works on
 
-Skylab keeps nothing on this machine (v10.23.0, Patrick: "Skylab should only
+Skylab keeps nothing on this machine (v10.25.0, Patrick: "Skylab should only
 work over HTTP"). Its notes and notebooks live in a Jupyter server's folder,
 reached through the server's contents API, and its notebooks run on that
 server's kernels. This is the server's address and token; with no address,
@@ -74,7 +74,7 @@ where Skylab marks whose each folder is: start it with
 does). Settings → Skylab → **Jupyter server** edits it, and its Check says
 whether the server answers and keeps hidden files. The token is masked like
 an API key, and only ever sent in the `Authorization` header. (`storage.skylab_dir`
-and `skylab.open_with`/`hidden_apps` were deleted in v10.23.0; a `config.json`
+and `skylab.open_with`/`hidden_apps` were deleted in v10.25.0; a `config.json`
 that still has them fails startup, so delete them.)
 
 ```json

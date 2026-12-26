@@ -2,7 +2,7 @@
 
 Description:
 What Skylab refuses, and why, in words safe to show the reader (moved out
-of ``workspace.py`` in v10.23.0, so the server, the stores and the kernels
+of ``workspace.py`` in v10.25.0, so the server, the stores and the kernels
 can raise them without importing the files layer). The routes turn each
 into its HTTP status.
 
@@ -45,7 +45,7 @@ class Conflict(SkylabError):
 
 
 class NoServer(SkylabError):
-    """No Jupyter server is set: Skylab's files and kernels live on one (v10.23.0)."""
+    """No Jupyter server is set: Skylab's files and kernels live on one (v10.25.0)."""
 
     def __init__(self) -> None:
         """Say where to set one."""

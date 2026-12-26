@@ -2,7 +2,7 @@
 
 **Skylab** (v9.17.0, stage 1 of the Lab in `OnePager.md`): one global place
 for the reader's notes, as Markdown files with a folder per exploration and
-a subfolder per paper; **since v10.23.0 they live on the reader's Jupyter
+a subfolder per paper; **since v10.25.0 they live on the reader's Jupyter
 server** (Settings → Skylab), never this machine, and with none set Skylab
 shows a connect prompt instead of its tree. **Since v9.19.0
 (stage 2) it holds notebooks too**: Python cells that run, beside Markdown,
@@ -95,7 +95,7 @@ home at review, each in its own accent (`tools/README.md`).
 
 
 **The header says where you are** (v9.21.0, `SkylabCrumbs`): the Jupyter
-server (by its host, since v10.23.0), the folders, and the open file (or the folder whose page is
+server (by its host, since v10.25.0), the folders, and the open file (or the folder whose page is
 showing) as one breadcrumb, which replaced the root alone up here and each
 editor's own path bar below (Patrick). Long paths shorten in the middle,
 the folders first; the whole path is its tooltip, and ⧉ copies it as the
@@ -433,7 +433,7 @@ editor doesn't steal the focus from that rename.
 Rename is in place, like the rail's rows (Enter or blur commits, Esc
 abandons). Renaming a folder carries the selection, the unfolded folders and
 the open note along with it (`movedPath`). **🗑 Delete acts at once**, like
-the rail's own Delete. Since v10.23.0 it is the Jupyter server's delete,
+the rail's own Delete. Since v10.25.0 it is the Jupyter server's delete,
 into its trash where it keeps one (its tooltip says so); until then it was
 the system Trash, so a slip could always be put back. Two
 confirmations were tried at review, a sentence with two buttons and then the
@@ -528,7 +528,7 @@ focus**, so notes made or moved in JupyterLab show up on return, and when
 Settings closes, so a server set there shows its files at once. A refusal
 from the server (a name taken, a note gone) shows in the header.
 
-**No Jupyter server set** (v10.23.0, Patrick's call: a connect prompt): the
+**No Jupyter server set** (v10.25.0, Patrick's call: a connect prompt): the
 tree comes back 409 `noServer` (`needsServer`), and the whole body says
 Skylab works on a Jupyter server, how to start one
 (`jupyter server --ContentsManager.allow_hidden=True`, or the kernel image),

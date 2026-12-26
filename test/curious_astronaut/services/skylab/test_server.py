@@ -2,7 +2,7 @@
 
 Description:
 The Jupyter server's address and REST calls (``services/skylab/server.py``,
-moved out of the remote kernel provider in v10.23.0): reading a pasted
+moved out of the remote kernel provider in v10.25.0): reading a pasted
 address, the plain-http warning, an unreachable server, and the token
 travelling in a header, never the URL.
 

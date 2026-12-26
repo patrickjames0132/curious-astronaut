@@ -118,7 +118,7 @@ features on at once.
   card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,
   kept in the browser like the Knowledge Graph's "Lessons at once").
 - **Skylab has its own section** (v9.21.0, Patrick: not in General). Since
-  v10.23.0 it holds one row, the Jupyter server, because Skylab keeps
+  v10.25.0 it holds one row, the Jupyter server, because Skylab keeps
   nothing on this machine: the folder row (`storage.skylab_dir`) and the
   "Open notebooks with" list (`OpenWithList`, `skylab.open_with` and
   `hidden_apps`) went with the local files they served. **Jupyter server** (v10.18.0, `KernelServerInput`): a
@@ -133,12 +133,12 @@ features on at once.
   (`POST /api/skylab/kernel-server/check`), and says what it found, or
   why not, plus a warning for plain http off this machine, and an alert
   with the flag to start it with when the server refuses hidden files
-  (`--ContentsManager.allow_hidden=True`, v10.23.0); an edit forgets the
+  (`--ContentsManager.allow_hidden=True`, v10.25.0); an edit forgets the
   last check.
 - **Skills has its own section** (2026-12-21, Patrick), beside Skylab's
   and shaped like it: for now one row, the folder the reader's skills for
   Nova are kept in (`storage.skills_dir`, default `~/nova-skills`), the same
-  `FolderInput` Skylab's folder used until v10.23.0. The skills
+  `FolderInput` Skylab's folder used until v10.25.0. The skills
   themselves are written in the Skills modal on the rail (`../skills/`),
   not here; more settings may join the section as they come.
 - **Library is a section of five sub-pages** (since v7.29.0; the config

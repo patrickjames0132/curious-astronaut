@@ -1,7 +1,7 @@
 # `services/skylab/kernel_providers`
 
 **Where Skylab's kernels run** (v9.91.1 and v10.18.0, the first two steps
-of the Lab's stage 7 in `OnePager.md`): since v10.23.0, only on a Jupyter
+of the Lab's stage 7 in `OnePager.md`): since v10.25.0, only on a Jupyter
 server, when the local provider went with everything else Skylab did on
 this machine. The kernel pool (`../kernels.py`) owns everything about
 *using* a kernel: one per open notebook, the reader thread, routing output to
@@ -16,7 +16,7 @@ kernel_providers/
   remote.py — kernels on a Jupyter server, over its REST API and websocket
               (v10.18.0): RemoteConnection, RemoteProvider; the server
               itself (address, token, requests) is `../server.py`'s
-              JupyterServer since v10.23.0, shared with the file store
+              JupyterServer since v10.25.0, shared with the file store
 ```
 
 ## Why a seam, and why this shape
@@ -32,7 +32,7 @@ refactor, before either: nothing a reader sees changed in v9.91.1.
 Jupyter's messages are the same dicts wherever the kernel runs; a remote
 server only carries them over a websocket instead of ZeroMQ. So a
 connection only has to deliver those dicts to the same two inboxes (the
-local one, until v10.23.0, was a thin wrapper over `jupyter_client`). The pool's routing (`_to_event`, the shell
+local one, until v10.25.0, was a thin wrapper over `jupyter_client`). The pool's routing (`_to_event`, the shell
 replies by `parent_header.msg_id`) stays provider-agnostic.
 
 Three choices worth knowing:
@@ -47,7 +47,7 @@ Three choices worth knowing:
 - **No server is the pool's refusal, not a provider's**: `NoServer`
   (`../errors.py`) comes from `configured_provider()` before any provider
   exists. (`NotReady`, for a Python not built yet, went with the local
-  provider in v10.23.0.)
+  provider in v10.25.0.)
 
 ## The remote provider (`remote.py`, v10.18.0)
 
@@ -61,7 +61,7 @@ start, the `/api/kernels/<id>/channels` websocket for messages,
 `websockets.sync` are the `lab` extra's (both already come with
 google-genai), imported through `optional.require`.
 
-- **The server's root is Skylab's folder** (since v10.23.0 the files live
+- **The server's root is Skylab's folder** (since v10.25.0 the files live
   there, `../stores/`). A kernel is started with `path`, the notebook's
   folder as the server names it (`workspace.server_folder`), which the
   server makes its working folder, so relative paths in a cell find the
@@ -77,7 +77,7 @@ google-genai), imported through `optional.require`.
   (widget buffers) are dropped. The websocket survives a restart, so
   `restart` is the REST call, then the same wait for `kernel_info` as a
   start.
-- **Ready means both channels answered** (v10.23.0). `wait_for_ready` sends
+- **Ready means both channels answered** (v10.25.0). `wait_for_ready` sends
   `kernel_info` and waits for its shell reply *and* an iopub message
   parented by it, asking again until both come. After a restart the server
   could answer on shell before rejoining the new kernel's iopub, so the

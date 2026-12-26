@@ -57,7 +57,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # --- the kernel image (a target of its own, v10.18.0) -------------------------
 # The Jupyter server Skylab works on (the Lab's stage 7): its notebooks run
-# here, and since v10.23.0 its files live here too, read and written over the
+# here, and since v10.25.0 its files live here too, read and written over the
 # server's contents API, so nothing is mounted unless the reader wants the
 # files on their own machine as well.
 # `docker build --target kernel -t curious-astronaut-kernel .`.
@@ -89,7 +89,7 @@ WORKDIR /home/astronaut
 # Everything the app writes lives under the home folder, so one volume keeps
 # it across restarts: config.json and data/ (the installed layout's per-user
 # folder, ~/.local/share/curious-astronaut). Skylab's files aren't here: they
-# live on its Jupyter server (v10.23.0).
+# live on its Jupyter server (v10.25.0).
 VOLUME ["/home/astronaut"]
 EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

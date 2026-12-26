@@ -34,7 +34,7 @@ modification time, and a save names the time it expects; if the file has
 changed since (JupyterLab, a kernel, another tab), the save raises
 :class:`Conflict` instead of overwriting, and the reader chooses.
 
-**The files live on a Jupyter server, never on this device** (v10.23.0, the
+**The files live on a Jupyter server, never on this device** (v10.25.0, the
 Lab's stage 7, step 3; Patrick, 2026-12-26: Skylab works only over HTTP).
 Everything here works on workspace-relative paths and asks :func:`store`,
 the server's contents API (``stores/``), to list, read and write them. With
@@ -280,7 +280,7 @@ def _walk_files(files: Store, folder: str) -> list[Entry]:
 
 
 def files_under(folder: str) -> list[Entry]:
-    """The notes and notebooks at any depth in a folder (v10.23.0, for
+    """The notes and notebooks at any depth in a folder (v10.25.0, for
     Welcome back, which looks in an exploration's folders).
 
     Args:

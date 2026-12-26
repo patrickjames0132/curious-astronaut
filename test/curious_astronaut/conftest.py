@@ -12,7 +12,7 @@ tests swap in ``TestModel`` / ``FunctionModel`` via ``agent.override(...)``.
 ``stub_embeddings`` swaps the sentence-transformers model for a cheap
 deterministic hash embedder so the sources pipeline can be tested without
 loading torch. ``jupyter_server`` starts a real Jupyter server on a local port
-(once per run): Skylab's files and kernels live on one since v10.23.0, and
+(once per run): Skylab's files and kernels live on one since v10.25.0, and
 ``skylab`` gives a test its own folder there as Skylab's.
 
 Authors:
@@ -183,7 +183,7 @@ def jupyter_server(tmp_path_factory):
     Args:
         tmp_path_factory: pytest's session-wide temporary folders.
 
-    It runs as Skylab needs a server to (v10.23.0): hidden files allowed,
+    It runs as Skylab needs a server to (v10.25.0): hidden files allowed,
     for the folder markers. Its trash is off, so a Delete in a test never
     reaches the developer's own Trash, and a folder with files in it can
     still be thrown away.

@@ -2,7 +2,7 @@
 
 Description:
 Kernels on a Jupyter server the reader runs (v10.18.0, the Lab's stage 7;
-since v10.23.0 the only place they run): in a Docker container on this
+since v10.25.0 the only place they run): in a Docker container on this
 machine, or on their own AWS. Skylab is given the server's address and token
 (``skylab.kernel_server``, see ``../server.py``), and nothing else about it,
 so the app never drives Docker and never needs to know where the server is.
@@ -13,7 +13,7 @@ travel over the websocket at ``/api/kernels/<id>/channels`` (JSON, each
 tagged with its ``channel``), and interrupt, restart and shutdown are REST
 calls.
 
-**The files are the server's too** (v10.23.0): Skylab's folder *is* the
+**The files are the server's too** (v10.25.0): Skylab's folder *is* the
 server's, read and written over its contents API (``../stores/jupyter.py``),
 so a kernel started at the notebook folder's server path finds the notebook's
 neighbours where they are. Nothing is mounted or copied by the app.
@@ -263,7 +263,7 @@ class RemoteConnection:
         ``status`` every request causes) from any of them. The shell reply
         alone isn't enough: after a restart the server can still be joining
         the new kernel's output channel, and a cell sent then loses its
-        output, its "done" with it, so it waits for ever (v10.23.0, found
+        output, its "done" with it, so it waits for ever (v10.25.0, found
         when the kernel tests moved onto a server; JupyterLab "nudges" for
         the same reason). Other messages met meanwhile are dropped: nothing
         waits for them while the pool's reader is stopped.

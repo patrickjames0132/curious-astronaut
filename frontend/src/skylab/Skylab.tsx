@@ -106,7 +106,7 @@ interface SkylabProps {
    *  (Chat); absent while Nova isn't set up, which hides the highlight
    *  menu (v9.55.0). */
   onAssistant?: (quote?: PassageQuote) => void
-  /** Open Settings at Skylab, for the connect prompt (v10.23.0). */
+  /** Open Settings at Skylab, for the connect prompt (v10.25.0). */
   onOpenSettings?: () => void
   /** Whether Settings is open: Skylab looks again when it closes, so a
    *  server set there shows its files at once. */
@@ -161,7 +161,7 @@ export default function Skylab({
   const skylabStatus = useSkylabStatus()
   const [tree, setTree] = useState<SkylabTree | null>(null)
   const [failure, setFailure] = useState('')
-  // No Jupyter server set (v10.23.0): Skylab's files live on one, so it says
+  // No Jupyter server set (v10.25.0): Skylab's files live on one, so it says
   // where to set one instead of showing an empty tree.
   const [noServer, setNoServer] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())

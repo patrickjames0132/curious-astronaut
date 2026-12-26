@@ -56,7 +56,7 @@ Skylab entry has the numbers):
   `keepalive` fetch), and so does deleting the notebook. Until then, each
   notebook opened this page-load keeps one kernel on the server.
 - **The kernel runs on the Jupyter server** (stage 7: there by choice since
-  v10.18.0, only there since v10.23.0), set in Settings → Skylab. The
+  v10.18.0, only there since v10.25.0), set in Settings → Skylab. The
   session asks `GET /api/skylab/server` before starting: with no server the
   kernel chip reads **No Jupyter server** and a banner says where to set
   one (a kernel start's 409 `noServer` lands the same way); cells can still
@@ -113,7 +113,7 @@ spinner on Skylab's card, needed the opposite, and so did Nova's runs.
 ## The notebooks' Python
 
 The server's, never the app's, so a `%pip install` in a cell can't break
-the app. Until v10.23.0 the app built one of its own for local kernels on
+the app. Until v10.25.0 the app built one of its own for local kernels on
 first open (a banner, polling, **Try again**); that went with the local
 kernels. On an install without the `lab` extra, the notebook says exactly
 what to install, and cells can still be written and saved.
@@ -166,7 +166,7 @@ the broom; a circular arrow each way for Undo and Redo (v9.25.0: the ↶ ↷
 text glyphs read as hooks, Patrick); **`</>`** for a code cell and **M↓** (the Markdown mark,
 Patrick's reference) for a Markdown cell, with no "+" (Patrick: redundant
 beside an icon whose tooltip says "Add"). (An arrow out of a box for
-"Open in…" went with that menu in v10.23.0.) **Below 860px of notebook width the labels drop away** and the
+"Open in…" went with that menu in v10.25.0.) **Below 860px of notebook width the labels drop away** and the
 icons stay, their tooltips saying what each does (Patrick). It's a CSS
 container query on `.nb`, so it follows the notebook's own width, not the
 window's: a docked panel can narrow it too. Each button carries an
@@ -229,7 +229,7 @@ underlined. Everything here is borrowed:
   rather than freezing the editor (the backend gives up after 3s).
 - **Hover docs: the live kernel too** (`inspect_request`): a name's signature
   and docstring, in IPython's colours, in a box that scrolls.
-- **No "Open in…"** since v10.23.0: the notebook is a file on the Jupyter
+- **No "Open in…"** since v10.25.0: the notebook is a file on the Jupyter
   server, so another editor opens it there (JupyterLab, or an IDE attached
   to the server). Until then the header listed the IDEs installed here,
   Reveal in Finder and Copy Python path. Heavy debugging belongs in a real

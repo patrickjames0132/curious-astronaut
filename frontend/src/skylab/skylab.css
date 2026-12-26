@@ -531,7 +531,7 @@ button.skylab-crumb:focus-visible {
   box-shadow: 0 0 22px var(--skylab-glow);
 }
 
-/* --- no Jupyter server set (v10.23.0): Skylab's files live on one, so the
+/* --- no Jupyter server set (v10.25.0): Skylab's files live on one, so the
    whole body says where to set it, centred like the empty folder's page --- */
 .skylab-no-server {
   flex: 1;

@@ -56,7 +56,7 @@ export interface AppConfig {
   graph: { cache_ttl: number; [key: string]: unknown }
   ui: { default_theme: 'dark' | 'light'; [key: string]: unknown }
   /** Skylab: the Jupyter server its files and kernels live on (v10.18.0;
-   *  only there since v10.23.0). An empty url leaves Skylab off. */
+   *  only there since v10.25.0). An empty url leaves Skylab off. */
   skylab?: {
     kernel_server?: { url: string; token: string }
     [key: string]: unknown

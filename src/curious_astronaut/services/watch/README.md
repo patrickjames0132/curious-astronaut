@@ -212,7 +212,7 @@ the exploration you just opened says nothing.
   a chat whose last turn is the reader's, a question nothing answered; and
   the newest notebook in the exploration's Skylab folders
   (`workspace.folders_of`, walked with `workspace.files_under` since
-  v10.23.0, so it reads them wherever the Skylab folder is) whose saved outputs hold an error. Any other
+  v10.25.0, so it reads them wherever the Skylab folder is) whose saved outputs hold an error. Any other
   exploration with new findings gets one line (`elsewhere`).
 - **The step to start with**: by a fixed order (unanswered questions,
   failed notebooks, the new papers, open lessons, back to what was on

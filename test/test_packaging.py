@@ -187,7 +187,7 @@ class TestDockerImage:
         assert f"ghcr.io/astral-sh/uv:{tool_versions['uv'].strip()} " in dockerfile
 
     def test_the_kernel_image_is_a_server_skylab_can_work_on(self) -> None:
-        """The kernel image holds Skylab's files and runs its notebooks (v10.23.0).
+        """The kernel image holds Skylab's files and runs its notebooks (v10.25.0).
 
         It must keep hidden files, where Skylab marks whose each folder is,
         and carry the kernel and the science stack notebooks expect.

@@ -4,7 +4,7 @@ Description:
 Skylab routes (v9.17.0): the reader's workspace of plain files, a folder per
 exploration and a subfolder per paper. Every ``path`` is relative to the
 Skylab folder; ``services/skylab/workspace`` keeps it inside. The folder is on
-the Jupyter server Settings name (v10.23.0): with none set, every route here
+the Jupyter server Settings name (v10.25.0): with none set, every route here
 answers 409 ``{noServer: true}``, and a server that fails is a 502.
 
 GET  /api/skylab/tree     -> the whole workspace, folders first

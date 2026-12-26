@@ -833,7 +833,7 @@ const SKYLAB_PRESENT = '[data-tour="skylab"]'
 
 /**
  * Skylab (v9.17.0; reorganized v9.49.0): what it is, its files (on the
- * Jupyter server since v10.23.0, the tree), writing a note, running a notebook,
+ * Jupyter server since v10.25.0, the tree), writing a note, running a notebook,
  * then Nova in it: what Nova sees, the docked panel's own stops, and last
  * the run-mode switch (Patrick: at the very end). The tree's stops stage `'skylab-tree'`, which
  * shows a folded tree only while they're on screen (Patrick, 2026-12-14).

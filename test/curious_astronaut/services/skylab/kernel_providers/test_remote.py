@@ -6,7 +6,7 @@ The remote kernel provider's own concerns against a **real Jupyter server**
 it: shutdown leaving nothing on the server, a server that drops a kernel
 ending its waiting cell, a wrong token refused, and Settings naming the
 server. Running cells there (output, the working folder, completion,
-interrupt, restart) is ``../test_kernels.py``, since v10.23.0 also on the
+interrupt, restart) is ``../test_kernels.py``, since v10.25.0 also on the
 server; the address itself is ``../test_server.py``.
 
 Authors:

@@ -34,7 +34,7 @@ api/
                  (a 409 is a SkylabConflict), new/rename/move/trash, and a
                  paper's folder                            (routes/skylab.py);
                  and its notebooks (v9.19.0): the server Skylab is on
-                 (v10.23.0, `fetchSkylabServer`; `needsServer` reads
+                 (v10.25.0, `fetchSkylabServer`; `needsServer` reads
                  the 409 `noServer` every route gives without one), a
                  kernel per notebook, a cell's output streamed as SSE
                  (Nova's Skylab view is agents.ts's streamAskSkylab);

@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The Jupyter store against a real Jupyter server (v10.23.0): what the
+The Jupyter store against a real Jupyter server (v10.25.0): what the
 workspace relies on when it lists, reads, writes, renames, copies and throws
 away by workspace-relative path, all over the contents API. What the files
 *mean* is tested through the workspace in ``test_workspace.py``.

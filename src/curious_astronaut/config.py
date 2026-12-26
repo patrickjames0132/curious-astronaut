@@ -1133,7 +1133,7 @@ class UIConfig(ConfigModel):
 
 class KernelServerConfig(ConfigModel):
     """The Jupyter server Skylab works on: its files and its notebooks' kernels
-    (v10.18.0 for kernels; since v10.23.0 both, and Skylab needs one).
+    (v10.18.0 for kernels; since v10.25.0 both, and Skylab needs one).
     """
 
     url: str = Field(
@@ -1151,11 +1151,11 @@ class KernelServerConfig(ConfigModel):
 
 
 class SkylabConfig(ConfigModel):
-    """Skylab, the reader's notes and notebooks, on a Jupyter server (v10.23.0)."""
+    """Skylab, the reader's notes and notebooks, on a Jupyter server (v10.25.0)."""
 
     kernel_server: KernelServerConfig = Field(
         default_factory=KernelServerConfig,
-        description="The Jupyter server Skylab's files and kernels live on (v10.23.0); "
+        description="The Jupyter server Skylab's files and kernels live on (v10.25.0); "
         "Skylab is off while its url is empty.",
     )
 

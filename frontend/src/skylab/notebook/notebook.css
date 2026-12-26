@@ -37,7 +37,7 @@
 }
 /* Where the notebook and its kernel are (v10.18.0): the Jupyter server's
    host beside the chip, in the accent. Set at each kernel start, from the
-   Settings of that moment; since v10.23.0 it's always a server. */
+   Settings of that moment; since v10.25.0 it's always a server. */
 .nb-kernel-where {
   flex-shrink: 0;
   color: var(--skylab-ink);

@@ -50,7 +50,7 @@ export interface SkylabNote {
 /** A request Skylab refused, with its HTTP status (404: it isn't there any more). */
 export class SkylabRequestError extends Error {
   status: number
-  /** No Jupyter server is set, so Skylab has nowhere to work (v10.23.0). */
+  /** No Jupyter server is set, so Skylab has nowhere to work (v10.25.0). */
   noServer: boolean
 
   /**
@@ -319,7 +319,7 @@ export async function fetchSkylabChats(path: string): Promise<SkylabFileChats> {
 
 // --- Notebooks (v9.19.0): one kernel per open notebook, on the Jupyter server ---
 
-/** The Jupyter server Skylab works on (`GET /api/skylab/server`, v10.23.0). */
+/** The Jupyter server Skylab works on (`GET /api/skylab/server`, v10.25.0). */
 export interface SkylabServer {
   /** Its `host:port`, or null when none is set: Skylab is off until one is. */
   server: string | null
@@ -334,7 +334,7 @@ export interface KernelServerCheck {
   /** Its `host:port`. */
   host: string
   /**
-   * Whether it keeps hidden files (v10.23.0): Skylab marks whose each folder
+   * Whether it keeps hidden files (v10.25.0): Skylab marks whose each folder
    * is with one, so a server that refuses them needs
    * `--ContentsManager.allow_hidden=True`.
    */
@@ -346,7 +346,7 @@ export interface KernelServerCheck {
 /** A kernel request the server refused, with what the notebook should do about it. */
 export class KernelRequestError extends Error {
   status: number
-  /** No Jupyter server is set (409, v10.23.0). */
+  /** No Jupyter server is set (409, v10.25.0). */
   noServer: boolean
   /** The install lacks the `lab` extra (503). */
   missingExtra: boolean
