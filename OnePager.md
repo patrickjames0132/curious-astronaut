@@ -2746,9 +2746,9 @@ than deleted so the plan doesn't get re-proposed.
            each with who raises it and their own words, opening in full and
            paged as the Criticisms card's are; see
            [docs/history](docs/history/saved-sessions/v9.101.0-frontier-card-stage-4-whats-still-open.md).
-           **Still open:** non-arXiv papers (no sections to read), and the
-           citing sentences that say "remains open" (the Criticisms card's
-           signal) as a second source.
+           **Still open:** non-arXiv papers (no sections to read). (Feeding
+           it Criticisms' "remains open" sentences and unaddressed
+           criticisms was dropped, 2026-12-25, Patrick.)
         5. ~~**News from the web scout.**~~ **Shipped v10.3.0** as a
            **third tab**, In the news: the web scout searches the paper's
            field inside the window (named by its newest papers' titles),
