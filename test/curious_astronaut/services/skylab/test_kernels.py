@@ -1,11 +1,11 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab's kernel pool against a real ipykernel, launched from the app's own
-Python (ipykernel is a dev dependency), so no test ever builds the notebooks'
-environment or touches the network: output in ``.ipynb`` form, state kept
-between cells, errors, interrupt, restart ending a waiting cell, and a
-shutdown that leaves no process behind. One test drives the pool through a
+Skylab's kernel pool against real kernels on the test Jupyter server (since
+v10.25.0 the only place kernels run; its kernels are ipykernel from the app's
+own Python, a dev dependency), started in the test's own folder there: output
+in ``.ipynb`` form, state kept between cells, errors, interrupt, restart
+ending a waiting cell, and a shutdown that leaves no process behind. One test drives the pool through a
 scripted fake provider instead, proving it needs nothing beyond the
 ``kernel_providers`` seam.
 
@@ -18,16 +18,16 @@ from __future__ import annotations
 import os
 import queue
 import signal
-import sys
 import threading
 import time
 from pathlib import Path
 
 import pytest
 
-from curious_astronaut.services.skylab import kernels
+from curious_astronaut.services.skylab import kernels, workspace
+from curious_astronaut.services.skylab.errors import NoServer
 
-pytest.importorskip("jupyter_client")
+pytest.importorskip("websockets")
 pytest.importorskip("ipykernel")
 
 
@@ -161,18 +161,31 @@ class FakeProvider:
 
 
 @pytest.fixture
-def pool(tmp_path):
-    """A pool whose kernels run in the app's own Python, stopped afterwards.
+def pool(skylab):
+    """A pool whose kernels run on the test server, stopped afterwards.
 
     Args:
-        tmp_path: pytest's temporary directory, the kernels' working folder.
+        skylab: The test's Skylab folder, which Settings now name.
 
     Yields:
         The pool.
     """
-    made = kernels.KernelPool(python=Path(sys.executable))
+    made = kernels.KernelPool()
     yield made
     made.shutdown_all()
+
+
+@pytest.fixture
+def here(skylab):
+    """The test's folder as the server names it: where its kernels start.
+
+    Args:
+        skylab: The test's Skylab folder.
+
+    Returns:
+        A notebook at its top's folder, as ``server_folder`` gives it.
+    """
+    return workspace.server_folder("notebook.ipynb")
 
 
 def run(pool, kernel_id, code):
@@ -202,8 +215,8 @@ def outputs(events):
     return [event["output"] for event in events if event["type"] == "output"]
 
 
-def test_a_cell_streams_ipynb_outputs_and_keeps_its_variables(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_a_cell_streams_ipynb_outputs_and_keeps_its_variables(pool, here):
+    kernel_id = pool.start(here)
     events = run(pool, kernel_id, "x = 41\nprint('hello')\nx + 1")
     assert events[0] == {"type": "count", "execution_count": 1}
     assert events[-1] == {"type": "done"}
@@ -220,14 +233,15 @@ def test_a_cell_streams_ipynb_outputs_and_keeps_its_variables(pool, tmp_path):
     assert outputs(run(pool, kernel_id, "print(x)"))[0]["text"] == "41\n"
 
 
-def test_a_kernel_runs_in_the_notebooks_folder(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_a_kernel_runs_in_the_notebooks_folder(pool, skylab):
+    (skylab / "Deep RL" / "Atari").mkdir(parents=True)
+    kernel_id = pool.start(workspace.server_folder("Deep RL/Atari/n.ipynb"))
     printed = outputs(run(pool, kernel_id, "import os; print(os.getcwd())"))[0]["text"].strip()
-    assert Path(printed).resolve() == tmp_path.resolve()
+    assert Path(printed).resolve() == (skylab / "Deep RL" / "Atari").resolve()
 
 
-def test_rich_display_and_errors(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_rich_display_and_errors(pool, here):
+    kernel_id = pool.start(here)
     shown = outputs(run(pool, kernel_id, "from IPython.display import HTML, display\ndisplay(HTML('<b>hi</b>'))"))
     assert shown[0]["output_type"] == "display_data"
     assert shown[0]["data"]["text/html"] == "<b>hi</b>"
@@ -238,11 +252,11 @@ def test_rich_display_and_errors(pool, tmp_path):
     assert any("ZeroDivisionError" in line for line in failed["traceback"])
 
 
-def test_interrupt_stops_a_cell_and_the_kernel_lives_on(pool, tmp_path):
+def test_interrupt_stops_a_cell_and_the_kernel_lives_on(pool, here):
     # A busy Python loop, not time.sleep: on Windows an interrupt only lands
     # between Python steps, so a blocking sleep runs to its end first (CI's
     # Windows runner took the full 30s). A loop stops at once everywhere.
-    kernel_id = pool.start(tmp_path)
+    kernel_id = pool.start(here)
     run(pool, kernel_id, "y = 'kept'")
     threading.Timer(1.0, pool.interrupt, args=(kernel_id,)).start()
     started = time.monotonic()
@@ -252,8 +266,8 @@ def test_interrupt_stops_a_cell_and_the_kernel_lives_on(pool, tmp_path):
     assert outputs(run(pool, kernel_id, "print(y)"))[0]["text"] == "kept\n"
 
 
-def test_restart_ends_a_waiting_cell_and_forgets_variables(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_restart_ends_a_waiting_cell_and_forgets_variables(pool, here):
+    kernel_id = pool.start(here)
     run(pool, kernel_id, "z = 1")
     cell = pool.execute(kernel_id, "import time\ntime.sleep(30)")
     stream = pool.stream(kernel_id, cell)
@@ -263,8 +277,8 @@ def test_restart_ends_a_waiting_cell_and_forgets_variables(pool, tmp_path):
     assert outputs(run(pool, kernel_id, "z"))[0]["ename"] == "NameError"
 
 
-def test_shutdown_leaves_no_process_and_forgets_the_kernel(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_shutdown_leaves_no_process_and_forgets_the_kernel(pool, here):
+    kernel_id = pool.start(here)
     process_id = int(outputs(run(pool, kernel_id, "import os; print(os.getpid())"))[0]["text"])
     pool.shutdown(kernel_id)
     assert pool.running() == 0
@@ -283,37 +297,37 @@ def test_shutdown_leaves_no_process_and_forgets_the_kernel(pool, tmp_path):
         pytest.fail("the kernel process outlived its shutdown")
 
 
-def test_an_unknown_kernel_or_cell_is_refused_before_streaming(pool, tmp_path):
+def test_an_unknown_kernel_or_cell_is_refused_before_streaming(pool, here):
     with pytest.raises(kernels.NoSuchKernel):
         pool.stream("nope", "nope")
-    kernel_id = pool.start(tmp_path)
+    kernel_id = pool.start(here)
     with pytest.raises(kernels.NoSuchKernel):
         pool.stream(kernel_id, "not-a-cell")
 
 
-def test_the_default_pool_refuses_until_the_notebooks_python_is_built(tmp_path):
-    with pytest.raises(kernels.NotReady):
-        kernels.KernelPool().start(tmp_path)
+def test_without_a_server_no_kernel_starts():
+    with pytest.raises(NoServer):
+        kernels.KernelPool().start("")
 
 
-def test_completion_knows_the_live_variables(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_completion_knows_the_live_variables(pool, here):
+    kernel_id = pool.start(here)
     run(pool, kernel_id, "learning_rate = 0.1\nlearning_steps = 5")
     found = pool.complete(kernel_id, "print(learning_", 15)
     assert {"learning_rate", "learning_steps"} <= set(found["matches"])
     assert (found["start"], found["end"]) == (6, 15)
 
 
-def test_docs_for_the_name_at_the_cursor(pool, tmp_path):
-    kernel_id = pool.start(tmp_path)
+def test_docs_for_the_name_at_the_cursor(pool, here):
+    kernel_id = pool.start(here)
     text = pool.inspect(kernel_id, "len", 3)
     assert text and "len" in text
     assert pool.inspect(kernel_id, "not_a_name_anywhere", 5) is None
 
 
-def test_completion_while_a_cell_runs_gives_up_instead_of_freezing(pool, tmp_path, monkeypatch):
+def test_completion_while_a_cell_runs_gives_up_instead_of_freezing(pool, here, monkeypatch):
     monkeypatch.setattr(kernels, "ASK_TIMEOUT", 0.5)
-    kernel_id = pool.start(tmp_path)
+    kernel_id = pool.start(here)
     cell = pool.execute(kernel_id, "import time\nend = time.time() + 3\nwhile time.time() < end:\n    pass")
     started = time.monotonic()
     assert pool.complete(kernel_id, "pri", 3)["matches"] == []
@@ -321,12 +335,12 @@ def test_completion_while_a_cell_runs_gives_up_instead_of_freezing(pool, tmp_pat
     list(pool.stream(kernel_id, cell))
 
 
-def test_the_pool_drives_any_provider_through_the_seam(tmp_path):
+def test_the_pool_drives_any_provider_through_the_seam():
     provider = FakeProvider()
     fake_pool = kernels.KernelPool(provider=provider)
-    kernel_id = fake_pool.start(tmp_path)
+    kernel_id = fake_pool.start("Deep RL")
     (cwd, connection), = provider.started
-    assert cwd == tmp_path
+    assert cwd == "Deep RL"
 
     events = run(fake_pool, kernel_id, "x = 1")
     assert events == [

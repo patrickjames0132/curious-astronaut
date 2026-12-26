@@ -2,7 +2,7 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: The run mode switch in Nova's bar (Skylab stage 5) — Ask or Autonomous, and in
- *   Autonomous the warning and the budget each answer runs on.
+ *   Autonomous where its code runs and the budget each answer runs on.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -25,7 +25,7 @@ it('switches to Autonomous, warns, and sets the budget', () => {
   expect(screen.queryByRole('note')).toBeNull()
   fireEvent.click(screen.getByRole('radio', { name: /Autonomous/ }))
   expect(runSettings().mode).toBe('autonomous')
-  expect(screen.getByRole('note').textContent).toContain('with your permissions')
+  expect(screen.getByRole('note').textContent).toContain('none is set yet')
   const runs = screen.getByRole('spinbutton', { name: 'Cell runs' }) as HTMLInputElement
   // Emptied, it stays empty while retyped (it used to snap back to a digit).
   fireEvent.change(runs, { target: { value: '' } })
@@ -60,12 +60,10 @@ it('opens and closes through the bar', () => {
 it('says where the code runs when notebooks run on a Jupyter server', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
-      Response.json({ state: 'ready', detail: '', packages: [], lab: true, server: 'gpu:8888' }),
-    ),
+    vi.fn(async () => Response.json({ lab: true, server: 'gpu:8888' })),
   )
   render(<RunModePicker open onOpenChange={() => {}} />)
   fireEvent.click(screen.getByRole('radio', { name: /Autonomous/ }))
   expect(await screen.findByText(/your Jupyter server at gpu:8888/)).toBeTruthy()
-  expect(screen.getByRole('note').textContent).not.toContain('with your permissions')
+  expect(screen.getByRole('note').textContent).not.toContain('none is set yet')
 })

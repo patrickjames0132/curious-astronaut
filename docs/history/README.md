@@ -233,6 +233,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.25.0` [Skylab stage 7, step 3: Skylab works on a Jupyter server alone, its files over the contents API, nothing on this machine](saved-sessions/v10.25.0-skylab-on-a-jupyter-server-alone.md)
 - `v10.20.0` [Criticisms' timeline back, folded, and a quote under every way; Frontier's What's still open finds by itself, the news never waits](saved-sessions/v10.20.0-criticisms-frontier-tickets.md)
 - `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
 - `v10.17.0` [A chat's choices are saved with it: model, Sources picks and Paper filters survive a reload](saved-sessions/v10.17.0-chat-choices-saved.md)

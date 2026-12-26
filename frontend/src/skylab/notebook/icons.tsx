@@ -7,8 +7,7 @@
  * use. When the notebook is narrow the header shows these alone (its labels
  * drop away, tooltips stay), so each has to read without words:
  * `</>` for a code cell, the Markdown mark (M↓ in a rounded box, from
- * Patrick's reference) for a Markdown cell, an arrow out of a box for
- * "Open in…", and a circular arrow each way for Undo and Redo (v9.25.0,
+ * Patrick's reference) for a Markdown cell, and a circular arrow each way for Undo and Redo (v9.25.0,
  * Patrick: the ↶ ↷ text glyphs read as hooks, not circles; the note's bar
  * uses them too). Restart is an open arc with an outlined stop square in its
  * gap, as PyCharm draws it, so it doesn't pass for Redo beside it (Patrick).
@@ -110,19 +109,6 @@ export function RestartGlyph() {
     <LineIcon>
       <path d="M17.13 6.36A8 8 0 1 0 9.61 19.38M17.26 2.56L17.13 6.36 13.37 5.83" />
       <rect x="15" y="15" width="6.5" height="6.5" rx="1.3" />
-    </LineIcon>
-  )
-}
-
-/**
- * An arrow leaving a box: open this somewhere else.
- *
- * @returns The icon.
- */
-export function OpenGlyph() {
-  return (
-    <LineIcon>
-      <path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
     </LineIcon>
   )
 }

@@ -1,15 +1,15 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab's notebook kernels (v9.19.0): the notebooks' own Python, and one
-kernel per open notebook. The browser talks only to these routes: a cell runs
-on a POST and its output streams back over SSE (``services/skylab/kernels``).
+Skylab's notebook kernels (v9.19.0): one per open notebook, on the Jupyter
+server that holds Skylab's folder (since v10.25.0 the only place they run).
+The browser talks only to these routes: a cell runs on a POST and its output
+streams back over SSE (``services/skylab/kernels``).
 
-GET  /api/skylab/python                        -> where the notebooks' Python stands
-                                                  (ready, naming the server, when a
-                                                  Jupyter server runs them: v10.18.0)
-POST /api/skylab/python                        -> build it (in the background)
-POST /api/skylab/kernel-server/check           -> does this Jupyter server answer? (Settings)
+GET  /api/skylab/server                        -> the Jupyter server Skylab works on,
+                                                  if one is set (v10.25.0)
+POST /api/skylab/kernel-server/check           -> does this Jupyter server answer, and
+                                                  keep hidden files? (Settings)
 POST /api/skylab/notebooks                     -> start a new, empty notebook
 POST /api/skylab/kernels                       -> start a kernel for a notebook
 POST /api/skylab/kernels/<id>/execute          -> run a cell; returns its id
@@ -21,16 +21,12 @@ POST /api/skylab/kernels/<id>/shutdown         -> stop it (the notebook closed);
 POST /api/skylab/kernels/<id>/complete         -> suggestions at the cursor (v9.20.0)
 POST /api/skylab/kernels/<id>/inspect          -> docs for the name at the cursor
 POST /api/skylab/lint                          -> a notebook's problems, by cell (ruff)
-GET  /api/skylab/where?path=                   -> a file's real path, and the
-                                                  notebooks' Python, for an IDE
-POST /api/skylab/reveal                        -> show it in Finder / Explorer
-GET  /api/skylab/apps                          -> the IDEs that can open a notebook here
-GET  /api/skylab/apps/found                    -> the IDEs found here, hidden or not (Settings)
-POST /api/skylab/open                          -> open a notebook in one of them
 
 An install without the ``lab`` extra answers 503 with ``{error, extra}``, so
 the notebook can say exactly what to install. A Jupyter server that can't be
-reached, or refuses the token, is a 502 with its reason.
+reached, or refuses the token, is a 502 with its reason; with none set, a
+kernel start is a 409 ``{noServer: true}``, so the notebook says where to
+set one.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -38,15 +34,16 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 
 from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..optional import MissingExtra, available
-from ..services.skylab import apps, environment, kernels, lint, workspace
-from ..services.skylab.kernel_providers import KernelServer, KernelServerError
-from ..services.skylab.workspace import SkylabError
+from ..services.skylab import kernels, lint, workspace
+from ..services.skylab.errors import NoServer, SkylabError
+from ..services.skylab.server import JupyterServer, JupyterServerError, configured_server
+from ..services.skylab.stores import JupyterStore
 from .sse import sse, sse_response
 
 bp = Blueprint("skylab_kernels", __name__)
@@ -72,73 +69,45 @@ def _refusal(error: SkylabError) -> ResponseReturnValue:
 
     Returns:
         ``{error}``, with 404 for a kernel or cell that isn't running, 409
-        for a Python not yet built, 400 otherwise (``notReady`` true for
-        the 409, so the notebook knows to offer the build), 502 for a
-        Jupyter server that failed.
+        ``{noServer: true}`` with no Jupyter server set, 502 for a server
+        that failed, 400 otherwise.
     """
-    if isinstance(error, KernelServerError):
+    if isinstance(error, JupyterServerError):
         return jsonify({"error": str(error)}), 502
     if isinstance(error, kernels.NoSuchKernel):
         return jsonify({"error": str(error)}), 404
-    if isinstance(error, kernels.NotReady):
-        return jsonify({"error": str(error), "notReady": True}), 409
+    if isinstance(error, NoServer):
+        return jsonify({"error": str(error), "noServer": True}), 409
     return jsonify({"error": str(error)}), 400
 
 
-@bp.get("/api/skylab/python")
-def api_skylab_python() -> Response:
-    """Where the notebooks' Python stands.
-
-    Returns:
-        JSON ``{state, detail, packages, lab, server}``: ``lab`` is false on
-        an install without the extra, which can't build it at all.
-        ``server`` names the Jupyter server notebooks run on (its
-        ``host:port``), or is null when they run here; with one, the state
-        is ``ready``, since the local Python isn't needed.
-    """
-    return jsonify(_python_status(environment.status()))
-
-
-def _python_status(local: Mapping[str, object]) -> dict[str, object]:
-    """The notebooks' Python as the browser sees it: the server's, when there is one.
+@bp.errorhandler(SkylabError)
+def _unhandled(error: SkylabError) -> ResponseReturnValue:
+    """Any refusal a route didn't catch itself (no server, mostly).
 
     Args:
-        local: This computer's environment status.
+        error: What was refused.
 
     Returns:
-        The status, with ``lab`` and ``server`` added.
+        The refusal, as :func:`_refusal` gives it.
     """
-    try:
-        server = kernels.configured_server()
-    except KernelServerError:
-        server = None  # a malformed address: starting a kernel says why
-    if server is not None:
-        return {
-            "state": "ready",
-            "detail": "",
-            "packages": [],
-            "lab": available("lab"),
-            "server": server.host,
-        }
-    return {**local, "lab": available("lab"), "server": None}
+    return _refusal(error)
 
 
-@bp.post("/api/skylab/python")
-def api_skylab_python_build() -> ResponseReturnValue:
-    """Build the notebooks' Python, unless it's ready or already building.
+@bp.get("/api/skylab/server")
+def api_skylab_server() -> Response:
+    """The Jupyter server Skylab works on (v10.25.0).
 
     Returns:
-        JSON status as for the GET, normally ``building``; 503 without the
-        ``lab`` extra.
+        JSON ``{server, lab}``: the server's ``host:port``, or null when none
+        is set (or its address is malformed: starting a kernel says why);
+        ``lab`` false on an install without the extra.
     """
     try:
-        if kernels.configured_server() is not None:
-            return jsonify(_python_status({}))  # nothing to build here
-        return jsonify({**environment.build(), "lab": True, "server": None})
-    except MissingExtra as error:
-        return _missing(error)
-    except KernelServerError as error:
-        return jsonify({"error": str(error)}), 400
+        server = configured_server()
+    except JupyterServerError:
+        server = None
+    return jsonify({"server": server.host if server else None, "lab": available("lab")})
 
 
 @bp.post("/api/skylab/kernel-server/check")
@@ -150,8 +119,10 @@ def api_skylab_kernel_server_check() -> ResponseReturnValue:
         carrying ``?token=`` works without a token).
 
     Returns:
-        JSON ``{kernel, host, warning}``: the server's default kernel, its
-        host, and a warning for plain http off this machine (or null); 400
+        JSON ``{kernel, host, hidden, warning}``: the server's default
+        kernel, its host, whether it keeps hidden files (Skylab's folder
+        markers need them: v10.25.0), and a warning for plain http off this
+        machine (or null); 400
         for an address that isn't one, 502 when the server fails, 503
         without the ``lab`` extra.
     """
@@ -160,16 +131,17 @@ def api_skylab_kernel_server_check() -> ResponseReturnValue:
     url = payload.get("url") if isinstance(payload.get("url"), str) else ""
     token = payload.get("token") if isinstance(payload.get("token"), str) else ""
     try:
-        server = KernelServer.parse(url or "", token or "")
-    except KernelServerError as error:
+        server = JupyterServer.parse(url or "", token or "")
+    except JupyterServerError as error:
         return jsonify({"error": str(error)}), 400
     try:
         found = server.check()
+        hidden = JupyterStore(server).keeps_hidden()
     except MissingExtra as error:
         return _missing(error)
-    except KernelServerError as error:
+    except JupyterServerError as error:
         return jsonify({"error": str(error), "warning": server.plain_text_warning}), 502
-    return jsonify({**found, "host": server.host, "warning": server.plain_text_warning})
+    return jsonify({**found, "host": server.host, "hidden": hidden, "warning": server.plain_text_warning})
 
 
 @bp.post("/api/skylab/notebooks")
@@ -190,6 +162,8 @@ def api_skylab_notebook_create() -> ResponseReturnValue:
     try:
         note = workspace.create_notebook(folder or "", name)
     except SkylabError as error:
+        if isinstance(error, (NoServer, JupyterServerError)):
+            return _refusal(error)
         return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
     return jsonify({"path": note.path, "content": note.content, "version": str(note.mtime_ns)})
 
@@ -202,16 +176,15 @@ def api_skylab_kernel_start() -> ResponseReturnValue:
         ``{path}``: the notebook's workspace-relative path.
 
     Returns:
-        JSON ``{kernel}``; 409 ``{notReady: true}`` when the notebooks'
-        Python isn't built, 503 without the ``lab`` extra.
+        JSON ``{kernel}``; 409 ``{noServer: true}`` with no Jupyter server
+        set, 503 without the ``lab`` extra.
     """
     payload = request.get_json(silent=True)
     path = payload.get("path") if isinstance(payload, dict) else None
     if not isinstance(path, str) or not path:
         return jsonify({"error": "path is required"}), 400
     try:
-        cwd = workspace.resolve(path).parent
-        return jsonify({"kernel": kernels.pool.start(cwd)})
+        return jsonify({"kernel": kernels.pool.start(workspace.server_folder(path))})
     except MissingExtra as error:
         return _missing(error)
     except SkylabError as error:
@@ -400,90 +373,3 @@ def api_skylab_lint() -> ResponseReturnValue:
         return jsonify({"diagnostics": lint.lint_notebook(content)})
     except MissingExtra as error:
         return _missing(error)
-
-
-@bp.get("/api/skylab/where")
-def api_skylab_where() -> ResponseReturnValue:
-    """Where a file really is, and the notebooks' Python, for opening it in an IDE.
-
-    Query:
-        path: The file's workspace-relative path.
-
-    Returns:
-        JSON ``{file, python}``: absolute paths (``python`` null until the
-        notebooks' Python is built); 404 when the file is gone.
-    """
-    try:
-        file = workspace.absolute(request.args.get("path", ""))
-    except SkylabError as error:
-        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
-    ready = environment.status()["state"] == "ready"
-    return jsonify({"file": str(file), "python": str(environment.python()) if ready else None})
-
-
-@bp.post("/api/skylab/reveal")
-def api_skylab_reveal() -> ResponseReturnValue:
-    """Show a file in the system's file manager.
-
-    Body:
-        ``{path}``.
-
-    Returns:
-        JSON ``{ok: true}``; 404 when it's gone.
-    """
-    payload = request.get_json(silent=True)
-    path = payload.get("path") if isinstance(payload, dict) else None
-    if not isinstance(path, str) or not path:
-        return jsonify({"error": "path is required"}), 400
-    try:
-        workspace.reveal(path)
-    except SkylabError as error:
-        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
-    return jsonify({"ok": True})
-
-
-@bp.get("/api/skylab/apps")
-def api_skylab_apps() -> Response:
-    """The IDEs that can open a notebook on this machine, and the file manager's name.
-
-    Returns:
-        JSON ``{apps: [{id, name}], fileManager}``: installed IDEs Skylab
-        found, then the reader's own from Settings; ``Finder``, ``Explorer``
-        or ``file manager``.
-    """
-    return jsonify({"apps": apps.available(), "fileManager": apps.file_manager()})
-
-
-@bp.get("/api/skylab/apps/found")
-def api_skylab_apps_found() -> Response:
-    """The IDEs found on this machine, hidden or not, for Settings (v9.21.0).
-
-    Returns:
-        JSON ``{found: [{id, name, where, hidden}]}``.
-    """
-    return jsonify({"found": apps.found_apps()})
-
-
-@bp.post("/api/skylab/open")
-def api_skylab_open() -> ResponseReturnValue:
-    """Open a notebook in one of the IDEs.
-
-    Body:
-        ``{path, app}``: the notebook, and an app's id from ``/apps``. Only
-        an id: commands come from Skylab's own list or the reader's config,
-        never from the request.
-
-    Returns:
-        JSON ``{ok: true}``; 404 when the file is gone, 400 when the app
-        isn't installed or won't start.
-    """
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-    path, app_id = payload.get("path"), payload.get("app")
-    if not isinstance(path, str) or not isinstance(app_id, str):
-        return jsonify({"error": "path and app are required"}), 400
-    try:
-        apps.open_in(app_id, workspace.absolute(path))
-    except SkylabError as error:
-        return jsonify({"error": str(error)}), 404 if isinstance(error, workspace.NotFound) else 400
-    return jsonify({"ok": True})

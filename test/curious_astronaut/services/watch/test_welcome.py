@@ -104,16 +104,14 @@ def test_new_papers_since_the_last_visit_come_before_the_lesson():
     assert welcome.build(now + 1, now + 4 * DAY)["explorations"][0]["new"]["count"] == 0
 
 
-def test_a_failed_notebook_is_found_in_the_explorations_folders(monkeypatch, tmp_path):
-    folder = tmp_path / "Deep RL"
+def test_a_failed_notebook_is_found_in_the_explorations_folders(monkeypatch, skylab):
+    folder = skylab / "Deep RL"
     folder.mkdir()
     (folder / "ok.ipynb").write_text(json.dumps({"cells": [
         {"cell_type": "code", "outputs": [{"output_type": "stream", "text": "fine"}]}]}))
     (folder / "broken.ipynb").write_text(json.dumps({"cells": [
         {"cell_type": "code", "outputs": [{"output_type": "error", "ename": "KeyError"}]}]}))
-    monkeypatch.setattr(welcome.workspace, "folders_of", lambda exploration_id: [folder])
-    monkeypatch.setattr(welcome.workspace, "relative_to_root",
-                        lambda path: f"Deep RL/{path.name}")
+    monkeypatch.setattr(welcome.workspace, "folders_of", lambda exploration_id: ["Deep RL"])
     save([PAPER], "p1")
     found = welcome.build(NOW - 3 * DAY, NOW)
     (notebook,) = [place for place in found["explorations"][0]["stopped"]
@@ -169,11 +167,11 @@ def test_a_chat_on_screen_is_where_the_reader_was():
     assert found["explorations"][0]["stopped"][0]["text"] == "You were in the chat “Reward shaping”."
 
 
-def test_what_the_reader_did_is_summed_up_plainly(monkeypatch, tmp_path):
-    folder = tmp_path / "Deep RL"
+def test_what_the_reader_did_is_summed_up_plainly(monkeypatch, skylab):
+    folder = skylab / "Deep RL"
     folder.mkdir()
     (folder / "notes.md").write_text("# Notes")
-    monkeypatch.setattr(welcome.workspace, "folders_of", lambda exploration_id: [folder])
+    monkeypatch.setattr(welcome.workspace, "folders_of", lambda exploration_id: ["Deep RL"])
     second = {"id": "p2", "title": "Rainbow", "identity": "s2:2", "data": {}}
     save([PAPER, second, CHAT], "p1")
     (part,) = welcome.build(NOW - 3 * DAY, NOW)["explorations"]

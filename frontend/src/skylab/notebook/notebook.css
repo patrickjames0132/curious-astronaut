@@ -24,28 +24,24 @@
 }
 .nb-kernel.is-busy,
 .nb-kernel.is-starting,
-.nb-kernel.is-building,
 .nb-kernel.is-checking {
   border-color: var(--skylab-ink);
   color: var(--skylab-ink);
   box-shadow: 0 0 10px color-mix(in srgb, var(--skylab-ink) 35%, transparent);
 }
 .nb-kernel.is-failed,
-.nb-kernel.is-setup-failed,
+.nb-kernel.is-no-server,
 .nb-kernel.is-no-lab {
   border-color: #c0523f;
   color: #d9705c;
 }
-/* Where the kernel runs (v10.18.0): quiet text beside its chip, the accent
-   when it's a Jupyter server, so a notebook running elsewhere is visible
-   at a glance. Set at each kernel start, from the Settings of that moment. */
+/* Where the notebook and its kernel are (v10.18.0): the Jupyter server's
+   host beside the chip, in the accent. Set at each kernel start, from the
+   Settings of that moment; since v10.25.0 it's always a server. */
 .nb-kernel-where {
   flex-shrink: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.nb-kernel-where.is-remote {
   color: var(--skylab-ink);
+  font-size: 12px;
 }
 /* Nova's run mode (stage 5), beside the kernel: a quiet grey while its
    edits wait to be accepted (Patrick: nothing alarming there), and the
@@ -376,23 +372,6 @@
 }
 
 /* --- IDE intelligence (v9.20.0) --- */
-.nb-open {
-  position: relative;
-}
-/* Under its own button. The shared .skylab-menu is fixed since v9.52.0,
-   placed by the file tree's rows from their buttons' rects; this one has
-   no such placement, so with fixed its left: 0 meant the window's left edge
-   (the menu opened at the far left of the screen). Absolute, inside the
-   relative .nb-open, puts it back where it was before (v9.57.2). Both
-   classes in the selector: skylab.css loads after this file, so a lone
-   .nb-open-menu lost to .skylab-menu's fixed, and its top: 100% then put
-   the menu below the bottom of the window. */
-.skylab-menu.nb-open-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: auto;
-  left: 0;
-}
 /* CodeMirror's tooltips (completions, docs, a squiggle's message) in the app's colours. */
 .nb .cm-tooltip {
   border: 1px solid var(--border);
@@ -431,22 +410,9 @@
 .nb .cm-diagnostic-warning {
   border-left-color: #d9a441;
 }
-.nb-open-note {
-  display: block;
-  max-width: 240px;
-  padding: 7px 10px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.nb-open-divider {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--border);
-}
-
 /* Every header button one height, whatever it holds: a symbol (▶ ↻) or an
-   emoji (🧹) makes its line taller than plain text, and "Open in…" sat a few
-   pixels short of the rest (Patrick, at v9.20.0's review). */
+   emoji (🧹) makes its line taller than plain text, and a text-only button
+   sat a few pixels short of the rest (Patrick, at v9.20.0's review). */
 .nb-actions button {
   display: inline-flex;
   align-items: center;

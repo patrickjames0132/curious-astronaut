@@ -34,8 +34,7 @@ import { useSyncExternalStore } from 'react'
 import {
   KernelRequestError,
   SkylabRequestError,
-  fetchSkylabPython,
-  buildSkylabPython,
+  fetchSkylabServer,
   interruptSkylabKernel,
   readSkylabNote,
   restartSkylabKernel,
@@ -58,17 +57,13 @@ import {
   type NotebookCell,
 } from './model'
 
-/** How often to ask whether the notebooks' Python has finished building, in ms. */
-export const SETUP_POLL_MS = 1500
-
 /** The busy registry's prefix for a notebook's runs: `skylab:<path>`. */
 export const RUN_BUSY_PREFIX = 'skylab:'
 
 /** Where the notebook's kernel stands, for the header's chip. */
 export type KernelState =
   | 'checking'
-  | 'building'
-  | 'setup-failed'
+  | 'no-server'
   | 'no-lab'
   | 'starting'
   | 'idle'
@@ -84,9 +79,9 @@ export interface SessionState {
   /** The cell in focus. */
   selected: string | null
   kernelState: KernelState
-  /** Where the kernel runs: a Jupyter server's `host:port`, null for this
-   *  computer, undefined until the first start has asked. */
-  kernelServer?: string | null
+  /** Where the kernel runs: the Jupyter server's `host:port`, undefined
+   *  until the first start has asked (or when none is set). */
+  kernelServer?: string
   /** A message for the reader (a kernel that had to be replaced, a failure). */
   notice: string
   /** The cell running now. */
@@ -375,8 +370,8 @@ export class NotebookSession {
   }
 
   /**
-   * Make sure the notebook has a running kernel, building the notebooks'
-   * Python first if it doesn't exist yet. Two asks at once share one start.
+   * Make sure the notebook has a running kernel on the Jupyter server
+   * (none when no server is set). Two asks at once share one start.
    *
    * @returns The kernel's id, or null when one can't run.
    */
@@ -396,23 +391,16 @@ export class NotebookSession {
   private async startKernel(): Promise<string | null> {
     this.set({ kernelState: 'checking' })
     try {
-      let python = await fetchSkylabPython()
-      if (!python.lab) {
+      const { server, lab } = await fetchSkylabServer()
+      if (!lab) {
         this.set({ kernelState: 'no-lab' })
         return null
       }
-      if (python.state === 'missing') python = await buildSkylabPython()
-      while (python.state === 'building') {
-        this.set({ kernelState: 'building' })
-        await new Promise((resolve) => window.setTimeout(resolve, SETUP_POLL_MS))
-        if (this.disposed) return null
-        python = await fetchSkylabPython()
-      }
-      if (python.state !== 'ready') {
-        this.set({ notice: python.detail, kernelState: 'setup-failed' })
+      if (!server) {
+        this.set({ kernelState: 'no-server' })
         return null
       }
-      this.set({ kernelState: 'starting', kernelServer: python.server ?? null })
+      this.set({ kernelState: 'starting', kernelServer: server })
       const started = await startSkylabKernel(this.path)
       if (this.disposed) {
         shutdownSkylabKernel(started)
@@ -424,6 +412,8 @@ export class NotebookSession {
     } catch (error) {
       if (error instanceof KernelRequestError && error.missingExtra)
         this.set({ kernelState: 'no-lab' })
+      else if (error instanceof KernelRequestError && error.noServer)
+        this.set({ kernelState: 'no-server' })
       else this.set({ notice: messageOf(error), kernelState: 'failed' })
       return null
     }

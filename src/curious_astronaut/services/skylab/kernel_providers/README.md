@@ -1,7 +1,9 @@
 # `services/skylab/kernel_providers`
 
 **Where Skylab's kernels run** (v9.91.1 and v10.18.0, the first two steps
-of the Lab's stage 7 in `OnePager.md`). The kernel pool (`../kernels.py`) owns everything about
+of the Lab's stage 7 in `OnePager.md`): since v10.25.0, only on a Jupyter
+server, when the local provider went with everything else Skylab did on
+this machine. The kernel pool (`../kernels.py`) owns everything about
 *using* a kernel: one per open notebook, the reader thread, routing output to
 the cell that caused it, the restart gate, the keep-alive pings. This package
 owns only *where the kernel is*: a provider starts one and hands back a
@@ -10,11 +12,11 @@ connection, and the pool drives it through that connection alone.
 ```
 kernel_providers/
   base.py   — the seam: KernelProvider (start) and KernelConnection (send,
-              receive, interrupt, restart, shut down); NotReady
-  local.py  — kernels as processes on this machine, through jupyter_client
-              (everything v9.19.0–v9.91.0 did, moved here unchanged)
+              receive, interrupt, restart, shut down)
   remote.py — kernels on a Jupyter server, over its REST API and websocket
-              (v10.18.0): KernelServer, RemoteConnection, RemoteProvider
+              (v10.18.0): RemoteConnection, RemoteProvider; the server
+              itself (address, token, requests) is `../server.py`'s
+              JupyterServer since v10.25.0, shared with the file store
 ```
 
 ## Why a seam, and why this shape
@@ -28,9 +30,9 @@ refactor, before either: nothing a reader sees changed in v9.91.1.
 **The connection is shaped like `jupyter_client`'s blocking client**
 (`execute`, `complete`, `inspect`, `get_iopub_msg`, `get_shell_msg`).
 Jupyter's messages are the same dicts wherever the kernel runs; a remote
-server only carries them over a websocket instead of ZeroMQ. So the local
-connection is a thin wrapper, and a remote one only has to deliver those
-dicts to the same two inboxes. The pool's routing (`_to_event`, the shell
+server only carries them over a websocket instead of ZeroMQ. So a
+connection only has to deliver those dicts to the same two inboxes (the
+local one, until v10.25.0, was a thin wrapper over `jupyter_client`). The pool's routing (`_to_event`, the shell
 replies by `parent_header.msg_id`) stays provider-agnostic.
 
 Three choices worth knowing:
@@ -42,19 +44,10 @@ Three choices worth knowing:
   pool stops its reader before calling it. The local one hung the first
   test run when two threads read iopub at once (ZeroMQ sockets aren't
   thread-safe); any provider may assume one reader at a time.
-- **`NotReady` lives here**, since it is a provider that can't start yet
-  (the notebooks' Python isn't built; a folder outside the server's root).
-  `kernels.NotReady` re-exports it, so the routes didn't change.
-
-## The local provider (`local.py`)
-
-Settled by stage 2's spike (2026-12-03) over `jupyter_server`: no second
-server, port, token or websocket. It writes **the app's own kernel spec**
-under the data folder and points a `KernelSpecManager` at that folder
-alone, so the user's global Jupyter setup is never read or touched. Kernels
-run in the notebooks' own Python (`../environment.py`), or, when a test
-passes one, the given interpreter. A crash of the app takes its kernels with
-it: ipykernel watches its parent process.
+- **No server is the pool's refusal, not a provider's**: `NoServer`
+  (`../errors.py`) comes from `configured_provider()` before any provider
+  exists. (`NotReady`, for a Python not built yet, went with the local
+  provider in v10.25.0.)
 
 ## The remote provider (`remote.py`, v10.18.0)
 
@@ -68,15 +61,15 @@ start, the `/api/kernels/<id>/channels` websocket for messages,
 `websockets.sync` are the `lab` extra's (both already come with
 google-genai), imported through `optional.require`.
 
-- **The server's root must be the Skylab folder, mounted.** A kernel is
-  started with `path`, the notebook's folder relative to Skylab's, which
-  the server makes its working folder; so relative paths work as they do
-  here, and a folder outside Skylab's is `NotReady`. No files are copied:
-  that's step 3, for a server that can't mount the folder.
+- **The server's root is Skylab's folder** (since v10.25.0 the files live
+  there, `../stores/`). A kernel is started with `path`, the notebook's
+  folder as the server names it (`workspace.server_folder`), which the
+  server makes its working folder, so relative paths in a cell find the
+  files beside the notebook.
 - **The token never goes in a URL.** It rides in the `Authorization`
   header, on REST and on the websocket's handshake, so it stays out of
   the server's access log; a 401 or 403 is "refused the token".
-  `KernelServer.parse` takes a pasted `…/lab?token=…` link apart, and
+  `JupyterServer.parse` takes a pasted `…/lab?token=…` link apart, and
   `plain_text_warning` flags plain http to any host that isn't this
   machine.
 - **The reader thread sorts websocket frames into the two inboxes** the
@@ -84,6 +77,12 @@ google-genai), imported through `optional.require`.
   (widget buffers) are dropped. The websocket survives a restart, so
   `restart` is the REST call, then the same wait for `kernel_info` as a
   start.
+- **Ready means both channels answered** (v10.25.0). `wait_for_ready` sends
+  `kernel_info` and waits for its shell reply *and* an iopub message
+  parented by it, asking again until both come. After a restart the server
+  could answer on shell before rejoining the new kernel's iopub, so the
+  next cell's output, its idle included, never arrived and the cell hung;
+  JupyterLab nudges the same way.
 - **A kernel the server stops ends the connection.** After a `DELETE`
   (an idle cull, someone else's shutdown) the server keeps the websocket
   open and only broadcasts an iopub `shutdown_reply` with `restart:
@@ -98,24 +97,22 @@ google-genai), imported through `optional.require`.
 
 Only `../kernels.py`: `KernelPool(provider=…)`; without one, each start
 asks `configured_provider()`, which reads the Settings of that moment:
-`RemoteProvider` with a server set, else `LocalProvider`. The routes use
-`KernelServer` directly for Settings' Check
-(`POST /api/skylab/kernel-server/check`). Nothing else outside
-`services/skylab` imports this package.
+`RemoteProvider` with a server set, else `NoServer`. Settings' Check
+(`POST /api/skylab/kernel-server/check`) uses `../server.py`'s
+`JupyterServer` directly. Nothing else outside `services/skylab` imports
+this package.
 
 ## Verified by
 
-`test/curious_astronaut/services/skylab/kernel_providers/test_local.py`
-checks the private kernel spec and the refusal before the Python is built.
-The local kernels' behaviour is tested through the pool, against a real
-ipykernel, in `test_kernels.py`, which also drives the pool through a
-**scripted fake provider**: the proof that the pool needs nothing beyond
-the seam. `test_remote.py` runs against a **real `jupyter_server`** (a dev
+Kernels are tested through the pool, on a real Jupyter server, in
+`test_kernels.py`, which also drives the pool through a **scripted fake
+provider**: the proof that the pool needs nothing beyond the seam.
+`test_remote.py` runs against a **real `jupyter_server`** (a dev
 dependency; the `jupyter_server` fixture in the tests' `conftest.py`
-starts one on a free port with a temporary root): a cell in the mapped
-folder, completion and docs, interrupt and restart, shutdown removing the
-kernel there, a kernel the server drops ending its cell `gone`, a wrong
-token, an unreachable server, a folder outside Skylab, the token kept out
-of the websocket's URL, and the address parsing and plain-http warning.
+starts one on a free port with a temporary root): the provider's settings,
+shutdown removing the kernel there, a kernel the server drops ending its
+cell `gone`, and a wrong token. The address parsing, the plain-http
+warning, an unreachable server and the token kept in the header are
+`test_server.py`'s, with `../server.py`.
 CI's docker job also builds the `kernel` image and asks it for its
 kernel specs.

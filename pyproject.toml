@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "10.24.0"
+version = "10.25.0"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -85,21 +85,15 @@ pdf = ["pymupdf>=1.24"]
 # The offline Semantic Scholar citations corpus (`astronaut corpus …`), which is a
 # power-user feature measured in hundreds of GB of data on disk.
 corpus = ["duckdb>=1.5"]
-# Running code in Skylab's notebooks (v9.19.0): the app drives each kernel
-# through jupyter_client (10 MB, 9 packages; jupyter_server would be 30 MB, 58),
-# and uv builds the notebooks' own Python environment on first use, so the
-# kernels never run in, or install into, the app's venv. ipykernel, numpy and
-# friends live in THAT environment, not here.
+# Skylab on a Jupyter server (v9.19.0; since v10.25.0 only there): its REST
+# API, contents and kernels, over httpx, each kernel's messages over a
+# websocket. Both are already in the core install through google-genai; named
+# here because Skylab imports them itself. Until v10.25.0 this extra also held
+# jupyter-client and uv, for kernels on this machine in a Python uv built.
 # ruff (v9.20.0) puts the red squiggles under a notebook's broken code: it lints
 # .ipynb natively, cell by cell, and a single binary needs nothing else.
 lab = [
-    "jupyter-client>=8.6",
-    "uv>=0.9",
     "ruff>=0.14",
-    # A remote Jupyter server's kernels (v10.18.0, the Lab's stage 7): its REST
-    # API over httpx, each kernel's messages over a websocket. Both are already
-    # in the core install through google-genai; named here because Skylab
-    # imports them itself.
     "httpx>=0.28",
     "websockets>=15",
 ]

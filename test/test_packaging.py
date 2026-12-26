@@ -186,19 +186,18 @@ class TestDockerImage:
 
         assert f"ghcr.io/astral-sh/uv:{tool_versions['uv'].strip()} " in dockerfile
 
-    def test_the_kernel_image_has_the_notebooks_packages(self) -> None:
-        """The kernel image is where notebooks run, so it carries what they expect.
+    def test_the_kernel_image_is_a_server_skylab_can_work_on(self) -> None:
+        """The kernel image holds Skylab's files and runs its notebooks (v10.25.0).
 
-        A package added to the notebooks' own Python (``PACKAGES``) and not
-        here would be missing only when notebooks run on the server.
+        It must keep hidden files, where Skylab marks whose each folder is,
+        and carry the kernel and the science stack notebooks expect.
         """
-        from curious_astronaut.services.skylab.environment import PACKAGES
-
         dockerfile = (self.REPO / "Dockerfile").read_text(encoding="utf-8")
         stage = dockerfile.split(" AS kernel", 1)[1].split("\nFROM ", 1)[0]
         install = next(line for line in stage.splitlines() if "pip install" in line).split()
 
-        assert set(PACKAGES) | {"jupyter-server"} <= set(install)
+        assert {"jupyter-server", "ipykernel", "numpy", "matplotlib", "pandas"} <= set(install)
+        assert '"--ContentsManager.allow_hidden=True"' in stage
 
     def test_a_plain_build_still_builds_the_app(self) -> None:
         """``docker build`` builds the last stage, which must be the app's runtime."""

@@ -56,14 +56,17 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && test -f /app/.venv/lib/python*/site-packages/curious_astronaut/_frontend/index.html
 
 # --- the kernel image (a target of its own, v10.18.0) -------------------------
-# Skylab's notebooks on a Jupyter server instead of in the app (the Lab's
-# stage 7): `docker build --target kernel -t curious-astronaut-kernel .`.
+# The Jupyter server Skylab works on (the Lab's stage 7): its notebooks run
+# here, and since v10.25.0 its files live here too, read and written over the
+# server's contents API, so nothing is mounted unless the reader wants the
+# files on their own machine as well.
+# `docker build --target kernel -t curious-astronaut-kernel .`.
 # Not part of the app image, and never given its keys: the point is that the
-# code Nova runs can't reach config.json. The packages are the notebooks'
-# own Python's (services/skylab/environment.py's PACKAGES, which
-# test_packaging.py keeps in step) plus the server. Its root is Skylab's
-# folder, mounted at the same path the app image uses. The token comes from
-# JUPYTER_TOKEN; with none, the server makes one and prints it in its log.
+# code Nova runs can't reach config.json. The packages are the kernel and the
+# usual science stack. Hidden files are allowed, because Skylab marks the
+# folders explorations and papers own with a hidden .skylab.json
+# (test_packaging.py keeps the flag). The token comes from JUPYTER_TOKEN; with
+# none, the server makes one and prints it in its log.
 # Kept before the runtime stage, so a plain `docker build` still builds the app.
 FROM python:${PYTHON_VERSION}-slim AS kernel
 RUN useradd --create-home --uid 1000 astronaut \
@@ -72,7 +75,8 @@ USER astronaut
 WORKDIR /home/astronaut/skylab
 EXPOSE 8888
 CMD ["jupyter", "server", "--no-browser", "--ip=0.0.0.0", "--port=8888", \
-     "--ServerApp.root_dir=/home/astronaut/skylab"]
+     "--ServerApp.root_dir=/home/astronaut/skylab", \
+     "--ContentsManager.allow_hidden=True"]
 
 # --- 3. the runtime ----------------------------------------------------------
 FROM python:${PYTHON_VERSION}-slim AS runtime
@@ -84,8 +88,8 @@ USER astronaut
 WORKDIR /home/astronaut
 # Everything the app writes lives under the home folder, so one volume keeps
 # it across restarts: config.json and data/ (the installed layout's per-user
-# folder, ~/.local/share/curious-astronaut) and Skylab's workspace
-# (~/skylab).
+# folder, ~/.local/share/curious-astronaut). Skylab's files aren't here: they
+# live on its Jupyter server (v10.25.0).
 VOLUME ["/home/astronaut"]
 EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

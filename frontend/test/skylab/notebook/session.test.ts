@@ -108,12 +108,7 @@ it('reads the disk again on reopening, unless a run or a change is newer', async
 })
 
 it('follows a rename, its run’s key with it, and ends with the Trash', async () => {
-  vi.spyOn(api, 'fetchSkylabPython').mockResolvedValue({
-    lab: true,
-    state: 'ready',
-    detail: '',
-    packages: [],
-  })
+  vi.spyOn(api, 'fetchSkylabServer').mockResolvedValue({ lab: true, server: '127.0.0.1:8888' })
   vi.spyOn(api, 'startSkylabKernel').mockResolvedValue('k1')
   const session = notebookSession('RL/n.ipynb')
   await session.open(() => {})

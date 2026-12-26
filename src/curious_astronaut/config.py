@@ -119,16 +119,6 @@ class StorageConfig(ConfigModel):
         "integrations/semantic_scholar/corpus/README.md.",
     )
 
-    skylab_dir: Path | None = Field(
-        default=None,
-        description="Skylab's workspace folder: the reader's notes (and, later, "
-        "notebooks), as plain files, a folder per exploration and a subfolder per "
-        "paper. Null means the default, ~/skylab. Kept somewhere visible "
-        "on purpose, not under data_dir: these are the reader's own files, to open "
-        "in Finder or an editor and to outlive the app. See "
-        "services/skylab/README.md.",
-    )
-
     skills_dir: Path | None = Field(
         default=None,
         description="The reader's own skills for Nova: one Markdown file each, "
@@ -139,7 +129,7 @@ class StorageConfig(ConfigModel):
         "services/skills/README.md.",
     )
 
-    @field_validator("data_dir", "s2_corpus", "skylab_dir", "skills_dir")
+    @field_validator("data_dir", "s2_corpus", "skills_dir")
     @classmethod
     def _anchor_to_repo_root(cls, path: Path | None) -> Path | None:
         """A relative path in config.json means "relative to the repo root".
@@ -154,17 +144,6 @@ class StorageConfig(ConfigModel):
 
     # The DB paths derive from data_dir, so overriding that one field (as the
     # tests do) relocates all storage at once.
-
-    @property
-    def skylab_root(self) -> Path:
-        """Skylab's workspace folder: ``skylab_dir``, else ~/skylab.
-
-        ~/Documents/Skylab until v9.84.0. It moved with the Docker image, where
-        the app's own home folder is where it is deployed; the old folder is
-        not read, so a reader with notes there moves them or sets the folder
-        in Settings.
-        """
-        return self.skylab_dir or Path.home() / "skylab"
 
     @property
     def skills_root(self) -> Path:
@@ -1152,26 +1131,17 @@ class UIConfig(ConfigModel):
     )
 
 
-class OpenWithConfig(ConfigModel):
-    """One of the reader's own apps for Skylab's "Open in…"."""
-
-    name: str = Field(description="What the menu calls it, e.g. 'Spyder'.")
-    command: str = Field(
-        description="The command that opens a notebook in it, split like a shell "
-        "would but run without one. '{file}' is replaced by the notebook's path, "
-        "e.g. 'spyder {file}' or, on macOS, 'open -a \"Spyder\" {file}'; with no "
-        "'{file}' the path goes on the end."
-    )
-
-
 class KernelServerConfig(ConfigModel):
-    """A Jupyter server Skylab's notebooks run on instead of this computer (v10.18.0)."""
+    """The Jupyter server Skylab works on: its files and its notebooks' kernels
+    (v10.18.0 for kernels; since v10.25.0 both, and Skylab needs one).
+    """
 
     url: str = Field(
         default="",
-        description="The server's address, e.g. 'http://127.0.0.1:8888'. Empty runs "
-        "notebooks on this computer. Its root folder must be Skylab's folder, mounted: "
-        "a notebook's kernel starts in the matching folder there.",
+        description="The server's address, e.g. 'http://127.0.0.1:8888'. Its root "
+        "folder is Skylab's folder, read and written over its contents API; it must "
+        "allow hidden files (--ContentsManager.allow_hidden=True) for Skylab's folder "
+        "markers. Empty leaves Skylab off until one is set.",
     )
     token: str = Field(
         default="",
@@ -1181,23 +1151,12 @@ class KernelServerConfig(ConfigModel):
 
 
 class SkylabConfig(ConfigModel):
-    """Skylab, the reader's notes and notebooks (the folder itself is ``storage.skylab_dir``)."""
+    """Skylab, the reader's notes and notebooks, on a Jupyter server (v10.25.0)."""
 
-    open_with: list[OpenWithConfig] = Field(
-        default_factory=list,
-        description="Apps of the reader's own for a notebook's 'Open in…', after the "
-        "ones Skylab finds by itself (VS Code, Cursor, PyCharm). Empty by default.",
-    )
-    hidden_apps: list[str] = Field(
-        default_factory=list,
-        description="Found apps the reader removed from 'Open in…' (v9.21.0), by id "
-        "('vscode', 'cursor', 'pycharm', 'pycharm-ce'). Remembered, so they don't come "
-        "back on the next start; an app installed later still appears.",
-    )
     kernel_server: KernelServerConfig = Field(
         default_factory=KernelServerConfig,
-        description="Where notebooks run (v10.18.0): a Jupyter server, or this computer "
-        "when its url is empty.",
+        description="The Jupyter server Skylab's files and kernels live on (v10.25.0); "
+        "Skylab is off while its url is empty.",
     )
 
 
