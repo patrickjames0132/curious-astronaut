@@ -1018,9 +1018,20 @@
 .lesson-grounding {
   margin-top: 14px;
 }
-/* Read from the paper alone (v10.16.0): nothing to open, so no underline. */
+/* The paper a lesson was read from (v10.16.0), by name, opening its Reader:
+   underlined on hover alone (Patrick). */
 .lesson-grounding-paper {
-  cursor: default;
+  all: unset;
+  font: inherit;
+  color: inherit;
+}
+button.lesson-grounding-paper {
+  cursor: pointer;
+}
+button.lesson-grounding-paper:hover,
+button.lesson-grounding-paper:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Stop writing (v9.78.0), a footer pill like Break it down in the footer's

@@ -162,7 +162,7 @@ falling back to the abstract when there is none.
 - **Never raises**: any failure is a lesson from the abstract, logged.
 - **The lesson says so**: its `LessonSources` carries `paper` (the title),
   alone or with the library's passages, for the line under it: "grounded in
-  the paper ✦" (Patrick: "a provenance line like grounded").
+  <the paper's title> ✦", the title opening its Reader (Patrick).
 - **Keyed by what it read** (the route adds the text's digest to the cache
   key only when there is one), so a paper whose text turns up later gets a
   lesson written from it, and every other lesson keeps its cache.

@@ -4,7 +4,7 @@
  * Description:
  * The way back (v8.44.0): where a tool was opened from another for one thing
  * (a concept's lesson from the Reader, a citing paper from Criticisms, a
- * criticism from a Reader note), this pill takes the ↑'s place (Patrick: the
+ * criticism from a Reader note, the paper a lesson was read from), this pill takes the ↑'s place (Patrick: the
  * two side by side looked like a pair), one click back to the same place,
  * which that tool keeps. Drawn by the app over most tools, and by
  * `ScrollNav` over the tools whose page scrolls (v8.54.0).
@@ -23,6 +23,11 @@ export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: st
   reader: { label: 'Back to reading', title: 'Back to where you were in the paper' },
   reviews: { label: 'Back to Criticisms', title: 'Back to where you were in the criticisms' },
   frontier: { label: 'Back to Frontier', title: 'Back to where you were in Frontier' },
+  // From the paper a lesson was read from (v10.16.0).
+  knowledge: {
+    label: 'Back to Knowledge Graph',
+    title: 'Back to the lesson you were reading',
+  },
 }
 
 /**

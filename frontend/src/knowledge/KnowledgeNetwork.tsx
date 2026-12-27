@@ -72,8 +72,11 @@ import {
   knowledgeSynthesized,
   knowledgeVisualKept,
   knowledgeVisualChat,
+  threadReaderPlaceSet,
+  threadReturnSet,
   type ThreadRecord,
 } from '../store/explorations'
+import { openTool } from '../store/workspace'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
 import GraphHelp from '../graph/controls/GraphHelp'
 import { usePresence } from '../ui/usePresence'
@@ -498,6 +501,14 @@ export default function KnowledgeNetwork({
     },
     [dispatch, onAssistant, provider, threadId],
   )
+  // "grounded in <the paper>" under a lesson read from it (v10.16.0): the
+  // course's own paper, so this thread's Reader, at the top of the paper
+  // (Patrick: not where it was last left), with Back to Knowledge Graph.
+  const openPaper = useCallback(() => {
+    dispatch(threadReaderPlaceSet({ id: threadId, place: null }))
+    dispatch(threadReturnSet({ id: threadId, returnTo: { tool: 'knowledge', from: 'reader' } }))
+    void dispatch(openTool('reader'))
+  }, [dispatch, threadId])
   // ✦ on a lesson's figure (v10.11.0): the course's assistant opens and
   // Nova has the visualizer rebuild the figure, its picture sent along.
   const makeInteractive = useCallback(
@@ -1220,6 +1231,7 @@ export default function KnowledgeNetwork({
           onEnlarge={setEnlarged}
           onAsk={(action, passage) => ask(shownId, action, passage)}
           onInteractive={makeInteractive}
+          onOpenPaper={openPaper}
           onChat={(passage) => chat(shownId, passage)}
           onExpandPhrase={(passage) => expandPassage(shownId, passage)}
           phrase={phrase}

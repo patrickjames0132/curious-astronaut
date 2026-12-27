@@ -747,10 +747,13 @@ page. A lesson that built on none has no line.
 **The paper's own lesson says it read the paper** (v10.16.0, Patrick: "a
 provenance line like grounded"). Taught from the paper's full text (the
 tutor's README, "The paper's lesson reads the paper"), its `sources` frame
-carries `paper`, the paper's title, and the same line reads "grounded in
-the paper ✦", or "grounded in the paper and 2 of your sources ✦". With the
-paper alone there is nothing to fold open, so it is plain text, not
-underlined (`.lesson-grounding-paper`), its tooltip naming the paper.
+carries `paper`, the paper's title, and the same line names it: "grounded
+in *Playing Atari* ✦", or "… and 2 of your sources ✦" (Patrick: "grounded
+in <paper title>, which links to the Reader (underline on hover)"). The
+title opens the course's own Reader, at the top of the paper rather than
+where it was left, with **Back to Knowledge Graph** in the ↑'s place (the
+thread's `returnTo`, `tools/ReturnPill`), underlined only under the pointer
+(`.lesson-grounding-paper`); the library's count still folds open.
 
 **A lesson comes with a few real images** (v8.24.0, Patrick), inline after
 the paragraphs they illustrate, each credited (a link to the web page, the

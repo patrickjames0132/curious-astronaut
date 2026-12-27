@@ -668,6 +668,12 @@ it('says why a briefing failed, and tries again', async () => {
 })
 
 it('shows a narrower window at once from a wider card, and a wider one from a start', async () => {
+  // The past week counts back from today, and the fixture's papers end on
+  // Dec 19: pinned, as the sort's test is (this one broke once the real
+  // date passed Dec 26). Only Date is faked; timers stay real.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 20, 12))
+  onTestFinished(() => vi.useRealTimers())
   const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   mount()

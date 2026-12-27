@@ -9,8 +9,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import LessonGrounding from '../../src/knowledge/LessonGrounding'
 
 afterEach(cleanup)
@@ -18,21 +18,34 @@ afterEach(cleanup)
 const source = { source: 1, title: 'Sutton & Barto', passages: 1, pages: [3], hits: [] }
 
 describe('LessonGrounding', () => {
-  it('says a lesson was read from the paper, on a plain line', () => {
-    render(<LessonGrounding grounding={{ sources: [], refs: {}, paper: 'Playing Atari' }} />)
-    const line = screen.getByText('grounded in the paper ✦')
-    expect(line.getAttribute('title')).toBe('Taught from the full text of “Playing Atari”')
-    expect(screen.queryByRole('button')).toBeNull()
+  it('names the paper it was read from, opening its Reader', () => {
+    const onOpenPaper = vi.fn()
+    const { container } = render(
+      <LessonGrounding
+        grounding={{ sources: [], refs: {}, paper: 'Playing Atari' }}
+        onOpenPaper={onOpenPaper}
+      />,
+    )
+    expect(container.textContent).toBe('grounded in Playing Atari ✦')
+    fireEvent.click(screen.getByRole('button', { name: 'Playing Atari' }))
+    expect(onOpenPaper).toHaveBeenCalledOnce()
   })
 
-  it('names the paper and the library together, folding open to the library', () => {
-    render(<LessonGrounding grounding={{ sources: [source], refs: {}, paper: 'Playing Atari' }} />)
-    expect(
-      screen.getByRole('button', { name: /grounded in the paper and 1 of your sources ✦/ }),
-    ).toBeTruthy()
+  it('names the paper and the library together, the library folding open', () => {
+    const { container } = render(
+      <LessonGrounding
+        grounding={{ sources: [source], refs: {}, paper: 'Playing Atari' }}
+        onOpenPaper={() => {}}
+      />,
+    )
+    expect(container.textContent).toContain('grounded in Playing Atari and ▸1 of your sources ✦')
+    expect(screen.getByRole('button', { name: /1 of your sources ✦/ })).toBeTruthy()
   })
 
-  it('shows nothing for a lesson grounded in neither', () => {
+  it('says the library alone as before, and nothing for neither', () => {
+    render(<LessonGrounding grounding={{ sources: [source], refs: {} }} />)
+    expect(screen.getByRole('button', { name: /grounded in 1 of your sources ✦/ })).toBeTruthy()
+    cleanup()
     const { container } = render(<LessonGrounding grounding={{ sources: [], refs: {} }} />)
     expect(container.innerHTML).toBe('')
   })

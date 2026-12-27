@@ -712,15 +712,18 @@ const slice = createSlice({
         else delete thread.returnTo
       }
     },
-    /** Remember where the reader was in the Reader (v8.44.0).
+    /** Remember where the reader was in the Reader (v8.44.0), or forget it,
+     * so the Reader opens at the top (v10.16.0, the paper a lesson was read
+     * from).
      * @param state Exploration state.
-     * @param action The thread and its place.
+     * @param action The thread and its place, or null.
      */
-    threadReaderPlaceSet(state, action: PayloadAction<{ id: string; place: ReaderPlace }>) {
+    threadReaderPlaceSet(state, action: PayloadAction<{ id: string; place: ReaderPlace | null }>) {
       for (const record of Object.values(state.byId)) {
         const thread = record.threads.find((item) => item.id === action.payload.id)
         if (thread) {
-          thread.readerPlace = action.payload.place
+          if (action.payload.place) thread.readerPlace = action.payload.place
+          else delete thread.readerPlace
           record.revision++
         }
       }
