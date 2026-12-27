@@ -179,11 +179,14 @@ export interface LessonPictures {
   source_ids?: string[]
 }
 
-/** The reader's library passages a lesson built on (v9.76.0), for the line
- *  under it: one entry per source, numbered as `refs` keys them. */
+/** What a lesson built on, for the line under it: the reader's library
+ *  passages (v9.76.0), one entry per source, numbered as `refs` keys them;
+ *  and for the paper's own lesson, the paper's full text (v10.27.0). */
 export interface LessonGrounding {
   sources: FoundSource[]
   refs: Record<string, SourceRef>
+  /** The paper's title, when the lesson was taught from its full text. */
+  paper?: string | null
 }
 
 /** A lesson stream's callbacks. */

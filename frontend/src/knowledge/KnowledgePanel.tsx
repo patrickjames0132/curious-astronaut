@@ -436,6 +436,8 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
  * @param props.onEnlarge Show one of its lesson's images full-screen.
  * @param props.onAsk Ask the course's assistant to explain or simplify a highlighted passage.
+ * @param props.onOpenPaper Open the course's paper in its Reader, from the
+ *   line under a lesson read from it (v10.27.0).
  * @param props.onInteractive Ask Nova to make one of the lesson's figures
  *   interactive (✦ on its card, v10.11.0).
  * @param props.onChat Attach a highlighted passage to the course assistant's bar.
@@ -471,6 +473,7 @@ export default function KnowledgePanel({
   onEnlarge,
   onAsk,
   onInteractive,
+  onOpenPaper,
   onChat,
   onExpandPhrase,
   phrase,
@@ -502,6 +505,7 @@ export default function KnowledgePanel({
   onEnlarge: (figure: AnswerFigure) => void
   onAsk: (action: LessonAsk, text: string) => void
   onInteractive?: (figure: AnswerFigure) => void
+  onOpenPaper?: () => void
   onChat: (text: string) => void
   onExpandPhrase: (text: string) => void
   phrase?: PhraseNote | null
@@ -954,8 +958,10 @@ export default function KnowledgePanel({
                   )}
                 </aside>
               )}
-              {/* What of the reader's library it built on (v9.76.0). */}
-              {node.lesson && <LessonGrounding grounding={node.grounding} />}
+              {/* What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
+              {node.lesson && (
+                <LessonGrounding grounding={node.grounding} onOpenPaper={onOpenPaper} />
+              )}
             </>
           ) : (
             !draft?.error &&

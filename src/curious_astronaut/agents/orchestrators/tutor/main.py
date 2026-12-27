@@ -58,6 +58,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.run import AgentRunResultEvent
 
+from ....integrations.arxiv import fulltext
+from ....services import pdf as pdf_service
 from ....services import sources
 from ....services.graph import Provider
 from ... import events, factory, prompts, streams
@@ -209,17 +211,21 @@ class LessonSummary(BaseModel):
 
 
 class LessonSources(BaseModel):
-    """The reader's library passages a lesson built on (v9.76.0), sent after
-    its text for the line under it: "grounded in 2 of your sources".
+    """What a lesson built on, sent after its text for the line under it:
+    the reader's library passages (v9.76.0, "grounded in 2 of your
+    sources") and, for the paper's own lesson, the paper's full text
+    (v10.27.0, "grounded in the paper").
     """
 
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["sources"] = "sources"
     #: One per source, numbered as ``refs`` keys them, its passages in page order.
-    sources: list[events.FoundSource]
+    sources: list[events.FoundSource] = []
     #: What each number opens.
-    refs: dict[str, events.SourceRef]
+    refs: dict[str, events.SourceRef] = {}
+    #: The paper's title, when the lesson was taught from its full text.
+    paper: str | None = None
 
 
 # No model at construction: `factory.model_for` supplies it per run.
@@ -295,6 +301,47 @@ LessonEvent = (
 )
 """What a lesson's stream yields: its text, with images the tutor's steps
 and each image it places, and the library passages it built on."""
+
+
+#: How much of the paper its own lesson reads (v10.27.0): a whole paper's
+#: body, about 15,000 tokens; the references and appendices past it can go.
+PAPER_TEXT_CHARS = 60000
+
+
+def paper_text(arxiv_id: str, ref: str, provider: Provider) -> str:
+    """The course paper's full text, for its own lesson to teach from (v10.27.0).
+
+    Patrick: the paper's lesson should read the paper, as Skylab does before
+    it writes code, rather than its abstract alone. The researcher's reader:
+    ar5iv's render first, its equations kept as LaTeX, then the PDF the
+    reader attached or an open-access copy. A library source's own course
+    (``source:<id>``, a book or notes) reads none: its passages come through
+    the library search, and its first pages are front matter.
+
+    Args:
+        arxiv_id: The paper's arXiv id, or ''.
+        ref: The paper's provider id, for its PDF when it isn't on arXiv.
+        provider: Who to ask for an open-access copy.
+
+    Returns:
+        The text, cut to ``PAPER_TEXT_CHARS``; '' when there is none, for a
+        source, or on any failure (the lesson falls back to the abstract).
+    """
+    if ref.startswith("source:"):
+        return ""
+    try:
+        if arxiv_id:
+            read = fulltext.get_fulltext(arxiv_id)
+            if read.get("available") and read.get("text"):
+                return str(read["text"])[:PAPER_TEXT_CHARS]
+        url = pdf_service.paper_pdf_url(arxiv_id or ref, provider) if (arxiv_id or ref) else None
+        if url:
+            read = pdf_service.get_pdf_text(url)
+            if read.get("available") and read.get("text"):
+                return str(read["text"])[:PAPER_TEXT_CHARS]
+    except Exception:
+        log.warning("the paper's full text for its lesson failed", exc_info=True)
+    return ""
 
 
 def library_passages(subject: str, source_ids: list[str] | None = None) -> list[dict]:
@@ -553,6 +600,7 @@ def lesson(
     needed_by: list[Need] | None = None,
     pictures: Pictures | None = None,
     passages: list[dict] | None = None,
+    full_text: str = "",
 ) -> Iterator[LessonEvent]:
     """Teach one course item, streamed.
 
@@ -566,6 +614,9 @@ def lesson(
         pictures: Write it with images (v8.24.0); None for a quick response.
         passages: The reader's library passages on the subject
             (``library_passages``, v9.76.0), for it to build on.
+        full_text: The paper's full text when the item is the paper
+            (``paper_text``, v10.27.0); it is taught from that, the abstract
+            only where there is none.
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
@@ -585,6 +636,8 @@ def lesson(
     parts.append(_needs_block(needed_by or []))
     if abstract:
         parts.append(f"ABSTRACT: {abstract}\n\n")
+    if full_text.strip():
+        parts.append(f"THE PAPER'S FULL TEXT:\n{full_text.strip()}\n\n")
     passages = passages or []
     if passages:
         parts.append(_library_block(passages) + LIBRARY_PROMPT + "\n\n")
@@ -598,6 +651,10 @@ def lesson(
         parts.append(_image_count(deps))
         yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps, outcome=outcome)
     grounding = _grounding(passages, outcome[0].used if outcome else [])
+    if full_text.strip() and outcome:
+        # Read from the paper (v10.27.0): the line says so, with the library's.
+        grounding = grounding or LessonSources()
+        grounding.paper = item.title
     if grounding is not None:
         yield grounding
     yield from _summary(outcome)

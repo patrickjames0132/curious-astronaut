@@ -23,12 +23,20 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import tutor
 from curious_astronaut.routes import knowledge
 from curious_astronaut.services.reader import sections
 
 ITEM = {"title": "Playing Atari", "kind": "paper", "paper_id": "dqn"}
+
+
+@pytest.fixture(autouse=True)
+def _no_paper_reads(monkeypatch):
+    """The paper's own lesson reads its full text (v10.27.0): offline here."""
+    monkeypatch.setattr(knowledge.tutor, "paper_text", lambda *args: "")
 
 
 def _frames(response) -> list[tuple[str, dict]]:
@@ -131,7 +139,7 @@ def test_a_lesson_streams_without_references_and_replays_from_the_cache(client, 
     def neighbors(paper_id, relation, limit, provider):
         raise AssertionError("a lesson must not fetch the reference list")
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         calls.append(item.title)
         seen_needs.append([need.title for need in needed_by])
         yield events.Token(text="Q-learning ")
@@ -182,7 +190,7 @@ def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, mo
         refs={"1": events.SourceRef(source_id="sutton", title="Sutton & Barto", pdf=True)},
     )
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         given.append(passages)
         yield events.Token(text="TD bootstraps.")
         if passages:
@@ -209,7 +217,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
     replays from the cache with it."""
     calls = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         calls.append(item)
         yield events.Token(text="TD bootstraps.")
         yield tutor.LessonSummary(text="Learning from your own guesses.")
@@ -226,7 +234,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
 
 
 def test_a_failed_lesson_is_not_cached(client, monkeypatch):
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         yield events.Token(text="half a les")
         raise RuntimeError("stream dropped")
 
@@ -368,7 +376,7 @@ PLACED = tutor.images.LessonImage(
 def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         seen.append(pictures)
         yield tutor.images.Step(text="Searching the web for a Q table…")
         yield events.Token(text="Q-learning fills a table.\n\n<<FIG 1>>")
@@ -397,7 +405,7 @@ def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeyp
 def test_a_quick_response_is_its_own_lesson_written_without_images(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         seen.append(pictures)
         yield events.Token(text="Quick." if pictures is None else "With images.")
 
@@ -801,7 +809,7 @@ def test_a_source_lesson_reads_only_that_source(client, monkeypatch):
     scopes = []
     given = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         given.append(pictures)
         yield events.Token(text="An MDP.")
 
@@ -859,7 +867,7 @@ def test_a_lesson_reads_only_the_sources_its_exploration_holds(client, monkeypat
         scopes.append(source_ids)
         return []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
         yield events.Token(text="TD bootstraps.")
 
     monkeypatch.setattr(knowledge.tutor, "library_passages", passages)
@@ -914,3 +922,39 @@ def test_a_decline_carries_its_suggestion(client, monkeypatch):
     monkeypatch.setattr(knowledge.tutor.widgets, "write_widget", write_widget)
     answer = client.post("/api/knowledge/widget", json={"concept": "Samples"}).get_json()
     assert answer == {"declined": "It's a photo.", "suggestion": "the training curve"}
+
+
+def test_the_papers_own_lesson_reads_its_full_text(client, monkeypatch):
+    """v10.27.0: the paper's lesson is taught from the paper, keyed by what
+    it read; a concept's lesson reads nothing."""
+    reads, texts = [], []
+
+    def paper_text(arxiv_id, ref, provider):
+        reads.append((arxiv_id, ref, provider))
+        return "We train a deep Q-network."
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+        texts.append(full_text)
+        yield events.Token(text="DQN.")
+
+    monkeypatch.setattr(knowledge.tutor, "paper_text", paper_text)
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    body = {
+        "item": {"title": "Playing Atari", "kind": "paper"},
+        "path": [],
+        "abstract": "We present DQN.",
+        "paper_id": "dqn",
+        "paper": {"id": "dqn", "arxiv_id": "1312.5602", "title": "Playing Atari"},
+        "quick": True,
+    }
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert reads == [("1312.5602", "dqn", "s2")]
+    assert texts == ["We train a deep Q-network."]
+    # Without a text, a different lesson: not the one read from the paper.
+    monkeypatch.setattr(knowledge.tutor, "paper_text", lambda *args: "")
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert texts[-1] == ""
+    concept = {**body, "item": {"title": "Q-learning", "kind": "concept"}}
+    monkeypatch.setattr(knowledge.tutor, "paper_text", paper_text)
+    _frames(client.post("/api/knowledge/lesson", json=concept))
+    assert texts[-1] == "" and len(reads) == 1

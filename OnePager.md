@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.26.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.27.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1930,18 +1930,10 @@ than deleted so the plan doesn't get re-proposed.
         tool needs the course's ids, which `course_context` only shows as
         text today.
 
-      - **The paper's own lesson reads the full text** (Patrick, 2026-12-24).
-        Today the paper's node is taught from its abstract alone ("grounded
-        in its abstract — never invent results"), the one lesson where
-        inventing results matters most. Give it the paper's full text, as
-        Skylab reads it before writing code: the PDF's text where there is
-        one, falling back to the abstract when there isn't. Concept lessons
-        stay as they are (settled the same day: not the paper's passages,
-        and no researcher-style tools such as web search or S2/OpenAlex,
-        whose tool loops would slow every lesson for little gain on
-        textbook ideas). A lesson's grounding line (v9.76.0) only appears
-        when it built on the reader's library; whether the full text earns
-        a line of its own ("read from the paper") is open.
+      - **The paper's own lesson reads the full text ✓, shipped in
+        v10.27.0**, grounded in the paper's title under it, which opens the
+        Reader at the top with Back to Knowledge Graph. The story:
+        `docs/history/nova-and-lectures/v10.27.0-the-papers-lesson-reads-the-paper.md`.
 
       **Later stages, deliberately out of v1:**
       - **Cross-paper memory of what you know.** Note this does *not* need

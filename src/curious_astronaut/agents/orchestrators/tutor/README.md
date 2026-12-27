@@ -26,7 +26,7 @@ tutor/
   and returns `Child`ren: a concept `name` and the `why` the item needs it.
   The result comes back whole, not streamed: an expansion is a short list,
   and the frontend shows a turning ring on the node until it arrives.
-- **`lesson(item, why, path, abstract, needed_by, pictures, passages)`**
+- **`lesson(item, why, path, abstract, needed_by, pictures, passages, full_text)`**
   streams `Token` events, and no citation markers: lessons don't cite
   (v8.17.0). Since v9.76.0 it closes with a `LessonSources` event when it
   built on the reader's library (see "Built on your library"). It uses the same
@@ -140,6 +140,32 @@ for the item's card on the pyramid, a canvas that can't render either.
 (through `_stream_text`'s `outcome`, which also carries `used`), and the
 route caches it with the lesson and replays it as a `summary` frame. A
 closing-section rewrite (`fit_agent`) isn't asked for one.
+
+## The paper's lesson reads the paper (v10.27.0)
+
+Patrick: the paper's own lesson should read the paper, as Skylab does
+before it writes code, rather than its abstract alone. It is the lesson
+where inventing results matters most. `paper_text(arxiv_id, ref, provider)`
+is the researcher's reader: ar5iv's render first (equations kept as LaTeX),
+then the PDF the reader attached or an open-access copy (`services/pdf`),
+cut to `PAPER_TEXT_CHARS` (60,000, about 15,000 tokens: a paper's body, with
+the references and appendices past it the first to go). The prompt's block
+is THE PAPER'S FULL TEXT, and the lesson prompt grounds the paper in it,
+falling back to the abstract when there is none.
+
+- **The paper's lesson alone.** Concept lessons read nothing of the paper
+  (settled 2026-12-24): a course writes dozens, often in the background,
+  and textbook ideas don't need it. No tools either.
+- **A library source's own course reads none**: a book's first 60,000
+  characters are front matter, and its passages already come through the
+  library search, scoped to it.
+- **Never raises**: any failure is a lesson from the abstract, logged.
+- **The lesson says so**: its `LessonSources` carries `paper` (the title),
+  alone or with the library's passages, for the line under it: "grounded in
+  <the paper's title> ✦", the title opening its Reader (Patrick).
+- **Keyed by what it read** (the route adds the text's digest to the cache
+  key only when there is one), so a paper whose text turns up later gets a
+  lesson written from it, and every other lesson keeps its cache.
 
 ## Built on your library (v9.76.0)
 

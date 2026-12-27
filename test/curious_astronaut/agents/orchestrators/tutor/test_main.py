@@ -359,3 +359,55 @@ def test_the_place_prompt_carries_the_sections_and_the_course():
     # Nothing to place, or nowhere to place it: no call at all.
     assert tutor.place([], ["Softmax function"]) == {}
     assert tutor.place(SECTIONS, []) == {}
+
+
+def test_the_papers_lesson_is_taught_from_its_full_text(monkeypatch):
+    """v10.27.0: ar5iv first, then the paper's PDF; a library source reads
+    none; the text reaches the prompt, cut to its budget."""
+    from curious_astronaut.agents.orchestrators.tutor import main as tutor_main
+
+    monkeypatch.setattr(
+        tutor_main.fulltext, "get_fulltext", lambda arxiv_id: {"available": True, "text": "x" * 70000}
+    )
+    assert len(tutor.paper_text("1312.5602", "dqn", "s2")) == tutor_main.PAPER_TEXT_CHARS
+    monkeypatch.setattr(tutor_main.fulltext, "get_fulltext", lambda arxiv_id: {"available": False})
+    monkeypatch.setattr(tutor_main.pdf_service, "paper_pdf_url", lambda ref, provider: f"pdf:{ref}")
+    monkeypatch.setattr(
+        tutor_main.pdf_service, "get_pdf_text", lambda url: {"available": True, "text": url}
+    )
+    assert tutor.paper_text("1312.5602", "dqn", "s2") == "pdf:1312.5602"
+    assert tutor.paper_text("", "W123", "openalex") == "pdf:W123"
+    assert tutor.paper_text("", "source:abc", "s2") == ""
+
+    def broken(ref, provider):
+        raise OSError("offline")
+
+    monkeypatch.setattr(tutor_main.pdf_service, "paper_pdf_url", broken)
+    assert tutor.paper_text("", "W123", "s2") == ""
+
+    seen = {}
+
+    async def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop")
+        yield ""  # pragma: no cover — makes this an async generator, as streaming needs
+
+    with tutor_main.lesson_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(tutor.lesson(DQN, "", [], "We present DQN.", full_text="We train a Q-network."))
+        except RuntimeError:
+            pass
+    assert "THE PAPER'S FULL TEXT:\nWe train a Q-network." in seen["prompt"]
+
+
+def test_a_lesson_read_from_the_paper_says_so():
+    """v10.27.0: the line under it, "grounded in the paper"; not without a text."""
+    from curious_astronaut.agents.orchestrators.tutor import main as tutor_main
+
+    output = {"text": "DQN learns from pixels.", "used": []}
+    with tutor_main.lesson_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.lesson(DQN, "", [], "We present DQN.", full_text="We train it."))
+        plain = list(tutor.lesson(DQN, "", [], "We present DQN."))
+    grounded = [event for event in streamed if isinstance(event, tutor.LessonSources)]
+    assert [(event.paper, event.sources) for event in grounded] == [(DQN.title, [])]
+    assert not [event for event in plain if isinstance(event, tutor.LessonSources)]
