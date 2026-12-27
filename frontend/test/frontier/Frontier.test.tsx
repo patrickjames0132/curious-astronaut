@@ -668,9 +668,7 @@ it('says why a briefing failed, and tries again', async () => {
 })
 
 it('shows a narrower window at once from a wider card, and a wider one from a start', async () => {
-  // The past week counts back from today, and the fixture's papers end on
-  // Dec 19: pinned, as the sort's test is (this one broke once the real
-  // date passed Dec 26). Only Date is faked; timers stay real.
+  // The card's papers are fixed, so "today" is too, or the week runs empty.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 20, 12))
   onTestFinished(() => vi.useRealTimers())

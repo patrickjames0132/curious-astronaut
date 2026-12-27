@@ -42,7 +42,6 @@ from __future__ import annotations
 import json
 import logging
 import time
-from pathlib import Path
 from typing import Any
 
 from ...agents.orchestrators import briefer, sentinel
@@ -197,20 +196,18 @@ def _unanswered(exploration_id: str, threads: list[dict]) -> dict[str, Any] | No
     return None
 
 
-def _failed(path: Path) -> bool:
+def _failed(path: str) -> bool:
     """Whether a notebook's saved outputs include an error.
 
     Args:
-        path: The ``.ipynb``.
+        path: The ``.ipynb``'s workspace-relative path.
 
     Returns:
         True when a code cell's outputs hold an ``error``.
     """
     try:
-        if path.stat().st_size > MAX_NOTEBOOK_BYTES:
-            return False
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        notebook = json.loads(workspace.read_note(path).content)
+    except (workspace.SkylabError, OSError, ValueError):
         return False
     cells = notebook.get("cells") if isinstance(notebook, dict) else None
     for cell in cells if isinstance(cells, list) else []:
@@ -231,20 +228,18 @@ def _failed_notebook(exploration_id: str) -> dict[str, Any] | None:
         A place, or None (none failed, or Skylab isn't set up).
     """
     try:
-        folders = workspace.folders_of(exploration_id)
-        notebooks = {path for folder in folders for path in folder.rglob("*.ipynb")
-                     if not any(part.startswith(".") for part in path.parts)}
+        notebooks = {entry.path: entry for folder in workspace.folders_of(exploration_id)
+                     for entry in workspace.files_under(folder) if entry.name.endswith(".ipynb")}
     except Exception:
         log.warning("welcome: couldn't list the exploration's notebooks", exc_info=True)
         return None
-    newest = sorted(notebooks, key=lambda path: path.stat().st_mtime, reverse=True)
-    for path in newest[:MAX_NOTEBOOKS]:
-        if _failed(path):
+    newest = sorted(notebooks.values(), key=lambda entry: entry.mtime_ns, reverse=True)
+    for entry in newest[:MAX_NOTEBOOKS]:
+        if entry.size <= MAX_NOTEBOOK_BYTES and _failed(entry.path):
             return {"kind": "notebook",
-                    "text": f"The last run of “{path.name}” ended in an error.",
-                    "step": f"the failing cell in “{path.name}”",
-                    "action": {"kind": "notebook",
-                               "path": workspace.relative_to_root(path)}}
+                    "text": f"The last run of “{entry.name}” ended in an error.",
+                    "step": f"the failing cell in “{entry.name}”",
+                    "action": {"kind": "notebook", "path": entry.path}}
     return None
 
 
@@ -289,15 +284,13 @@ def _skylab_files(exploration_id: str) -> list[str]:
         Their names, at most :data:`MAX_NAMED` plus one (so "and more" can show).
     """
     try:
-        files = [path for folder in workspace.folders_of(exploration_id)
-                 for path in folder.rglob("*")
-                 if path.suffix in (".md", ".ipynb") and path.is_file()
-                 and not any(part.startswith(".") for part in path.parts)]
-        files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+        files = {entry.path: entry for folder in workspace.folders_of(exploration_id)
+                 for entry in workspace.files_under(folder)}
     except Exception:
         log.warning("welcome: couldn't list the exploration's Skylab files", exc_info=True)
         return []
-    return [path.name for path in files[:MAX_NAMED + 1]]
+    newest = sorted(files.values(), key=lambda entry: entry.mtime_ns, reverse=True)
+    return [entry.name for entry in newest[:MAX_NAMED + 1]]
 
 
 def _activity(exploration_id: str, data: dict) -> dict[str, Any]:

@@ -21,19 +21,23 @@ Then dig in:
   reads from your own copy of its PDF, once you upload it.
 - **Criticisms**: the weaknesses later papers found, quoted from the papers that
   raised them.
-- **Skylab**: your notes and Python notebooks, as plain files in a folder on
-  your machine, one folder per exploration and paper. Nova works beside them:
+- **Skylab**: your notes and Python notebooks, on a Jupyter server of your
+  own (the repo's kernel image in Docker, or any `jupyter server` started
+  with `--ContentsManager.allow_hidden=True`), one folder per exploration
+  and paper. Nova works beside them:
   it reads the paper, explains it in code, fixes a failing cell, and proposes
   its changes inline for you to accept or reject.
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
   PDFs and the web, and cites its sources. Highlight part of an answer to have
   it explained or simplified, or to ask about it.
-- **Sentinel**: Nova keeps watch over the explorations you've opened lately.
+- **Lookout**: Nova keeps watch over the explorations you've opened lately.
   It looks for new papers around yours on its own, weekly by default, or
   when you press Check now, keeping the few that matter, each with a line on
   why. Each check also writes a briefing, so the inbox reads like mail: a
   section per week with the week at a glance, and a message per exploration
-  with what came out, Sentinel's picks and why, the themes and the news.
+  with what came out, the picks and why, the themes and the news. New
+  picks pop the rail's count and pile notices in the corner until you
+  dismiss them, with a soft chime if you turn it on.
   Pin the explorations or papers you care about most and it watches only
   those. Come back after a few days away and it welcomes you with
   where you left off and what's new, and one place to start.
@@ -63,7 +67,7 @@ A few heavier features are optional extras:
 | `pdf` | figures and tables mined from PDFs, and the Reader's PDF view | +54 MB |
 | `corpus` | an offline Semantic Scholar citations corpus | +44 MB |
 | `sources` | search over your own uploaded books and PDFs | +778 MB |
-| `lab` | running Python in Skylab's notebooks, with squiggles (ruff) and completion (the notebooks' own Python, ~160 MB, is built on first use) | +38 MB |
+| `lab` | Skylab, a client of your Jupyter server: its files and kernels over HTTP, with squiggles (ruff) and completion | +24 MB |
 
 ```bash
 pip install 'curious-astronaut[pdf,sources]'

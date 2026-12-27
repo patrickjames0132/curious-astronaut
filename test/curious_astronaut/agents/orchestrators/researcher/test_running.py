@@ -15,10 +15,8 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -195,13 +193,11 @@ def test_what_cannot_run_comes_back_as_text(cell, runs_left, already_ran, second
     assert deps.drain() == []
 
 
-def test_a_real_kernel_runs_the_cell_and_nova_reads_it(monkeypatch, tmp_path):
-    pytest.importorskip("jupyter_client")
-    pytest.importorskip("ipykernel")
-    pool = kernels.KernelPool(python=Path(sys.executable))
+def test_a_real_kernel_runs_the_cell_and_nova_reads_it(monkeypatch, skylab):
+    pool = kernels.KernelPool()
     monkeypatch.setattr(running.kernels, "pool", pool)
     try:
-        kernel = pool.start(tmp_path)
+        kernel = pool.start(skylab.name)
         seen: dict = {}
         model = scripted(
             [("run_cell", ['{"cell": 1}'])],

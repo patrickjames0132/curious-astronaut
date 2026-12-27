@@ -9,7 +9,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DEFAULT_SKYLAB_DIR, FolderInput } from '../../src/settings/SettingsModal'
+import { DEFAULT_SKILLS_DIR, FolderInput } from '../../src/settings/SettingsModal'
 
 /**
  * The row as the modal holds it: the draft feeds the saved folder back in.
@@ -23,7 +23,7 @@ function Held({ onChange }: { onChange: (folder: string | null) => void }) {
   return (
     <FolderInput
       value={folder}
-      fallback={DEFAULT_SKYLAB_DIR}
+      fallback={DEFAULT_SKILLS_DIR}
       onChange={(next) => {
         setFolder(next)
         onChange(next)
@@ -39,9 +39,9 @@ afterEach(() => {
 
 it('shows the default folder written out, and saves the default as no setting', () => {
   const onChange = vi.fn()
-  render(<FolderInput fallback={DEFAULT_SKYLAB_DIR} value={null} onChange={onChange} />)
+  render(<FolderInput fallback={DEFAULT_SKILLS_DIR} value={null} onChange={onChange} />)
   const box = screen.getByRole('textbox') as HTMLInputElement
-  expect(box.value).toBe(DEFAULT_SKYLAB_DIR)
+  expect(box.value).toBe(DEFAULT_SKILLS_DIR)
   fireEvent.change(box, { target: { value: '~/Research/Notes' } })
   expect(onChange).toHaveBeenLastCalledWith('~/Research/Notes')
   // Cleared to type another: kept empty while typing, the default once left.
@@ -49,16 +49,16 @@ it('shows the default folder written out, and saves the default as no setting', 
   expect(onChange).toHaveBeenLastCalledWith(null)
   expect(box.value).toBe('')
   fireEvent.blur(box)
-  expect(box.value).toBe(DEFAULT_SKYLAB_DIR)
-  fireEvent.change(box, { target: { value: ` ${DEFAULT_SKYLAB_DIR} ` } })
+  expect(box.value).toBe(DEFAULT_SKILLS_DIR)
+  fireEvent.change(box, { target: { value: ` ${DEFAULT_SKILLS_DIR} ` } })
   expect(onChange).toHaveBeenLastCalledWith(null)
 })
 
 it('shows a folder set before', () => {
   render(
-    <FolderInput fallback={DEFAULT_SKYLAB_DIR} value="/Volumes/Work/Skylab" onChange={() => {}} />,
+    <FolderInput fallback={DEFAULT_SKILLS_DIR} value="/Volumes/Work/Skills" onChange={() => {}} />,
   )
-  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skylab')
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skills')
 })
 
 it('the 📁 button asks the server for a folder and takes the one picked', async () => {
@@ -79,12 +79,12 @@ it('a cancelled folder pick changes nothing', async () => {
   vi.stubGlobal('fetch', fetchMock)
   const onChange = vi.fn()
   render(
-    <FolderInput fallback={DEFAULT_SKYLAB_DIR} value="/Volumes/Work/Skylab" onChange={onChange} />,
+    <FolderInput fallback={DEFAULT_SKILLS_DIR} value="/Volumes/Work/Skills" onChange={onChange} />,
   )
   const button = screen.getByRole('button', { name: /Browse/ })
   fireEvent.click(button)
   await waitFor(() => expect(fetchMock).toHaveBeenCalled())
   await waitFor(() => expect(button).not.toHaveProperty('disabled', true))
   expect(onChange).not.toHaveBeenCalled()
-  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skylab')
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('/Volumes/Work/Skills')
 })

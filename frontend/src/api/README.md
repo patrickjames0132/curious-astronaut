@@ -30,14 +30,16 @@ api/
                  a date window, and a page's summaries     (routes/frontier.py)
   sessions.ts  — saved workspaces                          (routes/sessions.py)
   settings.ts  — the settings modal's config read/write     (routes/settings.py)
-  skylab.ts    — Skylab's notes on disk: the tree, a note's read and save
+  skylab.ts    — Skylab's notes on the Jupyter server: the tree, a note's read and save
                  (a 409 is a SkylabConflict), new/rename/move/trash, and a
                  paper's folder                            (routes/skylab.py);
-                 and its notebooks (v9.19.0): the notebooks' Python, a
+                 and its notebooks (v9.19.0): the server Skylab is on
+                 (v10.25.0, `fetchSkylabServer`; `needsServer` reads
+                 the 409 `noServer` every route gives without one), a
                  kernel per notebook, a cell's output streamed as SSE
                  (Nova's Skylab view is agents.ts's streamAskSkylab);
                  and (v9.20.0) the squiggles (ruff), completion and docs
-                 from the kernel, and a file's real path for an IDE
+                 from the kernel
                                                     (routes/skylab_kernels.py)
   sources.ts   — the local semantic library                (routes/sources.py)
   attachments.ts — a PDF attached to a paper (v9.30.0)     (routes/attachments.py)

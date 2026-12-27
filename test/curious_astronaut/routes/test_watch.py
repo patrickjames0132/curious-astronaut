@@ -105,6 +105,8 @@ def test_a_new_issue_is_unread_until_opened_and_can_be_unread_again(client):
     inbox = client.get("/api/watch").get_json()
     assert inbox["unread"] == 3 and not any(each["seen"] for each in inbox["briefings"])
     assert inbox["periods"] == [{"start": "P", "since": "a", "until": None, "glance": None}]
+    # Quiet by default: the page chimes only with the sound on (v10.26.0).
+    assert inbox["sound"] is False
     opened = {"exploration_id": first, "period": "P"}
     item = inbox["items"][0]["id"]
     assert client.post("/api/watch/read", json={"ids": [item], "briefings": [opened]}

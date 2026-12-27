@@ -12,7 +12,8 @@ tests swap in ``TestModel`` / ``FunctionModel`` via ``agent.override(...)``.
 ``stub_embeddings`` swaps the sentence-transformers model for a cheap
 deterministic hash embedder so the sources pipeline can be tested without
 loading torch. ``jupyter_server`` starts a real Jupyter server on a local port
-(once per run) for Skylab's remote kernels.
+(once per run): Skylab's files and kernels live on one since v10.25.0, and
+``skylab`` gives a test its own folder there as Skylab's.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -78,12 +79,11 @@ def _isolate(monkeypatch, tmp_path):
     """
     monkeypatch.setattr(config.storage, "data_dir", tmp_path)
     monkeypatch.setattr(config.storage, "s2_corpus", None)
-    # Skylab writes the reader's own files: never the real ~/skylab.
-    monkeypatch.setattr(config.storage, "skylab_dir", tmp_path / "skylab")
     # Nor the reader's real skills, which every agent's prompt now reads.
     monkeypatch.setattr(config.storage, "skills_dir", tmp_path / "nova-skills")
-    # And its notebooks run here: a Jupyter server set on the developer's
-    # machine must not take the kernel tests to it.
+    # Nor a Jupyter server set on the developer's machine: Skylab's files and
+    # kernels live there, so a test wanting Skylab takes the ``skylab``
+    # fixture, which points it at the test server.
     monkeypatch.setattr(config.skylab.kernel_server, "url", "")
     monkeypatch.setattr(config.skylab.kernel_server, "token", "")
     monkeypatch.setattr(config.sources, "semantic_enabled", False)
@@ -183,9 +183,13 @@ def jupyter_server(tmp_path_factory):
     Args:
         tmp_path_factory: pytest's session-wide temporary folders.
 
+    It runs as Skylab needs a server to (v10.25.0): hidden files allowed,
+    for the folder markers. Its trash is off, so a Delete in a test never
+    reaches the developer's own Trash, and a folder with files in it can
+    still be thrown away.
+
     Yields:
-        ``(url, token, root)``: point ``storage.skylab_dir`` at ``root`` so
-        Skylab's folder and the server's are the same, as a mount makes them.
+        ``(url, token, root)``: the server, and its root folder on disk.
     """
     pytest.importorskip("jupyter_server")
     pytest.importorskip("ipykernel")
@@ -212,6 +216,9 @@ def jupyter_server(tmp_path_factory):
             "--ServerApp.ip=127.0.0.1",
             f"--ServerApp.root_dir={root}",
             f"--IdentityProvider.token={token}",
+            "--ContentsManager.allow_hidden=True",
+            "--FileContentsManager.delete_to_trash=False",
+            "--FileContentsManager.always_delete_dir=True",
         ],
         env=environment,
         stdout=subprocess.DEVNULL,
@@ -234,3 +241,35 @@ def jupyter_server(tmp_path_factory):
         server.wait(timeout=10)
     except subprocess.TimeoutExpired:
         server.kill()
+
+
+@pytest.fixture
+def skylab(jupyter_server, monkeypatch, request):
+    """Skylab's folder for one test: a fresh folder of its own on the test
+    Jupyter server, with Settings naming that server.
+
+    Every Skylab call goes there over HTTP, as in the app; the test may look
+    at (or plant) files on disk through the returned path, as the reader
+    might in JupyterLab.
+
+    Args:
+        jupyter_server: The running server.
+        monkeypatch: pytest's monkeypatch.
+        request: The test, which names its folder.
+
+    Returns:
+        The folder on disk.
+    """
+    from curious_astronaut.services.skylab import workspace
+    from curious_astronaut.services.skylab.server import JupyterServer
+    from curious_astronaut.services.skylab.stores import JupyterStore
+
+    url, token, root = jupyter_server
+    name = f"test-{os.getpid()}-{hashlib.sha1(request.node.nodeid.encode()).hexdigest()[:12]}"
+    folder = root / name
+    folder.mkdir()
+    monkeypatch.setattr(config.skylab.kernel_server, "url", url)
+    monkeypatch.setattr(config.skylab.kernel_server, "token", token)
+    server = JupyterServer.parse(url, token)
+    monkeypatch.setattr(workspace, "store", lambda: JupyterStore(server, name))
+    return folder

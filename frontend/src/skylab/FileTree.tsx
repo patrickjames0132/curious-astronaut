@@ -9,8 +9,9 @@
  * in place or deletes it. ⌘-click and ⇧-click pick several rows (v9.54.0),
  * and a right-click offers Copy, Paste and Delete, for the pick it's part
  * of, or the row alone. Both menus float (fixed),
- * so the Files modal or the panel never clips them. Delete sends it
- * to the system Trash, never a delete for good: the files are the reader's.
+ * so the Files modal or the panel never clips them. Delete is the Jupyter
+ * server's (v10.25.0): into its trash where it keeps one (a stock Jupyter
+ * server does, `delete_to_trash`), out of reach of Skylab either way.
  * It asks nothing first, like the rail's Delete; a confirmation for both is
  * a OnePager ticket.
  *
@@ -575,7 +576,7 @@ function TreeRow(props: TreeRowProps) {
                     type="button"
                     role="menuitem"
                     className="danger"
-                    title="Moves it to the system Trash, so it can still be put back"
+                    title="Deletes it on the Jupyter server (into its trash, where the server keeps one)"
                     onClick={() => {
                       setMenuOpen(null)
                       props.onTrash(entry, true)
@@ -601,7 +602,7 @@ function TreeRow(props: TreeRowProps) {
                     type="button"
                     role="menuitem"
                     className="danger"
-                    title="Moves it to the system Trash, so it can still be put back"
+                    title="Deletes it on the Jupyter server (into its trash, where the server keeps one)"
                     onClick={() => {
                       setMenuOpen(null)
                       props.onTrash(entry)

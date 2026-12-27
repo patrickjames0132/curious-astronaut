@@ -198,7 +198,8 @@ def test_a_config_from_before_sentinel_watches_on_the_summarizers_model():
     loaded = Config.model_validate(cfg)
     (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
     assert watcher.model == "openai:gpt-5.4-mini"
-    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7}
+    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7,
+                              "sound": False}
 
 
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
@@ -371,3 +372,17 @@ def test_sentinel_checks_daily_weekly_fortnightly_or_never():
     entry["extras"]["every_days"] = 3
     with pytest.raises(ValidationError):
         Config.model_validate(cfg)
+
+
+def test_sentinel_is_quiet_unless_its_sound_is_on():
+    """v10.26.0's chime: off by default, a plain switch."""
+    cfg = example_config()
+    (entry,) = [agent for agent in cfg["llm"]["agents"] if agent["id"] == "sentinel"]
+    entry["extras"].pop("sound", None)
+    loaded = Config.model_validate(cfg)
+    (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
+    assert watcher.extras["sound"] is False
+    entry["extras"]["sound"] = True
+    (watcher,) = [agent for agent in Config.model_validate(cfg).llm.agents
+                  if agent.id == "sentinel"]
+    assert watcher.extras["sound"] is True

@@ -45,26 +45,28 @@ Skylab entry has the numbers):
   notebook can.
 - **The browser only talks to our Flask app.** A cell runs on a POST and its
   output streams back over SSE (`api/skylab.ts`'s `runSkylabCell`, through the
-  shared `readSSE`), the pattern Nova's answers already use. There's no
-  second server, port, token or websocket.
+  shared `readSSE`), the pattern Nova's answers already use. The app talks
+  to the Jupyter server; the browser has no port, token or websocket of its
+  own.
 - **One kernel per notebook, kept until the page closes.** Opening a notebook
   starts its kernel, in the notebook's own folder, so relative paths work.
   Since stage 5's step 2 closing the notebook doesn't stop it (Patrick,
   2026-12-10, as in Jupyter: a model trained while the reader was elsewhere
   is still there on return); closing the page does (`pagehide`, with a
-  `keepalive` fetch), and so does sending the notebook to the Trash. Until
-  then, each notebook opened this page-load keeps one Python process.
-- **The kernel may run on a Jupyter server** (stage 7, v10.18.0), set in
-  Settings → Skylab. The browser doesn't change: it still talks only to our
-  app, which talks to the server. `GET /api/skylab/python` then answers
-  `ready` (with the server's host), so nothing is built here. A kernel the
-  server stops (culled as idle, say) ends its waiting cell, and the next
-  run's 404 starts a fresh one with the same notice as after an app restart.
-  The header says where it runs, beside the kernel's chip: "On this
-  device", or "On host:port" in the Lab's colour. The session records the
-  server from the status it asked just before starting (`kernelServer`), so
-  a kernel already running keeps its label when Settings change, as it
-  keeps its place.
+  `keepalive` fetch), and so does deleting the notebook. Until then, each
+  notebook opened this page-load keeps one kernel on the server.
+- **The kernel runs on the Jupyter server** (stage 7: there by choice since
+  v10.18.0, only there since v10.25.0), set in Settings → Skylab. The
+  session asks `GET /api/skylab/server` before starting: with no server the
+  kernel chip reads **No Jupyter server** and a banner says where to set
+  one (a kernel start's 409 `noServer` lands the same way); cells can still
+  be written and saved. A kernel the server stops (culled as idle, say)
+  ends its waiting cell, and the next run's 404 starts a fresh one with the
+  same notice as after an app restart. The header names the server beside
+  the kernel's chip, "On host:port" in the Lab's colour. The session
+  records it from the status it asked just before starting
+  (`kernelServer`), so a kernel already running keeps its label when
+  Settings change, as it keeps its place.
 
 ## The session: runs that outlive the view (stage 5, step 2)
 
@@ -110,14 +112,11 @@ spinner on Skylab's card, needed the opposite, and so did Nova's runs.
 
 ## The notebooks' Python
 
-Kernels run in a Python environment of their own, never the app's (a
-`%pip install` in a cell can't break the app). Until it exists, opening a
-notebook **builds it automatically**: opening one is the intent, and the
-banner says so ("about a minute; it only happens once"). The notebook polls
-`GET /api/skylab/python` every `SETUP_POLL_MS` until it's ready, then starts
-the kernel. A failed build shows its reason with **Try again**. On an install
-without the `lab` extra, the notebook says exactly what to install, and cells
-can still be written and saved.
+The server's, never the app's, so a `%pip install` in a cell can't break
+the app. Until v10.25.0 the app built one of its own for local kernels on
+first open (a banner, polling, **Try again**); that went with the local
+kernels. On an install without the `lab` extra, the notebook says exactly
+what to install, and cells can still be written and saved.
 
 ## Running
 
@@ -166,8 +165,8 @@ the ↻ glyph passed for Redo beside it, Patrick);
 the broom; a circular arrow each way for Undo and Redo (v9.25.0: the ↶ ↷
 text glyphs read as hooks, Patrick); **`</>`** for a code cell and **M↓** (the Markdown mark,
 Patrick's reference) for a Markdown cell, with no "+" (Patrick: redundant
-beside an icon whose tooltip says "Add"); and an arrow out of a box for
-"Open in…". **Below 860px of notebook width the labels drop away** and the
+beside an icon whose tooltip says "Add"). (An arrow out of a box for
+"Open in…" went with that menu in v10.25.0.) **Below 860px of notebook width the labels drop away** and the
 icons stay, their tooltips saying what each does (Patrick). It's a CSS
 container query on `.nb`, so it follows the notebook's own width, not the
 window's: a docked panel can narrow it too. Each button carries an
@@ -230,18 +229,12 @@ underlined. Everything here is borrowed:
   rather than freezing the editor (the backend gives up after 3s).
 - **Hover docs: the live kernel too** (`inspect_request`): a name's signature
   and docstring, in IPython's colours, in a box that scrolls.
-- **Open in…** in the header lists **only the IDEs installed here**
-  (Patrick, at review: a `vscode://` link on a machine without VS Code did
-  nothing). The server finds VS Code, Cursor and PyCharm by itself and adds
-  the reader's own from Settings → General → **Open notebooks with**. The
-  menu asks each time it opens, so a new install shows up. When none is
-  found, it says where to add one. Choosing one saves the notebook first, then
-  sends only the app's **id**: the command is the server's, never the
-  browser's. **Show in Finder** is named for the machine the files are on
-  (Explorer on Windows, "file manager" elsewhere), as the server reports it.
-  **Copy Python path** copies the interpreter to set in the IDE, so the
-  notebook runs there with the same packages. Heavy debugging belongs in a real IDE (the OnePager's
-  reorder); "Fix with Nova" and a visual debugger come later.
+- **No "Open in…"** since v10.25.0: the notebook is a file on the Jupyter
+  server, so another editor opens it there (JupyterLab, or an IDE attached
+  to the server). Until then the header listed the IDEs installed here,
+  Reveal in Finder and Copy Python path. Heavy debugging belongs in a real
+  IDE (the OnePager's reorder); "Fix with Nova" and a visual debugger come
+  later.
 
 ## Outputs, and why HTML is sandboxed
 
@@ -314,12 +307,12 @@ are saved too, so a notebook reopens as it was left.
 - `NotebookEditor.test.tsx` runs real CodeMirror against a stubbed API: the
   kernel started and stopped with the notebook, streamed outputs and counts,
   Run all stopping at an error, Interrupt, a vanished kernel replaced once,
-  setting up Python first, a missing `lab` extra, the autosave naming
+  the server named in the header and none set, a missing `lab` extra, the autosave naming
   the version it read, squiggles landing in the right cell, completion asking
-  the kernel with the cell's code and cursor, "Open in…", and Undo/Redo:
+  the kernel with the cell's code and cursor, and Undo/Redo:
   typing back into the editor from the buttons, a deleted cell back with Cmd+Z on
   the page, a move undone from inside a cell, a run's outputs kept, Clear
   outputs taken back, and Nova's accepted change undone.
 
-The kernel side is tested against a real ipykernel in
+The kernel side is tested against real kernels on a Jupyter server in
 `test/curious_astronaut/services/skylab/test_kernels.py`.

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.24.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.26.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -14,7 +14,7 @@
 > grounded Q&A, and an agentic researcher with graph- and library-reach, on
 > any of four LLM vendors including keyless local Ollama). Around them: the
 > local semantic library (managed in its Library modal, each source added
-> to the explorations that read it, with its own home there, since v10.7.0), **Skylab** (notes and Python notebooks on disk,
+> to the explorations that read it, with its own home there, since v10.7.0), **Skylab** (notes and Python notebooks on your Jupyter server,
 > which Nova can edit and run), **Skills** (the reader's own Markdown
 > instructions for how Nova answers them), saved sessions & workspaces, a first-run
 > setup that leaves a working app even with no AI model, and an in-app
@@ -980,15 +980,17 @@ than deleted so the plan doesn't get re-proposed.
         and delete. Each step stores its inverse: a rename renames back, a
         move moves back to the old folder, a create or paste trashes what it
         made. Scoped to the tree, so ⌘Z in a note or a cell keeps undoing text.
-        - **Undoing a delete is the hard part.** `workspace.trash` calls
-          `send2trash`, which doesn't say where the file landed, and pulling a
-          file back out of the macOS/Windows Trash isn't portable. Likely shape:
-          Skylab moves deleted rows into its own hidden holding folder in the
-          workspace (dot-named, so the tree, `copy` and `locate` already skip
-          it), restores from there on Undo, and hands them to the system Trash
-          when the step falls off the stack or the app closes. The backend
-          gains a `restore`; ownership markers (`.skylab.json`) travel with
-          the rows, so a restored notebook keeps its paper.
+        - **Undoing a delete is the hard part.** Since v10.25.0 Skylab's
+          files live on the reader's Jupyter server, and a delete is the
+          contents API's `DELETE`, which sends the file to the server's own
+          trash where it keeps one; the API has no way to bring it back.
+          Likely shape: Skylab renames deleted rows into its own hidden
+          holding folder on the server (dot-named, so the tree, `copy` and
+          `locate` already skip it; hidden files work because the server runs
+          with `allow_hidden`), renames them back on Undo, and sends the real
+          `DELETE` when the step falls off the stack or the app closes. The
+          store gains a `restore`; ownership markers (`.skylab.json`) travel
+          with the rows, so a restored notebook keeps its paper.
         - **If the confirmation ticket picks "undo instead of asking"** (its
           Deleted · Undo toast), this stack is what backs the toast, so the two
           share one implementation.
@@ -2334,23 +2336,11 @@ than deleted so the plan doesn't get re-proposed.
          VS Code / PyCharm"** on a notebook, with the notebooks' Python path
          shown, so heavy debugging happens in a real IDE on the same file
          with the same packages. (Patrick noticed the missing squiggles first.)
-      **Ticket: a "Notebook Python" setting** (filed 2026-12-03, Patrick
-      asking where kernels live). Today every notebook runs in Skylab's own
-      environment (`data/skylab-python`, built by uv; its private kernel spec
-      at `data/skylab-kernels/skylab/kernel.json`). Let the reader point
-      notebooks at **an existing virtual environment** instead: a single
-      setting in Settings → General, defaulting to Skylab's own, taking a
-      path to a venv or its Python. The spec only names an interpreter, so
-      the kernel side is small. The work is:
-      - checking the chosen Python has `ipykernel`, and offering to install
-        it (`uv pip install ipykernel --python …`) when it doesn't;
-      - saying which environment a notebook runs in (the header's kernel
-        chip);
-      - deciding what `%pip install` should do there: it installs into the
-        reader's own venv, which is their call to make.
-
-      A **per-notebook picker** (this notebook in my project's venv, that one
-      in Skylab's) can follow if one setting proves too coarse.
+      **Dropped 2026-12-27: a "Notebook Python" setting** (filed 2026-12-03).
+      It would have pointed notebooks at an existing virtual environment
+      instead of Skylab's own. Since v10.25.0 notebooks run only on the
+      reader's Jupyter server, so the server's environment is the notebook's
+      environment, and choosing it happens there.
       4. ✓ **Shipped in v9.23.0**: **Nova in Skylab** (full record in
          `docs/history/`). Nova docks beside the open note or notebook,
          reads it as it stands with the paper its folder belongs to, and
@@ -2510,14 +2500,18 @@ than deleted so the plan doesn't get re-proposed.
            an optional token), the `kernel` Dockerfile target, the mounted
            Skylab folder as the server's root, the header's "On host:port",
            and the RunModePicker warning naming the server rather than
-           dropped. **Next, step 3:** syncing files for truly remote kernels,
-           a server that can't mount the folder. The multi-language ticket
-           below reuses the same seam.
-         - **Files are the hard part.** "Files are the app's; kernels are only
-           compute" means a remote kernel can't see the workspace. Locally,
-           mount the folder into the container; remotely, Skylab syncs
-           through Jupyter's contents API or S3/EFS. The notebook's working
-           directory must match the paper's folder, or relative paths break.
+           dropped.
+         - **Skylab on the server alone: shipped in v10.25.0** (step 3; see
+           `docs/history/`). Not a sync after all: Skylab's files live on the
+           Jupyter server, over its contents API, behind a storage seam
+           (`services/skylab/stores/`), and Patrick's design decision
+           (2026-12-26) made it the only way: "Skylab should only work over
+           HTTP; no file handling on the machine/server." The local kernels,
+           Skylab's own Python, "Open in…" and `storage.skylab_dir` went; with
+           no server, Skylab shows a connect prompt. **Stage 7 is done** but
+           for the later hardening below. The multi-language ticket reuses
+           the kernel seam, and a hosted home for the files would be a new
+           store.
          - **Transport.** Accept `https`/`wss` or a tunnel (SSH, SSM); warn
            on plain `http` to anything but localhost. The token is remote
            code execution on that machine, so store it like an API key.
@@ -2555,9 +2549,11 @@ than deleted so the plan doesn't get re-proposed.
       call stack, like PyCharm's Jupyter debugger. The hard part is borrowed:
       ipykernel speaks the Debug Adapter Protocol through debugpy (the
       `debug_request` messages JupyterLab's visual debugger uses), so the work
-      is the UI. Stages 3–5 come first: "Open in VS Code / PyCharm" covers
-      heavy debugging meanwhile, and "Fix with Nova" covers the common case
-      of a first attempt at a paper's idea not working.
+      is the UI. Stages 3–5 come first. Meanwhile, heavy debugging happens in
+      an IDE attached to the same Jupyter server (VS Code and PyCharm both
+      connect to a remote server by URL and token; Skylab's own "Open in…"
+      went in v10.25.0, with its local files), and "Fix with Nova" covers the
+      common case of a first attempt at a paper's idea not working.
 
       **Weighed and set aside (2026-12-03): swapping our notebook UI for a
       library.** marimo (Apache-2.0: reactive cells, sliders, `.py` files,
@@ -2582,30 +2578,32 @@ than deleted so the plan doesn't get re-proposed.
 
       **Ticket: other languages, starting with R, Julia and Rust, and an
       Install button when a kernel is missing** (Patrick, 2026-12-18). Skylab
-      is Python-only today: one environment (`data/skylab-python`), one
-      private kernel spec, ruff for squiggles, and Nova's notebook tools and
-      prompts assume Python. Each language has a Jupyter kernel already
+      is Python-only today: every notebook starts the Jupyter server's
+      default kernel, ruff lints as Python, and Nova's notebook tools and
+      prompts assume Python. (Since v10.25.0 the kernels are the server's,
+      not Skylab's own.) Each language has a Jupyter kernel already
       (**IRkernel** for R, **IJulia** for Julia, **evcxr_jupyter** for Rust),
       so the engine side stays borrowed; the work is everything around it:
       - **A kernel per notebook, from its metadata.** Read
         `metadata.kernelspec` / `language_info` and start the matching
-        kernel; a New notebook menu that asks which language.
-      - **When the kernel isn't installed** — Python included — the warning
-        carries an **Install** button that downloads and installs it (the
-        language runtime if needed, then its kernel package), with progress,
-        into Skylab's own space rather than the reader's global setup where
-        possible. This overlaps the "Notebook Python" ticket's
-        offer-to-install-`ipykernel`: build one install flow for both.
+        kernel on the server (its `/api/kernelspecs` lists what it has); a
+        New notebook menu that offers those languages.
+      - **When the kernel isn't installed**, the warning says so and names
+        the server. An **Install** button would have to install on the
+        server, not this machine: through a terminal or a kernel already
+        running there, or by shipping the languages in our kernel image
+        (a build arg per language). Settle which before building; the image
+        route needs no app code.
       - **Per-language editor intelligence.** CodeMirror language modes;
         completion and hover already come from the kernel; lint is per
         language (ruff only knows Python) or off.
       - **Nova.** Its run/edit tools are language-neutral over the kernel
         protocol, but the prompts, the `%pip` rule and Fix with Nova assume
         Python.
-      **Expect a serious rewrite** of `services/skylab/` (and parts of
-      `frontend/src/skylab/`): "one environment, one spec" is baked in. Do it
-      through the kernel-provider seam above, so Pyodide/Docker/AWS stay
-      possible, and scope it before building.
+      **Smaller than it was** since v10.25.0: the kernels are the server's,
+      so the work is choosing the spec, the editor and Nova's prompts, all
+      through the kernel-provider seam (`services/skylab/kernel_providers/`).
+      Scope it before building.
 
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
@@ -2827,11 +2825,14 @@ than deleted so the plan doesn't get re-proposed.
            again at the 2 days before the last one's end, for papers a
            provider indexes late; see
            [docs/history](docs/history/nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md).
-           **What's left of stage 3** (Patrick, 2026-12-26, narrowed): the
-           **badge notification** and the **notification sound** (off by
-           default). The full-page inbox is dropped: the wide mail-style
-           modal already is one. "Your question got answered" is dropped
-           from stage 3 too.
+           ~~**The badge notification and sound**~~ **Shipped v10.26.0**
+           (the last of stage 3, narrowed 2026-12-26: the full-page inbox
+           and "your question got answered" dropped): new picks pop the
+           rail's count and pile two-line notices in the top-right corner,
+           macOS-style, each kept until its ✕; a soft chime in Settings →
+           Sentinel, off by default; the inbox is called **Lookout** on
+           screen now; see
+           [docs/history](docs/history/nova-and-lectures/v10.26.0-lookout-notices-and-chime.md).
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
         Sentinel item with its unread count, not the app's top-right, which
         has no top bar and where Nova's astronaut sits.

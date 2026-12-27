@@ -390,21 +390,23 @@ export const HOME_TOUR: TourStep[] = [
     title: 'Skylab, for your notes',
     body:
       'Skylab is where your notes and notebooks live: Markdown with math typeset as you write, ' +
-      'and Python notebooks that run, as files in a folder on this machine you can open in ' +
-      'Finder or any editor. Each exploration gets a folder there, and each paper a folder ' +
-      'inside it, from the Skylab card on its page.',
+      'and Python notebooks that run, as files on your Jupyter server, which JupyterLab opens ' +
+      'too. Each exploration gets a folder there, and each paper a folder inside it, from the ' +
+      'Skylab card on its page.',
   },
   {
     target: '[data-tour="watch-btn"]',
-    title: 'Sentinel',
+    title: 'Lookout',
     body:
-      'Nova keeps watch: Sentinel looks for new papers around the papers you’ve opened in ' +
+      'Nova keeps a lookout for new papers around the papers you’ve opened in ' +
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
       'on why. It checks on its own every week while the app runs, and Check now looks at ' +
-      'once (point at Checking to stop it); the count is what you haven’t read. Each check ' +
+      'once (point at Checking to stop it); the count is what you haven’t read, and new ' +
+      'papers pop it and show a notice in the corner (notices pile up until you dismiss them; a soft chime too, if you turn on ' +
+      'Sound in Settings → Sentinel). Each check ' +
       'also writes a briefing: the inbox reads as mail, a section per period (Check now ' +
       'inside one updates it), each with At a glance on top and a message per exploration ' +
-      'headed by its briefing, then tabs for what Sentinel picked for you, the themes and ' +
+      'headed by its briefing, then tabs for what was picked for you, the themes and ' +
       'the news. Pick a message to read it, or ⋯ to mark or delete it; tick several (or ' +
       '⌘- and Shift-click) to mark or delete them at once; drag the line between list ' +
       'and message for room; click a ' +
@@ -832,8 +834,8 @@ export const FRONTIER_TOUR: TourStep[] = [
 const SKYLAB_PRESENT = '[data-tour="skylab"]'
 
 /**
- * Skylab (v9.17.0; reorganized v9.49.0): what it is, its files (the folder
- * on disk, the tree), writing a note, running a notebook,
+ * Skylab (v9.17.0; reorganized v9.49.0): what it is, its files (on the
+ * Jupyter server since v10.25.0, the tree), writing a note, running a notebook,
  * then Nova in it: what Nova sees, the docked panel's own stops, and last
  * the run-mode switch (Patrick: at the very end). The tree's stops stage `'skylab-tree'`, which
  * shows a folded tree only while they're on screen (Patrick, 2026-12-14).
@@ -843,17 +845,17 @@ export const SKYLAB_TOUR: TourStep[] = [
     target: SKYLAB_PRESENT,
     title: 'Skylab, your notes and code',
     body:
-      'Skylab is one place for your notes and Python notebooks, kept as plain files in a ' +
-      'folder on this machine. The sidebar’s beaker opens it at the top; a paper’s Skylab ' +
+      'Skylab is one place for your notes and Python notebooks, kept as files on your ' +
+      'Jupyter server (Settings → Skylab). The sidebar’s beaker opens it at the top; a paper’s Skylab ' +
       'card opens it at that paper’s folder. ✕ at the top right puts you back where you were.',
   },
   {
     target: '[data-tour="skylab-root"]',
     title: 'Where the files are',
     body:
-      'The path above the page shows where you are; its first part is the folder on disk. ' +
-      'Open it in Finder or any editor: notes added or moved there show up when you come ' +
-      'back to the app. Settings → Skylab changes where it is.',
+      'The path above the page shows where you are; its first part is the Jupyter server. ' +
+      'Open the files in JupyterLab there too: notes added or moved there show up when you ' +
+      'come back to the app. Settings → Skylab changes which server.',
   },
   {
     target: '[data-tour="skylab-tree"]',
@@ -867,7 +869,7 @@ export const SKYLAB_TOUR: TourStep[] = [
       'closed folder to open it. A folder’s + makes a note, notebook or folder inside it: a ' +
       'note is Markdown, and a notebook mixes Python cells that run with Markdown cells, ' +
       'saved as an .ipynb that Jupyter and VS Code open too. ⋮ on a row renames or deletes ' +
-      'it, and deleting sends it to your system Trash, so it can still be put back. ' +
+      'it; deleting is the server’s, into its trash where it keeps one. ' +
       '⌘-click picks several rows and ⇧-click a run of them; drag them to move them ' +
       'together, or right-click to copy, paste or delete them (⌘C and ⌘V work too). ' +
       'Drag the panel’s edge to resize it; ' +
@@ -890,14 +892,14 @@ export const SKYLAB_TOUR: TourStep[] = [
     title: 'Run a notebook',
     body:
       'Shift+Enter runs a cell and moves on; Run all goes top to bottom and stops at an ' +
-      'error. The first notebook sets up a Python of its own with numpy, matplotlib and ' +
-      'pandas (about a minute, once); %pip install adds anything else. A run keeps going ' +
+      'error. Cells run on the Jupyter server, in its Python; %pip install adds anything ' +
+      'it lacks (the kernel image comes with numpy, matplotlib and pandas). A run keeps going ' +
       'when you leave the notebook: a spinner beside it in the files, Running… on Skylab in ' +
       'the sidebar and on its paper’s Skylab card. Its variables stay until you close the ' +
       'app’s tab. Broken code is underlined as you type, suggestions come from your live ' +
       'variables, and hovering a name shows its docs. Undo and Redo (the circular arrows, or ' +
       'Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z) take back the last change anywhere in the notebook, ' +
-      'a deleted cell included. Open in… hands it to VS Code or PyCharm for heavy debugging.',
+      'a deleted cell included.',
   },
   {
     target: NOVA_SPOT,
@@ -922,8 +924,7 @@ export const SKYLAB_TOUR: TourStep[] = [
       'runs until you run it. Autonomous: Nova edits and runs the notebook itself, within a ' +
       'budget you set here, and when it’s done, Keep all or Revert all decides what stays ' +
       '(the cells it changed wear a purple edge until then). Shift+Tab in the question box ' +
-      'switches too. Its code runs where your notebooks do: this device, or a Jupyter ' +
-      'server set in Settings → Skylab.',
+      'switches too. Its code runs where your notebooks do, on your Jupyter server.',
   },
 ]
 

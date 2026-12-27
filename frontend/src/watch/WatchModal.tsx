@@ -67,16 +67,16 @@ export default function WatchModal({ open, onClose }: { open: boolean; onClose: 
       <section
         className="watch-modal"
         role="dialog"
-        aria-label="Sentinel"
+        aria-label="Lookout"
         onClick={(event) => event.stopPropagation()}
       >
         <DialogHeader
           icon={<SentinelGlyph size={18} />}
-          title="Sentinel"
+          title="Lookout"
           subtitle="New papers around the explorations you’ve opened lately, or what you pin"
           onClose={onClose}
         />
-        <div className="watch-tabs" role="tablist" aria-label="Sentinel">
+        <div className="watch-tabs" role="tablist" aria-label="Lookout">
           {(
             [
               ['inbox', 'Inbox'],

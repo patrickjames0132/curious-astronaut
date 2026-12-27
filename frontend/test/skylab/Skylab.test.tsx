@@ -163,12 +163,12 @@ it('starts a note in the selected folder and names it first', async () => {
   expect(screen.getByTestId('editor').textContent).toBe('Deep RL/Playing Atari/Untitled.md')
 })
 
-it('deletes from the row’s menu at once, to the Trash, as the rail does', async () => {
+it('deletes from the row’s menu at once, on the Jupyter server, as the rail does', async () => {
   const trash = vi.spyOn(api, 'trashSkylabEntry').mockResolvedValue({ trashed: true })
   render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: 'Options for scratch.png' }))
   const remove = screen.getByRole('menuitem', { name: /Delete/ })
-  expect(remove.title).toMatch(/system Trash/)
+  expect(remove.title).toMatch(/on the Jupyter server/)
   fireEvent.click(remove)
   await waitFor(() => expect(trash).toHaveBeenCalledWith('scratch.png'))
   expect(screen.queryByRole('menu')).toBeNull()
@@ -641,4 +641,29 @@ it('offers no highlight menu while Nova isn’t set up', async () => {
   fireEvent.mouseUp(element)
   await new Promise((resolve) => setTimeout(resolve, 10))
   expect(screen.queryByRole('toolbar', { name: 'Highlighted text' })).toBeNull()
+})
+
+it('says it needs a Jupyter server when none is set, and looks again when Settings closes', async () => {
+  const tree = vi.mocked(api.fetchSkylabTree)
+  tree.mockRejectedValue(new api.SkylabRequestError('No server', 409, true))
+  const openSettings = vi.fn()
+  const view = render(
+    inStore(<Skylab at="" atSeq={0} onClose={() => {}} onOpenSettings={openSettings} />),
+  )
+  expect(await screen.findByText('Skylab works on a Jupyter server')).toBeTruthy()
+  expect(screen.getByText(/--ContentsManager\.allow_hidden=True/)).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
+  expect(openSettings).toHaveBeenCalled()
+
+  tree.mockResolvedValue(TREE)
+  view.rerender(
+    inStore(
+      <Skylab at="" atSeq={0} onClose={() => {}} onOpenSettings={openSettings} settingsOpen />,
+    ),
+  )
+  view.rerender(
+    inStore(<Skylab at="" atSeq={0} onClose={() => {}} onOpenSettings={openSettings} />),
+  )
+  await waitFor(() => expect(screen.queryByText('Skylab works on a Jupyter server')).toBeNull())
 })

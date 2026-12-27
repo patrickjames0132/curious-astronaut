@@ -671,7 +671,7 @@ An `id` is the file's name without `.md`, never a path: anything else is a
 
 | Route | What it does |
 |---|---|
-| `GET /api/watch` | the inbox: `{items: [{id, exploration_id, exploration_name, paper, ties, why, found_at, read, period}], unread, checking: {running, done, total, current, error, nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days, every_days, next_check, pins: [{exploration_id, kind, ref}], periods: [{start, since, until, glance: {summary, written_at}\|null}], briefings: [{exploration_id, exploration_name, period, since, until, created_at, written_at, hidden, summary, sources, themes, papers, picked, read, news, news_summary, seen}]}` (`next_check` null with the schedule off; `pins` since v10.19.0, the rail's 📌; `periods` and `briefings` since v10.23.0: the schedule periods kept, newest first, `until` null for the current one, and each exploration's issue per period, deleted ones left out, `news` null without a web search, `seen` false until its message is opened, and `unread` counts those too); dismissed findings and those of deleted messages left out, and so are those of a deleted exploration |
+| `GET /api/watch` | the inbox: `{items: [{id, exploration_id, exploration_name, paper, ties, why, found_at, read, period}], unread, checking: {running, done, total, current, error, nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days, every_days, sound, next_check, pins: [{exploration_id, kind, ref}], periods: [{start, since, until, glance: {summary, written_at}\|null}], briefings: [{exploration_id, exploration_name, period, since, until, created_at, written_at, hidden, summary, sources, themes, papers, picked, read, news, news_summary, seen}]}` (`next_check` null with the schedule off; `sound` since v10.26.0, whether new papers chime in the page; `pins` since v10.19.0, the rail's 📌; `periods` and `briefings` since v10.23.0: the schedule periods kept, newest first, `until` null for the current one, and each exploration's issue per period, deleted ones left out, `news` null without a web search, `seen` false until its message is opened, and `unread` counts those too); dismissed findings and those of deleted messages left out, and so are those of a deleted exploration |
 | `POST /api/watch/check` | Check now: start a check of every watched exploration on a background thread; **202** with the inbox, **409** when one already runs |
 | `POST /api/watch/check/stop` | stop the running check: it ends within one provider or model call, the exploration under way keeping nothing; **202** with the inbox (`checking.stopping`), **409** when none runs |
 | `POST /api/watch/seen` | the app is open (v10.16.0; each page load and return to the tab): records it and answers `{welcome}`, Welcome back after three days away (`{away_days, recap, next: {text, action, by}, explorations: [{exploration_id, name, last_used, summary, facts, new: {count, titles}, stopped: [{kind, text, action}]}], elsewhere: [{exploration_id, name, count}]}`) or null; with Sentinel's model set up its recap is a model call, so it can take a few seconds |
@@ -691,11 +691,10 @@ why). The design is in `services/watch/README.md`.
 
 | Endpoint | Job |
 | --- | --- |
-| `GET /api/skylab/python` | where the notebooks' own Python stands: `{state, detail, packages, lab, server}` (`lab` false without the extra); with a Jupyter server set (v10.18.0), `ready` and `server: host:port`, since nothing is built here |
-| `POST /api/skylab/python` | build it in the background (uv); 503 `{extra: "lab"}` without the extra; does nothing with a server set |
-| `POST /api/skylab/kernel-server/check` | Settings' Check (v10.18.0): `{url, token}` in, `{kernel, host, warning}` out; 400 for a bad address, 502 with the server's reason, 503 without the extra |
+| `GET /api/skylab/server` | the Jupyter server Skylab works on (v10.25.0): `{server, lab}`, `server` its `host:port` or null when none is set, `lab` false without the extra |
+| `POST /api/skylab/kernel-server/check` | Settings' Check (v10.18.0): `{url, token}` in, `{kernel, host, warning, hidden}` out (`hidden`: the server keeps hidden files, v10.25.0); 400 for a bad address, 502 with the server's reason, 503 without the extra |
 | `POST /api/skylab/notebooks` | start an empty notebook (`Untitled.ipynb`, numbered if taken) |
-| `POST /api/skylab/kernels` | start a kernel for a notebook, in its folder: `{kernel}`; **409 `{notReady}`** until the Python is built; **502** when the Jupyter server fails |
+| `POST /api/skylab/kernels` | start a kernel on the Jupyter server, in the notebook's folder there: `{kernel}`; **409 `{noServer}`** with no server set; **502** when the server fails |
 | `POST /api/skylab/kernels/<id>/execute` | run a cell: `{cell}` |
 | `GET /api/skylab/kernels/<id>/cells/<cell>` | the cell's output as SSE: `count`, `output` (`.ipynb` form), `clear`, `ping`, then `done` or `gone` |
 | `POST /api/skylab/kernels/<id>/interrupt` | stop the running cell; the variables stay |
@@ -705,12 +704,12 @@ why). The design is in `services/watch/README.md`.
 | `POST /api/skylab/kernels/<id>/complete` | suggestions at the cursor from the live kernel, `{code, cursor}` in, `{matches, start, end, types}` out (v9.20.0) |
 | `POST /api/skylab/kernels/<id>/inspect` | the docs for the name at the cursor: `{text}`, or null |
 | `POST /api/skylab/lint` | the notebook's problems by cell (ruff), `{content}` in, `{diagnostics}` out; 503 without the `lab` extra |
-| `GET /api/skylab/where?path=` | a file's real path, and the notebooks' Python (null until built), for opening it in an IDE |
-| `POST /api/skylab/reveal` | show a file in Finder / Explorer / the file manager |
-| `GET /api/skylab/apps` | the IDEs that can open a notebook here (found ones the reader hasn't removed, then the reader's own), and the file manager's name |
-| `GET /api/skylab/apps/found` | the IDEs found here, each with where it is and whether it's hidden: Settings' defaults (v9.21.0) |
-| `POST /api/skylab/open` | open a notebook in one, `{path, app}`: an app **id** only, never a command |
 
-A kernel or cell that isn't running is a 404. The design (why `jupyter_client`
-and SSE rather than `jupyter_server`, the reader thread, the restart gate) is
-in `services/skylab/README.md`.
+A kernel or cell that isn't running is a 404. Every Skylab route answers
+**409 `{noServer: true}`** when no Jupyter server is set and **502** when the
+server fails (a blueprint error handler, v10.25.0), so the frontend shows
+its connect prompt rather than an error. The design (the kernel gateway
+over websockets, SSE to the browser, the restart gate) is in
+`services/skylab/README.md`. (`/python`, `/where`, `/reveal`, `/apps`,
+`/apps/found` and `/open` went in v10.25.0, with everything Skylab did on
+this machine.)

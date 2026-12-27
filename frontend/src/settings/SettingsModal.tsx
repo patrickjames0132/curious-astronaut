@@ -30,7 +30,6 @@
  */
 
 import ReembedNote from '../library/ReembedNote'
-import OpenWithList from './OpenWithList'
 import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
 import Tour from '../tour/Tour'
 import { SETTINGS_TOUR, TOUR_KEYS } from '../tour/steps'
@@ -71,6 +70,7 @@ import {
 } from '../frontier/relatedFrom'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
+import { chime } from '../watch/chime'
 import NumberInput from '../ui/NumberInput'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
@@ -176,8 +176,7 @@ const SECTIONS = [
     id: 'skylab',
     icon: '🧪',
     label: 'Skylab',
-    blurb:
-      'Your notes and notebooks: the folder Skylab keeps them in, as plain files, where notebooks run, and the apps a notebook can be opened in besides Skylab.',
+    blurb: 'Your notes and notebooks: the Jupyter server they live on, and where notebooks run.',
   },
   {
     id: 'skills',
@@ -214,9 +213,6 @@ function agentEntry(
   entry.extras ??= {}
   return entry as { model: string; extras: Record<string, number> }
 }
-
-/** Skylab's folder when Settings names none (the server's default). */
-export const DEFAULT_SKYLAB_DIR = '~/skylab'
 
 /** The Skills folder when Settings names none (the server's default). */
 export const DEFAULT_SKILLS_DIR = '~/nova-skills'
@@ -856,7 +852,7 @@ const GROUP_BLURBS: Record<string, string> = {
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
-    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
+    'Fills Lookout, the rail’s inbox, keeping watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
 }
 
 /** Display names for the vendors the backend can construct. */
@@ -1212,33 +1208,16 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
-    key: 'skylab-dir',
-    section: 'skylab',
-    label: 'Skylab folder',
-    hint: 'Where Skylab keeps your notes and notebooks, as plain files you can open in Finder or any editor. Type a path, or Browse. Changing it starts Skylab in the new folder; move your files over yourself.',
-    control: (draft, edit) => (
-      <FolderInput
-        value={draft.storage.skylab_dir}
-        fallback={DEFAULT_SKYLAB_DIR}
-        onChange={(folder) =>
-          edit((next) => {
-            next.storage.skylab_dir = folder
-          })
-        }
-      />
-    ),
-  },
-  {
     key: 'skylab-kernel-server',
     section: 'skylab',
     label: 'Jupyter server',
-    hint: 'A Jupyter server’s address and token, to run notebooks (and Nova’s code) there instead of on this device: a Docker container here, or a machine of your own. Its root folder must be your Skylab folder, mounted, so a notebook starts in its own folder there. Check asks the server before you save. With no address, notebooks run on this device. The change applies to notebooks opened next.',
+    hint: 'Skylab works on a Jupyter server: your notes and notebooks live in its folder, and notebooks (and Nova’s code) run there. A Docker container here, or a machine of your own. It must allow hidden files (--ContentsManager.allow_hidden=True), where Skylab marks whose each folder is. Check asks the server before you save. With no address, Skylab is off.',
     control: (draft, edit) => (
       <KernelServerInput
         value={draft.skylab?.kernel_server ?? { url: '', token: '' }}
         onChange={(server) =>
           edit((next) => {
-            next.skylab = { open_with: [], ...next.skylab, kernel_server: server }
+            next.skylab = { ...next.skylab, kernel_server: server }
           })
         }
       />
@@ -1256,28 +1235,6 @@ const ROW_DEFS: RowDef[] = [
         onChange={(folder) =>
           edit((next) => {
             next.storage.skills_dir = folder
-          })
-        }
-      />
-    ),
-  },
-  {
-    key: 'skylab-open-with',
-    section: 'skylab',
-    label: 'Open notebooks with',
-    hint: 'The apps a notebook’s “Open in…” offers. Those Skylab finds here (VS Code, Cursor, PyCharm) come first: Delete removes one, and it stays removed across restarts until Show hidden brings it back. New adds one of your own; double-click it (or Edit) to change it, Enter to keep it, Escape to leave it. In its command, {file} becomes the notebook’s path, or the path goes on the end. Run without a shell.',
-    control: (draft, edit) => (
-      <OpenWithList
-        value={draft.skylab?.open_with ?? []}
-        onChange={(apps) =>
-          edit((next) => {
-            next.skylab = { ...next.skylab, open_with: apps }
-          })
-        }
-        hidden={draft.skylab?.hidden_apps ?? []}
-        onHiddenChange={(hidden) =>
-          edit((next) => {
-            next.skylab = { open_with: [], ...next.skylab, hidden_apps: hidden }
           })
         }
       />
@@ -1914,6 +1871,34 @@ const ROW_DEFS: RowDef[] = [
         ]}
       />
     ),
+  },
+  {
+    key: 'sentinel-sound',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Sound',
+    hint: 'A soft chime when a check keeps new papers for you, as the corner notice shows. Turning it on plays it once, so you know what it sounds like.',
+    control: (draft, edit) => {
+      const entry = draft.llm.agents.find((candidate) => candidate.id === 'sentinel')
+      return (
+        <Switch
+          checked={Boolean(entry?.extras?.sound)}
+          label="Chime for new papers"
+          onChange={(on) => {
+            if (on) chime()
+            edit((next) => {
+              // The one switch among the agents' numeric knobs (`extras` is
+              // typed for those), so it's written through a wider view.
+              const extras = agentEntry(next, 'sentinel').extras as Record<string, unknown>
+              // Off is the default, so the config holds only an on.
+              if (on) extras.sound = true
+              else delete extras.sound
+            })
+          }}
+        />
+      )
+    },
   },
   {
     key: 'sentinel-recent-days',

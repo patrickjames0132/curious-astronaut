@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The notebook — its kernel's life (setting up Python first, a missing lab extra, shut
- *   down on close), running cells with streamed outputs, Run all stopping at an error, Interrupt,
+ * Description: The notebook — its kernel's life (on the Jupyter server, none set, a missing lab
+ *   extra, shut down on close), running cells with streamed outputs, Run all stopping at an error, Interrupt,
  *   a vanished kernel replaced once, autosaving the .ipynb, and the notebook-wide Undo and Redo. Real CodeMirror; the API stubbed.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -19,7 +19,7 @@ import { EditorView } from '@codemirror/view'
 import { startCompletion } from '@codemirror/autocomplete'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../../src/api'
-import { KernelRequestError, type CellEvent, type SkylabPython } from '../../../src/api'
+import { KernelRequestError, type CellEvent, type SkylabServer } from '../../../src/api'
 import { KEEP_CHAT_EVENT } from '../../../src/assistant/keepChatInView'
 import NotebookEditor from '../../../src/skylab/notebook/NotebookEditor'
 import { SAVE_DELAY_MS } from '../../../src/skylab/useAutosave'
@@ -37,7 +37,7 @@ function renderInStore(ui: ReactElement) {
   return render(<Provider store={store}>{ui}</Provider>)
 }
 
-const READY: SkylabPython = { state: 'ready', detail: '', packages: ['ipykernel'], lab: true }
+const READY: SkylabServer = { server: '127.0.0.1:8888', lab: true }
 
 /**
  * A notebook file with these code cells.
@@ -64,7 +64,7 @@ function notebookOf(...sources: string[]) {
 let shutdown: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
-  vi.spyOn(api, 'fetchSkylabPython').mockResolvedValue(READY)
+  vi.spyOn(api, 'fetchSkylabServer').mockResolvedValue(READY)
   vi.spyOn(api, 'startSkylabKernel').mockResolvedValue('k1')
   shutdown = vi.spyOn(api, 'shutdownSkylabKernel').mockImplementation(() => {})
   vi.spyOn(api, 'saveSkylabNote').mockResolvedValue({ path: 'n.ipynb', content: '', version: '2' })
@@ -221,46 +221,26 @@ it('replaces a kernel found gone, once, and says the variables went with it', as
   expect(start).toHaveBeenCalledTimes(2)
 })
 
-it('sets up Python first when it isn’t there, saying so', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const python = vi.mocked(api.fetchSkylabPython)
-  python.mockResolvedValueOnce({ ...READY, state: 'missing' }).mockResolvedValue(READY)
-  const build = vi
-    .spyOn(api, 'buildSkylabPython')
-    .mockResolvedValue({ ...READY, state: 'building' })
+it('says the server the notebook is on, and where to set one when none is', async () => {
   vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
     path: 'n.ipynb',
     content: notebookOf('1'),
     version: '1',
   })
   renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
-  await waitFor(() => expect(screen.getByText(/Setting up Python for notebooks/)).toBeTruthy())
-  expect(build).toHaveBeenCalled()
-  await act(async () => {
-    vi.advanceTimersByTime(2000)
-  })
-  await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy())
-})
-
-it('says where the kernel runs: this device, or the Jupyter server', async () => {
-  vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
-    path: 'n.ipynb',
-    content: notebookOf('1'),
-    version: '1',
-  })
-  renderInStore(<NotebookEditor path="n.ipynb" onMissing={() => {}} />)
-  await waitFor(() => expect(screen.getByText('On this device')).toBeTruthy())
+  expect(await screen.findByText('On 127.0.0.1:8888')).toBeTruthy()
   cleanup()
 
   // Another notebook, since a session (and its kernel) outlives its view.
-  vi.mocked(api.fetchSkylabPython).mockResolvedValue({ ...READY, server: '127.0.0.1:8888' })
+  vi.mocked(api.fetchSkylabServer).mockResolvedValue({ server: null, lab: true })
   renderInStore(<NotebookEditor path="m.ipynb" onMissing={() => {}} />)
-  const where = await screen.findByText('On 127.0.0.1:8888')
-  expect(where.className).toContain('is-remote')
+  expect(await screen.findByText(/set one in Settings → Skylab → Jupyter server/)).toBeTruthy()
+  expect(screen.getByText('No Jupyter server')).toBeTruthy()
+  expect(api.startSkylabKernel).toHaveBeenCalledTimes(1)
 })
 
 it('says what to install when the lab extra is missing, and starts no kernel', async () => {
-  vi.mocked(api.fetchSkylabPython).mockResolvedValue({ ...READY, lab: false })
+  vi.mocked(api.fetchSkylabServer).mockResolvedValue({ ...READY, lab: false })
   vi.spyOn(api, 'readSkylabNote').mockResolvedValue({
     path: 'n.ipynb',
     content: notebookOf('1'),
@@ -390,55 +370,9 @@ it('asks the live kernel for completions with the cell’s code and cursor', asy
   await waitFor(() => expect(complete).toHaveBeenCalledWith('k1', 'learn', 5))
 })
 
-it('offers only the IDEs found here, opens by id after saving, and names the file manager', async () => {
-  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({
-    apps: [{ id: 'pycharm', name: 'PyCharm' }],
-    fileManager: 'Explorer',
-  })
-  const openIn = vi.spyOn(api, 'openSkylabFileIn').mockResolvedValue({})
-  const reveal = vi.spyOn(api, 'revealSkylabFile').mockResolvedValue({})
-  await open('1')
-
-  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
-  const pycharm = await screen.findByRole('menuitem', { name: 'PyCharm' })
-  expect(screen.queryByRole('menuitem', { name: 'VS Code' })).toBeNull()
-  fireEvent.click(pycharm)
-  await waitFor(() => expect(openIn).toHaveBeenCalledWith('n.ipynb', 'pycharm'))
-
-  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Show in Explorer' }))
-  await waitFor(() => expect(reveal).toHaveBeenCalledWith('n.ipynb'))
-})
-
-it('says where to add an IDE when none is found', async () => {
-  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({ apps: [], fileManager: 'Finder' })
-  await open('1')
-  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
-  expect(await screen.findByText(/No IDE found here\. Add one in Settings/)).toBeTruthy()
-})
-
-it('copies the notebooks’ Python path for an IDE’s interpreter', async () => {
-  vi.spyOn(api, 'fetchSkylabApps').mockResolvedValue({ apps: [], fileManager: 'Finder' })
-  vi.spyOn(api, 'whereSkylabFile').mockResolvedValue({
-    file: '/Users/me/Documents/Skylab/n.ipynb',
-    python: '/data/skylab-python/bin/python',
-  })
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  await open('1')
-  fireEvent.click(screen.getByRole('button', { name: /Open in/ }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Python path' }))
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith('/data/skylab-python/bin/python'))
-  expect(screen.getByText(/choose it as the interpreter/)).toBeTruthy()
-  // A notice goes away with its ✕.
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-  expect(screen.queryByText(/choose it as the interpreter/)).toBeNull()
-})
-
 it('names every header action for tooltips and screen readers, labels or not', async () => {
   await open('1')
   for (const name of [
-    'Open in…',
     'Run all',
     'Interrupt',
     'Restart',

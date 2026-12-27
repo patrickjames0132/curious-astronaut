@@ -1,9 +1,11 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Skylab routes over the real app and a temporary workspace: the note round
-trip, the conflict a change on disk raises, the folder actions, locating an
-exploration's or paper's folder, and each refusal's status code.
+Skylab routes over the real app and, since v10.25.0, a real Jupyter server
+(each test's ``skylab`` fixture is a folder of its own there): the note round
+trip, the conflict a change made elsewhere raises, the folder actions,
+locating an exploration's or paper's folder, each refusal's status code, and
+the 409 every route answers while no server is set.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -11,12 +13,10 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from curious_astronaut.services.skylab import workspace
 
 
-def test_note_round_trip_and_tree(client):
+def test_note_round_trip_and_tree(client, skylab):
     created = client.post("/api/skylab/notes", json={}).json
     assert created["path"] == "Untitled.md"
 
@@ -30,21 +30,20 @@ def test_note_round_trip_and_tree(client):
     assert read == saved
 
     tree = client.get("/api/skylab/tree").json
-    # The folder on disk too, whole, for the breadcrumb's copy (v9.21.0).
-    from curious_astronaut.services.skylab import workspace
-
-    assert tree["root_path"] == str(workspace.root())
+    # The folder's server, for the breadcrumb (v10.25.0).
+    assert tree["root_path"] == workspace.store().root_path()
     assert [entry["path"] for entry in tree["entries"]] == ["Untitled.md"]
     assert tree["truncated"] is False
 
 
-def test_the_version_is_a_string_that_round_trips_exactly(client):
+def test_the_version_is_a_string_that_round_trips_exactly(client, skylab):
     # The regression: as a JSON number, a 19-digit nanosecond time is rounded
     # by the browser (past 2**53), so every save named a time the file never
     # had and was refused as a conflict.
     created = client.post("/api/skylab/notes", json={"name": "n"}).json
     assert isinstance(created["version"], str)
-    assert int(created["version"]) == (workspace.root() / "n.md").stat().st_mtime_ns
+    # The server keeps times to the microsecond.
+    assert abs(int(created["version"]) - (skylab / "n.md").stat().st_mtime_ns) <= 1000
     assert int(created["version"]) > 2**53  # what made a number unsafe
 
     first = client.put("/api/skylab/note", json={"path": "n.md", "content": "a", "version": created["version"]})
@@ -52,7 +51,7 @@ def test_the_version_is_a_string_that_round_trips_exactly(client):
     assert (first.status_code, second.status_code) == (200, 200)
 
 
-def test_a_version_sent_as_a_number_is_refused(client):
+def test_a_version_sent_as_a_number_is_refused(client, skylab):
     created = client.post("/api/skylab/notes", json={"name": "n"}).json
     response = client.put(
         "/api/skylab/note", json={"path": "n.md", "content": "x", "version": int(created["version"])}
@@ -60,32 +59,30 @@ def test_a_version_sent_as_a_number_is_refused(client):
     assert response.status_code == 400
 
 
-def test_a_change_on_disk_is_a_409_conflict(client):
+def test_a_change_made_elsewhere_is_a_409_conflict(client, skylab):
     created = client.post("/api/skylab/notes", json={"name": "n"}).json
-    path = workspace.root() / "n.md"
+    path = skylab / "n.md"
     path.write_text("edited elsewhere")
     stale = str(int(created["version"]) - 1)
 
     response = client.put("/api/skylab/note", json={"path": "n.md", "content": "x", "version": stale})
     assert response.status_code == 409
     assert response.json["conflict"] is True
-    assert response.json["version"] == str(path.stat().st_mtime_ns)
+    assert abs(int(response.json["version"]) - path.stat().st_mtime_ns) <= 1000
     assert path.read_text() == "edited elsewhere"
 
 
-def test_folder_rename_and_trash(client, monkeypatch):
-    sent: list[str] = []
-    monkeypatch.setattr(workspace, "send2trash", lambda path: sent.append(Path(path).name))
+def test_folder_rename_and_trash(client, skylab):
 
     assert client.post("/api/skylab/folders", json={"name": "Ideas"}).json == {"path": "Ideas"}
     assert client.post("/api/skylab/rename", json={"path": "Ideas", "name": "Thoughts"}).json == {
         "path": "Thoughts"
     }
     assert client.post("/api/skylab/trash", json={"path": "Thoughts"}).json == {"trashed": True}
-    assert sent == ["Thoughts"]
+    assert not (skylab / "Thoughts").exists()
 
 
-def test_move_and_its_refusals(client):
+def test_move_and_its_refusals(client, skylab):
     client.post("/api/skylab/folders", json={"name": "Box"})
     client.post("/api/skylab/notes", json={"name": "n"})
     assert client.post("/api/skylab/move", json={"path": "n.md", "to": "Box"}).json == {"path": "Box/n.md"}
@@ -95,7 +92,7 @@ def test_move_and_its_refusals(client):
     assert client.post("/api/skylab/move", json={"path": "n.md", "to": "Box"}).status_code == 409
 
 
-def test_copy_and_its_refusals(client):
+def test_copy_and_its_refusals(client, skylab):
     client.post("/api/skylab/folders", json={"name": "Box"})
     client.post("/api/skylab/notes", json={"name": "n"})
     assert client.post("/api/skylab/copy", json={"path": "n.md", "to": "Box"}).json == {"path": "Box/n.md"}
@@ -105,7 +102,7 @@ def test_copy_and_its_refusals(client):
     assert client.post("/api/skylab/copy", json={"path": "gone.md", "to": ""}).status_code == 404
 
 
-def test_locate_makes_the_papers_folder(client):
+def test_locate_makes_the_papers_folder(client, skylab):
     body = {
         "exploration": {"id": "exp-1", "name": "Deep RL"},
         "paper": {"id": "p1", "title": "Playing Atari with Deep RL"},
@@ -118,13 +115,13 @@ def test_locate_makes_the_papers_folder(client):
     }
 
 
-def test_locate_makes_a_library_sources_folder(client):
+def test_locate_makes_a_library_sources_folder(client, skylab):
     """2026-12-22: ``{source}`` instead of an exploration."""
     body = {"source": {"id": "book1", "title": "Sutton & Barto"}}
     assert client.post("/api/skylab/locate", json=body).json == {"path": "Library/Sutton & Barto"}
 
 
-def test_refusals_map_to_status_codes(client):
+def test_refusals_map_to_status_codes(client, skylab):
     assert client.get("/api/skylab/note", query_string={"path": "../x.md"}).status_code == 400
     assert client.get("/api/skylab/note", query_string={"path": "gone.md"}).status_code == 404
     assert client.put("/api/skylab/note", json={"path": "x.md"}).status_code == 400
@@ -138,7 +135,7 @@ def test_refusals_map_to_status_codes(client):
     assert taken.status_code == 409
 
 
-def test_chats_names_the_explorations_that_asked_about_a_file(client):
+def test_chats_names_the_explorations_that_asked_about_a_file(client, skylab):
     """GET /api/skylab/chats (v9.21.0): where a file's chats with Nova are."""
     from curious_astronaut.storage import sessions
 
@@ -157,7 +154,7 @@ def test_chats_names_the_explorations_that_asked_about_a_file(client):
     assert client.get("/api/skylab/chats").status_code == 400
 
 
-def test_chats_names_the_exploration_a_file_was_made_in(client):
+def test_chats_names_the_exploration_a_file_was_made_in(client, skylab):
     """The banner over a file says where it was made: its folder's exploration."""
     from curious_astronaut.services.skylab import workspace
     from curious_astronaut.storage import sessions
@@ -172,7 +169,7 @@ def test_chats_names_the_exploration_a_file_was_made_in(client):
         assert home == {"id": saved["id"], "name": "Deep RL", "chat": None}
 
 
-def test_paper_names_the_paper_a_files_folder_belongs_to(client):
+def test_paper_names_the_paper_a_files_folder_belongs_to(client, skylab):
     """GET /api/skylab/paper (v9.21.0): what Nova's section links open."""
     from curious_astronaut.services.skylab import workspace
 
@@ -185,7 +182,7 @@ def test_paper_names_the_paper_a_files_folder_belongs_to(client):
     assert client.get("/api/skylab/paper").status_code == 400
 
 
-def test_rename_and_move_carry_the_chats_asked_beside_a_file(client):
+def test_rename_and_move_carry_the_chats_asked_beside_a_file(client, skylab):
     """v9.21.0: the routes follow the file in the saved chats."""
     from curious_astronaut.services.skylab import workspace
     from curious_astronaut.storage import sessions
@@ -199,3 +196,17 @@ def test_rename_and_move_carry_the_chats_asked_beside_a_file(client):
     assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == renamed == "RL/notes.md"
     moved = client.post("/api/skylab/move", json={"path": renamed, "to": ""}).get_json()["path"]
     assert sessions.get_session(saved["id"])["data"]["chat"][0]["tag"]["path"] == moved == "notes.md"
+
+
+def test_without_a_server_every_route_says_where_to_set_one(client):
+    # No ``skylab`` fixture: the isolation leaves no server set.
+    for response in (
+        client.get("/api/skylab/tree"),
+        client.get("/api/skylab/note", query_string={"path": "n.md"}),
+        client.post("/api/skylab/notes", json={}),
+        client.post("/api/skylab/locate", json={"exploration": {"id": "e", "name": "E"}}),
+    ):
+        assert response.status_code == 409
+        assert response.json["noServer"] is True and "Settings" in response.json["error"]
+    # What only lends context to Nova degrades instead.
+    assert client.get("/api/skylab/paper", query_string={"path": "n.md"}).json == {"paper": None}

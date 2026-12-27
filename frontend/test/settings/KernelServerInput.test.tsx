@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Skylab's Jupyter server row (v10.18.0) — empty means this device and a note
- *   says so, Check asks the server with what's typed, and an edit forgets the
- *   last check.
+ * Description: Skylab's Jupyter server row (v10.18.0) — empty leaves Skylab off and a note
+ *   says so, Check asks the server with what's typed (and whether it keeps hidden files,
+ *   v10.25.0), and an edit forgets the last check.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -32,14 +32,19 @@ it('checks the typed server and forgets the check on an edit', async () => {
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
       asked.push(JSON.parse(String(init.body)))
-      return Response.json({ kernel: 'python3', host: '10.0.0.5:8888', warning: 'plain http' })
+      return Response.json({
+        kernel: 'python3',
+        host: '10.0.0.5:8888',
+        warning: 'plain http',
+        hidden: true,
+      })
     }),
   )
   render(<Row />)
   const check = screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement
-  // Empty is this device, and the note says so: nothing to check yet.
+  // Empty leaves Skylab off, and the note says so: nothing to check yet.
   expect(check.disabled).toBe(true)
-  expect(screen.getByText('With no address, notebooks run on this device.')).toBeTruthy()
+  expect(screen.getByText(/Skylab needs a Jupyter server/)).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('Server address'), {
     target: { value: 'http://10.0.0.5:8888' },
@@ -66,4 +71,18 @@ it('shows why a server failed', async () => {
   render(<KernelServerInput value={{ url: 'http://h:1', token: 'x' }} onChange={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Check' }))
   expect((await screen.findByRole('alert')).textContent).toContain('refused the token')
+})
+
+it('says how to start a server that refuses hidden files', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ kernel: 'python3', host: 'h:1', warning: '', hidden: false }),
+    ),
+  )
+  render(<KernelServerInput value={{ url: 'http://h:1', token: 'x' }} onChange={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    '--ContentsManager.allow_hidden=True',
+  )
 })

@@ -395,7 +395,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
               {inbox && !running && inbox.next_check !== null && (
                 <span
                   className="watch-next"
-                  title={`Sentinel checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
+                  title={`Lookout checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
                 >
                   {' · next check '}
                   {untilText(inbox.next_check)}
@@ -470,7 +470,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
           like Check now did nothing (Patrick, 2026-12-23). */}
       {inbox && !running && checking?.nothing_to_watch && (
         <p className="watch-note" role="status">
-          Nothing to watch yet. Sentinel watches the papers you’ve opened in explorations saved in
+          Nothing to watch yet. Lookout watches the papers you’ve opened in explorations saved in
           the last {inbox.recent_days} {inbox.recent_days === 1 ? 'day' : 'days'}: open a paper in
           one, then Check now.
         </p>
@@ -481,8 +481,8 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
           !checking?.nothing_to_watch && (
             <p className="watch-empty">
               {inbox.last_checked
-                ? 'Nothing new that matters yet. Sentinel looks again on Check now.'
-                : 'Nothing yet. Check now has Sentinel look for new papers around the papers you’ve opened in your recent explorations.'}
+                ? 'Nothing new that matters yet. Lookout looks again on Check now.'
+                : 'Nothing yet. Check now has Lookout look for new papers around the papers you’ve opened in your recent explorations.'}
             </p>
           )
         ) : (

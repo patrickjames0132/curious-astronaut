@@ -127,7 +127,7 @@ it('asks before overwriting a change made on disk, and keeps mine on request', a
     vi.advanceTimersByTime(SAVE_DELAY_MS + 10)
   })
   expect(await screen.findByRole('alert')).toBeTruthy()
-  expect(screen.getByRole('status').textContent).toBe('Changed on disk')
+  expect(screen.getByRole('status').textContent).toBe('Changed elsewhere')
 
   fireEvent.click(screen.getByRole('button', { name: 'Keep this version' }))
   await waitFor(() => expect(save).toHaveBeenLastCalledWith('n.md', 'mine!', ON_DISK))
@@ -146,7 +146,7 @@ it('loads the version on disk when asked, instead of saving', async () => {
   })
   await screen.findByRole('alert')
   read.mockResolvedValue({ path: 'n.md', content: 'theirs', version: ON_DISK })
-  fireEvent.click(screen.getByRole('button', { name: 'Load the one on disk' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Load the saved one' }))
   await waitFor(() => expect(document.querySelector('.cm-content')?.textContent).toBe('theirs'))
   await act(async () => {
     vi.advanceTimersByTime(SAVE_DELAY_MS * 3)

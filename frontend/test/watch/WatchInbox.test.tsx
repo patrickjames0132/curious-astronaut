@@ -89,6 +89,7 @@ function inbox(fields: Partial<Inbox> = {}): Inbox {
     sentinel_ready: true,
     recent_days: 30,
     every_days: 7,
+    sound: false,
     next_check: null,
     pins: [],
     periods: [PERIOD],
@@ -223,7 +224,7 @@ it('checks now and shows the progress', async () => {
     )
   const start = vi.spyOn(api, 'startWatchCheck').mockResolvedValue(null)
   render(<WatchInbox onClose={() => {}} />)
-  expect(await screen.findByText(/Nothing yet. Check now has Sentinel look/)).toBeTruthy()
+  expect(await screen.findByText(/Nothing yet. Check now has Lookout look/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Check now' }))
   // The pill says Checking in its working ring, Stop under the pointer
   // (both labels always there; CSS swaps which shows); the progress is in
@@ -321,21 +322,21 @@ it('says why there is no why without a model', async () => {
 it('shows the unread count on the rail item', async () => {
   vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  expect(await screen.findByRole('button', { name: 'Sentinel — 2 unread' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Lookout — 2 unread' })).toBeTruthy()
   expect(screen.getByText('2')).toBeTruthy()
 })
 
 it('opens the inbox in a modal that the ✕ and Escape close', async () => {
   vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Sentinel — 2 unread' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Sentinel' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Lookout — 2 unread' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Lookout' })
   expect(within(dialog).getByRole('button', { name: 'Quantum, unread' })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sentinel — 2 unread' }))
-  await screen.findByRole('dialog', { name: 'Sentinel' })
+  fireEvent.click(screen.getByRole('button', { name: 'Lookout — 2 unread' }))
+  await screen.findByRole('dialog', { name: 'Lookout' })
   fireEvent.keyDown(window, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
@@ -348,7 +349,7 @@ it('says when a check had nothing to watch', async () => {
   })
   render(<WatchInbox onClose={() => {}} />)
   expect(
-    await screen.findByText(/Nothing to watch yet. Sentinel watches the papers you’ve opened/),
+    await screen.findByText(/Nothing to watch yet. Lookout watches the papers you’ve opened/),
   ).toBeTruthy()
   expect(screen.getByText(/last 30 days/)).toBeTruthy()
 })
@@ -390,10 +391,10 @@ it('transmits on the rail while a check runs, with a Checking pill when open', a
 it('reads the inbox afresh each time the modal opens', async () => {
   const fetch = vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
   render(<WatchRailItem railOpen />)
-  const item = await screen.findByRole('button', { name: 'Sentinel — 2 unread' })
+  const item = await screen.findByRole('button', { name: 'Lookout — 2 unread' })
   const before = fetch.mock.calls.length
   fireEvent.click(item)
-  await screen.findByRole('dialog', { name: 'Sentinel' })
+  await screen.findByRole('dialog', { name: 'Lookout' })
   await waitFor(() => expect(fetch.mock.calls.length).toBe(before + 1))
 })
 

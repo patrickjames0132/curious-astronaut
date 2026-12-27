@@ -62,40 +62,24 @@ nobody used. If ingest speed ever matters again, the fix is a fast drive for
 the whole root.) See
 [`corpus/README.md`](../src/curious_astronaut/integrations/semantic_scholar/corpus/README.md).
 
-## `storage.skylab_dir` — where your notes live
+## `skylab.kernel_server` — the Jupyter server Skylab works on
 
-Skylab's workspace folder (v9.17.0): your notes as plain Markdown files, a
-folder per exploration and a subfolder per paper. Defaults to `null`, which
-means **`~/skylab`** (`~/Documents/Skylab` before v9.84.0; the
-old folder isn't read, so move your notes or point this at it). It is
-deliberately **not** under `data_dir`:
-`data/` is the app's own disposable and private state, and these are your
-files, to open in Finder or any editor, back up with your documents, and keep
-after the app is gone. Settings → General edits it. Changing it starts Skylab
-in the new folder; the old one is left alone, so move your notes over
-yourself. See
-[`services/skylab/README.md`](../src/curious_astronaut/services/skylab/README.md).
-
-```json
-"skylab_dir": "~/Notes/Skylab"
-```
-
-## `skylab.open_with` — your own apps for "Open in…"
-
-A notebook's **Open in…** lists the IDEs Skylab finds by itself (VS Code,
-Cursor, PyCharm), then these. Each is a name and a command; `{file}` becomes
-the notebook's path, or the path goes on the end. Commands are split like a
-shell would split them but **run without a shell**, and only ever come from
-this file: the browser names an app, never a command. Empty by default
-(v9.20.0); Settings → General → **Open notebooks with** edits it, one per line
-as `Name: command`.
+Skylab keeps nothing on this machine (v10.25.0, Patrick: "Skylab should only
+work over HTTP"). Its notes and notebooks live in a Jupyter server's folder,
+reached through the server's contents API, and its notebooks run on that
+server's kernels. This is the server's address and token; with no address,
+Skylab is off and says where to set one. The server must allow hidden files,
+where Skylab marks whose each folder is: start it with
+`--ContentsManager.allow_hidden=True` (the kernel image in the `Dockerfile`
+does). Settings → Skylab → **Jupyter server** edits it, and its Check says
+whether the server answers and keeps hidden files. The token is masked like
+an API key, and only ever sent in the `Authorization` header. (`storage.skylab_dir`
+and `skylab.open_with`/`hidden_apps` were deleted in v10.25.0; a `config.json`
+that still has them fails startup, so delete them.)
 
 ```json
 "skylab": {
-  "open_with": [
-    { "name": "Spyder", "command": "spyder {file}" },
-    { "name": "Sublime", "command": "open -a \"Sublime Text\" {file}" }
-  ]
+  "kernel_server": { "url": "http://127.0.0.1:8888", "token": "…" }
 }
 ```
 
@@ -226,8 +210,9 @@ Figures, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
 matter to each recent exploration; extras `recent_days` (30, ≤365), `picks`
 (5, ≤10), `related_from` (5, 0–20) and, since v10.14.0, `every_days` (7: how
-often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14); a
-file from before it gets the entry at load, carrying the summarizer's model). Each entry:
+often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14) and,
+since v10.26.0, `sound` (false: a soft chime in the page when a check keeps new
+papers); a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

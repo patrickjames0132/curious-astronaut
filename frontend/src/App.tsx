@@ -202,7 +202,7 @@ export default function App() {
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
   const [showSettings, setShowSettings] = useState(false)
   // The section Settings opens at (v10.0.0: the Library's re-embed link).
-  const [settingsAt, setSettingsAt] = useState<'sources' | undefined>(undefined)
+  const [settingsAt, setSettingsAt] = useState<'sources' | 'skylab' | undefined>(undefined)
   // The first-run setup (v9.45.0): opens once, before the home tour. An
   // install that already took the home tour predates it, and is not a first
   // run, so it isn't sprung on existing users at upgrade.
@@ -1175,6 +1175,11 @@ export default function App() {
                 atSeq={skylab.seq}
                 onClose={() => setSkylab(null)}
                 tourStage={tourOpen ? tourStage : undefined}
+                onOpenSettings={() => {
+                  setSettingsAt('skylab')
+                  setShowSettings(true)
+                }}
+                settingsOpen={showSettings}
                 onAssistant={
                   nova
                     ? (passage) => {

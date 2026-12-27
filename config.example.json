@@ -2,7 +2,6 @@
   "storage": {
     "data_dir": "data",
     "s2_corpus": null,
-    "skylab_dir": null,
     "skills_dir": null
   },
   "providers": {
@@ -161,7 +160,8 @@
           "recent_days": 30,
           "picks": 5,
           "related_from": 5,
-          "every_days": 7
+          "every_days": 7,
+          "sound": false
         }
       }
     ]
@@ -170,8 +170,6 @@
     "default_theme": "dark"
   },
   "skylab": {
-    "open_with": [],
-    "hidden_apps": [],
     "kernel_server": {
       "url": "",
       "token": ""

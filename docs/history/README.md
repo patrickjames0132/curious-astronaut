@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.26.0` [Lookout tells new papers: the rail's count pops, two-line notices pile up in the corner macOS-style until dismissed, a soft chime if turned on; the inbox renamed Lookout on screen (stage 3 done)](nova-and-lectures/v10.26.0-lookout-notices-and-chime.md)
 - `v10.24.0` [Sentinel looks back two days, for papers a provider indexes late; stage 3 narrowed to the badge notification and sound](nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md)
 - `v10.23.0` [Nova keeps watch, stage 3: the briefing and news, so the inbox reads as mail: a section per period with At a glance, a message per exploration with its briefing and Picked for you, Themes and In the news tabs; multi-select; soft Delete with Undo](nova-and-lectures/v10.23.0-nova-keeps-watch-the-briefing.md)
 - `v10.19.0` [Nova keeps watch, stage 3: pins, so Sentinel watches only the explorations and papers you pin; Inbox and Watching tabs; Clear all](nova-and-lectures/v10.19.0-nova-keeps-watch-pins.md)
@@ -233,6 +234,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.25.0` [Skylab stage 7, step 3: Skylab works on a Jupyter server alone, its files over the contents API, nothing on this machine](saved-sessions/v10.25.0-skylab-on-a-jupyter-server-alone.md)
 - `v10.20.0` [Criticisms' timeline back, folded, and a quote under every way; Frontier's What's still open finds by itself, the news never waits](saved-sessions/v10.20.0-criticisms-frontier-tickets.md)
 - `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
 - `v10.17.0` [A chat's choices are saved with it: model, Sources picks and Paper filters survive a reload](saved-sessions/v10.17.0-chat-choices-saved.md)
