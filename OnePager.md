@@ -551,6 +551,12 @@ than deleted so the plan doesn't get re-proposed.
       - **Results check nodes off automatically** (undoable): a passed quiz
         marks the node known, a failed one marks it shaky and points back to
         its lesson.
+      - **A book's own exercises** (Patrick, 2026-12-27, from the
+        chapters-and-sections ticket under Phase 5): a library source's
+        Exercises / Problems sections, found by the same table of contents,
+        become questions in Flight Check, the book's own problems graded
+        against its text, rather than nodes to learn in the Knowledge
+        Graph.
       - **Stages**: (1) the card quizzing the course (multiple choice and
         short answers the model grades against the lesson) with both entry
         points and auto check-off; (2) worked problems with hints and
