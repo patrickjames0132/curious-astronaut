@@ -1935,6 +1935,36 @@ than deleted so the plan doesn't get re-proposed.
         Reader at the top with Back to Knowledge Graph. The story:
         `docs/history/nova-and-lectures/v10.27.0-the-papers-lesson-reads-the-paper.md`.
 
+      - **A library source's course follows its book: chapters, then
+        sections, then concepts** (Patrick, 2026-12-27). Today a source's
+        first breakdown reads its contents (the PDF's outline, or the
+        headings found in its text) only to choose six or so prerequisite
+        concepts; the chapters never appear. Settled with Patrick:
+        - **Structure, then concepts.** Book → chapters → sections, as the
+          contents nest them. Breaking down a section at the bottom of the
+          outline gives its prerequisite concepts, as today.
+        - **From the table of contents, not the model**: exact, instant and
+          free, the front and back matter left out (preface, index,
+          references, as `sections.pdf_outline` already drops), within the
+          150-heading cap. No contents to read: today's concept breakdown.
+        - **Already open** (Patrick: "so as to not waste tokens"): the whole
+          contents tree is laid out when the course starts, no breakdown
+          per chapter. Only a bottom section's concepts and the lessons
+          spend tokens.
+        - **A chapter's or section's lesson reads its own pages**, as the
+          paper's lesson reads the paper (v10.27.0), and its line names
+          them: "grounded in <the book>, pp. 41–57", opening the book at
+          the page.
+        - **To work out in the build:** a section's identity (two chapters'
+          "Exercises" are different nodes, so not `nameKey`), book order
+          rather than prerequisites-first in `courseOrder` and Next lesson,
+          the "contains" link's look against "needs", and the pyramid with
+          a tree this wide.
+        Stages: (1) the tree from the contents, laid out at the start, and
+        a bottom section's concept breakdown grounded in its pages; (2)
+        lessons from their pages, with the line; (3) book order for Next
+        lesson and the pyramid.
+
       **Later stages, deliberately out of v1:**
       - **Cross-paper memory of what you know.** Note this does *not* need
         user auth: `astronaut serve` is a local single-user install with
