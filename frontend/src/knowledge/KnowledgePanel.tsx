@@ -437,7 +437,7 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onEnlarge Show one of its lesson's images full-screen.
  * @param props.onAsk Ask the course's assistant to explain or simplify a highlighted passage.
  * @param props.onOpenPaper Open the course's paper in its Reader, from the
- *   line under a lesson read from it (v10.16.0).
+ *   line under a lesson read from it (v10.27.0).
  * @param props.onInteractive Ask Nova to make one of the lesson's figures
  *   interactive (✦ on its card, v10.11.0).
  * @param props.onChat Attach a highlighted passage to the course assistant's bar.
@@ -958,7 +958,7 @@ export default function KnowledgePanel({
                   )}
                 </aside>
               )}
-              {/* What it built on: the reader's library (v9.76.0), the paper (v10.16.0). */}
+              {/* What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
               {node.lesson && (
                 <LessonGrounding grounding={node.grounding} onOpenPaper={onOpenPaper} />
               )}

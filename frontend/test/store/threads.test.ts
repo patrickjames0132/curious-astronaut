@@ -637,12 +637,12 @@ describe('the Reader’s way back (v8.44.0)', () => {
       threadReaderPlaceSet({ id, place: { view: 'text', at: 'S3.SS2', fraction: 0.4 } }),
     )
     expect(activeThread(store).readerPlace).toEqual({ view: 'text', at: 'S3.SS2', fraction: 0.4 })
-    // Forgotten, for the paper a lesson was read from (v10.16.0): its top.
+    // Forgotten, for the paper a lesson was read from (v10.27.0): its top.
     store.dispatch(threadReaderPlaceSet({ id, place: null }))
     expect(activeThread(store).readerPlace).toBeUndefined()
   })
 
-  it('goes from a lesson to its paper and back to the Knowledge Graph (v10.16.0)', async () => {
+  it('goes from a lesson to its paper and back to the Knowledge Graph (v10.27.0)', async () => {
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
     await store.dispatch(openPaper({ seed: 'DQN' }))

@@ -181,7 +181,7 @@ export interface LessonPictures {
 
 /** What a lesson built on, for the line under it: the reader's library
  *  passages (v9.76.0), one entry per source, numbered as `refs` keys them;
- *  and for the paper's own lesson, the paper's full text (v10.16.0). */
+ *  and for the paper's own lesson, the paper's full text (v10.27.0). */
 export interface LessonGrounding {
   sources: FoundSource[]
   refs: Record<string, SourceRef>

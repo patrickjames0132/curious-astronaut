@@ -1018,7 +1018,7 @@
 .lesson-grounding {
   margin-top: 14px;
 }
-/* The paper a lesson was read from (v10.16.0), by name, opening its Reader:
+/* The paper a lesson was read from (v10.27.0), by name, opening its Reader:
    underlined on hover alone (Patrick). */
 .lesson-grounding-paper {
   all: unset;

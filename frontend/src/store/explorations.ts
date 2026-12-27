@@ -713,7 +713,7 @@ const slice = createSlice({
       }
     },
     /** Remember where the reader was in the Reader (v8.44.0), or forget it,
-     * so the Reader opens at the top (v10.16.0, the paper a lesson was read
+     * so the Reader opens at the top (v10.27.0, the paper a lesson was read
      * from).
      * @param state Exploration state.
      * @param action The thread and its place, or null.

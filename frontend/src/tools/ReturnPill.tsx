@@ -23,7 +23,7 @@ export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: st
   reader: { label: 'Back to reading', title: 'Back to where you were in the paper' },
   reviews: { label: 'Back to Criticisms', title: 'Back to where you were in the criticisms' },
   frontier: { label: 'Back to Frontier', title: 'Back to where you were in Frontier' },
-  // From the paper a lesson was read from (v10.16.0).
+  // From the paper a lesson was read from (v10.27.0).
   knowledge: {
     label: 'Back to Knowledge Graph',
     title: 'Back to the lesson you were reading',

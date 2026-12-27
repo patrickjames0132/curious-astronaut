@@ -141,7 +141,7 @@ for the item's card on the pyramid, a canvas that can't render either.
 route caches it with the lesson and replays it as a `summary` frame. A
 closing-section rewrite (`fit_agent`) isn't asked for one.
 
-## The paper's lesson reads the paper (v10.16.0)
+## The paper's lesson reads the paper (v10.27.0)
 
 Patrick: the paper's own lesson should read the paper, as Skylab does
 before it writes code, rather than its abstract alone. It is the lesson

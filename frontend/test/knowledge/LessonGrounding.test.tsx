@@ -3,7 +3,7 @@
  *
  * Description:
  * The line under a lesson: what it was grounded in, the paper's full text
- * (v10.16.0), the reader's library (v9.76.0), or both.
+ * (v10.27.0), the reader's library (v9.76.0), or both.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

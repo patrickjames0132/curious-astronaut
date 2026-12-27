@@ -7,7 +7,7 @@
  * folding open to the passages the tutor built on, each opening in the
  * Library at its page. The lesson itself carries no markers: v8.17.0 took
  * them out of lessons, and the line says it instead. The paper's own lesson,
- * taught from the paper's full text (v10.16.0), says that on the same line:
+ * taught from the paper's full text (v10.27.0), says that on the same line:
  * "grounded in the paper", "… and 2 of your sources".
  *
  * Authors:

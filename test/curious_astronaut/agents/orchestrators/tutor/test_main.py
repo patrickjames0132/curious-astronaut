@@ -362,7 +362,7 @@ def test_the_place_prompt_carries_the_sections_and_the_course():
 
 
 def test_the_papers_lesson_is_taught_from_its_full_text(monkeypatch):
-    """v10.16.0: ar5iv first, then the paper's PDF; a library source reads
+    """v10.27.0: ar5iv first, then the paper's PDF; a library source reads
     none; the text reaches the prompt, cut to its budget."""
     from curious_astronaut.agents.orchestrators.tutor import main as tutor_main
 
@@ -401,7 +401,7 @@ def test_the_papers_lesson_is_taught_from_its_full_text(monkeypatch):
 
 
 def test_a_lesson_read_from_the_paper_says_so():
-    """v10.16.0: the line under it, "grounded in the paper"; not without a text."""
+    """v10.27.0: the line under it, "grounded in the paper"; not without a text."""
     from curious_astronaut.agents.orchestrators.tutor import main as tutor_main
 
     output = {"text": "DQN learns from pixels.", "used": []}

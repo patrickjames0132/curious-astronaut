@@ -501,7 +501,7 @@ export default function KnowledgeNetwork({
     },
     [dispatch, onAssistant, provider, threadId],
   )
-  // "grounded in <the paper>" under a lesson read from it (v10.16.0): the
+  // "grounded in <the paper>" under a lesson read from it (v10.27.0): the
   // course's own paper, so this thread's Reader, at the top of the paper
   // (Patrick: not where it was last left), with Back to Knowledge Graph.
   const openPaper = useCallback(() => {

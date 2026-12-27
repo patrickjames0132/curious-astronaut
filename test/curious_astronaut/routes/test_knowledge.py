@@ -35,7 +35,7 @@ ITEM = {"title": "Playing Atari", "kind": "paper", "paper_id": "dqn"}
 
 @pytest.fixture(autouse=True)
 def _no_paper_reads(monkeypatch):
-    """The paper's own lesson reads its full text (v10.16.0): offline here."""
+    """The paper's own lesson reads its full text (v10.27.0): offline here."""
     monkeypatch.setattr(knowledge.tutor, "paper_text", lambda *args: "")
 
 
@@ -925,7 +925,7 @@ def test_a_decline_carries_its_suggestion(client, monkeypatch):
 
 
 def test_the_papers_own_lesson_reads_its_full_text(client, monkeypatch):
-    """v10.16.0: the paper's lesson is taught from the paper, keyed by what
+    """v10.27.0: the paper's lesson is taught from the paper, keyed by what
     it read; a concept's lesson reads nothing."""
     reads, texts = [], []
 

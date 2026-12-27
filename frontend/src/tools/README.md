@@ -302,6 +302,6 @@ pill's words follow the tool it returns to (`RETURN_PILLS` in
 the Knowledge Graph's tour explains "Back to reading", the Citation Graph's
 "Back to Criticisms". **"Back to Frontier"** (v9.106.0) is the same, after an
 open question's quote showed its paper in the graph. **"Back to Knowledge Graph"**
-(v10.16.0) is the Reader's, after a lesson's "grounded in <the paper>"
+(v10.27.0) is the Reader's, after a lesson's "grounded in <the paper>"
 opened the course's paper, at its top (the saved place is forgotten:
 `threadReaderPlaceSet` with `place: null`).

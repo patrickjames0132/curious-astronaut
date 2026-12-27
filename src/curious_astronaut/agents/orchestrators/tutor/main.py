@@ -214,7 +214,7 @@ class LessonSources(BaseModel):
     """What a lesson built on, sent after its text for the line under it:
     the reader's library passages (v9.76.0, "grounded in 2 of your
     sources") and, for the paper's own lesson, the paper's full text
-    (v10.16.0, "grounded in the paper").
+    (v10.27.0, "grounded in the paper").
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -303,13 +303,13 @@ LessonEvent = (
 and each image it places, and the library passages it built on."""
 
 
-#: How much of the paper its own lesson reads (v10.16.0): a whole paper's
+#: How much of the paper its own lesson reads (v10.27.0): a whole paper's
 #: body, about 15,000 tokens; the references and appendices past it can go.
 PAPER_TEXT_CHARS = 60000
 
 
 def paper_text(arxiv_id: str, ref: str, provider: Provider) -> str:
-    """The course paper's full text, for its own lesson to teach from (v10.16.0).
+    """The course paper's full text, for its own lesson to teach from (v10.27.0).
 
     Patrick: the paper's lesson should read the paper, as Skylab does before
     it writes code, rather than its abstract alone. The researcher's reader:
@@ -615,7 +615,7 @@ def lesson(
         passages: The reader's library passages on the subject
             (``library_passages``, v9.76.0), for it to build on.
         full_text: The paper's full text when the item is the paper
-            (``paper_text``, v10.16.0); it is taught from that, the abstract
+            (``paper_text``, v10.27.0); it is taught from that, the abstract
             only where there is none.
 
     Yields:
@@ -652,7 +652,7 @@ def lesson(
         yield from _stream_text(illustrated_lesson_agent, "".join(parts), deps, outcome=outcome)
     grounding = _grounding(passages, outcome[0].used if outcome else [])
     if full_text.strip() and outcome:
-        # Read from the paper (v10.16.0): the line says so, with the library's.
+        # Read from the paper (v10.27.0): the line says so, with the library's.
         grounding = grounding or LessonSources()
         grounding.paper = item.title
     if grounding is not None:

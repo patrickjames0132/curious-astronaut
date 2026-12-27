@@ -572,7 +572,7 @@ def _pictures(payload: dict) -> tutor.Pictures | None:
 
 
 def _paper_full_text(payload: dict) -> str:
-    """The course paper's full text, for its own lesson (v10.16.0).
+    """The course paper's full text, for its own lesson (v10.27.0).
 
     Args:
         payload: The request body: ``paper: {id, arxiv_id?}``, ``provider``.
@@ -717,7 +717,7 @@ def api_lesson() -> ResponseReturnValue:
         if passages
         else []
     )
-    # The paper's own lesson reads the paper (v10.16.0), not its abstract
+    # The paper's own lesson reads the paper (v10.27.0), not its abstract
     # alone; keyed only when there is a text, so other lessons keep theirs.
     full_text = _paper_full_text(payload) if item.kind == "paper" else ""
     read = [["full text", _digest([full_text])]] if full_text else []
