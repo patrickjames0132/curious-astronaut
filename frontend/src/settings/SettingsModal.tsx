@@ -70,6 +70,7 @@ import {
 } from '../frontier/relatedFrom'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
+import { chime } from '../watch/chime'
 import NumberInput from '../ui/NumberInput'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
@@ -851,7 +852,7 @@ const GROUP_BLURBS: Record<string, string> = {
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
-    'Keeps watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
+    'Fills Lookout, the rail’s inbox, keeping watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
 }
 
 /** Display names for the vendors the backend can construct. */
@@ -1870,6 +1871,34 @@ const ROW_DEFS: RowDef[] = [
         ]}
       />
     ),
+  },
+  {
+    key: 'sentinel-sound',
+    section: 'agents',
+    page: 'agents',
+    group: 'Sentinel',
+    label: 'Sound',
+    hint: 'A soft chime when a check keeps new papers for you, as the corner notice shows. Turning it on plays it once, so you know what it sounds like.',
+    control: (draft, edit) => {
+      const entry = draft.llm.agents.find((candidate) => candidate.id === 'sentinel')
+      return (
+        <Switch
+          checked={Boolean(entry?.extras?.sound)}
+          label="Chime for new papers"
+          onChange={(on) => {
+            if (on) chime()
+            edit((next) => {
+              // The one switch among the agents' numeric knobs (`extras` is
+              // typed for those), so it's written through a wider view.
+              const extras = agentEntry(next, 'sentinel').extras as Record<string, unknown>
+              // Off is the default, so the config holds only an on.
+              if (on) extras.sound = true
+              else delete extras.sound
+            })
+          }}
+        />
+      )
+    },
   },
   {
     key: 'sentinel-recent-days',

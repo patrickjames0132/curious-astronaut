@@ -151,7 +151,10 @@ features on at once.
 - **Sentinel** (v10.10.0, Nova keeps watch) has its own group on the Agents
   page: its model; **Check automatically** (v10.14.0), an `ExtrasSelect` of
   Off, Daily, Weekly (the default) and Every two weeks over `every_days`,
-  where choosing the default removes the override; and three
+  where choosing the default removes the override; **Sound** (v10.26.0),
+  a `Switch` over `sound` that plays the chime once as it's turned on (the
+  one boolean among the agents' numeric extras, written through a wider
+  view; off, the default, removes it); and three
   `ExtrasNumber` knobs, the days an exploration stays watched
   (`recent_days`), the papers kept per exploration (`picks`) and the
   related-paper lookups per watched paper (`related_from`, 0 allowed).

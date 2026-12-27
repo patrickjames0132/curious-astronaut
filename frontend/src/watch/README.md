@@ -3,7 +3,12 @@
 **Sentinel**, the agent behind Nova keeps watch (stage 1, v10.10.0), looks
 for new papers around the papers the reader has opened in their recent
 explorations and keeps the few that matter, each with a line on why. This
-folder is its inbox. The backend's story (what's watched, a check's
+folder is its inbox, called **Lookout** on screen (v10.26.0, Patrick,
+2026-12-27): the view is Sentinel's and the briefer's work together, so it
+no longer wears one agent's name. The rail item, the dialog, the notices,
+the pins' wording, Welcome back and the tour say Lookout; what's about the
+agent's model, and the Settings group, still say Sentinel. The code keeps
+`watch` and `SentinelGlyph`. The backend's story (what's watched, a check's
 window, the free shortlist, Sentinel's picks) is in
 `src/curious_astronaut/services/watch/README.md`.
 
@@ -14,7 +19,7 @@ WatchModal.tsx    — the inbox as a centred modal (1080px wide since v10.23.0,
                     for the list and reading pane): the house dialog's shell
                     and header (ui/DialogHeader, its ✕), portalled to the
                     body; two tabs (v10.19.0), Inbox and Watching
-WatchWatching.tsx — the Watching tab (v10.19.0): what Sentinel watches, a
+WatchWatching.tsx — the Watching tab (v10.19.0): what Lookout watches, a
                     📌 toggle on each exploration and paper, Clear all,
                     what isn't watched dimmed
 WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
@@ -39,11 +44,18 @@ WatchBriefing.tsx — the briefings (v10.23.0): a period's At a glance atop
                     **bold** bold), and the body's three tabs: picked for
                     you, themes, in the news
 WatchRailItem.tsx — the rail's Sentinel item (the beacon and its unread
-                    count; while a check runs the beacon transmits, its
-                    arcs lit from the centre out, and open, a Checking…
-                    pill as Skylab's and the Library's) opening the modal
+                    count, which pops when it goes up; while a check runs
+                    the beacon transmits, its arcs lit from the centre out,
+                    and open, a Checking… pill as Skylab's and the
+                    Library's) opening the modal; it mounts WatchNotice
+WatchNotice.tsx   — the corner notices of new papers (v10.26.0): "Lookout
+                    found 3 new papers / for Quantum", piled as macOS's, each kept
+                    until its ✕, opening the inbox, never over it
+chime.ts          — the chime (v10.26.0): two soft rising notes, made with
+                    Web Audio, no audio file
 useWatch.ts       — the inbox's store, shared by the item and the inbox,
-                    polled while shown; checkNow, markRead, dismiss; the
+                    polled while shown; checkNow, markRead, dismiss; new
+                    papers told (useNotices, with the chime when on); the
                     pins (usePins, setPin, togglePin, isPinned), which the
                     rail's rows read for their 📌
 openFinding.ts    — the request to open a finding's paper in its exploration
@@ -59,7 +71,7 @@ watch.css         — the modal, the inbox and the count bubble
 
 - **Pins** (v10.19.0, Patrick, 2026-12-24): with any pin, Sentinel watches
   only the pins (`services/watch/pins.py` says how). Pinned **in the
-  rail**: Pin for Sentinel is the first item of each exploration's and
+  rail**: Pin for Lookout is the first item of each exploration's and
   paper's ⋮ menu (`SessionRow`'s `onPin`; chats have none, and sources
   none for now: "let's put a pin in it"), a 📌 after a pinned name; and
   **on the Watching tab**, which also shows what's watched now. Not on the
@@ -133,6 +145,31 @@ watch.css         — the modal, the inbox and the count bubble
   renamed (`shell/useSessions`): its findings go with it, or take its new
   name, and the poll alone left them on screen for up to 5 minutes. Read and dismiss change
   the screen at once, then ask again.
+- **New papers are told** (stage 3, v10.26.0; Patrick, 2026-12-26: a
+  toast with the badge's pop, new picks only, the sound in Settings).
+  When an answer holds unread findings the page hasn't seen before
+  (`useWatch`'s `tellNew`; the first answer only seeds what's been seen,
+  so opening the app never tells the old ones), the rail's count **pops and
+  glows** and a **notice** drops into the window's top-right corner, where
+  the Opening… toasts sit, in two lines: "Lookout found 3 new papers", then
+  "for Quantum" ("for Quantum and Deep RL", "for Quantum, Deep RL and 2
+  more"), in the accent's blue with the beacon in a tile, as an app's icon
+  sits in a macOS notice. Clicking it opens the inbox. Each **stays until
+  its ✕** (Patrick, 2026-12-27: one that faded after 8 seconds could go
+  unseen), and they **pile up as macOS's do**: one grid cell, the newest in
+  front, each behind it a step lower and a little narrower so a sliver
+  shows under the one before (two behind at most; the rest wait unseen),
+  the pile spreading into a list on hover or focus while the corner grows
+  to hold it, so the pointer never drops through a gap. At most
+  `MAX_NOTICES` (4), the oldest dropping off, since the inbox holds them
+  all anyway. Opening the inbox puts them all away,
+  and none shows while it's open. **New picks only**: a rewritten
+  briefing, a finding restored by Undo or marked unread, and a read one
+  stay quiet. With **Sound** on in Settings → Sentinel (off by default;
+  the inbox's `sound`), the **chime** plays too (`chime.ts`: E5 then A5,
+  sines under half a second, quiet, made with Web Audio so nothing ships;
+  a browser that won't play it stays silent). The page tells only what it
+  hears while open, polled every few minutes or after Check now.
 - **The schedule** (stage 2, v10.14.0): the status line adds when the
   next check is ("Last checked 2 hours ago · next check in 7 days",
   `untilText`; "soon" when one is due), its tooltip saying how often;
@@ -246,7 +283,7 @@ watch.css         — the modal, the inbox and the count bubble
 
 ## Verified by
 
-`test/watch/useSplit.test.ts` (the line held to both floors however far it's
+`test/watch/WatchNotice.test.tsx` (the notice's two lines, new picks told in the corner with the count popping, opening the inbox on a click, the chime only with the sound on, nothing for the first answer, a restored, read or unchanged finding, nor over the open inbox; notices piling newest first, kept until their ✕, at most MAX_NOTICES), `test/watch/useSplit.test.ts` (the line held to both floors however far it's
 dragged, the grid's columns, the keys, the reset and remembering),
 `test/watch/messages.test.ts` (a message per exploration per period,
 sectioned newest first, a period the server didn't list still sectioned,

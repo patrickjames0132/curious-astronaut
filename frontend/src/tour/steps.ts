@@ -396,15 +396,17 @@ export const HOME_TOUR: TourStep[] = [
   },
   {
     target: '[data-tour="watch-btn"]',
-    title: 'Sentinel',
+    title: 'Lookout',
     body:
-      'Nova keeps watch: Sentinel looks for new papers around the papers you’ve opened in ' +
+      'Nova keeps a lookout for new papers around the papers you’ve opened in ' +
       'the explorations you’ve used lately, and keeps the few that matter, each with a line ' +
       'on why. It checks on its own every week while the app runs, and Check now looks at ' +
-      'once (point at Checking to stop it); the count is what you haven’t read. Each check ' +
+      'once (point at Checking to stop it); the count is what you haven’t read, and new ' +
+      'papers pop it and show a notice in the corner (notices pile up until you dismiss them; a soft chime too, if you turn on ' +
+      'Sound in Settings → Sentinel). Each check ' +
       'also writes a briefing: the inbox reads as mail, a section per period (Check now ' +
       'inside one updates it), each with At a glance on top and a message per exploration ' +
-      'headed by its briefing, then tabs for what Sentinel picked for you, the themes and ' +
+      'headed by its briefing, then tabs for what was picked for you, the themes and ' +
       'the news. Pick a message to read it, or ⋯ to mark or delete it; tick several (or ' +
       '⌘- and Shift-click) to mark or delete them at once; drag the line between list ' +
       'and message for room; click a ' +

@@ -9,11 +9,18 @@
  * elsewhere still lands. Reads, dismissals and Check now update it at once
  * and then ask again.
  *
+ * It also tells **new papers** (v10.26.0, Patrick, 2026-12-26): an answer
+ * holding unread findings the page hasn't seen before raises a notice
+ * (`useNotices`, stacked in the corner by `WatchNotice` and kept until
+ * dismissed, at most `MAX_NOTICES`) and, with the sound on, plays the chime. New picks only: a rewritten briefing stays quiet,
+ * and so does a restored or unread-again finding.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useEffect, useSyncExternalStore } from 'react'
+import { chime } from './chime'
 import {
   clearWatchPins,
   deleteWatchMessages,
@@ -53,6 +60,49 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let asking: Promise<void> | null = null
 // The messages deleted last, for the inbox's Undo; null once undone or gone.
 let deleted: WatchMessageRef[] | null = null
+
+/** New papers a check kept, told in the corner (v10.26.0). */
+export interface WatchNotice {
+  /** Distinct per notice, its key in the stack. */
+  id: number
+  /** How many new papers. */
+  count: number
+  /** The explorations they're for, by name, each once. */
+  names: string[]
+}
+
+// Every finding the page has seen, so only papers new to it are told (a
+// restored or unread-again one isn't); null until the first answer, which
+// seeds it without telling anything.
+let seenIds: Set<string> | null = null
+// The notices showing, newest first; each stays until dismissed.
+let notices: WatchNotice[] = []
+let noticeCount = 0
+
+/** The most notices stacked at once; past it the oldest goes (the inbox has them all). */
+export const MAX_NOTICES = 4
+
+/**
+ * Tell what's new in a fresh answer: the unread findings the page hasn't
+ * seen before. The first answer only seeds what's been seen.
+ *
+ * @param found The fresh inbox.
+ */
+function tellNew(found: WatchInbox) {
+  const known = seenIds
+  seenIds = new Set([...(known ?? []), ...found.items.map((item) => item.id)])
+  if (!known) return
+  const fresh = found.items.filter((item) => !item.read && !known.has(item.id))
+  if (fresh.length === 0) return
+  noticeCount += 1
+  const notice = {
+    id: noticeCount,
+    count: fresh.length,
+    names: [...new Set(fresh.map((item) => item.exploration_name))],
+  }
+  notices = [notice, ...notices].slice(0, MAX_NOTICES)
+  if (found.sound) chime()
+}
 
 /** Tell every reader the store changed. */
 function changed() {
@@ -116,6 +166,7 @@ export function refresh(): Promise<void> {
   if (asking) return asking
   asking = fetchWatch()
     .then((found) => {
+      tellNew(found)
       inbox = found
       failed = null
     })
@@ -135,6 +186,8 @@ export function forgetWatch() {
   inbox = null
   failed = null
   deleted = null
+  seenIds = null
+  notices = []
   dueSince = null
   users = 0
   asking = null
@@ -290,6 +343,27 @@ export async function deleteMessages(messages: WatchMessageRef[]): Promise<void>
   }
   await deleteWatchMessages(messages).catch(() => {})
   await refresh()
+}
+
+/**
+ * The new papers to tell in the corner, newest first, each until dismissed.
+ *
+ * @returns The notices showing.
+ */
+export function useNotices(): WatchNotice[] {
+  return useSyncExternalStore(subscribe, () => notices)
+}
+
+/**
+ * Put notices away: one at its ✕, or all of them when the inbox opens.
+ *
+ * @param id The notice to dismiss; all of them when left out.
+ */
+export function dismissNotice(id?: number) {
+  const kept = id === undefined ? [] : notices.filter((notice) => notice.id !== id)
+  if (kept.length === notices.length) return
+  notices = kept
+  changed()
 }
 
 /** Bring the messages deleted last back (Undo). */
