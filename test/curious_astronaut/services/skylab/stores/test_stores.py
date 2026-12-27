@@ -54,7 +54,7 @@ def test_the_servers_times_become_exact_nanoseconds():
 
 def test_a_write_makes_its_folders_and_reads_back(files, skylab):
     written = files.write("Deep RL/Atari/notes.md", "# Notes ✓".encode())
-    assert (skylab / "Deep RL" / "Atari" / "notes.md").read_text() == "# Notes ✓"
+    assert (skylab / "Deep RL" / "Atari" / "notes.md").read_text(encoding="utf-8") == "# Notes ✓"
     assert files.read("Deep RL/Atari/notes.md") == "# Notes ✓".encode()
     assert written.path == "Deep RL/Atari/notes.md" and written.size == 11 and not written.folder
     assert written.mtime_ns > 0
