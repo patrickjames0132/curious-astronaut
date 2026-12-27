@@ -153,7 +153,7 @@ export default function WelcomeModal({
                 <div className="welcome-row">
                   <div className="welcome-row-text">
                     <p>
-                      Sentinel found {exploration.new.count} new{' '}
+                      Lookout found {exploration.new.count} new{' '}
                       {exploration.new.count === 1 ? 'paper' : 'papers'}
                       {exploration.new.titles.length > 0 ? ', among them:' : '.'}
                     </p>

@@ -97,6 +97,8 @@ export interface WatchInbox {
   every_days: number
   /** When the schedule checks next (epoch seconds; past when due), null when it's off. */
   next_check: number | null
+  /** Whether new papers chime (v10.26.0; Settings → Sentinel, off by default). */
+  sound: boolean
   /** Every pin, for the rail's 📌 (v10.19.0). */
   pins: WatchPin[]
   /** The periods kept (v10.23.0), newest (the current one) first. */
@@ -239,7 +241,7 @@ export async function fetchWatch(signal?: AbortSignal): Promise<WatchInbox> {
 export async function startWatchCheck(): Promise<WatchInbox | null> {
   const res = await fetch('/api/watch/check', { method: 'POST' })
   if (res.status === 409) return null
-  if (!res.ok) throw new Error('Sentinel couldn’t start a check.')
+  if (!res.ok) throw new Error('Lookout couldn’t start a check.')
   return (await res.json()) as WatchInbox
 }
 
@@ -251,7 +253,7 @@ export async function startWatchCheck(): Promise<WatchInbox | null> {
 export async function stopWatchCheck(): Promise<WatchInbox | null> {
   const res = await fetch('/api/watch/check/stop', { method: 'POST' })
   if (res.status === 409) return null
-  if (!res.ok) throw new Error('Sentinel couldn’t stop the check.')
+  if (!res.ok) throw new Error('Lookout couldn’t stop the check.')
   return (await res.json()) as WatchInbox
 }
 

@@ -74,6 +74,7 @@
 
 ## AI teacher & lectures
 
+- `v10.26.0` [Lookout tells new papers: the rail's count pops, two-line notices pile up in the corner macOS-style until dismissed, a soft chime if turned on; the inbox renamed Lookout on screen (stage 3 done)](nova-and-lectures/v10.26.0-lookout-notices-and-chime.md)
 - `v10.24.0` [Sentinel looks back two days, for papers a provider indexes late; stage 3 narrowed to the badge notification and sound](nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md)
 - `v10.23.0` [Nova keeps watch, stage 3: the briefing and news, so the inbox reads as mail: a section per period with At a glance, a message per exploration with its briefing and Picked for you, Themes and In the news tabs; multi-select; soft Delete with Undo](nova-and-lectures/v10.23.0-nova-keeps-watch-the-briefing.md)
 - `v10.19.0` [Nova keeps watch, stage 3: pins, so Sentinel watches only the explorations and papers you pin; Inbox and Watching tabs; Clear all](nova-and-lectures/v10.19.0-nova-keeps-watch-pins.md)

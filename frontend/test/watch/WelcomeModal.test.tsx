@@ -56,7 +56,7 @@ it('shows the recap, each exploration and what is new elsewhere', () => {
   expect(within(dialog).getByText(/reward shaping unanswered/)).toBeTruthy()
   expect(within(dialog).getByText(/your question “Why\?”, in “Deep RL”/)).toBeTruthy()
   expect(within(dialog).getByRole('button', { name: 'Deep RL' })).toBeTruthy()
-  expect(within(dialog).getByText(/Sentinel found 2 new papers/)).toBeTruthy()
+  expect(within(dialog).getByText(/Lookout found 2 new papers/)).toBeTruthy()
   expect(within(dialog).getByText('New B')).toBeTruthy()
   expect(within(dialog).getByText(/You were exploring “Playing Atari”/)).toBeTruthy()
   expect(within(dialog).getByText('1 new paper for “Old one”.')).toBeTruthy()

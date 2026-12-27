@@ -30,12 +30,14 @@ Then dig in:
 - **Nova**: a chat assistant that answers from the papers, your own uploaded
   PDFs and the web, and cites its sources. Highlight part of an answer to have
   it explained or simplified, or to ask about it.
-- **Sentinel**: Nova keeps watch over the explorations you've opened lately.
+- **Lookout**: Nova keeps watch over the explorations you've opened lately.
   It looks for new papers around yours on its own, weekly by default, or
   when you press Check now, keeping the few that matter, each with a line on
   why. Each check also writes a briefing, so the inbox reads like mail: a
   section per week with the week at a glance, and a message per exploration
-  with what came out, Sentinel's picks and why, the themes and the news.
+  with what came out, the picks and why, the themes and the news. New
+  picks pop the rail's count and pile notices in the corner until you
+  dismiss them, with a soft chime if you turn it on.
   Pin the explorations or papers you care about most and it watches only
   those. Come back after a few days away and it welcomes you with
   where you left off and what's new, and one place to start.

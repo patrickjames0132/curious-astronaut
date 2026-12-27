@@ -341,6 +341,183 @@
   border-top-color: var(--accent);
 }
 
+/* New papers (v10.26.0, Patrick: a toast with the badge's pop). The count
+   pops and glows when it goes up, a fresh key replaying it. */
+.watch-count.popping {
+  animation: watch-count-pop 700ms var(--ease-rise) both;
+}
+@keyframes watch-count-pop {
+  0% {
+    transform: scale(0.4);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+/* The corner notices, where the Opening… toasts sit, in Lookout's blue,
+   piled as macOS's are (Patrick, 2026-12-27): every card shares one grid
+   cell, the newest in front; each behind it sits a step lower and a little
+   narrower, so a sliver of it shows under the one before (the first two
+   behind; the rest wait unseen). Hovering or focusing the pile spreads it
+   into a list, a card height plus a gap apart, and the corner grows to
+   hold it, so the pointer never falls through a gap. Each card stays until
+   its ✕; clicking one opens the inbox. */
+.watch-notice-corner {
+  --card: 58px;
+  --gap: 8px;
+  --peek: 7px;
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 2000;
+  display: grid;
+  width: min(380px, calc(100vw - 28px));
+  height: calc(var(--card) + min(var(--count) - 1, 2) * var(--peek));
+  transition: height 240ms var(--ease-rise);
+}
+.watch-notice-corner:hover,
+.watch-notice-corner:focus-within {
+  height: calc(var(--count) * var(--card) + (var(--count) - 1) * var(--gap));
+}
+.watch-notice {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  height: var(--card);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: 0 10px 30px var(--shadow);
+  transform: translateY(calc(min(var(--index), 2) * var(--peek)))
+    scale(calc(1 - min(var(--index), 2) * 0.05));
+  transform-origin: 50% 100%;
+  transition:
+    transform 240ms var(--ease-rise),
+    opacity 240ms ease;
+}
+/* Behind, only the sliver shows: its words would bleed through the front. */
+.watch-notice:not(.is-front) > * {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.watch-notice:not(.is-front) {
+  pointer-events: none;
+}
+.watch-notice:nth-child(n + 4) {
+  opacity: 0;
+}
+.watch-notice.is-front {
+  animation: watch-notice-in 260ms var(--ease-rise) both;
+}
+.watch-notice-corner:hover .watch-notice,
+.watch-notice-corner:focus-within .watch-notice {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(calc(var(--index) * (var(--card) + var(--gap))));
+}
+.watch-notice-corner:hover .watch-notice > *,
+.watch-notice-corner:focus-within .watch-notice > * {
+  opacity: 1;
+}
+.watch-notice-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.watch-notice-open:hover .watch-notice-title,
+.watch-notice-open:focus-visible .watch-notice-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.watch-notice-open:focus-visible {
+  outline: none;
+}
+/* The beacon in a tile, as an app's icon sits in a macOS notice. */
+.watch-notice-glyph {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.watch-notice-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.watch-notice-title,
+.watch-notice-body {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.watch-notice-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.watch-notice-body {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.watch-notice-close {
+  flex: none;
+  align-self: flex-start;
+  margin: 6px 6px 0 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.watch-notice-close:hover,
+.watch-notice-close:focus-visible {
+  background: var(--chip);
+  color: var(--text-strong);
+  outline: none;
+}
+@keyframes watch-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-count.popping {
+    animation: none;
+  }
+  .watch-notice,
+  .watch-notice > *,
+  .watch-notice-corner {
+    animation-duration: 1ms;
+    transition-duration: 1ms;
+  }
+}
+
 /* Welcome back (v10.16.0): the inbox's shell, as tall as what it says.
    Nova's recap and the step to start with on top in an accent-edged card;
    then each exploration used last, its name a way in, with what's new and

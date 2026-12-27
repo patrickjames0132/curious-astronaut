@@ -210,8 +210,9 @@ Figures, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
 matter to each recent exploration; extras `recent_days` (30, ≤365), `picks`
 (5, ≤10), `related_from` (5, 0–20) and, since v10.14.0, `every_days` (7: how
-often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14); a
-file from before it gets the entry at load, carrying the summarizer's model). Each entry:
+often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14) and,
+since v10.26.0, `sound` (false: a soft chime in the page when a check keeps new
+papers); a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

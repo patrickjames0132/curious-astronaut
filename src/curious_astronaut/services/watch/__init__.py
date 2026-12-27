@@ -113,7 +113,7 @@ def _extras() -> dict[str, Any]:
     """Sentinel's knobs, read per check so Settings applies at once.
 
     Returns:
-        ``{recent_days, picks, related_from}``.
+        ``{recent_days, picks, related_from, every_days, sound}``.
     """
     return dict(factory.agent_entry(sentinel.AGENT_ID).extras)
 
@@ -558,7 +558,7 @@ def status() -> dict[str, Any]:
     Returns:
         ``{items, unread, checking: {running, done, total, current, error,
         nothing_to_watch, stopping}, last_checked, sentinel_ready, recent_days,
-        every_days, next_check, pins, periods, briefings}``. Since v10.23.0
+        every_days, sound, next_check, pins, periods, briefings}``. Since v10.23.0
         the inbox is dated issues: ``periods`` each period kept, newest
         first, ``{start, since, until, glance}`` (``until`` the day before
         the next began, None for the current one; ``glance`` its At a glance
@@ -603,6 +603,8 @@ def status() -> dict[str, Any]:
         "sentinel_ready": sentinel.ready(),
         "recent_days": _extras()["recent_days"],
         "every_days": _extras()["every_days"],
+        # Whether new papers chime in the page (v10.26.0, Settings → Sentinel).
+        "sound": bool(_extras().get("sound", False)),
         "next_check": schedule.next_check(),
         "pins": [{key: each[key] for key in ("exploration_id", "kind", "ref")}
                  for each in store.pins()],

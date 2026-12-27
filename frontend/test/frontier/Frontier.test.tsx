@@ -668,6 +668,10 @@ it('says why a briefing failed, and tries again', async () => {
 })
 
 it('shows a narrower window at once from a wider card, and a wider one from a start', async () => {
+  // The card's papers are fixed, so "today" is too, or the week runs empty.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 20, 12))
+  onTestFinished(() => vi.useRealTimers())
   const fetch = vi.spyOn(api, 'fetchFrontier').mockResolvedValue(CARD)
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   mount()

@@ -22,6 +22,10 @@ import type { ReactNode } from 'react'
 import SettingsModal from '../../src/settings/SettingsModal'
 import library, { loadLibrary } from '../../src/store/library'
 import type { AppConfig } from '../../src/api'
+import { chime } from '../../src/watch/chime'
+
+// The chime is Web Audio, which jsdom lacks: only whether it's asked for.
+vi.mock('../../src/watch/chime', () => ({ chime: vi.fn() }))
 
 /** A minimal but complete-enough config the modal's sections can render. */
 function makeConfig(): AppConfig {
@@ -274,6 +278,40 @@ describe('SettingsModal', () => {
     expect(
       body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras?.every_days,
     ).toBeUndefined()
+  })
+
+  it("Sentinel's sound is off by default, and on it previews the chime", async () => {
+    const chimed = vi.mocked(chime)
+    chimed.mockClear()
+    await renderOpen()
+    openAgentTuning('Sentinel')
+    const sound = (await screen.findByLabelText('Chime for new papers')) as HTMLInputElement
+    expect(sound.checked).toBe(false)
+    fireEvent.click(sound)
+    expect(chimed).toHaveBeenCalledTimes(1)
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    let body = fetchState.lastPutBody as { config: AppConfig }
+    expect(
+      (
+        body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras as
+          | Record<string, unknown>
+          | undefined
+      )?.sound,
+    ).toBe(true)
+    // Off again, the default: the override goes, and nothing plays.
+    fireEvent.click(screen.getByLabelText('Chime for new papers'))
+    fireEvent.click(await screen.findByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    body = fetchState.lastPutBody as { config: AppConfig }
+    expect(
+      (
+        body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras as
+          | Record<string, unknown>
+          | undefined
+      )?.sound,
+    ).toBeUndefined()
+    expect(chimed).toHaveBeenCalledTimes(1)
   })
 
   it("the images slider's fewest can't stand above its most", async () => {

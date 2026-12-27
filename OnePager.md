@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.25.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.26.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2825,11 +2825,14 @@ than deleted so the plan doesn't get re-proposed.
            again at the 2 days before the last one's end, for papers a
            provider indexes late; see
            [docs/history](docs/history/nova-and-lectures/v10.24.0-sentinel-looks-back-two-days.md).
-           **What's left of stage 3** (Patrick, 2026-12-26, narrowed): the
-           **badge notification** and the **notification sound** (off by
-           default). The full-page inbox is dropped: the wide mail-style
-           modal already is one. "Your question got answered" is dropped
-           from stage 3 too.
+           ~~**The badge notification and sound**~~ **Shipped v10.26.0**
+           (the last of stage 3, narrowed 2026-12-26: the full-page inbox
+           and "your question got answered" dropped): new picks pop the
+           rail's count and pile two-line notices in the top-right corner,
+           macOS-style, each kept until its ✕; a soft chime in Settings →
+           Sentinel, off by default; the inbox is called **Lookout** on
+           screen now; see
+           [docs/history](docs/history/nova-and-lectures/v10.26.0-lookout-notices-and-chime.md).
       - **The badge stays in the rail** (Patrick, 2026-12-24, settled): the
         Sentinel item with its unread count, not the app's top-right, which
         has no top bar and where Nova's astronaut sits.

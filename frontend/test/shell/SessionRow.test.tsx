@@ -104,7 +104,7 @@ describe('SessionRow pin (v10.19.0)', () => {
     )
     expect(screen.queryByLabelText('Pinned')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Options for Atari' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: '📌 Pin for Sentinel' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '📌 Pin for Lookout' }))
     expect(onPin).toHaveBeenCalledTimes(1)
     rerender(
       <SessionRow

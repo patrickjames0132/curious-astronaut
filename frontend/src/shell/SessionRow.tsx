@@ -211,14 +211,14 @@ export default function SessionRow({
         {pinInherited ? (
           <span
             className="rail-pin inherited"
-            title="Pinned with its exploration: Sentinel watches it"
+            title="Pinned with its exploration: Lookout watches it"
             aria-label="Pinned with its exploration"
           >
             📌
           </span>
         ) : (
           pinned && (
-            <span className="rail-pin" title="Pinned: Sentinel watches it" aria-label="Pinned">
+            <span className="rail-pin" title="Pinned: Lookout watches it" aria-label="Pinned">
               📌
             </span>
           )
@@ -278,15 +278,15 @@ export default function SessionRow({
                 role="menuitem"
                 title={
                   pinned
-                    ? 'Stop watching it for Sentinel. With no pins left, Sentinel watches every recent exploration again.'
-                    : 'Sentinel watches only what you pin: pinned, this is watched however long ago you used it.'
+                    ? 'Stop watching it for Lookout. With no pins left, Lookout watches every recent exploration again.'
+                    : 'Lookout watches only what you pin: pinned, this is watched however long ago you used it.'
                 }
                 onClick={() => {
                   setMenuOpen(false)
                   onPin()
                 }}
               >
-                {pinned ? '📌 Unpin' : '📌 Pin for Sentinel'}
+                {pinned ? '📌 Unpin' : '📌 Pin for Lookout'}
               </button>
             )}
             {ownMenu?.map((item) => (

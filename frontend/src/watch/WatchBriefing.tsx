@@ -535,7 +535,7 @@ export function BriefingBody({
               </>
             ),
             count: picks.count,
-            title: 'Sentinel’s picks: the new papers it kept as mattering to you, each with why',
+            title: 'The new papers kept as mattering to you, each with why',
           },
         ]
       : []),

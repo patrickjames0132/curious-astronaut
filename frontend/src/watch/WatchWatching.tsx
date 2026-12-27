@@ -105,7 +105,7 @@ export default function WatchWatching() {
           <button
             type="button"
             className="watch-mark-all"
-            title="Take every pin away: Sentinel watches every recent exploration again"
+            title="Take every pin away: Lookout watches every recent exploration again"
             onClick={() => void clearPins()}
           >
             Clear all
