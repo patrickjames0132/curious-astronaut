@@ -226,7 +226,7 @@ A module-level store behind `useSyncExternalStore`, the same pattern as
 - **`shapeParams` sends nothing while adaptive**, so the common request URL is
   exactly what it was before shapes existed. `sameBuild` likewise treats any
   two adaptive shapes as equal — that's what stops Curious Astronaut rebuilding the graph
-  on modal close when nothing that matters changed.
+  on Save when nothing that matters changed.
 
 ## The per-chip count sliders
 
@@ -235,7 +235,9 @@ and `GraphExplorer` trims the view by it. Worth knowing:
 
 - **They're a display trim, not a rebuild.** Widening one back costs nothing —
   the papers were already shipped. Only the *build shape* triggers a refetch:
-  the `adaptive` switch immediately, the band-shape numbers on modal close.
+  Settings' Save, once for the whole shape however many of its rows changed
+  (`App.tsx` watches the store; until 2026-12-28 the switch rebuilt at once
+  and the numbers on the modal's close, because both wrote through).
 - **The chip is the slider's label.** With automatic sizing off, `GraphControls`
   drops the wrapping pill row and instead renders each relation as its filter
   chip sitting atop its own count slider (`rel-cap-group`). The chip is the same

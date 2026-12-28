@@ -1583,7 +1583,8 @@ export const SETTINGS_TOUR: TourStep[] = [
       'Skills. Nearly everything here is one ' +
       'config file, edited in place: change something and a Save bar appears at the ' +
       'bottom; nothing touches the file until you press Save, and a saved change applies ' +
-      'to the running app without a restart.',
+      'to the running app without a restart. The few kept in this browser instead wait ' +
+      'for Save too.',
   },
   {
     target: '[data-tour="settings-location"]',

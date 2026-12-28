@@ -52,10 +52,11 @@ import {
   type SettingsPayload,
 } from '../api'
 import { STRATEGIES, UNITS, fitSize, sizeLimit, withUnit } from '../library/chunking'
-import { DEFAULT_SHAPE, setBuildShape, useBuildShape } from '../graph/buildShape'
+import { DEFAULT_SHAPE, setBuildShape, useBuildShape, type BuildShape } from '../graph/buildShape'
 import {
   AT_ONCE_MAX,
   AUTO_AT_ONCE,
+  clampAtOnce,
   setAutoTutor,
   setAutoTutorAtOnce,
   useAutoTutor,
@@ -65,6 +66,7 @@ import { usePresence } from '../ui/usePresence'
 import {
   RELATED_FROM,
   RELATED_FROM_MAX,
+  clampRelatedFrom,
   setRelatedFrom,
   useRelatedFrom,
 } from '../frontier/relatedFrom'
@@ -868,36 +870,124 @@ const VENDOR_LABELS: Record<string, string> = {
 }
 
 /**
+ * The settings kept in this browser rather than the config file: the
+ * Citation Graph's build shape, the Knowledge Graph's lesson switch and its
+ * count, and Frontier's related-papers count.
+ */
+interface BrowserSettings {
+  shape: BuildShape
+  autoTutor: boolean
+  atOnce: number
+  relatedFrom: number
+}
+
+/**
+ * The browser rows' draft, shared with their controls. Until 2026-12-28 these
+ * rows wrote their stores on every change, so the Save bar never appeared for
+ * them (Patrick: switching a Knowledge Graph setting didn't bring up Save);
+ * now they edit this draft and wait for Save like every other row.
+ */
+const BrowserDraftContext = createContext<{
+  values: BrowserSettings
+  edit: (change: Partial<BrowserSettings>) => void
+} | null>(null)
+
+/**
+ * The browser rows' values as edited, and how to edit them.
+ *
+ * @returns The draft and its editor.
+ */
+function useBrowserDraft() {
+  const draft = useContext(BrowserDraftContext)
+  if (!draft) throw new Error('A browser setting is drawn outside the settings modal')
+  return draft
+}
+
+/**
+ * The browser settings as saved, re-rendering when any of them changes.
+ *
+ * @returns Them.
+ */
+function useSavedBrowserSettings(): BrowserSettings {
+  return {
+    shape: useBuildShape(),
+    autoTutor: useAutoTutor(),
+    atOnce: useAutoTutorAtOnce(),
+    relatedFrom: useRelatedFrom(),
+  }
+}
+
+/**
+ * Which browser settings an edit changed from what's saved.
+ *
+ * @param saved As saved.
+ * @param edited The draft's edits.
+ * @returns Only the ones that differ.
+ */
+function changedBrowserSettings(
+  saved: BrowserSettings,
+  edited: Partial<BrowserSettings>,
+): Partial<BrowserSettings> {
+  const changed: Partial<BrowserSettings> = {}
+  if (edited.shape && JSON.stringify(edited.shape) !== JSON.stringify(saved.shape))
+    changed.shape = edited.shape
+  if (edited.autoTutor !== undefined && edited.autoTutor !== saved.autoTutor)
+    changed.autoTutor = edited.autoTutor
+  if (edited.atOnce !== undefined && edited.atOnce !== saved.atOnce) changed.atOnce = edited.atOnce
+  if (edited.relatedFrom !== undefined && edited.relatedFrom !== saved.relatedFrom)
+    changed.relatedFrom = edited.relatedFrom
+  return changed
+}
+
+/**
+ * Write the browser settings Save carries into their stores.
+ *
+ * @param changed The changed ones.
+ */
+function commitBrowserSettings(changed: Partial<BrowserSettings>): void {
+  if (changed.shape) setBuildShape(changed.shape)
+  if (changed.autoTutor !== undefined) setAutoTutor(changed.autoTutor)
+  if (changed.atOnce !== undefined) setAutoTutorAtOnce(changed.atOnce)
+  if (changed.relatedFrom !== undefined) setRelatedFrom(changed.relatedFrom)
+}
+
+/**
  * The adaptive switch — the Graphs section's headline control.
  *
- * Unlike every other row here it edits **no config draft**: the build shape
- * belongs to the browser, not the file (see `graph/buildShape.ts`), so it reads
- * and writes the module store directly and applies immediately — the same
- * write-through the config-file location row uses, and the reason neither shows
- * up in the Save bar.
+ * It edits **no config draft**: the build shape belongs to the browser, not
+ * the file (see `graph/buildShape.ts`), so it edits the browser draft, which
+ * Save writes to the store (2026-12-28; it applied at once before).
  *
  * @returns The switch.
  */
 function AdaptiveToggle() {
-  const shape = useBuildShape()
+  const { values, edit } = useBrowserDraft()
+  const shape = values.shape
   return (
     <Switch
       checked={shape.adaptive}
       label="Size graphs automatically"
-      onChange={(adaptive) => setBuildShape({ ...shape, adaptive })}
+      onChange={(adaptive) => edit({ shape: { ...shape, adaptive } })}
     />
   )
 }
 
 /**
  * The Knowledge Graph's "write lessons as items arrive" switch: a browser
- * setting (`knowledge/autoTutor.ts`), like the graph's automatic sizing.
+ * setting (`knowledge/autoTutor.ts`), like the graph's automatic sizing,
+ * kept on Save.
  *
  * @returns The switch.
  */
 function AutoTutorToggle() {
-  const on = useAutoTutor()
-  return <Switch checked={on} label="Write lessons as items arrive" onChange={setAutoTutor} />
+  const { values, edit } = useBrowserDraft()
+  return (
+    <Switch
+      checked={values.autoTutor}
+      label="Write lessons as items arrive"
+      onChange={(autoTutor) => edit({ autoTutor })}
+    />
+  )
 }
 
 /**
@@ -908,8 +998,9 @@ function AutoTutorToggle() {
  * @returns The number input.
  */
 function AutoTutorAtOnce() {
-  const on = useAutoTutor()
-  const count = useAutoTutorAtOnce()
+  const { values, edit } = useBrowserDraft()
+  const on = values.autoTutor
+  const count = values.atOnce
   return (
     <input
       type="number"
@@ -923,7 +1014,7 @@ function AutoTutorAtOnce() {
         const parsed = Number(event.target.value)
         // Cleared or not a number: keep the count until a real one is typed.
         if (event.target.value === '' || Number.isNaN(parsed)) return
-        setAutoTutorAtOnce(parsed)
+        edit({ atOnce: clampAtOnce(parsed) })
       }}
     />
   )
@@ -936,7 +1027,8 @@ function AutoTutorAtOnce() {
  * @returns The number input.
  */
 function FrontierRelatedFrom() {
-  const count = useRelatedFrom()
+  const { values, edit } = useBrowserDraft()
+  const count = values.relatedFrom
   return (
     <input
       type="number"
@@ -949,7 +1041,7 @@ function FrontierRelatedFrom() {
         const parsed = Number(event.target.value)
         // Cleared or not a number: keep the count until a real one is typed.
         if (event.target.value === '' || Number.isNaN(parsed)) return
-        setRelatedFrom(parsed)
+        edit({ relatedFrom: clampRelatedFrom(parsed) })
       }}
     />
   )
@@ -1135,7 +1227,8 @@ function BandNumber({
   max: number
   placeholder?: string
 }) {
-  const shape = useBuildShape()
+  const { values, edit } = useBrowserDraft()
+  const shape = values.shape
   const value = shape[field]
   return (
     <input
@@ -1150,15 +1243,19 @@ function BandNumber({
         // Cleared -> null is meaningful for clusterStart ("no start named",
         // i.e. keep the fixed span); the two counts fall back to their default.
         if (raw === '') {
-          setBuildShape({
-            ...shape,
-            [field]: field === 'clusterStart' ? null : DEFAULT_SHAPE[field],
+          edit({
+            shape: {
+              ...shape,
+              [field]: field === 'clusterStart' ? null : DEFAULT_SHAPE[field],
+            },
           })
           return
         }
         const parsed = Number(raw)
         if (Number.isNaN(parsed)) return
-        setBuildShape({ ...shape, [field]: Math.max(min, Math.min(max, Math.round(parsed))) })
+        edit({
+          shape: { ...shape, [field]: Math.max(min, Math.min(max, Math.round(parsed))) },
+        })
       }}
     />
   )
@@ -2174,6 +2271,10 @@ export default function SettingsModal({
   const [errorFields, setErrorFields] = useState<SettingsFieldError[]>([])
   const [saving, setSaving] = useState(false)
   const [locationDraft, setLocationDraft] = useState('')
+  // The browser rows' edits, waiting for Save (2026-12-28): only what was
+  // touched, read over the saved values, so a store changed elsewhere shows.
+  const savedBrowser = useSavedBrowserSettings()
+  const [browserEdits, setBrowserEdits] = useState<Partial<BrowserSettings>>({})
   const [models, setModels] = useState<AgentModels>({
     models: {},
     vendors: [],
@@ -2217,6 +2318,8 @@ export default function SettingsModal({
 
   useEffect(() => {
     if (open) {
+      // Opening again starts clean, as the config draft does on refresh.
+      setBrowserEdits({})
       void refresh()
       void getAgentModels().then(setModels)
       void listSources().then((library) => setMaxTokens(library.max_tokens ?? null))
@@ -2288,7 +2391,13 @@ export default function SettingsModal({
   // than switching files the moment it's picked (Patrick, 2026-12-13).
   const locationDirty =
     payload !== null && locationDraft.trim() !== '' && locationDraft !== payload.path
-  const dirty = configDirty || locationDirty
+  const browserChanged = changedBrowserSettings(savedBrowser, browserEdits)
+  const browserDirty = Object.keys(browserChanged).length > 0
+  const dirty = configDirty || locationDirty || browserDirty
+  const browserDraft = {
+    values: { ...savedBrowser, ...browserEdits },
+    edit: (change: Partial<BrowserSettings>) => setBrowserEdits((prev) => ({ ...prev, ...change })),
+  }
 
   const edit: Edit = (mutate) => {
     setDraft((prev) => {
@@ -2326,6 +2435,12 @@ export default function SettingsModal({
   /** Save: the edits into the current file first, then the switch to a new
    *  one, so nothing typed is lost to the file being left. */
   const save = async () => {
+    // The browser's first: they can't fail, and a config file that refuses
+    // its edits shouldn't hold them back.
+    if (browserDirty) {
+      commitBrowserSettings(browserChanged)
+      setBrowserEdits({})
+    }
     if (configDirty && !(await saveConfig())) return
     if (locationDirty) await switchLocation(locationDraft)
   }
@@ -2397,275 +2512,285 @@ export default function SettingsModal({
 
   return (
     <TokenLimit.Provider value={maxTokens}>
-      <div
-        className={`settings-backdrop${presence.closing ? ' closing' : ''}`}
-        onClick={onClose}
-        onAnimationEnd={presence.onAnimationEnd}
-      >
+      <BrowserDraftContext.Provider value={browserDraft}>
         <div
-          className="settings-modal"
-          role="dialog"
-          aria-label="Settings"
-          onClick={(event) => event.stopPropagation()}
+          className={`settings-backdrop${presence.closing ? ' closing' : ''}`}
+          onClick={onClose}
+          onAnimationEnd={presence.onAnimationEnd}
         >
-          <aside className="settings-sidebar">
-            <input
-              className="settings-search"
-              data-tour="settings-search"
-              placeholder="Search settings"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            />
-            <div className="settings-nav-group">Settings</div>
-            <div data-tour="settings-nav">
-              {visibleSections.map((entry) => {
-                const pages = 'pages' in entry ? entry.pages : undefined
-                const here = section === entry.id
-                return (
-                  <div key={entry.id}>
-                    <button
-                      type="button"
-                      className={`settings-nav-item ${here && (!pages || page === '') ? 'active' : ''}`}
-                      onClick={() => {
-                        setSection(entry.id)
-                        setPage('')
-                      }}
-                    >
-                      <span className="settings-nav-icon">{entry.icon}</span>
-                      {entry.label}
-                    </button>
-                    {/* Sub-pages show only for the section you are in — the nav is
+          <div
+            className="settings-modal"
+            role="dialog"
+            aria-label="Settings"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <aside className="settings-sidebar">
+              <input
+                className="settings-search"
+                data-tour="settings-search"
+                placeholder="Search settings"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+              <div className="settings-nav-group">Settings</div>
+              <div data-tour="settings-nav">
+                {visibleSections.map((entry) => {
+                  const pages = 'pages' in entry ? entry.pages : undefined
+                  const here = section === entry.id
+                  return (
+                    <div key={entry.id}>
+                      <button
+                        type="button"
+                        className={`settings-nav-item ${here && (!pages || page === '') ? 'active' : ''}`}
+                        onClick={() => {
+                          setSection(entry.id)
+                          setPage('')
+                        }}
+                      >
+                        <span className="settings-nav-icon">{entry.icon}</span>
+                        {entry.label}
+                      </button>
+                      {/* Sub-pages show only for the section you are in — the nav is
                     a place to navigate, not an outline of everything. */}
-                    {pages &&
-                      here &&
+                      {pages &&
+                        here &&
+                        pages.map((sub) => (
+                          <button
+                            type="button"
+                            key={sub.id}
+                            className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
+                            onClick={() => setPage(sub.id)}
+                            // A page with nothing on it yet (none today)
+                            // is shown greyed out, with the reason as its tooltip.
+                            disabled={!!pageDisabled(sub)}
+                            title={pageDisabled(sub)}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                    </div>
+                  )
+                })}
+              </div>
+            </aside>
+
+            <div className="settings-content">
+              <header className="settings-header">
+                <h2>
+                  {SECTIONS.find((entry) => entry.id === section)?.label}
+                  {pageLabel && (
+                    <>
+                      <span className="settings-crumb-sep">›</span>
+                      {pageLabel}
+                    </>
+                  )}
+                </h2>
+                <div className="settings-header-actions">
+                  <button
+                    type="button"
+                    className="settings-help"
+                    onClick={() => setTourOpen(true)}
+                    aria-label="Tour the settings"
+                    title="Tour the settings"
+                    data-tour="settings-help"
+                  >
+                    ?
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-close"
+                    onClick={onClose}
+                    aria-label="Close settings"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </header>
+              {tabbedAgents && draft && (
+                <AgentTabs
+                  names={groups.flatMap((group) => group.name ?? [])}
+                  selected={selectedAgent?.name}
+                  idBase={agentTabsId}
+                  onSelect={setAgentTab}
+                />
+              )}
+              <div
+                className="settings-scroll"
+                key={tabbedAgents ? selectedAgent?.name : 'settings'}
+              >
+                {!draft && !error && <div className="settings-loading">Loading…</div>}
+
+                {draft && (
+                  <>
+                    {activeSection?.blurb && !searching && !pageLabel && (
+                      <p className="settings-blurb">{activeSection.blurb}</p>
+                    )}
+                    {/* The Library modal's re-embed notice (v10.0.0): beside
+                      the model setting that makes it necessary. */}
+                    {section === 'sources' && !searching && <ReembedNote />}
+                    {shownGroups.map((group) => {
+                      // A search opens everything it matched: the reader asked for
+                      // exactly these rows and should not have to unfold them.
+                      const open =
+                        tabbedAgents ||
+                        group.name === undefined ||
+                        searching ||
+                        !foldedGroups.has(group.name)
+                      return (
+                        <div
+                          key={group.name ?? group.rows[0].key}
+                          role={tabbedAgents ? 'tabpanel' : undefined}
+                          id={tabbedAgents ? `${agentTabsId}-panel` : undefined}
+                          aria-labelledby={
+                            tabbedAgents ? agentTabId(agentTabsId, group.name) : undefined
+                          }
+                          tabIndex={tabbedAgents ? 0 : undefined}
+                        >
+                          {group.name !== undefined && !tabbedAgents && (
+                            <button
+                              type="button"
+                              className="settings-group-head"
+                              aria-expanded={open}
+                              onClick={() => toggleGroup(group.name as string)}
+                            >
+                              {group.name}
+                              <span className="settings-group-rule" />
+                              <span className="settings-group-caret">{open ? '▾' : '▸'}</span>
+                            </button>
+                          )}
+                          <Fold open={open}>
+                            {group.name !== undefined && GROUP_BLURBS[group.name] && (
+                              <p className="settings-group-blurb">{GROUP_BLURBS[group.name]}</p>
+                            )}
+                            {group.rows.map((row) =>
+                              row.bare ? (
+                                <div
+                                  key={row.key}
+                                  className="settings-row bare"
+                                  data-tour={row.tour}
+                                >
+                                  {row.control(draft, edit, models, setPage)}
+                                </div>
+                              ) : (
+                                <div key={row.key} className="settings-row" data-tour={row.tour}>
+                                  <div className="settings-row-label">
+                                    <span>{row.label}</span>
+                                    {row.hint && <span className="settings-hint">{row.hint}</span>}
+                                  </div>
+                                  <div className="settings-row-control">
+                                    {row.control(draft, edit, models, setPage)}
+                                  </div>
+                                </div>
+                              ),
+                            )}
+                          </Fold>
+                        </div>
+                      )
+                    })}
+                    {/* A section's own rows, if any, sit above the way in. */}
+                    {onLanding &&
                       pages.map((sub) => (
                         <button
-                          type="button"
                           key={sub.id}
-                          className={`settings-nav-item sub ${page === sub.id ? 'active' : ''}`}
+                          type="button"
+                          className="settings-landing-link"
                           onClick={() => setPage(sub.id)}
-                          // A page with nothing on it yet (none today)
-                          // is shown greyed out, with the reason as its tooltip.
                           disabled={!!pageDisabled(sub)}
                           title={pageDisabled(sub)}
                         >
                           {sub.label}
                         </button>
                       ))}
-                  </div>
-                )
-              })}
-            </div>
-          </aside>
-
-          <div className="settings-content">
-            <header className="settings-header">
-              <h2>
-                {SECTIONS.find((entry) => entry.id === section)?.label}
-                {pageLabel && (
-                  <>
-                    <span className="settings-crumb-sep">›</span>
-                    {pageLabel}
+                    {rows.length === 0 && query !== '' && (
+                      <div className="settings-loading">No matching settings here.</div>
+                    )}
                   </>
                 )}
-              </h2>
-              <div className="settings-header-actions">
-                <button
-                  type="button"
-                  className="settings-help"
-                  onClick={() => setTourOpen(true)}
-                  aria-label="Tour the settings"
-                  title="Tour the settings"
-                  data-tour="settings-help"
-                >
-                  ?
-                </button>
-                <button
-                  type="button"
-                  className="settings-close"
-                  onClick={onClose}
-                  aria-label="Close settings"
-                >
-                  ✕
-                </button>
-              </div>
-            </header>
-            {tabbedAgents && draft && (
-              <AgentTabs
-                names={groups.flatMap((group) => group.name ?? [])}
-                selected={selectedAgent?.name}
-                idBase={agentTabsId}
-                onSelect={setAgentTab}
-              />
-            )}
-            <div className="settings-scroll" key={tabbedAgents ? selectedAgent?.name : 'settings'}>
-              {!draft && !error && <div className="settings-loading">Loading…</div>}
 
-              {draft && (
-                <>
-                  {activeSection?.blurb && !searching && !pageLabel && (
-                    <p className="settings-blurb">{activeSection.blurb}</p>
-                  )}
-                  {/* The Library modal's re-embed notice (v10.0.0): beside
-                      the model setting that makes it necessary. */}
-                  {section === 'sources' && !searching && <ReembedNote />}
-                  {shownGroups.map((group) => {
-                    // A search opens everything it matched: the reader asked for
-                    // exactly these rows and should not have to unfold them.
-                    const open =
-                      tabbedAgents ||
-                      group.name === undefined ||
-                      searching ||
-                      !foldedGroups.has(group.name)
-                    return (
-                      <div
-                        key={group.name ?? group.rows[0].key}
-                        role={tabbedAgents ? 'tabpanel' : undefined}
-                        id={tabbedAgents ? `${agentTabsId}-panel` : undefined}
-                        aria-labelledby={
-                          tabbedAgents ? agentTabId(agentTabsId, group.name) : undefined
-                        }
-                        tabIndex={tabbedAgents ? 0 : undefined}
-                      >
-                        {group.name !== undefined && !tabbedAgents && (
-                          <button
-                            type="button"
-                            className="settings-group-head"
-                            aria-expanded={open}
-                            onClick={() => toggleGroup(group.name as string)}
-                          >
-                            {group.name}
-                            <span className="settings-group-rule" />
-                            <span className="settings-group-caret">{open ? '▾' : '▸'}</span>
-                          </button>
-                        )}
-                        <Fold open={open}>
-                          {group.name !== undefined && GROUP_BLURBS[group.name] && (
-                            <p className="settings-group-blurb">{GROUP_BLURBS[group.name]}</p>
-                          )}
-                          {group.rows.map((row) =>
-                            row.bare ? (
-                              <div key={row.key} className="settings-row bare" data-tour={row.tour}>
-                                {row.control(draft, edit, models, setPage)}
-                              </div>
-                            ) : (
-                              <div key={row.key} className="settings-row" data-tour={row.tour}>
-                                <div className="settings-row-label">
-                                  <span>{row.label}</span>
-                                  {row.hint && <span className="settings-hint">{row.hint}</span>}
-                                </div>
-                                <div className="settings-row-control">
-                                  {row.control(draft, edit, models, setPage)}
-                                </div>
-                              </div>
-                            ),
-                          )}
-                        </Fold>
+                {draft && section === 'general' && matches(FILE_ROW_TEXT) && (
+                  <>
+                    <div className="settings-row" data-tour="settings-location">
+                      <div className="settings-row-label">
+                        <span>Location</span>
+                        <span className="settings-hint">
+                          The config file this app runs on — every setting above reads from and
+                          saves to it. Type a path or Browse, then Save.
+                        </span>
                       </div>
-                    )
-                  })}
-                  {/* A section's own rows, if any, sit above the way in. */}
-                  {onLanding &&
-                    pages.map((sub) => (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        className="settings-landing-link"
-                        onClick={() => setPage(sub.id)}
-                        disabled={!!pageDisabled(sub)}
-                        title={pageDisabled(sub)}
-                      >
-                        {sub.label}
-                      </button>
-                    ))}
-                  {rows.length === 0 && query !== '' && (
-                    <div className="settings-loading">No matching settings here.</div>
-                  )}
-                </>
-              )}
+                      <div className="settings-row-control settings-locationbar">
+                        <input
+                          type="text"
+                          className="settings-wide"
+                          value={locationDraft}
+                          onChange={(event) => setLocationDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            // Enter is Save, as for a form.
+                            if (event.key === 'Enter' && dirty) void save()
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="settings-filepick"
+                          disabled={saving}
+                          onClick={() => void chooseConfigFile()}
+                        >
+                          📁 Browse
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
-              {draft && section === 'general' && matches(FILE_ROW_TEXT) && (
-                <>
-                  <div className="settings-row" data-tour="settings-location">
-                    <div className="settings-row-label">
-                      <span>Location</span>
-                      <span className="settings-hint">
-                        The config file this app runs on — every setting above reads from and saves
-                        to it. Type a path or Browse, then Save.
-                      </span>
-                    </div>
-                    <div className="settings-row-control settings-locationbar">
-                      <input
-                        type="text"
-                        className="settings-wide"
-                        value={locationDraft}
-                        onChange={(event) => setLocationDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          // Enter is Save, as for a form.
-                          if (event.key === 'Enter' && dirty) void save()
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="settings-filepick"
-                        disabled={saving}
-                        onClick={() => void chooseConfigFile()}
-                      >
-                        📁 Browse
-                      </button>
-                    </div>
+              <div className="settings-footer">
+                {error && (
+                  <div className="settings-error">
+                    <strong>{error}</strong>
+                    {errorFields.length > 0 && (
+                      <ul>
+                        {errorFields.map((field) => (
+                          <li key={field.path}>
+                            <code>{field.path}</code> — {field.message}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                </>
-              )}
+                )}
+                {dirty && (
+                  <div className="settings-savebar">
+                    <span>Unsaved changes</span>
+                    <button
+                      type="button"
+                      className="settings-discard"
+                      disabled={saving}
+                      onClick={() => {
+                        if (!payload) return
+                        setDraft(structuredClone(payload.config))
+                        setLocationDraft(payload.path)
+                        setBrowserEdits({})
+                      }}
+                    >
+                      Discard
+                    </button>
+                    <button
+                      type="button"
+                      className="settings-save"
+                      disabled={saving}
+                      onClick={() => void save()}
+                    >
+                      {saving ? 'Saving…' : 'Save'}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-
-            <div className="settings-footer">
-              {error && (
-                <div className="settings-error">
-                  <strong>{error}</strong>
-                  {errorFields.length > 0 && (
-                    <ul>
-                      {errorFields.map((field) => (
-                        <li key={field.path}>
-                          <code>{field.path}</code> — {field.message}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-              {dirty && (
-                <div className="settings-savebar">
-                  <span>Unsaved changes</span>
-                  <button
-                    type="button"
-                    className="settings-discard"
-                    disabled={saving}
-                    onClick={() => {
-                      if (!payload) return
-                      setDraft(structuredClone(payload.config))
-                      setLocationDraft(payload.path)
-                    }}
-                  >
-                    Discard
-                  </button>
-                  <button
-                    type="button"
-                    className="settings-save"
-                    disabled={saving}
-                    onClick={() => void save()}
-                  >
-                    {saving ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
-              )}
-            </div>
+            {tourOpen && draft && (
+              <Tour steps={SETTINGS_TOUR} onClose={closeTour} onStage={onTourStage} />
+            )}
           </div>
-          {tourOpen && draft && (
-            <Tour steps={SETTINGS_TOUR} onClose={closeTour} onStage={onTourStage} />
-          )}
         </div>
-      </div>
+      </BrowserDraftContext.Provider>
     </TokenLimit.Provider>
   )
 }

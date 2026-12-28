@@ -23,6 +23,17 @@ import SettingsModal from '../../src/settings/SettingsModal'
 import library, { loadLibrary } from '../../src/store/library'
 import type { AppConfig } from '../../src/api'
 import { chime } from '../../src/watch/chime'
+import { setAutoTutor } from '../../src/knowledge/autoTutor'
+import { DEFAULT_SHAPE, getBuildShape, setBuildShape } from '../../src/graph/buildShape'
+
+/**
+ * The lesson switch as kept, read the way the app reads it.
+ *
+ * @returns Whether it's on in this browser.
+ */
+function keptAutoTutor(): boolean {
+  return localStorage.getItem('ca.knowledgeAutoTutor') === '1'
+}
 
 // The chime is Web Audio, which jsdom lacks: only whether it's asked for.
 vi.mock('../../src/watch/chime', () => ({ chime: vi.fn() }))
@@ -823,9 +834,42 @@ describe('SettingsModal', () => {
     expect(atOnce.disabled).toBe(false)
     fireEvent.change(atOnce, { target: { value: '30' } })
     expect(atOnce.value).toBe('12')
-    // Put back, for the tests after this one: both live in this browser.
-    fireEvent.change(atOnce, { target: { value: '2' } })
-    fireEvent.click(autoTutor)
+    // Nothing kept until Save (2026-12-28): Discard puts both back.
+    expect(keptAutoTutor()).toBe(false)
+    fireEvent.click(screen.getByText('Discard'))
+    expect(autoTutor.checked).toBe(false)
+    expect(atOnce.value).toBe('2')
+  })
+
+  it('a browser setting raises the Save bar and is kept only on Save (2026-12-28)', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Graphs'))
+    openSubPage('Knowledge Graph')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Write lessons as items arrive'))
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    // Switched back by hand: nothing left to save.
+    fireEvent.click(screen.getByLabelText('Write lessons as items arrive'))
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Write lessons as items arrive'))
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
+    expect(keptAutoTutor()).toBe(true)
+    // The config file is left alone when only the browser's changed.
+    expect(fetchState.lastPutBody).toBeNull()
+    setAutoTutor(false)
+  })
+
+  it('the Citation Graph sizing waits for Save too', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Graphs'))
+    openSubPage('Citation Graph')
+    fireEvent.click(screen.getByLabelText('Size graphs automatically'))
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(getBuildShape().adaptive).toBe(true)
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(getBuildShape().adaptive).toBe(false))
+    setBuildShape(DEFAULT_SHAPE)
   })
 
   it('the ? runs the settings tour, which walks the nav for its stops', async () => {

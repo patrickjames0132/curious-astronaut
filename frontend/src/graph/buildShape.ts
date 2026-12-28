@@ -98,9 +98,9 @@ const listeners = new Set<() => void>()
 /**
  * Replace the build shape: persists it and notifies subscribers.
  *
- * Does **not** rebuild the graph — the caller decides whether a change is worth
- * a refetch, because the modal writes on every keystroke of a number field and
- * rebuilding on each would hammer the provider.
+ * Does **not** rebuild the graph itself: `App.tsx` watches the store and
+ * rebuilds when a new shape would build a different graph (`sameBuild`). The
+ * settings modal writes it once, on Save (2026-12-28), never per keystroke.
  *
  * @param shape The new shape.
  */
