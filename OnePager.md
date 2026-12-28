@@ -2645,18 +2645,20 @@ than deleted so the plan doesn't get re-proposed.
         list), else a new one named for the task. A question about no paper
         lands in the exploration's folder, or the Skylab root.
       - **Carrying the chat.** The thread so far comes along (the reader's
-        question and Nova's plan stay visible beside the file), and the
-        place it started keeps a pointer to where it went.
+        question and Nova's plan stay visible beside the file).
       - **No Jupyter server connected**: Skylab's connect prompt, and the
         hand-off resumes once it's connected.
-      **To settle before building:**
-      - Does Nova go there **on its own**, or **offer** it (a "Continue in
-        Skylab: `path`" button under its answer, one click)? Stage 4 chose
-        proposals over auto-apply for edits.
-      - Does the thread **move** into the file's chat, or does the file
-        start its own chat seeded with a summary and a link back?
-      - Does Nova start writing the moment it lands, or wait for the
-        reader to say go?
+      **Decided 2026-12-27 (Patrick):**
+      - **Nova offers, the reader clicks.** Nova's answer ends with a
+        "Continue in Skylab" button naming the file (or the new one it
+        would make); nothing opens on its own, the same choice as stage 4's
+        proposals over auto-apply.
+      - **The chat moves to the file.** The thread becomes the file's chat,
+        history and all, not a fresh chat with a summary; where it started
+        keeps only a pointer to where it went.
+      - **Nova starts straight away.** Landing in Skylab is the go-ahead:
+        Nova begins writing (and, in Accept edits or Autonomous, running)
+        the moment the file is open, without waiting to be asked again.
 
       **Ticket: other languages, starting with R, Julia and Rust**
       (Patrick, 2026-12-18; staged 2026-12-27). Skylab is Python-only today:
