@@ -395,7 +395,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
               {inbox && !running && inbox.next_check !== null && (
                 <span
                   className="watch-next"
-                  title={`Lookout checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Sentinel)`}
+                  title={`Lookout checks on its own ${scheduleWords(inbox.every_days)} while the app runs (Settings → Lookout)`}
                 >
                   {' · next check '}
                   {untilText(inbox.next_check)}
@@ -463,7 +463,7 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
       {inbox && !inbox.sentinel_ready && (
         <p className="watch-note">
           No model is set up for Sentinel, so these are ranked without its picks and say no why.
-          Settings → Sentinel.
+          Settings → Agents → Agent Settings → Sentinel.
         </p>
       )}
       {/* A check with nothing to watch ends at once; without this it looked

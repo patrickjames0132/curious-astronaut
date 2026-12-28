@@ -187,8 +187,7 @@ def test_the_briefing_reads_the_whole_period_found_before_included(written, monk
     monkeypatch.setattr(watch, "candidates", candidates)
     monkeypatch.setattr(watch, "shortlist", lambda exploration, found: found)
     monkeypatch.setattr(watch, "_summarized", lambda short: None)
-    monkeypatch.setattr(watch, "_extras", lambda: {"recent_days": 30, "picks": 5,
-                                                   "related_from": 5, "every_days": 7})
+    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
     store.record_check("exp", "2026-12-15", "2026-12-22", 0)
     watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 22))
     # The check's own window: today, and two days back for late papers.
@@ -223,8 +222,7 @@ def test_deleting_a_message_hides_it_until_undone_or_news_comes(written, monkeyp
     assert not store.issues()[0]["hidden"]
     # Deleted, then a check finds a new pick in the period: it's back.
     store.delete_messages([("exp", "P")])
-    monkeypatch.setattr(watch, "_extras", lambda: {"recent_days": 30, "picks": 5,
-                                                   "related_from": 5, "every_days": 7})
+    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
     monkeypatch.setattr(watch, "current_period", lambda today=None: {"start": "P", "since": "a"})
     monkeypatch.setattr(watch, "candidates", lambda *args, **options: SHORT)
     monkeypatch.setattr(watch, "shortlist", lambda exploration, found: found)
@@ -238,8 +236,7 @@ def test_deleting_a_message_hides_it_until_undone_or_news_comes(written, monkeyp
 def test_a_period_runs_its_length_and_check_now_inside_it_updates(written, monkeypatch):
     """Check now before the schedule's next check updates the period's issue;
     the first check after it ran out begins the next (Patrick, 2026-12-26)."""
-    monkeypatch.setattr(watch, "_extras", lambda: {"recent_days": 30, "picks": 5,
-                                                   "related_from": 5, "every_days": 7})
+    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
     first = watch.current_period(datetime.date(2026, 12, 20))
     assert (first["start"], first["since"]) == ("2026-12-20", "2026-12-14")
     assert watch.current_period(datetime.date(2026, 12, 26))["start"] == "2026-12-20"

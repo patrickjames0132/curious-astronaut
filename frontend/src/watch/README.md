@@ -6,8 +6,9 @@ explorations and keeps the few that matter, each with a line on why. This
 folder is its inbox, called **Lookout** on screen (v10.26.0, Patrick,
 2026-12-27): the view is Sentinel's and the briefer's work together, so it
 no longer wears one agent's name. The rail item, the dialog, the notices,
-the pins' wording, Welcome back and the tour say Lookout; what's about the
-agent's model, and the Settings group, still say Sentinel. The code keeps
+the pins' wording, Welcome back and the tour say Lookout; and so
+does its Settings section (v10.29.0). The agent's model, on its tab in Agent
+Settings, still says Sentinel. The code keeps
 `watch` and `SentinelGlyph`. The backend's story (what's watched, a check's
 window, the free shortlist, Sentinel's picks) is in
 `src/curious_astronaut/services/watch/README.md`.
@@ -165,7 +166,7 @@ watch.css         — the modal, the inbox and the count bubble
   all anyway. Opening the inbox puts them all away,
   and none shows while it's open. **New picks only**: a rewritten
   briefing, a finding restored by Undo or marked unread, and a read one
-  stay quiet. With **Sound** on in Settings → Sentinel (off by default;
+  stay quiet. With **Sound** on in Settings → Lookout (off by default;
   the inbox's `sound`), the **chime** plays too (`chime.ts`: E5 then A5,
   sines under half a second, quiet, made with Web Audio so nothing ships;
   a browser that won't play it stays silent). The page tells only what it

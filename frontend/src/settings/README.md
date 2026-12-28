@@ -117,6 +117,17 @@ features on at once.
   not a control on the table): how many of a window's newest citers the
   card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,
   kept in the browser like the Knowledge Graph's "Lessons at once").
+- **Lookout has its own section** (v10.29.0, Patrick), moved off the
+  Sentinel tab of Agent Settings, which keeps the agent's model: these are
+  about the inbox, not the model behind it. They edit the config's
+  `lookout` section, which moved out of the `sentinel` agent's `extras` with
+  them. **Check automatically** (v10.14.0) is a select of Off, Daily, Weekly
+  (the default) and Every two weeks over `every_days`; **Sound** (v10.26.0)
+  is a `Switch` over `sound` that plays the chime once as it's turned on; and
+  three `LookoutNumber`s set the days an exploration stays watched
+  (`recent_days`), the papers kept per exploration (`picks`) and the
+  related-paper lookups per watched paper (`related_from`, 0 allowed).
+  Emptying one removes the key, so the backend's default applies.
 - **Skylab has its own section** (v9.21.0, Patrick: not in General). Since
   v10.25.0 it holds one row, the Jupyter server, because Skylab keeps
   nothing on this machine: the folder row (`storage.skylab_dir`) and the
@@ -148,16 +159,6 @@ features on at once.
   `config.sources`. *Figures* holds the finder (vision model or layout
   rules), when to scan (page by page, or the whole book after upload), the
   pages scanned around a requested one (`SourcesNumber` with a `max`), and
-- **Sentinel** (v10.10.0, Nova keeps watch) has its own group on the Agents
-  page: its model; **Check automatically** (v10.14.0), an `ExtrasSelect` of
-  Off, Daily, Weekly (the default) and Every two weeks over `every_days`,
-  where choosing the default removes the override; **Sound** (v10.26.0),
-  a `Switch` over `sound` that plays the chime once as it's turned on (the
-  one boolean among the agents' numeric extras, written through a wider
-  view; off, the default, removes it); and three
-  `ExtrasNumber` knobs, the days an exploration stays watched
-  (`recent_days`), the papers kept per exploration (`picks`) and the
-  related-paper lookups per watched paper (`related_from`, 0 allowed).
   the **figure finder agent's model** — a `ModelInput` for `figure_finder`,
   here beside the setting it serves rather than in Agent Settings, which
   lists its agents explicitly and so doesn't show it. The section blurb says
@@ -273,7 +274,10 @@ features on at once.
   interactive visuals' agent, split off the Tutor so visuals can run on a
   model chosen for code. Its entry arrives in an older config.json at load,
   carrying the tutor's model.
-- **Agent Settings uses one tab per agent.** Tabs stay above the scrolling
+- **Agent Settings uses one tab per agent** (`AgentTabs.tsx`), on one row
+  that scrolls sideways (v10.29.0, Patrick: not stacked). An end with more
+  tabs past it fades, in place of a scrollbar; the selected tab is scrolled
+  clear of the fades; and an ordinary mouse wheel moves the row. Tabs stay above the scrolling
   fields, with the selected agent's description, model and tuning knobs together.
   Arrow keys, Home and End switch tabs; changes remain in the shared draft when
   switching. Search bypasses tabs and shows every matching row. The tour selects

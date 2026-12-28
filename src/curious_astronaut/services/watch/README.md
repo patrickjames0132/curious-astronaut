@@ -11,7 +11,7 @@ answered", the full-page inbox and a sound are the ticket's later steps.
 
 ## What's watched (Patrick, 2026-12-22)
 
-- **Explorations saved in the last `recent_days`** (Sentinel's knob, default
+- **Explorations saved in the last `recent_days`** (Lookout's setting, default
   30, a Settings row). A library source's space never is: it isn't listed.
   "Saved" is the row's `updated_at`, which autosave moves whenever the
   reader works in it.
@@ -45,7 +45,7 @@ answered", the full-page inbox and a sound are the ticket's later steps.
    missed; a paper is found once per exploration, so looking again never
    finds one twice.
 2. **Candidates** (`candidates`): `frontier.latest` for each paper, with
-   Sentinel's `related_from` (5 by default, below Frontier's 20: a check
+   Lookout's `related_from` (5 by default, below Frontier's 20: a check
    runs over every paper in every watched exploration, and each related
    lookup is a provider call), so citers and, on S2, related papers. Merged
    by id, each with its **ties**, the reader's papers it came from. The
@@ -161,7 +161,7 @@ in 11 seconds.
 
 ## The schedule (`schedule.py`, stage 2, v10.14.0)
 
-Sentinel checks on its own every `every_days` (Sentinel's knob: Off,
+Sentinel checks on its own every `every_days` (Lookout's setting: Off,
 Daily, Weekly by default, Every two weeks), **only while `astronaut serve`
 is up**: the ticket settled a local app with no OS-level job, catching up
 once at launch, then on a timer.
@@ -172,7 +172,7 @@ once at launch, then on a timer.
 - **Two rhythms, not to be confused** (Patrick asked, 2026-12-24): the
   **check** runs every `every_days`, daily or weekly; the **loop** only
   asks whether one is due, a database read, 20 seconds after launch (the
-  catch-up) and then every minute. Each ask reads the knob afresh, so
+  catch-up) and then every minute. Each ask reads the setting afresh, so
   Settings apply within a minute, without a restart.
 - **Due** when the schedule is on, no check runs (Check now's counts), and
   the latest check of any exploration is a period old or there's none.
