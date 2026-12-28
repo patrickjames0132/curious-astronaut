@@ -2620,34 +2620,65 @@ than deleted so the plan doesn't get re-proposed.
       so the budget's "cell runs" and "tries per cell" don't apply), and
       whether Keep all / Revert all carries over as is.
 
-      **Ticket: other languages, starting with R, Julia and Rust, and an
-      Install button when a kernel is missing** (Patrick, 2026-12-18). Skylab
-      is Python-only today: every notebook starts the Jupyter server's
-      default kernel, ruff lints as Python, and Nova's notebook tools and
-      prompts assume Python. (Since v10.25.0 the kernels are the server's,
-      not Skylab's own.) Each language has a Jupyter kernel already
-      (**IRkernel** for R, **IJulia** for Julia, **evcxr_jupyter** for Rust),
-      so the engine side stays borrowed; the work is everything around it:
-      - **A kernel per notebook, from its metadata.** Read
-        `metadata.kernelspec` / `language_info` and start the matching
-        kernel on the server (its `/api/kernelspecs` lists what it has); a
-        New notebook menu that offers those languages.
-      - **When the kernel isn't installed**, the warning says so and names
-        the server. An **Install** button would have to install on the
-        server, not this machine: through a terminal or a kernel already
-        running there, or by shipping the languages in our kernel image
-        (a build arg per language). Settle which before building; the image
-        route needs no app code.
-      - **Per-language editor intelligence.** CodeMirror language modes;
-        completion and hover already come from the kernel; lint is per
-        language (ruff only knows Python) or off.
-      - **Nova.** Its run/edit tools are language-neutral over the kernel
-        protocol, but the prompts, the `%pip` rule and Fix with Nova assume
-        Python.
-      **Smaller than it was** since v10.25.0: the kernels are the server's,
-      so the work is choosing the spec, the editor and Nova's prompts, all
-      through the kernel-provider seam (`services/skylab/kernel_providers/`).
-      Scope it before building.
+      **Ticket: other languages, starting with R, Julia and Rust**
+      (Patrick, 2026-12-18; staged 2026-12-27). Skylab is Python-only today:
+      the kernel image carries only `ipykernel`, the remote provider's
+      `POST /api/kernels` names no kernel so the server starts its default
+      (`python3`), `services/skylab/workspace.py` stamps every new notebook
+      with a Python kernelspec, ruff lints as Python, and Nova's prompts and
+      fence parsing (`novaEdits.ts`'s `PYTHON`) assume Python. Each language
+      has a Jupyter kernel already (**IRkernel** for R, **IJulia** for Julia,
+      **evcxr_jupyter** for Rust), so the engine stays borrowed; since
+      v10.25.0 the kernels are the server's, so the app's work goes through
+      the kernel-provider seam (`services/skylab/kernel_providers/`).
+
+      **Decided 2026-12-27 (Patrick):**
+      - **No Install button.** Installing from the app means running
+        commands on the server (a terminal or a live kernel), and the
+        kernel image keeps no volume for it, so recreating the container
+        would silently undo the install. **A language is installed by
+        building the kernel image with it**; the app only says what's
+        missing and how to get it.
+      - **The kernel image stays a target of the one Dockerfile** (`docker
+        build --target kernel …`). Split it out into `Dockerfile.kernel`
+        only if the languages make the file hard to follow.
+
+      **Stages, each its own version:**
+      1. **The languages in the kernel image** (no app code). A build arg on
+         the `kernel` stage, e.g. `--build-arg LANGUAGES="r julia rust"`,
+         default Python only, since Julia and Rust each add hundreds of MB.
+         R: `r-base` + `IRkernel::installspec()`; Julia: the official
+         tarball (or juliaup) + `IJulia`; Rust: rustup + `cargo install
+         evcxr_jupyter && evcxr_jupyter --install`. Each kernel registers
+         with the server, so `/api/kernelspecs` lists it. `docs/docker.md`
+         gives the recipe; a test keeps the arg honest (as
+         `test_packaging.py` keeps `allow_hidden`). The image stays under
+         the `astronaut` user, so kernel specs install where that user's
+         server finds them. Check: build with each language and see it in
+         `/api/kernelspecs`. Alternative worth naming in the docs:
+         `quay.io/jupyter/datascience-notebook` already ships Python, R and
+         Julia, if run with `--ContentsManager.allow_hidden=True`.
+      2. **A kernel per notebook, from its metadata.** The remote provider
+         sends the notebook's `metadata.kernelspec.name` in
+         `POST /api/kernels`; the New notebook menu offers the languages
+         the server's `/api/kernelspecs` lists and stamps the chosen
+         kernelspec + `language_info` (replacing the hard-coded `python3`).
+         **A kernel the server lacks** gets a warning that names the server
+         and the language, with the `docker build --build-arg LANGUAGES=…`
+         line that adds it; the notebook still opens and reads, it just
+         can't run. The header shows the notebook's language. After this
+         stage the languages run end to end, editor and Nova aside.
+      3. **The editor per language.** CodeMirror modes for R, Julia and
+         Rust, chosen from the notebook's `language_info`; completion and
+         hover already come from the kernel; ruff runs only on Python
+         notebooks, lint is off for the rest (a per-language linter is a
+         later ticket if it's missed).
+      4. **Nova per language.** Its run/edit tools are language-neutral over
+         the kernel protocol; the prompts aren't. Tell Nova the notebook's
+         language, accept that language's fences as code cells (not only
+         `PYTHON`), scope the `%pip` rule to Python (R's
+         `install.packages`, Julia's `Pkg.add`, evcxr's `:dep` instead),
+         and make Fix with Nova read each kernel's tracebacks.
 
       **Open:**
       - What deleting an exploration does to its folder. Today, nothing: the
