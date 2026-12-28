@@ -2626,6 +2626,38 @@ than deleted so the plan doesn't get re-proposed.
       so the budget's "cell runs" and "tries per cell" don't apply), and
       whether Keep all / Revert all carries over as is.
 
+      **Ticket: "implement this" takes the chat to Skylab** (Patrick,
+      2026-12-27). Asked to implement something (a paper's method, an
+      experiment, a figure) from a chat outside Skylab (home, the Reader,
+      the knowledge graph), Nova should open Skylab at the right file, or
+      at a new one where none fits, and **the conversation carries on there**,
+      beside the file, where Nova can edit and run it. Today the reader has
+      to go to Skylab, find or make the folder, open a notebook and ask
+      again.
+      **What it builds on:** `POST /api/skylab/locate` already finds or
+      makes an exploration's, paper's or library source's folder; chats are
+      already kept beside a Skylab file (keyed by its path, followed through
+      moves by `storage/sessions.move_skylab_paths`); place links already
+      cross between Skylab and the Reader.
+      - **Choosing the location.** The paper the chat is about gives the
+        folder (via `locate`). Inside it, an existing notebook when one
+        clearly matches the request (by name, or Nova reads the folder's
+        list), else a new one named for the task. A question about no paper
+        lands in the exploration's folder, or the Skylab root.
+      - **Carrying the chat.** The thread so far comes along (the reader's
+        question and Nova's plan stay visible beside the file), and the
+        place it started keeps a pointer to where it went.
+      - **No Jupyter server connected**: Skylab's connect prompt, and the
+        hand-off resumes once it's connected.
+      **To settle before building:**
+      - Does Nova go there **on its own**, or **offer** it (a "Continue in
+        Skylab: `path`" button under its answer, one click)? Stage 4 chose
+        proposals over auto-apply for edits.
+      - Does the thread **move** into the file's chat, or does the file
+        start its own chat seeded with a summary and a link back?
+      - Does Nova start writing the moment it lands, or wait for the
+        reader to say go?
+
       **Ticket: other languages, starting with R, Julia and Rust**
       (Patrick, 2026-12-18; staged 2026-12-27). Skylab is Python-only today:
       the kernel image carries only `ipykernel`, the remote provider's
