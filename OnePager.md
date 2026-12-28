@@ -1941,51 +1941,57 @@ than deleted so the plan doesn't get re-proposed.
         Reader at the top with Back to Knowledge Graph. The story:
         `docs/history/nova-and-lectures/v10.27.0-the-papers-lesson-reads-the-paper.md`.
 
-      - **A Contents view: the document's own parts, then their concepts**
-        (Patrick, 2026-12-27; next session's ticket). A third view in the
-        Knowledge Graph's controls beside 2D and Pyramid, for every course,
-        a paper's or a library source's. 2D and Pyramid lay out the same
-        concept nodes two ways; this one changes what the nodes are, so it
-        is a view of its own (Patrick: "It might be better as a separate
-        type of view"). Today a source's first breakdown reads its contents
+      - **Break it Down by Contents: the document's own parts, then their
+        concepts** (Patrick, 2026-12-27; reframed the same day from "a
+        Contents view"). Today a source's first breakdown reads its contents
         only to choose six or so concepts, and the chapters never appear.
-        Settled with Patrick:
-        - **Structure, then concepts.** A book → its chapters → their
-          sections; a paper → its sections (Introduction, Method, …), as the
-          contents nest them. Breaking down a bottom section gives its
-          prerequisite concepts, which join the same course: a concept
-          reached from a section and from the concept graph is one node,
-          one lesson, one check-off.
+        This makes the contents themselves the first breakdown. It started
+        as a third view beside 2D and Pyramid, NotebookLM's mind map the
+        model, until it was clear the pyramid already is that mind map on
+        its side: what is new is what the root breaks into, not how a tree
+        is drawn. So it is **a way of breaking down, chosen by a setting**,
+        and 2D and Pyramid draw the result unchanged. Settled with Patrick:
+        - **Structure, then concepts.** Breaking down the root by contents
+          gives a book → its chapters → their sections, or a paper → its
+          sections (Introduction, Method, …), as the contents nest them.
+          Breaking down a bottom section gives its prerequisite concepts,
+          which join the same course: a concept reached from a section and
+          from the concept graph is one node, one lesson, one check-off.
+          **Only the root's first breakdown changes**; every later breakdown
+          is a concept breakdown, so a course is never half one mode.
         - **From the table of contents, not the model**: exact, instant and
           free. A book's outline (else its headings), a paper's sections as
           the Reader finds them (ar5iv's, the PDF's outline or headings),
           within the 150-heading cap, front and back matter left out
           (`sections.pdf_outline` already drops them). Exercises and
           Problems sections are left out too: they become Flight Check's
-          questions (see that ticket). No contents to read: no Contents
-          view, and the course stays as it is.
-        - **Already open** (Patrick: "so as to not waste tokens"): the whole
-          contents tree is laid out when the view first opens, no breakdown
-          per chapter. Only a bottom section's concepts and the lessons
-          spend tokens.
+          questions (see that ticket). No contents to read: the root breaks
+          down by concepts as it does today.
+        - **Already open** (Patrick: "so as to not waste tokens"): the one
+          breakdown lays out the whole contents tree, no breakdown per
+          chapter. Only a bottom section's concepts and the lessons spend
+          tokens.
+        - **The setting**: a plain row in the tutor's settings, beside its
+          other knobs: "Break a document down by: Contents / Concepts".
+          Automatic default: by contents when the document has a table of
+          contents, by concepts otherwise (this replaced the open "which
+          view opens" question).
         - **A part's lesson reads its own pages**, as the paper's lesson
           reads the paper (v10.27.0), and its line names them: "grounded in
           <the book>, pp. 41–57", opening it at the page; a paper's section
           opens the Reader at that section.
-        - **Book order in this view alone**: Next lesson goes chapter by
-          chapter, section by section here; the concept views keep
-          prerequisites first.
-        - **Which view opens**: a library source's course in Contents, a
-          paper's in 2D (recommended, not yet confirmed), the choice then
-          remembered like the pyramid's order.
+        - **Book order**: Next lesson is prerequisites first, so with
+          sections kept in contents order as siblings it should already walk
+          the book chapter by chapter. Check that in the build before
+          building a separate order.
         - **To work out in the build:** a part's identity (two chapters'
           sections can share a title, so not `nameKey`), where the parts
-          live in the saved course beside the concept map, the "contains"
-          link's look against "needs", and a tree this wide on screen.
-        Stages: (1) the view: the contents tree laid out at once, and a
-        bottom section's concept breakdown grounded in its pages; (2) parts'
-        lessons from their pages, with the line; (3) book order for Next
-        lesson.
+          live in the saved course, the "contains" link's look against
+          "needs", and a 30-chapter tree on screen (folding helps).
+        Stages: (1) the breakdown: the setting, the contents tree laid out
+        at once, and a bottom section's concept breakdown grounded in its
+        pages; (2) parts' lessons from their pages, with the line; (3) book
+        order for Next lesson, if stage 1 shows it is needed.
 
       **Later stages, deliberately out of v1:**
       - **Cross-paper memory of what you know.** Note this does *not* need
