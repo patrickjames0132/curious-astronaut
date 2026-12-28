@@ -43,24 +43,29 @@ features on at once.
   blur the bounded value. Clamping the display on every keystroke made a
   field impossible to retype — emptying it snapped back to the last digit
   (Patrick, v9.34.0's review).
-- **The Graphs section is browser state, not the config file.** Its four rows
-  (`adaptive` plus the three band-shape numbers, all on the Citation Graph
-  sub-page) read and write
-  `graph/buildShape.ts` directly and apply **immediately**, so they never
-  appear in the Save bar — the same write-through the config-file location row
-  uses, for the same reason: they aren't part of the file's contents. The
-  build shape belongs to the person exploring and changes between one build and
-  the next, so it rides on each graph request instead (see `graph/README.md`).
-  They're rendered as small components that call `useBuildShape()` themselves,
-  which is why the `RowDef.control` signature didn't need widening for
-  non-config rows.
-- **Two rebuild timings, on purpose.** The `adaptive` switch rebuilds the graph
-  **immediately** — one click is a complete intent. The three band-shape number
-  inputs rebuild on **modal close**, because they write on every keystroke and
-  rebuilding per character would hammer the provider. Neither is wired through
-  this component: `App.tsx` watches the store (the switch via a `useBuildShape`
-  effect, the numbers via a `sameBuild` comparison on close), so the modal stays
-  a settings editor that knows nothing about the graph.
+- **Some rows are browser state, not the config file**: the Citation Graph's
+  four (`adaptive` plus the three band-shape numbers, `graph/buildShape.ts`),
+  the Knowledge Graph's two (the lesson switch and its count,
+  `knowledge/autoTutor.ts`) and Frontier's related-papers count
+  (`frontier/relatedFrom.ts`). They aren't part of the file's contents: each
+  belongs to the person exploring in this browser (the build shape rides on
+  each graph request, see `graph/README.md`). **They wait for Save like every
+  other row** (2026-12-28). Until then they wrote their stores on every change
+  and never raised the Save bar, so flipping one looked like nothing to save
+  (Patrick: switching a Knowledge Graph setting didn't bring up Save). Now
+  they edit a second draft, `BrowserDraftContext`, which holds only the rows
+  touched, read over the saved values; the Save bar counts it, Save writes
+  the changed ones to their stores (before the config PUT, since they can't
+  fail; none is sent when only they changed), and Discard or reopening drops
+  it. They're rendered as small components that call `useBrowserDraft()`
+  themselves, which is why the `RowDef.control` signature didn't need
+  widening for non-config rows.
+- **One rebuild, on Save.** A saved build shape that would build a different
+  graph (`sameBuild`) rebuilds the one on screen once, whichever of the four
+  rows changed. It isn't wired through this component: `App.tsx` watches the
+  store, so the modal stays a settings editor that knows nothing about the
+  graph. (Before 2026-12-28 the switch rebuilt at once and the numbers on the
+  modal's close, since both wrote through.)
 - **API keys are masked like passwords** (`SecretInput`, v8.16.0): the S2,
   OpenAlex, Anthropic, OpenAI and Google key fields are `type="password"`
   with `autocomplete="new-password"`, so a key isn't on show during a

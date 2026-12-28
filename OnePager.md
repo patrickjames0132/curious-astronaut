@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.30.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.30.1 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -631,14 +631,6 @@ than deleted so the plan doesn't get re-proposed.
       (`placeBubbles`, `BUBBLE_LIMIT` in `knowledge/bubbles.ts`). A
       reader-set count was tried and taken out, so this stays automatic.
       *(Patrick, 2026-12-20.)*
-
-- [ ] **A Knowledge Graph setting doesn't light the Save button when
-      switched** (Patrick, 2026-12-28, filed while Break it Down by Contents
-      shipped). To pin down first: whether it means a setting in Settings →
-      Graphs → Knowledge Graph that leaves the Settings window's Save
-      unlit, or the exploration's own save after the course controls'
-      Concepts | Contents switch (which, checked 2026-12-28, does mark the
-      exploration changed).
 
 - [ ] **New nodes sometimes bunch up beside their parent** (Patrick,
       2026-12-28, seen after a Concepts/Contents switch and after breaking

@@ -7,7 +7,7 @@
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import type { ReactNode } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -21,6 +21,8 @@ import explorations, {
 } from '../src/store/explorations'
 import library, { loadLibrary } from '../src/store/library'
 import { requestSourceOpen, requestSourceHome } from '../src/library/sourceRequest'
+import { DEFAULT_SHAPE, setBuildShape } from '../src/graph/buildShape'
+import { fetchGraphStream } from '../src/api'
 
 vi.mock('../src/graph/GraphExplorer', () => ({
   default: ({ children }: { children: ReactNode }) => (
@@ -433,4 +435,32 @@ it('opens a library source on its home, a citation in its Reader at the page (20
   // Esc on the home closes the source, as it closed the viewer.
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByTestId('cards')).toBeNull()
+})
+
+it('rebuilds the graph on screen once when a saved build shape changes (2026-12-28)', async () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>,
+  )
+  await act(async () => {
+    await store.dispatch(loadGraph({ seed: 'paper' }))
+  })
+  const builds = vi.mocked(fetchGraphStream)
+  builds.mockClear()
+  // What the settings modal's Save does: one write of the whole shape.
+  await act(async () => {
+    setBuildShape({ ...DEFAULT_SHAPE, adaptive: false, nodesPerBand: 30 })
+  })
+  await waitFor(() => expect(builds).toHaveBeenCalledTimes(1))
+  // A shape that builds the same graph (adaptive ignores the bands) doesn't.
+  await act(async () => {
+    setBuildShape(DEFAULT_SHAPE)
+  })
+  await waitFor(() => expect(builds).toHaveBeenCalledTimes(2))
+  await act(async () => {
+    setBuildShape({ ...DEFAULT_SHAPE, nodesPerBand: 40 })
+  })
+  expect(builds).toHaveBeenCalledTimes(2)
 })
