@@ -51,6 +51,8 @@ skylab/
   highlight.ts   — what a highlight in the file says and where it's from,
                    for the highlight menu (v9.55.0)
   openRequest.ts — asking the shell to open Skylab at a file (v9.21.0)
+  handoff.ts     — Continue in Skylab: where a question would continue,
+                   and the click that takes the chat there (2026-12-27)
   revealCell.ts  — opening a notebook at one of its cells, from a run's
                    chip in the chat (v9.36.0)
   skylab.css     — the view, and the rail beaker's glow
@@ -269,6 +271,45 @@ How it fits together:
 - **Fix with Nova**, under any error output, focuses the failing cell, opens
   the dock and asks why it failed, so its answer's change aims at that cell.
 
+## Continue in Skylab (the hand-off, 2026-12-27)
+
+Asked to implement something anywhere but Skylab (a chat, the Reader, a
+paper's graphs, a library source), Nova offers to continue in a notebook:
+a **Continue in Skylab: _name_** button under its answer, in Skylab's
+purple with the beaker. Patrick's three choices:
+
+- **Nova offers, the reader clicks.** Nothing opens by itself, as stage 4
+  chose proposals over auto-apply. The button waits for the answer to end,
+  since a click asks a new question and would supersede it.
+- **The chat moves to the file.** The same chat, docked beside the
+  notebook (`dockChatSet`, then `keepChatInView` opens the dock), its next
+  question tagged `<notebook> › Skylab`; where it started keeps the
+  exchange that offered it.
+- **Nova starts straight away.** The task is asked the moment the notebook
+  is on screen, through `assistant/pendingAsk` as a placed lecture is (its
+  match includes the file's path, since a Skylab tag names a file), and in
+  Autonomous it waits for the notebook's kernel first (`askSkylab`), so
+  Nova can run what it writes.
+
+How it fits together:
+
+- **The home** (`handoff.skylabHomeOf`): the folder a question would
+  continue in, named by its owner as the paper's Skylab card names it (the
+  exploration and the paper, by the ref Nova reads it by; a library source;
+  the exploration alone for General or several papers). Every ask outside
+  Skylab sends it (`skylab_home`, in `askAssistant.streamAnswer` and
+  `teacher/useConversation`), so Nova's `skylab_notebooks` can list the
+  notebooks already there, and the offer keeps the home it was asked with,
+  so a click opens that folder whatever is on screen by then. Saved on the
+  answer (`ChatMsg.skylabOffer`), so the button survives a reload.
+- **The click** (`requestSkylabHandoff`, heard by `App.tsx`): Skylab opens
+  at once with "Opening _name_…" in its header, `POST /api/skylab/handoff`
+  finds the notebook Nova named or makes it (the folder too, the first
+  time), then Skylab moves to it. With no Jupyter server set, Skylab stays
+  at its connect prompt; the backend offers nothing then anyway.
+- **Not in Skylab itself** (`Teacher`'s `continueInSkylab`), where the
+  notebook is already open.
+
 ## Nova runs cells (v9.36.0, stage 5's spike)
 
 With the run mode `autonomous`, Nova runs the notebook's cells in its own
@@ -292,8 +333,10 @@ and the server is never sent leave to run.
   renamed it to match the pill.
 - **Where it lives:** `runSettings` keeps mode and budget in this browser
   (`localStorage['skylab.run']`), and `askSkylab` sends them; a note always
-  asks. The spike's flag (`skylab.runMode`) is read once as the starting
-  mode, then dropped.
+  asks. A browser starts in Accept edits until the reader picks Autonomous
+  (Patrick, 2026-12-27). The spike's old flag (`skylab.runMode`) is ignored
+  and cleared on load; it used to start a browser in Autonomous that never
+  chose it.
 
 - **The editor lends its kernel** through `onScreen` (`SkylabFile.kernel`),
   and `askSkylab` sends it with the mode. The kernel is the notebook's

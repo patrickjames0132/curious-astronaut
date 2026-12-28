@@ -17,6 +17,7 @@ POST /api/skylab/copy     -> copy a file or folder into a folder (v9.54.0)
 POST /api/skylab/move     -> move a file or folder into another folder
 POST /api/skylab/trash    -> throw a file or folder away (to the server's trash)
 POST /api/skylab/locate   -> an exploration's (or paper's, or library source's) folder, made if missing
+POST /api/skylab/handoff  -> the notebook Nova's "Continue in Skylab" opens, found or made (2026-12-27)
 GET  /api/skylab/chats    -> the explorations whose chats asked Nova about a file
 GET  /api/skylab/paper    -> the paper a file's folder belongs to
 
@@ -383,3 +384,45 @@ def api_skylab_locate() -> ResponseReturnValue:
         paper_ref=_text(paper, "ref"),
     )
     return jsonify({"path": path})
+
+
+@bp.post("/api/skylab/handoff")
+def api_skylab_handoff() -> ResponseReturnValue:
+    """The notebook a "Continue in Skylab" button opens, found or made.
+
+    Nova offers to take a request to implement something into Skylab (the
+    hand-off, 2026-12-27), naming a notebook: one already in the folder, or
+    a new one. The folder is the one the paper's Skylab card opens (made the
+    first time, as the card makes it), a library source's, the
+    exploration's own for a question about no paper, or the top for an
+    exploration not saved yet.
+
+    Body:
+        ``{notebook, exploration?: {id, name}, paper?: {id, title, ref?},
+        source?: {id, title?}}``.
+
+    Returns:
+        JSON ``{path, created}``: the notebook, and whether it was just made.
+    """
+    payload = _body()
+    notebook = (_text(payload, "notebook") or "").strip()
+    if not notebook:
+        return jsonify({"error": "notebook is required"}), 400
+    source = payload.get("source")
+    exploration = payload.get("exploration")
+    paper = payload.get("paper")
+    paper = paper if isinstance(paper, dict) and _text(paper, "id") else {}
+    if isinstance(source, dict) and _text(source, "id"):
+        folder = workspace.locate_source(str(source["id"]), _text(source, "title"))
+    elif isinstance(exploration, dict) and _text(exploration, "id"):
+        folder = workspace.locate(
+            exploration_id=str(exploration["id"]),
+            exploration_name=_text(exploration, "name") or "",
+            paper_id=_text(paper, "id"),
+            paper_title=_text(paper, "title"),
+            paper_ref=_text(paper, "ref"),
+        )
+    else:
+        folder = ""
+    path, created = workspace.open_or_create_notebook(folder, notebook)
+    return jsonify({"path": path, "created": created})

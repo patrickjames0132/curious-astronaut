@@ -128,6 +128,19 @@ class RunBudget:
 RUN_BUDGET_BOUNDS: dict[str, tuple[int, int]] = {"runs": (1, 100), "attempts": (1, 10), "minutes": (1, 60)}
 
 
+@dataclass(frozen=True)
+class SkylabHome:
+    """Where a question asked outside Skylab would continue in it (the
+    hand-off, 2026-12-27): the folder its paper, library source or
+    exploration owns, named by its owner. All empty for an exploration not
+    saved yet, whose hand-off lands at Skylab's top.
+    """
+
+    exploration_id: str = ""
+    paper_id: str = ""
+    source_id: str = ""
+
+
 @dataclass
 class ResearcherDeps:
     """One question's run-state, shared by the loop and every tool.
@@ -230,6 +243,16 @@ class ResearcherDeps:
     #: then as Nova's own edits (``running.write_cell`` / ``insert_cell``)
     #: change them, so a cell it just wrote is what runs.
     notebook: list[NotebookCell] = field(default_factory=list)
+    #: Where this question would continue in Skylab (the hand-off,
+    #: 2026-12-27), when it can: a Jupyter server set, asked outside
+    #: Skylab. None otherwise, and then ``skylab_notebooks`` and
+    #: ``offer_skylab`` aren't offered.
+    skylab_home: SkylabHome | None = None
+    #: The notebooks ``skylab_notebooks`` found, for ``offer_skylab`` to tell
+    #: an existing one from a new name.
+    skylab_listed: list[str] = field(default_factory=list)
+    #: Whether this answer has offered Skylab already (once an answer).
+    skylab_offered: bool = False
     #: The Knowledge Graph's course, numbered (v9.71.0): what ``read_lesson``
     #: reads and the answer's ``concepts`` index into. Empty off the course,
     #: and then ``read_lesson`` isn't offered.

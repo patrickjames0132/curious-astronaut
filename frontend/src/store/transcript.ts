@@ -51,6 +51,7 @@ import type {
   PdfPlace,
   ProvenanceEvent,
   RetrieveEvent,
+  SkylabOffer,
   SourceRef,
   TraceEvent,
   TurnScope,
@@ -827,6 +828,22 @@ const transcriptSlice = createSlice({
       prepare: keyed<Record<string, PaperRef>>(),
     },
     /**
+     * Nova's offer to continue in Skylab (the hand-off, 2026-12-27), on the
+     * answer being written.
+     *
+     * @param state  The slice state (mutated via immer).
+     * @param action Carries the offer, and the conversation in `meta`.
+     */
+    skylabOfferSet: {
+      reducer(state, action: PayloadAction<SkylabOffer, string, Keyed>) {
+        const conversation = target(state, action.meta.key)
+        if (!conversation) return
+        const msg = lastMsg(conversation)
+        if (msg?.role === 'assistant') msg.skylabOffer = action.payload
+      },
+      prepare: keyed<SkylabOffer>(),
+    },
+    /**
      * Clear the conversation — every turn, lectures included, since a lecture
      * is a turn.
      *
@@ -906,6 +923,7 @@ export const {
   turnScopeStamped,
   provenanceSet,
   paperRefsSet,
+  skylabOfferSet,
   chatCleared,
   conversationModelSet,
 } = transcriptSlice.actions

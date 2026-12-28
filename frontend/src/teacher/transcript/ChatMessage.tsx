@@ -39,6 +39,8 @@ import { splitAttached } from '../../mentions/attachments'
 import ResponseTimer from '../ResponseTimer'
 import Switch from '../../ui/Switch'
 import SendGlyph from '../../ui/SendGlyph'
+import SkylabIcon from '../../skylab/SkylabIcon'
+import { offerName } from '../../skylab/handoff'
 
 /** The edit box's switch to ask an edit where the reader is (v9.59.0), and
  *  its tooltip (Patrick's words). */
@@ -491,6 +493,7 @@ export default function ChatMessage({
   provider,
   onEnlarge,
   onInteractive,
+  onContinueInSkylab,
   onQuote,
   onConcept,
   activeBeat,
@@ -544,6 +547,9 @@ export default function ChatMessage({
   /** ✦ on an answer's figure (v10.11.0): ask Nova to make it interactive.
    *  Absent while Nova is answering, and the cards offer no ✦. */
   onInteractive?: (figure: AnswerFigure) => void
+  /** Continue in Skylab (the hand-off, 2026-12-27): open the notebook this
+   *  answer offers, with the chat beside it. Absent in Skylab itself. */
+  onContinueInSkylab?: () => void
   /** Light a ⟦quote⟧ of the paper being read (the Reader's, v8.45.0). */
   onQuote?: (quote: string) => void
   /** Open one of the course's lessons from a lesson step (v9.71.0). */
@@ -1037,6 +1043,27 @@ export default function ChatMessage({
                 </div>
               )}
               <AnswerVisuals visuals={message.visuals} />
+              {message.skylabOffer && onContinueInSkylab && !working && (
+                <button
+                  type="button"
+                  className="chat-skylab-offer"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onContinueInSkylab()
+                  }}
+                  title={
+                    message.skylabOffer.existing
+                      ? `Open ${message.skylabOffer.notebook} in Skylab with this chat beside it; Nova starts on it there`
+                      : `Make ${message.skylabOffer.notebook} in Skylab and open it with this chat beside it; Nova starts on it there`
+                  }
+                >
+                  <SkylabIcon size={16} />
+                  Continue in Skylab:{' '}
+                  <span className="chat-skylab-offer-name">
+                    {offerName(message.skylabOffer.notebook)}
+                  </span>
+                </button>
+              )}
             </>
           )
         })()

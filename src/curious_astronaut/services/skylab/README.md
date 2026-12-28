@@ -93,6 +93,17 @@ to the library and not to an exploration; named after the source's title as
 it is, a filename included; and **removing the source leaves the folder**,
 as an exploration's folder outlives the exploration.
 
+**Looking without making** (2026-12-27, Skylab's hand-off): Nova, asked to
+implement something outside Skylab, lists the notebooks already in the
+question's folder (`find_owned`, then `notebooks_in`) before offering a
+**Continue in Skylab** button. `find_owned` is `locate`'s look-only half:
+the same marker search, but a folder not made yet is None, since a question
+must never make folders as a side effect. The folder is made when the
+button is clicked: `open_or_create_notebook` (behind `POST
+/api/skylab/handoff`) opens the notebook Nova named, matched by its path
+below the folder, then by its file name anywhere below, case ignored, or
+makes it there.
+
 **Folders appear when a paper's Skylab card is opened** (Patrick,
 2026-12-02, loosening the OnePager's "on first write"), never for every
 paper opened, so the tree doesn't fill with empty folders. A card opened in

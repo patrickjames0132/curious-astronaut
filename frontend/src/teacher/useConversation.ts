@@ -44,6 +44,7 @@ import type {
   TurnTag,
 } from '../api'
 import { inFlight } from '../assistant/inFlight'
+import { skylabHomeOf } from '../skylab/handoff'
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../store'
 import { paperTag } from '../store/chats'
 import {
@@ -65,6 +66,7 @@ import {
   sourceRefsSet,
   provenanceSet,
   paperRefsSet,
+  skylabOfferSet,
   failedTurnDropped,
   selectChatKey,
   selectConversation,
@@ -547,6 +549,9 @@ export function useConversation() {
       )
       const mentions = await mentionContext(store.getState(), question, key)
       dispatch(turnContextSet(mentions.borrowed, key))
+      // Where it would continue in Skylab (the hand-off, 2026-12-27): the
+      // graph's paper, or the exploration's own folder with none open.
+      const home = skylabHomeOf(store.getState(), graphTag(store.getState(), seedNode))
       // Stamp the turn with the graph it is about, while that is still what is
       // on screen. Skipped graph-free: there is no graph to name, and an
       // answer over the library alone is not made clearer by saying so.
@@ -627,6 +632,7 @@ export function useConversation() {
               source_ids: sourceIds,
               history,
               thread_context: mentions.context,
+              skylab_home: home,
               ...askFilters(turnFilters),
               ...(quick && { quick: true }),
               ...(figure && { figure }),
@@ -661,6 +667,7 @@ export function useConversation() {
               onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
               onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),
               onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),
+              onSkylabOffer: (offer) => dispatch(skylabOfferSet({ ...offer, home }, key)),
               onCited: (ids) => {
                 dispatch(citedSet(ids, key))
                 // The highlight and the active-turn mark are about the screen,
@@ -696,6 +703,7 @@ export function useConversation() {
               source_ids: sourceIds,
               history,
               thread_context: mentions.context,
+              skylab_home: home,
               ...askFilters(filters),
               ...(quick && { quick: true }),
               ...(figure && { figure }),
@@ -706,6 +714,7 @@ export function useConversation() {
               onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
               onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),
               onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),
+              onSkylabOffer: (offer) => dispatch(skylabOfferSet({ ...offer, home }, key)),
               onTrace: (trace) => dispatch(traceAdded(trace, key)),
               onFigure: (figure) => dispatch(figureAdded(figure, key)),
               onVisual: (visual) => dispatch(visualAdded(visual, key)),

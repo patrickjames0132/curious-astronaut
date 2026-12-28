@@ -2,7 +2,7 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  * Description: Nova's run mode and budget (Skylab stage 5) — Ask by default, kept in this browser,
- *   each budget clamped to its bounds, and the spike's flag read once as the starting mode.
+ *   each budget clamped to its bounds, the spike's old flag ignored and cleared.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { afterEach, expect, it } from 'vitest'
@@ -34,14 +34,11 @@ it('keeps a change in this browser, each budget clamped', () => {
   expect(runSettings().budget.runs).toBe(100)
 })
 
-it('starts from the spike’s flag, then forgets it', () => {
+it('starts in Accept edits, ignoring and clearing the spike’s old flag', () => {
   localStorage.setItem('skylab.runMode', 'autonomous')
   reloadRunSettingsForTest()
-  expect(runSettings().mode).toBe('autonomous')
-  setRunSettings({ budget: { attempts: 5 } })
+  expect(runSettings()).toEqual({ mode: 'ask', budget: DEFAULT_BUDGET })
   expect(localStorage.getItem('skylab.runMode')).toBeNull()
-  reloadRunSettingsForTest()
-  expect(runSettings()).toMatchObject({ mode: 'autonomous', budget: { attempts: 5 } })
 })
 
 it('falls back to the defaults over broken storage', () => {

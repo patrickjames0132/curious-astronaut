@@ -1058,3 +1058,91 @@ def locate_source(source_id: str, source_title: str | None = None) -> str:
         library = _new_owned_folder(files, "", {"kind": "library", "id": "library"}, LIBRARY_FOLDER, LIBRARY_FOLDER)
     owner = {"kind": "source", "id": source_id, **({"title": source_title} if source_title else {})}
     return _new_owned_folder(files, library, owner, source_title or "", "Untitled source")
+
+
+def find_owned(exploration_id: str = "", paper_id: str = "", source_id: str = "") -> str | None:
+    """The folder a paper, a library source or an exploration owns, never made.
+
+    The look-only half of :func:`locate` and :func:`locate_source`, for Nova
+    asking what notebooks are already there (the Skylab hand-off,
+    2026-12-27): a question must not make folders as a side effect, so one
+    not made yet is simply None.
+
+    Args:
+        exploration_id: The exploration; '' for none (an unsaved one).
+        paper_id: The paper, inside that exploration; '' for the
+            exploration's own folder.
+        source_id: A library source, instead of a paper.
+
+    Returns:
+        The folder's workspace-relative path, or None when it isn't there.
+    """
+    if source_id:
+        wanted = {"kind": "source", "id": source_id}
+    elif not exploration_id:
+        return None
+    elif paper_id:
+        wanted = {"kind": "paper", "id": paper_id, "exploration": exploration_id}
+    else:
+        wanted = {"kind": "exploration", "id": exploration_id}
+    return next(
+        (
+            folder
+            for folder, marker in _marked_folders(store())
+            if all(marker.get(key) == value for key, value in wanted.items())
+        ),
+        None,
+    )
+
+
+def notebooks_in(folder: str) -> list[str]:
+    """The notebooks at any depth in a folder, relative to it, sorted.
+
+    Args:
+        folder: The workspace-relative folder.
+
+    Returns:
+        Their paths below ``folder`` (``dqn.ipynb``, ``old/try.ipynb``).
+    """
+    prefix = f"{folder}/" if folder else ""
+    return sorted(
+        entry.path.removeprefix(prefix)
+        for entry in _walk_files(store(), folder)
+        if _suffix(entry.name) == NOTEBOOK_SUFFIX
+    )
+
+
+def open_or_create_notebook(folder: str, name: str) -> tuple[str, bool]:
+    """The notebook a hand-off lands on: one already in the folder, or a new one.
+
+    ``name`` is what Nova chose (the Skylab hand-off, 2026-12-27): a
+    notebook it found with :func:`notebooks_in`, given as its path below the
+    folder, or a name for a new one. An existing one is matched by that path
+    first, then by its file name anywhere below, case ignored, so
+    ``DQN.ipynb`` finds ``old/dqn.ipynb``; nothing matching makes a new one,
+    numbered if its name is taken.
+
+    Args:
+        folder: The workspace-relative folder ("" is the root).
+        name: The notebook's path below the folder, or a new name, with or
+            without ``.ipynb``.
+
+    Returns:
+        ``(path, created)``: the notebook's workspace-relative path, and
+        whether it was just made.
+    """
+    wanted = name.strip().strip("/")
+    if not wanted.casefold().endswith(NOTEBOOK_SUFFIX):
+        wanted += NOTEBOOK_SUFFIX
+    existing = notebooks_in(folder)
+    match = next((each for each in existing if each.casefold() == wanted.casefold()), None)
+    if match is None:
+        leaf = wanted.rsplit("/", 1)[-1].casefold()
+        match = next(
+            (each for each in sorted(existing, key=lambda each: each.count("/")) if each.rsplit("/", 1)[-1].casefold() == leaf),
+            None,
+        )
+    if match is not None:
+        return join(folder, match), False
+    stem = wanted.rsplit("/", 1)[-1].removesuffix(NOTEBOOK_SUFFIX)
+    return create_notebook(folder, stem).path, True

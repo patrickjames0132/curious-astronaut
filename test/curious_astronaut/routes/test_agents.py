@@ -19,6 +19,7 @@ import pytest
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators.assistant import context as assistant_context
 from curious_astronaut.agents.orchestrators.assistant import main as assistant_main
+from curious_astronaut.agents.orchestrators.researcher.tools import SkylabHome
 from curious_astronaut.config import config
 
 SEED = {
@@ -967,3 +968,30 @@ def test_the_skylab_view_shows_the_paper_it_read(client, monkeypatch):
         },
     )
     assert shown[1:] == [("token", {"text": "ok"}), ("done", {})]
+
+
+def test_a_question_outside_skylab_carries_its_skylab_home(client, monkeypatch):
+    """The Skylab hand-off (2026-12-27): with a Jupyter server set, every
+    view but Skylab's lends the researcher where the question would continue
+    in Skylab; with none set, or in Skylab itself, nothing."""
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen.clear()
+        seen.update(kwargs)
+        yield events.Token(text="ok")
+
+    patch_agents(monkeypatch, fake_run)
+    home = {"exploration": {"id": "exp-1", "name": "Deep RL"}, "paper": {"id": "seed01"}}
+    asked = {"question": "implement it", "view": citations(), "skylab_home": home}
+    client.post("/api/assistant", json=asked).data
+    assert seen["skylab_home"] is None
+    monkeypatch.setattr(config.skylab.kernel_server, "url", "http://127.0.0.1:8888")
+    client.post("/api/assistant", json=asked).data
+    assert seen["skylab_home"] == SkylabHome(exploration_id="exp-1", paper_id="seed01")
+    general = {"question": "implement it", "view": {"kind": "general"}}
+    client.post("/api/assistant", json=general).data
+    assert seen["skylab_home"] == SkylabHome()
+    skylab_view = {"kind": "skylab", "file": "scratch.md", "content": "x"}
+    client.post("/api/assistant", json={**asked, "view": skylab_view}).data
+    assert "skylab_home" not in seen

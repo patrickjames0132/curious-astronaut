@@ -202,7 +202,10 @@ An exploration is **a set of papers plus several chats** (the OnePager's
   `TurnTag`): a paper thread and its tool, or no tag for General. A label
   reads the paper's current title (`tagLabel`), falling back to the title
   stamped on the tag once the paper is deleted. `workspace.openTag` goes
-  there: the paper on that tool, or the chat itself.
+  there: the paper on that tool, or the chat itself. Any tag that goes
+  somewhere outside Skylab closes Skylab (`requestSkylabClose`; Patrick,
+  2026-12-27), even onto the view already behind it, which the shell's own
+  thread-or-tool check would miss.
 - **A chat's choices are saved with it** (`ChatChoices` on its thread,
   `chatChoicesSet`, `chatChoices`; Patrick, 2026-12-24): its model, its
   unchecked 📚 Sources and its ▽ Paper filters, so each lasts as long as

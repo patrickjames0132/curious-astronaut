@@ -29,6 +29,12 @@ transcript/
 
 ## The pieces
 
+- **Continue in Skylab** (2026-12-27) — an answer that offers to take a
+  request to implement something into a notebook (`ChatMsg.skylabOffer`)
+  ends with a button naming it, under its visuals, once the answer is done.
+  `Teacher` lends the click (`onContinueInSkylab`) everywhere but Skylab;
+  what it does is `skylab/handoff`'s (its README section in
+  `skylab/README.md`).
 - **`AnswerVisuals`** (v10.11.0) — the interactive visuals Nova asked the
   visualizer for with its `make_interactive` tool, under the answer's prose
   (`ChatMessage` renders it after the figures). Each sits under a credit

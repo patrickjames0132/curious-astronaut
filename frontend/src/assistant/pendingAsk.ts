@@ -13,6 +13,11 @@
  * it, through the ordinary path, once the view is ready: its graph built,
  * its paper loaded.
  *
+ * **Skylab's hand-off waits here too** (2026-12-27): Continue in Skylab
+ * opens a notebook and leaves Nova's task for it, asked by the panel beside
+ * the notebook once its file is on screen. A Skylab tag names a file, not a
+ * thread, so it matches by its path.
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
@@ -53,7 +58,8 @@ export function takeArrival(chatKey: string, tag: TurnTag | undefined): string |
   const here =
     pending.chatKey === chatKey &&
     pending.tag.threadId === tag.threadId &&
-    pending.tag.tool === tag.tool
+    pending.tag.tool === tag.tool &&
+    (pending.tag.tool !== 'skylab' || pending.tag.path === tag.path)
   if (!here) return null
   const { question } = pending
   pending = null

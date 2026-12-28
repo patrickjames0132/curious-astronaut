@@ -61,6 +61,9 @@ export function askSkylab(request: AssistantQuestion) {
     // spun while Nova worked, only while a cell ran), and what it changes is
     // reviewed together once it ends: Keep all or Revert all (step 4).
     const session = autonomous ? existingSession(file.path) : undefined
+    // A question asked the moment the notebook opens (Skylab's hand-off,
+    // 2026-12-27) can beat its kernel: wait for it, or Nova couldn't run.
+    const kernel = file.kernel?.() ?? (session ? await session.ensureKernel() : null)
     const release = session ? session.beginNovaAnswer() : () => {}
     try {
       await dispatch(
@@ -74,7 +77,7 @@ export function askSkylab(request: AssistantQuestion) {
                 file: file.path,
                 content: file.content(),
                 focus: focus?.index,
-                kernel: file.kernel?.() ?? undefined,
+                kernel: kernel ?? undefined,
                 runMode: autonomous ? 'autonomous' : 'ask',
                 budget: autonomous ? run.budget : undefined,
               },

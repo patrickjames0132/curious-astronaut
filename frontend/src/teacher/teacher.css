@@ -1186,6 +1186,34 @@
   color: var(--accent);
 }
 
+/* Continue in Skylab (the hand-off, 2026-12-27): Nova's offer to take a
+   request to implement something into a notebook, in Skylab's purple, the
+   beaker beside it as on the rail and the paper's card. */
+.chat-skylab-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 12px 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--skylab-ink) 60%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--skylab-ink) 10%, transparent);
+  color: var(--skylab-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.chat-skylab-offer:hover {
+  border-color: var(--skylab-ink);
+  background: color-mix(in srgb, var(--skylab-ink) 18%, transparent);
+}
+.chat-skylab-offer-name {
+  font-weight: 600;
+}
+
 /* What a turn was scoped to, when the message or the selection chose it.
    Same register as the routed line below: an account, not a control. */
 .chat-scoped {
