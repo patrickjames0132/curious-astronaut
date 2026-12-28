@@ -919,6 +919,51 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **Settings' agent tabs scroll sideways instead of stacking** — from
+      Patrick, 2026-12-28. Agent Settings has a tab per agent, and with
+      nine of them the row wraps onto a second line
+      (`.settings-agent-tabs` in `settings/settings.css` is
+      `flex-wrap: wrap`). Keep it to one row that scrolls sideways, with the
+      selected tab scrolled into view (the arrow keys move through them
+      already) and something at the edge that says there is more.
+
+- [ ] **A Settings section for Lookout** — from Patrick, 2026-12-28, who
+      asked whether the notification sound belongs among the agents'
+      settings. All of Lookout's settings sit on the Sentinel tab of Agent
+      Settings today, though only the model is about the agent. Proposed
+      split, to confirm when built:
+      - **Lookout, its own section** (as Frontier and Skylab have): Check
+        automatically, Sound, Watch explorations opened in the last, Papers
+        kept per exploration, Related papers from.
+      - **Sentinel's tab keeps Model**, beside every other agent's.
+      - Moving the rows needn't move the config: they can stay in the
+        `sentinel` agent's `extras`. Any hint or doc that sends a reader to
+        Sentinel's tab for them follows.
+
+- [ ] **Shorter descriptions on the paper's home cards** — from Patrick,
+      2026-12-28. The cards have grown thick because of Frontier's
+      description, which lists everything the card does in about 55 words
+      where the others take 20 to 25 (`CARDS` in `tools/ToolCards.tsx`).
+      Trim it to the others' length or less, and look over the rest at the
+      same time.
+
+- [ ] **Animated loading indicators on the rail, for each paper and
+      source** — from Patrick, 2026-12-28. The rail's three dots
+      (`SessionRow`'s `working`) show only while Nova is answering in a
+      chat. A paper's other work (a graph building, a Knowledge Graph
+      lesson, Criticisms gathering, Frontier looking, the Reader reading
+      it in) shows only on its home's cards, so it can't be seen from
+      elsewhere. Show it on the paper's own row, and on a source's.
+      - **The signals mostly exist**: `tools/busy`'s keys, which those cards'
+        spinners read (see `ToolCards.tsx`).
+      - **An earlier, bigger version was dropped**: "Status words on the
+        rail" (filed 2026-12-22, dropped 2026-12-23) named each kind of
+        work and cycled through the words, and its word-change animation
+        never felt right. Its stash is gone; its notes are in `git show
+        b1f9eded`. This ticket asks for an indicator, not words.
+      - **To settle when built:** whether a collapsed exploration shows its
+        papers' work on its own row.
+
 - [ ] **What a near-empty exploration shows** — from Patrick,
       2026-12-23, a follow-up to Sources in Explorations (v10.7.0). An
       exploration opens its seed paper today, and after that ticket one with
