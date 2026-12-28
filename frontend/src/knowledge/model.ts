@@ -20,23 +20,27 @@
 
 import type {
   AnswerFigure,
+  ContentsPart,
   KnowledgeChild,
   KnowledgeKind,
   KnowledgePaper,
+  KnowledgeSection,
   KnowledgeStep,
   LessonGrounding,
   PaperRef,
 } from '../api'
 import type { VisualChat } from '../visuals/jobs'
 
-/** A node's kind: the paper, a concept, or a synthesis (v8.23.0). */
+/** A node's kind: the paper, a concept, a section of the document
+ *  (2026-12-27), or a synthesis (v8.23.0). */
 export type KnowledgeNodeKind = KnowledgeKind | 'synthesis'
 
 /** One thing to learn: the paper itself (`kind: 'paper'`, the root), a
  *  concept, or a synthesis of several concepts. */
 export interface KnowledgeNode {
   /** Its identity, from `nameKey`: one concept is one node, however it is
-   *  reached. A synthesis's carries `SYNTHESIS_PREFIX`, so it never meets a concept's. */
+   *  reached. A synthesis's carries `SYNTHESIS_PREFIX`, so it never meets a
+   *  concept's, and a section's is `SECTION_PREFIX` and its ref (`childId`). */
   id: string
   title: string
   kind: KnowledgeNodeKind
@@ -48,6 +52,8 @@ export interface KnowledgeNode {
   why?: string
   /** The paper's details — on the root only. */
   paper?: KnowledgePaper
+  /** Where a section sits in the document (2026-12-27) — on sections only. */
+  section?: KnowledgeSection
   /** True once it has been broken down (it may have no prerequisites). */
   expanded?: boolean
   /**
@@ -153,7 +159,26 @@ export interface KnowledgeMap {
    * its own breakdown, and its check-off.
    */
   archive?: Record<string, ArchivedNode>
+  /**
+   * How the paper's own breakdown was made (2026-12-28, the graph controls'
+   * Concepts | Contents switch): its concepts, or its document's chapters
+   * and sections. Absent on a course from before, or not yet broken down;
+   * `breakdownBy` reads it off the breakdown then.
+   */
+  by?: BreakdownBy
+  /** False once the document turned out to have no contents to read, so the
+   *  switch goes; absent while that isn't known. */
+  hasContents?: boolean
+  /**
+   * The course as the other way left it (2026-12-28), kept whole while this
+   * one shows, so switching back brings it back as it was, with no call.
+   */
+  other?: KnowledgeMap
 }
+
+/** How a document is first broken down: into the concepts it needs, or
+ *  into its own chapters and sections (2026-12-28). */
+export type BreakdownBy = 'concepts' | 'contents'
 
 /** A deleted concept, as it was when it went. */
 export interface ArchivedNode extends KnowledgeNode {
@@ -256,6 +281,35 @@ export function nameKey(name: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
+}
+
+/** Prefixed to a section's ref for its id (2026-12-27), so it never meets a
+ *  concept's: a chapter called "Dynamic Programming" and the concept are two. */
+export const SECTION_PREFIX = 'section:'
+
+/**
+ * The id a breakdown's child has on the course: a concept's from its name
+ * (`nameKey`), a section's from its ref, since two chapters' sections can
+ * share a title (2026-12-27).
+ *
+ * @param child A concept or section from a breakdown.
+ * @returns Its node id.
+ */
+export function childId(child: KnowledgeChild): string {
+  return child.section ? SECTION_PREFIX + child.section.ref : nameKey(child.name)
+}
+
+/**
+ * A new node for a breakdown's child: a concept, or a section with its place.
+ *
+ * @param id Its id (`childId`).
+ * @param child The child.
+ * @returns The node.
+ */
+function nodeFor(id: string, child: KnowledgeChild): KnowledgeNode {
+  return child.section
+    ? { id, title: child.name, kind: 'section', section: child.section }
+    : { id, title: child.name, kind: 'concept' }
 }
 
 /**
@@ -380,9 +434,10 @@ export function routeWhy(map: KnowledgeMap, nodeId: string): string {
  * @returns One title per node.
  */
 export function courseNames(map: KnowledgeMap): string[] {
-  // Not the syntheses: the tutor reuses these names for concepts.
+  // Not the syntheses or sections: the tutor reuses these names for
+  // concepts, and a chapter's title is no concept's name.
   return Object.values(map.nodes)
-    .filter((node) => node.kind !== 'synthesis')
+    .filter((node) => node.kind !== 'synthesis' && node.kind !== 'section')
     .map((node) => node.title)
 }
 
@@ -739,7 +794,7 @@ export function withHiddenChange(
 export function withForgotten(map: KnowledgeMap, nodeId: string): KnowledgeMap {
   const removed = withoutItems(map, [nodeId])
   if (removed === map) return map
-  const remembers = (child: KnowledgeChild) => nameKey(child.name) !== nodeId
+  const remembers = (child: KnowledgeChild) => childId(child) !== nodeId
   const nodes = Object.fromEntries(
     Object.entries(removed.nodes).map(([id, node]) => [
       id,
@@ -770,10 +825,14 @@ function remembered(map: KnowledgeMap): KnowledgeMap {
     if (node.expanded && !node.breakdown)
       nodes[node.id] = {
         ...node,
-        breakdown: needs(map, node.id).map((edge) => ({
-          name: map.nodes[edge.to]?.title ?? edge.to,
-          why: edge.why,
-        })),
+        breakdown: needs(map, node.id).map((edge) => {
+          const section = map.nodes[edge.to]?.section
+          return {
+            name: map.nodes[edge.to]?.title ?? edge.to,
+            why: edge.why,
+            ...(section && { section }),
+          }
+        }),
       }
   return { ...map, nodes }
 }
@@ -847,7 +906,7 @@ export function missingChildren(map: KnowledgeMap, nodeId: string): KnowledgeChi
   const node = map.nodes[nodeId]
   if (!node?.breakdown) return []
   return node.breakdown.filter((child) => {
-    const id = nameKey(child.name)
+    const id = childId(child)
     if (!id || id === nodeId) return false
     if (map.edges.some((edge) => edge.from === nodeId && edge.to === id)) return false
     return !(map.nodes[id] && reaches(map, id, nodeId))
@@ -929,6 +988,80 @@ export function withBreakdownAgain(
   for (const id of Object.keys(nodes))
     if (!before.has(id)) nodes[id] = { ...nodes[id], freshLesson: true }
   return { ...relinked, nodes }
+}
+
+/**
+ * A document's parts as one child each, by the part they sit in (2026-12-27).
+ *
+ * @param parts The parts, in reading order.
+ * @returns Parent ref (`''` for the top) → its parts as breakdown children,
+ *   in order.
+ */
+function partsByParent(parts: ContentsPart[]): Map<string, KnowledgeChild[]> {
+  const byParent = new Map<string, KnowledgeChild[]>()
+  for (const part of parts) {
+    const first = part.first_page ?? null
+    const last = part.last_page ?? first
+    const child: KnowledgeChild = {
+      name: part.title,
+      why: '',
+      section: {
+        ref: part.ref,
+        level: part.level,
+        ...(first !== null && last !== null && { pages: [first, last] as [number, number] }),
+      },
+    }
+    const key = part.parent ?? ''
+    byParent.set(key, [...(byParent.get(key) ?? []), child])
+  }
+  return byParent
+}
+
+/**
+ * Lay out a document's contents under it at once (2026-12-27, its first
+ * breakdown by contents): its top parts are its breakdown, each part with
+ * parts inside it is broken down into those, and a bottom section is left to
+ * be broken down into its concepts. Patrick: the whole tree at once, "so as
+ * to not waste tokens". A part's remembered `breakdown` is its parts, so a
+ * deleted one comes back with a double-click, as a concept does.
+ *
+ * @param map The course.
+ * @param nodeId The item broken down (the paper).
+ * @param parts Its parts, in reading order.
+ * @param again Replace its breakdown, as "Break it down again" does.
+ * @returns The new map (the input is not mutated).
+ */
+export function withContents(
+  map: KnowledgeMap,
+  nodeId: string,
+  parts: ContentsPart[],
+  again = false,
+): KnowledgeMap {
+  const byParent = partsByParent(parts)
+  const top = byParent.get('') ?? []
+  let next = again ? withBreakdownAgain(map, nodeId, top) : withChildren(map, nodeId, top)
+  // Each part's own parts, top down: in reading order a parent comes first.
+  // A redo puts them on new, as `withBreakdownAgain` does its top level, never
+  // revived from the archive with the old tree's lessons.
+  for (const part of parts) {
+    const inside = byParent.get(part.ref)
+    const id = SECTION_PREFIX + part.ref
+    const parent = next.nodes[id]
+    if (!inside?.length || !parent || parent.expanded) continue
+    next = attached(
+      { ...next, nodes: { ...next.nodes, [id]: { ...parent, expanded: true, breakdown: inside } } },
+      id,
+      inside,
+      again,
+    )
+  }
+  if (!again) return next
+  const nodes = { ...next.nodes }
+  for (const part of parts) {
+    const id = SECTION_PREFIX + part.ref
+    if (nodes[id]) nodes[id] = { ...nodes[id], freshLesson: true }
+  }
+  return { ...next, nodes }
 }
 
 /**
@@ -1040,8 +1173,8 @@ export function withChildren(
   if (!parent || parent.expanded) return map
   // A concept expanded from its lesson before this breakdown (v8.25.0) stays
   // part of what it remembers.
-  const listed = new Set(children.map((child) => nameKey(child.name)))
-  const earlier = (parent.breakdown ?? []).filter((child) => !listed.has(nameKey(child.name)))
+  const listed = new Set(children.map(childId))
+  const earlier = (parent.breakdown ?? []).filter((child) => !listed.has(childId(child)))
   return attached(
     {
       ...map,
@@ -1081,8 +1214,8 @@ export function withPrerequisite(
   const linked = attached(map, parentId, [child])
   if (linked.edges.length === map.edges.length) return map
   const breakdown = parent.breakdown ?? []
-  const id = nameKey(child.name)
-  return breakdown.some((listed) => nameKey(listed.name) === id)
+  const id = childId(child)
+  return breakdown.some((listed) => childId(listed) === id)
     ? linked
     : {
         ...linked,
@@ -1108,12 +1241,11 @@ function attached(
 ): KnowledgeMap {
   let next: KnowledgeMap = { ...map, edges: [...map.edges] }
   for (const child of children) {
-    const id = nameKey(child.name)
+    const id = childId(child)
     if (!id || id === parentId) continue
     if (next.edges.some((edge) => edge.from === parentId && edge.to === id)) continue
     if (next.nodes[id] && reaches(next, id, parentId)) continue
-    if (!next.nodes[id])
-      next = fresh ? created(next, id, child.name) : revived(next, id, child.name)
+    if (!next.nodes[id]) next = fresh ? created(next, id, child) : revived(next, id, child)
     next.edges.push({ from: parentId, to: id, why: child.why })
   }
   return next
@@ -1125,14 +1257,14 @@ function attached(
  *
  * @param map The course.
  * @param id The concept's id.
- * @param title Its name.
+ * @param child The concept (or section) as the breakdown gave it.
  * @returns The map with it on.
  */
-function created(map: KnowledgeMap, id: string, title: string): KnowledgeMap {
+function created(map: KnowledgeMap, id: string, child: KnowledgeChild): KnowledgeMap {
   const { [id]: archived, ...archive } = map.archive ?? {}
   return {
     ...map,
-    nodes: { ...map.nodes, [id]: { id, title, kind: 'concept' } },
+    nodes: { ...map.nodes, [id]: nodeFor(id, child) },
     archive,
     known: archived?.wasKnown && !map.known.includes(id) ? [...map.known, id] : map.known,
   }
@@ -1145,12 +1277,12 @@ function created(map: KnowledgeMap, id: string, title: string): KnowledgeMap {
  *
  * @param map The course (its `edges` may be pushed to).
  * @param id The concept's id.
- * @param title Its name, for a new one.
+ * @param child The concept (or section), for a new one.
  * @returns The map with it on.
  */
-function revived(map: KnowledgeMap, id: string, title: string): KnowledgeMap {
+function revived(map: KnowledgeMap, id: string, child: KnowledgeChild): KnowledgeMap {
   const archived = map.archive?.[id]
-  if (!archived) return { ...map, nodes: { ...map.nodes, [id]: { id, title, kind: 'concept' } } }
+  if (!archived) return { ...map, nodes: { ...map.nodes, [id]: nodeFor(id, child) } }
   const { wasKnown, ...node } = archived
   const { [id]: _taken, ...archive } = map.archive ?? {}
   const next: KnowledgeMap = {
@@ -1160,10 +1292,10 @@ function revived(map: KnowledgeMap, id: string, title: string): KnowledgeMap {
     known: wasKnown && !map.known.includes(id) ? [...map.known, id] : map.known,
   }
   for (const child of node.breakdown ?? []) {
-    const childId = nameKey(child.name)
-    if (!next.nodes[childId] || childId === id || reaches(next, childId, id)) continue
-    if (next.edges.some((edge) => edge.from === id && edge.to === childId)) continue
-    next.edges.push({ from: id, to: childId, why: child.why })
+    const linked = childId(child)
+    if (!next.nodes[linked] || linked === id || reaches(next, linked, id)) continue
+    if (next.edges.some((edge) => edge.from === id && edge.to === linked)) continue
+    next.edges.push({ from: id, to: linked, why: child.why })
   }
   return next
 }
@@ -1235,4 +1367,133 @@ export function nextLesson(map: KnowledgeMap, currentId: string | null): string 
   if (!left.length) return null
   const position = currentId ? order.indexOf(currentId) : -1
   return left.find((id) => order.indexOf(id) > position && id !== currentId) ?? left[0]
+}
+
+/**
+ * How the paper's breakdown was made (2026-12-28): as the course says, else
+ * by what it holds (a course from before the switch).
+ *
+ * @param map The course.
+ * @returns Concepts or contents, or null while the paper isn't broken down.
+ */
+export function breakdownBy(map: KnowledgeMap): BreakdownBy | null {
+  if (map.by) return map.by
+  const root = map.nodes[map.rootId]
+  if (!root?.expanded) return null
+  const sections = needs(map, map.rootId).some((edge) => map.nodes[edge.to]?.kind === 'section')
+  return sections || root.breakdown?.some((child) => child.section) ? 'contents' : 'concepts'
+}
+
+/** A lesson's own fields, carried to the same concept in the other view. */
+const LESSON_FIELDS = [
+  'lesson',
+  'images',
+  'grounding',
+  'summary',
+  'visual',
+  'visualChat',
+  'visited',
+  'fitFor',
+] as const
+
+/**
+ * The paper alone, its lesson kept, for a breakdown the other way: what the
+ * course starts from the first time it switches.
+ *
+ * @param map The course.
+ * @returns The map with nothing under the paper.
+ */
+export function paperAlone(map: KnowledgeMap): KnowledgeMap {
+  const { expanded: _expanded, breakdown: _breakdown, ...root } = map.nodes[map.rootId]
+  const { other: _other, by: _by, ...rest } = map
+  return {
+    ...rest,
+    nodes: { [map.rootId]: root },
+    edges: [],
+    known: map.known.filter((id) => id === map.rootId),
+    openId: map.openId === map.rootId ? map.rootId : null,
+  }
+}
+
+/**
+ * Switch the paper's breakdown the other way (2026-12-28, Patrick): the
+ * course as it is now is kept whole (`other`) and the other way's shows in
+ * its place: the one kept from before, with no call, or the first time the
+ * breakdown just made (`found`). Nothing is lost going back and forth:
+ *
+ * - **The paper is one item in both**: its lesson, check-off and the rest
+ *   go with it, and only its breakdown changes.
+ * - **A concept in both views keeps what was learned of it in either**: a
+ *   lesson written in one shows in the other, and so does its check-off.
+ * - **A concept only the view going away holds** waits in the archive, so a
+ *   breakdown in this view naming it brings it back as it was (`revived`).
+ *
+ * A document with no contents gives concepts when asked for contents: the
+ * course then stays as it is, knowing there are none (`hasContents`).
+ *
+ * @param map The course.
+ * @param by The way to switch to.
+ * @param found The breakdown made that way, the first time (none kept).
+ * @returns The new map (the input is not mutated); unchanged when it
+ *   already shows that way, or there is nothing to switch to.
+ */
+export function withSwitched(
+  map: KnowledgeMap,
+  by: BreakdownBy,
+  found?: { children: KnowledgeChild[]; sections?: ContentsPart[] },
+): KnowledgeMap {
+  const current = breakdownBy(map)
+  if (current === by) return map
+  const kept = map.other && breakdownBy(map.other) === by ? map.other : null
+  let incoming: KnowledgeMap
+  if (kept) incoming = kept
+  else if (!found) return map
+  else if (by === 'contents' && !found.sections?.length) return { ...map, hasContents: false }
+  else {
+    const base = paperAlone(map)
+    incoming = found.sections?.length
+      ? withContents(base, map.rootId, found.sections)
+      : withChildren(base, map.rootId, found.children)
+  }
+  const { other: _other, ...leaving } = map
+  const shelf: KnowledgeMap = { ...leaving, ...(current && { by: current }) }
+  // The paper, as it is now, with the incoming view's breakdown.
+  const incomingRoot = incoming.nodes[map.rootId]
+  const { expanded: _expanded, breakdown: _breakdown, ...paper } = map.nodes[map.rootId]
+  const nodes: Record<string, KnowledgeNode> = {
+    ...incoming.nodes,
+    [map.rootId]: {
+      ...paper,
+      ...(incomingRoot?.expanded && { expanded: true }),
+      ...(incomingRoot?.breakdown && { breakdown: incomingRoot.breakdown }),
+    },
+  }
+  const known = new Set(incoming.known)
+  if (map.known.includes(map.rootId)) known.add(map.rootId)
+  else known.delete(map.rootId)
+  const archive: Record<string, ArchivedNode> = { ...incoming.archive }
+  for (const node of Object.values(map.nodes)) {
+    if (node.id === map.rootId || node.kind === 'synthesis') continue
+    const there = nodes[node.id]
+    if (there) {
+      // In both: what was learned in the view going away comes along.
+      if (!there.lesson && node.lesson) {
+        const carried: Partial<KnowledgeNode> = {}
+        for (const field of LESSON_FIELDS)
+          if (node[field] !== undefined) Object.assign(carried, { [field]: node[field] })
+        nodes[node.id] = { ...there, ...carried }
+      }
+      if (map.known.includes(node.id)) known.add(node.id)
+    } else archive[node.id] = { ...node, ...(map.known.includes(node.id) && { wasKnown: true }) }
+  }
+  return {
+    ...incoming,
+    nodes,
+    known: [...known],
+    archive,
+    openId: map.openId && nodes[map.openId] ? map.openId : null,
+    by,
+    hasContents: by === 'contents' ? true : map.hasContents,
+    other: shelf,
+  }
 }

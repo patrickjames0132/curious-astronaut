@@ -446,6 +446,10 @@
 .lesson-kicker.concept {
   color: var(--knowledge-concept-ink);
 }
+/* A section of the document (2026-12-27): amber, as on the canvas. */
+.lesson-kicker.section {
+  color: var(--knowledge-section-ink);
+}
 /* A synthesis (v8.23.0): teal, as on the canvas. */
 .lesson-kicker.synthesis {
   color: var(--knowledge-synthesis-ink);
@@ -1124,4 +1128,28 @@ button.lesson-grounding-paper:focus-visible {
 .lesson-visual .vis-tutor {
   max-width: none;
   margin: 0;
+}
+
+/* The controls' Break down by row (2026-12-28): its note when a switch
+   couldn't happen, and its choices dimmed while the paper breaks down. */
+.knowledge-controls .ctrl-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.knowledge-controls .layout-toggle button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* The card over the canvas while the paper breaks down (2026-12-28): room
+   for its ✕ (`.overlay-close`), as the error card has. */
+.knowledge-breaking {
+  padding-right: 40px;
+}
+/* Its dimming stays on the canvas (Patrick: the ↑ over the tool dimmed with
+   it, where the Citation Graph's stays lit): the canvas is a stacking
+   context of its own, so nothing in it rises over the app's overlays. */
+.knowledge-canvas {
+  isolation: isolate;
 }

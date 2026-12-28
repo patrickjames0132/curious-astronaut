@@ -594,6 +594,8 @@ export default function KnowledgePanel({
   if (!node) return null
   const isRoot = node.id === map.rootId
   const isSynthesis = node.kind === 'synthesis'
+  // A part of the document (2026-12-27), headed in its amber.
+  const isSection = node.kind === 'section'
   const groups = connectionsOf(map, node.id)
   // What its breakdown gave that has since been deleted (v8.23.0).
   const missing = missingChildren(map, node.id)
@@ -656,7 +658,7 @@ export default function KnowledgePanel({
           the tools floated over its text before. */}
       <header className={`lesson-head${scrolled ? ' scrolled' : ''}`}>
         <p
-          className={`lesson-kicker ${known ? 'known' : isSynthesis ? 'synthesis' : isRoot ? 'paper' : 'concept'}`}
+          className={`lesson-kicker ${known ? 'known' : isSynthesis ? 'synthesis' : isRoot ? 'paper' : isSection ? 'section' : 'concept'}`}
         >
           {/* "Known" is always in the markup so the switch can animate it in:
               the word makes room, then rises in (knowledge.css). Hidden from
@@ -664,7 +666,7 @@ export default function KnowledgePanel({
           <span className="kicker-known" aria-hidden={!known}>
             Known{'\u00a0'}
           </span>
-          {isSynthesis ? 'Synthesis' : isRoot ? 'Paper' : 'Concept'}
+          {isSynthesis ? 'Synthesis' : isRoot ? 'Paper' : isSection ? 'Section' : 'Concept'}
         </p>
         {/* The header's tools (v8.26.0): Known, the ⋮ menu, ✕. Known moved up
           from the footer, where it said again what the kicker says. */}

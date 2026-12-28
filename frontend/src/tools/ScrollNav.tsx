@@ -59,6 +59,8 @@ export function useAtTop(pane: RefObject<HTMLElement | null>, key?: unknown): bo
  * @param props.tool The tool drawing it.
  * @param props.paperTitle The thread's title, for the ↑'s tooltip.
  * @param props.topTitle Back to top's tooltip, naming what it goes to the top of.
+ * @param props.scrolledAway The reader has scrolled the page by hand since the
+ *   way back was set: until then the way back shows wherever the page is.
  * @param props.onTop Go back to the top.
  * @returns The button, in its `.tool-nav`.
  */
@@ -68,6 +70,7 @@ export default function ScrollNav({
   tool,
   paperTitle,
   topTitle,
+  scrolledAway = true,
   onTop,
 }: {
   atTop: boolean
@@ -75,6 +78,7 @@ export default function ScrollNav({
   tool: ThreadTool
   paperTitle: string
   topTitle: string
+  scrolledAway?: boolean
   onTop: () => void
 }) {
   // The thread's own move to its cards: a library source's isn't the
@@ -92,7 +96,10 @@ export default function ScrollNav({
           the reader scrolls away, and at the top. */}
       {fromSkylab && (atTop || !trip?.scrolledAway) ? (
         <SkylabReturnPill threadId={thread.id} />
-      ) : showUp && thread.returnTo?.from === tool ? (
+      ) : (showUp || !scrolledAway) && thread.returnTo?.from === tool ? (
+        // Opened at a place (a lesson's section, 2026-12-27), the way back
+        // shows where it landed, as Back to Skylab does, until the reader
+        // scrolls away (Patrick: not Back to top straight away).
         <ReturnPill to={thread.returnTo.tool} />
       ) : showUp ? (
         <button

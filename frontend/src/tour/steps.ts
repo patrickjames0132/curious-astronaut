@@ -939,7 +939,11 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'lesson in a panel beside the graph; click it again, or press Esc, to close it ' +
       '(Settings → Graphs → Knowledge Graph can have each new item’s lesson written before ' +
       'you click). While it’s open its links stay lit: point at a lit node to see its links in turn. ' +
-      'Double-click a node to break it down into what it needs, as deep as you like.',
+      'Double-click a node to break it down into what it needs, as deep as you like. ' +
+      'A paper starts with the concepts it needs, a book from your library with its own ' +
+      'chapters and sections, in amber, all at once (muted until opened); break down a ' +
+      'section with none inside it for the concepts it needs. The course controls switch ' +
+      'between the two.',
   },
   {
     target: '[data-tour="lesson-pane"]',
@@ -949,6 +953,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'What the item is, why the course needs it, and its lesson: written for this course ' +
       'the first time you open it, and kept after that. When your library covers the ' +
       'concept, the lesson builds on it, and a provenance line under it shows which passages. ' +
+      'A section’s lesson is taught from its own text, and its line opens the Reader there. ' +
       'While it’s being written, “■ Stop writing” at the bottom stops it.',
   },
   {
@@ -1025,9 +1030,10 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     target: '[data-tour="knowledge-legend"]',
     title: 'Reading the graph',
     body:
-      'The legend names it all: the paper, concepts, the “depends on” arrow, and a ' +
-      'concept’s states — grey and new until its lesson is written or you break it down, ' +
-      'then violet, and ' +
+      'The legend names it all: the paper, its sections when it was broken down by its ' +
+      'contents, concepts, the “depends on” arrow, and a ' +
+      'concept’s states — a muted violet and new until its lesson is written or you break it ' +
+      'down, then violet (a section likewise muted amber until opened, then amber), and ' +
       'green once you know it. Zoomed out, only the paper and the item you have open ' +
       'are named; zoom in to name them all, or point at any node for its name.',
   },
@@ -1057,7 +1063,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'controls',
     title: 'The course controls',
     body:
-      'These controls switch the course between a Graph, where lessons’ pictures float ' +
+      'These controls break the paper down by its Concepts or its Contents (its own ' +
+      'chapters and sections, for a document that has them; switching back and forth ' +
+      'loses nothing), and switch the course between a Graph, where lessons’ pictures float ' +
       'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
       'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
       'foundations at the bottom, the paper on top, an arrow up its side from Foundational to ' +

@@ -1111,7 +1111,7 @@ export interface CourseContext {
      *  concepts name, and what the course lights. */
     id: string
     title: string
-    kind: 'paper' | 'concept' | 'synthesis'
+    kind: 'paper' | 'concept' | 'section' | 'synthesis'
     known?: boolean
     /** The reader picked it (v9.71.0): Nova grounds its answer in its lesson. */
     chosen?: boolean

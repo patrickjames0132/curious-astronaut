@@ -25,9 +25,11 @@ const THREAD = { id: 't1', title: 'DQN', data: {} } as unknown as ThreadRecord
  * The nav's buttons, by name.
  *
  * @param atTop Whether the page is at its top.
+ * @param thread The thread.
+ * @param scrolledAway Whether the reader has scrolled by hand since the way back was set.
  * @returns Their accessible names.
  */
-function buttons(atTop: boolean, thread: ThreadRecord = THREAD) {
+function buttons(atTop: boolean, thread: ThreadRecord = THREAD, scrolledAway?: boolean) {
   const store = configureStore({ reducer: { explorations } })
   render(
     <Provider store={store}>
@@ -37,6 +39,7 @@ function buttons(atTop: boolean, thread: ThreadRecord = THREAD) {
         tool="reader"
         paperTitle="DQN"
         topTitle="Back to the top of the paper"
+        scrolledAway={scrolledAway}
         onTop={() => {}}
       />
     </Provider>,
@@ -72,4 +75,16 @@ it('shows Back to Skylab where a Skylab link landed the Reader, until scrolled a
   act(() => tripScrolledAway('t2'))
   cleanup()
   expect(buttons(false)).toEqual(['Back to Skylab'])
+})
+
+it("shows a tool's way back where its link landed the Reader, until scrolled away", () => {
+  const opened = { ...THREAD, tool: 'reader', returnTo: { tool: 'knowledge', from: 'reader' } }
+  const thread = opened as ThreadRecord
+  // A lesson's section opened mid-paper: Back to Knowledge Graph, not Back to top.
+  expect(buttons(false, thread, false)).toEqual(['Back to Knowledge Graph'])
+  cleanup()
+  // Scrolled away by hand: Back to top; at the top again, the way back.
+  expect(buttons(false, thread, true)).toEqual(['Back to top'])
+  cleanup()
+  expect(buttons(true, thread, true)).toEqual(['Back to Knowledge Graph'])
 })

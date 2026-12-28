@@ -12,7 +12,8 @@
  * Graph's "Size graphs automatically": it only decides *when* the frontend
  * asks for a lesson, which it already knows how to do (`useLessons`). So is
  * how many it writes at once (Patrick: a number to play with, 1 to 12, 2 by
- * default). Here live the small store for both and the pure choice of what
+ * default). Sections of a paper or book (2026-12-27) are left to the reader:
+ * a contents breakdown lays out a hundred at once. Here live the small store for both and the pure choice of what
  * to write next (`nextToWrite`); `KnowledgeNetwork` runs it.
  *
  * Authors:
@@ -157,7 +158,9 @@ export function nextToWrite(
   const known = new Set(map.known)
   const fresh = courseOrder(map).filter((id) => {
     const node = map.nodes[id]
-    return node && !node.lesson && !node.visited && !known.has(id)
+    // Not a section (2026-12-27): a book's contents arrive a hundred at a
+    // time, each lesson reading its own pages, so they wait to be opened.
+    return node && node.kind !== 'section' && !node.lesson && !node.visited && !known.has(id)
   })
   const room = limit - fresh.filter((id) => writing(id)).length
   if (room <= 0) return []

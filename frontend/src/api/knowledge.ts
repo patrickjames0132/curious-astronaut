@@ -18,8 +18,9 @@ import type { AnswerFigure, FoundSource, SourceRef } from './agents'
 import type { Provider } from './graph'
 import { readSSE } from './sse'
 
-/** What a course item is: the paper the course is about, or a concept it needs. */
-export type KnowledgeKind = 'paper' | 'concept'
+/** What a course item is: the paper the course is about, a concept it needs,
+ *  or a section of the paper or book (2026-12-27), from its contents. */
+export type KnowledgeKind = 'paper' | 'concept' | 'section'
 
 /** One step of the path the tutor is told about. */
 export interface KnowledgeStep {
@@ -38,10 +39,43 @@ export interface KnowledgePaper {
   authors?: string | null
 }
 
-/** A prerequisite concept as the tutor returns it. */
+/** Where a section sits in its document (2026-12-27). */
+export interface KnowledgeSection {
+  /** The Reader's ref: `pdf:<n>` for the PDF's n-th contents entry, else the
+   *  arXiv render's section id. Its identity: two chapters' sections can
+   *  share a title. */
+  ref: string
+  /** 1 for a top part (a chapter, or a book's Part I). */
+  level: number
+  /** The pages it spans in the PDF, first and last. */
+  pages?: [number, number]
+}
+
+/** A prerequisite concept as the tutor returns it, or since 2026-12-27 a
+ *  section of the document, as its contents list it (`section` set). */
 export interface KnowledgeChild {
   name: string
   why: string
+  section?: KnowledgeSection
+}
+
+/** One part of a document as its first breakdown by contents gives it
+ *  (2026-12-27; the backend's `contents.Part`). */
+export interface ContentsPart {
+  ref: string
+  title: string
+  level: number
+  /** The part it sits in, by ref; null at the top. */
+  parent: string | null
+  first_page?: number | null
+  last_page?: number | null
+}
+
+/** What a breakdown gave: concepts, or for a paper or book broken down by
+ *  its contents (`by: 'contents'`, 2026-12-27) its parts. */
+export interface Breakdown {
+  children: KnowledgeChild[]
+  sections?: ContentsPart[]
 }
 
 /**
@@ -50,26 +84,31 @@ export interface KnowledgeChild {
  * @param body The item (with its provider id when it's the paper), the path
  *             above it (root first), names already in the course, and the
  *             provider the paper's references come from.
- * @param body.item The item being broken down.
+ * @param body.item The item being broken down: a section carries its ref
+ *                  and the course's paper (2026-12-27), whose text it reads.
  * @param body.path The course path above it, root first.
  * @param body.existing Names already in the course, so the tutor reuses them.
  * @param body.provider The backend the item's references come from.
  * @param body.fresh Skip the server's cached breakdown and replace it ("Break
  *                   it down again", v8.23.0).
  * @param signal Abort the request.
- * @returns The prerequisites, most essential first.
+ * @returns The prerequisites, most essential first; for a paper broken down
+ *          by its contents, its parts instead.
  * @throws With the server's message when the tutor fails.
  */
 export async function expandKnowledge(
   body: {
-    item: KnowledgeStep & { paper_id?: string }
+    item: KnowledgeStep & { paper_id?: string; arxiv_id?: string; section?: string }
     path: KnowledgeStep[]
     existing: string[]
     provider: Provider
     fresh?: boolean
+    /** How the paper breaks down (2026-12-28): its concepts (the default),
+     *  or its contents, falling back to concepts when it has none. */
+    by?: 'concepts' | 'contents'
   },
   signal?: AbortSignal,
-): Promise<KnowledgeChild[]> {
+): Promise<Breakdown> {
   const res = await request('/api/knowledge/expand', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -78,7 +117,7 @@ export async function expandKnowledge(
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Could not expand (${res.status})`)
-  return (data as { children: KnowledgeChild[] }).children
+  return data as Breakdown
 }
 
 /** A highlight the tutor judged not worth a concept (v10.4.0), and why. */
@@ -185,8 +224,11 @@ export interface LessonPictures {
 export interface LessonGrounding {
   sources: FoundSource[]
   refs: Record<string, SourceRef>
-  /** The paper's title, when the lesson was taught from its full text. */
+  /** The paper's title, when the lesson was taught from its full text, or
+   *  the document's, when a section's lesson read the section (2026-12-27). */
   paper?: string | null
+  /** Where in it that section is (2026-12-27): "§3.2.1", "pp. 47–68". */
+  place?: string | null
 }
 
 /** A lesson stream's callbacks. */
@@ -229,7 +271,8 @@ async function readLesson(res: Response, handlers: LessonHandlers): Promise<void
  * @param body The lesson's subject, why the course needs it, the path above
  *             it, the paper's abstract (for the paper's own lesson), and the
  *             course's paper (it keys the server's cache).
- * @param body.item The subject.
+ * @param body.item The subject: a section carries its ref (2026-12-27), and
+ *                  is taught from its own text.
  * @param body.why What the item above it needs it for.
  * @param body.path The course path above it, root first.
  * @param body.needed_by Every item that needs it, with why (v8.23.0), for the
@@ -245,7 +288,7 @@ async function readLesson(res: Response, handlers: LessonHandlers): Promise<void
  */
 export async function streamLesson(
   body: {
-    item: KnowledgeStep
+    item: KnowledgeStep & { section?: string }
     why: string
     path: KnowledgeStep[]
     needed_by?: KnowledgeNeed[]

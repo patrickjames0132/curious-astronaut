@@ -7,6 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it, vi } from 'vitest'
 import workspace, {
   activateThread,
+  cancelGraphBuild,
   deleteThread,
   newDockChat,
   newGeneralChat,
@@ -137,7 +138,13 @@ describe('card home', () => {
     expect(api.fetchGraphStream).not.toHaveBeenCalled()
 
     await store.dispatch(openTool('graph'))
-    expect(api.fetchGraphStream).toHaveBeenCalledWith('arxiv:DQN', 's2', false, expect.anything())
+    expect(api.fetchGraphStream).toHaveBeenCalledWith(
+      'arxiv:DQN',
+      's2',
+      false,
+      expect.anything(),
+      expect.any(AbortSignal),
+    )
     // The mock build keeps the alias as its seed id ('arxiv:DQN') while the
     // lookup resolved 'DQN': the disagreement case. The same thread still
     // owns the graph — no twin keyed by the build's id.
@@ -292,7 +299,13 @@ describe('switching the data source', () => {
 
     await store.dispatch(switchProvider('openalex'))
 
-    expect(api.fetchGraphStream).toHaveBeenCalledWith('DQN', 'openalex', false, expect.anything())
+    expect(api.fetchGraphStream).toHaveBeenCalledWith(
+      'DQN',
+      'openalex',
+      false,
+      expect.anything(),
+      expect.any(AbortSignal),
+    )
     const moved = activeThread(store)
     expect(moved.id).toBe(thread.id)
     expect(moved.identity).toBe('openalex:DQN')
@@ -316,7 +329,13 @@ describe('switching the data source', () => {
     expect(threadTool(activeThread(store))).toBe('cards')
 
     await store.dispatch(openTool('graph'))
-    expect(api.fetchGraphStream).toHaveBeenCalledWith('DQN', 'openalex', false, expect.anything())
+    expect(api.fetchGraphStream).toHaveBeenCalledWith(
+      'DQN',
+      'openalex',
+      false,
+      expect.anything(),
+      expect.any(AbortSignal),
+    )
     expect(activeThread(store).id).toBe(thread.id)
     expect(paperThreads(store)).toHaveLength(1)
   })
@@ -336,7 +355,13 @@ describe('switching the data source', () => {
     expect(activeThread(store).identity).toBe('openalex:DQN')
 
     await store.dispatch(openTool('graph'))
-    expect(api.fetchGraphStream).toHaveBeenCalledWith('DQN', 'openalex', false, expect.anything())
+    expect(api.fetchGraphStream).toHaveBeenCalledWith(
+      'DQN',
+      'openalex',
+      false,
+      expect.anything(),
+      expect.any(AbortSignal),
+    )
     // The old provider's ids mean nothing on the rebuilt graph.
     expect(store.getState().workspace.selectedNodeIds).toEqual([])
     expect(activeThread(store).id).toBe(thread.id)
@@ -1089,5 +1114,31 @@ describe('a chat’s choices, saved with it (2026-12-24)', () => {
     })
     store.dispatch(chatChoicesSet({ id: chat, choices: { paperFilters: null } }))
     expect(store.getState().explorations.byId[record.id].threads[0].choices).toBeUndefined()
+  })
+})
+
+describe('stopping a graph build (2026-12-28)', () => {
+  it("aborts the build's request, clears the card, and ignores its late answer", async () => {
+    let signal: AbortSignal | undefined
+    let finish: (graph: GraphResponse) => void = () => {}
+    vi.mocked(api.fetchGraphStream).mockImplementationOnce(
+      (_seed, _provider, _refresh, _onProgress, given) =>
+        new Promise<GraphResponse>((resolve) => {
+          signal = given
+          finish = resolve
+        }),
+    )
+    const store = makeStore()
+    store.dispatch(explorationOpened(newExploration('explore')))
+    const building = store.dispatch(loadGraph({ seed: 'DQN' }))
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    expect(store.getState().workspace.loading).toBe(true)
+    store.dispatch(cancelGraphBuild())
+    expect(signal?.aborted).toBe(true)
+    expect(store.getState().workspace.loading).toBe(false)
+    finish(graph('DQN'))
+    await building
+    expect(store.getState().workspace.graph).toBeNull()
+    expect(store.getState().workspace.error).toBeNull()
   })
 })

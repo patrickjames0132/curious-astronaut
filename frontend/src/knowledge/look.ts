@@ -20,14 +20,22 @@ export const KNOWLEDGE_COLOR = {
   root: REL_COLOR.seed,
   concept: '#b197fc',
   /** A concept not yet explored (never opened or broken down): it turns
-   *  violet once explored (v8.17.0). */
-  fresh: '#a7afbd',
+   *  violet once explored (v8.17.0). Grey until 2026-12-28, then its violet
+   *  muted (Patrick), as a new section's amber is: the hue says what an item
+   *  is, the brightness whether you've been there. */
+  fresh: '#8e86a8',
   /** A known item's fill — the citation graph's citation green. Until v8.17.0
    *  a known item was grey with a ✓ on it. */
   known: REL_COLOR.citation,
   /** A synthesis (v8.23.0): teal, a hue nothing else on the course uses. Green
    *  once known, like a concept. */
   synthesis: '#38d9a9',
+  /** A section of the paper or book (2026-12-27), from its contents: amber,
+   *  near the paper's gold since it is the paper's own part. Green once known. */
+  section: '#f59f00',
+  /** A section not yet opened (2026-12-28, Patrick): its amber muted, as a
+   *  new concept's violet is. It turns amber once opened or written. */
+  freshSection: '#b39c78',
 } as const
 
 /** A synthesis's line, a step fainter than its fill (v8.23.0). */
@@ -82,8 +90,9 @@ export interface CanvasLink {
 
 /**
  * A node's fill (v8.17.0, Patrick). A known item is **green**. A concept is
- * **grey** until it has been explored (its lesson opened or written, or
- * broken down) and **violet** after; the paper is always gold. Outlines follow the citation
+ * **muted violet** (grey until 2026-12-28) until it has been explored (its
+ * lesson opened or written, or broken down) and **violet** after; a section
+ * likewise muted amber, then amber; the paper is always gold. Outlines follow the citation
  * graph and are the views' business: black on every node, the canvas's hard
  * ink on the open one, the selection blue on picked ones. Until
  * v8.17.0 an opened item was grey and a known one grey with a ✓, and a
@@ -104,6 +113,15 @@ export function nodeLook(map: KnowledgeMap, node: KnowledgeNode): { color: strin
   // or written. A written lesson counts as explored (v9.50.0, Patrick): with
   // lessons written as items arrive, an item stayed grey with its lesson
   // ready, and the colour no longer said which lessons were there.
+  // A section is its document's part, laid out with it (2026-12-27): its own
+  // amber once opened or its lesson written, a greyed amber before
+  // (2026-12-28, Patrick: which had I read?), green once known. Not by its
+  // breakdown: a section with sections inside arrives broken down.
+  if (node.kind === 'section') {
+    const opened = (!!node.visited || !!node.lesson) && !node.freshLesson
+    const color = opened ? KNOWLEDGE_COLOR.section : KNOWLEDGE_COLOR.freshSection
+    return { color: map.known.includes(node.id) ? KNOWLEDGE_COLOR.known : color }
+  }
   const explored = (!!node.visited || !!node.expanded || !!node.lesson) && !node.freshLesson
   const base =
     node.id === map.rootId
@@ -239,6 +257,8 @@ export function labelled(
  */
 export function nodeRadius(map: KnowledgeMap, node: KnowledgeNode): number {
   if (node.kind === 'synthesis') return 6.5
+  // A chapter larger than its sections (2026-12-27), between the paper and a concept.
+  if (node.kind === 'section') return node.section?.level === 1 ? 7 : 6
   return node.id === map.rootId ? 9 : 5.5
 }
 

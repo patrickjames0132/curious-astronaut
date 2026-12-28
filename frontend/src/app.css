@@ -325,3 +325,8 @@
 .shell-body > .landing-overlays[hidden] {
   display: none;
 }
+/* A loading card with a ✕ to stop it (2026-12-28): room for the ✕, which
+   sits top-right as the error card's does. */
+.overlay-stoppable {
+  padding-right: 40px;
+}

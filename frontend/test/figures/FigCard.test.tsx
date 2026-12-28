@@ -30,6 +30,7 @@ import {
 } from '../../src/figures/openFigure'
 import { store as appStore, type RootState } from '../../src/store'
 import explorations from '../../src/store/explorations'
+import { FigureReturnContext } from '../../src/figures/figureReturn'
 import highlight from '../../src/store/highlight'
 import library from '../../src/store/library'
 import transcript from '../../src/store/transcript'
@@ -91,11 +92,22 @@ function withPaperThread(paper: string): RootState {
  * @returns The render result.
  */
 function mount(element: ReactElement, state?: RootState) {
+  return mountStore(element, state).view
+}
+
+/**
+ * Render inside a store, and hand the store back too.
+ *
+ * @param element What to render.
+ * @param state The store's state, else a fresh one.
+ * @returns The render result and the store.
+ */
+function mountStore(element: ReactElement, state?: RootState) {
   const store = configureStore({
     reducer: { workspace, transcript, highlight, library, explorations },
     preloadedState: state,
   })
-  return render(<Provider store={store}>{element}</Provider>)
+  return { view: render(<Provider store={store}>{element}</Provider>), store }
 }
 
 describe('libraryPlace', () => {
@@ -222,6 +234,61 @@ describe('FigCard', () => {
     expect(fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))).toBe(false)
     // …at the figure, and lit there by its label (v9.67.0).
     expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
+  })
+
+  it('leaves Back to Knowledge Graph when a lesson’s figure opens its own course’s Reader', () => {
+    const shown = { threadId: 'thread-1', sourceId: null, tool: 'knowledge' as const }
+    const { store } = mountStore(
+      <FigureReturnContext.Provider value={shown}>
+        <FigCard
+          figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p1' }}
+          onEnlarge={vi.fn()}
+        />
+      </FigureReturnContext.Provider>,
+      withPaperThread('p1'),
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
+    const thread = () => {
+      const state = store.getState().explorations
+      return state.byId[state.activeId].threads[0]
+    }
+    expect(thread().returnTo).toEqual({ tool: 'knowledge', from: 'reader' })
+    expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
+    cleanup()
+    // Another thread's figure leaves this one no way back.
+    const elsewhere = mountStore(
+      <FigureReturnContext.Provider value={{ ...shown, threadId: 'thread-2' }}>
+        <FigCard
+          figure={{ ...FIGURE, link: 'https://arxiv.org/abs/1312.5602', paper: 'p1' }}
+          onEnlarge={vi.fn()}
+        />
+      </FigureReturnContext.Provider>,
+      withPaperThread('p1'),
+    ).store
+    fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
+    const state = elsewhere.getState().explorations
+    expect(state.byId[state.activeId].threads[0].returnTo).toBeUndefined()
+  })
+
+  it('leaves the way back when a library course’s figure opens its own source', () => {
+    const state = withPaperThread('p1')
+    const { store } = mountStore(
+      <FigureReturnContext.Provider
+        value={{ threadId: 'thread-1', sourceId: 'src1', tool: 'knowledge' }}
+      >
+        <FigCard
+          figure={{ ...FIGURE, link: '/api/sources/src1/pdf#page=12' }}
+          onEnlarge={vi.fn()}
+        />
+      </FigureReturnContext.Provider>,
+      state,
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
+    const explorationsNow = store.getState().explorations
+    expect(explorationsNow.byId[explorationsNow.activeId].threads[0].returnTo).toEqual({
+      tool: 'knowledge',
+      from: 'reader',
+    })
   })
 
   it('keeps a ⌘-click in the app too (v9.68.0)', () => {

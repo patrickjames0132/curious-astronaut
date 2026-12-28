@@ -80,7 +80,10 @@ from .config import (
 
 log = logging.getLogger(__name__)
 
-Kind = Literal["paper", "concept"]
+#: A course item: the paper (or library source), a concept, or since
+#: 2026-12-27 a section of the document (a chapter, a section), from its
+#: contents (``services/reader/contents.py``).
+Kind = Literal["paper", "concept", "section"]
 
 
 class Step(BaseModel):
@@ -187,6 +190,18 @@ class PaperSection(BaseModel):
     text: str
 
 
+class SectionRead(BaseModel):
+    """A section's own text, for its lesson (2026-12-27)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    #: The document's title: the paper or book it is a part of.
+    document: str = ""
+    #: Where it is, for the line: ``"§3.2.1"``, ``"pp. 47–68"``.
+    place: str = ""
+
+
 class Lesson(BaseModel):
     """The lesson's structured output — a typed field so no preamble leaks in."""
 
@@ -224,8 +239,11 @@ class LessonSources(BaseModel):
     sources: list[events.FoundSource] = []
     #: What each number opens.
     refs: dict[str, events.SourceRef] = {}
-    #: The paper's title, when the lesson was taught from its full text.
+    #: The paper's title, when the lesson was taught from its full text, or
+    #: the document's, when a section's lesson read the section (2026-12-27).
     paper: str | None = None
+    #: Where in it that section is (2026-12-27): ``"§3.2.1"``, ``"pp. 47–68"``.
+    place: str | None = None
 
 
 # No model at construction: `factory.model_for` supplies it per run.
@@ -475,6 +493,21 @@ def _outline_block(outline: list[str]) -> str:
     return "OUTLINE:\n" + "\n".join(outline) + "\n\n"
 
 
+def _section_block(text: str, pages: str) -> str:
+    """A section's own text as a prompt block (2026-12-27).
+
+    Args:
+        text: The section's text, already cut to size.
+        pages: Where it is, e.g. ``"pp. 122–124"``, or empty.
+
+    Returns:
+        The block, or an empty string without a text.
+    """
+    if not text.strip():
+        return ""
+    return f"SECTION TEXT{f' ({pages})' if pages else ''}:\n{text.strip()}\n\n"
+
+
 def _key(name: str) -> str:
     """Compare names the way the course's concept identity does: case- and space-blind.
 
@@ -493,6 +526,8 @@ def expand(
     references: list[dict],
     existing: list[str],
     outline: list[str] | None = None,
+    section_text: str = "",
+    section_pages: str = "",
 ) -> list[Child]:
     """Break one course item into the concepts it needs.
 
@@ -504,6 +539,9 @@ def expand(
         existing: Names already in the course, so a repeat reuses its name.
         outline: A library source's contents headings, when the item is the
             source (2026-12-22): what it's known by in place of references.
+        section_text: A section's own text, when the item is a section of
+            the document (2026-12-27): what the breakdown is grounded in.
+        section_pages: Where that text is, e.g. ``"pp. 122–124"``.
 
     Returns:
         At most ``children`` concepts, most essential first.
@@ -515,6 +553,7 @@ def expand(
     parts = [f"ITEM: {item.title} ({item.kind})\n\n", _path_block(path)]
     parts.append(_references_block(references))
     parts.append(_outline_block(outline or []))
+    parts.append(_section_block(section_text, section_pages))
     if existing:
         parts.append("ALREADY IN THE COURSE:\n" + "\n".join(existing) + "\n\n")
     parts.append(f"List at most {limit} prerequisites.")
@@ -601,6 +640,7 @@ def lesson(
     pictures: Pictures | None = None,
     passages: list[dict] | None = None,
     full_text: str = "",
+    section: SectionRead | None = None,
 ) -> Iterator[LessonEvent]:
     """Teach one course item, streamed.
 
@@ -617,6 +657,9 @@ def lesson(
         full_text: The paper's full text when the item is the paper
             (``paper_text``, v10.27.0); it is taught from that, the abstract
             only where there is none.
+        section: A section's own text, when the item is a section of the
+            document (2026-12-27): it is taught from that, and the line under
+            it names the document and the place.
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
@@ -638,12 +681,17 @@ def lesson(
         parts.append(f"ABSTRACT: {abstract}\n\n")
     if full_text.strip():
         parts.append(f"THE PAPER'S FULL TEXT:\n{full_text.strip()}\n\n")
+    read_section = section is not None and bool(section.text.strip())
+    if section is not None and read_section:
+        where = ", ".join(part for part in (section.document, section.place) if part)
+        parts.append(f"THE SECTION'S TEXT{f' ({where})' if where else ''}:\n{section.text.strip()}\n\n")
     passages = passages or []
     if passages:
         parts.append(_library_block(passages) + LIBRARY_PROMPT + "\n\n")
     parts.append(f"Aim for about {words} words.")
 
-    deps = _image_deps(item.title, pictures, paper_lesson=item.kind == "paper")
+    # A section is the paper's own part (2026-12-27): its figures are offered too.
+    deps = _image_deps(item.title, pictures, paper_lesson=item.kind in ("paper", "section"))
     outcome: list[Lesson] = []
     if deps is None:
         yield from _stream_text(lesson_agent, "".join(parts), outcome=outcome)
@@ -655,6 +703,11 @@ def lesson(
         # Read from the paper (v10.27.0): the line says so, with the library's.
         grounding = grounding or LessonSources()
         grounding.paper = item.title
+    elif section is not None and read_section and outcome:
+        # Read from its own pages (2026-12-27): the line names them.
+        grounding = grounding or LessonSources()
+        grounding.paper = section.document or None
+        grounding.place = section.place or None
     if grounding is not None:
         yield grounding
     yield from _summary(outcome)

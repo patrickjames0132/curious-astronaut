@@ -1766,8 +1766,8 @@ const ROW_DEFS: RowDef[] = [
     section: 'agents',
     page: 'agents',
     group: 'Tutor',
-    label: 'Prerequisites per step',
-    hint: 'The most prerequisites one expansion may list (up to 12). The tutor lists fewer when fewer are really needed; wider trees make a longer course. Empty = the code default.',
+    label: 'Concepts per breakdown',
+    hint: 'The most concepts one breakdown may list (up to 12). The tutor lists fewer when fewer are really needed; wider trees make a longer course. A breakdown by contents isn’t held to it: every chapter and section shows, however many. Empty = the code default.',
     control: (draft, edit) => (
       <ExtrasNumber draft={draft} edit={edit} agentId="tutor" extrasKey="children" fallback={6} />
     ),

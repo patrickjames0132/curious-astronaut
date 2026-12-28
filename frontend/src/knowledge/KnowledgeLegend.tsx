@@ -8,7 +8,9 @@
  * not broken down; it turns violet once its lesson is written, v9.50.0, or
  * it's broken down). Outlines follow the citation
  * graph and need no entry. A synthesis (v8.23.0) gets its entry once the course
- * has one, and the pyramid (v8.42.0) adds the faded "skipped" state.
+ * has one, and the pyramid (v8.42.0) adds the faded "skipped" state. A
+ * section (2026-12-27) gets its entry once the course is broken down by its
+ * contents.
  * Squeezed, it eases onto its new lines (`ui/useSmoothWrap`).
  *
  * Authors:
@@ -26,14 +28,17 @@ import { KNOWLEDGE_COLOR } from './look'
  * @param props Component props.
  * @param props.hasSyntheses The course has a synthesis, so its entry shows.
  * @param props.pyramid The pyramid is on screen, so "skipped" shows.
+ * @param props.hasSections The course has sections, so their entry shows.
  * @returns The legend row.
  */
 export default function KnowledgeLegend({
   hasSyntheses = false,
   pyramid = false,
+  hasSections = false,
 }: {
   hasSyntheses?: boolean
   pyramid?: boolean
+  hasSections?: boolean
 }) {
   // Squeezed onto a second line, it eases there rather than jumping.
   const rowRef = useRef<HTMLDivElement>(null)
@@ -44,6 +49,12 @@ export default function KnowledgeLegend({
         <i style={{ background: KNOWLEDGE_COLOR.root }} />
         <span className="knowledge-legend-label">Paper</span>
       </span>
+      {hasSections && (
+        <span title="A chapter or section, from the contents. Break down a section with no sections inside it for the concepts it needs">
+          <i style={{ background: KNOWLEDGE_COLOR.section }} />
+          <span className="knowledge-legend-label">Section</span>
+        </span>
+      )}
       <span>
         <i style={{ background: KNOWLEDGE_COLOR.concept }} />
         <span className="knowledge-legend-label">Concept</span>
@@ -62,6 +73,12 @@ export default function KnowledgeLegend({
         <i style={{ background: KNOWLEDGE_COLOR.fresh }} />
         <span className="knowledge-legend-label">New</span>
       </span>
+      {hasSections && (
+        <span title="A section not opened yet: it turns amber once you open it or its lesson is written">
+          <i style={{ background: KNOWLEDGE_COLOR.freshSection }} />
+          <span className="knowledge-legend-label">New section</span>
+        </span>
+      )}
       {pyramid && (
         <span title="Under something you know: the course skips it, so the pyramid fades it">
           <i style={{ background: dimColor(KNOWLEDGE_COLOR.concept) }} />

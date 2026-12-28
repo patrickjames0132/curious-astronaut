@@ -7,6 +7,8 @@ import { createAction, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import type {
   AnswerFigure,
+  Breakdown,
+  ContentsPart,
   KnowledgeChild,
   LessonGrounding,
   PaperDetails,
@@ -17,6 +19,8 @@ import type {
 import {
   isCurrentMap,
   withChildren,
+  withContents,
+  withSwitched,
   withSynthesis,
   withBreakdownAgain,
   withRestored,
@@ -26,6 +30,7 @@ import {
   withUnhidden,
   withKnown,
   withHiddenChange,
+  type BreakdownBy,
   type HiddenBatch,
   type HiddenChange,
   type KnowledgeMap,
@@ -825,12 +830,52 @@ const slice = createSlice({
         nodeId: string
         children: KnowledgeChild[]
         again?: boolean
+        /** Contents were asked for, and the document had none (2026-12-28). */
+        noContents?: boolean
       }>,
     ) {
-      const { threadId, nodeId, children, again } = action.payload
-      updateKnowledge(state, threadId, (map) =>
-        again ? withBreakdownAgain(map, nodeId, children) : withChildren(map, nodeId, children),
-      )
+      const { threadId, nodeId, children, again, noContents } = action.payload
+      updateKnowledge(state, threadId, (map) => {
+        const next = again
+          ? withBreakdownAgain(map, nodeId, children)
+          : withChildren(map, nodeId, children)
+        // The paper's breakdown says how it was made (the switch, 2026-12-28).
+        if (nodeId !== map.rootId || next === map) return next
+        return { ...next, by: 'concepts', ...(noContents && { hasContents: false }) }
+      })
+    },
+    /** Lay out a document's contents under it (2026-12-27, its first
+     * breakdown by contents): the whole tree at once (`withContents`).
+     * @param state Exploration state.
+     * @param action The thread, the item (the paper), its parts, and whether it is a redo.
+     */
+    knowledgeContents(
+      state,
+      action: PayloadAction<{
+        threadId: string
+        nodeId: string
+        parts: ContentsPart[]
+        again?: boolean
+      }>,
+    ) {
+      const { threadId, nodeId, parts, again } = action.payload
+      updateKnowledge(state, threadId, (map) => {
+        const next = withContents(map, nodeId, parts, again)
+        return nodeId === map.rootId ? { ...next, by: 'contents', hasContents: true } : next
+      })
+    },
+    /** Switch the paper's breakdown the other way (2026-12-28, the graph
+     * controls' Concepts | Contents): the one kept from before, or the
+     * breakdown just made that way (`withSwitched`).
+     * @param state Exploration state.
+     * @param action The thread, the way, and the new breakdown if none was kept.
+     */
+    knowledgeSwitched(
+      state,
+      action: PayloadAction<{ threadId: string; by: BreakdownBy; found?: Breakdown }>,
+    ) {
+      const { threadId, by, found } = action.payload
+      updateKnowledge(state, threadId, (map) => withSwitched(map, by, found))
     },
     /** Hang one prerequisite under an item: the concept behind a passage
      * highlighted in its lesson (v8.25.0, the lesson's Expand).
@@ -1156,6 +1201,8 @@ export const {
   threadRebased,
   knowledgeStarted,
   knowledgeExpanded,
+  knowledgeContents,
+  knowledgeSwitched,
   knowledgeSynthesized,
   knowledgeDeleted,
   knowledgeForgotten,

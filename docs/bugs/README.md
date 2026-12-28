@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [A library source's course carried its thread's `#suffix` id, so its outline, contents and passages resolved to nothing (v10.30.0)](ours/v10.30.0-source-course-suffixed-id.md)
 - [The date field's calendar icon vanished on hover (v9.95.0, before release)](ours/v9.95.0-calendar-icon-wiped-by-background-shorthand.md)
 - [A paper found in a cached graph crashed `find_papers` (v9.93.0)](ours/v9.93.0-a-cached-paper-crashed-find-papers.md)
 - [The Frontier card's folded controls lost to later base rules, twice (v9.92.0, before release)](ours/v9.92.0-container-query-rules-lost-to-later-base-rules.md)

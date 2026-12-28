@@ -237,8 +237,9 @@ class LessonDeps:
     """The fewest images it shows (the tutor's ``min_images`` knob, never more
     than ``images``): one with fewer is sent back, while it can find more."""
     paper_lesson: bool = False
-    """The lesson is the course paper's own: only then are its figures offered
-    (a concept lesson given them placed results plots)."""
+    """The lesson is the course paper's own, or one of its sections' (2026-12-27):
+    only then are its figures offered (a concept lesson given them placed
+    results plots)."""
     searches: int = SEARCHES
     """The lesson's search budget (the tutor's ``image_searches`` knob)."""
     searches_left: int = -1

@@ -136,7 +136,12 @@ paper the filters hide is drawn by the canvas *because* it is selected,
 derived rather than stored.
 `loadGraph` resolves aliases before creating a thread. Refresh and display
 changes stay with the current thread. A response from a superseded graph load
-cannot navigate back over a newer user choice.
+cannot navigate back over a newer user choice. **A build can be stopped** (2026-12-28,
+Patrick: every loading card dismissable): `cancelGraphBuild` aborts the build's
+stream (`fetchGraphStream`'s `signal`, held in `building` for the one build in
+flight) and `graphBuildCancelled` clears `loading` and `loadRequestId`, so
+the late answer or failure is ignored like a superseded one's. The build
+card's ✕ (`App`) sends a thread with no graph yet back to its cards.
 
 Only serializable data belongs here. The force simulation still owns its mutable
 node positions, velocities and links. A canvas remount restores its graph and

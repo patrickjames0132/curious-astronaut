@@ -14,16 +14,22 @@
  * still opens in the Reader when its link is the paper's arXiv page: the
  * id is read off the link (`arxivPaper`).
  *
+ * Shown in a Knowledge Graph lesson (2026-12-27), a figure followed into
+ * that course's own Reader leaves Back to Knowledge Graph there
+ * (`figureReturn`).
+ *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { MouseEvent, ReactNode } from 'react'
+import { useContext, type MouseEvent, type ReactNode } from 'react'
 import type { Provider } from '../api'
 import { requestSourceOpen } from '../library/sourceRequest'
 import { shallowEqual } from 'react-redux'
 import { useAppDispatch, useAppSelector } from '../store'
 import { trackOpening } from '../ui/opening'
+import { threadReturnSet } from '../store/explorations'
+import { FigureReturnContext } from './figureReturn'
 import {
   arxivPaper,
   figureLabel,
@@ -70,6 +76,18 @@ export default function FigureLink({
   const paper = given ?? (place ? null : arxivPaper(link))
   // The paper's thread in the exploration on screen, if it has one.
   const reader = useAppSelector((state) => (paper ? paperThread(state, paper) : null), shallowEqual)
+  // The way back, where the figure is shown in a tool that offers one and
+  // leads into that tool's own thread.
+  const shownIn = useContext(FigureReturnContext)
+  const leaveWayBack = (into: boolean) => {
+    if (shownIn && into)
+      dispatch(
+        threadReturnSet({
+          id: shownIn.threadId,
+          returnTo: { tool: shownIn.tool, from: 'reader' },
+        }),
+      )
+  }
   const open = (event: MouseEvent) => {
     // The bubble itself re-lights this answer's papers; this isn't that.
     event.stopPropagation()
@@ -80,6 +98,7 @@ export default function FigureLink({
     if (place) {
       event.preventDefault()
       onFollow?.()
+      leaveWayBack(shownIn?.sourceId === place.sourceId)
       requestSourceOpen(place.sourceId, place.page, undefined, place.box)
       return
     }
@@ -90,6 +109,7 @@ export default function FigureLink({
     event.preventDefault()
     onFollow?.()
     if (reader) {
+      leaveWayBack(shownIn?.threadId === reader.threadId)
       void dispatch(
         openFigureInReader(
           reader.threadId,

@@ -76,6 +76,92 @@ knowledge/
   other shape (the tree, or the graph with paper nodes, both from early in
   5b) is started over rather than migrated: neither shipped.
 
+## Breaking down by contents: sections (2026-12-27)
+
+A paper's or book's first breakdown can be **its own table of contents**: its
+chapters and sections, nested as the contents nest them, then a bottom
+section's concepts below it. It is a way of breaking down, chosen **per
+course** in the controls' **Break down by: Concepts | Contents**
+(`KnowledgeControls`, 2026-12-28), not a view: Graph and Pyramid draw the
+tree as they are. It started as a third "Contents view", modelled on
+NotebookLM's mind map, until it was clear the pyramid already is that mind
+map turned on its side (Patrick). For a day it was a tutor setting
+(Settings ▸ Agents ▸ Tutor), until Patrick moved it to the graph: the
+contents are free to read, so the choice is the course's, not the tutor's.
+
+- **The first way: a paper by Concepts, a library source by Contents**
+  (Patrick, 2026-12-28; `firstBy`). The request says which (`by`), and a
+  document with no contents to read answers with concepts anyway; the
+  course then knows (`hasContents: false`) and the switch goes.
+- **Switching keeps both** (`withSwitched`, `knowledgeSwitched`): the course
+  as it is is kept whole in `other` and the other way's shows in its place,
+  the one kept from before with no call, or the first time the paper
+  broken down that way (contents read for free; concepts from the
+  server's cache when the course began with them, since `existing` and
+  `path` are what the first breakdown sent: `paperAlone`). The paper is one
+  item in both: its lesson and check-off go with it. A concept in both
+  keeps what was learned of it in either (its lesson, its check-off), and
+  one only the view going away holds waits in the archive, so a section's
+  breakdown naming it brings it back as it was. `breakdownBy` reads an
+  older course's way off its breakdown. "Break it down again" on the paper
+  redoes the way on screen and leaves the other alone.
+- **A card over the canvas while the paper breaks down** (`breakdownLabel`,
+  2026-12-28, Patrick: switching to Concepts read as a pause, the paper's
+  ring the only sign): "Breaking down *Playing Atari*…", "Reading its
+  contents…", "Laying out the contents…", "Breaking it down by concepts…"
+  or "Breaking it down again…", in the Citation Graph's `.overlay-card`,
+  over a `.canvas-scrim` when a graph is already drawn under it. **Its ✕
+  stops it** (Patrick, as the Citation Graph's build card's does): the
+  request is aborted (`inFlight`), a switch or a redo leaves the course as
+  it was, and a first breakdown waits on Try again rather than starting
+  over on its own. The canvas is its own stacking context (`isolation`),
+  so the scrim dims the canvas alone, never the ↑ over the tool.
+- **A switch fits the view again** (`KnowledgeGraph`, once, when the new
+  course settles): the one-shot fit had already been spent, so a handful of
+  concepts sat as a speck in a view sized for a hundred sections.
+
+- **One breakdown lays out the whole tree** (`withContents`,
+  `knowledgeContents`): the server answers the paper's breakdown with
+  `sections` (`ContentsPart`s, read from the contents, no model call), and
+  the paper's breakdown is its top parts, each part with parts inside it is
+  broken down into those, and a bottom section is left unexpanded. Patrick
+  asked for the tree already open, "so as to not waste tokens". A document
+  with no contents to read answers with concepts, as before.
+- **A section is a kind of its own** (`kind: 'section'`, `node.section` its
+  ref, level and pages), drawn amber, a chapter larger than its sections,
+  green once known. **Its id is its ref** (`SECTION_PREFIX` + `pdf:<n>` or
+  the render's section id, `childId`), never `nameKey`: two chapters'
+  sections can share a title (Sutton & Barto has two "Incremental
+  Implementation"s), and a chapter called "Dynamic Programming" is not the
+  concept. A breakdown child carries `section` to say so, which is all the
+  delete, restore and archive rules need: a section comes back as a concept
+  does, a level at a time.
+- **A bottom section breaks down into its concepts**, grounded in its own
+  text: `breakdownGrounding` sends its ref and the course's paper ids, and
+  the server reads its pages. Its concepts join the course like any others,
+  one node however they're reached. Section titles stay out of the names
+  the tutor reuses (`courseNames`).
+- **Teaching order is book order for free.** Sections keep the contents'
+  order as siblings, so the post-order walk teaches a section's concepts,
+  then the section, then the next section, the chapter after its sections.
+- **A section's lesson reads its own text** (stage 2): `useLessons` sends
+  its ref, the server reads the section (a render section's text, or a PDF
+  part's first pages) and teaches from it, offering the paper's own figures
+  as the paper's lesson does. The line under it names the document and the
+  place, "grounded in *Attention Is All You Need*, §3.2.1" or "… *Reinforcement
+  Learning*, pp. 47–68" (`LessonGrounding`, `grounding.place`), and opens the
+  Reader there with Back to Knowledge Graph (`readerPlaceOf`: a render
+  section in the text view, a PDF part at its first page). Patrick: a
+  paper's sub-nodes were never grounded, only its seed node. Back to
+  Knowledge Graph shows where the link landed the page, not Back to top,
+  until the reader scrolls (`tools/ScrollNav`'s `scrolledAway`). The move
+  to the Reader is the thread's own (`useToolNav`): a library source's
+  thread isn't the active one, and the workspace's `openTool` opened the
+  exploration's Reader, so a book's line never got its way back.
+- **Not written as they arrive**: the "write lessons as items arrive"
+  switch skips sections (`autoTutor.nextToWrite`), since a book's contents
+  arrive a hundred at a time, each lesson reading its own pages.
+
 ## Syntheses: combining concepts (v8.23.0)
 
 Patrick's picture was a pyramid: the paper on top, foundations at the
@@ -987,7 +1073,11 @@ check-off, breakdown) by a restore or another breakdown, a permanent
 delete that no unhide undoes (forgotten in archived breakdowns too), the
 hidden counts behind the badges, and a fresh
 breakdown keeping what it repeats; a lesson's image markers coming out for the
-tutor, and a fresh breakdown clearing its images.
+tutor, and a fresh breakdown clearing its images; and a breakdown by contents
+(2026-12-27): the whole tree at once with sections keyed by ref, a bottom
+section's concepts, book order, section titles kept from the tutor, a
+section restored a level at a time, a redo by contents or by concepts, and
+a section's amber.
 `test/knowledge/KnowledgeGraph.test.tsx` covers the 2D view's first fit,
 that a shift-click selects without opening, and a find dimming the edges
 away from its matches.
