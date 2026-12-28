@@ -538,46 +538,6 @@ class WebScoutExtras(ConfigModel):
     )
 
 
-class SentinelExtras(ConfigModel):
-    """Sentinel's knobs (Nova keeps watch, v10.10.0): which explorations it
-    follows, how widely it looks around each of their papers, how many
-    findings one check keeps, how often it checks on its own (v10.14.0), and
-    whether new papers chime (v10.26.0).
-    """
-
-    recent_days: PositiveInt = Field(
-        default=30,
-        le=365,
-        description="An exploration opened in this many days is watched; older ones "
-        "drop out until opened again.",
-    )
-    picks: PositiveInt = Field(
-        default=5,
-        le=10,
-        description="The most findings one check keeps for an exploration, each with "
-        "a line on why it matters.",
-    )
-    related_from: int = Field(
-        default=5,
-        ge=0,
-        le=20,
-        description="For each watched paper, how many of its newest citers to ask S2 "
-        "for related papers (Frontier's related papers); 0 for citers only. Each is a "
-        "provider call, and a check runs over every watched paper.",
-    )
-    every_days: Literal[0, 1, 7, 14] = Field(
-        default=7,
-        description="How often Sentinel checks on its own while the app runs, in days: "
-        "daily (1), weekly (7) or every two weeks (14); 0 for only on Check now. A "
-        "check that's due when the app starts runs soon after (v10.14.0).",
-    )
-    sound: bool = Field(
-        default=False,
-        description="A soft chime when a check keeps new papers for you, with the corner "
-        "notice (v10.26.0); off by default.",
-    )
-
-
 class TutorExtras(ConfigModel):
     """The tutor's knobs: how wide one expansion is, how long a lesson runs, and
     how many images it shows (the most and the fewest).
@@ -637,7 +597,6 @@ AGENT_EXTRAS: dict[str, type[ConfigModel]] = {
     "paper_scout": PaperScoutExtras,
     "web_scout": WebScoutExtras,
     "tutor": TutorExtras,
-    "sentinel": SentinelExtras,
 }
 
 
@@ -740,12 +699,7 @@ class AgentConfig(ConfigModel):
 DEFAULT_AGENTS: tuple[dict, ...] = (
     {"id": "figure_finder", "model": "anthropic:claude-haiku-5-5", "extras": {}},
     {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
-    {
-        "id": "sentinel",
-        "model": "anthropic:claude-haiku-5-5",
-        "extras": {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7,
-                   "sound": False},
-    },
+    {"id": "sentinel", "model": "anthropic:claude-haiku-5-5", "extras": {}},
 )
 """Agents added after config files existed in the wild, with the entry an
 older file gets (see ``LLMConfig._add_missing_default_agents``)."""
@@ -1168,6 +1122,49 @@ class SkylabConfig(ConfigModel):
     )
 
 
+class LookoutConfig(ConfigModel):
+    """Lookout, the inbox of new papers around the reader's explorations: how
+    often it checks on its own, whether new papers chime, which explorations
+    it follows, how many findings one check keeps, and how widely it looks
+    around each paper.
+
+    Its own section since v10.29.0. These were the ``sentinel`` agent's
+    ``extras``, but they're about the inbox; the agent entry keeps the model.
+    """
+
+    recent_days: PositiveInt = Field(
+        default=30,
+        le=365,
+        description="An exploration opened in this many days is watched; older ones "
+        "drop out until opened again.",
+    )
+    picks: PositiveInt = Field(
+        default=5,
+        le=10,
+        description="The most findings one check keeps for an exploration, each with "
+        "a line on why it matters.",
+    )
+    related_from: int = Field(
+        default=5,
+        ge=0,
+        le=20,
+        description="For each watched paper, how many of its newest citers to ask S2 "
+        "for related papers (Frontier's related papers); 0 for citers only. Each is a "
+        "provider call, and a check runs over every watched paper.",
+    )
+    every_days: Literal[0, 1, 7, 14] = Field(
+        default=7,
+        description="How often Lookout checks on its own while the app runs, in days: "
+        "daily (1), weekly (7) or every two weeks (14); 0 for only on Check now. A "
+        "check that's due when the app starts runs soon after (v10.14.0).",
+    )
+    sound: bool = Field(
+        default=False,
+        description="A soft chime when a check keeps new papers for you, with the corner "
+        "notice (v10.26.0); off by default.",
+    )
+
+
 class Config(ConfigModel):
     """All configuration, grouped by the part of the app that consumes it."""
 
@@ -1182,6 +1179,8 @@ class Config(ConfigModel):
     # A default, unlike the sections above: a config.json from before v9.20.0
     # has no "skylab" and must still start.
     skylab: SkylabConfig = Field(default_factory=SkylabConfig)
+    # Likewise: new in v10.29.0.
+    lookout: LookoutConfig = Field(default_factory=LookoutConfig)
 
 
 CONFIG_PATH = PROJECT_ROOT / "config.json"

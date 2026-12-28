@@ -61,6 +61,15 @@ export interface AppConfig {
     kernel_server?: { url: string; token: string }
     [key: string]: unknown
   }
+  /** Lookout, the inbox of new papers (its own section since v10.29.0). A
+   *  key left out takes the backend's default. */
+  lookout?: {
+    every_days?: number
+    sound?: boolean
+    recent_days?: number
+    picks?: number
+    related_from?: number
+  }
   sources: {
     semantic_enabled: boolean
     embedding: { model: string; query_prefix: string; device: string }

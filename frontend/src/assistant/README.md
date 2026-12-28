@@ -26,7 +26,9 @@ assistant/
                         in General, or across several papers, where the
                         router placed it (stages 4b, 4c)
   pendingAsk.ts       — a placed lecture, waiting for the panel that arrives
-                        at its view to ask it (stage 4b)
+                        at its view to ask it (stage 4b); and since
+                        2026-12-27 Skylab's hand-off, waiting for its
+                        notebook (a Skylab tag matches by its file)
   keepChatInView.ts   — the full-screen chat, taking the reader to a paper,
                         asks the shell to open the dock there
   inFlight.ts         — the answer in flight in each chat, shared with

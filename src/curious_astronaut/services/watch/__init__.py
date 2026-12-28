@@ -6,7 +6,7 @@ watched exploration, the few new papers that matter picked by Sentinel, and
 kept in an inbox.
 
 **What's watched.** Every exploration saved in the last ``recent_days``
-(Sentinel's knob, default 30; a library source's space never is), and in
+(Lookout's setting, default 30; a library source's space never is), and in
 each, **the papers opened in it** (Patrick, 2026-12-22): every paper
 thread's seed, on the thread's own provider. **With anything pinned**
 (:mod:`.pins`, v10.19.0), only what's pinned instead.
@@ -63,8 +63,8 @@ import threading
 import time
 from typing import Any
 
-from ...agents import factory
 from ...agents.orchestrators import sentinel
+from ...config import LookoutConfig, config
 from ...storage import sessions
 from ...storage import watch as store
 from .. import frontier
@@ -107,15 +107,6 @@ def _check_stop() -> None:
     """
     if _stop.is_set():
         raise Stopped
-
-
-def _extras() -> dict[str, Any]:
-    """Sentinel's knobs, read per check so Settings applies at once.
-
-    Returns:
-        ``{recent_days, picks, related_from, every_days, sound}``.
-    """
-    return dict(factory.agent_entry(sentinel.AGENT_ID).extras)
 
 
 def _papers_of(blob: dict) -> list[dict]:
@@ -162,7 +153,7 @@ def watched(now: float | None = None) -> list[dict]:
     narrowed = pins.watched()
     if narrowed is not None:
         return narrowed
-    horizon = (now or time.time()) - _extras()["recent_days"] * 86400
+    horizon = (now or time.time()) - config.lookout.recent_days * 86400
     explorations = []
     for row in sessions.list_sessions():
         if row["updated_at"] < horizon:
@@ -193,7 +184,7 @@ def window(exploration_id: str, today: datetime.date | None = None) -> tuple[str
         # and either way the days before again, for papers indexed late.
         since = min(since, today) - datetime.timedelta(days=LOOKBACK_DAYS)
     else:
-        since = today - datetime.timedelta(days=_extras()["every_days"] or FIRST_WINDOW_DAYS)
+        since = today - datetime.timedelta(days=config.lookout.every_days or FIRST_WINDOW_DAYS)
     return max(since, floor).isoformat(), today.isoformat()
 
 
@@ -357,15 +348,15 @@ def check_exploration(exploration: dict, today: datetime.date | None = None) -> 
     Returns:
         How many new findings were kept.
     """
-    extras = _extras()
+    knobs = config.lookout
     period = current_period(today)
     since, until = window(exploration["id"], today)
-    found = candidates(exploration, since, until, extras["related_from"])
+    found = candidates(exploration, since, until, knobs.related_from)
     short = shortlist(exploration, found)
     _check_stop()
     _summarized(short)
     _check_stop()
-    findings = _picked(exploration, short, extras["picks"])
+    findings = _picked(exploration, short, knobs.picks)
     _check_stop()
     added = store.add_items(exploration["id"], exploration["name"], findings, period["start"])
     if added:
@@ -373,7 +364,7 @@ def check_exploration(exploration: dict, today: datetime.date | None = None) -> 
         store.delete_messages([(exploration["id"], period["start"])], deleted=False)
     store.record_check(exploration["id"], since, until, added)
     _check_stop()
-    if _brief(exploration, period, until, extras, added):
+    if _brief(exploration, period, until, knobs, added):
         with _lock:
             _state["briefed"] = True
     log.info("watch: %s, %s to %s: %d candidate(s), %d kept", exploration["name"], since,
@@ -387,7 +378,7 @@ def period_days() -> int:
     Returns:
         Days.
     """
-    return int(_extras()["every_days"] or FIRST_WINDOW_DAYS)
+    return config.lookout.every_days or FIRST_WINDOW_DAYS
 
 
 def current_period(today: datetime.date | None = None) -> dict:
@@ -416,7 +407,7 @@ def current_period(today: datetime.date | None = None) -> dict:
     return store.periods()[0]
 
 
-def _brief(exploration: dict, period: dict, until: str, extras: dict[str, Any],
+def _brief(exploration: dict, period: dict, until: str, knobs: LookoutConfig,
            added: int) -> bool:
     """Write the exploration's issue for the period after its check
     (:mod:`.briefing`).
@@ -431,7 +422,7 @@ def _brief(exploration: dict, period: dict, until: str, extras: dict[str, Any],
         exploration: The exploration.
         period: The current period.
         until: The check's last day.
-        extras: Sentinel's knobs.
+        knobs: Lookout's settings.
         added: How many findings the check kept.
 
     Returns:
@@ -443,7 +434,7 @@ def _brief(exploration: dict, period: dict, until: str, extras: dict[str, Any],
     if (not added and last and last["until"] == until
             and last.get("shape") == briefing.SHAPE):
         return False
-    week = shortlist(exploration, candidates(exploration, since, until, extras["related_from"],
+    week = shortlist(exploration, candidates(exploration, since, until, knobs.related_from,
                                              new_only=False))
     _check_stop()
     _summarized(week)
@@ -519,7 +510,7 @@ def start_check(*, wait: bool = False, scheduled: bool = False) -> bool:
         _state["nothing_to_watch"] = not explorations
     if not explorations:
         (log.debug if scheduled else log.info)("watch: nothing to watch (no exploration saved in the last %d days "
-                 "has a paper opened in it)", _extras()["recent_days"])
+                 "has a paper opened in it)", config.lookout.recent_days)
     if wait:
         _run(explorations)
     else:
@@ -601,10 +592,10 @@ def status() -> dict[str, Any]:
         "checking": checking,
         "last_checked": store.last_checked(),
         "sentinel_ready": sentinel.ready(),
-        "recent_days": _extras()["recent_days"],
-        "every_days": _extras()["every_days"],
-        # Whether new papers chime in the page (v10.26.0, Settings → Sentinel).
-        "sound": bool(_extras().get("sound", False)),
+        "recent_days": config.lookout.recent_days,
+        "every_days": config.lookout.every_days,
+        # Whether new papers chime in the page (v10.26.0, Settings → Lookout).
+        "sound": config.lookout.sound,
         "next_check": schedule.next_check(),
         "pins": [{key: each[key] for key in ("exploration_id", "kind", "ref")}
                  for each in store.pins()],
@@ -620,4 +611,4 @@ def watching() -> dict[str, Any]:
         :func:`.pins.listing`'s.
     """
     _prune()
-    return pins.listing(_extras()["recent_days"])
+    return pins.listing(config.lookout.recent_days)

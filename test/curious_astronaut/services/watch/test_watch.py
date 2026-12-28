@@ -165,9 +165,7 @@ def test_without_sentinel_the_free_ranking_stands(frontier, monkeypatch, model):
         raise RuntimeError("the model is down")
 
     monkeypatch.setattr(sentinel, "pick", pick)
-    monkeypatch.setattr(watch, "_extras",
-                        lambda: {"recent_days": 30, "picks": 2, "related_from": 5,
-                                 "every_days": 7})
+    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=2))
     assert watch.check_exploration(EXPLORATION, TODAY) == 2
     items = store.items()
     assert {item["paper"]["id"] for item in items} == {"A", "B"}

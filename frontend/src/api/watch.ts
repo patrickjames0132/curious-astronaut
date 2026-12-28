@@ -97,7 +97,7 @@ export interface WatchInbox {
   every_days: number
   /** When the schedule checks next (epoch seconds; past when due), null when it's off. */
   next_check: number | null
-  /** Whether new papers chime (v10.26.0; Settings → Sentinel, off by default). */
+  /** Whether new papers chime (v10.26.0; Settings → Lookout, off by default). */
   sound: boolean
   /** Every pin, for the rail's 📌 (v10.19.0). */
   pins: WatchPin[]

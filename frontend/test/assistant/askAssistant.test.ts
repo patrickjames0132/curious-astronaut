@@ -100,3 +100,46 @@ describe('asking beside a paper', () => {
     expect(inFlight(chatId).current).toBeNull()
   })
 })
+
+describe('the Skylab hand-off (2026-12-27)', () => {
+  it('sends where the question would continue in Skylab, and keeps it on the offer', async () => {
+    const store = configureStore({
+      reducer: { workspace, transcript, explorations, highlight, library },
+    })
+    const record = newExploration('x')
+    const paper: ThreadRecord = {
+      id: 'attention',
+      title: 'Attention Is All You Need',
+      identity: 's2:attention',
+      data: { chat: [], layout: 'force' },
+      paper: { id: 'attention', title: 'Attention Is All You Need', arxiv_id: '1706.03762' },
+    }
+    record.threads.push(paper)
+    record.activeThreadId = paper.id
+    store.dispatch(explorationOpened(record))
+    let sent: unknown
+    const offering: PrepareAsk = () => async (body, handlers) => {
+      sent = body.skylab_home
+      handlers.onToken('I’ll build it there.')
+      handlers.onSkylabOffer?.({ notebook: 'attention.ipynb', task: 'Implement Eq. (1).' })
+    }
+    await store.dispatch(
+      askAssistant(
+        'reader',
+        { threadId: paper.id, question: 'Implement it', provider: 's2' },
+        offering,
+      ),
+    )
+    const home = {
+      exploration: { id: 'x', name: 'Untitled exploration' },
+      paper: { id: 'attention', title: 'Attention Is All You Need', ref: '1706.03762' },
+    }
+    expect(sent).toEqual(home)
+    const answer = selectConversation(store.getState()).chat[1]
+    expect(answer.skylabOffer).toEqual({
+      notebook: 'attention.ipynb',
+      task: 'Implement Eq. (1).',
+      home,
+    })
+  })
+})

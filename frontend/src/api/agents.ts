@@ -20,7 +20,7 @@ import { request } from './fetch'
 import { readSSE } from './sse'
 import type { GraphNode, GraphEdge, Provider } from './graph'
 import type { PdfPlace } from './reader'
-import type { CellEvent } from './skylab'
+import type { CellEvent, SkylabHome } from './skylab'
 import type { KnowledgePaper } from './knowledge'
 import type { VisualChat } from '../visuals/jobs'
 
@@ -110,6 +110,20 @@ export interface CellEditEvent {
   source: string
 }
 
+/** Nova's offer to continue in Skylab (the hand-off, 2026-12-27): the
+ *  `skylab_offer` frame, drawn as a "Continue in Skylab" button under the
+ *  answer. `home` isn't sent by the backend: the asking side keeps on it the
+ *  home it sent the question with, so a click opens that folder. */
+export interface SkylabOffer {
+  /** An existing notebook's path below the folder, or a new one's name. */
+  notebook: string
+  /** What to ask in the notebook, as the reader's request to Nova. */
+  task: string
+  /** Whether `notebook` is already in the folder. */
+  existing?: boolean
+  home?: SkylabHome
+}
+
 /** What a question can set running: an answer, a lecture over the graph, or
  *  a guided read of the paper in the Reader. */
 export type AssistantWorkflow = 'answer' | 'lecture' | 'guide'
@@ -125,6 +139,8 @@ interface AssistantRequest {
   thread_context?: ThreadContext[]
   quick?: boolean
   model?: string
+  /** Where the question would continue in Skylab (2026-12-27). */
+  skylab_home?: SkylabHome
 }
 
 /** The assistant's decision on a typed message (`POST /api/assistant/route`). */
@@ -213,6 +229,7 @@ async function relayAssistant(res: Response, handlers: StreamHandlers): Promise<
       handlers.onPaperRefs?.((data as { refs: Record<string, PaperRef> }).refs)
     else if (event === 'cell_run') handlers.onCellRun?.(data as CellRunEvent)
     else if (event === 'cell_edit') handlers.onCellEdit?.(data as CellEditEvent)
+    else if (event === 'skylab_offer') handlers.onSkylabOffer?.(data as SkylabOffer)
     else if (event === 'done') handlers.onDone?.()
     else if (event === 'error') handlers.onError?.((data as { message: string }).message)
   })
@@ -813,6 +830,8 @@ export interface AskHandlers {
   onProvenance?: (provenance: ProvenanceEvent) => void
   /** The papers the finished prose cites, resolved to title + URL. */
   onPaperRefs?: (refs: Record<string, PaperRef>) => void
+  /** Nova offers to continue in Skylab (2026-12-27). */
+  onSkylabOffer?: (offer: SkylabOffer) => void
   onDone?: () => void
   onError?: (message: string) => void
   /** Abort to cancel the stream mid-answer. */
@@ -865,6 +884,8 @@ export async function streamAsk(
      */
     history?: HistoryTurn[]
     thread_context?: ThreadContext[]
+    /** Where the question would continue in Skylab (2026-12-27). */
+    skylab_home?: SkylabHome
     /** A quick response (v8.30.0): answer with no tools, now. */
     quick?: boolean
     /** The chat bar's researcher model pick, `"provider:model"` (v8.33.0);
@@ -1009,6 +1030,8 @@ export interface AskSourcesHandlers {
   onProvenance?: (provenance: ProvenanceEvent) => void
   /** The papers the finished prose cites, resolved to title + URL. */
   onPaperRefs?: (refs: Record<string, PaperRef>) => void
+  /** Nova offers to continue in Skylab (2026-12-27). */
+  onSkylabOffer?: (offer: SkylabOffer) => void
   onDone?: () => void
   onError?: (message: string) => void
   signal?: AbortSignal
@@ -1037,6 +1060,8 @@ export async function streamAskSources(
     /** See `streamAsk` — the client's copy, for a retry after a reload. */
     history?: HistoryTurn[]
     thread_context?: ThreadContext[]
+    /** Where the question would continue in Skylab (2026-12-27). */
+    skylab_home?: SkylabHome
     /** A quick response (v8.30.0): answer with no tools, now. */
     quick?: boolean
     /** The chat bar's researcher model pick, `"provider:model"` (v8.33.0);
@@ -1120,6 +1145,8 @@ export async function streamAskCourse(
     source_ids?: string[]
     history?: HistoryTurn[]
     thread_context?: ThreadContext[]
+    /** Where the question would continue in Skylab (2026-12-27). */
+    skylab_home?: SkylabHome
     /** A quick response (v8.30.0): answer with no tools, now. */
     quick?: boolean
     /** The chat bar's researcher model pick, `"provider:model"` (v8.33.0);
@@ -1167,6 +1194,8 @@ export async function streamAskReader(
     source_ids?: string[]
     history?: HistoryTurn[]
     thread_context?: ThreadContext[]
+    /** Where the question would continue in Skylab (2026-12-27). */
+    skylab_home?: SkylabHome
     quick?: boolean
     model?: string
   },
@@ -1214,6 +1243,8 @@ export async function streamAskSkylab(
     source_ids?: string[]
     history?: HistoryTurn[]
     thread_context?: ThreadContext[]
+    /** Where the question would continue in Skylab (2026-12-27). */
+    skylab_home?: SkylabHome
     quick?: boolean
     model?: string
   },

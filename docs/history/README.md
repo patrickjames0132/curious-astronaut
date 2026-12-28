@@ -235,6 +235,7 @@
 
 ## Saved sessions & workspaces
 
+- `v10.28.0` ["Implement this" takes the chat to Skylab: a Continue in Skylab button opens the notebook and Nova starts there](saved-sessions/v10.28.0-continue-in-skylab.md)
 - `v10.25.0` [Skylab stage 7, step 3: Skylab works on a Jupyter server alone, its files over the contents API, nothing on this machine](saved-sessions/v10.25.0-skylab-on-a-jupyter-server-alone.md)
 - `v10.20.0` [Criticisms' timeline back, folded, and a quote under every way; Frontier's What's still open finds by itself, the news never waits](saved-sessions/v10.20.0-criticisms-frontier-tickets.md)
 - `v10.18.0` [Skylab stage 7, step 2: notebooks run on a Jupyter server, by address and token](saved-sessions/v10.18.0-skylab-stage-7-step-2-jupyter-server.md)
@@ -303,6 +304,9 @@
 
 ## UI & rendering polish
 
+- `v10.29.0` [A Settings section, and a config section, for Lookout](ui-polish/v10.29.0-a-settings-section-for-lookout.md)
+- `v10.29.0` [Settings' agent tabs scroll sideways instead of stacking](ui-polish/v10.29.0-the-agent-tabs-scroll-sideways.md)
+- `v10.29.0` [A shorter Frontier description on the paper's home](ui-polish/v10.29.0-a-shorter-frontier-card.md)
 - `v10.22.1` [Try again underlined on hover in Criticisms and Frontier too](ui-polish/v10.22.1-try-again-underlined-everywhere.md)
 - `v10.21.0` ["Opening …" toasts, Nova thinks while a chat visual draws, the pager matches the bar, the setup modal's Nova, lesson errors wrap](ui-polish/v10.21.0-opening-toasts-and-visual-polish.md)
 - `v10.13.0` [Chats keep their filters; lectures name their chats; the Library's tour stop; one line in the model picker](ui-polish/v10.13.0-chats-keep-filters-lectures-named.md)

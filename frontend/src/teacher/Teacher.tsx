@@ -71,6 +71,7 @@ import {
 import { askAt } from '../assistant/askAt'
 import { stopChat } from '../assistant/inFlight'
 import { askOnArrival, takeArrival } from '../assistant/pendingAsk'
+import { requestSkylabHandoff } from '../skylab/handoff'
 import { keepChatInView } from '../assistant/keepChatInView'
 import { launcherBox, sendLauncherHome, sendLauncherTo } from '../assistant/launcherBox'
 import { besideLauncher, clampSpot, launcherInWindow, spotStyle, type FloatSpot } from './floatSpot'
@@ -1246,8 +1247,12 @@ export default function Teacher({
 
   // A lecture placed on this view from another (`placeOrHere`) is asked once
   // the view is ready to be taught over: its graph built, its paper loaded.
+  // So is Skylab's hand-off (2026-12-27), once its notebook is on screen:
+  // a Skylab tag names a file, so the file is part of the key.
   const ready = view ? view.available : hasGraph
-  const arrivalTag = screenTag ? `${screenTag.threadId}:${screenTag.tool}` : ''
+  const arrivalTag = screenTag
+    ? `${screenTag.threadId}:${screenTag.tool}:${screenTag.path ?? ''}`
+    : ''
   useEffect(() => {
     if (!ready || !arrivalTag) return
     const question = takeArrival(activeKey, screenTag)
@@ -1649,6 +1654,20 @@ export default function Teacher({
    *
    * @param figure The card's figure.
    */
+  /**
+   * Continue in Skylab (the hand-off, 2026-12-27): an answer's offer opens
+   * its notebook, with this chat docked beside it, and Nova starts there.
+   * Not offered in Skylab itself, where the notebook is already open.
+   *
+   * @param message The answer.
+   * @returns The click, or undefined when the answer offers nothing here.
+   */
+  const continueInSkylab = (message: ChatMsg) => {
+    const offer = message.skylabOffer
+    if (!offer || view?.tool === 'skylab') return undefined
+    return () => requestSkylabHandoff({ offer, chatKey: activeKey })
+  }
+
   const makeInteractive = (figure: AnswerFigure) => {
     if (busy) return
     const question = interactiveMessage(figure)
@@ -2134,6 +2153,7 @@ export default function Teacher({
               provider={viewProvider}
               onEnlarge={setLightbox}
               onInteractive={busy ? undefined : makeInteractive}
+              onContinueInSkylab={continueInSkylab(message)}
               askInstead={placedInstead(message, index)}
               onEdit={editable(message, index)}
               editHere={editHere(index)}
@@ -2188,6 +2208,7 @@ export default function Teacher({
         provider={provider}
         onEnlarge={setLightbox}
         onInteractive={busy ? undefined : makeInteractive}
+        onContinueInSkylab={continueInSkylab(message)}
         // A lecture answered in the chat: this turn's beats, lit one at a
         // time. `activeChatBeat` addresses a beat by turn as well as index,
         // since a conversation can hold more than one lecture.

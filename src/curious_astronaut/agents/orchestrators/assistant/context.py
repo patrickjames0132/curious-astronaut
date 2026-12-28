@@ -32,8 +32,9 @@ from ....services.pdf import passages as pdf_passages
 from ....services.reader import figures as reader_figures
 from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
+from ....services.skylab.server import configured_server
 from ....storage import figures as pinned_figures
-from ..researcher.tools import RUN_BUDGET_BOUNDS, CourseItem, NotebookCell, RunBudget
+from ..researcher.tools import RUN_BUDGET_BOUNDS, CourseItem, NotebookCell, RunBudget, SkylabHome
 from ..tutor import images as tutor_images
 
 log = logging.getLogger(__name__)
@@ -898,3 +899,37 @@ def skylab_budget(view: dict) -> RunBudget:
         if isinstance(value, int) and not isinstance(value, bool):
             parts[name] = min(most, max(least, value))
     return RunBudget(**parts)
+
+
+def skylab_home(request: dict) -> SkylabHome | None:
+    """Where a question asked outside Skylab would continue in it (the
+    hand-off, 2026-12-27), or None when it can't.
+
+    It can when a Jupyter server is set, since Skylab works nowhere else
+    (v10.25.0). The frontend names the folder's owner as the paper's Skylab
+    card does: the exploration and the paper the question was asked about,
+    or a library source; nothing named (an exploration not saved yet) is
+    Skylab's top.
+
+    Args:
+        request: The parsed body: ``skylab_home?: {exploration?: {id},
+            paper?: {id}, source?: {id}}``.
+
+    Returns:
+        The home, or None with no Jupyter server set.
+    """
+    if configured_server() is None:
+        return None
+    sent = request.get("skylab_home")
+    sent = sent if isinstance(sent, dict) else {}
+
+    def owner_id(key: str) -> str:
+        part = sent.get(key)
+        value = part.get("id") if isinstance(part, dict) else None
+        return value if isinstance(value, str) else ""
+
+    return SkylabHome(
+        exploration_id=owner_id("exploration"),
+        paper_id=owner_id("paper"),
+        source_id=owner_id("source"),
+    )

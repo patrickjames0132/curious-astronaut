@@ -5,7 +5,7 @@
  * Sentinel's chime (v10.26.0, Patrick, 2026-12-26: "a soft two-note
  * chime"): a quiet rising two-note ping, under half a second, synthesized
  * with Web Audio, so no audio file ships. Played when a check keeps new
- * papers and Settings → Sentinel has the sound on (off by default), and
+ * papers and Settings → Lookout has the sound on (off by default), and
  * once as a preview when it's turned on. One audio context, made on first
  * use; a browser that won't play it (no Web Audio, or no gesture yet) stays
  * silent rather than failing.

@@ -71,7 +71,9 @@ import {
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import { chime } from '../watch/chime'
+import SentinelGlyph from '../watch/SentinelGlyph'
 import NumberInput from '../ui/NumberInput'
+import AgentTabs, { agentTabId } from './AgentTabs'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
 import SecretInput from './SecretInput'
@@ -137,6 +139,15 @@ const SECTIONS = [
     label: 'Frontier',
     blurb:
       'The Frontier card: what’s new around a paper. Besides the papers that cited it, Semantic Scholar can add related ones, the papers it recommends for the newest citers that came out in the same window without citing the paper.',
+  },
+  {
+    // Its own section since v10.29.0 (Patrick): these were on the Sentinel
+    // tab of Agent Settings, which keeps the agent's model.
+    id: 'lookout',
+    icon: <SentinelGlyph />,
+    label: 'Lookout',
+    blurb:
+      'The rail’s inbox of new papers around your explorations: when it checks, what it watches, how many papers it keeps, and whether it chimes. The model that picks them is Sentinel’s, in Agents ▸ Agent Settings.',
   },
   {
     id: 'providers',
@@ -340,48 +351,41 @@ function ExtrasNumber({
 }
 
 /**
- * An agent-extras knob chosen from a short list: shows the config's
- * override when present, else the code default; choosing the default
- * removes the override, so the config only holds what differs.
+ * One of Lookout's numbers. Empty, the backend's default applies.
  *
- * @returns The select.
+ * @returns The number input.
  */
-function ExtrasSelect({
+function LookoutNumber({
   draft,
   edit,
-  agentId,
-  extrasKey,
+  field,
   fallback,
-  options,
+  min = 1,
+  max,
 }: {
   draft: AppConfig
   edit: Edit
-  agentId: string
-  extrasKey: string
+  field: 'recent_days' | 'picks' | 'related_from'
+  /** The backend's default, shown while the field is empty. */
   fallback: number
-  /** Each choice: its value and its words. */
-  options: { value: number; label: string }[]
+  /** 0 where 0 turns the feature off. */
+  min?: number
+  max: number
 }) {
-  const entry = draft.llm.agents.find((candidate) => candidate.id === agentId)
-  const current = entry?.extras?.[extrasKey] ?? fallback
   return (
-    <select
-      value={String(current)}
-      onChange={(event) =>
+    <NumberInput
+      value={draft.lookout?.[field] ?? ''}
+      min={min}
+      max={max}
+      placeholder={String(fallback)}
+      onChange={(value) =>
         edit((next) => {
-          const extras = agentEntry(next, agentId).extras
-          const value = Number(event.target.value)
-          if (value === fallback) delete extras[extrasKey]
-          else extras[extrasKey] = value
+          next.lookout ??= {}
+          if (value === '') delete next.lookout[field]
+          else next.lookout[field] = value
         })
       }
-    >
-      {options.map((option) => (
-        <option key={option.value} value={String(option.value)}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    />
   )
 }
 
@@ -852,7 +856,7 @@ const GROUP_BLURBS: Record<string, string> = {
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
-    'Fills Lookout, the rail’s inbox, keeping watch over your recent explorations: on its schedule or Check now, it looks for new papers around the ones you opened and keeps the few that matter, each with a line on why, and writes a briefing of what came out around each, and the period across them, keeping the last eight periods. Back after three days away, it writes Welcome back’s recap of where you left off.',
+    'Works behind Lookout, the rail’s inbox: from the new papers around your explorations it keeps the few that matter, each with a line on why. When it checks, what it watches and how much it keeps are in the Lookout section.',
 }
 
 /** Display names for the vendors the backend can construct. */
@@ -1850,109 +1854,69 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
-    key: 'sentinel-every-days',
-    section: 'agents',
-    page: 'agents',
-    group: 'Sentinel',
+    key: 'lookout-every-days',
+    section: 'lookout',
     label: 'Check automatically',
-    hint: 'How often Sentinel looks for new papers on its own, while the app is running; a check that came due while it was closed runs soon after you start it. A first check of an exploration looks back one period. Off = only when you press Check now.',
+    hint: 'How often Lookout looks for new papers on its own, while the app is running; a check that came due while it was closed runs soon after you start it. A first check of an exploration looks back one period. Off = only when you press Check now.',
     control: (draft, edit) => (
-      <ExtrasSelect
-        draft={draft}
-        edit={edit}
-        agentId="sentinel"
-        extrasKey="every_days"
-        fallback={7}
-        options={[
-          { value: 0, label: 'Off' },
-          { value: 1, label: 'Daily' },
-          { value: 7, label: 'Weekly' },
-          { value: 14, label: 'Every two weeks' },
-        ]}
-      />
+      <select
+        value={String(draft.lookout?.every_days ?? 7)}
+        onChange={(event) =>
+          edit((next) => {
+            next.lookout = { ...next.lookout, every_days: Number(event.target.value) }
+          })
+        }
+      >
+        <option value="0">Off</option>
+        <option value="1">Daily</option>
+        <option value="7">Weekly</option>
+        <option value="14">Every two weeks</option>
+      </select>
     ),
   },
   {
-    key: 'sentinel-sound',
-    section: 'agents',
-    page: 'agents',
-    group: 'Sentinel',
+    key: 'lookout-sound',
+    section: 'lookout',
     label: 'Sound',
     hint: 'A soft chime when a check keeps new papers for you, as the corner notice shows. Turning it on plays it once, so you know what it sounds like.',
-    control: (draft, edit) => {
-      const entry = draft.llm.agents.find((candidate) => candidate.id === 'sentinel')
-      return (
-        <Switch
-          checked={Boolean(entry?.extras?.sound)}
-          label="Chime for new papers"
-          onChange={(on) => {
-            if (on) chime()
-            edit((next) => {
-              // The one switch among the agents' numeric knobs (`extras` is
-              // typed for those), so it's written through a wider view.
-              const extras = agentEntry(next, 'sentinel').extras as Record<string, unknown>
-              // Off is the default, so the config holds only an on.
-              if (on) extras.sound = true
-              else delete extras.sound
-            })
-          }}
-        />
-      )
-    },
-  },
-  {
-    key: 'sentinel-recent-days',
-    section: 'agents',
-    page: 'agents',
-    group: 'Sentinel',
-    label: 'Watch explorations opened in the last',
-    hint: 'How many days back an exploration counts as recent (up to 365): Sentinel watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Pinning anything (📌 in the rail’s ⋮ menus) narrows the watch to just the pins, however old. Empty = 30.',
     control: (draft, edit) => (
-      <ExtrasNumber
-        draft={draft}
-        edit={edit}
-        agentId="sentinel"
-        extrasKey="recent_days"
-        fallback={30}
-        max={365}
+      <Switch
+        checked={draft.lookout?.sound ?? false}
+        label="Chime for new papers"
+        onChange={(on) => {
+          if (on) chime()
+          edit((next) => {
+            next.lookout = { ...next.lookout, sound: on }
+          })
+        }}
       />
     ),
   },
   {
-    key: 'sentinel-picks',
-    section: 'agents',
-    page: 'agents',
-    group: 'Sentinel',
+    key: 'lookout-recent-days',
+    section: 'lookout',
+    label: 'Watch explorations opened in the last',
+    hint: 'How many days back an exploration counts as recent (up to 365): Lookout watches every exploration you’ve opened in that time, and an older one drops out until you open it again. Pinning anything (📌 in the rail’s ⋮ menus) narrows the watch to just the pins, however old. Empty = 30.',
+    control: (draft, edit) => (
+      <LookoutNumber draft={draft} edit={edit} field="recent_days" fallback={30} max={365} />
+    ),
+  },
+  {
+    key: 'lookout-picks',
+    section: 'lookout',
     label: 'Papers kept per exploration',
     hint: 'The most new papers one check keeps for an exploration (up to 10), the ones that matter most to it. Empty = 5.',
     control: (draft, edit) => (
-      <ExtrasNumber
-        draft={draft}
-        edit={edit}
-        agentId="sentinel"
-        extrasKey="picks"
-        fallback={5}
-        max={10}
-      />
+      <LookoutNumber draft={draft} edit={edit} field="picks" fallback={5} max={10} />
     ),
   },
   {
-    key: 'sentinel-related-from',
-    section: 'agents',
-    page: 'agents',
-    group: 'Sentinel',
+    key: 'lookout-related-from',
+    section: 'lookout',
     label: 'Related papers from',
-    hint: 'For each paper Sentinel watches, how many of its newest citers to ask Semantic Scholar for related papers, as Frontier does (0 to 20; 0 for citers only). Each is a provider call, and a check runs over every paper in every watched exploration, so it stays lower than Frontier’s. Empty = 5.',
+    hint: 'For each paper Lookout watches, how many of its newest citers to ask Semantic Scholar for related papers, as Frontier does (0 to 20; 0 for citers only). Each is a provider call, and a check runs over every paper in every watched exploration, so it stays lower than Frontier’s. Empty = 5.',
     control: (draft, edit) => (
-      <ExtrasNumber
-        draft={draft}
-        edit={edit}
-        agentId="sentinel"
-        extrasKey="related_from"
-        fallback={5}
-        min={0}
-        max={20}
-      />
+      <LookoutNumber draft={draft} edit={edit} field="related_from" fallback={5} min={0} max={20} />
     ),
   },
   {
@@ -2527,38 +2491,12 @@ export default function SettingsModal({
               </div>
             </header>
             {tabbedAgents && draft && (
-              <div className="settings-agent-tabs" role="tablist" aria-label="Agents">
-                {groups.map((group, index) => (
-                  <button
-                    key={group.name}
-                    type="button"
-                    role="tab"
-                    id={`${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`}
-                    aria-selected={group === selectedAgent}
-                    aria-controls={`${agentTabsId}-panel`}
-                    tabIndex={group === selectedAgent ? 0 : -1}
-                    onClick={() => setAgentTab(group.name!)}
-                    onKeyDown={(event) => {
-                      let nextIndex = index
-                      if (event.key === 'ArrowRight') nextIndex = (index + 1) % groups.length
-                      else if (event.key === 'ArrowLeft')
-                        nextIndex = (index + groups.length - 1) % groups.length
-                      else if (event.key === 'Home') nextIndex = 0
-                      else if (event.key === 'End') nextIndex = groups.length - 1
-                      else return
-                      event.preventDefault()
-                      setAgentTab(groups[nextIndex].name!)
-                      const tabs =
-                        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                          '[role="tab"]',
-                        )
-                      tabs?.[nextIndex].focus()
-                    }}
-                  >
-                    {group.name}
-                  </button>
-                ))}
-              </div>
+              <AgentTabs
+                names={groups.flatMap((group) => group.name ?? [])}
+                selected={selectedAgent?.name}
+                idBase={agentTabsId}
+                onSelect={setAgentTab}
+              />
             )}
             <div className="settings-scroll" key={tabbedAgents ? selectedAgent?.name : 'settings'}>
               {!draft && !error && <div className="settings-loading">Loading…</div>}
@@ -2585,9 +2523,7 @@ export default function SettingsModal({
                         role={tabbedAgents ? 'tabpanel' : undefined}
                         id={tabbedAgents ? `${agentTabsId}-panel` : undefined}
                         aria-labelledby={
-                          tabbedAgents
-                            ? `${agentTabsId}-tab-${group.name?.replaceAll(' ', '-')}`
-                            : undefined
+                          tabbedAgents ? agentTabId(agentTabsId, group.name) : undefined
                         }
                         tabIndex={tabbedAgents ? 0 : undefined}
                       >

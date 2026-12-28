@@ -189,7 +189,7 @@ def test_a_config_from_before_figure_settings_still_loads():
 
 def test_a_config_from_before_sentinel_watches_on_the_summarizers_model():
     """v10.10.0 added Sentinel; a config.json without its entry gets one on the
-    summarizer's model, the cheap one it already trusts, with its knobs."""
+    summarizer's model, the cheap one it already trusts."""
     cfg = example_config()
     cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "sentinel"]
     for agent in cfg["llm"]["agents"]:
@@ -198,8 +198,7 @@ def test_a_config_from_before_sentinel_watches_on_the_summarizers_model():
     loaded = Config.model_validate(cfg)
     (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
     assert watcher.model == "openai:gpt-5.4-mini"
-    assert watcher.extras == {"recent_days": 30, "picks": 5, "related_from": 5, "every_days": 7,
-                              "sound": False}
+    assert watcher.extras == {}
 
 
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
@@ -361,28 +360,30 @@ def test_the_template_ships_no_ai_key():
         assert all(value == "" for value in block.values())
 
 
-def test_sentinel_checks_daily_weekly_fortnightly_or_never():
+def test_lookout_checks_daily_weekly_fortnightly_or_never():
     """v10.14.0's schedule: every_days is one of four choices, 7 by default."""
     cfg = example_config()
-    (entry,) = [agent for agent in cfg["llm"]["agents"] if agent["id"] == "sentinel"]
-    entry["extras"].pop("every_days", None)
-    loaded = Config.model_validate(cfg)
-    (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
-    assert watcher.extras["every_days"] == 7
-    entry["extras"]["every_days"] = 3
+    del cfg["lookout"]["every_days"]
+    assert Config.model_validate(cfg).lookout.every_days == 7
+    cfg["lookout"]["every_days"] = 3
     with pytest.raises(ValidationError):
         Config.model_validate(cfg)
 
 
-def test_sentinel_is_quiet_unless_its_sound_is_on():
-    """v10.26.0's chime: off by default, a plain switch."""
+def test_a_config_without_lookout_gets_its_defaults():
+    """The section is new in v10.29.0; the template ships the same defaults."""
+    cfg = example_config()
+    template = Config.model_validate(cfg).lookout
+    del cfg["lookout"]
+    assert Config.model_validate(cfg).lookout == template
+    assert template.sound is False
+
+
+def test_lookouts_settings_are_refused_in_sentinels_extras():
+    """They moved to their own section in v10.29.0, with no migration: a file
+    still holding them says so at startup rather than ignoring them."""
     cfg = example_config()
     (entry,) = [agent for agent in cfg["llm"]["agents"] if agent["id"] == "sentinel"]
-    entry["extras"].pop("sound", None)
-    loaded = Config.model_validate(cfg)
-    (watcher,) = [agent for agent in loaded.llm.agents if agent.id == "sentinel"]
-    assert watcher.extras["sound"] is False
-    entry["extras"]["sound"] = True
-    (watcher,) = [agent for agent in Config.model_validate(cfg).llm.agents
-                  if agent.id == "sentinel"]
-    assert watcher.extras["sound"] is True
+    entry["extras"] = {"every_days": 1}
+    with pytest.raises(ValidationError, match="every_days"):
+        Config.model_validate(cfg)

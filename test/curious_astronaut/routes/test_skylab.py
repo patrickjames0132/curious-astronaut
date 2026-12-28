@@ -210,3 +210,35 @@ def test_without_a_server_every_route_says_where_to_set_one(client):
         assert response.json["noServer"] is True and "Settings" in response.json["error"]
     # What only lends context to Nova degrades instead.
     assert client.get("/api/skylab/paper", query_string={"path": "n.md"}).json == {"paper": None}
+
+
+# --- Continue in Skylab (the hand-off, 2026-12-27) ---------------------------
+
+
+def test_handoff_makes_the_papers_folder_and_a_new_notebook(client, skylab):
+    body = {
+        "exploration": {"id": "exp-1", "name": "Deep RL"},
+        "paper": {"id": "p1", "title": "Playing Atari with Deep RL"},
+        "notebook": "dqn-loss.ipynb",
+    }
+    first = client.post("/api/skylab/handoff", json=body).json
+    assert first == {"path": "Deep RL/Playing Atari with Deep RL/dqn-loss.ipynb", "created": True}
+    # The second click lands on the notebook the first one made.
+    assert client.post("/api/skylab/handoff", json=body).json == {**first, "created": False}
+
+
+def test_handoff_finds_a_notebook_by_its_name_below_the_folder(client, skylab):
+    folder = workspace.locate("exp-1", "Deep RL", "p1", "DQN")
+    sub = workspace.create_folder(folder, "old")
+    workspace.create_notebook(sub, "Try")
+    body = {"exploration": {"id": "exp-1"}, "paper": {"id": "p1"}, "notebook": "try"}
+    assert client.post("/api/skylab/handoff", json=body).json == {"path": f"{sub}/Try.ipynb", "created": False}
+
+
+def test_handoff_without_a_paper_or_an_exploration(client, skylab):
+    exploration = {"exploration": {"id": "exp-1", "name": "Deep RL"}, "notebook": "scratch"}
+    assert client.post("/api/skylab/handoff", json=exploration).json["path"] == "Deep RL/scratch.ipynb"
+    assert client.post("/api/skylab/handoff", json={"notebook": "top"}).json["path"] == "top.ipynb"
+    source = {"source": {"id": "book1", "title": "Sutton & Barto"}, "notebook": "td"}
+    assert client.post("/api/skylab/handoff", json=source).json["path"] == "Library/Sutton & Barto/td.ipynb"
+    assert client.post("/api/skylab/handoff", json={}).status_code == 400

@@ -992,3 +992,51 @@ it('opens the paper from a read chip’s “full text”, and leaves an old one 
   expect(onPaperSeed).toHaveBeenCalledWith('p3', undefined)
   expect(screen.queryByRole('button', { name: 'summary' })).toBeNull()
 })
+
+describe('Continue in Skylab (the hand-off, 2026-12-27)', () => {
+  const offered = turn({
+    text: 'I’ll build the loss there.',
+    skylabOffer: { notebook: 'old/dqn-loss.ipynb', task: 'Implement the loss.', existing: true },
+  })
+
+  it('offers the notebook by name once the answer is done, and clicks through', () => {
+    const go = vi.fn()
+    const { rerender } = render(
+      <Provider store={store}>
+        <ChatMessage
+          message={offered}
+          active={false}
+          streaming
+          working
+          onEnlarge={() => {}}
+          onContinueInSkylab={go}
+        />
+      </Provider>,
+    )
+    expect(screen.queryByText('Continue in Skylab:')).toBeNull()
+    rerender(
+      <Provider store={store}>
+        <ChatMessage
+          message={offered}
+          active={false}
+          streaming={false}
+          onEnlarge={() => {}}
+          onContinueInSkylab={go}
+        />
+      </Provider>,
+    )
+    const button = screen.getByRole('button', { name: /Continue in Skylab: dqn-loss/ })
+    expect(button.getAttribute('title')).toContain('Open old/dqn-loss.ipynb in Skylab')
+    fireEvent.click(button)
+    expect(go).toHaveBeenCalledOnce()
+  })
+
+  it('offers nothing where there is nowhere to go (Skylab itself)', () => {
+    render(
+      <Provider store={store}>
+        <ChatMessage message={offered} active={false} streaming={false} onEnlarge={() => {}} />
+      </Provider>,
+    )
+    expect(screen.queryByText('Continue in Skylab:')).toBeNull()
+  })
+})

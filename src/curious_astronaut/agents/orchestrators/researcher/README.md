@@ -27,7 +27,8 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
   3  tools fire: read_paper / expand_node / find_papers / search_web /
      show_figure / search_sources / show_source_figure /
      make_interactive (v10.11.0) / read_lesson (beside a course) /
-     run_cell / write_cell / insert_cell (Skylab, running.py) —
+     run_cell / write_cell / insert_cell (Skylab, running.py) /
+     skylab_notebooks / offer_skylab (outside Skylab, handoff.py) —
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
      the stream between run events (live "watch it work")
@@ -294,6 +295,29 @@ nobody was watching. Two log lines in sequence are the measurement.
   fail at import so the staging area can't silently accumulate).
 - **`tools.py`** — `ResearcherDeps` (the run-state) and the six tools.
 - **`main.py`** — the `Answer` model, the `Agent`, the sync event bridge.
+- **`running.py`** — running and editing Skylab's open notebook (stage 5).
+- **`handoff.py`** — taking a request to implement something into Skylab
+  (2026-12-27; below).
+
+## Continue in Skylab (the hand-off, 2026-12-27)
+
+Asked to implement, code up or reproduce something anywhere but Skylab,
+Nova offers to continue in a notebook instead of writing the code into the
+chat. **`skylab_notebooks`** lists the notebooks already in the folder the
+question's paper owns (its exploration's, or its library source's), never
+making one; **`offer_skylab(task, notebook)`** emits a `SkylabOffer` (an
+existing notebook, as listed, or a new name; at most once an answer), and
+the frontend draws a **Continue in Skylab** button under the answer.
+Patrick's three choices: Nova **offers** and the reader clicks; the chat
+**moves** with the reader, docked beside the notebook; and Nova **starts at
+once** there, `task` asked as the notebook opens.
+
+Both tools ride `skylab_home` (a `SkylabHome`, the folder's owner), which
+`assistant/context.skylab_home` lends only with a Jupyter server set, and
+`assistant/main` only outside the Skylab view; a quick response has
+neither. `SKYLAB_HANDOFF` tells the model when to use them, and to answer
+briefly without the implementation, since it will write that in the
+notebook; a question about how something works stays an ordinary answer.
 
 ## A chat's own model (v8.33.0)
 

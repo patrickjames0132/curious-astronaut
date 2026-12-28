@@ -804,16 +804,46 @@
   outline-offset: 2px;
 }
 
-/* Agent tabs stay beside the fixed heading while their fields scroll. */
-.settings-agent-tabs {
-  display: flex;
-  flex-wrap: wrap;
+/* Agent tabs stay beside the fixed heading while their fields scroll. The
+   band holds the divider, so the row's fades don't fade it too. */
+.settings-agent-tabs-band {
   flex-shrink: 0;
-  gap: 4px;
-  padding: 10px 16px 10px 24px;
   border-bottom: 1px solid var(--border);
 }
+/* One row, scrolling sideways (AgentTabs.tsx). An end with more tabs past it
+   fades, which stands in for the scrollbar. */
+.settings-agent-tabs {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  display: flex;
+  gap: 4px;
+  padding: 10px 16px 10px 24px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent
+  );
+}
+.settings-agent-tabs.more-left {
+  --fade-left: 32px;
+}
+.settings-agent-tabs.more-right {
+  --fade-right: 32px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-agent-tabs {
+    scroll-behavior: auto;
+  }
+}
 .settings-agent-tabs [role='tab'] {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: 7px;

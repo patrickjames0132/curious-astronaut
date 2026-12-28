@@ -351,6 +351,10 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         boxed, figures = context.boxed_figures(view.get("figures"))
         lent["reading"] = _reading(view, provider, question) + highlight + boxed
         lent["images"] = [*images, *figures]
+    # The Skylab hand-off (2026-12-27): anywhere but Skylab itself, where
+    # the notebook is already open.
+    if kind != "skylab":
+        lent["skylab_home"] = context.skylab_home(request)
     if chosen is not None:
         lent["images"] = [*lent.get("images", []), chosen]
         lent["picture_credits"] = {len(lent["images"]): credit}

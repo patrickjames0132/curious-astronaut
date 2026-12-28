@@ -38,6 +38,7 @@ import type {
   LectureHandlers,
   PdfPlace,
   Provider,
+  SkylabHome,
   ThreadContext,
   TurnTag,
 } from '../api'
@@ -54,6 +55,7 @@ import {
   figureAdded,
   visualAdded,
   paperRefsSet,
+  skylabOfferSet,
   provenanceSet,
   sourceRefsSet,
   streamEnded,
@@ -67,6 +69,7 @@ import {
   turnStarted,
   selectChatKey,
 } from '../store/transcript'
+import { skylabHomeOf } from '../skylab/handoff'
 import { conversationHistory, mentionContext } from '../teacher/history'
 import { release, stopChat, supersede } from './inFlight'
 
@@ -80,6 +83,8 @@ export interface AssistantBody {
   source_ids?: string[]
   history: HistoryTurn[]
   thread_context: ThreadContext[]
+  /** Where the question would continue in Skylab (2026-12-27). */
+  skylab_home?: SkylabHome
   quick?: boolean
   model?: string
   /** Where a highlighted passage is in the paper's PDF (the Reader's, v8.45.0). */
@@ -235,6 +240,9 @@ export function streamAnswer(
     )
     const mentions = await mentionContext(getState(), question, key)
     dispatch(turnContextSet(mentions.borrowed, key))
+    // Where it would continue in Skylab (the hand-off, 2026-12-27): not
+    // from Skylab itself, where the notebook is already open.
+    const home = tool === 'skylab' ? undefined : skylabHomeOf(getState(), tag)
     let failed = false
     let failure = 'This answer stopped before it finished.'
     let produced = false
@@ -247,6 +255,7 @@ export function streamAnswer(
           source_ids: sourceIds,
           history,
           thread_context: mentions.context,
+          ...(home && { skylab_home: home }),
           ...(request.quick && { quick: true }),
           ...(request.places?.length && { places: request.places }),
           ...(request.figures?.length && { figures: request.figures }),
@@ -272,6 +281,7 @@ export function streamAnswer(
           onSourceRefs: (refs) => dispatch(sourceRefsSet(refs, key)),
           onProvenance: (provenance) => dispatch(provenanceSet(provenance, key)),
           onPaperRefs: (refs) => dispatch(paperRefsSet(refs, key)),
+          onSkylabOffer: (offer) => dispatch(skylabOfferSet({ ...offer, home }, key)),
           onError: (message) => {
             failed = true
             failure = message
