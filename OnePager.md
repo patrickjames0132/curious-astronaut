@@ -1,11 +1,11 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.29.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.30.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
-> course, the Reader (a paper's PDF with citations that resolve to real
+> course (by concepts, or by a document's own chapters and sections), the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
 > briefing whose themes filter it, plus the open questions those papers
@@ -631,6 +631,27 @@ than deleted so the plan doesn't get re-proposed.
       (`placeBubbles`, `BUBBLE_LIMIT` in `knowledge/bubbles.ts`). A
       reader-set count was tried and taken out, so this stays automatic.
       *(Patrick, 2026-12-20.)*
+
+- [ ] **A Knowledge Graph setting doesn't light the Save button when
+      switched** (Patrick, 2026-12-28, filed while Break it Down by Contents
+      shipped). To pin down first: whether it means a setting in Settings →
+      Graphs → Knowledge Graph that leaves the Settings window's Save
+      unlit, or the exploration's own save after the course controls'
+      Concepts | Contents switch (which, checked 2026-12-28, does mark the
+      exploration changed).
+
+- [ ] **New nodes sometimes bunch up beside their parent** (Patrick,
+      2026-12-28, seen after a Concepts/Contents switch and after breaking
+      down a leaf section): the concepts sat about 10–15 units from the
+      paper, where `useGraphData` spawns them, instead of out on their ring
+      (`hierarchyForce`), with the camera zoomed in on the pile, as if the
+      layout stopped before they spread. Not reproduced: replayed offline
+      with the real forces, and in his browser (switches both ways, a
+      first-time switch through the model, a 20-second clock jump), they
+      spread to about 60 every time. Next time: note the course, the view
+      and the step before, and press Fit; if they stay piled, the engine
+      froze (read the node positions from the fiber's `graphData`, as the
+      2026-12-28 session did); if they spread, it was the camera.
 
 ### Citations & graph data
 
@@ -1958,57 +1979,10 @@ than deleted so the plan doesn't get re-proposed.
         Reader at the top with Back to Knowledge Graph. The story:
         `docs/history/nova-and-lectures/v10.27.0-the-papers-lesson-reads-the-paper.md`.
 
-      - **Break it Down by Contents: the document's own parts, then their
-        concepts** (Patrick, 2026-12-27; reframed the same day from "a
-        Contents view"). Today a source's first breakdown reads its contents
-        only to choose six or so concepts, and the chapters never appear.
-        This makes the contents themselves the first breakdown. It started
-        as a third view beside 2D and Pyramid, NotebookLM's mind map the
-        model, until it was clear the pyramid already is that mind map on
-        its side: what is new is what the root breaks into, not how a tree
-        is drawn. So it is **a way of breaking down, chosen by a setting**,
-        and 2D and Pyramid draw the result unchanged. Settled with Patrick:
-        - **Structure, then concepts.** Breaking down the root by contents
-          gives a book → its chapters → their sections, or a paper → its
-          sections (Introduction, Method, …), as the contents nest them.
-          Breaking down a bottom section gives its prerequisite concepts,
-          which join the same course: a concept reached from a section and
-          from the concept graph is one node, one lesson, one check-off.
-          **Only the root's first breakdown changes**; every later breakdown
-          is a concept breakdown, so a course is never half one mode.
-        - **From the table of contents, not the model**: exact, instant and
-          free. A book's outline (else its headings), a paper's sections as
-          the Reader finds them (ar5iv's, the PDF's outline or headings),
-          within the 150-heading cap, front and back matter left out
-          (`sections.pdf_outline` already drops them). Exercises and
-          Problems sections are left out too: they become Flight Check's
-          questions (see that ticket). No contents to read: the root breaks
-          down by concepts as it does today.
-        - **Already open** (Patrick: "so as to not waste tokens"): the one
-          breakdown lays out the whole contents tree, no breakdown per
-          chapter. Only a bottom section's concepts and the lessons spend
-          tokens.
-        - **The setting**: a plain row in the tutor's settings, beside its
-          other knobs: "Break a document down by: Contents / Concepts".
-          Automatic default: by contents when the document has a table of
-          contents, by concepts otherwise (this replaced the open "which
-          view opens" question).
-        - **A part's lesson reads its own pages**, as the paper's lesson
-          reads the paper (v10.27.0), and its line names them: "grounded in
-          <the book>, pp. 41–57", opening it at the page; a paper's section
-          opens the Reader at that section.
-        - **Book order**: Next lesson is prerequisites first, so with
-          sections kept in contents order as siblings it should already walk
-          the book chapter by chapter. Check that in the build before
-          building a separate order.
-        - **To work out in the build:** a part's identity (two chapters'
-          sections can share a title, so not `nameKey`), where the parts
-          live in the saved course, the "contains" link's look against
-          "needs", and a 30-chapter tree on screen (folding helps).
-        Stages: (1) the breakdown: the setting, the contents tree laid out
-        at once, and a bottom section's concept breakdown grounded in its
-        pages; (2) parts' lessons from their pages, with the line; (3) book
-        order for Next lesson, if stage 1 shows it is needed.
+      - **Break it Down by Contents ✓, shipped in v10.30.0**: a course's
+        paper breaks down by its own chapters and sections, chosen per
+        course in the controls (Concepts | Contents). The story:
+        `docs/history/nova-and-lectures/v10.30.0-break-it-down-by-contents.md`.
 
       **Later stages, deliberately out of v1:**
       - **Cross-paper memory of what you know.** Note this does *not* need

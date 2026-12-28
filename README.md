@@ -15,7 +15,9 @@ Then dig in:
 - **Citation Graph**: filter by year and citation count, expand any paper, and
   re-center on whatever catches your eye.
 - **Knowledge Graph**: a short course on the concepts a paper rests on, with a
-  lesson for each one.
+  lesson for each one. A paper or book with a table of contents can be laid
+  out by its own chapters and sections instead, each section's lesson read
+  from its own pages.
 - **Reader**: the paper itself, with hoverable citations and an assistant that
   explains any passage, equation or figure you highlight. A paywalled paper
   reads from your own copy of its PDF, once you upload it.
