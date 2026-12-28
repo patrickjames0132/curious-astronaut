@@ -403,7 +403,7 @@ export const HOME_TOUR: TourStep[] = [
       'on why. It checks on its own every week while the app runs, and Check now looks at ' +
       'once (point at Checking to stop it); the count is what you haven’t read, and new ' +
       'papers pop it and show a notice in the corner (notices pile up until you dismiss them; a soft chime too, if you turn on ' +
-      'Sound in Settings → Sentinel). Each check ' +
+      'Sound in Settings → Lookout). Each check ' +
       'also writes a briefing: the inbox reads as mail, a section per period (Check now ' +
       'inside one updates it), each with At a glance on top and a message per exploration ' +
       'headed by its briefing, then tabs for what was picked for you, the themes and ' +
@@ -413,7 +413,7 @@ export const HOME_TOUR: TourStep[] = [
       'paper to open it in its exploration, or × to dismiss it for good. Pin explorations ' +
       'or papers (📌 in the rail’s ⋮ menus, or the Watching tab) to watch only those. ' +
       'How often, which ' +
-      'explorations, and how many papers are in Settings → Sentinel. Back after three ' +
+      'explorations, and how many papers are in Settings → Lookout. Back after three ' +
       'days away, Welcome back recaps where you left off and what’s new.',
   },
   {
@@ -1571,7 +1571,8 @@ export const SETTINGS_TOUR: TourStep[] = [
     target: SETTINGS_NAV,
     title: 'The sections',
     body:
-      'General, Graphs, Data Providers, Agents and Library. Everything here is one ' +
+      'General, Graphs, Frontier, Lookout, Data Providers, Agents, Library, Skylab and ' +
+      'Skills. Nearly everything here is one ' +
       'config file, edited in place: change something and a Save bar appears at the ' +
       'bottom; nothing touches the file until you press Save, and a saved change applies ' +
       'to the running app without a restart.',
@@ -1634,7 +1635,7 @@ export const SETTINGS_TOUR: TourStep[] = [
     target: '[data-tour="settings-agent-model"]',
     title: 'One model per agent',
     body:
-      'Agent Settings has a tab for each agent. Pick a tab to change its vendor, model and ' +
+      'Agent Settings has a tab for each agent, on a row that scrolls sideways. Pick a tab to change its vendor, model and ' +
       'tuning knobs. Mixing is normal — a free local model for the lecturer while the web ' +
       'scout stays on a cloud one that can actually search the web.',
     stage: 'agents/agents',

@@ -17,11 +17,11 @@ main.py   — Target, Candidate, the structured Draft, verify, pick, ready
 - **Its own agent id** (Patrick, 2026-12-22), unlike the briefer and the
   questioner, which borrow the researcher's model: it runs unattended over
   every watched exploration, so the reader can put it on a cheap model
-  alone. Its Settings rows (Agents → Sentinel) are its model and its
-  knobs, `SentinelExtras` in `config.py`: `recent_days` (30), `picks` (5),
-  `related_from` (5), the schedule's `every_days` (7; v10.14.0, see
-  `services/watch/schedule.py`), and `sound` (off; v10.26.0, the page's
-  chime for new papers, read by the frontend through the inbox). A config file from before gets its entry on load
+  alone. Its one Settings row (Agents → Agent Settings → Sentinel)
+  is its model. What it watches, how many it picks, how widely it looks,
+  the schedule and the chime are Lookout's, `LookoutConfig` in `config.py`
+  (the `lookout` section, v10.29.0; this agent's `extras` until then).
+  A config file from before gets its entry on load
   (`DEFAULT_AGENTS`), on the summarizer's model (`MODEL_FROM`).
 - **Named Sentinel** (Patrick, over "watcher", 2026-12-22): a guard on
   duty, always on.

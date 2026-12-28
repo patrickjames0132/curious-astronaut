@@ -92,9 +92,8 @@ def test_the_next_check_is_a_period_after_the_last(monkeypatch):
 
 def test_a_first_window_looks_back_one_period(monkeypatch):
     today = datetime.date(2026, 12, 24)
-    entry = watch.factory.agent_entry(watch.sentinel.AGENT_ID)
     for days, since in ((14, "2026-12-10"), (1, "2026-12-23"), (0, "2026-12-17")):
-        monkeypatch.setitem(entry.extras, "every_days", days)
+        monkeypatch.setattr(watch.config.lookout, "every_days", days)
         assert watch.window("new", today) == (since, "2026-12-24")
 
 

@@ -230,7 +230,7 @@ def listing(recent_days: int, now: float | None = None) -> dict[str, Any]:
     their papers, each marked pinned and watched.
 
     Args:
-        recent_days: Sentinel's ``recent_days``.
+        recent_days: Lookout's ``recent_days``.
         now: Now (tests).
 
     Returns:

@@ -2,7 +2,7 @@
 
 Description:
 Nova keeps watch, stage 2 (v10.14.0): the schedule. Sentinel checks on its
-own every ``every_days`` (Sentinel's knob: daily, weekly by default, every
+own every ``every_days`` (Lookout's setting: daily, weekly by default, every
 two weeks, or 0 for only on Check now), and only while ``astronaut serve``
 is up: a local app has no OS-level job (the ticket's settled "catch up once
 at launch, then check on a timer while it runs").
@@ -18,7 +18,7 @@ after the last, so a provider outage isn't asked again every tick.
 :data:`LAUNCH_DELAY_SECONDS` after launch (the catch-up: a week away means
 a check soon after the app comes back, its window reaching back to where
 the last ended), then one every :data:`TICK_SECONDS`. Settings apply at the
-next tick, since the knob is read every time.
+next tick, since the setting is read every time.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -30,8 +30,7 @@ import logging
 import threading
 import time
 
-from ...agents import factory
-from ...agents.orchestrators import sentinel
+from ...config import config
 from ...storage import watch as store
 
 log = logging.getLogger(__name__)
@@ -57,7 +56,7 @@ def every_days() -> int:
     Returns:
         Days between checks; 0 when the schedule is off.
     """
-    return int(factory.agent_entry(sentinel.AGENT_ID).extras["every_days"])
+    return config.lookout.every_days
 
 
 def next_check() -> float | None:

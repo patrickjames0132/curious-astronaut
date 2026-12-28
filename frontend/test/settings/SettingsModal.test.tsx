@@ -86,12 +86,13 @@ function makeConfig(): AppConfig {
         {
           id: 'sentinel',
           model: 'anthropic:claude-haiku-5-5',
-          extras: { recent_days: 30, picks: 5, related_from: 5 },
+          extras: {},
         },
         // Shown on Library → Figures, not Agent Settings (v9.64.0).
         { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
     },
+    lookout: { recent_days: 30, picks: 5, related_from: 5 },
     untouched_section: { keep: 'me' },
   }
 }
@@ -256,35 +257,51 @@ describe('SettingsModal', () => {
     expect(body.config.llm.agents.find((agent) => agent.id === 'researcher')?.extras).toEqual({})
   })
 
-  it("Sentinel's schedule is a choice, the default leaving no override", async () => {
+  it("Sentinel's tab keeps only its model; the rest is Lookout's", async () => {
     await renderOpen()
     openAgentTuning('Sentinel')
+    expect(await screen.findByText('Model')).toBeTruthy()
+    expect(screen.queryByText('Check automatically')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Lookout' }))
+    for (const label of [
+      'Check automatically',
+      'Sound',
+      'Watch explorations opened in the last',
+      'Papers kept per exploration',
+      'Related papers from',
+    ])
+      expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.queryByText('Model')).toBeNull()
+  })
+
+  it("Lookout's schedule is a choice, the default leaving no override", async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByRole('button', { name: 'Lookout' }))
     const schedule = (await screen.findByDisplayValue('Weekly')) as HTMLSelectElement
     fireEvent.change(schedule, { target: { value: '1' } })
     fireEvent.click(await screen.findByText('Save'))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
     let body = fetchState.lastPutBody as { config: AppConfig }
-    expect(body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras).toEqual({
+    expect(body.config.lookout).toEqual({
       recent_days: 30,
       picks: 5,
       related_from: 5,
       every_days: 1,
     })
-    // Back to Weekly, the default: the override goes.
+    // Back to Weekly, and a number emptied goes back to the backend's default.
     fireEvent.change(screen.getByDisplayValue('Daily'), { target: { value: '7' } })
+    fireEvent.change(screen.getByDisplayValue('30'), { target: { value: '' } })
     fireEvent.click(await screen.findByText('Save'))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
     body = fetchState.lastPutBody as { config: AppConfig }
-    expect(
-      body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras?.every_days,
-    ).toBeUndefined()
+    expect(body.config.lookout).toEqual({ picks: 5, related_from: 5, every_days: 7 })
   })
 
-  it("Sentinel's sound is off by default, and on it previews the chime", async () => {
+  it("Lookout's sound is off by default, and on it previews the chime", async () => {
     const chimed = vi.mocked(chime)
     chimed.mockClear()
     await renderOpen()
-    openAgentTuning('Sentinel')
+    fireEvent.click(screen.getByRole('button', { name: 'Lookout' }))
     const sound = (await screen.findByLabelText('Chime for new papers')) as HTMLInputElement
     expect(sound.checked).toBe(false)
     fireEvent.click(sound)
@@ -292,25 +309,13 @@ describe('SettingsModal', () => {
     fireEvent.click(await screen.findByText('Save'))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
     let body = fetchState.lastPutBody as { config: AppConfig }
-    expect(
-      (
-        body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras as
-          | Record<string, unknown>
-          | undefined
-      )?.sound,
-    ).toBe(true)
-    // Off again, the default: the override goes, and nothing plays.
+    expect(body.config.lookout?.sound).toBe(true)
+    // Off again, and nothing plays.
     fireEvent.click(screen.getByLabelText('Chime for new papers'))
     fireEvent.click(await screen.findByText('Save'))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
     body = fetchState.lastPutBody as { config: AppConfig }
-    expect(
-      (
-        body.config.llm.agents.find((agent) => agent.id === 'sentinel')?.extras as
-          | Record<string, unknown>
-          | undefined
-      )?.sound,
-    ).toBeUndefined()
+    expect(body.config.lookout?.sound).toBe(false)
     expect(chimed).toHaveBeenCalledTimes(1)
   })
 

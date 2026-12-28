@@ -304,6 +304,9 @@
 
 ## UI & rendering polish
 
+- `v10.29.0` [A Settings section, and a config section, for Lookout](ui-polish/v10.29.0-a-settings-section-for-lookout.md)
+- `v10.29.0` [Settings' agent tabs scroll sideways instead of stacking](ui-polish/v10.29.0-the-agent-tabs-scroll-sideways.md)
+- `v10.29.0` [A shorter Frontier description on the paper's home](ui-polish/v10.29.0-a-shorter-frontier-card.md)
 - `v10.22.1` [Try again underlined on hover in Criticisms and Frontier too](ui-polish/v10.22.1-try-again-underlined-everywhere.md)
 - `v10.21.0` ["Opening …" toasts, Nova thinks while a chat visual draws, the pager matches the bar, the setup modal's Nova, lesson errors wrap](ui-polish/v10.21.0-opening-toasts-and-visual-polish.md)
 - `v10.13.0` [Chats keep their filters; lectures name their chats; the Library's tour stop; one line in the model picker](ui-polish/v10.13.0-chats-keep-filters-lectures-named.md)

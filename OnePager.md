@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.28.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.29.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -918,34 +918,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **Settings' agent tabs scroll sideways instead of stacking** — from
-      Patrick, 2026-12-28. Agent Settings has a tab per agent, and with
-      nine of them the row wraps onto a second line
-      (`.settings-agent-tabs` in `settings/settings.css` is
-      `flex-wrap: wrap`). Keep it to one row that scrolls sideways, with the
-      selected tab scrolled into view (the arrow keys move through them
-      already) and something at the edge that says there is more.
-
-- [ ] **A Settings section for Lookout** — from Patrick, 2026-12-28, who
-      asked whether the notification sound belongs among the agents'
-      settings. All of Lookout's settings sit on the Sentinel tab of Agent
-      Settings today, though only the model is about the agent. Proposed
-      split, to confirm when built:
-      - **Lookout, its own section** (as Frontier and Skylab have): Check
-        automatically, Sound, Watch explorations opened in the last, Papers
-        kept per exploration, Related papers from.
-      - **Sentinel's tab keeps Model**, beside every other agent's.
-      - Moving the rows needn't move the config: they can stay in the
-        `sentinel` agent's `extras`. Any hint or doc that sends a reader to
-        Sentinel's tab for them follows.
-
-- [ ] **Shorter descriptions on the paper's home cards** — from Patrick,
-      2026-12-28. The cards have grown thick because of Frontier's
-      description, which lists everything the card does in about 55 words
-      where the others take 20 to 25 (`CARDS` in `tools/ToolCards.tsx`).
-      Trim it to the others' length or less, and look over the rest at the
-      same time.
 
 - [ ] **Animated loading indicators on the rail, for each paper and
       source** — from Patrick, 2026-12-28. The rail's three dots

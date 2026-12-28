@@ -35,7 +35,7 @@ import pytest
 from pydantic_ai import models as ai_models
 
 from curious_astronaut.agents.orchestrators.researcher import config as researcher_config
-from curious_astronaut.config import EXAMPLE_CONFIG_PATH, Config, config
+from curious_astronaut.config import EXAMPLE_CONFIG_PATH, Config, LookoutConfig, config
 from curious_astronaut.services.graph import surveys
 from curious_astronaut.services.sources import embeddings
 
@@ -86,6 +86,9 @@ def _isolate(monkeypatch, tmp_path):
     # fixture, which points it at the test server.
     monkeypatch.setattr(config.skylab.kernel_server, "url", "")
     monkeypatch.setattr(config.skylab.kernel_server, "token", "")
+    # Nor the developer's own schedule and chime: every test starts from
+    # Lookout's defaults.
+    monkeypatch.setattr(config, "lookout", LookoutConfig())
     monkeypatch.setattr(config.sources, "semantic_enabled", False)
     # The web scout is forced **off**, for the third time and the same reason:
     # a capability configured on the developer's machine must not silently

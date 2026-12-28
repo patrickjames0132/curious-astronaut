@@ -83,6 +83,27 @@ that still has them fails startup, so delete them.)
 }
 ```
 
+## `lookout` — the inbox of new papers
+
+Editable in **Settings ▸ Lookout**, and read afresh at each use, so a saved
+change applies at once. Every key has a default, and so does the section.
+
+- **`every_days: 7`**: how often it checks on its own while the app runs, one
+  of 0 (off: only on Check now), 1, 7 or 14 (v10.14.0).
+- **`sound: false`**: a soft chime in the page when a check keeps new papers
+  (v10.26.0).
+- **`recent_days: 30`** (≤365): an exploration opened in this many days is
+  watched.
+- **`picks: 5`** (≤10): the most new papers one check keeps for an
+  exploration.
+- **`related_from: 5`** (0–20): for each watched paper, how many of its newest
+  citers to ask Semantic Scholar for related papers.
+
+The model that does the picking is the `sentinel` agent's, in `llm.agents`.
+These five were that agent's `extras` until v10.29.0. **There is no
+migration**: a `config.json` that still has them there fails at startup, so
+move them into this section and leave `"extras": {}`.
+
 ## `graph` — neighborhood size
 
 The app **sizes every relation itself** — there are no per-relation count
@@ -208,11 +229,8 @@ from before it gets the entry at load, carrying the tutor's model), and
 PDFs — see `sources.figures` below; its model is set on Settings ▸ Library ▸
 Figures, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
-matter to each recent exploration; extras `recent_days` (30, ≤365), `picks`
-(5, ≤10), `related_from` (5, 0–20) and, since v10.14.0, `every_days` (7: how
-often it checks on its own while the app runs, one of 0 = off, 1, 7 or 14) and,
-since v10.26.0, `sound` (false: a soft chime in the page when a check keeps new
-papers); a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
+matter to each recent exploration; what it watches and when
+are the `lookout` section's; a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",
