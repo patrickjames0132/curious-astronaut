@@ -30,7 +30,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { getSettings, locateSkylabFolder, locateSourceFolder, type Source } from './api'
+import {
+  getSettings,
+  handoffSkylabNotebook,
+  locateSkylabFolder,
+  locateSourceFolder,
+  needsServer,
+  type Source,
+} from './api'
 import { documentRef } from './reader/askReader'
 import { getBuildShape, sameBuild, useBuildShape } from './graph/buildShape'
 import { applyConfiguredDefault, setTheme, useTheme } from './ui/theme'
@@ -58,7 +65,7 @@ import {
   viewInFrontSet,
   type ThreadTool,
 } from './store/explorations'
-import { dockChatId, isChat } from './store/chats'
+import { dockChatId, isChat, skylabTag } from './store/chats'
 import SideBar from './shell/SideBar'
 import { useExplorations } from './shell/useExplorations'
 import './shell/shell.css'
@@ -110,6 +117,8 @@ import {
 import WelcomeModal from './watch/WelcomeModal'
 import { recordSeen, type Welcome, type WelcomeAction } from './api'
 import { lendExplorationOpener, setSkylabStatus, type SkylabTrip } from './skylab/readerTrip'
+import { SKYLAB_HANDOFF_EVENT, offerName, type SkylabHandoff } from './skylab/handoff'
+import { askOnArrival } from './assistant/pendingAsk'
 import { keepChatInView } from './assistant/keepChatInView'
 import Tour from './tour/Tour'
 import {
@@ -962,6 +971,43 @@ export default function App() {
     window.addEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
     return () => window.removeEventListener(SKYLAB_FOLLOW_EVENT, onFollow)
   }, [openExploration, dispatch])
+
+  // Continue in Skylab (the hand-off, 2026-12-27): Nova's offer under an
+  // answer opens Skylab at the notebook it named, found or made in the
+  // folder the question was about, with the chat it was offered in docked
+  // beside it, and leaves the task for the panel there to ask the moment
+  // the notebook is on screen (`assistant/pendingAsk`). Skylab opens first,
+  // saying so, since finding the folder can take a moment; with no Jupyter
+  // server set it stays at its connect prompt.
+  useEffect(() => {
+    const onHandoff = (event: Event) => {
+      const { offer, chatKey } = (event as CustomEvent<SkylabHandoff>).detail
+      const name = offerName(offer.notebook)
+      dispatch(dockChatSet(chatKey))
+      keepChatInView()
+      setSkylab((prev) => prev ?? { at: '', seq: 1 })
+      setSkylabStatus({ text: `Opening ${name}…`, busy: true })
+      void handoffSkylabNotebook(offer.home ?? {}, offer.notebook)
+        .then(({ path }) => {
+          askOnArrival(chatKey, skylabTag(path), offer.task)
+          setSkylab((prev) => ({ at: path, seq: (prev?.seq ?? 0) + 1 }))
+          setSkylabStatus(null)
+        })
+        .catch((error: unknown) => {
+          if (needsServer(error)) {
+            setSkylabStatus(null)
+            return
+          }
+          setSkylabStatus({
+            text: `Couldn’t open ${name}`,
+            detail: error instanceof Error ? error.message : String(error),
+            busy: false,
+          })
+        })
+    }
+    window.addEventListener(SKYLAB_HANDOFF_EVENT, onHandoff)
+    return () => window.removeEventListener(SKYLAB_HANDOFF_EVENT, onHandoff)
+  }, [dispatch])
 
   // The floating layer over whichever surface is up — search hits, the build
   // progress, the error. Built once here rather than inline so the graph and

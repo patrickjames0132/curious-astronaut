@@ -20,6 +20,7 @@ import type {
   PaperRef,
   ProvenanceEvent,
   RetrieveEvent,
+  SkylabOffer,
   SourceRef,
   TraceEvent,
 } from './agents'
@@ -178,6 +179,12 @@ export interface ChatMsg {
    * from before v6.7.0.
    */
   paperRefs?: Record<string, PaperRef>
+  /**
+   * Nova's offer to continue in Skylab (the hand-off, 2026-12-27): the
+   * "Continue in Skylab" button under the answer, with the folder the
+   * question was about. Saved, so the button is still there after a reload.
+   */
+  skylabOffer?: SkylabOffer
   /**
    * This answer IS a lecture — its beats, in order, rendered where the prose
    * would be (behind the turn's own caret). Absent on every researcher turn

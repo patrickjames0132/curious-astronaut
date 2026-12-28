@@ -14,9 +14,10 @@
  *   the budget: cell runs per answer, tries at any one cell, minutes.
  *
  * Kept in this browser (`localStorage`), so the choice holds across
- * reloads; nothing on the server stores it. The spike's flag
- * (`skylab.runMode`) is read once as the starting mode, so a browser that
- * had it set keeps Autonomous.
+ * reloads; nothing on the server stores it. A browser starts in Accept
+ * edits until the reader picks Autonomous (Patrick, 2026-12-27). The
+ * spike's old flag (`skylab.runMode`) no longer counts and is cleared, since it
+ * started browsers in Autonomous that never chose it.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -52,7 +53,7 @@ export const BUDGET_BOUNDS: Record<keyof RunBudget, [number, number]> = {
 }
 
 const KEY = 'skylab.run'
-/** The spike's flag, read once when nothing newer is stored. */
+/** The spike's old flag: ignored, and cleared on load. */
 const SPIKE_KEY = 'skylab.runMode'
 
 const listeners = new Set<() => void>()
@@ -78,6 +79,7 @@ function clampBudget(name: keyof RunBudget, value: unknown): number {
  */
 function load(): RunSettings {
   try {
+    localStorage.removeItem(SPIKE_KEY)
     const stored = localStorage.getItem(KEY)
     if (stored) {
       const parsed = JSON.parse(stored) as Partial<RunSettings> | null
@@ -91,8 +93,7 @@ function load(): RunSettings {
         },
       }
     }
-    const spike = localStorage.getItem(SPIKE_KEY) === 'autonomous'
-    return { mode: spike ? 'autonomous' : 'ask', budget: { ...DEFAULT_BUDGET } }
+    return { mode: 'ask', budget: { ...DEFAULT_BUDGET } }
   } catch {
     return { mode: 'ask', budget: { ...DEFAULT_BUDGET } }
   }
@@ -125,7 +126,6 @@ export function setRunSettings(change: {
   current = { mode: change.mode ?? current.mode, budget }
   try {
     localStorage.setItem(KEY, JSON.stringify(current))
-    localStorage.removeItem(SPIKE_KEY)
   } catch {
     // Not kept past this page; it still holds while the page is open.
   }

@@ -16,7 +16,7 @@
  */
 
 import { paperKeys, tagReopening, tagThread, titlerTurns } from './chats'
-import { requestSkylabOpen } from '../skylab/openRequest'
+import { requestSkylabClose, requestSkylabOpen } from '../skylab/openRequest'
 import {
   requestSourceClose,
   requestSourceKnowledge,
@@ -692,7 +692,8 @@ export const openChat = createAsyncThunk<void, string, { state: NavigationState 
  * asked beside; or for General, the chat it is in, full screen. A question
  * about several papers (stage 4c) has no one view: its tag goes to its first
  * paper's cards, and each title in it to that paper's. A tag whose paper has
- * since been deleted goes nowhere.
+ * since been deleted goes nowhere. Any tag that goes somewhere outside Skylab
+ * closes Skylab, even onto the view behind it.
  * @param target The question's tag, and the chat it is in.
  * @param target.tag Where it was asked; absent for General.
  * @param target.chatId The chat holding it.
@@ -705,6 +706,7 @@ export const openTag = createAsyncThunk<
   if (!tag) {
     // Out of the library's viewer too, when the chat is behind it (v9.63.0).
     requestSourceClose()
+    requestSkylabClose()
     await dispatch(activateThread(chatId))
     return
   }
@@ -720,6 +722,7 @@ export const openTag = createAsyncThunk<
   // v10.12.0, Patrick: the tag says so, and a click brings it back); gone
   // from the library, the shell finds nothing to open.
   if (tag.tool === 'library') {
+    if (tag.sourceId) requestSkylabClose()
     if (tag.sourceId && tag.sourceTool === 'knowledge') requestSourceKnowledge(tag.sourceId)
     else if (tag.sourceId) requestSourceOpen(tag.sourceId)
     return
@@ -739,6 +742,10 @@ export const openTag = createAsyncThunk<
   if (!paper) return
   // Out of the library's viewer, even onto the paper already behind it.
   requestSourceClose()
+  // Out of Skylab too (2026-12-27, Patrick: the tag should show the view it
+  // names). The shell closes Skylab when the thread or tool changes, but a
+  // tag naming the view already behind Skylab changes neither.
+  requestSkylabClose()
   if (tag.tool === 'across') {
     if (record.activeThreadId !== paper.id || threadTool(paper) !== 'cards')
       await dispatch(openThreadOnCards(paper.id))

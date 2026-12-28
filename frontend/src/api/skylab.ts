@@ -257,6 +257,37 @@ export function locateSourceFolder(source: {
   return call('/api/skylab/locate', { method: 'POST', body: { source } })
 }
 
+/**
+ * Where a question asked outside Skylab would continue in it (the hand-off,
+ * 2026-12-27): the folder's owner, as the paper's Skylab card names it. Sent
+ * with the question, so Nova can see the notebooks already there, and kept
+ * on its offer, so the button opens the folder the question was about.
+ * Nothing named (an exploration with no paper in view) is the exploration's
+ * own folder; no exploration either is Skylab's top.
+ */
+export interface SkylabHome {
+  exploration?: { id: string; name: string }
+  paper?: { id: string; title: string; ref?: string }
+  source?: { id: string; title: string }
+}
+
+/**
+ * The notebook a "Continue in Skylab" button opens (2026-12-27): the one
+ * Nova named in the home's folder, or a new one by that name, the folder
+ * made the first time as the paper's card makes it.
+ *
+ * @param home The folder's owner.
+ * @param notebook The notebook Nova named: its path below the folder, or a
+ *   new name.
+ * @returns The notebook's path, and whether it was just made.
+ */
+export function handoffSkylabNotebook(
+  home: SkylabHome,
+  notebook: string,
+): Promise<{ path: string; created: boolean }> {
+  return call('/api/skylab/handoff', { method: 'POST', body: { ...home, notebook } })
+}
+
 /** The paper a Skylab folder belongs to. */
 export interface SkylabPaper {
   id: string

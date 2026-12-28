@@ -45,7 +45,8 @@ import explorations, {
   chatChoicesSet,
 } from '../../src/store/explorations'
 import { migrateExploration, explorationBody } from '../../src/store/threadPersistence'
-import { paperTag } from '../../src/store/chats'
+import { paperTag, skylabTag } from '../../src/store/chats'
+import { SKYLAB_CLOSE_EVENT } from '../../src/skylab/openRequest'
 import { SOURCE_CLOSE_EVENT, SOURCE_OPEN_EVENT } from '../../src/library/sourceRequest'
 import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
 
@@ -697,6 +698,9 @@ describe('the dock’s chat (v9.0.0)', () => {
     const shell = new EventTarget()
     const closes = vi.fn()
     shell.addEventListener(SOURCE_CLOSE_EVENT, closes)
+    // And Skylab (2026-12-27), even onto the view already behind it.
+    const skylabCloses = vi.fn()
+    shell.addEventListener(SKYLAB_CLOSE_EVENT, skylabCloses)
     vi.stubGlobal('window', shell)
     const store = makeStore()
     store.dispatch(explorationOpened(newExploration('explore')))
@@ -714,12 +718,17 @@ describe('the dock’s chat (v9.0.0)', () => {
     await store.dispatch(openTag({ chatId: chat }))
     expect(activeThread(store).id).toBe(chat)
     expect(closes).toHaveBeenCalledTimes(3)
-    vi.unstubAllGlobals()
-    // A paper deleted since goes nowhere.
+    expect(skylabCloses).toHaveBeenCalledTimes(3)
+    // A paper deleted since goes nowhere, and leaves Skylab open.
     await store.dispatch(
       openTag({ tag: { threadId: 'gone', title: 'Gone', tool: 'graph' }, chatId: chat }),
     )
     expect(activeThread(store).id).toBe(chat)
+    expect(skylabCloses).toHaveBeenCalledTimes(3)
+    // A Skylab tag stays in Skylab.
+    await store.dispatch(openTag({ tag: skylabTag('dqn.ipynb'), chatId: chat }))
+    expect(skylabCloses).toHaveBeenCalledTimes(3)
+    vi.unstubAllGlobals()
   })
 
   it('follows a paper’s tag to the paper opened again, in a new thread (v10.12.0)', async () => {

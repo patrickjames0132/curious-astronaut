@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.27.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.28.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -2625,40 +2625,6 @@ than deleted so the plan doesn't get re-proposed.
       Autonomous means where nothing runs (a note has no cells to execute,
       so the budget's "cell runs" and "tries per cell" don't apply), and
       whether Keep all / Revert all carries over as is.
-
-      **Ticket: "implement this" takes the chat to Skylab** (Patrick,
-      2026-12-27). Asked to implement something (a paper's method, an
-      experiment, a figure) from a chat outside Skylab (home, the Reader,
-      the knowledge graph), Nova should open Skylab at the right file, or
-      at a new one where none fits, and **the conversation carries on there**,
-      beside the file, where Nova can edit and run it. Today the reader has
-      to go to Skylab, find or make the folder, open a notebook and ask
-      again.
-      **What it builds on:** `POST /api/skylab/locate` already finds or
-      makes an exploration's, paper's or library source's folder; chats are
-      already kept beside a Skylab file (keyed by its path, followed through
-      moves by `storage/sessions.move_skylab_paths`); place links already
-      cross between Skylab and the Reader.
-      - **Choosing the location.** The paper the chat is about gives the
-        folder (via `locate`). Inside it, an existing notebook when one
-        clearly matches the request (by name, or Nova reads the folder's
-        list), else a new one named for the task. A question about no paper
-        lands in the exploration's folder, or the Skylab root.
-      - **Carrying the chat.** The thread so far comes along (the reader's
-        question and Nova's plan stay visible beside the file).
-      - **No Jupyter server connected**: Skylab's connect prompt, and the
-        hand-off resumes once it's connected.
-      **Decided 2026-12-27 (Patrick):**
-      - **Nova offers, the reader clicks.** Nova's answer ends with a
-        "Continue in Skylab" button naming the file (or the new one it
-        would make); nothing opens on its own, the same choice as stage 4's
-        proposals over auto-apply.
-      - **The chat moves to the file.** The thread becomes the file's chat,
-        history and all, not a fresh chat with a summary; where it started
-        keeps only a pointer to where it went.
-      - **Nova starts straight away.** Landing in Skylab is the go-ahead:
-        Nova begins writing (and, in Accept edits or Autonomous, running)
-        the moment the file is open, without waiting to be asked again.
 
       **Ticket: other languages, starting with R, Julia and Rust**
       (Patrick, 2026-12-18; staged 2026-12-27). Skylab is Python-only today:

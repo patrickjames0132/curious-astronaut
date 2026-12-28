@@ -473,6 +473,29 @@ class CellEdit(BaseModel):
     source: str
 
 
+class SkylabOffer(BaseModel):
+    """Nova offers to take a request to implement something into Skylab
+    (the hand-off, 2026-12-27): a "Continue in Skylab" button under the
+    answer, which opens the notebook and asks ``task`` there.
+
+    The researcher's ``offer_skylab`` tool emits it, at most once an answer.
+    Where the notebook's folder is (the paper's, the exploration's) is the
+    frontend's to work out when the button is clicked, from where the
+    question was asked, as the paper's Skylab card does.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["skylab_offer"] = "skylab_offer"
+    notebook: str
+    """The notebook: one already in the folder, by its path below it, or a
+    new one's name, ending ``.ipynb``."""
+    task: str
+    """What to do there, written as the reader's request to Nova in Skylab."""
+    existing: bool = False
+    """Whether ``notebook`` is one already in the folder."""
+
+
 class Done(BaseModel):
     """The workflow finished cleanly. Always the last event on success."""
 
@@ -745,6 +768,7 @@ Event: TypeAlias = Annotated[
     | Provenance
     | CellRun
     | CellEdit
+    | SkylabOffer
     | Done
     | Error
     | Trace,
