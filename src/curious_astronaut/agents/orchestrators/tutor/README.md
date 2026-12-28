@@ -22,7 +22,7 @@ tutor/
 
 ## Two jobs, one agent id
 
-- **`expand(item, path, references, existing)`** makes one structured call
+- **`expand(item, path, references, existing, outline, section_text, section_pages)`** makes one structured call
   and returns `Child`ren: a concept `name` and the `why` the item needs it.
   The result comes back whole, not streamed: an expansion is a short list,
   and the frontend shows a turning ring on the node until it arrives.
@@ -207,6 +207,43 @@ searched for everywhere (below), so they're unchanged.
 - **Syntheses don't search yet**: they're written from the concepts' own
   lessons.
 
+## Breaking down by contents (2026-12-27)
+
+A paper's or book's first breakdown is its **own table of contents**, its
+chapters and sections nested as the contents nest them, when the request
+asks for it (`by: "contents"`): the Knowledge Graph's per-course **Break
+down by: Concepts | Contents** switch (2026-12-28; a tutor knob for a day
+before), Concepts at first for a paper and Contents for a library source.
+That breakdown is no model call at all:
+`routes/knowledge.py` returns `services/reader/contents.document_contents`
+as `sections`, and the frontend lays the whole tree out at once. A document
+with no contents to read breaks down by concepts as before.
+
+- **A section is a `Kind` of its own** (`"section"`): it reaches the tutor
+  on the path ("3.2 Attention (section)") and as an item.
+- **A bottom section breaks down into its concepts, grounded in its text**:
+  `expand`'s `section_text` and `section_pages` become the `SECTION TEXT
+  (pp. 47–68)` block, and `EXPAND_PROMPT` asks for what a reader needs
+  *before* that section, never what the section itself teaches or its
+  siblings. The route keys the cache by the section's ref too, since two
+  chapters' sections can share a title.
+- **A section's lesson is taught from its text** (stage 2): the route reads
+  it (`_section_read`) and passes `lesson`'s `section`, a `SectionRead` of
+  the text, the document's title and its place (`"§3.2.1"` from a render
+  section's number, else its title; `"pp. 47–68"` from a PDF). The prompt
+  gets `THE SECTION'S TEXT (<document>, <place>)` and `LESSON_PROMPT` says
+  to teach the section from it in its own notation. Its `LessonSources`
+  carries `paper` (the document) and `place`, for the line under it; the
+  paper's own figures are offered as for the paper's lesson. Keyed by the
+  section's ref and a digest of its text.
+- **A library source's thread id carries a suffix** since v10.7.0
+  (`source:<id>#…`): `_course_ref` drops it, without which a source's
+  course read no outline, no contents and no passages.
+- Settled with Patrick: structure first, then concepts; from the table of
+  contents, not the model; a setting, not a third view (it started as a
+  "Contents view" beside 2D and Pyramid, until it was clear the pyramid
+  already is NotebookLM's mind map turned on its side).
+
 ## A library source's own course (2026-12-22)
 
 A library source has a Knowledge Graph of its own (stage 2 of the
@@ -220,6 +257,9 @@ source, named `source:<id>` where a paper's id would be, and
   reference list. No reference fetch is tried: `source:<id>` means nothing
   to a provider. An outline that can't be read gives a breakdown from the
   title alone, as a failed reference fetch does.
+- **Since 2026-12-28 it breaks down by its contents first** (see below:
+  a library source's course starts by Contents), and the outline is only
+  read when it is broken down by concepts or there are no contents.
 - **Its lessons read that source alone**: `library_passages(subject,
   source_ids)` scopes the library search to it, so a lesson builds on the
   book's own passages, and the rest of the library stays out.

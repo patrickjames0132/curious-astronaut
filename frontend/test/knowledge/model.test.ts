@@ -1,6 +1,6 @@
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: The knowledge graph's course rules — identity, shared prerequisites, loops, routes, and teaching order.
+ * Description: The knowledge graph's course rules — identity, shared prerequisites, loops, routes, and teaching order, and since 2026-12-27 a breakdown by the document's contents.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { describe, expect, it } from 'vitest'
@@ -12,9 +12,13 @@ import {
   labelled,
   nodeLook,
 } from '../../src/knowledge/look'
-import type { KnowledgeChild } from '../../src/api'
+import type { ContentsPart, KnowledgeChild } from '../../src/api'
 import {
+  SECTION_PREFIX,
   SYNTHESIS_PREFIX,
+  breakdownBy,
+  withContents,
+  withSwitched,
   courseNames,
   courseOrder,
   createMap,
@@ -753,5 +757,257 @@ describe('Unhide (v9.78.0)', () => {
     const back = withUnhidden(since, batch)
     expect(back.nodes['q learning']).toBeTruthy()
     expect(back.edges.some((edge) => edge.to === 'td learning')).toBe(false)
+  })
+})
+
+describe('withContents', () => {
+  /** Sutton & Barto's shape: two Parts, chapters in them, sections in those,
+   *  and two sections that share a title. */
+  const parts: ContentsPart[] = [
+    {
+      ref: 'pdf:2',
+      title: 'Tabular Solution Methods',
+      level: 1,
+      parent: null,
+      first_page: 44,
+      last_page: 213,
+    },
+    {
+      ref: 'pdf:3',
+      title: 'Multi-armed Bandits',
+      level: 2,
+      parent: 'pdf:2',
+      first_page: 47,
+      last_page: 68,
+    },
+    {
+      ref: 'pdf:5',
+      title: 'Incremental Implementation',
+      level: 3,
+      parent: 'pdf:3',
+      first_page: 52,
+      last_page: 53,
+    },
+    { ref: 'pdf:7', title: 'Monte Carlo Methods', level: 2, parent: 'pdf:2', first_page: 113 },
+    { ref: 'pdf:8', title: 'Incremental Implementation', level: 3, parent: 'pdf:7' },
+    { ref: 'pdf:9', title: 'Approximate Solution Methods', level: 1, parent: null },
+  ]
+  const book = () =>
+    withContents(
+      createMap({ id: 'source:sutton', title: 'Reinforcement Learning' }),
+      'reinforcement learning',
+      parts,
+    )
+  const id = (ref: string) => SECTION_PREFIX + ref
+
+  it('lays the whole tree out at once, every part its own node', () => {
+    const map = book()
+    expect(needs(map, 'reinforcement learning').map((edge) => edge.to)).toEqual([
+      id('pdf:2'),
+      id('pdf:9'),
+    ])
+    expect(needs(map, id('pdf:2')).map((edge) => edge.to)).toEqual([id('pdf:3'), id('pdf:7')])
+    // Two sections called "Incremental Implementation" stay two.
+    expect(map.nodes[id('pdf:5')].title).toBe(map.nodes[id('pdf:8')].title)
+    expect(needs(map, id('pdf:3')).map((edge) => edge.to)).toEqual([id('pdf:5')])
+    expect(needs(map, id('pdf:7')).map((edge) => edge.to)).toEqual([id('pdf:8')])
+    expect(map.nodes[id('pdf:5')]).toMatchObject({
+      kind: 'section',
+      section: { ref: 'pdf:5', level: 3, pages: [52, 53] },
+    })
+    expect(map.nodes[id('pdf:8')].section?.pages).toBeUndefined()
+  })
+
+  it('leaves a bottom section to be broken down into its concepts', () => {
+    const map = book()
+    expect(map.nodes[id('pdf:3')].expanded).toBe(true)
+    expect(map.nodes[id('pdf:5')].expanded).toBeUndefined()
+    expect(map.nodes[id('pdf:9')].expanded).toBeUndefined()
+    const broken = withChildren(map, id('pdf:5'), [concept('Sample averages')])
+    expect(needs(broken, id('pdf:5')).map((edge) => edge.to)).toEqual(['sample averages'])
+    // A concept and a section never share an id, whatever their titles.
+    const named = withChildren(broken, id('pdf:8'), [concept('Incremental implementation')])
+    expect(named.nodes['incremental implementation'].kind).toBe('concept')
+  })
+
+  it('teaches in book order: each section after its concepts, each chapter after its sections', () => {
+    const map = withChildren(book(), id('pdf:5'), [concept('Sample averages')])
+    expect(courseOrder(map)).toEqual([
+      'sample averages',
+      id('pdf:5'),
+      id('pdf:3'),
+      id('pdf:8'),
+      id('pdf:7'),
+      id('pdf:2'),
+      id('pdf:9'),
+      'reinforcement learning',
+    ])
+  })
+
+  it('keeps section titles out of the names the tutor reuses', () => {
+    expect(courseNames(book())).toEqual(['Reinforcement Learning'])
+  })
+
+  it('brings a deleted section back with a double-click, as a concept comes back', () => {
+    const removed = withoutItems(book(), [id('pdf:7')])
+    expect(removed.nodes[id('pdf:7')]).toBeUndefined()
+    expect(removed.nodes[id('pdf:8')]).toBeUndefined()
+    expect(missingChildren(removed, id('pdf:2')).map((child) => child.section?.ref)).toEqual([
+      'pdf:7',
+    ])
+    const back = withRestored(removed, id('pdf:2'))
+    expect(back.nodes[id('pdf:7')].kind).toBe('section')
+    // A level at a time, as for concepts: its own sections on the next.
+    expect(missingChildren(back, id('pdf:7')).map((child) => child.section?.ref)).toEqual(['pdf:8'])
+    const deeper = withRestored(back, id('pdf:7'))
+    expect(needs(deeper, id('pdf:7')).map((edge) => edge.to)).toEqual([id('pdf:8')])
+    expect(deeper.nodes[id('pdf:8')].kind).toBe('section')
+  })
+
+  it('a redo lays the contents out again, fresh', () => {
+    const map = withChildren(book(), id('pdf:5'), [concept('Sample averages')])
+    const again = withContents(map, 'reinforcement learning', parts, true)
+    expect(again.nodes['sample averages']).toBeUndefined()
+    expect(again.nodes[id('pdf:5')].expanded).toBeUndefined()
+    expect(again.nodes[id('pdf:5')].freshLesson).toBe(true)
+    expect(needs(again, id('pdf:3')).map((edge) => edge.to)).toEqual([id('pdf:5')])
+  })
+
+  it('a redo by concepts takes the contents away', () => {
+    const again = withBreakdownAgain(book(), 'reinforcement learning', [concept('MDPs')])
+    expect(Object.values(again.nodes).some((node) => node.kind === 'section')).toBe(false)
+    expect(needs(again, 'reinforcement learning').map((edge) => edge.to)).toEqual(['mdps'])
+  })
+
+  it('draws a section greyed amber until opened, amber after, green once known', () => {
+    const map = book()
+    // A chapter arrives broken down, which doesn't count as opened.
+    expect(map.nodes[id('pdf:3')].expanded).toBe(true)
+    expect(nodeLook(map, map.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.freshSection)
+    const opened = {
+      ...map,
+      nodes: { ...map.nodes, [id('pdf:3')]: { ...map.nodes[id('pdf:3')], visited: true } },
+    }
+    expect(nodeLook(opened, opened.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.section)
+    const written = {
+      ...map,
+      nodes: {
+        ...map.nodes,
+        [id('pdf:5')]: { ...map.nodes[id('pdf:5')], lesson: 'It bootstraps.' },
+      },
+    }
+    expect(nodeLook(written, written.nodes[id('pdf:5')]).color).toBe(KNOWLEDGE_COLOR.section)
+    const known = { ...map, known: [id('pdf:3')] }
+    expect(nodeLook(known, known.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.known)
+  })
+})
+
+describe('withSwitched', () => {
+  const parts: ContentsPart[] = [
+    { ref: 'S1', title: '1 Introduction', level: 1, parent: null },
+    { ref: 'S2', title: '2 Background', level: 1, parent: null },
+    { ref: 'S2.SS1', title: '2.1 Q-learning', level: 2, parent: 'S2' },
+  ]
+  const concepts = [
+    { name: 'Q-learning', why: 'DQN approximates Q.' },
+    { name: 'TD learning', why: 'It bootstraps.' },
+  ]
+  /** A paper broken down by concepts, Q-learning's lesson written and known,
+   *  the paper's own lesson written too. */
+  const byConcepts = () => {
+    const map = withChildren(
+      createMap({ id: 'DQN', title: 'Playing Atari' }),
+      'playing atari',
+      concepts,
+    )
+    return {
+      ...map,
+      by: 'concepts' as const,
+      known: ['q learning'],
+      openId: 'q learning',
+      nodes: {
+        ...map.nodes,
+        'playing atari': { ...map.nodes['playing atari'], lesson: 'The paper.' },
+        'q learning': { ...map.nodes['q learning'], lesson: 'Q-learning is…', visited: true },
+      },
+    }
+  }
+
+  it('reads how an older course was broken down off its breakdown', () => {
+    const { by: _by, ...older } = byConcepts()
+    expect(breakdownBy(older)).toBe('concepts')
+    expect(
+      breakdownBy(
+        withContents(createMap({ id: 'DQN', title: 'Playing Atari' }), 'playing atari', parts),
+      ),
+    ).toBe('contents')
+    expect(breakdownBy(createMap({ id: 'DQN', title: 'Playing Atari' }))).toBeNull()
+  })
+
+  it('lays the contents out under the paper the first time, keeping the paper as it was', () => {
+    const switched = withSwitched(byConcepts(), 'contents', { children: [], sections: parts })
+    expect(switched.by).toBe('contents')
+    expect(switched.hasContents).toBe(true)
+    expect(needs(switched, 'playing atari').map((edge) => edge.to)).toEqual([
+      SECTION_PREFIX + 'S1',
+      SECTION_PREFIX + 'S2',
+    ])
+    expect(switched.nodes['playing atari'].lesson).toBe('The paper.')
+    // The concepts wait in the course kept whole, and in the archive.
+    expect(switched.nodes['q learning']).toBeUndefined()
+    expect(switched.archive?.['q learning']).toMatchObject({
+      lesson: 'Q-learning is…',
+      wasKnown: true,
+    })
+    expect(switched.other?.by).toBe('concepts')
+    expect(switched.openId).toBeNull()
+  })
+
+  it('brings the other way back as it was, with what was learned meanwhile', () => {
+    const contents = withSwitched(byConcepts(), 'contents', { children: [], sections: parts })
+    // Meanwhile: the paper is checked off, and TD learning is learned under a section.
+    const learned = withChildren(
+      { ...contents, known: [...contents.known, 'playing atari'] },
+      SECTION_PREFIX + 'S2.SS1',
+      [{ name: 'TD learning', why: 'The update.' }],
+    )
+    learned.nodes['td learning'] = { ...learned.nodes['td learning'], lesson: 'TD is…' }
+    const back = withSwitched(learned, 'concepts')
+    expect(back.by).toBe('concepts')
+    expect(needs(back, 'playing atari').map((edge) => edge.to)).toEqual([
+      'q learning',
+      'td learning',
+    ])
+    expect(back.nodes['q learning'].lesson).toBe('Q-learning is…')
+    expect(back.known).toEqual(expect.arrayContaining(['q learning', 'playing atari']))
+    expect(back.nodes['td learning'].lesson).toBe('TD is…')
+    expect(back.other?.by).toBe('contents')
+    // And over again: the contents as they were left, no breakdown needed.
+    const again = withSwitched(back, 'contents')
+    expect(again.nodes[SECTION_PREFIX + 'S2.SS1'].expanded).toBe(true)
+    expect(needs(again, SECTION_PREFIX + 'S2.SS1').map((edge) => edge.to)).toEqual(['td learning'])
+  })
+
+  it('a concept the other view held comes back with its lesson when named here', () => {
+    const contents = withSwitched(byConcepts(), 'contents', { children: [], sections: parts })
+    const named = withChildren(contents, SECTION_PREFIX + 'S2.SS1', [
+      { name: 'Q-learning', why: 'This section is about it.' },
+    ])
+    expect(named.nodes['q learning'].lesson).toBe('Q-learning is…')
+    expect(named.known).toContain('q learning')
+  })
+
+  it('stays as it is, knowing there are none, when the document has no contents', () => {
+    const map = byConcepts()
+    const switched = withSwitched(map, 'contents', { children: concepts })
+    expect(switched.hasContents).toBe(false)
+    expect(switched.nodes).toBe(map.nodes)
+    expect(switched.other).toBeUndefined()
+  })
+
+  it('needs a breakdown to switch to a way it has never had', () => {
+    const map = byConcepts()
+    expect(withSwitched(map, 'contents')).toBe(map)
+    expect(withSwitched(map, 'concepts')).toBe(map)
   })
 })

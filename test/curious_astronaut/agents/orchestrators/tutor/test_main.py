@@ -411,3 +411,33 @@ def test_a_lesson_read_from_the_paper_says_so():
     grounded = [event for event in streamed if isinstance(event, tutor.LessonSources)]
     assert [(event.paper, event.sources) for event in grounded] == [(DQN.title, [])]
     assert not [event for event in plain if isinstance(event, tutor.LessonSources)]
+
+
+def test_a_sections_lesson_is_taught_from_its_text_and_says_where():
+    """2026-12-27: the section's text reaches the prompt with the document
+    and its place, and the line names them; a section with no text has none."""
+    from curious_astronaut.agents.orchestrators.tutor import main as tutor_main
+
+    section = tutor.Step(title="3.2.1 Scaled Dot-Product Attention", kind="section")
+    read = tutor.SectionRead(text="We call it scaled dot-product attention.", document="Attention", place="§3.2.1")
+    seen = {}
+
+    async def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop")
+        yield ""  # pragma: no cover — makes this an async generator, as streaming needs
+
+    with tutor_main.lesson_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(tutor.lesson(section, "", [], "", section=read))
+        except RuntimeError:
+            pass
+    assert "THE SECTION'S TEXT (Attention, §3.2.1):\nWe call it scaled" in seen["prompt"]
+
+    output = {"text": "Scores are scaled by the key dimension.", "used": []}
+    with tutor_main.lesson_agent.override(model=TestModel(custom_output_args=output)):
+        streamed = list(tutor.lesson(section, "", [], "", section=read))
+        empty = list(tutor.lesson(section, "", [], "", section=tutor.SectionRead(text="  ")))
+    grounded = [event for event in streamed if isinstance(event, tutor.LessonSources)]
+    assert [(event.paper, event.place) for event in grounded] == [("Attention", "§3.2.1")]
+    assert not [event for event in empty if isinstance(event, tutor.LessonSources)]

@@ -19,6 +19,7 @@ import { requestLessonOpen } from '../../src/knowledge/openLesson'
 import library from '../../src/store/library'
 import type { KnowledgeGraphProps } from '../../src/knowledge/KnowledgeGraph'
 import workspace from '../../src/store/workspace'
+import { ToolNavContext, type OpenTool } from '../../src/tools/toolNav'
 import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
@@ -35,7 +36,7 @@ import * as knowledgeApi from '../../src/api/knowledge'
 import VisualChecker from '../../src/visuals/VisualChecker'
 import { forgetVisual } from '../../src/visuals/jobs'
 import { isBusy } from '../../src/tools/busy'
-import { createMap, withChildren } from '../../src/knowledge/model'
+import { createMap, withChildren, withContents } from '../../src/knowledge/model'
 
 // The canvas stands in as one button per node: click opens, the "+" breaks down.
 vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
@@ -125,15 +126,20 @@ const THREAD: ThreadRecord = {
 
 /** Mount the network on a live store whose active thread is THREAD.
  * @param knowledge A course the thread already holds, if any.
+ * @param nav The thread's own move to its tools, as App provides a library
+ *   source's (`ToolNavContext`); the workspace's when left out.
+ * @param overrides The thread's own fields to change (its identity, for a
+ *   library source's course).
  * @returns The store.
  */
-function mount(knowledge?: unknown) {
+function mount(knowledge?: unknown, nav?: OpenTool, overrides: Partial<ThreadRecord> = {}) {
   const store = configureStore({
     reducer: { workspace, transcript, explorations, highlight: highlightReducer },
   })
   const record = newExploration('saved')
   record.threads.push({
     ...structuredClone(THREAD),
+    ...overrides,
     ...(knowledge ? { knowledge: knowledge as ThreadRecord['knowledge'] } : {}),
   })
   record.activeThreadId = THREAD.id
@@ -147,7 +153,9 @@ function mount(knowledge?: unknown) {
   }
   render(
     <Provider store={store}>
-      <Harness />
+      <ToolNavContext.Provider value={nav ?? null}>
+        <Harness />
+      </ToolNavContext.Provider>
     </Provider>,
   )
   return store
@@ -159,7 +167,7 @@ const ROOT_CHILDREN = [
 ]
 
 it('breaks the paper down on first open, grounding it in the paper id', async () => {
-  const expand = vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  const expand = vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   mount()
   expect(await screen.findByText('node: Q-learning')).toBeTruthy()
   expect(expand).toHaveBeenCalledTimes(1)
@@ -171,14 +179,14 @@ it('breaks the paper down on first open, grounding it in the paper id', async ()
 })
 
 it('replaces a course saved in the old tree shape', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   mount({ rootId: 'root', nodes: { root: { id: 'root', title: 'Old' } }, known: [] })
   expect(await screen.findByText('node: Q-learning')).toBeTruthy()
   expect(screen.queryByText('node: Old')).toBeNull()
 })
 
 it('opens a lesson in the panel, marks it visited, and saves the course', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('Q-learning learns ')
     handlers.onToken('action values.')
@@ -246,7 +254,7 @@ it('opens a lesson in the panel, marks it visited, and saves the course', async 
 })
 
 it('checks off a selection at once, takes it back, and Esc clears it', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   const store = mount()
   await screen.findByText('node: Q-learning')
   const known = () => store.getState().explorations.byId.saved.threads[1].knowledge!.known
@@ -285,7 +293,7 @@ it('checks off a selection at once, takes it back, and Esc clears it', async () 
 })
 
 it('finds items by name, and Enter selects every match and clears the find', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   mount()
   await screen.findByText('node: Q-learning')
   fireEvent.click(screen.getByLabelText('Find a concept on the graph'))
@@ -303,7 +311,7 @@ it('finds items by name, and Enter selects every match and clears the find', asy
 })
 
 it('synthesizes two concepts into a synthesis that opens, joins the plan, and checks off', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   const synthesize = vi.spyOn(api, 'synthesizeKnowledge').mockResolvedValue({
     name: 'Bootstrapped value learning',
     why: 'DQN combines them.',
@@ -383,9 +391,11 @@ it('synthesizes two concepts into a synthesis that opens, joins the plan, and ch
 it('deletes several at once, never the paper, and brings them back without a call', async () => {
   const expand = vi
     .spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
-    .mockResolvedValueOnce([{ name: 'Value iteration', why: 'A fresh take.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
+    .mockResolvedValueOnce({ children: [{ name: 'Value iteration', why: 'A fresh take.' }] })
   const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('A lesson.')
     handlers.onDone()
@@ -430,7 +440,10 @@ it('deletes several at once, never the paper, and brings them back without a cal
   fireEvent.click(screen.getByRole('menuitem', { name: 'Break it down again…' }))
   fireEvent.click(screen.getByRole('button', { name: 'Break it down again' }))
   await screen.findByText('node: Value iteration')
-  expect(expand).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true }))
+  expect(expand).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fresh: true }),
+    expect.any(AbortSignal),
+  )
   expect(course().nodes['q learning']).toBeUndefined()
   // It rewrites the lessons too: the open paper's at once, past the cache;
   // its new prerequisite's waits to be opened.
@@ -446,8 +459,8 @@ it('deletes several at once, never the paper, and brings them back without a cal
 
 it('shows a lesson\'s "How it fits in" in its own card, rewritten alone when a parent joins', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Q-learning', why: 'TD needs Q targets.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({ children: [{ name: 'Q-learning', why: 'TD needs Q targets.' }] })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('Q-learning learns values.\n\n### How it fits in\n\nDQN fits Q.')
     handlers.onDone()
@@ -493,8 +506,8 @@ const PLACED = {
 
 it('streams a lesson once the tutor writes, its images already in place', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Q-learning', why: 'TD needs Q targets.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({ children: [{ name: 'Q-learning', why: 'TD needs Q targets.' }] })
   let write: () => void = () => undefined
   let finish: () => void = () => undefined
   const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(
@@ -565,7 +578,7 @@ it('streams a lesson once the tutor writes, its images already in place', async 
 })
 
 it('opens a lesson on its lead image, wherever the tutor put its marker (v8.32.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const LEAD = { ...PLACED, slot: 2, caption: 'The Q-learning loop', lead: true }
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onImage?.(PLACED)
@@ -591,7 +604,7 @@ it('opens a lesson on its lead image, wherever the tutor put its marker (v8.32.0
 })
 
 it('a lesson built on the library says so under it, and opens its passages (v9.76.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   vi.spyOn(api, 'streamLesson').mockImplementationOnce(async (_body, handlers) => {
     handlers.onToken('Q-learning learns values.')
     handlers.onSources?.({
@@ -633,7 +646,7 @@ it('a lesson built on the library says so under it, and opens its passages (v9.7
 })
 
 it('a quick response stops the image search and writes the lesson now', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const signals: (AbortSignal | undefined)[] = []
   const lesson = vi.spyOn(api, 'streamLesson').mockImplementation((body, handlers) => {
     signals.push(handlers.signal)
@@ -666,8 +679,10 @@ it('a quick response stops the image search and writes the lesson now', async ()
 
 it('keeps the whole bar on a hidden selection, works on it unseen, and Unhide brings it all back (v9.78.0)', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('A lesson.')
     handlers.onDone()
@@ -743,7 +758,7 @@ function endlessLessons() {
 }
 
 it('stops the open lesson while it is written, keeps nothing, and writes it on asking (v9.78.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const { lesson, signals } = endlessLessons()
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
@@ -765,7 +780,7 @@ it('stops the open lesson while it is written, keeps nothing, and writes it on a
 })
 
 it('stops every selected lesson being written at once (v9.78.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const { signals } = endlessLessons()
   mount()
   await screen.findByText('node: Q-learning')
@@ -784,7 +799,7 @@ it('stops every selected lesson being written at once (v9.78.0)', async () => {
 })
 
 it('rewrites the selected lessons a few at a time, and Stop takes back those waiting (v9.83.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
@@ -836,7 +851,7 @@ it('rewrites the selected lessons a few at a time, and Stop takes back those wai
 })
 
 it('stops a rewrite still waiting its turn before it starts (v9.83.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const { lesson } = endlessLessons()
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
@@ -860,7 +875,7 @@ it('stops a rewrite still waiting its turn before it starts (v9.83.0)', async ()
 })
 
 it('writes unwritten lessons for the first time from Rewrite, beside written ones (v9.83.0)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const { lesson } = endlessLessons()
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
@@ -883,7 +898,7 @@ it('writes unwritten lessons for the first time from Rewrite, beside written one
 })
 
 it('shows the tutor working as one line that unfolds into every step so far', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   let finish: () => void = () => undefined
   vi.spyOn(api, 'streamLesson').mockImplementation(
     (_body, handlers) =>
@@ -913,7 +928,7 @@ it('shows the tutor working as one line that unfolds into every step so far', as
 })
 
 it('unfolds from the first step, before a second arrives (v8.32.1)', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   let finish: () => void = () => undefined
   vi.spyOn(api, 'streamLesson').mockImplementation(
     (_body, handlers) =>
@@ -959,9 +974,11 @@ it('folds a long author list behind the shared disclosure (v8.32.1)', async () =
 it('asks before breaking a concept down again, as on the paper (v8.26.0)', async () => {
   const expand = vi
     .spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
-    .mockResolvedValueOnce([{ name: 'Value iteration', why: 'A fresh take.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
+    .mockResolvedValueOnce({ children: [{ name: 'Value iteration', why: 'A fresh take.' }] })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('A lesson.')
     handlers.onDone()
@@ -978,13 +995,18 @@ it('asks before breaking a concept down again, as on the paper (v8.26.0)', async
   expect(expand).toHaveBeenCalledTimes(2)
   fireEvent.click(screen.getByRole('button', { name: 'Break it down again' }))
   await screen.findByText('node: Value iteration')
-  expect(expand).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true }))
+  expect(expand).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fresh: true }),
+    expect.any(AbortSignal),
+  )
 })
 
 it('hides undoably, and deletes for good only after asking (v8.26.0)', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onToken('A lesson.')
     handlers.onDone()
@@ -1027,7 +1049,7 @@ it('hides undoably, and deletes for good only after asking (v8.26.0)', async () 
 })
 
 it('rewrites a finished lesson from the ⋮ menu, past the cache', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   const written = ['First lesson.', 'Second lesson.']
   const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
     handlers.onImage?.(PLACED)
@@ -1052,8 +1074,10 @@ it('rewrites a finished lesson from the ⋮ menu, past the cache', async () => {
 
 it('lights the concepts a Nova answer drew on beside the open item, until Esc', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => handlers.onDone())
   const store = mount()
   await screen.findByText('node: Q-learning')
@@ -1089,7 +1113,7 @@ it('lights the concepts a Nova answer drew on beside the open item, until Esc', 
 })
 
 it('opens the lesson a Nova step asks for, in its own thread only', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValueOnce({ children: ROOT_CHILDREN })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => handlers.onDone())
   const store = mount()
   await screen.findByText('node: TD learning')
@@ -1103,8 +1127,10 @@ it('opens the lesson a Nova step asks for, in its own thread only', async () => 
 
 it('focuses like the citation graph: the open item holds, a lit neighbour hovers', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bellman equations', why: 'Q-learning solves them.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Bellman equations', why: 'Q-learning solves them.' }],
+    })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => handlers.onDone())
   mount()
   await screen.findByText('node: Q-learning')
@@ -1154,9 +1180,9 @@ it('focuses like the citation graph: the open item holds, a lit neighbour hovers
 
 it('a shared prerequisite becomes one node with two arrows into it', async () => {
   vi.spyOn(api, 'expandKnowledge')
-    .mockResolvedValueOnce(ROOT_CHILDREN)
-    .mockResolvedValueOnce([{ name: 'Bootstrapping', why: 'Q-learning bootstraps.' }])
-    .mockResolvedValueOnce([{ name: 'bootstrapping', why: 'TD bootstraps too.' }])
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({ children: [{ name: 'Bootstrapping', why: 'Q-learning bootstraps.' }] })
+    .mockResolvedValueOnce({ children: [{ name: 'bootstrapping', why: 'TD bootstraps too.' }] })
   const store = mount()
   await screen.findByText('node: Q-learning')
   fireEvent.click(screen.getByText('expand: Q-learning'))
@@ -1169,11 +1195,193 @@ it('a shared prerequisite becomes one node with two arrows into it', async () =>
   expect(screen.getAllByText('node: Bootstrapping')).toHaveLength(1)
 })
 
+it("lays out the paper's contents at once, and a section breaks down grounded in its text", async () => {
+  const expand = vi
+    .spyOn(api, 'expandKnowledge')
+    .mockResolvedValueOnce({
+      children: [],
+      sections: [
+        { ref: 'S3', title: '3 Model Architecture', level: 1, parent: null },
+        { ref: 'S3.SS2', title: '3.2 Attention', level: 2, parent: 'S3' },
+        { ref: 'S4', title: '4 Why Self-Attention', level: 1, parent: null },
+      ],
+    })
+    .mockResolvedValueOnce({
+      children: [{ name: 'Dot products', why: 'Attention scores are dot products.' }],
+    })
+  const store = mount()
+  // The whole tree, nested, from one breakdown.
+  expect(await screen.findByText('node: 3.2 Attention')).toBeTruthy()
+  expect(screen.getByText('node: 4 Why Self-Attention')).toBeTruthy()
+  expect(expand).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByText('expand: 3.2 Attention'))
+  expect(await screen.findByText('node: Dot products')).toBeTruthy()
+  expect(expand.mock.calls[1][0]).toMatchObject({
+    item: {
+      title: '3.2 Attention',
+      kind: 'section',
+      paper_id: 'DQN',
+      arxiv_id: '1312.5602',
+      section: 'S3.SS2',
+    },
+  })
+  const map = store.getState().explorations.byId.saved.threads[1].knowledge!
+  expect(map.edges.some((edge) => edge.from === 'section:S3' && edge.to === 'section:S3.SS2')).toBe(
+    true,
+  )
+})
+
+it('switches the paper to its contents and back from the controls, losing nothing', async () => {
+  const sections = [
+    { ref: 'S3', title: '3 Model Architecture', level: 1, parent: null },
+    { ref: 'S4', title: '4 Why Self-Attention', level: 1, parent: null },
+  ]
+  const expand = vi
+    .spyOn(api, 'expandKnowledge')
+    .mockResolvedValueOnce({ children: ROOT_CHILDREN })
+    .mockResolvedValueOnce({ children: [], sections })
+  const store = mount()
+  // A paper breaks down into its concepts at first.
+  expect(await screen.findByText('node: Q-learning')).toBeTruthy()
+  expect(expand.mock.calls[0][0]).toMatchObject({ by: 'concepts' })
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+  expect(await screen.findByText('node: 3 Model Architecture')).toBeTruthy()
+  expect(screen.queryByText('node: Q-learning')).toBeNull()
+  expect(expand.mock.calls[1][0]).toMatchObject({
+    item: { kind: 'paper', paper_id: 'DQN' },
+    path: [],
+    by: 'contents',
+  })
+  // Back: the concepts as they were, with no call.
+  fireEvent.click(screen.getByRole('button', { name: 'Concepts' }))
+  expect(await screen.findByText('node: Q-learning')).toBeTruthy()
+  expect(screen.queryByText('node: 3 Model Architecture')).toBeNull()
+  expect(expand).toHaveBeenCalledTimes(2)
+  const map = store.getState().explorations.byId.saved.threads[1].knowledge!
+  expect(map.by).toBe('concepts')
+  expect(map.other?.by).toBe('contents')
+})
+
+it('shows a card over the canvas while the paper breaks down, and while it switches', async () => {
+  let finish: (found: api.Breakdown) => void = () => {}
+  const pending = () =>
+    new Promise<api.Breakdown>((resolve) => {
+      finish = resolve
+    })
+  vi.spyOn(api, 'expandKnowledge').mockImplementation(pending)
+  mount()
+  expect((await screen.findByRole('status')).textContent).toMatch(/Breaking down Playing Atari…/)
+  // Nothing drawn yet to dim.
+  expect(document.querySelector('.knowledge-canvas .canvas-scrim')).toBeNull()
+  act(() => finish({ children: ROOT_CHILDREN }))
+  expect(await screen.findByText('node: Q-learning')).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+  expect(screen.getByRole('status').textContent).toMatch(/Laying out the contents…/)
+  expect(document.querySelector('.knowledge-canvas .canvas-scrim')).toBeTruthy()
+  act(() =>
+    finish({ children: [], sections: [{ ref: 'S1', title: '1 Intro', level: 1, parent: null }] }),
+  )
+  expect(await screen.findByText('node: 1 Intro')).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+it("stops the paper's breakdown or a switch from the card's ✕, the course left as it was", async () => {
+  let finish: (found: api.Breakdown) => void = () => {}
+  vi.spyOn(api, 'expandKnowledge').mockImplementation(
+    (_body, signal) =>
+      new Promise<api.Breakdown>((resolve, reject) => {
+        finish = resolve
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }),
+  )
+  mount()
+  await screen.findByRole('status')
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  // Waits to be asked again, rather than starting over on its own.
+  expect(await screen.findByText(/Stopped before it was broken down/)).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  act(() => finish({ children: ROOT_CHILDREN }))
+  expect(await screen.findByText('node: Q-learning')).toBeTruthy()
+  // A switch stopped: the concepts stay, and nothing says it failed.
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  expect(screen.getByText('node: Q-learning')).toBeTruthy()
+  expect(document.querySelector('.ctrl-note')).toBeNull()
+})
+
+it('breaks a library source down by its contents at first, and drops the switch when it has none', async () => {
+  const expand = vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+  const store = mount(undefined, undefined, { identity: 'source:book1' })
+  expect(await screen.findByText('node: Q-learning')).toBeTruthy()
+  expect(expand.mock.calls[0][0]).toMatchObject({ by: 'contents' })
+  // It had no contents to read: concepts, and no switch.
+  expect(store.getState().explorations.byId.saved.threads[1].knowledge!.hasContents).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  expect(screen.queryByRole('button', { name: 'Contents' })).toBeNull()
+})
+
+it("a section's grounded line opens the Reader at that section", async () => {
+  const course = {
+    ...withContents(createMap(THREAD.paper!), 'playing atari', [
+      { ref: 'S3', title: '3 Model Architecture', level: 1, parent: null },
+      { ref: 'pdf:4', title: 'Results', level: 1, parent: null, first_page: 7, last_page: 9 },
+    ]),
+  }
+  const lesson = (id: string, place: string) => ({
+    ...course.nodes[id],
+    lesson: 'It stacks layers.',
+    grounding: { sources: [], refs: {}, paper: 'Playing Atari', place },
+  })
+  course.nodes['section:S3'] = lesson('section:S3', '§3')
+  course.nodes['section:pdf:4'] = lesson('section:pdf:4', 'pp. 7–9')
+  const store = mount({ ...course, openId: 'section:S3' })
+  const link = await screen.findByRole('button', { name: 'Playing Atari, §3' })
+  // Headed as a section, in its amber, not as a concept.
+  expect(document.querySelector('.lesson-kicker')?.className).toMatch(/\bsection\b/)
+  expect(document.querySelector('.lesson-kicker')?.textContent).toMatch(/Section$/)
+  fireEvent.click(link)
+  const thread = () => store.getState().explorations.byId.saved.threads[1]
+  expect(thread().readerView).toBe('text')
+  expect(thread().readerPlace).toEqual({ view: 'text', at: 'S3', fraction: 0 })
+  // A PDF part opens the PDF at its first page.
+  act(() => {
+    store.dispatch(knowledgeOpened({ threadId: THREAD.id, nodeId: 'section:pdf:4' }))
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Playing Atari, pp. 7–9' }))
+  expect(thread().readerView).toBe('pdf')
+  expect(thread().readerPlace).toEqual({ view: 'pdf', at: 'page:7', fraction: 0 })
+})
+
+it("a library source's grounded line moves the source's own thread to its Reader", async () => {
+  const course = withContents(createMap(THREAD.paper!), 'playing atari', [
+    { ref: 'pdf:4', title: 'Results', level: 1, parent: null, first_page: 7, last_page: 9 },
+  ])
+  course.nodes['section:pdf:4'] = {
+    ...course.nodes['section:pdf:4'],
+    lesson: 'It stacks layers.',
+    grounding: { sources: [], refs: {}, paper: 'Playing Atari', place: 'pp. 7–9' },
+  }
+  const nav = vi.fn()
+  const store = mount({ ...course, openId: 'section:pdf:4' }, nav)
+  fireEvent.click(await screen.findByRole('button', { name: 'Playing Atari, pp. 7–9' }))
+  // Not the workspace's move, which opened the exploration's Reader instead.
+  expect(nav).toHaveBeenCalledWith('reader')
+  const thread = store.getState().explorations.byId.saved.threads[1]
+  expect(thread.returnTo).toEqual({ tool: 'knowledge', from: 'reader' })
+  expect(thread.readerPlace).toEqual({ view: 'pdf', at: 'page:7', fraction: 0 })
+})
+
 it('offers a retry when breaking the paper down fails', async () => {
   const expand = vi
     .spyOn(api, 'expandKnowledge')
     .mockRejectedValueOnce(new Error('Nova couldn’t break this down — try again.'))
-    .mockResolvedValue([])
+    .mockResolvedValue({ children: [] })
   mount()
   expect(await screen.findByText(/couldn’t break this down/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -1591,7 +1799,7 @@ it('offers Graph and Pyramid only, and opens a remembered 3D view as the Graph',
 })
 
 it('rings a node while its lesson is written, and keeps the ring after the panel closes', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   let finish: () => void = () => undefined
   vi.spyOn(api, 'streamLesson').mockImplementation(
     (_body, handlers) =>
@@ -1694,7 +1902,7 @@ it('leaves an item the reader opened alone', () => {
 })
 
 it('draws a concept’s visual in its lesson, in the background, and keeps it on the node', async () => {
-  vi.spyOn(api, 'expandKnowledge').mockResolvedValue(ROOT_CHILDREN)
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   vi.spyOn(api, 'streamLesson').mockImplementation(async (body, handlers) => {
     handlers.onToken(`${body.item.title} explained.\n\n<<FIG 1>>`)
     handlers.onDone()

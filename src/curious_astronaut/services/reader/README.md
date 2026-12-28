@@ -60,6 +60,41 @@ figure's caption.
 
 Tested with a real SVG rendered by pymupdf (`test_figures.py`).
 
+## `contents.py` — a document's own parts (2026-12-27)
+
+`document_contents(paper, arxiv_id, provider)` is the Knowledge Graph's
+**breakdown by contents**: a paper's or book's chapters and sections as its
+table of contents nests them, which `/api/knowledge/expand` returns for the
+course's paper when asked to (`by: "contents"`: the Knowledge Graph's per-course
+Concepts | Contents switch, Contents at first for a library source).
+Read, never generated: exact, instant and free, so the whole tree is laid
+out at once (Patrick: "so as to not waste tokens").
+
+- **Where from:** a library source's PDF contents (`source:<id>`); a paper's
+  arXiv render sections down to `sections.DEPTH` when it has one (what the
+  Reader shows), else its PDF's contents. Refs are the Reader's, `pdf:<n>`
+  or the render's section id, so stage 2 can open the Reader at a part.
+- **Nesting and pages** (`_nested`): each `Part` knows its parent and its
+  1-based level; a PDF part spans from its page to the page before the next
+  entry at its level or above (the last at its level runs to the last
+  entry's page). A broken outline's stray page (Sutton & Barto's
+  "Policy Gradient Methods" says page 1) takes its first section's page.
+- **Left out, with everything under them:** front and back matter (preface,
+  notation, lists of figures, index, references…), chapter summaries, and
+  Exercises and Problems, which belong to Flight Check (`_SKIPPED`, matched
+  with the numbering and a leading `*` taken off). Stray LaTeX layout in a
+  title (`[23pt][l]9.7Nonlinear…`) is cleaned off.
+- **A lone top entry is unwrapped** (a book whose outline holds everything
+  under its title starts at its chapters), and **past `PART_LIMIT` (250)**
+  the deepest level goes first. That is above the outline's 150 because a
+  tree costs no tokens and Sutton & Barto's chapters and sections are 165.
+
+`part_text(paper, arxiv_id, provider, ref)` reads one part's own text for
+its concept breakdown: a PDF part's first `PART_PAGES` (12) pages, a render
+section's text (`sections.text_sections`), at most `PART_CHARS`.
+Tested in `test/curious_astronaut/services/reader/test_contents.py` on the
+real shapes of Sutton & Barto's outline, and through the route.
+
 ## `sections.py` — the paper as a placer reads it (v8.54.0)
 
 `paper_sections(paper, source, provider)` is what the margin notes' model

@@ -91,6 +91,7 @@
      KNOWLEDGE_COLOR): the fills themselves read fine on the dark panel. */
   --knowledge-paper-ink: #ffd166;
   --knowledge-concept-ink: #b197fc;
+  --knowledge-section-ink: #f59f00;
   --knowledge-known-ink: #22c55e;
   --knowledge-synthesis-ink: #38d9a9;
   /* Stop, on the knowledge graph's selection bar (v9.83.0): a plain red. */
@@ -218,6 +219,7 @@
   /* Deeper gold and violet: the canvas fills are too pale as text on white. */
   --knowledge-paper-ink: #a86f00;
   --knowledge-concept-ink: #7048d4;
+  --knowledge-section-ink: #b35900;
   --knowledge-known-ink: #15803d;
   --knowledge-synthesis-ink: #0c8a66;
   --stop-ink: #c0392b;

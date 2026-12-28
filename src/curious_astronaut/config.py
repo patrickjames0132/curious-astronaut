@@ -590,9 +590,10 @@ class TutorExtras(ConfigModel):
     children: PositiveInt = Field(
         default=6,
         le=12,
-        description="Most prerequisites one expansion may list. The tutor names fewer "
+        description="Most concepts one breakdown may list. The tutor names fewer "
         "when fewer are genuinely needed. Wider trees are harder to work through as a "
-        "course, which is why this is capped at 12.",
+        "course, which is why this is capped at 12. A breakdown by contents "
+        "(the Knowledge Graph's Contents switch) isn't held to it: every chapter and section shows.",
     )
     lesson_words: PositiveInt = Field(
         default=350,

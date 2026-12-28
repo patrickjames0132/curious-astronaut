@@ -8,7 +8,9 @@
  * Library at its page. The lesson itself carries no markers: v8.17.0 took
  * them out of lessons, and the line says it instead. The paper's own lesson,
  * taught from the paper's full text (v10.27.0), says that on the same line:
- * "grounded in the paper", "… and 2 of your sources".
+ * "grounded in the paper", "… and 2 of your sources". A section's lesson,
+ * taught from its own text (2026-12-27), names the document and the place:
+ * "grounded in Attention Is All You Need, §3.2.1", opening the Reader there.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -25,7 +27,8 @@ import { FoundList, FoundToggle } from '../teacher/transcript/FoundList'
  * @param props Component props.
  * @param props.grounding What it built on: the library's passages, by
  *   source, and the paper it read.
- * @param props.onOpenPaper Open the paper in its Reader.
+ * @param props.onOpenPaper Open the paper in its Reader (at the section, for
+ *   a section's lesson).
  * @returns The line, or nothing when it built on neither.
  */
 export default function LessonGrounding({
@@ -38,7 +41,9 @@ export default function LessonGrounding({
   const [open, setOpen] = useState(false)
   const count = grounding?.sources?.length ?? 0
   const paper = grounding?.paper
+  const place = grounding?.place
   if (!grounding || (count === 0 && !paper)) return null
+  const named = place ? `${paper}, ${place}` : paper
   // The paper by name (Patrick: "grounded in <paper title>, which links to
   // the Reader"), underlined on hover.
   const title = paper && (
@@ -47,16 +52,16 @@ export default function LessonGrounding({
         <button
           type="button"
           className="lesson-grounding-paper"
-          title="Open it in the Reader"
+          title={place ? 'Open it in the Reader, at this section' : 'Open it in the Reader'}
           onClick={(event) => {
             event.stopPropagation()
             onOpenPaper()
           }}
         >
-          {paper}
+          {named}
         </button>
       ) : (
-        <span className="lesson-grounding-paper">{paper}</span>
+        <span className="lesson-grounding-paper">{named}</span>
       )}
     </>
   )

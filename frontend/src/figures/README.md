@@ -12,7 +12,12 @@ figures/
                  its owner can make it interactive
   interactive.ts — what that ✦ asks: the question, and the figure as the
                  request carries it (`ChosenFigure`)
-  FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0)
+  FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0);
+                 shown in a lesson, followed into the course's own Reader,
+                 it leaves Back to Knowledge Graph there (2026-12-27)
+  figureReturn.ts — `FigureReturnContext`: the thread a figure is shown in
+                 and the tool to come back to, which the Knowledge Graph
+                 provides (2026-12-27); unset, a figure leaves no way back
   openFigure.ts  — where it leads: `libraryPlace`, the paper's thread here
                  (`paperThread`), its Reader at the figure (`figureTarget`,
                  `openFigureInReader`); and since v9.91.0 a read chip's

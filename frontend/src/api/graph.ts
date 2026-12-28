@@ -191,6 +191,7 @@ export interface BuildProgress {
  * @param provider   Which backend to build from ('s2' / 'openalex').
  * @param refresh    Bypass the server's day-cached snapshot and rebuild.
  * @param onProgress Called per build stage with `{done, total, label}`.
+ * @param signal Stops the build (2026-12-28, the build card's ✕).
  * @returns The seed's whole neighborhood graph, same shape as {@link fetchGraph}.
  * @throws With the server's error message when the graph can't be built.
  */
@@ -199,11 +200,12 @@ export async function fetchGraphStream(
   provider: Provider,
   refresh = false,
   onProgress?: (progress: BuildProgress) => void,
+  signal?: AbortSignal,
 ): Promise<GraphResponse> {
   const params = new URLSearchParams({ seed, provider })
   if (refresh) params.set('refresh', '1')
   for (const [key, value] of shapeParams(getBuildShape())) params.set(key, value)
-  const res = await request(`/api/graph/stream?${params.toString()}`)
+  const res = await request(`/api/graph/stream?${params.toString()}`, { signal })
   let graph: GraphResponse | null = null
   let message: string | null = null
   await readSSE(res, (event, data) => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Writing lessons as items arrive — which fresh items go next, in teaching order, as many at once as the reader set (1–12, 2 by default), never a failed one twice — and the switch, off by default and kept in this browser.
+ * Description: Writing lessons as items arrive — which fresh items go next, in teaching order, as many at once as the reader set (1–12, 2 by default), never a failed one twice, never a section — and the switch, off by default and kept in this browser.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { afterEach, expect, it } from 'vitest'
@@ -72,6 +72,11 @@ it('fills only the room left by lessons already being written', () => {
 it('skips what has a lesson, was opened, or is known', () => {
   const map = course({ dot: { lesson: 'Done.' }, attention: { visited: true } }, ['softmax'])
   expect(nextToWrite(map, idle, new Set())).toEqual(['paper'])
+})
+
+it('leaves sections to the reader: a contents breakdown lays out a hundred', () => {
+  const map = course({ attention: { kind: 'section' } })
+  expect(nextToWrite(map, idle, new Set())).toEqual(['dot', 'softmax'])
 })
 
 it('never asks twice for a lesson it already started', () => {

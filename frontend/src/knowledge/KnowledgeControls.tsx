@@ -5,7 +5,9 @@
  * The knowledge graph's controls, folded into a sliders button in the
  * top-left corner exactly as the citation graph's are (and styled by the same
  * `.ctrl-icon` / `.controls` rules, so the two canvases share one corner
- * button): Graph / Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
+ * button): Break down by Concepts / Contents (2026-12-28, the paper's
+ * breakdown, per course; gone for a document with no contents), Graph /
+ * Pyramid (v8.42.0, the Graph named 2D until v9.79.0; a
  * 3D view sat between them until v9.68.0), the pyramid's Order
  * (Foundations / Tree, v9.94.0) or the Graph's Image bubbles, the citation graph's action row
  * (Release · Fit · Clear; no Refresh, since nothing here is refetched).
@@ -23,6 +25,7 @@ import SlidersGlyph from '../ui/SlidersGlyph'
 import { usePresence } from '../ui/usePresence'
 import { type BubbleMode } from './bubbles'
 import { type PyramidOrder } from './pyramid'
+import type { BreakdownBy } from './model'
 
 /** The course's two views: the force layout, or the pyramid. */
 export type KnowledgeView = '2d' | 'pyramid'
@@ -43,6 +46,21 @@ const ORDERS: { order: PyramidOrder; label: string; title: string }[] = [
   },
 ]
 
+/** The Break down by row's choices (2026-12-28), with what each does. */
+const BREAKDOWNS: { by: BreakdownBy; label: string; title: string }[] = [
+  {
+    by: 'concepts',
+    label: 'Concepts',
+    title: 'Break the paper down into the concepts it needs',
+  },
+  {
+    by: 'contents',
+    label: 'Contents',
+    title:
+      'Lay the document out by its own chapters and sections, read from its table of contents; break down a section with none inside it for the concepts it needs',
+  },
+]
+
 /** The Image bubbles row's choices, with what each does. */
 const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
   {
@@ -58,6 +76,12 @@ const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
  * Render the folding controls.
  *
  * @param props Component props.
+ * @param props.by How the paper is broken down (2026-12-28).
+ * @param props.onBy Break it down the other way; absent when the document
+ *   has no contents, so the row goes.
+ * @param props.switching The switch can't be used now: the paper is being
+ *   broken down.
+ * @param props.switchFailed Why the last switch didn't happen, if it didn't.
  * @param props.view The view on screen.
  * @param props.onView Switch views.
  * @param props.order How the pyramid orders its rows (v9.94.0).
@@ -74,6 +98,10 @@ const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
  * @returns The button, or the open panel.
  */
 export default function KnowledgeControls({
+  by,
+  onBy,
+  switching = false,
+  switchFailed = null,
   view,
   onView,
   order,
@@ -87,6 +115,10 @@ export default function KnowledgeControls({
   onClear,
   stagedOpen,
 }: {
+  by?: BreakdownBy
+  onBy?: (by: BreakdownBy) => void
+  switching?: boolean
+  switchFailed?: string | null
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
   order: PyramidOrder
@@ -127,7 +159,7 @@ export default function KnowledgeControls({
           data-tour="knowledge-controls"
           aria-expanded={false}
           onClick={() => setCollapsed(false)}
-          title="Open the course controls — Graph / Pyramid and how each is drawn, Release · Fit · Clear"
+          title="Open the course controls — Concepts / Contents, Graph / Pyramid and how each is drawn, Release · Fit · Clear"
           aria-label="Open the course controls"
         >
           <SlidersGlyph />
@@ -153,6 +185,29 @@ export default function KnowledgeControls({
         </button>
 
         <div className="ctrl-body">
+          {/* How the paper breaks down (2026-12-28, Patrick): per course,
+              not a tutor setting; gone for a document with no contents. */}
+          {onBy && (
+            <section className="ctrl-section">
+              <h3 className="ctrl-sub">Break down by</h3>
+              <div className="layout-toggle">
+                {BREAKDOWNS.map(({ by: choice, label, title }) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    className={by === choice ? 'on' : ''}
+                    disabled={switching}
+                    onClick={() => onBy(choice)}
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {switchFailed && <p className="ctrl-note">{switchFailed}</p>}
+            </section>
+          )}
+
           <section className="ctrl-section">
             <h3 className="ctrl-sub">View</h3>
             <div className="layout-toggle">

@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from typing import Any, Iterator, Literal
 
 from flask import Blueprint, Response, jsonify, request
@@ -50,6 +51,7 @@ from ..agents.failures import failure_message
 from ..agents.orchestrators import tutor
 from ..integrations import arxiv
 from ..services.graph import Provider
+from ..services.reader import contents as contents_service
 from ..services.reader import sections as sections_service
 from ..storage import cache
 from ..storage import figures as pinned_figures
@@ -175,13 +177,67 @@ def _outline(source_ref: str) -> list[str]:
         return []
 
 
+def _contents(paper_id: str, arxiv_id: str, provider: Provider) -> list[dict]:
+    """A document's parts for its first breakdown by contents, or [] (2026-12-27).
+
+    Like a failed reference fetch, contents that can't be read degrade to a
+    breakdown by concepts rather than an error.
+
+    Args:
+        paper_id: The course's paper id, or ``source:<id>``.
+        arxiv_id: The paper's arXiv id, if any.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+
+    Returns:
+        The parts as dicts (``contents.Part``), in reading order.
+    """
+    try:
+        return [part.model_dump() for part in contents_service.document_contents(paper_id, arxiv_id, provider)]
+    except Exception:
+        log.warning("contents read failed for %s", paper_id, exc_info=True)
+        return []
+
+
+def _section_grounding(paper_id: str, arxiv_id: str, provider: Provider, ref: str) -> tuple[str, str]:
+    """A section's own text and where it is, for its breakdown (2026-12-27).
+
+    Args:
+        paper_id: The course's paper id, or ``source:<id>``.
+        arxiv_id: The paper's arXiv id, if any.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+        ref: The section's ref (``pdf:<n>`` or the render's section id).
+
+    Returns:
+        The text and where it is: ``"pp. x–y"`` from a PDF, a render's
+        section by its number (``"§3.2.1"``) or else its title; empty
+        strings when it can't be read, and the section is broken down or
+        taught from its title.
+    """
+    try:
+        text, part = contents_service.part_text(paper_id, arxiv_id, provider, ref)
+    except Exception:
+        log.warning("section read failed for %s %s", paper_id, ref, exc_info=True)
+        return "", ""
+    if part is None:
+        return text, ""
+    if part.first_page is None:
+        number = _SECTION_NUMBER.match(part.title)
+        return text, f"§{number.group(1)}" if number else part.title
+    last = part.last_page or part.first_page
+    return text, f"p. {part.first_page}" if last == part.first_page else f"pp. {part.first_page}–{last}"
+
+
+#: A render section's number, for its place on the grounded line: "3.2.1".
+_SECTION_NUMBER = re.compile(r"^((?:[0-9]+|[A-Z])(?:\.[0-9]+)*)\.?\s")
+
+
 @bp.post("/api/knowledge/expand")
 def api_expand() -> ResponseReturnValue:
     """Break one course item into its prerequisites.
 
     Body:
-        ``{item: {title, kind, paper_id?}, path: [{title, kind}], existing:
-        [names], provider?, fresh?}``. ``paper_id`` is the provider id of the paper
+        ``{item: {title, kind, paper_id?, arxiv_id?, section?}, path: [{title,
+        kind}], existing: [names], provider?, fresh?, by?}``. ``paper_id`` is the provider id of the paper
         item (the course's root); with it, the tutor sees the paper's
         reference list when judging which ideas it builds on, or for a
         library source's course (``source:<id>``, 2026-12-22) its outline. ``existing``
@@ -189,9 +245,21 @@ def api_expand() -> ResponseReturnValue:
         down again") skips the cached breakdown and replaces it, so a redo
         costs one call on purpose and later opens see the new one.
 
+        **By contents** (2026-12-27; ``by: "contents"``, the Knowledge
+        Graph's per-course Concepts | Contents switch since 2026-12-28, a
+        tutor setting before): the paper's own breakdown is its table of
+        contents, read with no model call and not cached here (the PDF's
+        contents and the render are). A document with no contents to read
+        breaks down into concepts instead, as ``by: "concepts"`` (the
+        default) does. A section (``kind: "section"``, its ``section`` the
+        part's ref, with the course's ``paper_id`` and ``arxiv_id``) breaks
+        down into the concepts it needs, grounded in its own text.
+
     Returns:
-        ``{children: [{name, why}]}``; HTTP 400 for a malformed body, 502 when
-        the model fails.
+        ``{children: [{name, why}]}``, or for a paper broken down by contents
+        ``{children: [], sections: [{ref, title, level, parent, first_page,
+        last_page}]}``; HTTP 400 for a malformed body, 502 when the model
+        fails.
     """
     payload = request.get_json(silent=True) or {}
     raw_item = payload.get("item") or {}
@@ -202,15 +270,25 @@ def api_expand() -> ResponseReturnValue:
         path = _steps(payload.get("path") or [])
     except (ValidationError, TypeError):
         return jsonify({"error": "item/path are malformed"}), 400
-    paper_id = raw_item.get("paper_id") if item.kind == "paper" else None
-    provider = payload.get("provider") or "s2"
+    provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
     existing = [name for name in payload.get("existing") or [] if isinstance(name, str)][:200]
     fresh = payload.get("fresh") is True
+    extras = factory.agent_entry("tutor").extras
+    course_paper = _course_ref(raw_item.get("paper_id"))
+    arxiv_id = str(raw_item.get("arxiv_id") or "")
+    section_ref = str(raw_item.get("section") or "") if item.kind == "section" else ""
 
-    children_knob = factory.agent_entry("tutor").extras["children"]
-    key = "tutor:expand:v2:" + _digest(
-        [provider, children_knob, item.model_dump(), paper_id, [step.model_dump() for step in path]]
-    )
+    if item.kind == "paper" and course_paper and payload.get("by") == "contents":
+        parts = _contents(course_paper, arxiv_id, provider)
+        if parts:
+            return jsonify({"children": [], "sections": parts})
+
+    paper_id = course_paper or None if item.kind == "paper" else None
+    children_knob = extras["children"]
+    identity: list[Any] = [provider, children_knob, item.model_dump(), paper_id, [step.model_dump() for step in path]]
+    if section_ref:  # two chapters' sections can share a title
+        identity += [course_paper, section_ref]
+    key = "tutor:expand:v2:" + _digest(identity)
     cached = None if fresh else cache.get(key)
     if cached is not None:
         return jsonify({"children": cached})
@@ -220,8 +298,11 @@ def api_expand() -> ResponseReturnValue:
     scope = _source_scope(paper_id)
     references = _references(str(paper_id), provider) if paper_id and not scope else []
     outline = _outline(str(paper_id)) if scope else []
+    section_text, section_pages = (
+        _section_grounding(course_paper, arxiv_id, provider, section_ref) if section_ref and course_paper else ("", "")
+    )
     try:
-        children = tutor.expand(item, path, references, existing, outline)
+        children = tutor.expand(item, path, references, existing, outline, section_text, section_pages)
     except Exception as error:
         log.exception("tutor expansion failed for %r", item.title)
         return jsonify({"error": failure_message("break this down", error)}), 502
@@ -497,6 +578,27 @@ def api_phrase() -> ResponseReturnValue:
 SOURCE_PREFIX = "source:"
 
 
+def _course_ref(paper_id: object) -> str:
+    """A course's paper id as the services know it (2026-12-27).
+
+    A library source's thread has been ``source:<id>#<suffix>`` since
+    v10.7.0 (one source in several explorations), while its identity, the
+    ref the PDF and library routes take, stays ``source:<id>``. Courses
+    started from such a thread carry the suffixed id, which resolved to no
+    PDF and no source: their breakdowns read no outline and their lessons
+    no passages. The suffix is dropped here, so saved courses work as they are.
+
+    Args:
+        paper_id: The course's paper id, as the body gives it.
+
+    Returns:
+        It, a source's suffix dropped; '' when it isn't a string.
+    """
+    if not isinstance(paper_id, str):
+        return ""
+    return paper_id.split("#", 1)[0] if paper_id.startswith(SOURCE_PREFIX) else paper_id
+
+
 def _source_scope(paper_id: object) -> list[str] | None:
     """The library sources a course is scoped to (2026-12-22).
 
@@ -510,8 +612,9 @@ def _source_scope(paper_id: object) -> list[str] | None:
     Returns:
         ``[<id>]`` for a source's course; None for a paper's (no scope).
     """
-    if isinstance(paper_id, str) and paper_id.startswith(SOURCE_PREFIX):
-        source_id = paper_id[len(SOURCE_PREFIX) :]
+    ref = _course_ref(paper_id)
+    if ref.startswith(SOURCE_PREFIX):
+        source_id = ref[len(SOURCE_PREFIX) :]
         return [source_id] if source_id else None
     return None
 
@@ -664,6 +767,32 @@ def _relay(key: str, cached: Any, lesson: Iterator[tutor.LessonEvent]) -> Iterat
         yield sse("error", {"message": failure_message("write this lesson", error)})
 
 
+def _section_read(payload: dict, raw_item: dict) -> tutor.SectionRead | None:
+    """A section's own text for its lesson, and where it is (2026-12-27).
+
+    Args:
+        payload: The request body: ``paper_id``, ``paper: {arxiv_id?,
+            title}``, ``provider``.
+        raw_item: The item: its ``section`` is the part's ref.
+
+    Returns:
+        The section's text, the document's title and its place; None without
+        a ref or a paper, or when the text can't be read (the lesson is
+        taught from the title then, with no line).
+    """
+    ref = str(raw_item.get("section") or "")
+    course_paper = _course_ref(payload.get("paper_id"))
+    if not ref or not course_paper:
+        return None
+    raw_paper = payload.get("paper")
+    paper: dict = raw_paper if isinstance(raw_paper, dict) else {}
+    provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
+    text, place = _section_grounding(course_paper, str(paper.get("arxiv_id") or ""), provider, ref)
+    if not text.strip():
+        return None
+    return tutor.SectionRead(text=text, document=str(paper.get("title") or ""), place=place)
+
+
 @bp.post("/api/knowledge/lesson")
 def api_lesson() -> ResponseReturnValue:
     """Stream one course item's lesson as SSE ``token`` events.
@@ -681,7 +810,9 @@ def api_lesson() -> ResponseReturnValue:
         and ``provider`` tell its image tools where the course paper's
         figures are. Since v9.76.0 the reader's library is searched for the
         subject first, and the lesson builds on the passages about it,
-        listed in a ``sources`` frame after the text.
+        listed in a ``sources`` frame after the text. Since 2026-12-27 a
+        section (``item.section`` its ref) is taught from its own text, and
+        its ``sources`` frame names the document and the place.
 
     Returns:
         An SSE stream of ``token`` frames (with images, ``step`` frames, one
@@ -721,6 +852,10 @@ def api_lesson() -> ResponseReturnValue:
     # alone; keyed only when there is a text, so other lessons keep theirs.
     full_text = _paper_full_text(payload) if item.kind == "paper" else ""
     read = [["full text", _digest([full_text])]] if full_text else []
+    # A section's lesson reads its own text (2026-12-27), keyed by it too.
+    section = _section_read(payload, raw_item) if item.kind == "section" else None
+    if section is not None:
+        read.append(["section", str(raw_item.get("section")), section.place, _digest([section.text])])
     # v4: lessons end with a marked "How it fits in" section covering every
     # item that needs them (v8.23.0). A v3 entry has no such section.
     key = "tutor:lesson:v4:" + _digest(
@@ -743,7 +878,7 @@ def api_lesson() -> ResponseReturnValue:
         _relay(
             key,
             None,
-            tutor.lesson(item, why, path, abstract, needed_by, pictures, passages, full_text),
+            tutor.lesson(item, why, path, abstract, needed_by, pictures, passages, full_text, section),
         )
     )
 

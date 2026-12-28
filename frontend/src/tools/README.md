@@ -17,7 +17,10 @@ tools/
                   Criticisms): the ↑ at the top (or the way back, when
                   opened from another tool), Back to top below, and
                   `useAtTop`, which says which; over a Reader a Skylab
-                  link opened, Back to Skylab in the ↑'s place (v9.21.0)
+                  link opened, Back to Skylab in the ↑'s place (v9.21.0);
+                  a way back from a link that opened the page mid-way
+                  (a lesson's section, 2026-12-27) stays until the
+                  reader scrolls by hand (`scrolledAway`)
   ReturnPill.tsx — the way back to the tool this one was opened from, and
                   its words (`RETURN_PILLS`); drawn by App.tsx and ScrollNav
   ToolBack.tsx  — the ↑ to the cards (or the way back in its place) over the tools
@@ -278,6 +281,13 @@ app's. It was the Reader's own code until Criticisms wanted it too
 (Patrick). **A library source keeps the ↑** however far down (v10.0.0,
 Patrick): a book is too long for Back to top to help, and a citation that
 opened it at a page left a Back to top to nowhere the reader had been.
+**A way back stays where its link landed the page** (2026-12-27, Patrick):
+a lesson's section opens the Reader mid-paper, and the page not being at its
+top showed Back to top at once, with Back to Knowledge Graph nowhere. The
+Reader now passes `scrolledAway`, set by the reader's own scrolling (a wheel,
+a touch, the keys, the scrollbar, the same signals Back to Skylab watches)
+and cleared by each new way back: until then the way back shows wherever the
+page is; after, Back to top below the top and the way back at it.
 
 **In its place, sometimes, "Back to reading"** (v8.44.0): when a concept's
 lesson is opened from the Reader's Knowledge Graph notes, the Knowledge Graph

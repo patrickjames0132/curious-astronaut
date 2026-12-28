@@ -609,12 +609,21 @@ export default function Reader({
   // scrolling only, not the jump's glide: a wheel, a touch, the keys, or a
   // press on the scrollbar.
   const readerThreadId = thread.id
+  // The same for a tool's way back (Back to Knowledge Graph from a lesson's
+  // section, 2026-12-27): it shows where the link landed the page until the
+  // reader scrolls by hand, and a new way back starts over.
+  const [scrolledAway, setScrolledAway] = useState(false)
+  const returnTo = thread.returnTo
+  useLayoutEffect(() => setScrolledAway(false), [returnTo])
   useEffect(() => {
     // On the document, checked against the page when it happens: the page
     // isn't there yet when this runs, until the paper's text is in.
     const inPage = (target: EventTarget | null) =>
       target instanceof Node && !!pageRef.current?.contains(target)
-    const away = () => tripScrolledAway(readerThreadId)
+    const away = () => {
+      tripScrolledAway(readerThreadId)
+      setScrolledAway(true)
+    }
     const onScroll = (event: Event) => {
       if (inPage(event.target)) away()
     }
@@ -1797,6 +1806,7 @@ export default function Reader({
           tool="reader"
           paperTitle={thread.title}
           topTitle="Back to the top of the paper"
+          scrolledAway={scrolledAway}
           onTop={() => {
             setPinnedId(null)
             const pane = pageRef.current

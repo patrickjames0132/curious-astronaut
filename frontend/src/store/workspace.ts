@@ -202,6 +202,9 @@ const initialState: WorkspaceState = {
  *                 the thread that matches the new identity. A twin that
  *                 already holds that identity still wins.
  */
+/** The graph build in flight, so its card's ✕ can stop it (2026-12-28). */
+let building: AbortController | null = null
+
 export const loadGraph = createAsyncThunk<
   GraphResponse,
   { seed: string; refresh?: boolean; provider?: Provider; rebase?: string },
@@ -228,12 +231,23 @@ export const loadGraph = createAsyncThunk<
         thread.identity === `${backend}:${seed}` ||
         (thread.data.graph_ref?.seed_ref === seed && thread.data.provider === backend),
     )
-    const graph =
-      !refresh && !rebase && known?.workspace?.graph
-        ? known.workspace.graph
-        : await fetchGraphStream(seed, backend, refresh, (progress) =>
-            dispatch(buildProgressSet(progress)),
-          )
+    const controller = new AbortController()
+    building = controller
+    let graph: GraphResponse
+    try {
+      graph =
+        !refresh && !rebase && known?.workspace?.graph
+          ? known.workspace.graph
+          : await fetchGraphStream(
+              seed,
+              backend,
+              refresh,
+              (progress) => dispatch(buildProgressSet(progress)),
+              controller.signal,
+            )
+    } finally {
+      if (building === controller) building = null
+    }
     if (owner) {
       // Resolve aliases before creating: an arXiv URL and a provider id may name the same seed.
       const current = getState()
@@ -1258,6 +1272,16 @@ const workspaceSlice = createSlice({
     buildProgressSet(state, action: PayloadAction<BuildProgress>) {
       state.buildProgress = action.payload
     },
+    /** The build was stopped from its card (2026-12-28): no longer loading,
+     * and its late answer or failure ignored (`loadRequestId`).
+     * @param state Workspace state.
+     */
+    graphBuildCancelled(state) {
+      state.loadRequestId = undefined
+      state.loading = false
+      state.buildProgress = null
+      state.error = null
+    },
     /**
      * GraphExplorer publishes the on-screen node ids here whenever its view
      * filter changes, so agent grounding tracks what's actually visible.
@@ -1420,6 +1444,7 @@ export const {
   providerSet,
   seedRefSet,
   buildProgressSet,
+  graphBuildCancelled,
   visibleNodesSet,
   nodeSelectionSet,
   graphFocusRequested,
@@ -1524,3 +1549,18 @@ export const selectGraphEdges = createSelector(
   (state: StateWithWorkspace) => state.workspace.discoveredEdges,
   (graph, discovered) => [...(graph?.edges ?? []), ...discovered],
 )
+
+/**
+ * Stop the graph build in flight (2026-12-28, Patrick: every loading card
+ * can be dismissed). Its request is aborted and the card goes; a graph
+ * already on screen stays.
+ *
+ * @returns The thunk.
+ */
+export function cancelGraphBuild() {
+  return (dispatch: (action: PayloadAction<undefined>) => void): void => {
+    building?.abort()
+    building = null
+    dispatch(graphBuildCancelled())
+  }
+}

@@ -13,7 +13,11 @@ is every lesson with the knob at 0), and the web-image proxy serves only a
 handle a search registered. A highlighted passage's concept (v8.25.0) is
 named once and cached, empty when it names the lesson's own item. A library
 source's own course (2026-12-22) breaks down from its outline, never its
-references, and its lessons and pictures read that source alone.
+references, and its lessons and pictures read that source alone. Since
+2026-12-27 a paper with contents can break down into them first, with no
+model call (``by: "contents"``, the Knowledge Graph's per-course switch since
+2026-12-28), and a section breaks down into its concepts grounded in its own
+text.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -28,7 +32,7 @@ import pytest
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import tutor
 from curious_astronaut.routes import knowledge
-from curious_astronaut.services.reader import sections
+from curious_astronaut.services.reader import contents, sections
 
 ITEM = {"title": "Playing Atari", "kind": "paper", "paper_id": "dqn"}
 
@@ -37,6 +41,13 @@ ITEM = {"title": "Playing Atari", "kind": "paper", "paper_id": "dqn"}
 def _no_paper_reads(monkeypatch):
     """The paper's own lesson reads its full text (v10.27.0): offline here."""
     monkeypatch.setattr(knowledge.tutor, "paper_text", lambda *args: "")
+
+
+@pytest.fixture(autouse=True)
+def _no_contents(monkeypatch):
+    """A paper breaks down by its contents first (2026-12-27): none here, so
+    the breakdown goes by concepts unless a test gives it contents."""
+    monkeypatch.setattr(knowledge.contents_service, "document_contents", lambda *args: [])
 
 
 def _frames(response) -> list[tuple[str, dict]]:
@@ -56,7 +67,7 @@ def test_expand_shows_the_paper_its_references_and_caches(client, monkeypatch):
         fetched.append((paper_id, relation, provider))
         return [{"node": {"id": "ql", "title": "Q-learning", "year": 1992, "extra": "dropped"}}]
 
-    def expand(item, path, references, existing, outline=None):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
         seen["references"] = references
         return [tutor.Child(name="Q-learning", why="w")]
 
@@ -94,7 +105,7 @@ def test_a_failed_reference_fetch_still_expands(client, monkeypatch):
 
     seen = {}
 
-    def expand(item, path, references, existing, outline=None):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
         seen["references"] = references
         return []
 
@@ -139,7 +150,7 @@ def test_a_lesson_streams_without_references_and_replays_from_the_cache(client, 
     def neighbors(paper_id, relation, limit, provider):
         raise AssertionError("a lesson must not fetch the reference list")
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         calls.append(item.title)
         seen_needs.append([need.title for need in needed_by])
         yield events.Token(text="Q-learning ")
@@ -190,7 +201,7 @@ def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, mo
         refs={"1": events.SourceRef(source_id="sutton", title="Sutton & Barto", pdf=True)},
     )
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         given.append(passages)
         yield events.Token(text="TD bootstraps.")
         if passages:
@@ -217,7 +228,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
     replays from the cache with it."""
     calls = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         calls.append(item)
         yield events.Token(text="TD bootstraps.")
         yield tutor.LessonSummary(text="Learning from your own guesses.")
@@ -234,7 +245,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
 
 
 def test_a_failed_lesson_is_not_cached(client, monkeypatch):
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         yield events.Token(text="half a les")
         raise RuntimeError("stream dropped")
 
@@ -376,7 +387,7 @@ PLACED = tutor.images.LessonImage(
 def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         seen.append(pictures)
         yield tutor.images.Step(text="Searching the web for a Q table…")
         yield events.Token(text="Q-learning fills a table.\n\n<<FIG 1>>")
@@ -405,7 +416,7 @@ def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeyp
 def test_a_quick_response_is_its_own_lesson_written_without_images(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         seen.append(pictures)
         yield events.Token(text="Quick." if pictures is None else "With images.")
 
@@ -767,7 +778,7 @@ def test_a_source_course_breaks_down_from_its_outline_not_references(client, mon
     def neighbors(*_args):
         raise AssertionError("a library source has no references to fetch")
 
-    def expand(item, path, references, existing, outline=None):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
         seen.update(references=references, outline=outline)
         return [tutor.Child(name="Markov decision processes", why="w")]
 
@@ -792,7 +803,7 @@ def test_a_source_whose_outline_fails_still_breaks_down(client, monkeypatch):
 
     seen = {}
 
-    def expand(item, path, references, existing, outline=None):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
         seen["outline"] = outline
         return []
 
@@ -809,7 +820,7 @@ def test_a_source_lesson_reads_only_that_source(client, monkeypatch):
     scopes = []
     given = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         given.append(pictures)
         yield events.Token(text="An MDP.")
 
@@ -867,7 +878,7 @@ def test_a_lesson_reads_only_the_sources_its_exploration_holds(client, monkeypat
         scopes.append(source_ids)
         return []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         yield events.Token(text="TD bootstraps.")
 
     monkeypatch.setattr(knowledge.tutor, "library_passages", passages)
@@ -933,7 +944,7 @@ def test_the_papers_own_lesson_reads_its_full_text(client, monkeypatch):
         reads.append((arxiv_id, ref, provider))
         return "We train a deep Q-network."
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text=""):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
         texts.append(full_text)
         yield events.Token(text="DQN.")
 
@@ -958,3 +969,144 @@ def test_the_papers_own_lesson_reads_its_full_text(client, monkeypatch):
     monkeypatch.setattr(knowledge.tutor, "paper_text", paper_text)
     _frames(client.post("/api/knowledge/lesson", json=concept))
     assert texts[-1] == "" and len(reads) == 1
+
+
+PARTS = [
+    contents.Part(ref="pdf:3", title="Tabular Solution Methods", level=1, first_page=44, last_page=213),
+    contents.Part(ref="pdf:12", title="Multi-armed Bandits", level=2, parent="pdf:3", first_page=47, last_page=68),
+]
+
+
+def test_a_paper_with_contents_breaks_down_into_them_with_no_model_call(client, monkeypatch):
+    """2026-12-27: the table of contents is the first breakdown, read not generated."""
+
+    def expand(*_args):
+        raise AssertionError("contents are read, never generated")
+
+    asked = []
+    monkeypatch.setattr(knowledge.tutor, "expand", expand)
+    monkeypatch.setattr(
+        knowledge.contents_service,
+        "document_contents",
+        lambda paper, arxiv_id, provider: asked.append((paper, arxiv_id, provider)) or PARTS,
+    )
+    item = {**SOURCE_ITEM, "arxiv_id": ""}
+    body = {"item": item, "path": [], "existing": [], "by": "contents"}
+    response = client.post("/api/knowledge/expand", json=body)
+    assert response.status_code == 200
+    assert response.json["children"] == []
+    assert [part["ref"] for part in response.json["sections"]] == ["pdf:3", "pdf:12"]
+    assert response.json["sections"][1]["parent"] == "pdf:3"
+    assert asked == [("source:sutton", "", "s2")]
+
+
+def test_by_concepts_skips_the_contents(client, monkeypatch):
+    """Concepts, the default (2026-12-28): no ``by``, no contents read."""
+    monkeypatch.setattr(knowledge.contents_service, "document_contents", lambda *args: PARTS)
+    monkeypatch.setattr(knowledge.sections_service, "pdf_outline", lambda *args: [])
+    monkeypatch.setattr(knowledge.tutor, "expand", lambda *args: [tutor.Child(name="MDPs", why="w")])
+    response = client.post("/api/knowledge/expand", json={"item": SOURCE_ITEM, "path": [], "existing": []})
+    assert response.json == {"children": [{"name": "MDPs", "why": "w"}]}
+
+
+def test_unreadable_contents_fall_back_to_concepts(client, monkeypatch):
+    def broken(*_args):
+        raise RuntimeError("the PDF is gone")
+
+    monkeypatch.setattr(knowledge.contents_service, "document_contents", broken)
+    monkeypatch.setattr(knowledge.sections_service, "pdf_outline", lambda *args: [])
+    monkeypatch.setattr(knowledge.tutor, "expand", lambda *args: [tutor.Child(name="MDPs", why="w")])
+    body = {"item": SOURCE_ITEM, "path": [], "existing": [], "by": "contents"}
+    response = client.post("/api/knowledge/expand", json=body)
+    assert response.json == {"children": [{"name": "MDPs", "why": "w"}]}
+
+
+def test_a_section_breaks_down_grounded_in_its_own_pages(client, monkeypatch):
+    """2026-12-27: a bottom section's concepts come from its text, keyed by its ref."""
+    seen = []
+
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+        seen.append((item.kind, references, outline, section_text, section_pages))
+        return [tutor.Child(name="Expected value", why="w")]
+
+    read = []
+    monkeypatch.setattr(knowledge.tutor, "expand", expand)
+    monkeypatch.setattr(
+        knowledge.contents_service,
+        "part_text",
+        lambda paper, arxiv_id, provider, ref: read.append((paper, ref)) or ("The k-armed bandit.", PARTS[1]),
+    )
+    item = {"title": "Multi-armed Bandits", "kind": "section", "paper_id": "source:sutton", "section": "pdf:12"}
+    path = [{"title": "Reinforcement Learning", "kind": "paper"}, {"title": "Tabular Solution Methods", "kind": "section"}]
+    body = {"item": item, "path": path, "existing": []}
+    response = client.post("/api/knowledge/expand", json=body)
+    assert response.json == {"children": [{"name": "Expected value", "why": "w"}]}
+    assert read == [("source:sutton", "pdf:12")]
+    assert seen == [("section", [], [], "The k-armed bandit.", "pp. 47–68")]
+
+    # Cached by its ref: another chapter's section of the same title asks again.
+    client.post("/api/knowledge/expand", json=body)
+    assert len(seen) == 1
+    client.post("/api/knowledge/expand", json={**body, "item": {**item, "section": "pdf:99"}})
+    assert len(seen) == 2
+
+
+def test_a_source_threads_suffixed_id_still_reads_its_source(client, monkeypatch):
+    """Since v10.7.0 a source's thread id is ``source:<id>#<suffix>``, and a
+    course started from it carried that id, which resolved to no PDF and no
+    source. The suffix is dropped, for its contents and its lessons' scope."""
+    asked = []
+    monkeypatch.setattr(
+        knowledge.contents_service,
+        "document_contents",
+        lambda paper, arxiv_id, provider: asked.append(paper) or PARTS,
+    )
+    item = {**SOURCE_ITEM, "paper_id": "source:sutton#Wzc8dwvJ"}
+    body = {"item": item, "path": [], "existing": [], "by": "contents"}
+    response = client.post("/api/knowledge/expand", json=body)
+    assert len(response.json["sections"]) == 2
+    assert asked == ["source:sutton"]
+    assert knowledge._source_scope("source:sutton#Wzc8dwvJ") == ["sutton"]
+
+
+def test_a_sections_lesson_reads_its_own_text_and_names_its_place(client, monkeypatch):
+    """2026-12-27: a PDF part by its pages, a render section by its number,
+    keyed by the section so another of the same title is its own lesson."""
+    given = []
+
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+        given.append(section)
+        yield events.Token(text="A lesson.")
+
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda subject, source_ids=None: [])
+    monkeypatch.setattr(knowledge.tutor, "lesson", lesson)
+    monkeypatch.setattr(
+        knowledge.contents_service,
+        "part_text",
+        lambda paper, arxiv_id, provider, ref: ("The k-armed bandit.", PARTS[1]),
+    )
+    body = {
+        "item": {"title": "Multi-armed Bandits", "kind": "section", "section": "pdf:12"},
+        "path": [{"title": "Reinforcement Learning", "kind": "paper"}],
+        "paper_id": "source:sutton#Wzc8dwvJ",
+        "paper": {"id": "source:sutton#Wzc8dwvJ", "title": "Reinforcement Learning"},
+        "quick": True,
+    }
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert given == [tutor.SectionRead(text="The k-armed bandit.", document="Reinforcement Learning", place="pp. 47–68")]
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert len(given) == 1  # replayed from the cache
+    _frames(client.post("/api/knowledge/lesson", json={**body, "item": {**body["item"], "section": "pdf:99"}}))
+    assert len(given) == 2
+
+    render = contents.Part(ref="S3.SS2.SSS1", title="3.2.1 Scaled Dot-Product Attention", level=3)
+    monkeypatch.setattr(knowledge.contents_service, "part_text", lambda *args: ("Scaled.", render))
+    paper_body = {
+        **body,
+        "item": {"title": render.title, "kind": "section", "section": render.ref},
+        "paper_id": "s2id",
+        "paper": {"id": "s2id", "arxiv_id": "1706.03762", "title": "Attention Is All You Need"},
+    }
+    _frames(client.post("/api/knowledge/lesson", json=paper_body))
+    assert given[-1].place == "§3.2.1"
+    assert given[-1].document == "Attention Is All You Need"

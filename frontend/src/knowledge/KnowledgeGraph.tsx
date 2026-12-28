@@ -59,7 +59,7 @@ import {
   type CanvasLink,
   type CanvasNode,
 } from './look'
-import type { KnowledgeMap } from './model'
+import { breakdownBy, type KnowledgeMap } from './model'
 import { pyramidLayout, skippedItems, type PyramidOrder } from './pyramid'
 import {
   CARD_IMAGE_HEIGHT,
@@ -497,6 +497,17 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   // A card grown or folded paints at once, even with the canvas paused.
   useEffect(repaint, [expandedCards, repaint])
   const fitted = useRef(false)
+  // A switch between Concepts and Contents (2026-12-28) is a new course to
+  // look at: fit it again once it settles. The view stayed sized for the one
+  // before, so a handful of concepts sat as a speck where a hundred sections
+  // had been.
+  const way = breakdownBy(map)
+  const lastWay = useRef(way)
+  useEffect(() => {
+    if (lastWay.current === way) return
+    if (lastWay.current) fitted.current = false
+    lastWay.current = way
+  }, [way])
 
   // The alt-drag box reads the nodes on screen through this.
   useEffect(() => {

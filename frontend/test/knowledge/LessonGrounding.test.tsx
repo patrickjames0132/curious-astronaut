@@ -31,6 +31,21 @@ describe('LessonGrounding', () => {
     expect(onOpenPaper).toHaveBeenCalledOnce()
   })
 
+  it('names the document and the place a section was read from (2026-12-27)', () => {
+    const onOpenPaper = vi.fn()
+    const { container } = render(
+      <LessonGrounding
+        grounding={{ sources: [], refs: {}, paper: 'Attention Is All You Need', place: '§3.2.1' }}
+        onOpenPaper={onOpenPaper}
+      />,
+    )
+    expect(container.textContent).toBe('grounded in Attention Is All You Need, §3.2.1 ✦')
+    const link = screen.getByRole('button', { name: 'Attention Is All You Need, §3.2.1' })
+    expect(link.getAttribute('title')).toBe('Open it in the Reader, at this section')
+    fireEvent.click(link)
+    expect(onOpenPaper).toHaveBeenCalledOnce()
+  })
+
   it('names the paper and the library together, the library folding open', () => {
     const { container } = render(
       <LessonGrounding

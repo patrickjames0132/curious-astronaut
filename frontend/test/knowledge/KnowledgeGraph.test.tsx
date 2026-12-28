@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle } from 'react'
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import KnowledgeGraph, { type KnowledgeGraphProps } from '../../src/knowledge/KnowledgeGraph'
-import { createMap, withChildren, withSynthesis } from '../../src/knowledge/model'
+import { createMap, withChildren, withSwitched, withSynthesis } from '../../src/knowledge/model'
 import {
   LEVEL_GAP,
   LINK_DISTANCE,
@@ -118,6 +118,37 @@ it('waits for the concepts before its one-shot fit, instead of zooming into the 
   // Once only: later settles leave the reader's camera alone.
   act(() => engine.props.onEngineStop?.())
   expect(engine.zoomToFit).toHaveBeenCalledTimes(1)
+})
+
+it('fits again once after a switch between Concepts and Contents (2026-12-28)', () => {
+  const concepts = {
+    ...withChildren(PAPER, PAPER.rootId, [
+      { name: 'Q-learning', why: 'The update rule it approximates.' },
+      { name: 'Experience replay', why: 'How it decorrelates samples.' },
+    ]),
+    by: 'concepts' as const,
+  }
+  const { rerenderWith } = renderGraph(concepts)
+  act(() => engine.props.onEngineStop?.())
+  expect(engine.zoomToFit).toHaveBeenCalledTimes(1)
+  // A redrawn course the same way leaves the camera alone…
+  rerenderWith({ ...concepts, known: ['q learning'] })
+  act(() => engine.props.onEngineStop?.())
+  expect(engine.zoomToFit).toHaveBeenCalledTimes(1)
+  // …a switch fits the other way's course when it settles, once.
+  rerenderWith(
+    withSwitched(concepts, 'contents', {
+      children: [],
+      sections: [
+        { ref: 'S1', title: '1 Introduction', level: 1, parent: null },
+        { ref: 'S2', title: '2 Background', level: 1, parent: null },
+      ],
+    }),
+  )
+  act(() => engine.props.onEngineStop?.())
+  expect(engine.zoomToFit).toHaveBeenCalledTimes(2)
+  act(() => engine.props.onEngineStop?.())
+  expect(engine.zoomToFit).toHaveBeenCalledTimes(2)
 })
 
 it('a shift-click selects the node and never opens or breaks it down', () => {

@@ -43,6 +43,7 @@ import {
   openPaper,
   openThread,
   openTool,
+  cancelGraphBuild,
   providerSet,
   switchProvider,
 } from './store/workspace'
@@ -1013,10 +1014,24 @@ export default function App() {
         </div>
       )}
       {buildCovering && (
-        <div className="overlay overlay-card">
+        <div className="overlay overlay-card overlay-stoppable">
           <div className="overlay-loading">
             <span className="spin" /> {buildProgress?.label ?? 'Building graph…'}
           </div>
+          {/* Stop the build (2026-12-28, Patrick): a graph on screen stays;
+              with none yet, back to the paper's cards. */}
+          <button
+            type="button"
+            className="overlay-close"
+            onClick={() => {
+              dispatch(cancelGraphBuild())
+              if (!activeThread?.workspace?.graph) void dispatch(openTool('cards'))
+            }}
+            aria-label="Stop"
+            title="Stop building the graph"
+          >
+            ✕
+          </button>
           {buildProgress && (
             <div
               className="build-progress"

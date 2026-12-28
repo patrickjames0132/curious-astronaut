@@ -48,6 +48,7 @@ import {
   synthesizeKnowledge,
   type AnswerFigure,
   type KnowledgePaper,
+  type KnowledgeSection,
 } from '../api'
 import Lightbox from '../figures/Lightbox'
 import { chosenFigure, interactiveMessage } from '../figures/interactive'
@@ -59,7 +60,9 @@ import { conceptsCleared } from '../store/highlight'
 import {
   knowledgeDeleted,
   knowledgeForgotten,
+  knowledgeContents,
   knowledgeExpanded,
+  knowledgeSwitched,
   knowledgePrerequisiteAdded,
   knowledgeKnownSet,
   knowledgeKnownToggled,
@@ -73,10 +76,14 @@ import {
   knowledgeVisualKept,
   knowledgeVisualChat,
   threadReaderPlaceSet,
+  threadReaderViewSet,
   threadReturnSet,
+  threadSourceId,
+  type ReaderPlace,
   type ThreadRecord,
 } from '../store/explorations'
-import { openTool } from '../store/workspace'
+import { useToolNav } from '../tools/toolNav'
+import { FigureReturnContext, type FigureReturn } from '../figures/figureReturn'
 import FindBar, { type FindCopy } from '../graph/controls/FindBar'
 import GraphHelp from '../graph/controls/GraphHelp'
 import { usePresence } from '../ui/usePresence'
@@ -90,7 +97,9 @@ import KnowledgePanel, { type PhraseNote } from './KnowledgePanel'
 import SelectionBar from './SelectionBar'
 import { askCourse, lessonMessage, type LessonAsk, type LessonQuote } from './assistant/askCourse'
 import {
+  breakdownBy,
   courseOrder,
+  paperAlone,
   SYNTHESIS_PREFIX,
   courseNames,
   createMap,
@@ -111,7 +120,10 @@ import {
   tutorPath,
   withPrerequisite,
   withoutItems,
+  type BreakdownBy,
   type HiddenBatch,
+  type KnowledgeMap,
+  type KnowledgeNode,
   type HiddenChange,
   withHiddenChange,
   withUnhidden,
@@ -218,7 +230,69 @@ function rootPaper(thread: ThreadRecord): KnowledgePaper {
       authors: paper.authors,
     }
   const seed = thread.data.graph_ref?.seed
-  return { id: seed?.id ?? thread.id, title: seed?.title ?? thread.title }
+  // A library source's thread id carries a suffix since v10.7.0
+  // (`source:<id>#…`); its identity is the `source:<id>` the server knows.
+  return { id: seed?.id ?? thread.identity ?? thread.id, title: seed?.title ?? thread.title }
+}
+
+/**
+ * Where a section's grounded line opens the Reader (2026-12-27): a render's
+ * section in the text view, a PDF part at its first page.
+ *
+ * @param section The section's place in the document.
+ * @returns The Reader place, or null for a PDF part with no page.
+ */
+function readerPlaceOf(section: KnowledgeSection): ReaderPlace | null {
+  if (!section.ref.startsWith('pdf:')) return { view: 'text', at: section.ref, fraction: 0 }
+  return section.pages ? { view: 'pdf', at: `page:${section.pages[0]}`, fraction: 0 } : null
+}
+
+/**
+ * What a breakdown reads besides the item (2026-12-27): the paper's ids for
+ * the paper itself (its references, its outline, or its contents), and for
+ * a section its ref and the course's paper, whose text it reads.
+ *
+ * @param map The course.
+ * @param node The item broken down.
+ * @returns The extra fields of its `item`.
+ */
+function breakdownGrounding(
+  map: KnowledgeMap,
+  node: KnowledgeNode,
+): { paper_id?: string; arxiv_id?: string; section?: string } {
+  const paper = node.paper ?? (node.section ? map.nodes[map.rootId]?.paper : undefined)
+  if (!paper) return {}
+  return {
+    paper_id: paper.id,
+    ...(paper.arxiv_id && { arxiv_id: paper.arxiv_id }),
+    ...(node.section && { section: node.section.ref }),
+  }
+}
+
+/** The in-flight key of a switch between Concepts and Contents. */
+const SWITCH = '\u0000switch'
+
+/**
+ * What the canvas's card says while the paper breaks down (2026-12-28,
+ * Patrick: the ring on the paper alone read as a pause), as the Citation
+ * Graph's "Building graph…" card does.
+ *
+ * @param title The paper's title.
+ * @param state What is happening: the course's first breakdown, a redo, or
+ *   a switch to a way.
+ * @param by The way it breaks down.
+ * @returns The card's words.
+ */
+export function breakdownLabel(
+  title: string,
+  state: 'first' | 'again' | 'switch',
+  by: BreakdownBy,
+): string {
+  if (by === 'contents')
+    return state === 'first' ? 'Reading its contents…' : 'Laying out the contents…'
+  if (state === 'switch') return 'Breaking it down by concepts…'
+  if (state === 'again') return 'Breaking it down again…'
+  return `Breaking down ${title}…`
 }
 
 /**
@@ -274,10 +348,28 @@ export default function KnowledgeNetwork({
 }) {
   const dispatch = useAppDispatch()
   const threadId = thread.id
+  // A lesson's figure followed into this course's own Reader leaves Back to
+  // Knowledge Graph there, as the grounded line does (2026-12-27).
+  const sourceId = threadSourceId(thread)
+  const figureReturn = useMemo<FigureReturn>(
+    () => ({ threadId, sourceId, tool: 'knowledge' }),
+    [threadId, sourceId],
+  )
   const provider = thread.data.provider ?? 's2'
   const map = isCurrentMap(thread.knowledge) ? thread.knowledge : undefined
   const [expanding, setExpanding] = useState<ReadonlySet<string>>(new Set())
   const [failed, setFailed] = useState<Record<string, string>>({})
+  // The way the paper's breakdown is being switched to, while it is made
+  // (2026-12-28), and why the last switch couldn't be.
+  const [switching, setSwitching] = useState<BreakdownBy | null>(null)
+  const [switchFailed, setSwitchFailed] = useState<string | null>(null)
+  // The paper's breakdown or switch in flight, so the card's ✕ can stop it
+  // (2026-12-28, Patrick): by the item broken down, or SWITCH for a switch.
+  const inFlight = useRef(new Map<string, AbortController>())
+  // A paper breaks down into its concepts at first, a library source into
+  // its own chapters and sections (Patrick, 2026-12-28): the switch in the
+  // controls changes it, course by course.
+  const firstBy: BreakdownBy = sourceId ? 'contents' : 'concepts'
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null)
   const [view, setView] = useState<KnowledgeView>(readView)
   const [pictures, setPictures] = useState<BubbleMode>(readPictures)
@@ -455,34 +547,114 @@ export default function KnowledgeNetwork({
       }
       setExpanding((previous) => (previous.has(nodeId) ? previous : new Set(previous).add(nodeId)))
       setFailed(({ [nodeId]: _dropped, ...rest }) => rest)
+      // The paper breaks down the way the course goes, or its first way.
+      const by = nodeId === current.rootId ? (breakdownBy(current) ?? firstBy) : undefined
+      const controller = new AbortController()
+      inFlight.current.set(nodeId, controller)
+      const first = !node.expanded
       // Held busy for the card home's spinner, which outlives this surface.
       trackBusy(
         `knowledge:${threadId}:expand:${nodeId}`,
-        expandKnowledge({
-          item: {
-            ...stepOf(node),
-            ...(node.paper ? { paper_id: node.paper.id } : {}),
+        expandKnowledge(
+          {
+            item: {
+              ...stepOf(node),
+              ...breakdownGrounding(current, node),
+            },
+            path: tutorPath(current, nodeId),
+            existing: courseNames(current),
+            provider,
+            ...(again && { fresh: true }),
+            ...(by && { by }),
           },
-          path: tutorPath(current, nodeId),
-          existing: courseNames(current),
-          provider,
-          ...(again && { fresh: true }),
-        }),
+          controller.signal,
+        ),
       )
-        .then((found) => dispatch(knowledgeExpanded({ threadId, nodeId, children: found, again })))
-        .catch((error: unknown) =>
+        .then((found) =>
+          dispatch(
+            found.sections?.length
+              ? knowledgeContents({ threadId, nodeId, parts: found.sections, again })
+              : knowledgeExpanded({
+                  threadId,
+                  nodeId,
+                  children: found.children,
+                  again,
+                  ...(by === 'contents' && { noContents: true }),
+                }),
+          ),
+        )
+        .catch((error: unknown) => {
+          // Stopped from the card: a redo leaves the course as it was; a
+          // first breakdown waits to be asked again, rather than starting
+          // over on its own.
+          if (controller.signal.aborted && !first) return
           setFailed((previous) => ({
             ...previous,
-            [nodeId]: error instanceof Error ? error.message : 'Could not break this down',
-          })),
-        )
-        .finally(() =>
+            [nodeId]: controller.signal.aborted
+              ? 'Stopped before it was broken down.'
+              : error instanceof Error
+                ? error.message
+                : 'Could not break this down',
+          }))
+        })
+        .finally(() => {
+          if (inFlight.current.get(nodeId) === controller) inFlight.current.delete(nodeId)
           setExpanding((previous) => {
             const next = new Set(previous)
             next.delete(nodeId)
             return next
-          }),
-        )
+          })
+        })
+    },
+    [dispatch, firstBy, provider, threadId],
+  )
+
+  // The controls' Concepts | Contents (2026-12-28, Patrick): the paper's
+  // breakdown the other way. The course keeps the way it leaves whole, so
+  // going back is no call; the first time, the paper is broken down that
+  // way (contents read for free, concepts from the server's cache when the
+  // course began with them).
+  const switchBy = useCallback(
+    (by: BreakdownBy) => {
+      const current = mapRef.current
+      if (!current || breakdownBy(current) === by) return
+      setSwitchFailed(null)
+      if (current.other && breakdownBy(current.other) === by) {
+        dispatch(knowledgeSwitched({ threadId, by }))
+        return
+      }
+      const root = current.nodes[current.rootId]
+      const alone = paperAlone(current)
+      const controller = new AbortController()
+      inFlight.current.set(SWITCH, controller)
+      setSwitching(by)
+      trackBusy(
+        `knowledge:${threadId}:switch`,
+        expandKnowledge(
+          {
+            item: { ...stepOf(root), ...breakdownGrounding(current, root) },
+            path: [],
+            existing: courseNames(alone),
+            provider,
+            by,
+          },
+          controller.signal,
+        ),
+      )
+        .then((found) => {
+          if (by === 'contents' && !found.sections?.length)
+            setSwitchFailed('This document has no contents to read, so it stays by concepts.')
+          dispatch(knowledgeSwitched({ threadId, by, found }))
+        })
+        .catch((error: unknown) => {
+          // Stopped from the card: the course stays as it was.
+          if (!controller.signal.aborted)
+            setSwitchFailed(error instanceof Error ? error.message : 'Could not switch')
+        })
+        .finally(() => {
+          if (inFlight.current.get(SWITCH) === controller) inFlight.current.delete(SWITCH)
+          setSwitching(null)
+        })
     },
     [dispatch, provider, threadId],
   )
@@ -504,11 +676,20 @@ export default function KnowledgeNetwork({
   // "grounded in <the paper>" under a lesson read from it (v10.27.0): the
   // course's own paper, so this thread's Reader, at the top of the paper
   // (Patrick: not where it was last left), with Back to Knowledge Graph.
+  // A section's lesson (2026-12-27) opens it at that section: the render's
+  // section in the text, or its first page in the PDF.
+  const openThreadTool = useToolNav()
   const openPaper = useCallback(() => {
-    dispatch(threadReaderPlaceSet({ id: threadId, place: null }))
+    const current = mapRef.current
+    const section = current?.openId ? current.nodes[current.openId]?.section : undefined
+    const place = section && readerPlaceOf(section)
+    if (place) dispatch(threadReaderViewSet({ id: threadId, view: place.view }))
+    dispatch(threadReaderPlaceSet({ id: threadId, place: place ?? null }))
     dispatch(threadReturnSet({ id: threadId, returnTo: { tool: 'knowledge', from: 'reader' } }))
-    void dispatch(openTool('reader'))
-  }, [dispatch, threadId])
+    // The thread's own move: a library source's isn't the active thread,
+    // so the workspace's `openTool` opened the exploration's Reader instead.
+    openThreadTool('reader')
+  }, [dispatch, openThreadTool, threadId])
   // ✦ on a lesson's figure (v10.11.0): the course's assistant opens and
   // Nova has the visualizer rebuild the figure, its picture sent along.
   const makeInteractive = useCallback(
@@ -1037,222 +1218,260 @@ export default function KnowledgeNetwork({
     )
   }
 
+  // The card over the canvas while the paper breaks down: its first
+  // breakdown, a redo, or a switch (2026-12-28). A graph already drawn is
+  // dimmed under it, as the Citation Graph's is under a re-seed.
+  const root = map.nodes[map.rootId]
+  const rootBusy = expanding.has(map.rootId)
+  const breaking = switching
+    ? breakdownLabel(root.title, 'switch', switching)
+    : rootBusy
+      ? breakdownLabel(root.title, root.expanded ? 'again' : 'first', breakdownBy(map) ?? firstBy)
+      : null
+  const dimmed = !!switching || (rootBusy && !!root.expanded)
+  // The card's ✕: stop what it is waiting on.
+  const stopBreaking = () => inFlight.current.get(switching ? SWITCH : map.rootId)?.abort()
+
   return (
-    <div className="knowledge" data-tour="knowledge">
-      <div className="knowledge-canvas" ref={wrapRef}>
-        {/* Keyed, so the pyramid gets an engine of its own rather than the
+    <FigureReturnContext.Provider value={figureReturn}>
+      <div className="knowledge" data-tour="knowledge">
+        <div className="knowledge-canvas" ref={wrapRef}>
+          {dimmed && <div className="canvas-scrim" />}
+          {breaking && (
+            <div className="overlay overlay-card knowledge-breaking" role="status">
+              <div className="overlay-loading">
+                <span className="spin" /> {breaking}
+              </div>
+              <button
+                type="button"
+                className="overlay-close"
+                onClick={stopBreaking}
+                aria-label="Stop"
+                title="Stop: leave the course as it was"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+          {/* Keyed, so the pyramid gets an engine of its own rather than the
             force view's, with its forces swapped under it; and each of its
             orders one too (v9.94.0), so a switch fits the new shape. */}
-        <KnowledgeGraph
-          key={view === 'pyramid' ? `pyramid-${order}` : view}
-          {...graphProps}
-          pyramid={view === 'pyramid'}
-          pyramidOrder={order}
-          pictures={pictures}
-        />
+          <KnowledgeGraph
+            key={view === 'pyramid' ? `pyramid-${order}` : view}
+            {...graphProps}
+            pyramid={view === 'pyramid'}
+            pyramidOrder={order}
+            pictures={pictures}
+          />
 
-        <KnowledgeControls
-          stagedOpen={tourStage === 'controls'}
-          view={view}
-          onView={(next) => {
-            setView(next)
-            setPinned(0)
-            // The new view's canvas mounts afresh: a hover from the old one
-            // would otherwise stay lit until the pointer moved.
-            setHoverId(null)
-            writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
-          }}
-          order={order}
-          onOrder={(next) => {
-            setOrder(next)
-            setPinned(0)
-            writePreference(ORDER_KEY, next)
-          }}
-          pictures={pictures}
-          onPictures={(mode) => {
-            setPictures(mode)
-            writePreference(PICTURES_KEY, mode)
-          }}
-          onFit={() => setFitSignal((count) => count + 1)}
-          pinnedCount={pinned}
-          onRelease={() => engineRef.current?.release()}
-          selectedCount={picked.length}
-          onClear={clearSelection}
-        />
-        {/* The alt-drag box: the arm overlay captures the drag (so the
+          <KnowledgeControls
+            stagedOpen={tourStage === 'controls'}
+            by={switching ?? breakdownBy(map) ?? firstBy}
+            onBy={map.hasContents === false ? undefined : switchBy}
+            switching={!!switching || expanding.has(map.rootId) || !map.nodes[map.rootId]?.expanded}
+            switchFailed={switchFailed}
+            view={view}
+            onView={(next) => {
+              setView(next)
+              setPinned(0)
+              // The new view's canvas mounts afresh: a hover from the old one
+              // would otherwise stay lit until the pointer moved.
+              setHoverId(null)
+              writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
+            }}
+            order={order}
+            onOrder={(next) => {
+              setOrder(next)
+              setPinned(0)
+              writePreference(ORDER_KEY, next)
+            }}
+            pictures={pictures}
+            onPictures={(mode) => {
+              setPictures(mode)
+              writePreference(PICTURES_KEY, mode)
+            }}
+            onFit={() => setFitSignal((count) => count + 1)}
+            pinnedCount={pinned}
+            onRelease={() => engineRef.current?.release()}
+            selectedCount={picked.length}
+            onClear={clearSelection}
+          />
+          {/* The alt-drag box: the arm overlay captures the drag (so the
             engine never pans) and the outline paints the box. Shared CSS with
             the citation graph's marquee. */}
-        <div
-          className={`marquee-arm${box.armed ? ' armed' : ''}`}
-          onMouseDown={box.onArmMouseDown}
-        />
-        {box.rect && (
           <div
-            className="marquee-rect"
-            style={{
-              left: box.rect.left,
-              top: box.rect.top,
-              width: box.rect.width,
-              height: box.rect.height,
-            }}
+            className={`marquee-arm${box.armed ? ' armed' : ''}`}
+            onMouseDown={box.onArmMouseDown}
           />
-        )}
-        {/* The Foundations order's depth arrow (v9.94.0): its rows say how
-            foundational an item is, so a fixed arrow down the left edge,
-            from the controls to the legend, says which way is which. */}
-        {view === 'pyramid' && order === 'foundations' && (
-          <div className="knowledge-depth" aria-hidden="true">
-            <span className="knowledge-depth-label top">Advanced</span>
-            <span className="knowledge-depth-label bottom">Foundational</span>
-          </div>
-        )}
-        <div className="knowledge-footer">
-          {/* The selection bar floats just above this row (v9.78.0). */}
-          {picked.length > 0 && (
-            <SelectionBar
-              count={picked.length}
-              allKnown={allKnown}
-              knownCount={
-                allKnown
-                  ? picked.length
-                  : picked.filter((nodeId) => !course.known.includes(nodeId)).length
-              }
-              hidden={hidden ? { extra: hidden.extra, onUnhide: unhide } : undefined}
-              onKnown={() => {
-                if (hidden) {
-                  changeHidden({ kind: 'known', known: !allKnown })
-                  return
-                }
-                // The bar stays (v9.78.0, Patrick), its first action now
-                // "Not known", to take them back or go on with them.
-                dispatch(knowledgeKnownSet({ threadId, nodeIds: picked, known: !allKnown }))
+          {box.rect && (
+            <div
+              className="marquee-rect"
+              style={{
+                left: box.rect.left,
+                top: box.rect.top,
+                width: box.rect.width,
+                height: box.rect.height,
               }}
-              canSynthesize={synthesisMembers.length >= 2}
-              synthesisCount={synthesisMembers.length}
-              synthesizing={synthesizing}
-              redundantNote={
-                redundant
-                  ? `“${course.nodes[redundant.outer].title}” already ${redundant.how === 'includes' ? 'includes' : 'builds on'} “${course.nodes[redundant.inner].title}”: take one of them out of the selection`
-                  : null
-              }
-              onSynthesize={synthesize}
-              synthesisError={synthesisError}
-              writingCount={pickedWriting.length}
-              onStop={() => stopLessons(pickedWriting)}
-              rewriteCount={pickedRewritable.length}
-              onRewrite={() => rewriteLessons(pickedRewritable)}
-              hideCount={deletable.length}
-              onHide={() => hideItems(picked, true)}
-              onClear={clearSelection}
-              width={size.width}
             />
           )}
-          {picked.length === 0 && !hidden && deletedNote && (
-            <div className="knowledge-selection knowledge-deleted" role="status">
-              <span>{deletedNote}</span>
+          {/* The Foundations order's depth arrow (v9.94.0): its rows say how
+            foundational an item is, so a fixed arrow down the left edge,
+            from the controls to the legend, says which way is which. */}
+          {view === 'pyramid' && order === 'foundations' && (
+            <div className="knowledge-depth" aria-hidden="true">
+              <span className="knowledge-depth-label top">Advanced</span>
+              <span className="knowledge-depth-label bottom">Foundational</span>
             </div>
           )}
-          <KnowledgeLegend
-            hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
-            pyramid={view === 'pyramid'}
-          />
-          <GraphHelp
-            label="Knowledge graph help"
-            tour="knowledge-help"
-            tips={[
-              'Click a node for its lesson · double-click to break it down',
-              'Drag a node to pin it',
-              '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, rewrite or stop their lessons, hide them, or ask Nova about just them',
-              'Drag to pan · scroll to zoom',
-              'Esc clears the selection and highlights; again, it closes the lesson',
-            ]}
-          />
-          <FindBar
-            query={findQuery}
-            onQuery={setFindQuery}
-            count={found ? found.size : null}
-            onSelectAll={selectFound}
-            copy={FIND_COPY}
-            tour="knowledge-find"
-          />
-        </div>
-        {/* Why Nova didn't grow the graph from a highlight (v10.4.0, Patrick):
+          <div className="knowledge-footer">
+            {/* The selection bar floats just above this row (v9.78.0). */}
+            {picked.length > 0 && (
+              <SelectionBar
+                count={picked.length}
+                allKnown={allKnown}
+                knownCount={
+                  allKnown
+                    ? picked.length
+                    : picked.filter((nodeId) => !course.known.includes(nodeId)).length
+                }
+                hidden={hidden ? { extra: hidden.extra, onUnhide: unhide } : undefined}
+                onKnown={() => {
+                  if (hidden) {
+                    changeHidden({ kind: 'known', known: !allKnown })
+                    return
+                  }
+                  // The bar stays (v9.78.0, Patrick), its first action now
+                  // "Not known", to take them back or go on with them.
+                  dispatch(knowledgeKnownSet({ threadId, nodeIds: picked, known: !allKnown }))
+                }}
+                canSynthesize={synthesisMembers.length >= 2}
+                synthesisCount={synthesisMembers.length}
+                synthesizing={synthesizing}
+                redundantNote={
+                  redundant
+                    ? `“${course.nodes[redundant.outer].title}” already ${redundant.how === 'includes' ? 'includes' : 'builds on'} “${course.nodes[redundant.inner].title}”: take one of them out of the selection`
+                    : null
+                }
+                onSynthesize={synthesize}
+                synthesisError={synthesisError}
+                writingCount={pickedWriting.length}
+                onStop={() => stopLessons(pickedWriting)}
+                rewriteCount={pickedRewritable.length}
+                onRewrite={() => rewriteLessons(pickedRewritable)}
+                hideCount={deletable.length}
+                onHide={() => hideItems(picked, true)}
+                onClear={clearSelection}
+                width={size.width}
+              />
+            )}
+            {picked.length === 0 && !hidden && deletedNote && (
+              <div className="knowledge-selection knowledge-deleted" role="status">
+                <span>{deletedNote}</span>
+              </div>
+            )}
+            <KnowledgeLegend
+              hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
+              hasSections={Object.values(map.nodes).some((node) => node.kind === 'section')}
+              pyramid={view === 'pyramid'}
+            />
+            <GraphHelp
+              label="Knowledge graph help"
+              tour="knowledge-help"
+              tips={[
+                'Click a node for its lesson · double-click to break it down',
+                'Drag a node to pin it',
+                '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, rewrite or stop their lessons, hide them, or ask Nova about just them',
+                'Drag to pan · scroll to zoom',
+                'Esc clears the selection and highlights; again, it closes the lesson',
+              ]}
+            />
+            <FindBar
+              query={findQuery}
+              onQuery={setFindQuery}
+              count={found ? found.size : null}
+              onSelectAll={selectFound}
+              copy={FIND_COPY}
+              tour="knowledge-find"
+            />
+          </div>
+          {/* Why Nova didn't grow the graph from a highlight (v10.4.0, Patrick):
             the lesson's footer has no room for a reason, so it's a card at
             the top of the graph, kept until dismissed or the next Expand. */}
-        {phrase?.state === 'declined' && (
-          <div className="knowledge-verdict" role="status">
-            <div className="knowledge-verdict-text">
-              <strong>Nova didn’t add “{phrase.text}” to the graph.</strong>
-              <p>{phrase.reason}</p>
+          {phrase?.state === 'declined' && (
+            <div className="knowledge-verdict" role="status">
+              <div className="knowledge-verdict-text">
+                <strong>Nova didn’t add “{phrase.text}” to the graph.</strong>
+                <p>{phrase.reason}</p>
+              </div>
+              <button
+                type="button"
+                className="link-btn knowledge-verdict-close"
+                aria-label="Dismiss"
+                title="Dismiss"
+                onClick={() => setPhrase(null)}
+              >
+                ✕
+              </button>
             </div>
-            <button
-              type="button"
-              className="link-btn knowledge-verdict-close"
-              aria-label="Dismiss"
-              title="Dismiss"
-              onClick={() => setPhrase(null)}
-            >
-              ✕
-            </button>
-          </div>
-        )}
-        {failed[map.rootId] && (
-          <div className="overlay overlay-card knowledge-failed">
-            {failed[map.rootId]}{' '}
-            <button type="button" onClick={() => expand(map.rootId)}>
-              Try again
-            </button>
-          </div>
-        )}
-        {children}
-      </div>
+          )}
+          {failed[map.rootId] && (
+            <div className="overlay overlay-card knowledge-failed">
+              {failed[map.rootId]}{' '}
+              <button type="button" onClick={() => expand(map.rootId)}>
+                Try again
+              </button>
+            </div>
+          )}
+          {children}
+        </div>
 
-      {panel.present && shownId && map.nodes[shownId] && (
-        <KnowledgePanel
-          map={map}
-          nodeId={shownId}
-          draft={drafts[shownId]}
-          writing={writing(shownId)}
-          refitting={refitting.has(shownId)}
-          expanding={expanding.has(shownId)}
-          expandError={failed[shownId]}
-          closing={panel.closing}
-          onAnimationEnd={panel.onAnimationEnd}
-          onOpen={openAndFocus}
-          onExpand={expand}
-          onToggleKnown={(nodeId) => dispatch(knowledgeKnownToggled({ threadId, nodeId }))}
-          onRetry={() => write(map, shownId)}
-          onQuick={() => quick(map, shownId)}
-          onStop={() => stopLessons([shownId])}
-          onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
-          onHide={(nodeId) => hideItems([nodeId])}
-          onDelete={forgetItem}
-          onHover={setPointedId}
-          onEnlarge={setEnlarged}
-          onAsk={(action, passage) => ask(shownId, action, passage)}
-          onInteractive={makeInteractive}
-          onOpenPaper={openPaper}
-          onChat={(passage) => chat(shownId, passage)}
-          onExpandPhrase={(passage) => expandPassage(shownId, passage)}
-          phrase={phrase}
-          visual={shownVisual || map.nodes[shownId].visual ? visualOf(shownId) : null}
-          onShowVisual={(nodeId) =>
-            openVisual(
-              visualPrefix + nodeId,
-              visualSpec(nodeId),
-              map.nodes[nodeId].visual,
-              map.nodes[nodeId].visualChat,
-            )
-          }
-          onClose={close}
-        />
-      )}
-      <Lightbox figure={enlarged} onClose={() => setEnlarged(null)} />
-      {fullScreen && map.nodes[fullScreen] && (
-        <VisualModal concept={map.nodes[fullScreen].title} onClose={closeFullScreen}>
-          {visualOf(fullScreen, false)}
-        </VisualModal>
-      )}
-    </div>
+        {panel.present && shownId && map.nodes[shownId] && (
+          <KnowledgePanel
+            map={map}
+            nodeId={shownId}
+            draft={drafts[shownId]}
+            writing={writing(shownId)}
+            refitting={refitting.has(shownId)}
+            expanding={expanding.has(shownId)}
+            expandError={failed[shownId]}
+            closing={panel.closing}
+            onAnimationEnd={panel.onAnimationEnd}
+            onOpen={openAndFocus}
+            onExpand={expand}
+            onToggleKnown={(nodeId) => dispatch(knowledgeKnownToggled({ threadId, nodeId }))}
+            onRetry={() => write(map, shownId)}
+            onQuick={() => quick(map, shownId)}
+            onStop={() => stopLessons([shownId])}
+            onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
+            onHide={(nodeId) => hideItems([nodeId])}
+            onDelete={forgetItem}
+            onHover={setPointedId}
+            onEnlarge={setEnlarged}
+            onAsk={(action, passage) => ask(shownId, action, passage)}
+            onInteractive={makeInteractive}
+            onOpenPaper={openPaper}
+            onChat={(passage) => chat(shownId, passage)}
+            onExpandPhrase={(passage) => expandPassage(shownId, passage)}
+            phrase={phrase}
+            visual={shownVisual || map.nodes[shownId].visual ? visualOf(shownId) : null}
+            onShowVisual={(nodeId) =>
+              openVisual(
+                visualPrefix + nodeId,
+                visualSpec(nodeId),
+                map.nodes[nodeId].visual,
+                map.nodes[nodeId].visualChat,
+              )
+            }
+            onClose={close}
+          />
+        )}
+        <Lightbox figure={enlarged} onClose={() => setEnlarged(null)} />
+        {fullScreen && map.nodes[fullScreen] && (
+          <VisualModal concept={map.nodes[fullScreen].title} onClose={closeFullScreen}>
+            {visualOf(fullScreen, false)}
+          </VisualModal>
+        )}
+      </div>
+    </FigureReturnContext.Provider>
   )
 }

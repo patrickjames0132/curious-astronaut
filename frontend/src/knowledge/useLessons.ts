@@ -253,7 +253,8 @@ export function useLessons(threadId: string, provider: Provider) {
             )
           : streamLesson(
               {
-                item: stepOf(node),
+                // A section reads its own text (2026-12-27).
+                item: { ...stepOf(node), ...(node.section && { section: node.section.ref }) },
                 why: routeWhy(map, nodeId),
                 path: tutorPath(map, nodeId),
                 needed_by: needsOf(map, nodeId),
