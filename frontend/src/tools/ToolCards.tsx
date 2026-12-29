@@ -30,11 +30,12 @@ import {
   type ThreadTool,
 } from '../store/explorations'
 import { selectLibrary } from '../store/library'
-import { documentRef } from '../reader/askReader'
 import AuthorList from '../ui/AuthorList'
 import PaperLinks, { pdfUrl } from '../ui/PaperLinks'
 import SkylabIcon from '../skylab/SkylabIcon'
-import { useBusy } from './busy'
+import { useBusyKeys } from './busy'
+import { WORKING, busyPrefixes, pillWords, type CardTool } from './working'
+import TurningWords, { type TurningWord } from '../ui/TurningWords'
 import { useOpening } from '../skylab/readerTrip'
 import { useSkylabRunning } from '../skylab/useSkylabRunning'
 import { NEEDS_AI, featureReady, useReadiness, type Feature } from '../setup/readiness'
@@ -42,11 +43,9 @@ import './tools.css'
 
 /** One card on the home: what it opens and how it introduces itself. */
 interface ToolCard {
-  tool: Exclude<ThreadTool, 'cards'>
+  tool: CardTool
   title: string
   blurb: string
-  /** What its corner says while it works in the background. */
-  working: string
   icon: ReactNode
   /** Shown but not yet openable — its tool hasn't shipped. */
   soon?: boolean
@@ -111,7 +110,6 @@ function HorizonIcon() {
 const CARDS: ToolCard[] = [
   {
     tool: 'graph',
-    working: 'Building',
     title: 'Citation Graph',
     blurb:
       'The papers it built on and the papers it spawned, with Nova to narrate ' +
@@ -120,7 +118,6 @@ const CARDS: ToolCard[] = [
   },
   {
     tool: 'knowledge',
-    working: 'Writing',
     title: 'Knowledge Graph',
     blurb:
       'A short course on what you need to know first: the ideas this paper rests on, ' +
@@ -135,7 +132,6 @@ const CARDS: ToolCard[] = [
   },
   {
     tool: 'reader',
-    working: 'Reading',
     title: 'Reader',
     blurb:
       'The paper itself, section by section, with its equations typeset and every ' +
@@ -149,7 +145,6 @@ const CARDS: ToolCard[] = [
   },
   {
     tool: 'reviews',
-    working: 'Gathering',
     title: 'Criticisms',
     blurb:
       'What the field objected to, and how it has been addressed: the weaknesses later ' +
@@ -159,7 +154,6 @@ const CARDS: ToolCard[] = [
   },
   {
     tool: 'frontier',
-    working: 'Looking',
     title: 'Frontier',
     blurb:
       'What’s new around the paper: who cited it lately, where the field went, and ' +
@@ -216,32 +210,26 @@ export default function ToolCards({
   const paper: Partial<PaperDetails> = thread.paper ?? {}
   const summary = paper.tldr || paper.abstract
 
-  // A spinner on each card whose tool is still working in the background
-  // (Patrick, 2026-11-06). The graph's build is a thunk on the workspace,
-  // which is this (the active) thread's; the Knowledge Graph's breakdowns
-  // and lessons, Criticisms' gathering and Frontier's looking (and its
-  // briefing and open questions, under the same prefix) register in
-  // `./busy`, the last two by the same paper id they fetch for; the Reader's reading-in of the
-  // paper, by the ref it reads by (`documentRef`).
+  // A pill on each card whose tool is still working in the background
+  // (Patrick, 2026-11-06), saying what at (`./working`, v10.31.0). The
+  // graph's build is a thunk on the workspace, which is this (the active)
+  // thread's; everything else registers in `./busy`.
   const building = useAppSelector((state) => state.workspace.loading)
   const opening = useOpening()
-  const learning = useBusy(`knowledge:${thread.id}:`)
+  const busyKeys = useBusyKeys('')
+  const prefixes = busyPrefixes(thread)
   const reviewedId = thread.paper?.id ?? thread.data.graph_ref?.seed.id
-  const gathering = useBusy(reviewedId ? `reviews:${reviewedId}:` : null)
-  const looking = useBusy(reviewedId ? `frontier:${reviewedId}:` : null)
-  const readRef = documentRef(thread)
-  const reading = useBusy(readRef ? `reader:${readRef}:` : null)
   // A notebook in this paper's Skylab folder still running (stage 5): its
   // session registers the run, the reader's or Nova's, under its path.
   // A library source's folder knows it as `source:<id>` (2026-12-22).
   const notebookRunning = useSkylabRunning(sourceId ? `source:${sourceId}` : reviewedId)
   const readiness = useReadiness()
-  const busy: Record<ToolCard['tool'], boolean> = {
-    graph: building,
-    knowledge: learning,
-    reader: reading,
-    reviews: gathering,
-    frontier: looking,
+  const pills: Record<CardTool, TurningWord[]> = {
+    graph: building ? [{ id: 'graph', word: WORKING.graph.word }] : [],
+    knowledge: pillWords('knowledge', prefixes.knowledge, busyKeys),
+    reader: pillWords('reader', prefixes.reader, busyKeys),
+    reviews: pillWords('reviews', prefixes.reviews, busyKeys),
+    frontier: pillWords('frontier', prefixes.frontier, busyKeys),
   }
 
   // A source has the Knowledge Graph and the Reader, each said its own way.
@@ -301,7 +289,7 @@ export default function ToolCards({
               <button
                 key={card.tool}
                 type="button"
-                className={`tool-card tool-card-${card.tool}${busy[card.tool] ? ' is-working' : ''}${locked ? ' is-locked' : ''}`}
+                className={`tool-card tool-card-${card.tool}${pills[card.tool].length ? ' is-working' : ''}${locked ? ' is-locked' : ''}`}
                 disabled={card.soon}
                 aria-disabled={locked || undefined}
                 onClick={() => {
@@ -319,7 +307,7 @@ export default function ToolCards({
                   <span className="tool-card-icon">{card.icon}</span>
                   <span className="tool-card-title">{card.title}</span>
                   {card.soon && <span className="tool-card-soon">Coming soon</span>}
-                  {busy[card.tool] && (
+                  {pills[card.tool].length > 0 && (
                     <span
                       className="tool-card-status"
                       role="status"
@@ -327,7 +315,7 @@ export default function ToolCards({
                       title="Still working in the background"
                     >
                       <span className="spin" aria-hidden="true" />
-                      {card.working}
+                      <TurningWords words={pills[card.tool]} />
                     </span>
                   )}
                 </span>

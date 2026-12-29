@@ -11,6 +11,7 @@
  */
 
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { trackBusy } from '../tools/busy'
 
 type PdfJs = typeof import('pdfjs-dist')
 
@@ -31,6 +32,96 @@ export function pdfjs(): Promise<PdfJs> {
     return lib
   })
   return library
+}
+
+/** A page's size at scale 1, in PDF points. */
+export interface PageSize {
+  width: number
+  height: number
+}
+
+/** A PDF opened: the document, and every page's size. */
+export interface OpenedPdf {
+  document: PDFDocumentProxy
+  sizes: PageSize[]
+}
+
+/** The PDFs opening or open, by URL, with how many views hold each. */
+const OPENED = new Map<string, { opened: Promise<OpenedPdf>; holders: number; done: () => void }>()
+
+/**
+ * Open a PDF, once at a time, holding a busy key until it's ready.
+ *
+ * A paper's first opening waits on its download and can take a while, so
+ * leaving the Reader meanwhile doesn't stop it (v10.31.0): it finishes, its
+ * card and rail row saying Reading till then, and coming back joins it. Once
+ * open it's closed as soon as no view holds it.
+ *
+ * @param url Where to read it.
+ * @param busyKey The key to hold (`tools/busy`).
+ * @returns The opening, and the view's release of it.
+ */
+export function openPdf(
+  url: string,
+  busyKey: string,
+): { opened: Promise<OpenedPdf>; release: () => void } {
+  let entry = OPENED.get(url)
+  if (!entry) {
+    let close = () => {}
+    let settled = false
+    const open = async (): Promise<OpenedPdf> => {
+      const lib = await pdfjs()
+      const task = lib.getDocument({ url })
+      // Destroying the loading task destroys the document it opened, too.
+      close = () => void task.destroy()
+      const document = await task.promise
+      const sizes = await Promise.all(
+        Array.from({ length: document.numPages }, (_, index) =>
+          document.getPage(index + 1).then((proxy) => {
+            const viewport = proxy.getViewport({ scale: 1 })
+            return { width: viewport.width, height: viewport.height }
+          }),
+        ),
+      )
+      return { document, sizes }
+    }
+    const created = {
+      opened: trackBusy(busyKey, open()),
+      holders: 0,
+      /** Close it, once it has settled with nobody holding it. */
+      done: () => {
+        if (!settled || created.holders > 0) return
+        if (OPENED.get(url) === created) OPENED.delete(url)
+        close()
+      },
+    }
+    entry = created
+    OPENED.set(url, created)
+    created.opened.then(
+      () => {
+        settled = true
+        created.done()
+      },
+      () => {
+        // Forgotten, so opening it again tries afresh.
+        settled = true
+        if (OPENED.get(url) === created) OPENED.delete(url)
+        close()
+      },
+    )
+  }
+  const held = entry
+  held.holders += 1
+  let released = false
+  return {
+    opened: held.opened,
+    release: () => {
+      if (released) return
+      released = true
+      held.holders -= 1
+      held.done()
+    },
+  }
 }
 
 /** One entry of a PDF's outline, as the contents panel lists it. */

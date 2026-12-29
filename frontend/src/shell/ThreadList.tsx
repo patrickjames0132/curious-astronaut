@@ -20,6 +20,9 @@ import { useExtraReady } from '../setup/readiness'
 import { requestLibrary, requestSourceClose, requestSourceHome } from '../library/sourceRequest'
 import { isPinned, togglePin, usePins } from '../watch/useWatch'
 import SessionRow from './SessionRow'
+import ActivityStatus from './ActivityStatus'
+import { chatWorking, useActivity, type Activity } from './activity'
+import { useBusyKeys } from '../tools/busy'
 import Fold from '../ui/Fold'
 
 /**
@@ -32,6 +35,7 @@ import Fold from '../ui/Fold'
  * @param props.onToggle Fold or unfold it.
  * @param props.onAdd The ＋.
  * @param props.addLabel The ＋'s tooltip and accessible name.
+ * @param props.activities What its rows are doing, given while they're folded away.
  * @returns The header row.
  */
 function GroupHead({
@@ -41,6 +45,7 @@ function GroupHead({
   onToggle,
   onAdd,
   addLabel,
+  activities = [],
 }: {
   name: string
   glyph: string
@@ -48,6 +53,7 @@ function GroupHead({
   onToggle: () => void
   onAdd: () => void
   addLabel: string
+  activities?: Activity[]
 }) {
   return (
     <div className="thread-group-head">
@@ -71,6 +77,7 @@ function GroupHead({
           {glyph}
         </span>
         {name}
+        <ActivityStatus activities={activities} label={name} />
       </button>
       <button
         type="button"
@@ -127,6 +134,9 @@ export default function ThreadList({
   const [sourcesOpen, setSourcesOpen] = useState(true)
   // Pinned for Sentinel (v10.19.0): papers, not chats or sources (not yet).
   const pins = usePins()
+  const activityOf = useActivity()
+  // A visual still drawing in a chat keeps its dots going.
+  const drawing = useBusyKeys('chat-visual:')
   // A pinned exploration covers everything in it: greyed pins below.
   const wholePinned = isPinned(pins, {
     exploration_id: explorationId,
@@ -153,7 +163,8 @@ export default function ThreadList({
       key={thread.id}
       session={{ name: thread.title }}
       active={thread.id === record.activeThreadId && !sourceInFront}
-      working={!!conversations[thread.id]?.running.length}
+      working={chatWorking(conversations[thread.id], drawing)}
+      activities={activityOf([thread])}
       onOpen={() => {
         // The source steps aside even when this chat is already the one
         // underneath, which no thread change would say; Nova's panel is
@@ -199,6 +210,7 @@ export default function ThreadList({
         key={thread.id}
         session={{ name: title }}
         active={sourceId === sourceOnScreenId}
+        activities={activityOf([thread])}
         tooltip={
           source?.kind === 'url'
             ? `${title}\nOpen the page in your browser (a web page has no home here yet)`
@@ -247,6 +259,7 @@ export default function ThreadList({
             onToggle={() => setPapersOpen((open) => !open)}
             onAdd={() => void dispatch(newGeneralChat({ forPaper: true }))}
             addLabel="Find a paper: a chat with @ typed, ready to search"
+            activities={papersOpen ? [] : activityOf(papers)}
           />
           <Fold open={papersOpen}>
             <div className="thread-group">{papers.map((thread) => row(thread))}</div>
@@ -265,6 +278,7 @@ export default function ThreadList({
               onNavigate?.()
             }}
             addLabel="Add a source: a book, PDF or web page from your library, or a new one"
+            activities={sourcesOpen ? [] : activityOf(sources)}
           />
           <Fold open={sourcesOpen}>
             <div className="thread-group">

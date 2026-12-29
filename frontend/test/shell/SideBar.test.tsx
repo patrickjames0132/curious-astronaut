@@ -11,7 +11,7 @@ import { Provider, useSelector } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import SideBar from '../../src/shell/SideBar'
 import workspace, { loadGraph, openThread } from '../../src/store/workspace'
-import transcript, { turnStarted } from '../../src/store/transcript'
+import transcript, { streamStarted, turnStarted } from '../../src/store/transcript'
 import { takeDraft } from '../../src/teacher/composerDraft'
 import explorations, {
   explorationOpened,
@@ -21,7 +21,7 @@ import explorations, {
 } from '../../src/store/explorations'
 import * as api from '../../src/api'
 import { forgetBusy, markBusy } from '../../src/tools/busy'
-import library, { arrivalDropped, arrivalsAdded } from '../../src/store/library'
+import library, { arrivalDropped, arrivalsAdded, rechunkingSet } from '../../src/store/library'
 import highlight from '../../src/store/highlight'
 import {
   LIBRARY_OPEN_EVENT,
@@ -373,4 +373,51 @@ it('the Sources ＋ asks for the Library, picking for this exploration', async (
   fireEvent.click(screen.getByRole('button', { name: /^Add a source/ }))
   window.removeEventListener(LIBRARY_OPEN_EVENT, asked)
   expect((asked.mock.calls[0][0] as CustomEvent<LibraryOpen>).detail).toEqual({ pick: true })
+})
+
+/**
+ * The status words on show, by whose they are.
+ * @returns Each status's label up to its colon, and its word.
+ */
+function statusWords() {
+  return [...document.querySelectorAll('.rail-status')].map((status) => [
+    status.getAttribute('aria-label')!.split(':')[0],
+    status.querySelector('.is-entering')!.textContent,
+  ])
+}
+
+it('says what a paper is working on, on whichever row a fold leaves showing', async () => {
+  const { store, record } = await setup()
+  const paper = store
+    .getState()
+    .explorations.byId[record.id].threads.find((thread) => thread.identity)!
+  expect(statusWords()).toEqual([])
+  let release = () => {}
+  act(() => {
+    release = markBusy(`knowledge:${paper.id}:node`)
+  })
+  expect(statusWords()).toEqual([[paper.title, 'Teaching…']])
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Papers' }))
+  expect(statusWords()).toContainEqual(['Papers', 'Teaching…'])
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Saved exploration' }))
+  expect(statusWords()).toContainEqual(['Saved exploration', 'Teaching…'])
+  act(() => release())
+  expect(statusWords()).toEqual([])
+})
+
+it('says what a source is working on, and leaves a chat its dots', async () => {
+  const { store } = await setup()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Collapse Sources' })).toBeTruthy())
+  act(() => {
+    store.dispatch(sourcesAdded({ sources: [{ id: 'book1', title: 'Deep Learning' }] }))
+    store.dispatch(rechunkingSet({ id: 'book1' }))
+  })
+  expect(statusWords()).toEqual([['Deep Learning', 'Re-chunking…']])
+  await act(async () => {
+    store.dispatch(rechunkingSet(null))
+    await store.dispatch(openThread(chatId(store)))
+    store.dispatch(streamStarted('answer'))
+  })
+  expect(statusWords()).toEqual([])
+  expect(document.querySelector('.thread-list .rail-working')).toBeTruthy()
 })

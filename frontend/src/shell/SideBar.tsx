@@ -50,6 +50,7 @@ import { needsExtra, useExtraReady } from '../setup/readiness'
 import type { Provider, SavedSessionMeta } from '../api'
 import './shell.css'
 import SessionRow from './SessionRow'
+import { useActivity } from './activity'
 import { useSlide } from './useSlide'
 
 /** The folded rail's width, px — `.rail.collapsed` in `shell.css`, repeated
@@ -273,6 +274,9 @@ export default function SideBar({
   const libraryReady = useExtraReady('sources')
   // Pinned for Sentinel (v10.19.0): a 📌 on the row, Pin in its menu.
   const pins = usePins()
+  // A folded exploration's papers and sources at work show on its own row.
+  const activityOf = useActivity()
+  const records = useAppSelector((state) => state.explorations.byId)
   // The library at work (Patrick, 2026-12-17): a source embedding. (Nova
   // answering about a source said so here too until v10.7.0, when a source's
   // chats became its exploration's, whose row shows it.)
@@ -335,6 +339,11 @@ export default function SideBar({
             }}
             active={session.id === openSessionId}
             working={workingSessionIds.includes(session.id)}
+            activities={
+              session.id === openSessionId && expandedId === session.id
+                ? []
+                : activityOf(records[session.id]?.threads ?? [])
+            }
             onOpen={() => onOpenSession(session.id)}
             onRename={(name) => onRenameSession(session.id, name)}
             onResummarize={() => onResummarizeSession(session.id)}

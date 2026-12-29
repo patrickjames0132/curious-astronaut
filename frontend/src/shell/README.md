@@ -5,6 +5,27 @@ parent navigation; `SessionRow.tsx` supplies the shared rows and menus; `ThreadL
 threads beneath the active exploration. A row selects that discussion and its
 graph together. The ellipsis opens Rename/Delete, with inline editing after Rename. Running conversations show a working indicator even off-screen.
 
+**A paper's or source's own work shows in words** (v10.31.0, Patrick:
+`activity.ts`, `ActivityStatus.tsx`), one per card, in that card's colour:
+Building (Citation Graph), Teaching (Knowledge Graph), Reading (Reader),
+Reviewing (Criticisms), Looking (Frontier), and a source's Re-chunking and
+Scanning in the library's. The words and colours are `tools/working.ts`'s,
+which the cards' pills read too.
+- **Drawing and Briefing aren't rail words** (Patrick): they happen in more
+  than one card, so they'd say what without saying where. The card's pill
+  says them.
+- **Chats keep the three bouncing dots** (Patrick loves them), for an answer
+  and, since v10.31.0, for a visual still drawing in one (`chatWorking`).
+- **Several take turns** (`ui/TurningWords`), the old word fading out as the
+  new one fades in from below; the tooltip names them all.
+- **A fold never hides work**: a folded Papers or Sources heading shows its
+  rows' words, and a folded exploration's row shows its papers' and sources'.
+- **Left out**: Skylab's notebook runs (its rail item says Running…, and
+  matching one to its paper is a file lookup) and re-embedding or adding to
+  the library, which the Library item's Embedding… covers.
+- It was first built, more widely (chats and headings too), on 2026-12-22 and
+  dropped the next day.
+
 **An exploration's threads come in three groups** (`ThreadList`):
 💬 Chats, 📄 Papers and, since v10.7.0, 📚 **Sources**, the library sources
 it holds (Patrick: the marks sit still on the headings, no animation). A

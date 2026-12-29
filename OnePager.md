@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.30.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.31.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -931,23 +931,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **Animated loading indicators on the rail, for each paper and
-      source** — from Patrick, 2026-12-28. The rail's three dots
-      (`SessionRow`'s `working`) show only while Nova is answering in a
-      chat. A paper's other work (a graph building, a Knowledge Graph
-      lesson, Criticisms gathering, Frontier looking, the Reader reading
-      it in) shows only on its home's cards, so it can't be seen from
-      elsewhere. Show it on the paper's own row, and on a source's.
-      - **The signals mostly exist**: `tools/busy`'s keys, which those cards'
-        spinners read (see `ToolCards.tsx`).
-      - **An earlier, bigger version was dropped**: "Status words on the
-        rail" (filed 2026-12-22, dropped 2026-12-23) named each kind of
-        work and cycled through the words, and its word-change animation
-        never felt right. Its stash is gone; its notes are in `git show
-        b1f9eded`. This ticket asks for an indicator, not words.
-      - **To settle when built:** whether a collapsed exploration shows its
-        papers' work on its own row.
 
 - [ ] **What a near-empty exploration shows** — from Patrick,
       2026-12-23, a follow-up to Sources in Explorations (v10.7.0). An

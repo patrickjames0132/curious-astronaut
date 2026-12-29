@@ -1559,6 +1559,7 @@ export default function Reader({
       <PdfView
         key={`${ref}:${attached?.id ?? ''}`}
         url={pdfUrl(ref, provider, attached?.id)}
+        busyKey={`reader:${ref}:pdf`}
         root={pageRef}
         textRef={pdfRef}
         onLoaded={setPdfInfo}

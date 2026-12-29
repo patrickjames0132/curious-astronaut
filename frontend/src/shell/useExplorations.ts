@@ -28,6 +28,8 @@ import { answered, chatTurns, isChat, shownPlace, tagThread, titlerTurns } from 
 import { splitAttached } from '../mentions/attachments'
 import { ExplorationWrites } from './saveQueue'
 import { useSessions } from './useSessions'
+import { chatWorking } from './activity'
+import { useBusyKeys } from '../tools/busy'
 
 /** Own exploration navigation, keeping writes ordered per parent record.
  * @returns Exploration list and navigation actions for the shell.
@@ -39,6 +41,7 @@ export function useExplorations() {
   const transcript = useAppSelector((state) => state.transcript)
   const workspace = useAppSelector((state) => state.workspace)
   const { sessions, refresh, remove: removeRow, rename: renameRow } = useSessions()
+  const drawing = useBusyKeys('chat-visual:')
   const baselines = useRef(new Map<string, string>())
   const writes = useRef<ExplorationWrites | null>(null)
   writes.current ??= new ExplorationWrites((body, unloading) =>
@@ -414,11 +417,11 @@ export function useExplorations() {
     },
     [rename, store],
   )
-  // Still answering: its row's dots in the rail, the folded 🔭's sparkles.
+  // Still answering, or drawing a visual in an answer: its row's dots in the rail, the folded 🔭's sparkles.
   // Since v10.7.0 every chat is an exploration's, a source's included.
   const working = Object.values(records.byId)
     .filter((record) =>
-      record.threads.some((thread) => transcript.byKey[thread.id]?.running.length),
+      record.threads.some((thread) => chatWorking(transcript.byKey[thread.id], drawing)),
     )
     .map((record) => record.id)
   return {

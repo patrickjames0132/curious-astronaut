@@ -152,8 +152,10 @@ until the work lands, two ways (Patrick's call at review, 2026-11-17):
   faint white streaks sweeping round it (`.tool-card.is-working`, its own
   `--card-sweep` angle). It's the app's existing "I'm on it", seen from across
   the page. Under reduced motion the ring stays lit and nothing sweeps.
-- **A pill in the top-right corner** naming the work (`ToolCard.working`:
-  Building, Writing, Reading, Gathering) beside a small `.spin` in the accent,
+- **A pill in the top-right corner** naming the work (`working.ts`: Building,
+  Teaching, Reading, Reviewing, Looking, the words the rail uses too, plus
+  Drawing and Briefing on the card they happen in; several take turns,
+  v10.31.0) beside a small `.spin` in the accent,
   `role="status"`. The ring alone might be missed, and a word says *what* is
   happening where a bare spinner can't. A first cut put a bare spinner at
   the end of the title's row, where it read as part of the title.
@@ -184,7 +186,10 @@ What counts as "working", per tool:
   `reader:<ref>:` by `reader/askReader`'s `documentRef`. It used to abort the
   fetch on leaving, so there was nothing to show; the read is now shared at
   module level (`Reader.tsx`'s `readDocument`), so it finishes, and coming
-  back joins it. Often too quick to notice, which is fine.
+  back joins it. Often too quick to notice, which is fine. **Its PDF opening
+  counts too** (v10.31.0), under `reader:<ref>:pdf`: a first opening waits on
+  the download, and it carries on when the reader leaves (`reader/pdf.ts`'s
+  `openPdf`).
 - **Skylab** (stage 5, step 2): "Running…" while a notebook in this paper's
   Skylab folder runs, the reader's cells or Nova's, Skylab open or not, or
   while an Autonomous answer about one is still going. A
