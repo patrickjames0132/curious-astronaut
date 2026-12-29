@@ -66,8 +66,6 @@ export interface PinningApi {
   releaseHeld: () => void
   /** Pin a node at its current position, or release it if already pinned. */
   togglePin: (id: string) => void
-  /** Unpin just these nodes, those of them that are pinned (v10.37.0). */
-  unpin: (ids: Iterable<string>) => void
   /** Unpin every node (keeps Timeline date columns when in Timeline). */
   releaseAll: () => void
 }
@@ -127,38 +125,30 @@ export function usePinning({
     [drop, layout, nodeTimelineX],
   )
 
-  const unpin = useCallback(
-    (ids: Iterable<string>) => {
-      const freeing = new Set([...ids].filter((id) => pinned.has(id)))
-      if (!base || !freeing.size) return
-      const papers = base.nodes.filter((node) => freeing.has(node.id))
-      forgetHeld(papers)
-      for (const paper of papers) {
-        // In Timeline, keep the date-column x-pin; in Force, fully release.
-        paper.fx = layout === 'timeline' ? nodeTimelineX(paper) : undefined
-        paper.fy = undefined
-      }
-      setPinned((prev) => new Set([...prev].filter((id) => !freeing.has(id))))
-      fgRef.current?.d3ReheatSimulation?.()
-    },
-    [base, pinned, layout, nodeTimelineX, fgRef, forgetHeld],
-  )
-
   const togglePin = useCallback(
     (id: string) => {
-      if (pinned.has(id)) {
-        unpin([id])
-        return
-      }
       const node = base?.nodes.find((candidate) => candidate.id === id)
       if (!node) return
-      // Held still after a group drag: this pin is its own, and stays.
+      // Held still after a group drag: what happens here is the paper's own,
+      // so the settle doesn't put its old pin back.
       forgetHeld([node])
-      node.fx = node.x
-      node.fy = node.y
-      setPinned((prev) => new Set(prev).add(id))
+      if (pinned.has(id)) {
+        // Unpin: in Timeline, keep the date-column x-pin; in Force, fully release.
+        node.fx = layout === 'timeline' ? nodeTimelineX(node) : undefined
+        node.fy = undefined
+        setPinned((prev) => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+        fgRef.current?.d3ReheatSimulation?.()
+      } else {
+        node.fx = node.x
+        node.fy = node.y
+        setPinned((prev) => new Set(prev).add(id))
+      }
     },
-    [base, pinned, unpin, forgetHeld],
+    [base, pinned, layout, nodeTimelineX, fgRef, forgetHeld],
   )
 
   const releaseAll = useCallback(() => {
@@ -183,7 +173,6 @@ export function usePinning({
     onNodeDragEnd,
     releaseHeld,
     togglePin,
-    unpin,
     releaseAll,
   }
 }

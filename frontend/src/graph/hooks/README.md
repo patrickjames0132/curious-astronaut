@@ -16,7 +16,7 @@ hooks/
   useMarquee.ts     — alt-drag node selection (the teacher's scope)
   usePaperLinks.ts  — the "Links between papers" lookup, re-asked as the graph grows
   useGroupDrag.ts   — dragging a selected node carries the selection (shared with the Knowledge Graph)
-  usePinning.ts     — user pins (drag / toggle / unpin / release), timeline-aware
+  usePinning.ts     — user pins (drag / toggle / release), timeline-aware
   useTimeline.ts    — BOTH layouts' physics (the one owner of the d3 force
                       slots): Timeline's year pinning/collide/axis painting
                       and expansion streams (../streamForce.ts), and Force's
@@ -198,8 +198,6 @@ Pins are just `fx`/`fy`, but their *semantics* are layout-aware:
   before the settle also forgets what was held (`forgetHeld`), or the settle
   would put the old pins back; and a settle under a resting pointer lets go
   of nothing.
-- **`unpin(ids)`** (v10.37.0) frees just those papers, for the controls'
-  **Unpin selected**; the detail panel's pin (`togglePin`) goes through it.
 - **Timeline mode:** a node's x is ALWAYS its date column — dragging only
   sets height, unpinning restores the column pin, and `releaseAll` keeps
   the date structure. `nodeTimelineX` maps year + month fraction to x, so

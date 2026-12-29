@@ -480,6 +480,13 @@ it('drags a selection together, and unpins only what is asked for (v10.37.0)', (
   expect(onPinned).toHaveBeenLastCalledWith(new Set([second.id]))
   expect([first.fx, second.fx]).toEqual([undefined, from + 10])
 
+  // The lesson panel's pin (v10.37.1): on where it stands, then off again.
+  act(() => engineRef.current!.togglePin(first.id))
+  expect(first.fx).toBe(first.x)
+  expect(onPinned).toHaveBeenLastCalledWith(new Set([first.id, second.id]))
+  act(() => engineRef.current!.togglePin(first.id))
+  expect(first.fx).toBeUndefined()
+
   // A pinned node that leaves the course takes its pin with it.
   rerenderWith(PAPER)
   expect(onPinned).toHaveBeenLastCalledWith(new Set())

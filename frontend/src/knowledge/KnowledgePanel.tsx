@@ -39,6 +39,7 @@ import type { AnswerFigure } from '../api'
 import FigCard from '../figures/FigCard'
 import LessonGrounding from './LessonGrounding'
 import { splitAnswer, splitLead } from '../figures/split'
+import PinButton from '../ui/PinButton'
 import Fold from '../ui/Fold'
 import QuickResponse from '../ui/QuickResponse'
 import AnswerMarkdown from '../teacher/transcript/AnswerMarkdown'
@@ -433,7 +434,8 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onQuick Stop writing its lesson with images and write it now,
  *   from the tutor's own knowledge (a quick response, v8.24.0).
  * @param props.onStop Stop writing its lesson (v9.78.0), from the footer.
- * @param props.onUnpin Unpin its node; absent when it isn't pinned (v10.37.0).
+ * @param props.pinned Its node is pinned where it is.
+ * @param props.onTogglePin Pin its node, or let it go (v10.37.1).
  * @param props.onHide Take the item off the course, undoably (any but the paper).
  * @param props.onDelete Delete the item for good (any but the paper).
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
@@ -470,7 +472,8 @@ export default function KnowledgePanel({
   onRewrite,
   onQuick,
   onStop,
-  onUnpin,
+  pinned = false,
+  onTogglePin,
   onHide,
   onDelete,
   onHover,
@@ -503,7 +506,8 @@ export default function KnowledgePanel({
   onRewrite: () => void
   onQuick: () => void
   onStop: () => void
-  onUnpin?: () => void
+  pinned?: boolean
+  onTogglePin?: () => void
   onHide: (nodeId: string) => void
   onDelete: (nodeId: string) => void
   onHover?: (nodeId: string | null) => void
@@ -631,7 +635,7 @@ export default function KnowledgePanel({
   const canUnhide = canRebreak && missing.length > 0
   const canTakeOff = !isRoot
   const canHide = canTakeOff && !isSynthesis
-  const hasMenu = canRewrite || canRebreak || canTakeOff || !!onUnpin
+  const hasMenu = canRewrite || canRebreak || canTakeOff
   const confirmingNow = confirming?.nodeId === node.id ? confirming.action : null
   /**
    * Close the menu, then run its entry.
@@ -673,9 +677,13 @@ export default function KnowledgePanel({
           </span>
           {isSynthesis ? 'Synthesis' : isRoot ? 'Paper' : isSection ? 'Section' : 'Concept'}
         </p>
-        {/* The header's tools (v8.26.0): Known, the ⋮ menu, ✕. Known moved up
+        {/* The header's tools (v8.26.0): the pin (v10.37.1, the detail
+          panel's), Known, the ⋮ menu, ✕. Known moved up
           from the footer, where it said again what the kicker says. */}
         <div className="lesson-tools">
+          {onTogglePin && (
+            <PinButton pinned={pinned} noun="node" tour="lesson-pin" onToggle={onTogglePin} />
+          )}
           <button
             type="button"
             className={`link-btn lesson-known${known ? ' on' : ''}${
@@ -747,19 +755,8 @@ export default function KnowledgePanel({
                     Rewrite this lesson
                   </button>
                 )}
-                {canRewrite && (onUnpin || canHide || canUnhide) && (
+                {canRewrite && (canHide || canUnhide) && (
                   <div className="lesson-menu-rule" role="separator" />
-                )}
-                {onUnpin && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={fromMenu(onUnpin)}
-                    title="Unpin this node, so the layout can move it again"
-                  >
-                    <MenuIcon name="unpin" />
-                    Unpin this node
-                  </button>
                 )}
                 {canHide && (
                   <button
@@ -783,7 +780,7 @@ export default function KnowledgePanel({
                     Unhide {missing.length} {missing.length === 1 ? 'child' : 'children'}
                   </button>
                 )}
-                {(canRewrite || onUnpin || canHide || canUnhide) && (canRebreak || canTakeOff) && (
+                {(canRewrite || canHide || canUnhide) && (canRebreak || canTakeOff) && (
                   <div className="lesson-menu-rule" role="separator" />
                 )}
                 {canRebreak && (
