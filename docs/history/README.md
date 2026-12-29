@@ -305,6 +305,7 @@
 
 ## UI & rendering polish
 
+- `v10.31.0` [The rail says what each paper and source is working on](ui-polish/v10.31.0-what-papers-and-sources-are-doing-on-the-rail.md)
 - `v10.30.1` [Settings kept in this browser (the Knowledge Graph's lesson switch, the Citation Graph's sizing, Frontier's related count) wait for Save like the rest](ui-polish/v10.30.1-browser-settings-wait-for-save.md)
 - `v10.29.0` [A Settings section, and a config section, for Lookout](ui-polish/v10.29.0-a-settings-section-for-lookout.md)
 - `v10.29.0` [Settings' agent tabs scroll sideways instead of stacking](ui-polish/v10.29.0-the-agent-tabs-scroll-sideways.md)

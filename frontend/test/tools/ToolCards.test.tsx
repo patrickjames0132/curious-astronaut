@@ -236,7 +236,8 @@ it('spins a card while its tool works in the background, and stops when it ends'
       'Criticisms: still working',
     ]),
   )
-  expect(screen.getByText('Reading')).toBeTruthy()
+  for (const word of ['Teaching', 'Reading', 'Reviewing'])
+    expect(screen.getByText(word)).toBeTruthy()
   lesson()
   gather()
   read()

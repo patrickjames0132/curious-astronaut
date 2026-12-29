@@ -44,7 +44,8 @@ reader/
   zoom.ts         — the PDF view's zoom steps
   PdfView.tsx     — the PDF view: pages sized up front, drawn near the view,
                     notes in the margin beside them
-  pdf.ts          — pdf.js, loaded on first use, and a PDF's outline as pages
+  pdf.ts          — pdf.js, loaded on first use; a PDF opened once, on through
+                    leaving the Reader (openPdf, v10.31.0); its outline as pages
   reader.css      — the layout, the reading column, the PDF's pages, `--reader-ink` accents
 ```
 

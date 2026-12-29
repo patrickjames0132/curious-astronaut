@@ -66,6 +66,9 @@ ui/
                          `pageOf`; Frontier's table bar's first, shared
                          when the Criticisms card paged its pairs
                          (v9.100.0), tinted per card by `--pager-ink`
+  TurningWords.tsx     — status words taking turns in one place (v10.31.0),
+                         the old fading out as the new fades in from below:
+                         the rail's rows and the cards' pills
   WorkingDots.tsx      — an ellipsis whose dots pulse in turn, after a
                          word saying what's under way: the Citation Graph's
                          working word (v9.73.0) and Frontier's briefing

@@ -285,7 +285,9 @@ export const HOME_TOUR: TourStep[] = [
       'Chats’ ＋ starts another chat, so one can keep its search results while you talk ' +
       'about something else; Papers’ ＋ opens a chat with @ typed, ready to find a paper; ' +
       'Sources’ ＋ adds one from your library, or a new one. Click a source to read it, with ' +
-      'Nova beside it; its ⋮ takes it out of this exploration. The carets fold each group.',
+      'Nova beside it; its ⋮ takes it out of this exploration. The carets fold each group. ' +
+      'Bouncing dots mean Nova is still answering; a word like Teaching… or Reading…, ' +
+      'in its card’s colour, says what a paper or source is working on.',
   },
   {
     target:

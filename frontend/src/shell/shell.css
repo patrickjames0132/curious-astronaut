@@ -901,9 +901,55 @@
   border-top-color: var(--skylab-ink);
 }
 
+/* --- what a paper or source is doing --- */
+/* Its status word (ActivityStatus.tsx, v10.31.0), at the row's right end. */
+.rail-status {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+/* Each word in its card's colour (`--word-ink`), the light a gradient clipped
+   to its text. The text carries it and the word around it fades, so the light
+   runs on without a jump as a word leaves. */
+.rail-status .turning-words {
+  justify-items: end;
+}
+.rail-status .turning-word-text {
+  color: transparent;
+  background: linear-gradient(
+      100deg,
+      var(--word-ink) 0%,
+      var(--word-ink) 35%,
+      color-mix(in srgb, var(--word-ink) 30%, var(--text-strong)) 50%,
+      var(--word-ink) 65%,
+      var(--word-ink) 100%
+    )
+    0 0 / 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: rail-status-shine 2.2s linear infinite;
+}
+@keyframes rail-status-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -66.7% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-status .turning-word-text {
+    animation: none;
+  }
+}
+
 /* --- still working --- */
-/* Three quiet dots on an exploration whose answer is still streaming. This is
-   the only status the rail carries: saving is silent by design, but a reader
+/* Three quiet dots on an exploration or chat whose answer is still streaming.
+   Saving is silent by design, but a reader
    who walks away from a running answer has no other way to know it is still
    going — or that it has finished. */
 /* Pinned for Sentinel (v10.19.0): a small 📌 after the name, before any

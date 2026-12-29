@@ -277,7 +277,8 @@ exploration, a space read from before, leaving), `test/App.test.tsx`
   for figures in the background. While it runs, the list response's
   `figure_scans` gives its `{done, total}` pages (kept in the `library` slice
   as `figureScans`), the row's tooltip adds "finding figures, N of M
-  pages" and its dots run, and the open modal reloads the list every 3 s
+  pages" and its dots run, and the modal, open or closed (since v10.31.0,
+  for the source's Scanning… on the rail), reloads the list every 3 s
   until no scan is left — the only polling here, and only while there's something to
   watch.
 

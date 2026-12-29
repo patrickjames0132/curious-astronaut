@@ -47,7 +47,7 @@ import type { PdfFigure, PdfPlace } from '../api'
 import '../figures/figures.css'
 import type { DrawnBox } from './useBoxDraw'
 import { PDF_TEXT_DRAWN, pdfPageId } from './links'
-import { outlineOf, pdfjs, type PdfOutlineEntry } from './pdf'
+import { openPdf, outlineOf, pdfjs, type PageSize, type PdfOutlineEntry } from './pdf'
 
 /** Something shown in the margin beside a page (v8.44.0). */
 export interface PdfMarginNote {
@@ -60,12 +60,6 @@ export interface PdfMarginNote {
    *  layer (`useMarginNotes`). */
   title: string
   node: ReactNode
-}
-
-/** A page's size at scale 1, in PDF points. */
-interface PageSize {
-  width: number
-  height: number
 }
 
 /** The widest a page is drawn, in CSS pixels, however wide the pane. */
@@ -274,6 +268,7 @@ function PdfPage({
  *
  * @param props Component props.
  * @param props.url Where to read it (the same-origin PDF route).
+ * @param props.busyKey Held in `tools/busy` while it opens.
  * @param props.root The scrolling pane the pages sit in.
  * @param props.textRef Set to the element holding the pages, for the
  *   highlight menu.
@@ -295,6 +290,7 @@ function PdfPage({
  */
 export default function PdfView({
   url,
+  busyKey,
   root,
   textRef,
   onLoaded,
@@ -309,6 +305,7 @@ export default function PdfView({
   onFigure,
 }: {
   url: string
+  busyKey: string
   root: RefObject<HTMLElement | null>
   textRef: RefObject<HTMLDivElement | null>
   onLoaded: (info: { pages: number; outline: PdfOutlineEntry[] }) => void
@@ -334,21 +331,10 @@ export default function PdfView({
 
   useEffect(() => {
     let cancelled = false
-    // Destroying the loading task destroys the document it opened, too.
-    let destroyTask: (() => void) | null = null
+    // Leaving before it's ready doesn't stop it (`openPdf`).
+    const { opened, release } = openPdf(url, busyKey)
     const open = async () => {
-      const lib = await pdfjs()
-      const task = lib.getDocument({ url })
-      destroyTask = () => void task.destroy()
-      const document = await task.promise
-      const pages = await Promise.all(
-        Array.from({ length: document.numPages }, (_, index) =>
-          document.getPage(index + 1).then((proxy) => {
-            const viewport = proxy.getViewport({ scale: 1 })
-            return { width: viewport.width, height: viewport.height }
-          }),
-        ),
-      )
+      const { document, sizes: pages } = await opened
       if (cancelled) return
       setSizes(pages)
       setPdf(document)
@@ -361,9 +347,9 @@ export default function PdfView({
     })
     return () => {
       cancelled = true
-      destroyTask?.()
+      release()
     }
-  }, [url])
+  }, [url, busyKey])
 
   // Where the reader is: the page at the top of the pane and how far into
   // it, kept as they scroll, so any change of scale (the pane settling at a

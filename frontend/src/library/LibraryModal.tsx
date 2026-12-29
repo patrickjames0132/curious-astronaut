@@ -115,7 +115,8 @@ export default function LibraryModal({
   }, [open, loaded, loading, dispatch])
   // A whole-book figure scan (v9.64.0) runs on the server after an upload:
   // the list reloads every few seconds while one does, so its row moves.
-  const scanning = open && Object.keys(figureScans).length > 0
+  // Closed too (v10.31.0): the source's row on the rail says Scanning….
+  const scanning = Object.keys(figureScans).length > 0
   useEffect(() => {
     if (!scanning) return
     const timer = window.setInterval(() => dispatch(loadLibrary()), SCAN_POLL_MS)

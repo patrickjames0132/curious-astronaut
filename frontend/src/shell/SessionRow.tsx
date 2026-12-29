@@ -6,6 +6,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { SavedSessionMeta } from '../api'
 import { usePresence } from '../ui/usePresence'
+import ActivityStatus from './ActivityStatus'
+import type { Activity } from './activity'
 /** The least room, in px, the menu keeps from the window's bottom edge. */
 const MENU_MARGIN = 8
 
@@ -24,6 +26,8 @@ interface SessionRowProps {
   active: boolean
   /** This exploration still has a stream running (here or in the background). */
   working?: boolean
+  /** What its paper or source is doing beyond the chat (v10.31.0): the status words. */
+  activities?: Activity[]
   editable?: boolean
   expanded?: boolean
   onToggle?: () => void
@@ -59,6 +63,7 @@ interface SessionRowProps {
  * @param session The saved exploration's metadata row.
  * @param active  This exploration is the one currently open.
  * @param working This exploration still has a stream running.
+ * @param activities What its paper or source is doing beyond the chat.
  * @param editable Whether rename and delete are available.
  * @param expanded Whether child threads are shown.
  * @param onToggle Toggle child threads.
@@ -77,6 +82,7 @@ export default function SessionRow({
   session,
   active,
   working = false,
+  activities = [],
   editable = true,
   expanded,
   onToggle,
@@ -223,9 +229,11 @@ export default function SessionRow({
             </span>
           )
         )}
-        {/* Deliberately the only status the rail shows. It is not chatter
-            about saving — it is the one thing a reader cannot otherwise know
-            once they have walked away from a running answer. */}
+        {/* A paper's or source's own work, in words (v10.31.0). */}
+        <ActivityStatus activities={activities} label={session.name} />
+        {/* Nova answering, which keeps its dots. Neither is chatter about
+            saving: they're what a reader cannot otherwise know once they
+            have walked away from running work. */}
         {working && (
           <span className="rail-working" role="status" aria-label="Still working">
             <span className="rail-working-dot" />
