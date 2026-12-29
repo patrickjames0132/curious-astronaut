@@ -16,11 +16,12 @@ from pathlib import Path
 
 import pytest
 
+from curious_astronaut.config import config
 from curious_astronaut.services.skills import store
 
 
-def test_the_folder_is_its_own_not_skylabs():
-    assert store.root().name == "nova-skills"
+def test_the_folder_is_in_the_data_directory():
+    assert store.root() == (config.storage.data_dir / "skills").resolve()
 
 
 def test_pasted_markdown_becomes_a_named_file_that_starts_on():

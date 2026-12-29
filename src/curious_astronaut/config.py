@@ -119,17 +119,7 @@ class StorageConfig(ConfigModel):
         "integrations/semantic_scholar/corpus/README.md.",
     )
 
-    skills_dir: Path | None = Field(
-        default=None,
-        description="The reader's own skills for Nova: one Markdown file each, "
-        "saying how they want Nova to work with them (shorter answers, a "
-        "favourite way into the literature). Null means the default, "
-        "~/nova-skills. Kept apart from Skylab's folder on purpose, and "
-        "visible like it: they're the reader's files. See "
-        "services/skills/README.md.",
-    )
-
-    @field_validator("data_dir", "s2_corpus", "skills_dir")
+    @field_validator("data_dir", "s2_corpus")
     @classmethod
     def _anchor_to_repo_root(cls, path: Path | None) -> Path | None:
         """A relative path in config.json means "relative to the repo root".
@@ -146,9 +136,11 @@ class StorageConfig(ConfigModel):
     # tests do) relocates all storage at once.
 
     @property
-    def skills_root(self) -> Path:
-        """The reader's skills folder: ``skills_dir``, else ~/nova-skills."""
-        return self.skills_dir or Path.home() / "nova-skills"
+    def skills_dir(self) -> Path:
+        """The reader's skills for Nova, one Markdown file each. Not a setting
+        (v10.34.0): they live with the rest of the app's data.
+        """
+        return self.data_dir / "skills"
 
     @property
     def cache_db(self) -> Path:

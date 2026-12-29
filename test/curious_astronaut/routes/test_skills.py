@@ -22,7 +22,6 @@ def test_add_list_save_switch_and_trash(client, monkeypatch):
     assert isinstance(skill["version"], str)
 
     listed = client.get("/api/skills").json
-    assert listed["folder_path"] == str(store.root())
     assert listed["max_chars"] == store.MAX_BODY_CHARS
     assert [entry["id"] for entry in listed["skills"]] == ["brief"]
 

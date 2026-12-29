@@ -126,7 +126,8 @@ export default function LibraryModal({
 
   const held = new Set(pickFor?.held ?? [])
   // Once loaded, and through a reload, or Nova would blink at each.
-  const empty = loaded && sources.length === 0 && work.arrivals.length === 0
+  const holdsAny = sources.length > 0 || work.arrivals.length > 0
+  const empty = loaded && !holdsAny
   return (
     <LibraryDialog
       open={open}
@@ -138,7 +139,8 @@ export default function LibraryModal({
           : 'Books, papers and web pages Nova can search, cite by page and read with you'
       }
       icon="📚"
-      art={empty ? undefined : '/nova-library.webp'}
+      // Not while the list loads: an empty one would have Nova flash by the ✕.
+      art={holdsAny ? '/nova-library.webp' : undefined}
       label={pickFor ? 'Add sources to this exploration' : 'Your library'}
       tour="library"
       onClose={onClose}

@@ -50,9 +50,7 @@ source of truth (hand-edits and modal edits are the same thing). Endpoints:
   machine running the server and return the chosen path. Exists because a
   browser's own file picker never reveals an absolute path (sandboxing), and
   the sidecar needs one; the server and the browser are the same machine in
-  this app's model, so the OS dialog is the honest picker. A
-  ``{"kind": "folder"}`` body asks for a folder instead of a config file
-  (the Skills folder row's 📁).
+  this app's model, so the OS dialog is the honest picker.
 
 The raw file JSON (not ``model_dump``) is what GET returns and PUT accepts,
 so values round-trip byte-for-byte and the modal never has to understand
@@ -661,7 +659,7 @@ def list_agent_models() -> ResponseReturnValue:
     return {"models": models, "vendors": configured, "known": known, "tiers": tiers}
 
 
-def _native_pick(folder: bool = False) -> str | None:
+def _native_pick() -> str | None:
     """Open the OS chooser and return the chosen path.
 
     One implementation per platform, each an external process so no GUI
@@ -670,26 +668,18 @@ def _native_pick(folder: bool = False) -> str | None:
     on Windows, ``zenity`` elsewhere. A cancelled dialog, a missing helper, or
     a timeout all mean "nothing chosen".
 
-    Args:
-        folder: Choose a folder rather than a config file (JSON filter).
-
     Returns:
         The chosen absolute path, or None when nothing was chosen.
     """
     if sys.platform == "darwin":
         script = (
-            'POSIX path of (choose folder with prompt "Choose a folder")'
-            if folder
-            else 'POSIX path of (choose file of type {"public.json"} '
+            'POSIX path of (choose file of type {"public.json"} '
             'with prompt "Choose an Curious Astronaut config file")'
         )
         command = ["osascript", "-e", script]
     elif sys.platform == "win32":
         dialog = (
-            "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog; "
-            "if ($dialog.ShowDialog() -eq 'OK') { $dialog.SelectedPath }"
-            if folder
-            else "$dialog = New-Object System.Windows.Forms.OpenFileDialog; "
+            "$dialog = New-Object System.Windows.Forms.OpenFileDialog; "
             "$dialog.Filter = 'JSON files (*.json)|*.json'; "
             "if ($dialog.ShowDialog() -eq 'OK') { $dialog.FileName }"
         )
@@ -699,8 +689,6 @@ def _native_pick(folder: bool = False) -> str | None:
             "-Command",
             "Add-Type -AssemblyName System.Windows.Forms; " + dialog,
         ]
-    elif folder:
-        command = ["zenity", "--file-selection", "--directory"]
     else:
         command = ["zenity", "--file-selection", "--file-filter=*.json"]
     try:
@@ -711,27 +699,18 @@ def _native_pick(folder: bool = False) -> str | None:
         return None
     if result.returncode != 0:
         return None
-    chosen = result.stdout.strip()
-    # macOS reports a folder with a trailing slash; the setting doesn't want one.
-    if folder and len(chosen) > 1:
-        chosen = chosen.rstrip("/")
-    return chosen or None
+    return result.stdout.strip() or None
 
 
 @bp.post("/api/settings/pick")
 def pick_settings_file() -> ResponseReturnValue:
     """Open the native chooser and report what the user picked.
 
-    A JSON body of ``{"kind": "folder"}`` picks a folder; anything else (or
-    no body) picks a config file.
-
     Returns:
         ``{"path": <absolute path> | null}`` — null when the dialog was
         cancelled or no native chooser is available.
     """
-    body = request.get_json(silent=True)
-    folder = isinstance(body, dict) and body.get("kind") == "folder"
-    return {"path": _native_pick(folder)}
+    return {"path": _native_pick()}
 
 
 @bp.post("/api/settings/drop_cache")

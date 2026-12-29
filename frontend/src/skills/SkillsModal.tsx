@@ -3,8 +3,7 @@
  *
  * Description:
  * The Skills modal: the reader's own instructions for Nova, each a Markdown
- * file in a folder of their own (`~/nova-skills` unless Settings say
- * otherwise). Lists them with an on/off switch each; adds one by pasting
+ * file in the server's data folder. Lists them with an on/off switch each; adds one by pasting
  * Markdown into the editor or dropping `.md` files on the modal; edits and
  * trashes them. Opened from the rail. See `README.md`.
  *
@@ -23,7 +22,6 @@ import {
   type ReaderSkill,
   type SkillsFolder,
 } from '../api'
-import CopyPathButton from '../ui/CopyPathButton'
 import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import { usePresence } from '../ui/usePresence'
@@ -189,6 +187,8 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
   const tooLong = !!draft && draft.body.length > maxChars
 
   const empty = folder?.skills.length === 0
+  // Not while the list loads: an empty one would have Nova flash by the ✕.
+  const novaInHeader = !!draft || !!folder?.skills.length
   return (
     <div
       className={`skills-backdrop${presence.closing ? ' closing' : ''}`}
@@ -214,7 +214,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
             dialogs wear it (Patrick: format Skills like them). */}
         <DialogHeader
           icon="✎"
-          art={empty && !draft ? undefined : '/nova-skills.webp'}
+          art={novaInHeader ? '/nova-skills.webp' : undefined}
           title={draft ? (draft.skill ? 'Edit skill' : 'New skill') : 'Skills'}
           subtitle={
             draft
@@ -225,7 +225,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
           }
           onClose={onClose}
         />
-        {/* Everything between the header and the footer scrolls as one. */}
+        {/* Everything under the header scrolls as one. */}
         <div className="dialog-body">
           {error && (
             <div className="skills-error" role="alert">
@@ -408,17 +408,6 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
             </>
           )}
         </div>
-        {/* The footer (Patrick, 2026-12-28): where the files are.
-            The list's alone: the editor ends in its own Cancel and Save, and
-            needs the height. */}
-        {!draft && folder && (
-          <footer className="skills-foot">
-            <p className="skills-folder">
-              Files are saved to: <code title={folder.folder_path}>{folder.folder}</code>
-              <CopyPathButton path={folder.folder_path} className="skills-folder-copy" />
-            </p>
-          </footer>
-        )}
       </section>
     </div>
   )

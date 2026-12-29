@@ -5,7 +5,7 @@ The reader's skills for Nova: Markdown files in their own folder, each
 saying how the reader wants Nova to work with them. ``services/skills/store``
 does the work; these routes back the Skills modal.
 
-GET    /api/skills                -> the folder and every skill in it
+GET    /api/skills                -> every skill in the folder
 POST   /api/skills                -> add one from pasted or dropped Markdown
 PUT    /api/skills/<id>           -> save a name and instructions; 409 if it changed on disk
 POST   /api/skills/<id>/enabled   -> switch one on or off
@@ -67,15 +67,13 @@ def _optional_text(payload: dict[str, Any], key: str) -> str | None:
 
 @bp.get("/api/skills")
 def list_skills() -> ResponseReturnValue:
-    """Every skill, and where they live.
+    """Every skill, and the longest one the app saves.
 
     Returns:
-        ``{folder, folder_path, max_chars, skills}``.
+        ``{max_chars, skills}``.
     """
     return jsonify(
         {
-            "folder": store.display_root(),
-            "folder_path": str(store.root()),
             "max_chars": store.MAX_BODY_CHARS,
             "skills": [skill.to_json() for skill in store.list_skills()],
         }

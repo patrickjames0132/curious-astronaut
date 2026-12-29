@@ -79,8 +79,6 @@ def _isolate(monkeypatch, tmp_path):
     """
     monkeypatch.setattr(config.storage, "data_dir", tmp_path)
     monkeypatch.setattr(config.storage, "s2_corpus", None)
-    # Nor the reader's real skills, which every agent's prompt now reads.
-    monkeypatch.setattr(config.storage, "skills_dir", tmp_path / "nova-skills")
     # Nor a Jupyter server set on the developer's machine: Skylab's files and
     # kernels live there, so a test wanting Skylab takes the ``skylab``
     # fixture, which points it at the test server.

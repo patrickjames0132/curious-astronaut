@@ -1582,8 +1582,8 @@ export const SETTINGS_TOUR: TourStep[] = [
     target: SETTINGS_NAV,
     title: 'The sections',
     body:
-      'General, Graphs, Frontier, Lookout, Data Providers, Agents, Library, Skylab and ' +
-      'Skills. Nearly everything here is one ' +
+      'General, Graphs, Frontier, Lookout, Data Providers, Agents, Library and ' +
+      'Skylab. Nearly everything here is one ' +
       'config file, edited in place: change something and a Save bar appears at the ' +
       'bottom; nothing touches the file until you press Save, and a saved change applies ' +
       'to the running app without a restart. The few kept in this browser instead wait ' +

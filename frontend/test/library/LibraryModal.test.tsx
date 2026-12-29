@@ -177,7 +177,8 @@ it('has Nova over the empty note, not by the ✕ as well', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
   await mount({}, 'No sources yet.')
   expect(document.querySelector('.dialog-empty img')).toBeTruthy()
-  expect(document.querySelector('.dialog-art:not(.away)')).toBeNull()
+  // Not even fading out: it was never there while the list loaded.
+  expect(document.querySelector('.dialog-art')).toBeNull()
 })
 
 it('files arrive as rows, and the empty note goes', async () => {

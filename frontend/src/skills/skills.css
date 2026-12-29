@@ -31,8 +31,7 @@
   flex-direction: column;
   overflow: hidden;
 }
-.skills-blurb,
-.skills-folder {
+.skills-blurb {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.5;
@@ -78,19 +77,6 @@
   color: var(--text);
   font-weight: 600;
 }
-.skills-folder code {
-  font-size: 12px;
-  color: var(--text);
-}
-/* Its copy button (ui/CopyPathButton), as Skylab's breadcrumb has. */
-.skills-folder-copy {
-  margin-left: 2px;
-}
-.skills-folder-copy:hover,
-.skills-folder-copy:focus-visible {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
 .skills-error {
   font-size: 12.5px;
   white-space: pre-line;
@@ -101,7 +87,7 @@
   padding: 8px 10px;
 }
 
-/* What's between the header and the footer scrolls as one, the skills with
+/* What's under the header scrolls as one, the skills with
    the description and the adding (Patrick, 2026-12-28; the list had a
    three-row scroller of its own from v10.8.0). */
 .skills-modal .dialog-body {
@@ -111,25 +97,14 @@
 .skills-modal .dialog-body > * {
   flex-shrink: 0;
 }
-/* The list's room, down to the footer: Nova stands in it while there are none
-  . */
+/* The list's room, down to the modal's end: Nova stands in it while there
+   are none. */
 .skills-room {
   position: relative;
   flex-grow: 1;
 }
 .skills-room:has(> .dialog-empty) {
   min-height: 150px;
-}
-/* The footer, always in view: where the files are saved. */
-.skills-foot {
-  flex-shrink: 0;
-  padding: 10px 18px;
-  border-top: 1px solid var(--border);
-}
-/* The mortarboard takes some of the height: more, so Nova matches the rest. */
-.skills-modal .dialog-art {
-  height: 58px;
-  margin: -11px 0;
 }
 
 /* One card per skill, like the Library's sources: the switch, the name and

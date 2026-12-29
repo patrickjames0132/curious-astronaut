@@ -1,8 +1,7 @@
 {
   "storage": {
     "data_dir": "data",
-    "s2_corpus": null,
-    "skills_dir": null
+    "s2_corpus": null
   },
   "providers": {
     "default_provider": "s2",

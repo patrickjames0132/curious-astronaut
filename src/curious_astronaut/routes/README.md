@@ -245,7 +245,7 @@ whether or not it names anything.
 | `GET /api/settings` | the active config file's path + parsed contents |
 | `PUT /api/settings` | replace the file's contents (validated first) and apply live |
 | `PUT /api/settings/location` | repoint the app at another config file (`""` = default) |
-| `POST /api/settings/pick` | open the OS file chooser server-side, return the picked path (`{kind: "folder"}` picks a folder) |
+| `POST /api/settings/pick` | open the OS file chooser server-side, return the picked path |
 | `POST /api/settings/drop_cache` | empty the derived-data cache; returns `{removed}` |
 | `GET /api/settings/readiness` | config only, no network: per agent, whether its vendor is filled in (`factory.agent_ready`), and whether S2 / OpenAlex have keys; since v9.48.0 also which optional extras are installed (`optional.available`). The frontend's `setup/readiness` store greys out the model-backed features by it (and the Library without `sources`) and refreshes after every save (v9.45.0) |
 | `GET /api/settings/models` | per configured vendor, the model ids its own API lists (`KNOWN_MODELS` as the offline fallback), narrowed to chat-capable families and newest-first; plus `tiers` — each listed vendor's *advanced* and *light* pick (`_tiers`, by name rank: Sonnet/Haiku, mainline gpt-/-mini, Flash/Flash-Lite, Ollama by parameter count), which the modal's per-vendor "Use for all agents" button applies to the crew (v7.29.0) |
@@ -658,7 +658,7 @@ gone 404, taken or changed on disk 409. The design is in
 
 | Route | What it does |
 |---|---|
-| `GET /api/skills` | the folder and every skill in it, by name: `{folder, folder_path, max_chars, skills: [{id, name, description, enabled, body, version}]}` |
+| `GET /api/skills` | every skill in the folder, by name: `{max_chars, skills: [{id, name, description, enabled, body, version}]}` |
 | `POST /api/skills` | add one from pasted or dropped Markdown, `{text, name?, filename?}`; 201. Named by the typed name, else the header's, else the file's; numbered when the file name is taken |
 | `PUT /api/skills/<id>` | save `{name, body, version}`; **409** when the file changed on disk since `version` (a string, like Skylab's) |
 | `POST /api/skills/<id>/enabled` | switch one on or off, `{enabled}` |

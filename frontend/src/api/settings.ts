@@ -33,7 +33,6 @@ export interface AppConfig {
   storage: {
     data_dir: string
     s2_corpus: string | null
-    skills_dir: string | null
     [key: string]: unknown
   }
   providers: {
@@ -188,22 +187,6 @@ export async function putSettingsLocation(path: string): Promise<SettingsPayload
  */
 export async function pickSettingsFile(): Promise<string | null> {
   const res = await request('/api/settings/pick', { method: 'POST' })
-  const body = (await res.json()) as { path: string | null }
-  return body.path
-}
-
-/**
- * Open the OS folder chooser on the server's machine, like
- * {@link pickSettingsFile} but for a folder (the Skylab folder's 📁).
- *
- * @returns The chosen folder's absolute path, or null when cancelled.
- */
-export async function pickFolder(): Promise<string | null> {
-  const res = await request('/api/settings/pick', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind: 'folder' }),
-  })
   const body = (await res.json()) as { path: string | null }
   return body.path
 }

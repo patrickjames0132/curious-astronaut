@@ -41,8 +41,8 @@
    no taller for it: it comes and goes, and what's below mustn't hop. */
 .dialog-art {
   flex-shrink: 0;
-  height: 52px;
-  margin: -8px 0;
+  height: 58px;
+  margin: -11px 0;
 }
 .dialog-titles h2 {
   margin: 0;
@@ -118,6 +118,15 @@
   filter: drop-shadow(
     0 0 14px color-mix(in srgb, var(--dialog-ink, var(--accent)) 50%, transparent)
   );
+}
+/* The Library's picture has no mortarboard, so Nova fills more of it: 86% of
+   the height gives the same Nova as Skills' (the visors measured). */
+.library-dialog .dialog-art {
+  height: 50px;
+  margin: -7px 0;
+}
+.library-dialog .dialog-empty img {
+  height: 94px;
 }
 .dialog-empty p {
   margin: 0;

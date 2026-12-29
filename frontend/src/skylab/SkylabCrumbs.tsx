@@ -14,7 +14,7 @@
  *   path is the tooltip.
  * - **⧉ copies the path as the server names it** (from its root, as
  *   JupyterLab and a kernel's code spell it; the server's address at the
- *   top), always there (`ui/CopyPathButton`, shared with the Skills modal).
+ *   top), always there (`ui/CopyPathButton`).
  * - **A folder opens its page**, as clicking it in the tree does.
  *
  * Authors:

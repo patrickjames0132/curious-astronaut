@@ -2,8 +2,8 @@
 
 The reader's own instructions for Nova: how they want it to answer them.
 Opened from the rail's **✎ Skills** item, between the Library and Settings.
-Each skill is a Markdown file in a folder of the reader's own
-(`~/nova-skills` by default), and every skill that's on goes with every
+Each skill is a Markdown file in the server's data folder (`data/skills`),
+and every skill that's on goes with every
 question, in chat, lectures and lessons. The backend's story, including the
 file format and why skills shape style but never the grounding, is in
 `src/curious_astronaut/services/skills/README.md`.
@@ -27,8 +27,8 @@ file format and why skills shape style but never the grounding, is in
 - **Escape** leaves the editor first, then the modal.
 
 The folder is read afresh on every open, so a file edited elsewhere shows
-as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
-(`ui/CopyPathButton`) beside it. Settings → Skills moves the folder.
+as it is now. Where the folder is isn't a setting, and the modal doesn't say
+(v10.34.0, Patrick: a footer gave the path until then).
 
 ## Design decisions worth knowing
 
@@ -50,12 +50,13 @@ as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
   and a filled ＋ New skill, `.field` boxes, and Edit and Remove as small
   ghost buttons (`ui/dialog.css`).
 - **It holds one height** (v10.8.0, Patrick: scroll the list, don't grow the
-  modal; 470px, or 85% of the window). Everything between the header and the footer
-  scrolls as one (Patrick, 2026-12-28; the list scrolled alone before). The
-  **footer** (`.skills-foot`) stays in view, saying where the files are
-  saved. With no skills, Nova moves from the header to the middle,
-  over "No skills yet." (`.dialog-empty`). The editor has no footer: it
-  ends in its own Cancel and Save, and needs the height.
+  modal; 470px, or 85% of the window). Everything under the header
+  scrolls as one (Patrick, 2026-12-28; the list scrolled alone before).
+  With no skills, Nova moves from the header to the middle,
+  over "No skills yet." (`.dialog-empty`). The header draws Nova only once
+  the list is known to hold something (v10.34.0): drawn while it loaded, Nova
+  flashed by the ✕ on the first open after a page refresh. The editor ends
+  in its own Cancel and Save.
 - **The description folds** (v10.8.0, Patrick): its lead-in shows with a
   **Show more** link, and what a skill can shape and the line on what it
   can't fold open under it (`ui/Fold`'s motion), back with Show less. Folded
