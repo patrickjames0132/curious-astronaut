@@ -1385,6 +1385,46 @@ than deleted so the plan doesn't get re-proposed.
 
 ### Enhancements & tech debt
 
+- [ ] **`/api/settings` stops returning whole keys** — from Patrick,
+      2026-12-28, after v10.32.2 closed the API to other websites. The
+      answer still holds every provider's key and the Jupyter token in
+      plain text, so a script running inside the app's own page (an XSS
+      bug) could read them there. Return only whether each is set, with
+      its last four characters. **The catch:** the modal edits the whole
+      file and `PUT` replaces it, so a save must keep the keys that weren't
+      retyped, and clearing one must stay possible. `SecretInput`'s reveal
+      would then show only a key being typed. An XSS check of what the app
+      renders from papers, the web and Nova belongs with it.
+
+- [ ] **CodeQL on the repo** — from Patrick, 2026-12-28, weighing additions
+      to the release gate (SonarQube was considered and passed over: much
+      of it is code-quality checks that ruff, mypy and oxlint already
+      make). It follows data through the code to find injection, unsafe
+      paths and the like, for Python, TypeScript and the workflows; free on
+      a public repo. GitHub's default setup is a repo setting, no workflow
+      file. It runs after a push, so it reports rather than gates.
+
+- [ ] **Dependabot alerts** — from Patrick, 2026-12-28. Off today, so a new
+      vulnerability in a dependency is noticed only when Trivy next runs in
+      the gate. Alerts come as they're published; a repo setting. To settle:
+      whether to turn on its automatic fix pull requests too, or keep bumps
+      by hand.
+
+- [ ] **Ruff's security rules (`S`) in the gate** — from Patrick,
+      2026-12-28. Seconds, and local, unlike CodeQL. 59 findings in `src/`
+      to go through first: 33 SQL strings (`S608`), 21 URL opens (`S310`),
+      2 asserts, 2 subprocess calls, 1 XML parse (`S314`). Fix the real
+      ones and give the rest a `noqa` saying why, rather than turning a
+      rule off.
+
+- [ ] **GitHub Actions pinned to commits** — from Patrick, 2026-12-28. The
+      workflows use movable tags (`actions/checkout@v7`,
+      `pypa/gh-action-pypi-publish@release/v1`), so an action taken over
+      upstream would run in the release and could publish to PyPI as us.
+      Pin each to its full commit SHA, the version in a comment beside it.
+      Pins go stale by themselves: Dependabot's version updates for
+      `github-actions` can bump them.
+
 - [ ] **Tags follow a non-arXiv paper across providers: pass DOIs through**
       — from Patrick, 2026-12-24, at v10.12.0's review ("the non-arXiv
       papers bother me"). Since v10.12.0 a paper's tag remembers the keys
