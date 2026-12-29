@@ -25,6 +25,7 @@ import './sources.css'
  * @param props.title Its heading.
  * @param props.subtitle A line under the heading (what it acts on).
  * @param props.icon Its mark, in the tile before the heading.
+ * @param props.art The picture of Nova by its ✕, by its URL, if any.
  * @param props.label Its accessible name.
  * @param props.tour Its `data-tour` mark.
  * @param props.onClose Close it.
@@ -37,6 +38,7 @@ export default function LibraryDialog({
   title,
   subtitle,
   icon,
+  art,
   label,
   tour,
   onClose,
@@ -47,6 +49,7 @@ export default function LibraryDialog({
   title: ReactNode
   subtitle?: ReactNode
   icon: ReactNode
+  art?: string
   label: string
   tour?: string
   onClose: () => void
@@ -81,7 +84,7 @@ export default function LibraryDialog({
         aria-label={label}
         onClick={(event) => event.stopPropagation()}
       >
-        <DialogHeader icon={icon} title={title} subtitle={subtitle} onClose={onClose} />
+        <DialogHeader icon={icon} art={art} title={title} subtitle={subtitle} onClose={onClose} />
         <div className="dialog-body">{children}</div>
       </section>
     </div>,

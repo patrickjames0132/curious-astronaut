@@ -144,8 +144,9 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
       } else {
         await createSkill({ text: draft.body, name: draft.name.trim() })
       }
-      setDraft(null)
+      // The list first, or it showed for a moment as it was.
       await refresh()
+      setDraft(null)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -186,6 +187,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
   const maxChars = folder?.max_chars ?? 20000
   const tooLong = !!draft && draft.body.length > maxChars
 
+  const empty = folder?.skills.length === 0
   return (
     <div
       className={`skills-backdrop${presence.closing ? ' closing' : ''}`}
@@ -211,6 +213,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
             dialogs wear it (Patrick: format Skills like them). */}
         <DialogHeader
           icon="✎"
+          art={empty && !draft ? undefined : '/nova-skills.webp'}
           title={draft ? (draft.skill ? 'Edit skill' : 'New skill') : 'Skills'}
           subtitle={
             draft
@@ -221,9 +224,8 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
           }
           onClose={onClose}
         />
-        {/* Listing, only the skills scroll (Patrick); the editor's body
-            scrolls as a whole. */}
-        <div className={`dialog-body${draft ? '' : ' skills-listing'}`}>
+        {/* Everything between the header and the footer scrolls as one. */}
+        <div className="dialog-body">
           {error && (
             <div className="skills-error" role="alert">
               {error}
@@ -358,9 +360,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                 </div>
               </div>
 
-              {/* The modal holds its height; the skills scroll here, under
-                  the blurb and the adding, which stay (Patrick). */}
-              <div className="skills-scroll">
+              <div className="skills-room">
                 {folder && folder.skills.length > 0 && (
                   <ul className="skills-list">
                     {folder.skills.map((skill) => (
@@ -398,21 +398,27 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                     ))}
                   </ul>
                 )}
-
-                {folder && folder.skills.length === 0 && (
-                  <p className="skills-empty">No skills yet.</p>
+                {empty && (
+                  <div className="nova-waiting dialog-empty">
+                    <img src="/nova-skills.webp" alt="" />
+                    <p>No skills yet.</p>
+                  </div>
                 )}
               </div>
-
-              {folder && (
-                <p className="skills-folder">
-                  Files are saved to: <code title={folder.folder_path}>{folder.folder}</code>
-                  <CopyPathButton path={folder.folder_path} className="skills-folder-copy" />
-                </p>
-              )}
             </>
           )}
         </div>
+        {/* The footer (Patrick, 2026-12-28): where the files are.
+            The list's alone: the editor ends in its own Cancel and Save, and
+            needs the height. */}
+        {!draft && folder && (
+          <footer className="skills-foot">
+            <p className="skills-folder">
+              Files are saved to: <code title={folder.folder_path}>{folder.folder}</code>
+              <CopyPathButton path={folder.folder_path} className="skills-folder-copy" />
+            </p>
+          </footer>
+        )}
       </section>
     </div>
   )

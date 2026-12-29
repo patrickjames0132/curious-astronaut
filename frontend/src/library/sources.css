@@ -92,6 +92,13 @@
   gap: 6px;
   margin-top: 4px;
 }
+/* Empty, it needs only Nova's room, not four rows': held to those, it ran
+   past the modal's end and Nova stood low (Patrick, 2026-12-28). */
+.library-scroll:has(.dialog-empty) {
+  min-height: 150px;
+  overflow: visible;
+}
+
 .sources-empty {
   color: var(--muted);
   font-size: 13px;
@@ -264,6 +271,8 @@
   overflow-y: auto;
 }
 .library-scroll {
+  /* Holds Nova while it's empty. */
+  position: relative;
   flex: 1 1 0;
   /* Four rows in view at least (Patrick); past that the body scrolls too. */
   min-height: 240px;

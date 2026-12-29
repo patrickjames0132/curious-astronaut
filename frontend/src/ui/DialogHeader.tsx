@@ -5,7 +5,8 @@
  * The house dialog's header (v10.0.0): a tile with the dialog's mark, its
  * heading and what it acts on under it, and a round ✕. The Library's Add and
  * Re-chunk dialogs and the Skills modal wear it (Patrick: a plain title and
- * ✕ looked unfinished). Its styles, with the dialog's buttons, fields and
+ * ✕ looked unfinished). The Library and Skills have Nova by the ✕, dressed
+ * for the job (`art`). Its styles, with the dialog's buttons, fields and
  * drop zone, are `dialog.css`; `--dialog-ink` tints the tile.
  *
  * Authors:
@@ -20,6 +21,7 @@ import './dialog.css'
  *
  * @param props Component props.
  * @param props.icon The mark in the tile.
+ * @param props.art A picture of Nova, by its URL, left of the ✕.
  * @param props.title The heading.
  * @param props.subtitle What the dialog acts on, under the heading.
  * @param props.onClose Close the dialog (the ✕).
@@ -27,11 +29,13 @@ import './dialog.css'
  */
 export default function DialogHeader({
   icon,
+  art,
   title,
   subtitle,
   onClose,
 }: {
   icon: ReactNode
+  art?: string
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
@@ -45,6 +49,7 @@ export default function DialogHeader({
         <h2>{title}</h2>
         {subtitle && <p title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>}
       </div>
+      {art && <img className="dialog-art" src={art} alt="" />}
       <button type="button" className="dialog-close" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 4l8 8M12 4l-8 8" />

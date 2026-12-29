@@ -29,7 +29,8 @@ WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
                     what the reader did there), what's new and where the
                     reader stopped, each with its button
 WatchInbox.tsx    — the inbox's body, as mail (v10.23.0): a folding section
-                    per period, the list beside the reading pane, the
+                    per period, the list beside the reading pane (Nova with
+                    binoculars while nothing's open), the
                     selection and its bar (Mark as ▾, Delete); Check now
                     and its progress, Mark all read, the keyless note
 messages.ts       — the messages worked out from the inbox: one per
@@ -37,7 +38,8 @@ messages.ts       — the messages worked out from the inbox: one per
                     periods' titles and the rows' times in words
 MessageRow.tsx    — a message's row: sender, subject, preview, time, its
                     checkbox and its ⋯ (Mark as read/unread, Delete)
-MessagePane.tsx   — the open message in the reading pane: its head, its
+MessagePane.tsx   — the open message in the reading pane: its head (its
+                    ✕ puts it away, as its row clicked again does), its
                     briefing card, its body's tabs; read after 1.5 s
 WatchBriefing.tsx — the briefings (v10.23.0): a period's At a glance atop
                     its section, each exploration's briefing card heading

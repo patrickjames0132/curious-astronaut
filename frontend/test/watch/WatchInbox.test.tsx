@@ -205,6 +205,23 @@ it('lists a message per exploration and reads the picked one in the pane', async
   expect(screen.queryByRole('article', { name: 'Quantum' })).toBeNull()
 })
 
+it('puts the open message away on its ✕, or its row picked again', async () => {
+  vi.spyOn(api, 'fetchWatch').mockResolvedValue(inbox())
+  render(<WatchInbox onClose={() => {}} />)
+  const list = await screen.findByRole('list', { name: /^Messages/ })
+  const row = within(list).getByRole('button', { name: /^Quantum/ })
+  fireEvent.click(row)
+  fireEvent.click(screen.getByRole('button', { name: 'Close this message' }))
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.getByText('Pick a message to read it.')).toBeTruthy()
+  fireEvent.click(row)
+  // A double-click's second click leaves it open.
+  fireEvent.click(row, { detail: 2 })
+  expect(screen.getByRole('article', { name: 'Quantum' })).toBeTruthy()
+  fireEvent.click(row)
+  expect(screen.queryByRole('article')).toBeNull()
+})
+
 it('checks now and shows the progress', async () => {
   vi.spyOn(api, 'fetchWatch')
     .mockResolvedValueOnce(inbox({ items: [], last_checked: null }))

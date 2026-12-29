@@ -745,7 +745,7 @@ export default function Skylab({
       </header>
       {noServer ? (
         <div className="skylab-no-server" role="status">
-          <SkylabIcon size={40} />
+          <img className="skylab-nova" src="/nova-skylab.webp" alt="" />
           <h2>Skylab works on a Jupyter server</h2>
           <p>
             Your notes and notebooks live in its folder, and notebooks run there. Set its address
@@ -887,9 +887,10 @@ export default function Skylab({
                   void reload()
                 }}
               />
-            ) : (
-              <div className="skylab-empty">
-                <SkylabIcon size={44} />
+            ) : null}
+            {!openNote && (
+              <div className="nova-waiting skylab-empty">
+                <img className="skylab-nova" src="/nova-skylab.webp" alt="" />
                 <p>
                   {selectedEntry?.kind === 'folder'
                     ? `Nothing open in ${rowName(selectedEntry)} yet.`

@@ -110,7 +110,12 @@ export default function MessageRow({
         className={`watch-row${unread ? ' unread' : ''}${open ? ' selected' : ''}`}
         aria-current={open || undefined}
         aria-label={`${message.name}${unread ? ', unread' : ''}`}
-        onClick={(event) => onPick(pickOf(event))}
+        onClick={(event) => {
+          const pick = pickOf(event)
+          // A double-click opens it, rather than opening and closing it.
+          if (pick === 'open' && event.detail > 1) return
+          onPick(pick)
+        }}
       >
         <span className="watch-row-dot" aria-hidden="true" />
         <span className="watch-row-line">
