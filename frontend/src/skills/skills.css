@@ -15,9 +15,12 @@
   z-index: 50;
 }
 .skills-modal {
+  /* The tile, the header and Nova's glow (`ui/dialog.css`). */
+  --dialog-ink: var(--skills-ink);
+  --dialog-tint: 12%;
   width: min(640px, 92vw);
   /* One height whatever it lists (Patrick: scroll the list, don't grow the
-     modal); the skills scroll in `.skills-scroll`. */
+     modal); the body scrolls. */
   height: min(470px, 85vh);
   background: var(--panel);
   border: 1px solid var(--border);
@@ -29,7 +32,6 @@
   overflow: hidden;
 }
 .skills-blurb,
-.skills-empty,
 .skills-folder {
   margin: 0;
   font-size: 12.5px;
@@ -99,28 +101,35 @@
   padding: 8px 10px;
 }
 
-/* The list's own scroller: the rest of the modal's height, between the
-   drop zone and the folder line (Patrick: the folder line was out of sight
-   until scrolled to). With the description folded everything else fits, so
-   only the list scrolls; unfolded, the body scrolls too, round a list that
-   keeps a few rows of height and its own scrollbar (Patrick: unfolded, the
-   list was squeezed out of reach). */
+/* What's between the header and the footer scrolls as one, the skills with
+   the description and the adding (Patrick, 2026-12-28; the list had a
+   three-row scroller of its own from v10.8.0). */
 .skills-modal .dialog-body {
   flex: 1;
   overflow-y: auto;
 }
-.skills-listing > :not(.skills-scroll) {
+.skills-modal .dialog-body > * {
   flex-shrink: 0;
 }
-.skills-scroll {
-  /* As tall as its skills up to three rows, then it scrolls (Patrick: four
-     held a wide gap over the folder line when there were few or none). */
-  flex: 0 0 auto;
-  max-height: 180px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  margin: 0 -6px 0 0;
-  padding: 0 6px 1px 0;
+/* The list's room, down to the footer: Nova stands in it while there are none
+  . */
+.skills-room {
+  position: relative;
+  flex-grow: 1;
+}
+.skills-room:has(> .dialog-empty) {
+  min-height: 150px;
+}
+/* The footer, always in view: where the files are saved. */
+.skills-foot {
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+}
+/* The mortarboard takes some of the height: more, so Nova matches the rest. */
+.skills-modal .dialog-art {
+  height: 58px;
+  margin: -11px 0;
 }
 
 /* One card per skill, like the Library's sources: the switch, the name and

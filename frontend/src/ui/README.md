@@ -13,8 +13,10 @@ ui/
                          reaches the preview's height (v9.73.0), or the
                          text snapped back and only blank space eased
   DialogHeader.tsx     — the house dialog's header (v10.0.0): a tile with
-                         the mark, the heading and what it acts on, a round
-                         ✕; with `dialog.css`, its buttons (`.btn-primary`,
+                         the mark, the heading and what it acts on, Nova
+                         dressed for the job (`art`: the Library, Skills),
+                         a round ✕; `.dialog-empty`, Nova large and
+                         glowing over "nothing yet"; with `dialog.css`, its buttons (`.btn-primary`,
                          `-secondary`, `-ghost`, `-small`), `.field` boxes,
                          a select's drawn chevron (`.select-wrap`) and a
                          `.drop-zone`. The Library modal and the Skills

@@ -46,15 +46,16 @@ as it is now. Under the list, the folder's path, with Skylab's ⧉ copy button
   doesn't lean on `library/sources.css`. Since v10.0.0 it wears the house
   dialog, as the Library's Add and Re-chunk do (Patrick: format it like
   them): `ui/DialogHeader` (a ✎ tile, Skills or Edit skill with what it acts
-  on under it, a round ✕) over `.dialog-body`, a `.drop-zone` with Add files
+  on under it, Nova in a mortarboard by the round ✕) over `.dialog-body`, a `.drop-zone` with Add files
   and a filled ＋ New skill, `.field` boxes, and Edit and Remove as small
   ghost buttons (`ui/dialog.css`).
 - **It holds one height** (v10.8.0, Patrick: scroll the list, don't grow the
-  modal; 470px, or 85% of the window). The list (`.skills-scroll`) is as
-  tall as its skills up to three rows (180px) and scrolls past that, with
-  the folder line straight under it (Patrick: a fixed four-row list left a
-  wide gap under "No skills yet."). With the description unfolded, the body
-  scrolls too, round the list. The editor's body scrolls as a whole.
+  modal; 470px, or 85% of the window). Everything between the header and the footer
+  scrolls as one (Patrick, 2026-12-28; the list scrolled alone before). The
+  **footer** (`.skills-foot`) stays in view, saying where the files are
+  saved. With no skills, Nova moves from the header to the middle,
+  over "No skills yet." (`.dialog-empty`). The editor has no footer: it
+  ends in its own Cancel and Save, and needs the height.
 - **The description folds** (v10.8.0, Patrick): its lead-in shows with a
   **Show more** link, and what a skill can shape and the line on what it
   can't fold open under it (`ui/Fold`'s motion), back with Show less. Folded

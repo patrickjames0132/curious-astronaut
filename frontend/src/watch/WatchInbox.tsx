@@ -15,7 +15,8 @@
  *   briefing and the picks found in that period. Check now inside a period
  *   updates the period's messages rather than adding new ones.
  * - **The reading pane** shows the message the reader opens (none on its
- *   own: opening is the reader's to do; `MessagePane`). The line between
+ *   own: opening is the reader's to do; `MessagePane`), until its ✕ or a
+ *   second click on its row; then Nova waits there. The line between
  *   them drags (`useSplit`).
  * - **Selecting several** (Patrick: as Outlook does): a row's checkbox, ⌘-
  *   or Ctrl-click to toggle, Shift-click for a range, a section's checkbox
@@ -341,7 +342,8 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
 
   const onPick = (message: Message, pick: Pick) => {
     if (pick === 'open') {
-      setOpenKey(message.key)
+      // The open one again puts it away (Patrick, 2026-12-28).
+      setOpenKey(message.key === openKey ? null : message.key)
       setAnchor(message.key)
       return
     }
@@ -522,10 +524,19 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
               {...handle}
             />
             <div className="watch-reading">
-              {opened ? (
-                <MessagePane key={opened.key} message={opened} onOpened={onClose} />
-              ) : (
-                <p className="watch-reading-empty">Pick a message to read it.</p>
+              {opened && (
+                <MessagePane
+                  key={opened.key}
+                  message={opened}
+                  onOpened={onClose}
+                  onClose={() => setOpenKey(null)}
+                />
+              )}
+              {!opened && (
+                <div className="nova-waiting watch-reading-empty">
+                  <img className="watch-nova" src="/nova-lookout.webp" alt="" />
+                  <p>Pick a message to read it.</p>
+                </div>
               )}
             </div>
           </div>

@@ -18,7 +18,9 @@ library/
                          (`AddSourceDialog` until v10.7.0)
   ArrivalRow.tsx       — a file or page on its way in: progress, ✕, failure
   LibraryDialog.tsx    — the modal's frame: scrim, card, Esc,
-                         `ui/DialogHeader` over a padded body, on the
+                         `ui/DialogHeader` (Nova with books by its ✕,
+                         or over "No sources yet." while empty)
+                         over a padded body, on the
                          page's body (a portal); `wide` for the Library
   ReembedNote.tsx      — "embedded with another model", in Settings → Library
   UnavailableNote.tsx  — why nothing can be added (in the Add form)

@@ -13,6 +13,12 @@
   z-index: 50;
 }
 /* Wide enough for the inbox's list and reading pane side by side (v10.23.0). */
+/* Lookout's own blue over its tile and header (`ui/dialog.css`); Welcome back,
+   in the same shell, is about the app and keeps the accent. */
+.watch-modal:not(.welcome-modal) {
+  --dialog-ink: var(--lookout-ink);
+  --dialog-tint: 16%;
+}
 .watch-modal {
   width: min(1080px, 94vw);
   height: min(720px, 88vh);
@@ -1302,14 +1308,31 @@
   color: var(--muted);
   font-size: 11.5px;
 }
-.watch-reading-empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
+/* The house ✕ (`ui/dialog.css`), level with the subject's first line and
+   not stretching the head. */
+.watch-letter-close {
+  align-self: flex-start;
+  margin: -3px -8px -3px -8px;
+}
+/* Nothing open: Nova on the lookout, as in Skylab (Patrick, 2026-12-28). */
+.watch-nova {
+  height: min(130px, 25vh);
+  /* Leaning, the feet land right of the words: centered by eye. */
+  transform: translateX(-10px);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--lookout-ink) 50%, transparent));
+}
+.watch-reading-empty p {
   margin: 0;
+  font-size: 14px;
+}
+.watch-reading-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
   color: var(--muted);
-  font-size: 13px;
-  animation: watch-rise var(--motion-fold) var(--ease-rise) both;
 }
 
 /* The briefing, the message's header card: tinted, folding under its head;
@@ -1644,7 +1667,6 @@
   .watch-letter,
   .watch-body-tab,
   .watch-theme-card,
-  .watch-reading-empty,
   .watch-view,
   .watch-row-count {
     animation: none;

@@ -409,7 +409,7 @@ export const HOME_TOUR: TourStep[] = [
       'also writes a briefing: the inbox reads as mail, a section per period (Check now ' +
       'inside one updates it), each with At a glance on top and a message per exploration ' +
       'headed by its briefing, then tabs for what was picked for you, the themes and ' +
-      'the news. Pick a message to read it, or ⋯ to mark or delete it; tick several (or ' +
+      'the news. Pick a message to read it (its ✕, or picking it again, puts it away), or ⋯ to mark or delete it; tick several (or ' +
       '⌘- and Shift-click) to mark or delete them at once; drag the line between list ' +
       'and message for room; click a ' +
       'paper to open it in its exploration, or × to dismiss it for good. Pin explorations ' +

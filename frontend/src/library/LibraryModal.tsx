@@ -124,6 +124,8 @@ export default function LibraryModal({
   }, [scanning, dispatch])
 
   const held = new Set(pickFor?.held ?? [])
+  // Once loaded, and through a reload, or Nova would blink at each.
+  const empty = loaded && sources.length === 0 && work.arrivals.length === 0
   return (
     <LibraryDialog
       open={open}
@@ -135,6 +137,7 @@ export default function LibraryModal({
           : 'Books, papers and web pages Nova can search, cite by page and read with you'
       }
       icon="📚"
+      art={empty ? undefined : '/nova-library.webp'}
       label={pickFor ? 'Add sources to this exploration' : 'Your library'}
       tour="library"
       onClose={onClose}
@@ -163,11 +166,15 @@ export default function LibraryModal({
             ))}
           </div>
         )}
+        {empty && (
+          <div className="nova-waiting dialog-empty">
+            <img src="/nova-library.webp" alt="" />
+            <p>No sources yet.</p>
+          </div>
+        )}
         <div className="sources-list">
-          {loading && sources.length === 0 ? (
+          {!loaded && sources.length === 0 ? (
             <div className="sources-empty">Loading…</div>
-          ) : sources.length === 0 ? (
-            work.arrivals.length === 0 && <div className="sources-empty">No sources yet.</div>
           ) : (
             sources.map((source) => {
               const rechunking = work.rechunking?.id === source.id

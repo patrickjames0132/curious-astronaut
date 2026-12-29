@@ -13,7 +13,8 @@ the ownership markers, conflicts, deleting).
 ```
 skylab/
   Skylab.tsx     — the view: header, file tree on the left, the open note
-                   on the right; owns the tree, the selection and the
+                   on the right (nothing open, or no server: Nova at the
+                   bench); owns the tree, the selection and the
                    actions
   FileTree.tsx   — the rows: fold, open, ⌘/⇧-click picks, a folder's +
                    (new note, notebook, folder), ⋮ (rename, delete on the

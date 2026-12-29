@@ -57,6 +57,12 @@
   /* The Library's working glow (Patrick, 2026-12-17): warm parchment, paper
      under a lamp, a sixth hue beside the rail's purple and gold. */
   --library-ink: #f2d39b;
+  /* Skills' green (Patrick, 2026-12-28: blue was Lookout's already): its tile
+     and header, and Nova's glow while there are none. */
+  --skills-ink: #6fd39a;
+  /* Lookout's blue: its tile, header and Nova's glow. Clearer than the accent,
+     whose tint sank into the navy (Patrick, 2026-12-28). */
+  --lookout-ink: #38b6ff;
   /* The wordmark (.rail-brand): the visor rim's glass blue on dark (7.5:1 on
      the rail), a deeper glass on light (below). */
   --brand: #6fb6ce;
@@ -190,6 +196,8 @@
   --arxiv-ink: #2563eb;
   /* A deeper, browner parchment that reads on the white rail. */
   --library-ink: #9a6420;
+  --skills-ink: #16a34a;
+  --lookout-ink: #0a84ff;
   /* Deeper glass, 7.1:1 on the white rail (the rim blue was ~2.3:1). The
      visor glass itself (#12314a) was tried here in v8.7.0 and reverted. */
   --brand: #1d5f7a;
@@ -327,6 +335,25 @@ a:hover {
    grows or shrinks by exactly that margin each frame and the graph glides.
    `.shell-body` clips horizontally so the off-edge part is never seen. Each
    panel decides *when* these play; see their stylesheets. */
+/* Nova fading in where there's nothing yet (the Library, Skills, Lookout,
+   Skylab), and by a dialog's ✕; gone at once when something comes (Patrick,
+   2026-12-28). Opacity alone: the pictures hold a transform of their own. */
+.nova-waiting,
+.dialog-art {
+  animation: nova-in var(--motion-fold) ease-out both;
+}
+@keyframes nova-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nova-waiting,
+  .dialog-art {
+    animation: none;
+  }
+}
+
 /* Modals (Settings, Library, the figure lightbox): the backdrop dims in
    while the card rises a few pixels and settles from a hair under full
    size; closing runs both back, quicker. The backdrop owns the exit — its

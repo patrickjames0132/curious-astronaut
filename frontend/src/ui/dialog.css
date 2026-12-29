@@ -5,7 +5,8 @@
    (`.btn-secondary`) and a bare Cancel (`.btn-ghost`), all one height;
    `.field` for inputs, selects and text areas, a select's chevron drawn
    inside its `.select-wrap`; and a `.drop-zone`. A dialog tints its tile and
-   header with `--dialog-ink` (the accent by default). The card and scrim
+   header with `--dialog-ink` (the accent by default), the header as strongly
+   as `--dialog-tint`. The card and scrim
    stay each dialog's own. */
 
 .dialog-head {
@@ -16,7 +17,7 @@
   border-bottom: 1px solid var(--border);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--dialog-ink, var(--accent)) 6%, transparent),
+    color-mix(in srgb, var(--dialog-ink, var(--accent)) var(--dialog-tint, 6%), transparent),
     transparent
   );
 }
@@ -35,6 +36,13 @@
 .dialog-titles {
   flex: 1;
   min-width: 0;
+}
+/* Nova, left of the ✕, let into the header's padding so the header is
+   no taller for it: it comes and goes, and what's below mustn't hop. */
+.dialog-art {
+  flex-shrink: 0;
+  height: 52px;
+  margin: -8px 0;
 }
 .dialog-titles h2 {
   margin: 0;
@@ -86,6 +94,33 @@
   gap: 14px;
   padding: 16px 18px 18px;
   overflow-y: auto;
+}
+
+/* A dialog with nothing in it yet (Patrick, 2026-12-28): Nova over the words,
+   in the middle of what room is left, glowing in the dialog's own ink. Nova
+   by the ✕ waits until there is something. */
+.dialog-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  /* The middle of the room the list has (its positioned parent). */
+  position: absolute;
+  inset: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.dialog-empty img {
+  height: 110px;
+  /* Leaning, Nova looks right of the words: centered by eye. */
+  transform: translateX(-8px);
+  filter: drop-shadow(
+    0 0 14px color-mix(in srgb, var(--dialog-ink, var(--accent)) 50%, transparent)
+  );
+}
+.dialog-empty p {
+  margin: 0;
 }
 
 /* The dialogs' buttons: one filled for the thing to do, a quiet outline

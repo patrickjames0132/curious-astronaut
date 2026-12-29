@@ -110,14 +110,17 @@ function Finding({
  * @param props Component props.
  * @param props.message The message.
  * @param props.onOpened Called after a paper asks to open (to close the panel).
+ * @param props.onClose Put the message away.
  * @returns The message.
  */
 export default function MessagePane({
   message,
   onOpened,
+  onClose,
 }: {
   message: Message
   onOpened: () => void
+  onClose: () => void
 }) {
   const unreadKey = message.items
     .filter((item) => !item.read)
@@ -146,6 +149,17 @@ export default function MessagePane({
           {updated(message) ? 'Updated ' : ''}
           {agoText(sentAt(message))}
         </span>
+        <button
+          type="button"
+          className="dialog-close watch-letter-close"
+          onClick={onClose}
+          aria-label="Close this message"
+          title="Close this message"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
       </header>
       {message.briefing && <WatchBriefingBlock briefing={message.briefing} onOpened={onOpened} />}
       <BriefingBody
