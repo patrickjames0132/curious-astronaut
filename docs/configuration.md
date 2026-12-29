@@ -220,7 +220,10 @@ from `config.json`.
 A **list** with one entry per sub-agent package under `src/curious_astronaut/agents/`,
 potentially on different vendors. Today: `summarizer` (the detail panel's
 on-demand paper TL;DR — generation only ever fires on the panel's explicit
-TL;DR toggle, cached per paper forever), `lecturer`, `researcher`, the two
+TL;DR toggle, cached per paper forever; since v10.38.0 the Knowledge
+Graph's section summaries too; `summary_words` and `figures` set how long a
+full summary runs and how many figures it shows, and don't change a TL;DR),
+`lecturer`, `researcher`, the two
 workers it sends out, `paper_scout` and `web_scout`, `tutor`,
 `visualizer` (v10.1.0: writes the interactive visuals behind a lesson's
 "Show me", split off the tutor so it can have a model of its own; a file

@@ -1,11 +1,12 @@
 # `agents.summarizer`
 
-Three one-shot micro-agents that each write one short piece of text: a
+One-shot micro-agents that each write one short piece of text: a
 **TL;DR** from a paper's title + abstract (the detail panel's on-demand
 summary for papers that don't ship one), an **exploration title** from a
 conversation's opening turns (the name an automatically-saved exploration
 arrives in the rail with), and a **paper name** resolved from an acronym or
-nickname (the composer's `@` lookup).
+nickname (the composer's `@` lookup). Since v10.38.0 it also writes the
+longer **section summary** below.
 
 They share one `AGENT_ID`, and so one configured model. Adding an entry to
 Agent Settings for a six-word phrase would have bought nothing, and the
@@ -35,6 +36,42 @@ Two properties of its contract matter more than the prompt:
   per name (misses included) and only calls this at all when no candidate's
   title already equals what was typed, so a nickname costs one model call
   rather than one per keystroke.
+
+## Section summaries (v10.38.0)
+
+`section_summary(title, section, figures, words, limit, inside)` (`section.py`) is
+the lesson of a chapter or section in the Knowledge Graph's Contents view,
+unless the reader asks the tutor to teach it. It is a summary of what the
+section says, with the section's own figures.
+
+- **Made to be quick** (Patrick). One streamed call, no tools: the figures on
+  the section's pages (`services/reader/contents.part_figures`) are listed in
+  the prompt by letter and caption, and the summary shows one by writing
+  `<<FIG A>>`. `_Placer` turns that into the panel's `<<FIG n>>`. It also takes
+  the document's own number (`<<FIG 1.10>>`, which the model writes anyway),
+  and moves a marker inside a sentence to after its paragraph.
+  Nothing is searched for, in the library, papers or the web, and the model
+  isn't shown the pictures.
+- **The whole section is read**, not the tutor's opening 12 pages. One past
+  `READ_CHARS` (120,000 characters, about fifty pages) is read in
+  stretches, noted side by side (`section_notes_agent`), and summarized from
+  the notes, so nothing is cut. The notes' instruction comes **after** the
+  text: with the text alone as the prompt, a small model carried on writing
+  the book, and the summary of a 340-page part covered its last topic only.
+- **It is told the sections directly inside it** (`contents.titles_inside`),
+  so a chapter's or a part's summary covers every one.
+- **It streams as a lesson**: the tutor's own events, each figure's
+  `LessonImage` ahead of the text holding its marker, `LessonSources` naming
+  the section and `LessonSummary` for its card. A marker for a figure that
+  wasn't listed, or past the limit, shows nothing.
+- **Its length and figure limit are the summarizer's own knobs**
+  (`summary_words`, default 800; `figures`, default 3), never the tutor's
+  (Patrick: an agent never uses another's settings). They are the agent's, not
+  the Knowledge Graph's, so they hold for any full summary it writes. A TL;DR
+  is always one sentence with no figures, so neither changes it.
+- Cached for good by `routes/knowledge.py::_section_summary`, keyed by the
+  section, a digest of its text and its figures. A failure is raised, so the
+  panel can say why. `test_section.py`.
 
 ## Why it exists
 

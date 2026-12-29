@@ -1091,6 +1091,7 @@ def test_a_sections_lesson_reads_its_own_text_and_names_its_place(client, monkey
         "paper_id": "source:sutton#Wzc8dwvJ",
         "paper": {"id": "source:sutton#Wzc8dwvJ", "title": "Reinforcement Learning"},
         "quick": True,
+        "writer": "tutor",
     }
     _frames(client.post("/api/knowledge/lesson", json=body))
     assert given == [tutor.SectionRead(text="The k-armed bandit.", document="Reinforcement Learning", place="pp. 47–68")]
@@ -1110,3 +1111,107 @@ def test_a_sections_lesson_reads_its_own_text_and_names_its_place(client, monkey
     _frames(client.post("/api/knowledge/lesson", json=paper_body))
     assert given[-1].place == "§3.2.1"
     assert given[-1].document == "Attention Is All You Need"
+
+
+def test_a_sections_lesson_is_the_summarizers_unless_the_tutor_is_asked_for(client, monkeypatch):
+    """v10.38.0: the whole section and its own figures, cached apart from the
+    tutor's lesson, which searches the library and the web."""
+    given = []
+    reads = []
+
+    def summary(title, section, figures, *, words, limit, inside=None):
+        given.append((title, section.text, section.place, [figure.key for figure in figures], limit))
+        yield events.Token(text="A summary.")
+        yield tutor.LessonSummary(text="Bandits.")
+
+    def part_text(paper, arxiv_id, provider, ref, whole=False):
+        reads.append(whole)
+        return "The k-armed bandit.", PARTS[1]
+
+    figure = tutor.images.library_candidate("sutton", 47, 1, {"caption": "Figure 2.1: The testbed."}, "RL")
+
+    def no_library(*args, **kwargs):
+        raise AssertionError("a summary searches for nothing")
+
+    monkeypatch.setattr(knowledge.summarizer, "section_summary", summary)
+    monkeypatch.setattr(knowledge.contents_service, "part_text", part_text)
+    monkeypatch.setattr(knowledge.contents_service, "part_figures", lambda *args: [figure])
+    monkeypatch.setattr(knowledge.tutor, "library_passages", no_library)
+    body = {
+        "item": {"title": "Multi-armed Bandits", "kind": "section", "section": "pdf:12"},
+        "path": [],
+        "paper_id": "source:sutton",
+        "paper": {"id": "source:sutton", "title": "RL"},
+    }
+    frames = _frames(client.post("/api/knowledge/lesson", json=body))
+    assert [name for name, _ in frames] == ["token", "summary", "done"]
+    assert reads == [True]
+    title, text, place, keys, limit = given[0]
+    assert (title, text, place, keys) == (
+        "Multi-armed Bandits", "The k-armed bandit.", "pp. 47–68", ["library:sutton:47:1"],
+    )
+    assert limit > 0
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert len(given) == 1  # replayed from the cache
+    _frames(client.post("/api/knowledge/lesson", json={**body, "fresh": True}))
+    assert len(given) == 2
+
+    # The tutor, asked for: its own lesson, never the summary's cached copy.
+    monkeypatch.setattr(knowledge.tutor, "library_passages", lambda *args: [])
+
+    def taught(*args):
+        yield events.Token(text="A lesson.")
+
+    monkeypatch.setattr(knowledge.tutor, "lesson", taught)
+    frames = _frames(client.post("/api/knowledge/lesson", json={**body, "writer": "tutor"}))
+    assert frames[0] == ("token", {"text": "A lesson."})
+
+    # A section that can't be read is taught from its title.
+    monkeypatch.setattr(knowledge.contents_service, "part_text", lambda *args, **kwargs: ("", None))
+    other = {**body, "item": {**body["item"], "section": "pdf:99"}}
+    assert _frames(client.post("/api/knowledge/lesson", json=other))[0] == ("token", {"text": "A lesson."})
+    assert len(given) == 2
+
+
+def test_a_summary_goes_on_without_figures_that_cant_be_read(client, monkeypatch):
+    given = []
+
+    def summary(title, section, figures, *, words, limit, inside=None):
+        given.append(figures)
+        yield events.Token(text="A summary.")
+
+    def broken(*args):
+        raise RuntimeError("the PDF is gone")
+
+    monkeypatch.setattr(knowledge.summarizer, "section_summary", summary)
+    monkeypatch.setattr(knowledge.contents_service, "part_text", lambda *args, **kwargs: ("Text.", PARTS[1]))
+    monkeypatch.setattr(knowledge.contents_service, "part_figures", broken)
+    body = {"item": {"title": "B", "kind": "section", "section": "pdf:12"}, "path": [], "paper_id": "source:s"}
+    assert _frames(client.post("/api/knowledge/lesson", json=body))[-1][0] == "done"
+    assert given == [[]]
+
+
+def test_a_summary_goes_by_the_summarizers_own_settings(client, monkeypatch):
+    """v10.38.0: never the tutor's, and a new length writes a new summary."""
+    given = []
+
+    def summary(title, section, figures, *, words, limit, inside=None):
+        given.append((words, limit))
+        yield events.Token(text="A summary.")
+
+    monkeypatch.setattr(knowledge.summarizer, "section_summary", summary)
+    monkeypatch.setattr(knowledge.contents_service, "part_text", lambda *args, **kwargs: ("Text.", PARTS[1]))
+    monkeypatch.setattr(knowledge.contents_service, "part_figures", lambda *args: [])
+    body = {"item": {"title": "B", "kind": "section", "section": "pdf:12"}, "path": [], "paper_id": "source:s"}
+    own = knowledge.factory.agent_entry("summarizer").extras
+    tutors = knowledge.factory.agent_entry("tutor").extras
+    monkeypatch.setitem(own, "summary_words", 640)
+    monkeypatch.setitem(own, "figures", 5)
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    monkeypatch.setitem(tutors, "lesson_words", 123)
+    monkeypatch.setitem(tutors, "images", 0)
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert given == [(640, 5)]  # the tutor's changed nothing: replayed
+    monkeypatch.setitem(own, "summary_words", 200)
+    _frames(client.post("/api/knowledge/lesson", json=body))
+    assert given[-1] == (200, 5)

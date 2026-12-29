@@ -6,15 +6,19 @@
  * Knowledge Graph's first setting): with the switch on, the tutor writes the
  * lesson of every fresh item on the course without waiting to be asked, so
  * it's ready by the time the reader clicks. Off by default, since every
- * lesson is a model call.
+ * lesson is a model call. Off, nothing is written until the reader asks
+ * (v10.38.0, Patrick): opening an item only offers its lesson, and Next
+ * lesson, which asks for one, writes it.
  *
  * The switch is kept in this browser, not the config file, like the Citation
  * Graph's "Size graphs automatically": it only decides *when* the frontend
  * asks for a lesson, which it already knows how to do (`useLessons`). So is
  * how many it writes at once (Patrick: a number to play with, 1 to 12, 2 by
- * default). Sections of a paper or book (2026-12-27) are left to the reader:
- * a contents breakdown lays out a hundred at once. Here live the small store for both and the pure choice of what
- * to write next (`nextToWrite`); `KnowledgeNetwork` runs it.
+ * default). Sections of a paper or book are written too since v10.38.0
+ * (Patrick; they were left to the reader before): a contents breakdown lays
+ * out a hundred at once, so the graph warns while that is what the switch
+ * does (`sectionsToWrite`). Here live the small store for both and the pure
+ * choice of what to write next (`nextToWrite`); `KnowledgeNetwork` runs it.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -137,10 +141,24 @@ export function useAutoTutor(): boolean {
 }
 
 /**
+ * How many sections the switch has still to write (v10.38.0), for the
+ * warning over a course shown by its contents.
+ *
+ * @param map The course.
+ * @returns Its sections with no lesson, those checked off as known left out.
+ */
+export function sectionsToWrite(map: KnowledgeMap): number {
+  const known = new Set(map.known)
+  return Object.values(map.nodes).filter(
+    (node) => node.kind === 'section' && !node.lesson && !known.has(node.id),
+  ).length
+}
+
+/**
  * The items whose lessons the switch should start now: fresh ones (no
- * lesson, never opened, not checked off as known), in the course's teaching
- * order so what's needed first is written first, as many as the room left
- * under the count.
+ * lesson, not checked off as known), in the course's teaching order so
+ * what's needed first is written first, as many as the room left under the
+ * count. One opened but only offered its lesson counts (v10.38.0).
  *
  * @param map The course.
  * @param writing Whether an item's lesson is being written already.
@@ -158,9 +176,7 @@ export function nextToWrite(
   const known = new Set(map.known)
   const fresh = courseOrder(map).filter((id) => {
     const node = map.nodes[id]
-    // Not a section (2026-12-27): a book's contents arrive a hundred at a
-    // time, each lesson reading its own pages, so they wait to be opened.
-    return node && node.kind !== 'section' && !node.lesson && !node.visited && !known.has(id)
+    return node && !node.lesson && !known.has(id)
   })
   const room = limit - fresh.filter((id) => writing(id)).length
   if (room <= 0) return []

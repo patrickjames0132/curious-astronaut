@@ -211,6 +211,9 @@ _RENDER_PAD = 3
 edge isn't shaved."""
 
 _BOOK_BATCH = 8
+SCAN_PAGES = 60
+"""The longest run ``figures_on`` scans: a long chapter."""
+_RUN_BATCH = 24
 """Pages scanned at once by ``scan_book``: parallel enough to finish a
 500-page book in a few minutes, few enough to stay under rate limits."""
 
@@ -493,7 +496,9 @@ def figures_near(source_id: str, page: int, reach: int) -> list[tuple[int, int, 
     return found
 
 
-def known_figures(source_id: str) -> list[tuple[int, int, dict]]:
+def known_figures(
+    source_id: str, first: int = 1, last: int | None = None
+) -> list[tuple[int, int, dict]]:
     """Every figure found so far, page by page, scanning nothing (v10.15.0).
 
     For the Reader's PDF view, which marks each figure with ✦: a page vision
@@ -503,6 +508,8 @@ def known_figures(source_id: str) -> list[tuple[int, int, dict]]:
 
     Args:
         source_id: The source's id.
+        first: The first page to look on (1-based).
+        last: The last one; None for the document's.
 
     Returns:
         ``(page, number, entry)`` per figure, page order, ``number`` its
@@ -510,12 +517,35 @@ def known_figures(source_id: str) -> list[tuple[int, int, dict]]:
     """
     layout = _layout_pages(source_id)
     found: list[tuple[int, int, dict]] = []
-    for page in range(1, _page_count(source_id) + 1):
+    pages = _page_count(source_id)
+    for page in range(first, (pages if last is None else min(last, pages)) + 1):
         entries = store.get_page_figures(source_id, page) if vision_ready() else None
         if entries is None:
             entries = layout.get(page, [])
         found.extend((page, number, entry) for number, entry in enumerate(entries, start=1))
     return found
+
+
+def figures_on(source_id: str, first: int, last: int) -> list[tuple[int, int, dict]]:
+    """Every figure on a run of pages, from the active finder (v10.38.0).
+
+    For a section's summary. Under vision its unscanned pages are scanned
+    first, a couple of dozen side by side (about four seconds), and kept, so a
+    page is only ever scanned once. A run past ``SCAN_PAGES`` (a book's whole
+    part) takes what is already found instead.
+
+    Args:
+        source_id: The source's id.
+        first: The first page (1-based).
+        last: The last one.
+
+    Returns:
+        ``(page, number, entry)`` per figure, as ``known_figures``.
+    """
+    if vision_ready() and last - first < SCAN_PAGES:
+        for start in range(first, last + 1, _RUN_BATCH):
+            _scan(source_id, list(range(start, min(start + _RUN_BATCH, last + 1))))
+    return known_figures(source_id, first, last)
 
 
 def render_page_figure(source_id: str, page: int, number: int) -> bytes:

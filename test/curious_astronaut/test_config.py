@@ -255,6 +255,14 @@ class TestAgentExtras:
             "max_beats": 12,
         }
 
+    def test_the_summarizer_has_its_own_length_and_figures(self):
+        """v10.38.0: never the tutor's, which it borrowed at first."""
+        loaded = Config.model_validate(self._with_extras("summarizer", {}))
+        entry = next(entry for entry in loaded.llm.agents if entry.id == "summarizer")
+        assert entry.extras == {"summary_words": 800, "figures": 3}
+        with pytest.raises(ValidationError, match="figures"):
+            Config.model_validate(self._with_extras("summarizer", {"figures": 7}))
+
     def test_negative_knob_is_rejected(self):
         with pytest.raises(ValidationError, match="min_beats"):
             Config.model_validate(self._with_extras("lecturer", {"min_beats": -1}))
@@ -281,7 +289,7 @@ class TestAgentExtras:
 
     def test_knobs_on_an_agent_that_has_none_are_rejected(self):
         with pytest.raises(ValidationError, match="no tunable knobs"):
-            Config.model_validate(self._with_extras("summarizer", {"max_steps": 3}))
+            Config.model_validate(self._with_extras("visualizer", {"max_steps": 3}))
 
 
 class TestMissingAgentsFromTemplate:

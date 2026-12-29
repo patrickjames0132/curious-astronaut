@@ -147,6 +147,12 @@ against that agent's model in `config.AGENT_EXTRAS`, complete with defaults
 filled in, so a package indexes them (`extras["min_beats"]`) instead of
 range-checking or `.get`-defaulting them.
 
+**An agent never uses another agent's settings** (v10.38.0, Patrick). An agent
+is a job, not a feature: the tutor isn't only the Knowledge Graph's, nor the
+summarizer only the TL;DR's. So a feature that puts a new agent to work reads
+*that* agent's knobs, and a knob is named for the job (`summary_words`), makes
+sense wherever the agent is used, and says so where it changes nothing.
+
 **This module is the entire vendor seam** (since v7.13.0). `build_model`
 matches on the entry's provider prefix and constructs the matching PydanticAI
 pair — `anthropic`, `openai` (whose `base_url` also covers every

@@ -321,3 +321,18 @@ def test_a_figure_link_carries_its_box():
     link = figures.figure_link("s1", 86, {"region": [72, 100.25, 540, 380.04]})
     assert link == "/api/sources/s1/pdf#page=86&box=72.0,100.2,540.0,380.0"
     assert figures.figure_link("s1", 3, {"caption": "x"}) == "/api/sources/s1/pdf#page=3"
+
+
+def test_a_sections_pages_are_scanned_and_a_whole_parts_are_not(monkeypatch):
+    """v10.38.0: taking only figures already found left most of a book without."""
+    scans = []
+    monkeypatch.setattr(figures, "vision_ready", lambda: True)
+    monkeypatch.setattr(figures, "_scan", lambda source_id, pages: scans.append((pages[0], pages[-1])))
+    monkeypatch.setattr(figures, "known_figures", lambda source_id, first, last: [(first, 1, {})])
+    assert figures.figures_on("qm", 40, 70) == [(40, 1, {})]
+    assert scans == [(40, 63), (64, 70)]
+    scans.clear()
+    figures.figures_on("qm", 1, figures.SCAN_PAGES + 1)
+    monkeypatch.setattr(figures, "vision_ready", lambda: False)
+    figures.figures_on("qm", 40, 42)
+    assert scans == []

@@ -122,6 +122,10 @@ ui/
                          a `ResizeObserver` sees it reflow (2026-12-18; the
                          citation and knowledge legends, squeezed by the
                          find bar or a docked panel)
+  CaveatCard.tsx       — a closable yellow warning card for a view's
+                         bottom-right corner (`.caveat-cards`): Frontier's
+                         caveats, the Knowledge Graph's warning that a whole
+                         contents will be written (v10.38.0)
   PinButton.tsx        — the pin in a panel's corner, shared by the paper's
                          detail panel and the lesson panel (v10.37.1)
   InfoTip.tsx          — an ⓘ whose tooltip holds text there isn't room

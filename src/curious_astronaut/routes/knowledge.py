@@ -48,7 +48,7 @@ from pydantic import ValidationError
 
 from ..agents import events, factory, streams, traversal
 from ..agents.failures import failure_message
-from ..agents.orchestrators import tutor
+from ..agents.orchestrators import summarizer, tutor
 from ..integrations import arxiv
 from ..services.graph import Provider
 from ..services.reader import contents as contents_service
@@ -198,6 +198,25 @@ def _contents(paper_id: str, arxiv_id: str, provider: Provider) -> list[dict]:
         return []
 
 
+def _section_place(part: contents_service.Part | None) -> str:
+    """Where a section is, in words.
+
+    Args:
+        part: The section, or None when it wasn't found.
+
+    Returns:
+        ``"pp. x–y"`` from a PDF, a render's section by its number
+        (``"§3.2.1"``) or else its title; '' without one.
+    """
+    if part is None:
+        return ""
+    if part.first_page is None:
+        number = _SECTION_NUMBER.match(part.title)
+        return f"§{number.group(1)}" if number else part.title
+    last = part.last_page or part.first_page
+    return f"p. {part.first_page}" if last == part.first_page else f"pp. {part.first_page}–{last}"
+
+
 def _section_grounding(paper_id: str, arxiv_id: str, provider: Provider, ref: str) -> tuple[str, str]:
     """A section's own text and where it is, for its breakdown (2026-12-27).
 
@@ -208,23 +227,16 @@ def _section_grounding(paper_id: str, arxiv_id: str, provider: Provider, ref: st
         ref: The section's ref (``pdf:<n>`` or the render's section id).
 
     Returns:
-        The text and where it is: ``"pp. x–y"`` from a PDF, a render's
-        section by its number (``"§3.2.1"``) or else its title; empty
-        strings when it can't be read, and the section is broken down or
-        taught from its title.
+        The text and where it is (``_section_place``); empty strings when it
+        can't be read, and the section is broken down or taught from its
+        title.
     """
     try:
         text, part = contents_service.part_text(paper_id, arxiv_id, provider, ref)
     except Exception:
         log.warning("section read failed for %s %s", paper_id, ref, exc_info=True)
         return "", ""
-    if part is None:
-        return text, ""
-    if part.first_page is None:
-        number = _SECTION_NUMBER.match(part.title)
-        return text, f"§{number.group(1)}" if number else part.title
-    last = part.last_page or part.first_page
-    return text, f"p. {part.first_page}" if last == part.first_page else f"pp. {part.first_page}–{last}"
+    return text, _section_place(part)
 
 
 #: A render section's number, for its place on the grounded line: "3.2.1".
@@ -793,6 +805,70 @@ def _section_read(payload: dict, raw_item: dict) -> tutor.SectionRead | None:
     return tutor.SectionRead(text=text, document=str(paper.get("title") or ""), place=place)
 
 
+def _section_summary(payload: dict, raw_item: dict, title: str) -> Response | None:
+    """A section's lesson as the summarizer writes it (v10.38.0, the default).
+
+    Args:
+        payload: The request body, as ``api_lesson`` takes it.
+        raw_item: The item: its ``section`` is the part's ref.
+        title: The section's title.
+
+    Returns:
+        The SSE stream, in a lesson's own frames; None when the section's text
+        can't be read, and the tutor teaches it from its title.
+    """
+    ref = str(raw_item.get("section") or "")
+    course_paper = _course_ref(payload.get("paper_id"))
+    if not ref or not course_paper:
+        return None
+    raw_paper = payload.get("paper")
+    paper: dict = raw_paper if isinstance(raw_paper, dict) else {}
+    provider: Provider = "openalex" if payload.get("provider") == "openalex" else "s2"
+    arxiv_id = str(paper.get("arxiv_id") or "")
+    document = str(paper.get("title") or "")
+    try:
+        text, part = contents_service.part_text(course_paper, arxiv_id, provider, ref, whole=True)
+        inside = contents_service.titles_inside(course_paper, arxiv_id, provider, ref)
+    except Exception:
+        log.warning("section read failed for %s %s", course_paper, ref, exc_info=True)
+        return None
+    if part is None or not text.strip():
+        return None
+    # The summarizer's own knobs, never the tutor's.
+    extras = factory.agent_entry(summarizer.AGENT_ID).extras
+    words = extras["summary_words"]
+    limit = 0 if payload.get("quick") is True else extras["figures"]
+    figures: list[tutor.images.Candidate] = []
+    if limit:
+        try:
+            figures = contents_service.part_figures(course_paper, arxiv_id, provider, part, document)
+        except Exception:
+            log.warning("section figures failed for %s %s", course_paper, ref, exc_info=True)
+    section = tutor.SectionRead(text=text, document=document, place=_section_place(part))
+    key = "summarizer:section:v2:" + _digest(
+        [
+            words,
+            limit,
+            title,
+            course_paper,
+            ref,
+            section.place,
+            _digest([text]),
+            [figure.key for figure in figures],
+        ]
+    )
+    cached = None if payload.get("fresh") is True else cache.get(key)
+    return sse_response(
+        _relay(
+            key,
+            cached,
+            summarizer.section_summary(
+                title, section, figures, words=words, limit=limit, inside=inside
+            ),
+        )
+    )
+
+
 @bp.post("/api/knowledge/lesson")
 def api_lesson() -> ResponseReturnValue:
     """Stream one course item's lesson as SSE ``token`` events.
@@ -812,7 +888,10 @@ def api_lesson() -> ResponseReturnValue:
         subject first, and the lesson builds on the passages about it,
         listed in a ``sources`` frame after the text. Since 2026-12-27 a
         section (``item.section`` its ref) is taught from its own text, and
-        its ``sources`` frame names the document and the place.
+        its ``sources`` frame names the document and the place. Since v10.38.0
+        the **summarizer** writes a section's lesson, from the whole section
+        and only the figures in it (``_section_summary``); ``writer:
+        "tutor"`` has the tutor teach it as before.
 
     Returns:
         An SSE stream of ``token`` frames (with images, ``step`` frames, one
@@ -831,6 +910,10 @@ def api_lesson() -> ResponseReturnValue:
         needed_by = _needs(payload.get("needed_by"))
     except (ValidationError, TypeError):
         return jsonify({"error": "item/path are malformed"}), 400
+    if item.kind == "section" and payload.get("writer") != "tutor":
+        summary = _section_summary(payload, raw_item, item.title)
+        if summary is not None:
+            return summary
     why = str(payload.get("why") or "")
     abstract = str(payload.get("abstract") or "")
     paper_id = payload.get("paper_id")

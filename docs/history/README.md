@@ -76,6 +76,7 @@
 
 ## AI teacher & lectures
 
+- `v10.38.0` [A section's lesson is a summary with its own figures, and lessons are written only when asked for](nova-and-lectures/v10.38.0-section-summaries.md)
 - `v10.36.0` [Edit any question from any view: it goes back to the view it was asked in and is asked there, with Ask from … instead to return; lectures Nova moves you for offer it too](nova-and-lectures/v10.36.0-edit-any-question-from-any-view.md)
 - `v10.30.0` [Break it Down by Contents: a course's paper breaks down by its own chapters and sections (Concepts | Contents per course, both kept), sections' lessons read their own pages and open the Reader there, and every loading card gets a ✕](nova-and-lectures/v10.30.0-break-it-down-by-contents.md)
 - `v10.27.0` [The paper's lesson reads the paper's full text, grounded in its title, which opens the Reader at the top with Back to Knowledge Graph](nova-and-lectures/v10.27.0-the-papers-lesson-reads-the-paper.md)

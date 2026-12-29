@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
- * Description: Writing lessons as items arrive — which fresh items go next, in teaching order, as many at once as the reader set (1–12, 2 by default), never a failed one twice, never a section — and the switch, off by default and kept in this browser.
+ * Description: Writing lessons as items arrive — which fresh items go next, in teaching order, as many at once as the reader set (1–12, 2 by default), never a failed one twice, sections included — and the switch, off by default and kept in this browser.
  * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
  */
 import { afterEach, expect, it } from 'vitest'
@@ -10,6 +10,7 @@ import {
   AUTO_AT_ONCE,
   clampAtOnce,
   nextToWrite,
+  sectionsToWrite,
   setAutoTutor,
   setAutoTutorAtOnce,
 } from '../../src/knowledge/autoTutor'
@@ -69,14 +70,19 @@ it('fills only the room left by lessons already being written', () => {
   expect(nextToWrite(course(), both, new Set())).toEqual([])
 })
 
-it('skips what has a lesson, was opened, or is known', () => {
+it('skips what has a lesson or is known, not what was opened and only offered', () => {
   const map = course({ dot: { lesson: 'Done.' }, attention: { visited: true } }, ['softmax'])
-  expect(nextToWrite(map, idle, new Set())).toEqual(['paper'])
+  expect(nextToWrite(map, idle, new Set())).toEqual(['attention', 'paper'])
 })
 
-it('leaves sections to the reader: a contents breakdown lays out a hundred', () => {
-  const map = course({ attention: { kind: 'section' } })
-  expect(nextToWrite(map, idle, new Set())).toEqual(['dot', 'softmax'])
+it('writes sections too, and counts those still to go (v10.38.0)', () => {
+  const map = course({
+    attention: { kind: 'section' },
+    softmax: { kind: 'section', lesson: 'Done.' },
+  })
+  expect(nextToWrite(map, idle, new Set())).toEqual(['dot', 'attention'])
+  expect(sectionsToWrite(map)).toBe(1)
+  expect(sectionsToWrite({ ...map, known: ['attention'] })).toBe(0)
 })
 
 it('never asks twice for a lesson it already started', () => {

@@ -180,7 +180,7 @@ def test_what_the_reader_did_is_summed_up_plainly(monkeypatch, skylab):
         "2 papers open: “Playing Atari”, “Rainbow”.",
         "Chat: “Reward shaping”.",
         "You last asked “Why does shaping help?”.",
-        "Course on “Playing Atari”: 0 of 1 lessons opened.",
+        "Course on “Playing Atari”: 0 of 1 items opened.",
         "In Skylab, edited last: “notes.md”.",
     ]
 

@@ -289,6 +289,7 @@ async function readLesson(res: Response, handlers: LessonHandlers): Promise<void
 export async function streamLesson(
   body: {
     item: KnowledgeStep & { section?: string }
+    writer?: 'tutor'
     why: string
     path: KnowledgeStep[]
     needed_by?: KnowledgeNeed[]

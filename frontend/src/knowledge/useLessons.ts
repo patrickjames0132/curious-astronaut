@@ -2,15 +2,20 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * Lesson streaming for the knowledge network. A lesson is written the first
- * time its item is opened, streamed onto the page, and kept on the thread
- * once finished. A stream is **never aborted** by moving on: the reader can
+ * Lesson streaming for the knowledge network. A lesson is written when the
+ * reader asks for it (or as its item arrives, `autoTutor.ts`), streamed onto
+ * the page, and kept on the thread once finished. A stream is **never aborted** by moving on: the reader can
  * open the next lesson while this one finishes, and it lands on its own
  * thread's course (by id) even if they have left the tool — a paid-for
  * lesson is not thrown away. A synthesis's lesson (v8.23.0) streams from its
  * own route, told its concepts and the item they build toward.
  *
- * Every lesson ends with a "How it fits in" section on how it serves each
+ * A section's lesson is a summary of it, by the summarizer, unless the
+ * reader chose the tutor for it (v10.38.0, `KnowledgeNode.writer`). It has
+ * the section's own figures and searches for none, so there is no quick
+ * response to offer.
+ *
+ * Every other lesson ends with a "How it fits in" section on how it serves each
  * item that needs it (v8.23.0), and remembers which items those were
  * (`fitFor`). When they change later, `refit` rewrites that section alone.
  *
@@ -72,6 +77,8 @@ export interface LessonDraft {
   steps: string[]
   /** Written without images, so there is no quicker way to offer. */
   quick?: boolean
+  /** A section's summary (v10.38.0): nothing is searched, so nothing is quicker. */
+  summarizing?: boolean
   /** Stopped by the reader before it finished (v9.78.0): nothing of it is kept. */
   stopped?: boolean
   error?: string
@@ -79,6 +86,8 @@ export interface LessonDraft {
 
 /** The status line while the lesson's own text is being written. */
 const WRITING_STEP = 'Writing the lesson…'
+/** The same for a section's summary (v10.38.0). */
+const SUMMARIZING_STEP = 'Summarizing the section…'
 
 /**
  * Lessons being written, app-wide, as `threadId:nodeId`. Module-level rather
@@ -168,7 +177,10 @@ export function useLessons(threadId: string, provider: Provider) {
           return next
         })
       const steps: string[] = []
-      update({ text, images, step: WRITING_STEP, steps, quick })
+      const summarizing = node.kind === 'section' && node.writer !== 'tutor'
+      const how = { quick, ...(summarizing && { summarizing }) }
+      const writingStep = summarizing ? SUMMARIZING_STEP : WRITING_STEP
+      update({ text, images, step: writingStep, steps, ...how })
       // The items the closing section is written for, as of now.
       const fitFor = fitNeeds(map, nodeId)
       const release = () => {
@@ -179,16 +191,16 @@ export function useLessons(threadId: string, provider: Provider) {
         // Stopped for a quick response: that one carries on, this one is moot.
         if (stop.signal.aborted) return
         release()
-        update({ text, images, step: '', steps, quick, error: message })
+        update({ text, images, step: '', steps, ...how, error: message })
       }
       const handlers = {
         onToken: (chunk: string) => {
           text += chunk
-          update({ text, images: [...images], step: WRITING_STEP, steps, quick })
+          update({ text, images: [...images], step: writingStep, steps, ...how })
         },
         onStep: (step: string) => {
           if (steps[steps.length - 1] !== step) steps.push(step)
-          update({ text, images: [...images], step, steps: [...steps], quick })
+          update({ text, images: [...images], step, steps: [...steps], ...how })
         },
         onImage: (image: AnswerFigure) => {
           images.push(image)
@@ -255,6 +267,7 @@ export function useLessons(threadId: string, provider: Provider) {
               {
                 // A section reads its own text (2026-12-27).
                 item: { ...stepOf(node), ...(node.section && { section: node.section.ref }) },
+                ...(node.kind === 'section' && node.writer === 'tutor' && { writer: 'tutor' }),
                 why: routeWhy(map, nodeId),
                 path: tutorPath(map, nodeId),
                 needed_by: needsOf(map, nodeId),

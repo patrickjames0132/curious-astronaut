@@ -109,6 +109,7 @@ import {
 import { useRelatedFrom } from './relatedFrom'
 import { usePresence } from '../ui/usePresence'
 import WorkingDots from '../ui/WorkingDots'
+import CaveatCard from '../ui/CaveatCard'
 import '../ui/workingRing.css'
 import Briefing, { forgetBriefings } from './Briefing'
 import News, { forgetNews } from './News'
@@ -589,56 +590,17 @@ function Caveats({ notes, scope }: { notes: Caveat[]; scope: string }) {
     setDismissed(next)
   }
   return (
-    <div className="frontier-caveats">
+    <div className="caveat-cards">
       {open.map((note) => (
-        <p key={note.id} className="frontier-caveat" role="note">
-          <WarningIcon />
-          <span className="frontier-caveat-text">{note.text}</span>
-          <button
-            type="button"
-            className="frontier-caveat-close"
-            onClick={() => close(note)}
-            aria-label="Close this note"
-            title="Close: it stays closed for this paper until Look again"
-          >
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path
-                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </p>
+        <CaveatCard
+          key={note.id}
+          onClose={() => close(note)}
+          closeTitle="Close: it stays closed for this paper until Look again"
+        >
+          {note.text}
+        </CaveatCard>
       ))}
     </div>
-  )
-}
-
-/**
- * A caveat's mark: a warning triangle, in the warning ink.
- *
- * @returns The icon.
- */
-function WarningIcon() {
-  return (
-    <svg
-      className="frontier-caveat-icon"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-      <path d="M12 9v4" />
-      <path d="M12 17h.01" />
-    </svg>
   )
 }
 

@@ -12,7 +12,9 @@ spend tokens.
   index, the references), chapter summaries, and Exercises and Problems
   sections are left out; those go to Flight Check. A book whose outline holds
   everything under one entry (its title) starts one level down.
-* ``part_text`` reads one part's own text, for its concept breakdown.
+* ``part_text`` reads one part's own text: its opening for its concept
+  breakdown, all of it for its summary (v10.38.0).
+* ``part_figures`` lists the figures that appear in it, for its summary.
 
 Part refs are the Reader's: ``pdf:<n>`` for the PDF's n-th contents entry
 (``sections.pdf_sections`` numbers them the same), else the arXiv render's
@@ -30,9 +32,11 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from ... import optional
+from ...agents.orchestrators.tutor import images
 from ...integrations import arxiv
 from ...integrations.arxiv import document as arxiv_document
 from .. import pdf as pdf_service
+from .. import sources
 from ..graph import Provider
 from . import sections
 
@@ -291,8 +295,27 @@ def document_contents(paper: str, arxiv_id: str, provider: Provider) -> list[Par
     return _nested(_pdf_entries(ref, provider))
 
 
-def part_text(paper: str, arxiv_id: str, provider: Provider, ref: str) -> tuple[str, Part | None]:
-    """One part's own text, for its concept breakdown.
+def _branch(doc: dict[str, Any] | None, ref: str) -> list[dict[str, Any]]:
+    """A render's section and every section inside it, in order.
+
+    Args:
+        doc: The paper's structured document, if it has one.
+        ref: The section's id.
+
+    Returns:
+        The sections; empty when it isn't there.
+    """
+    found: list[dict[str, Any]] = []
+    for section in (doc or {}).get("sections", []):
+        if found and section.get("level", 9) <= found[0].get("level", 9):
+            break
+        if found or str(section.get("id")) == ref:
+            found.append(section)
+    return found
+
+
+def titles_inside(paper: str, arxiv_id: str, provider: Provider, ref: str) -> list[str]:
+    """The titles of the parts directly inside one part (v10.38.0).
 
     Args:
         paper: ``source:<id>``, or the paper's provider id.
@@ -301,9 +324,91 @@ def part_text(paper: str, arxiv_id: str, provider: Provider, ref: str) -> tuple[
         ref: The part's ref.
 
     Returns:
+        Its own sections' titles, in reading order; empty for a bottom one.
+
+    Raises:
+        Exception: Fetching the render or the PDF can fail.
+    """
+    return [part.title for part in document_contents(paper, arxiv_id, provider) if part.parent == ref]
+
+
+def part_figures(
+    paper: str, arxiv_id: str, provider: Provider, part: Part, title: str
+) -> list[images.Candidate]:
+    """The figures that appear in one part, for its summary (v10.38.0).
+
+    Only the document's own: nothing is searched. A library source's pages not
+    looked at yet are, once (``sources.figures_on``). By page from
+    a PDF, so a figure on a page two sections share is offered to both; exact
+    from a render.
+
+    Args:
+        paper: ``source:<id>``, or the paper's provider id.
+        arxiv_id: The paper's arXiv id, if any.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+        part: The part.
+        title: The document's title, for each figure's credit.
+
+    Returns:
+        The figures in reading order, those with nothing said about them left
+        out (the summarizer picks by caption, not by sight).
+
+    Raises:
+        Exception: Reading the render or the PDF can fail; the caller writes
+            the summary without figures then.
+    """
+    found: list[images.Candidate] = []
+    if not part.ref.startswith("pdf:"):
+        doc = _document(paper, arxiv_id)
+        arxiv_ref = arxiv.extract_id(arxiv_id or "") or paper
+        for section in _branch(doc, part.ref):
+            for block in section.get("blocks", []):
+                panels = block.get("images") or []
+                if block.get("kind") != "figure" or not panels or not arxiv.is_render_url(panels[0]["src"]):
+                    continue
+                words = arxiv_document.inline_text(block.get("caption", []))
+                caption = ": ".join(piece for piece in (block.get("tag") or "", words) if piece)
+                found.append(
+                    images.render_candidate(panels[0]["src"], caption, arxiv_ref, title, arxiv_ref, provider)
+                )
+    elif part.first_page is not None:
+        first, last = part.first_page, part.last_page or part.first_page + PART_PAGES - 1
+        if paper.startswith("source:"):
+            source_id = paper.removeprefix("source:")
+            found = [
+                images.library_candidate(source_id, page, number, entry, title)
+                for page, number, entry in sources.figures_on(source_id, first, last)
+                if entry.get("kind", "figure") == "figure"
+            ]
+        else:
+            ref = arxiv_id or paper
+            url = pdf_service.paper_pdf_url(ref, provider)
+            mined = pdf_service.get_pdf_floats(url) if url else {}
+            found = [
+                images.pdf_candidate(str(mined.get("token")), position, entry, url or "", title, ref, provider)
+                for position, entry in enumerate(mined.get("floats") or [])
+                if entry.get("kind", "figure") == "figure" and first <= (entry.get("page") or 0) <= last
+            ]
+    return [candidate for candidate in found if candidate.caption.strip()]
+
+
+def part_text(
+    paper: str, arxiv_id: str, provider: Provider, ref: str, whole: bool = False
+) -> tuple[str, Part | None]:
+    """One part's own text, for its concept breakdown or its lesson.
+
+    Args:
+        paper: ``source:<id>``, or the paper's provider id.
+        arxiv_id: The paper's arXiv id, if any.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+        ref: The part's ref.
+        whole: All of it, however long, with every part inside it (v10.38.0,
+            for the summarizer), rather than its opening.
+
+    Returns:
         Up to :data:`PART_CHARS` of its text (a PDF part's first
-        :data:`PART_PAGES` pages), and the part; ``("", None)`` when it can't
-        be found or read.
+        :data:`PART_PAGES` pages), or all of it, and the part; ``("", None)``
+        when it can't be found or read.
 
     Raises:
         Exception: Fetching the render or the PDF can fail; the caller
@@ -323,8 +428,14 @@ def part_text(paper: str, arxiv_id: str, provider: Provider, ref: str) -> tuple[
             pages = pdf_service.get_pdf_pages(url).get("pages") or []
         except optional.MissingExtra:
             return "", part
-        last = min(part.last_page or part.first_page, part.first_page + PART_PAGES - 1, len(pages))
+        cut = part.first_page + PART_PAGES - 1
+        if whole:
+            text = "\n\n".join(pages[part.first_page - 1 : max(part.last_page or cut, part.first_page)])
+            return text, part
+        last = min(part.last_page or part.first_page, cut, len(pages))
         return "\n\n".join(pages[part.first_page - 1 : max(last, part.first_page)])[:PART_CHARS], part
     doc = _document(paper, arxiv_id)
+    if whole:
+        return "\n\n".join(arxiv_document.section_text(section) for section in _branch(doc, ref)), part
     found = next((section for section in sections.text_sections(doc) if section.id == ref), None) if doc else None
     return (found.text[:PART_CHARS] if found else ""), part

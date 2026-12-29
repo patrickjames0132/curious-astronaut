@@ -1,11 +1,12 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.37.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.38.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
-> course (by concepts, or by a document's own chapters and sections), the Reader (a paper's PDF with citations that resolve to real
+> course (by concepts, or by a document's own chapters and sections, each
+> summarized whole with its own figures), the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
 > briefing whose themes filter it, plus the open questions those papers
@@ -645,23 +646,6 @@ than deleted so the plan doesn't get re-proposed.
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
 
-- [ ] **Contents view: a section's lesson is a summary by default**
-      (Patrick, 2026-12-29). Instead of the tutor writing a section's
-      lesson from scratch, the **summarizer** summarizes the section's own
-      text, with the source's (or paper's) figures that appear in that
-      section. The reader can choose the tutor instead from the lesson
-      panel's options. What it builds on: the section's text already reaches
-      the lesson route (`_section_read`, a PDF part's first 12 pages), and a
-      PDF part knows its pages, which can pick out its figures. The
-      summarizer only writes short text today, so this is a new job for it.
-      Settled with Patrick (2026-12-29):
-      - Choosing the tutor **replaces** the summary with its lesson.
-      - **Never automatic.** Nothing is written for a section, summary or
-        lesson, unless the reader explicitly asks: a large book could burn
-        through all their tokens. Automatic lesson writing keeps leaving
-        sections out (`autoTutor.nextToWrite`).
-      - A long section is summarized **whole**, past today's 12-page cut
-        (`PART_PAGES`, `PART_CHARS`).
 - [ ] **The pyramid's Foundational to Advanced arrow can mislead** (from
       Patrick's question, 2026-12-29: how does the graph decide?). Nothing
       judges difficulty. In the Foundations order a row is the longest chain
@@ -1430,6 +1414,20 @@ than deleted so the plan doesn't get re-proposed.
 
 ### Enhancements & tech debt
 
+- [ ] **Agents apart from features** (Patrick, 2026-12-29: "a tutor need
+      not be a KG lesson only agent, just like the briefing agent isn't just
+      for Frontier or Lookout alone"). An agent is a job any feature may use.
+      Settled and in force since v10.38.0: an agent never uses another's
+      settings, and a knob is named for the job (`agents/README.md`). Left:
+      - **Shared types out of the tutor's package**: the summarizer's
+        `section.py` imports `LessonEvent`, `LessonSources`,
+        `LessonSummary`, `SectionRead` and `images` from `tutor`. Move what
+        both speak to a neutral module.
+      - **The tutor's knobs are named for lessons** (`lesson_words`, "Images
+        per lesson"), and its blurb says it "Builds the Knowledge Graph".
+      - **Then each other agent**: its name, blurb, README and knobs should
+        say what it does, not which view shows it. Renaming a knob breaks a
+        saved `config.json` (a clean switch is fine; say the manual step).
 - [ ] **`/api/settings` stops returning whole keys** — from Patrick,
       2026-12-28, after v10.32.2 closed the API to other websites. The
       answer still holds every provider's key and the Jupyter token in

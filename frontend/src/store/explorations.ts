@@ -34,6 +34,8 @@ import {
   type HiddenBatch,
   type HiddenChange,
   type KnowledgeMap,
+  type KnowledgeNode,
+  type LessonWriter,
 } from '../knowledge/model'
 import type { VisualChat } from '../visuals/jobs'
 import type { WorkspaceState } from './workspace'
@@ -144,6 +146,25 @@ const NO_CHOICES: ChatChoices = {}
  */
 export function chatChoices(state: ExplorationsState, chatId: string): ChatChoices {
   return findThread(state, chatId)?.thread.choices ?? NO_CHOICES
+}
+
+/**
+ * An item with its lesson taken off it, and all that came with the lesson.
+ * Its visual stays: it is the reader's, kept until they make another.
+ *
+ * @param node The item.
+ * @returns The item, unwritten.
+ */
+function withoutLesson(node: KnowledgeNode): KnowledgeNode {
+  const {
+    lesson: _lesson,
+    fitFor: _fitFor,
+    images: _images,
+    grounding: _grounding,
+    summary: _summary,
+    ...rest
+  } = node
+  return rest
 }
 
 /**
@@ -1080,18 +1101,27 @@ const slice = createSlice({
         for (const nodeId of nodeIds) {
           const node = nodes[nodeId]
           if (!node?.lesson) continue
-          const {
-            lesson: _lesson,
-            fitFor: _fitFor,
-            images: _images,
-            grounding: _grounding,
-            summary: _summary,
-            ...rest
-          } = node
-          nodes[nodeId] = { ...rest, freshLesson: true }
+          nodes[nodeId] = { ...withoutLesson(node), freshLesson: true }
           changed = true
         }
         return changed ? { ...map, nodes } : map
+      })
+    },
+    /** Choose who writes a section's lesson (v10.38.0): the one it has, by the
+     * other, makes way. Not marked fresh, unlike a rewrite, so going back to
+     * one already written is the server's cached copy and no call.
+     * @param state Exploration state.
+     * @param action The thread, the section and its writer.
+     */
+    knowledgeWriterChosen(
+      state,
+      action: PayloadAction<{ threadId: string; nodeId: string; writer: LessonWriter }>,
+    ) {
+      const { threadId, nodeId, writer } = action.payload
+      updateKnowledge(state, threadId, (map) => {
+        const node = map.nodes[nodeId]
+        if (!node) return map
+        return { ...map, nodes: { ...map.nodes, [nodeId]: { ...withoutLesson(node), writer } } }
       })
     },
     /** Open an item's lesson (marking it visited), or close the panel with null.
@@ -1218,6 +1248,7 @@ export const {
   knowledgeVisualKept,
   knowledgeVisualChat,
   knowledgeLessonCleared,
+  knowledgeWriterChosen,
   knowledgeKnownToggled,
   knowledgeKnownSet,
   knowledgeOpened,

@@ -151,10 +151,18 @@ contents are free to read, so the choice is the course's, not the tutor's.
 - **Teaching order is book order for free.** Sections keep the contents'
   order as siblings, so the post-order walk teaches a section's concepts,
   then the section, then the next section, the chapter after its sections.
-- **A section's lesson reads its own text** (stage 2): `useLessons` sends
-  its ref, the server reads the section (a render section's text, or a PDF
-  part's first pages) and teaches from it, offering the paper's own figures
-  as the paper's lesson does. The line under it names the document and the
+- **A section's lesson is a summary of it** (v10.38.0, Patrick): the
+  summarizer reads the whole section, however long, and shows the figures
+  that appear in it, searching for none, so it comes quickly and there is no
+  Quick response to offer. **Have the tutor teach it**, in the lesson's ⋮
+  menu, replaces the summary with the tutor's lesson, and **Summarize it
+  instead** goes back (`KnowledgeNode.writer`, `knowledgeWriterChosen`).
+  Neither asks past the server's cache, so going back to one already written
+  is no call; Rewrite does, and keeps the writer. The offer on an unwritten
+  section reads "Summarize this section".
+- **It reads its own text** (stage 2): `useLessons` sends its ref and the
+  server reads the section (the tutor a PDF part's first pages, offering the
+  paper's own figures as the paper's lesson does). The line under it names the document and the
   place, "grounded in *Attention Is All You Need*, §3.2.1" or "… *Reinforcement
   Learning*, pp. 47–68" (`LessonGrounding`, `grounding.place`), and opens the
   Reader there with Back to Knowledge Graph (`readerPlaceOf`: a render
@@ -165,9 +173,14 @@ contents are free to read, so the choice is the course's, not the tutor's.
   to the Reader is the thread's own (`useToolNav`): a library source's
   thread isn't the active one, and the workspace's `openTool` opened the
   exploration's Reader, so a book's line never got its way back.
-- **Not written as they arrive**: the "write lessons as items arrive"
-  switch skips sections (`autoTutor.nextToWrite`), since a book's contents
-  arrive a hundred at a time, each lesson reading its own pages.
+- **Written as they arrive when that is on** (v10.38.0, Patrick; sections
+  were left out until then). A book's contents arrive a hundred at a time,
+  so while the course shows by its contents with the switch on and sections
+  still to write (`sectionsToWrite`), **a yellow warning card in the
+  graph's bottom-right corner** says the entire contents will have its
+  lessons written, how many are to go, and offers **Turn it off**. It is
+  Frontier's caveat card (`ui/CaveatCard`). Closed, it stays closed until
+  the next switch to Contents.
 
 ## Syntheses: combining concepts (v8.23.0)
 
@@ -476,7 +489,8 @@ appears.
   something outside the branch still needs (the delete rule), and the new
   breakdown's concepts start new, even ones the tutor names again: not
   revived from the archive, and marked `freshLesson`, so each lesson is
-  written past the server's cache when next opened (the item's own at once),
+  written past the server's cache when next asked for (the item's own at
+  once, when it had one and is open),
   with its "How it fits in" card. Check-offs survive. Breaking a new concept
   down again uses the server's cached breakdown, so a level the reader liked
   comes back free. The first cut kept the subtree of any concept the new
@@ -635,11 +649,12 @@ appears.
   deep.
 - **Colours:** gold for the paper, violet for a concept. **States**
   (`nodeLook`, v8.17.0): **green** once known, and a concept is **grey**
-  until it has been explored (its lesson opened or written, or broken down),
+  until it has been explored (its lesson written, or broken down; opening it
+  isn't enough since v10.38.0, when it may only be offered its lesson),
   violet after (a written lesson counts since v9.50.0, Patrick: with lessons
   written as items arrive, violet is how you see which are ready), and grey again while its lesson waits to be rewritten after a
   "Break it down again" (`freshLesson`, v8.23.0, Patrick), even when the
-  tutor landed on the same breakdown, until it is opened. **Outlines follow the citation graph**, on the node's own edge: a
+  tutor landed on the same breakdown, until it is written. **Outlines follow the citation graph**, on the node's own edge: a
   thin black line on every node (`--node-outline`), the canvas's hard ink on
   the open one (white on dark, near-black on light), and the selection blue
   on picked ones. While a breakdown is in flight, or a lesson is being
@@ -781,7 +796,14 @@ passages alone, Patrick's choices. Over its course Nova's view
 
 ## Lessons
 
-A lesson is written **the first time its item is opened**, shown in the
+A lesson is written **when the reader asks for it** (v10.38.0, Patrick; by
+opening its item before). Clicking a node, or a link to one, opens the panel
+with an **offer** centered where the lesson would be: "This lesson hasn't been written
+yet" and **Write the lesson**. **Next lesson** is asking (`nextItem`): moving
+on through the course writes the lesson it opens. With *Write lessons as
+items arrive* on, opening an item writes it too, at once, past the count.
+What was asked for waits in one queue in `KnowledgeNetwork` (`asked`): the
+open item's starts at once, others a few at a time. A lesson is shown in the
 panel with its images once both are ready (v8.24.0; see below), and kept on
 the node. Moving on never aborts it (`useLessons`), and
 in-flight lessons are tracked at module level, so remounting the tool doesn't
@@ -792,8 +814,8 @@ abstract.
 **Or as soon as the item arrives** (v9.50.0, Patrick: "finally!", the
 Knowledge Graph's first setting). With Settings → Graphs → Knowledge Graph →
 *Write lessons as items arrive* on, `KnowledgeNetwork` starts the lessons of
-fresh items itself (`autoTutor.ts`'s `nextToWrite`): no lesson, never
-opened, not checked off as known, in `courseOrder` so what's needed first is
+unwritten items itself (`autoTutor.ts`'s `nextToWrite`): no lesson, not
+checked off as known, in `courseOrder` so what's needed first is
 written first, and only a few at a time, so a breakdown of a dozen items
 doesn't hit a provider's rate limit or queue the lesson the reader opens
 behind them. How many is the reader's own number (*Lessons at once*, 1 to
@@ -802,7 +824,7 @@ behind them. How many is the reader's own number (*Lessons at once*, 1 to
 since each lesson also searches papers (a keyless Semantic Scholar throttles
 hard) and the web for its images, and a local model on one GPU gains nothing
 from more (Patrick: a number to play with). The next start as each lands. It goes through the
-same `write` as a click, so the graph marks the item busy and the lesson is
+same `write` as an asked-for one, so the graph marks the item busy and the lesson is
 kept the same way. Off by default, since every lesson is a model call; it
 waits while the tour holds the stage and when the tutor has no model. A
 lesson that fails isn't asked for again on its own (`tried`, cleared when the
@@ -931,7 +953,7 @@ branch, the way the assistant shows figures in its answers.
   `IN_FLIGHT` and the card's spinner, and keeps nothing of what was
   written. "Lesson stopped" then stands where the lesson would be, left
   aligned, and the pill becomes **↻ Write the lesson**, which starts it
-  again (as does opening it later). The server caches a lesson
+  again. The server caches a lesson
   only once it finishes, so a stopped one leaves nothing there either; its
   model run ends at the next frame it tries to send. With nodes selected,
   the selection bar's **■ Stop** stops every picked lesson still being
@@ -943,7 +965,7 @@ branch, the way the assistant shows figures in its answers.
   v8.26.0 (a ↻ beside the ✕ before, easy to confuse with Break it down
   again's ↻), there only once the lesson is finished.
   `knowledgeLessonCleared` drops the lesson, its images and `fitFor` and
-  marks it `freshLesson`, so the open-lesson effect writes it again past
+  marks it `freshLesson`, and it is asked for again past
   the server's cache (`fresh: true`; a synthesis's route honours it too).
 - **Rewrite, for a selection** (v9.83.0): the selection bar's **Rewrite**
   (the same pencil as the menu's, badged with how many when that's fewer
@@ -952,13 +974,13 @@ branch, the way the assistant shows figures in its answers.
   and an unwritten one for the first time (Patrick: "a little misleading",
   but one button rather than a Write beside a Rewrite).
   `knowledgeLessonCleared` takes a list (an unwritten item it leaves as
-  it is), and `KnowledgeNetwork` queues the ids (`rewriteQueue`), starting them **a few at a
+  it is), and `KnowledgeNetwork` queues the ids (`asked`), starting them **a few at a
   time**: as many as the reader's count for writing as items arrive (2 by
   default) leaves room for beside every lesson already being written, the
   next as each lands. So a dozen picked lessons aren't a dozen runs at once.
   A queued lesson counts as being written to the bar, so **■ Stop** takes
   it out of the queue before it starts. The queue is the view's own: leave
-  the tool and what hadn't started stays cleared, to be written when it's
+  the tool and what hadn't started stays cleared, offered when it's
   opened, as any unwritten lesson is. Not offered on a hidden selection,
   where nothing would show the lessons being written.
 - **✦ Show me** (v10.1.0, Patrick: in the footer "along with Break it

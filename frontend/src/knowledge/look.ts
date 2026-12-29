@@ -109,20 +109,20 @@ export function nodeLook(map: KnowledgeMap, node: KnowledgeNode): { color: strin
       color: map.known.includes(node.id) ? KNOWLEDGE_COLOR.known : KNOWLEDGE_COLOR.synthesis,
     }
   // A lesson waiting to be rewritten after a "Break it down again" reads as
-  // new again, whatever its breakdown, until it is opened (v8.23.0, Patrick)
-  // or written. A written lesson counts as explored (v9.50.0, Patrick): with
+  // new again, whatever its breakdown, until it is written (v8.23.0,
+  // Patrick). Opening an item doesn't count (v10.38.0): it may only have
+  // been offered its lesson. A written lesson counts as explored (v9.50.0, Patrick): with
   // lessons written as items arrive, an item stayed grey with its lesson
   // ready, and the colour no longer said which lessons were there.
   // A section is its document's part, laid out with it (2026-12-27): its own
-  // amber once opened or its lesson written, a greyed amber before
+  // amber once its lesson is written, a greyed amber before
   // (2026-12-28, Patrick: which had I read?), green once known. Not by its
   // breakdown: a section with sections inside arrives broken down.
   if (node.kind === 'section') {
-    const opened = (!!node.visited || !!node.lesson) && !node.freshLesson
-    const color = opened ? KNOWLEDGE_COLOR.section : KNOWLEDGE_COLOR.freshSection
+    const color = node.lesson ? KNOWLEDGE_COLOR.section : KNOWLEDGE_COLOR.freshSection
     return { color: map.known.includes(node.id) ? KNOWLEDGE_COLOR.known : color }
   }
-  const explored = (!!node.visited || !!node.expanded || !!node.lesson) && !node.freshLesson
+  const explored = (!!node.expanded || !!node.lesson) && !node.freshLesson
   const base =
     node.id === map.rootId
       ? KNOWLEDGE_COLOR.root
