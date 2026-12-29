@@ -645,6 +645,64 @@ than deleted so the plan doesn't get re-proposed.
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
 
+- [ ] **A big book's first load: a blank graph, and a messy loading card**
+      (Patrick, 2026-12-29, seen on the RL book). Two parts:
+      - **The graph stays blank** on the first load of a large book. Not
+        diagnosed yet. First suspect: the camera is only fitted when the
+        layout engine stops (`onEngineStop` in `KnowledgeGraph`), so a tree
+        of 160-odd sections may be laid out off camera until then, after
+        the loading card has already gone. Check too how long the contents
+        take to read, and whether it happens in both Graph and Pyramid. May
+        share a cause with "New nodes sometimes bunch up" above.
+      - **The loading card's text is badly aligned**
+        (`.knowledge-breaking`): a long title wraps as centred lines beside
+        the spinner. Align the text left, keep the spinner on the first
+        line, and shorten a long title.
+- [ ] **Drag a selected group in the Knowledge Graph** (Patrick,
+      2026-12-29), as the Citation Graph does (v8.18.0): dragging one
+      selected node carries the rest, and all of them pin where they land.
+      Today only the node under the pointer moves. The Citation Graph's
+      logic is in `graph/hooks/usePinning.ts`, including holding everything
+      else still until the layout settles (v8.22.0); share it rather than
+      write it again.
+- [ ] **Unpin only the selected nodes** (Patrick, 2026-12-29). In the
+      Knowledge Graph the only way to unpin is Release, which frees every
+      node. Add Unpin to the selection bar (the picked nodes) and to the
+      lesson's ⋮ menu (that node), each shown only when something there is
+      pinned. The Citation Graph has half of this: a paper's detail panel
+      pins and unpins that paper, but a selection can't be unpinned
+      together, so add it there as well. Pairs with the group drag above:
+      both need the Knowledge Graph to track which nodes are pinned, where
+      today it only counts them.
+- [ ] **Contents view: a section's lesson is a summary by default**
+      (Patrick, 2026-12-29). Instead of the tutor writing a section's
+      lesson from scratch, the **summarizer** summarizes the section's own
+      text, with the source's (or paper's) figures that appear in that
+      section. The reader can choose the tutor instead from the lesson
+      panel's options. What it builds on: the section's text already reaches
+      the lesson route (`_section_read`, a PDF part's first 12 pages), and a
+      PDF part knows its pages, which can pick out its figures. The
+      summarizer only writes short text today, so this is a new job for it.
+      To settle with Patrick:
+      - Does choosing the tutor replace the summary, or are both kept to
+        switch between?
+      - Sections are left out of automatic lesson writing because of cost
+        (`autoTutor.nextToWrite`). Should the cheaper summaries be included?
+      - A section longer than 12 pages: summarize all of it?
+- [ ] **The pyramid's Foundational to Advanced arrow can mislead** (from
+      Patrick's question, 2026-12-29: how does the graph decide?). Nothing
+      judges difficulty. In the Foundations order a row is the longest chain
+      of items beneath an item *on the graph so far* (`pyramidRows`), so:
+      - **A concept not broken down yet sits on the bottom row**, however
+        advanced it is, and moves up once it is broken down.
+      - **By Contents the rows don't mean depth at all**: a chapter links to
+        its sections because it contains them, so every section not broken
+        down reads as Foundational and its chapter as more advanced.
+      Suggested, not settled: hide the arrow by Contents, and mark concepts
+      not broken down yet so the bottom row doesn't claim they are
+      foundations. Having the tutor rate each concept's level is the bigger
+      alternative.
+
 ### Citations & graph data
 
 - [ ] **Data providers without a citation graph (arXiv, Unpaywall, …)** —
