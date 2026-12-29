@@ -19,7 +19,8 @@ ui/
                          the mark, the heading and what it acts on, Nova
                          dressed for the job (`art`: the Library, Skills,
                          Lookout),
-                         a round ✕; `.dialog-empty`, Nova large and
+                         a round ✕ (`.dialog-close`, worn by Settings'
+                         own header too); `.dialog-empty`, Nova large and
                          glowing over "nothing yet"; with `dialog.css`, its buttons (`.btn-primary`,
                          `-secondary`, `-ghost`, `-small`), `.field` boxes,
                          a select's drawn chevron (`.select-wrap`) and a

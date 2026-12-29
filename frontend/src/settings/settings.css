@@ -175,16 +175,10 @@
   color: var(--muted);
 }
 
-.settings-close {
-  border: none;
-  background: none;
-  font-size: 20px;
-  cursor: pointer;
-  color: var(--muted);
-}
-
-.settings-close:hover {
-  color: var(--text-strong);
+/* The house dialog's ✕ (ui/dialog.css), its round hover included, let into
+   the header's height so the header is no taller for it. */
+.settings-header-actions .dialog-close {
+  margin: -4px -6px -4px 0;
 }
 
 /* The tour launcher: a ringed ? beside the ✕, the same idle/hover tones. It

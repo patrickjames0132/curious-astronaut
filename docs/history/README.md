@@ -309,6 +309,7 @@
 
 ## UI & rendering polish
 
+- `v10.38.1` [The telescope's sparkles and the Library's letters fade in and out; Settings' ✕ gets the house hover](ui-polish/v10.38.1-sparkles-and-letters-fade.md)
 - `v10.36.1` [A new Knowledge Graph course shows at once, and a tidier loading card](ui-polish/v10.36.1-a-new-course-shows-at-once.md)
 - `v10.35.0` [Chats, Papers and Sources always show in the rail, empty or not](ui-polish/v10.35.0-rail-groups-always-show.md)
 - `v10.35.0` [The 🔭 sparkles for any activity in an exploration, not only a chat](ui-polish/v10.35.0-the-telescope-sparkles-for-any-activity.md)
