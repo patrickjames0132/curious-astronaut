@@ -16,7 +16,7 @@ import {
   type ThreadRecord,
 } from '../store/explorations'
 import { chatDeletable, isChat } from '../store/chats'
-import { useExtraReady } from '../setup/readiness'
+import { needsExtra, useExtraReady } from '../setup/readiness'
 import { requestLibrary, requestSourceClose, requestSourceHome } from '../library/sourceRequest'
 import { isPinned, togglePin, usePins } from '../watch/useWatch'
 import SessionRow from './SessionRow'
@@ -35,6 +35,7 @@ import Fold from '../ui/Fold'
  * @param props.onToggle Fold or unfold it.
  * @param props.onAdd The ＋.
  * @param props.addLabel The ＋'s tooltip and accessible name.
+ * @param props.locked Why its ＋ can't be used, when it can't: greyed, saying so.
  * @param props.activities What its rows are doing, given while they're folded away.
  * @returns The header row.
  */
@@ -45,6 +46,7 @@ function GroupHead({
   onToggle,
   onAdd,
   addLabel,
+  locked,
   activities = [],
 }: {
   name: string
@@ -53,6 +55,7 @@ function GroupHead({
   onToggle: () => void
   onAdd: () => void
   addLabel: string
+  locked?: string
   activities?: Activity[]
 }) {
   return (
@@ -81,10 +84,14 @@ function GroupHead({
       </button>
       <button
         type="button"
-        className="rail-more rail-add"
-        onClick={onAdd}
+        className={`rail-more rail-add${locked ? ' is-locked' : ''}`}
+        // `aria-disabled`, not `disabled`, so the tooltip still shows on hover.
+        aria-disabled={locked ? true : undefined}
+        onClick={() => {
+          if (!locked) onAdd()
+        }}
         aria-label={addLabel}
-        title={addLabel}
+        title={locked ?? addLabel}
       >
         ＋
       </button>
@@ -98,14 +105,17 @@ function GroupHead({
  * several chats, a flat list mixing them with paper threads stopped saying
  * which row was which. A thread's group is what it *is* — no paper, a chat;
  * a paper, a paper thread — never what was typed in it, so a chat opened by
- * the Papers ＋ whose `@` is deleted was in Chats all along. Papers shows only
- * once there is one. Each group folds on its caret, easing open and shut
- * (`ui/Fold`).
+ * the Papers ＋ whose `@` is deleted was in Chats all along. Each group folds
+ * on its caret, easing open and shut (`ui/Fold`).
+ *
+ * **All three groups always show**, empty or not (Patrick, 2026-12-29): each
+ * heading's ＋ is the way to add the first one. Papers used to wait for a
+ * paper, and Sources for the `sources` extra.
  *
  * **Then Sources** (v10.7.0, Patrick): the library sources the exploration
- * holds, a thread each, as a paper is. Always shown (its ＋ is the way to
- * add one: the Library modal, picking for this exploration), unless the
- * `sources` extra is missing. A source's row opens its home in front of the
+ * holds, a thread each, as a paper is. Its ＋ opens the Library modal,
+ * picking for this exploration; without the `sources` extra it is greyed,
+ * its tooltip saying what to install. A source's row opens its home in front of the
  * shell, which no chat row is lit behind; a chat's row puts the source away.
  * Its ⋮ takes it out of this exploration, the library keeping it.
  *
@@ -250,44 +260,38 @@ export default function ThreadList({
       <Fold open={chatsOpen}>
         <div className="thread-group">{chats.map((thread) => row(thread))}</div>
       </Fold>
-      {papers.length > 0 && (
-        <>
-          <GroupHead
-            name="Papers"
-            glyph="📄"
-            open={papersOpen}
-            onToggle={() => setPapersOpen((open) => !open)}
-            onAdd={() => void dispatch(newGeneralChat({ forPaper: true }))}
-            addLabel="Find a paper: a chat with @ typed, ready to search"
-            activities={papersOpen ? [] : activityOf(papers)}
-          />
-          <Fold open={papersOpen}>
-            <div className="thread-group">{papers.map((thread) => row(thread))}</div>
-          </Fold>
-        </>
-      )}
-      {libraryReady && (
-        <>
-          <GroupHead
-            name="Sources"
-            glyph="📚"
-            open={sourcesOpen}
-            onToggle={() => setSourcesOpen((open) => !open)}
-            onAdd={() => {
-              requestLibrary(true)
-              onNavigate?.()
-            }}
-            addLabel="Add a source: a book, PDF or web page from your library, or a new one"
-            activities={sourcesOpen ? [] : activityOf(sources)}
-          />
-          <Fold open={sourcesOpen}>
-            <div className="thread-group">
-              {/* Empty, the heading's ＋ says enough (Patrick). */}
-              {sources.map((thread) => sourceRow(thread))}
-            </div>
-          </Fold>
-        </>
-      )}
+      {/* Empty, a heading's ＋ says enough (Patrick). */}
+      <GroupHead
+        name="Papers"
+        glyph="📄"
+        open={papersOpen}
+        onToggle={() => setPapersOpen((open) => !open)}
+        onAdd={() => void dispatch(newGeneralChat({ forPaper: true }))}
+        addLabel="Find a paper: a chat with @ typed, ready to search"
+        activities={papersOpen ? [] : activityOf(papers)}
+      />
+      <Fold open={papersOpen}>
+        <div className="thread-group">{papers.map((thread) => row(thread))}</div>
+      </Fold>
+      <GroupHead
+        name="Sources"
+        glyph="📚"
+        open={sourcesOpen}
+        onToggle={() => setSourcesOpen((open) => !open)}
+        onAdd={() => {
+          requestLibrary(true)
+          onNavigate?.()
+        }}
+        addLabel="Add a source: a book, PDF or web page from your library, or a new one"
+        locked={libraryReady ? undefined : needsExtra('sources', 'Your library')}
+        activities={sourcesOpen ? [] : activityOf(sources)}
+      />
+      <Fold open={sourcesOpen}>
+        {/* Without the extra a source can't be opened: the heading alone. */}
+        <div className="thread-group">
+          {libraryReady && sources.map((thread) => sourceRow(thread))}
+        </div>
+      </Fold>
     </nav>
   )
 }

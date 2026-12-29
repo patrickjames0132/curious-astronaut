@@ -277,6 +277,13 @@ export default function SideBar({
   // A folded exploration's papers and sources at work show on its own row.
   const activityOf = useActivity()
   const records = useAppSelector((state) => state.explorations.byId)
+  // The 🔭 sparkles for anything still going on in any exploration
+  // (2026-12-29, Patrick): an answer coming, or a paper or source at work,
+  // whatever a row below would show. Until then only chats set it off.
+  const anyWorking =
+    workingSessionIds.length > 0 ||
+    activityOf(Object.values(records).flatMap((record) => record.threads)).length > 0
+  const explorationsLabel = anyWorking ? 'Explorations — still working' : 'Explorations'
   // The library at work (Patrick, 2026-12-17): a source embedding. (Nova
   // answering about a source said so here too until v10.7.0, when a source's
   // chats became its exploration's, whose row shows it.)
@@ -383,9 +390,9 @@ export default function SideBar({
         // Exploration above starts one. It folded, with a ＋, v10.0–v10.6.
         <p className="rail-heading rail-heading-glyph">
           <span className="rail-glyph" aria-hidden="true">
-            {/* Sparkling while an answer is still coming, as the folded
+            {/* Sparkling while anything is still working, as the folded
                 rail's telescope does (v9.75.0, Patrick). */}
-            {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
+            {anyWorking ? <TelescopeSparkles /> : '🔭'}
           </span>
           Explorations
         </p>
@@ -455,29 +462,21 @@ export default function SideBar({
           <button
             type="button"
             className={`rail-item rail-explorations-btn${explorationsDialogOpen ? ' active' : ''}`}
-            aria-label={
-              workingSessionIds.length > 0
-                ? 'Explorations — an answer is still coming'
-                : 'Explorations'
-            }
+            aria-label={explorationsLabel}
             aria-haspopup="dialog"
             aria-expanded={explorationsDialogOpen}
             aria-controls={explorationsDialogId}
-            title={
-              workingSessionIds.length > 0
-                ? 'Explorations — an answer is still coming'
-                : 'Explorations'
-            }
+            title={explorationsLabel}
             onClick={() => setQuickChatsOpen(true)}
           >
             {/* 🔭, the explorations' own mark (v9.65.0, Patrick), here, on the
                 rail's heading and in the dock's menu, as 📚 is the library's. */}
-            {/* While an answer is still coming in any exploration, gold
+            {/* While anything is still working in any exploration, gold
                 sparkles twinkle about the telescope (Patrick, 2026-12-17):
-                the folded rail's stand-in for the rows' three dots, which it
-                hides. */}
+                the folded rail's stand-in for the rows' three dots and
+                status words, which it hides. */}
             <span className="rail-glyph" aria-hidden="true">
-              {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
+              {anyWorking ? <TelescopeSparkles /> : '🔭'}
             </span>
           </button>
         )}
@@ -496,7 +495,7 @@ export default function SideBar({
             <div className="explorations-dialog-header">
               <p className="rail-heading rail-heading-glyph">
                 <span className="rail-glyph" aria-hidden="true">
-                  {workingSessionIds.length > 0 ? <TelescopeSparkles /> : '🔭'}
+                  {anyWorking ? <TelescopeSparkles /> : '🔭'}
                 </span>
                 Explorations
               </p>

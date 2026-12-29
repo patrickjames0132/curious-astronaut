@@ -34,8 +34,10 @@ source's row opens it on its home in front of the exploration
 *Remove* (`sourceLeft`, in red; its tooltip says the library keeps it), through `SessionRow`'s
 `menu` prop, which replaces the built-in Rename / Re-summarize / Delete.
 The group's ＋ opens the Library to pick from (`requestLibrary(true)`).
-The group shows only with the `sources` add-on installed; empty, it is
-its heading and ＋ alone. A chat row
+**All three groups always show** (Patrick, 2026-12-29), an empty one as
+its heading and ＋ alone, since the ＋ is the way to add the first one.
+Papers used to go with its last paper, and Sources without the `sources`
+add-on; now its ＋ is greyed there, its tooltip saying what to install. A chat row
 clicked while a source is in front becomes the dock's chat and closes the
 source, rather than landing full screen behind it.
 
@@ -46,8 +48,8 @@ explorations, each source a row with a hidden space of chats. See
 `library/README.md`.
 
 **Explorations is a plain heading** (v10.7.0, Patrick): 🔭 and the word,
-lined up under New Exploration's ⊕, the 🔭 sparkling while an answer is
-still coming. From v10.0.0 to v10.6 it was a folding section
+lined up under New Exploration's ⊕, the 🔭 sparkling while anything in an
+exploration is still working. From v10.0.0 to v10.6 it was a folding section
 (`RailSection.tsx`, gone) with its own ＋, sharing the rail's height with
 the Library's section; with the Library back in the bottom band there was
 nothing to fold it against, and New Exploration above starts one. Folded,
@@ -157,7 +159,7 @@ who'd used it for a search had to clear it to talk about anything else, so
 an exploration can hold several chats now — and once it could, a flat list
 mixing them with paper threads stopped saying which row was which.
 `ThreadList` groups them: **Chats** (threads with no paper) then **Papers**
-(one per paper opened; the header shows once there is one), each header a
+(one per paper opened), each header a
 caret that folds the group and a ＋ on hover. The group eases open and shut
 through `ui/Fold`, as the exploration's whole list does.
 
@@ -232,8 +234,10 @@ is its exploration's (`working`), its rows' dots and the 🔭's sparkles; the
 heading.
 
 The collapsed rail’s Explorations icon opens the same exploration tree in a
-compact modal beside the rail. While any exploration's answer is still coming
-(the rows' three dots, which folding hides), three gold sparkles twinkle
+compact modal beside the rail. While anything in any exploration is still
+working (`SideBar`'s `anyWorking`: an answer coming, or a paper or source at
+work, so whatever the rows' dots and status words show, which folding hides;
+only answers until 2026-12-29), three gold sparkles twinkle
 about the 🔭 (`TelescopeSparkles.tsx`, Patrick, 2026-12-17, the sibling of
 Skylab's bubbling beaker): each fades in from nothing as it grows and turns,
 twinkles at its brightest with a glow, and fades away, a third of a cycle

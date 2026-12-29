@@ -305,6 +305,8 @@
 
 ## UI & rendering polish
 
+- `v10.35.0` [Chats, Papers and Sources always show in the rail, empty or not](ui-polish/v10.35.0-rail-groups-always-show.md)
+- `v10.35.0` [The 🔭 sparkles for any activity in an exploration, not only a chat](ui-polish/v10.35.0-the-telescope-sparkles-for-any-activity.md)
 - `v10.34.0` [Skills live in the data folder, not a setting; no Nova flashing by the ✕; the Library's Nova is Skills' size](ui-polish/v10.34.0-skills-in-the-data-folder.md)
 - `v10.33.0` [Figure scout joins the agents, and a feature shows its agent's model](ui-polish/v10.33.0-figure-scout-in-agents.md)
 - `v10.32.1` [Nova teleports between a dialog's middle and its header; Skylab's large Nova opens the chat; Nova in Settings](ui-polish/v10.32.1-one-nova-at-a-time.md)

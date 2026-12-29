@@ -320,6 +320,13 @@
 .rail-add {
   font-size: 13px;
 }
+/* Sources' ＋ without the `sources` extra, as the Library's item is. */
+.rail-add.is-locked,
+.rail-add.is-locked:hover {
+  color: var(--muted);
+  background: transparent;
+  cursor: not-allowed;
+}
 .thread-group {
   margin-left: 8px;
 }

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.34.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.35.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -939,22 +939,19 @@ than deleted so the plan doesn't get re-proposed.
       and a source each have one. Takes in **What a near-empty exploration
       shows** (Patrick, 2026-12-23, the follow-up to Sources in Explorations,
       v10.7.0): the home is also the answer for an exploration with nothing
-      in it yet, or with only one of chats, papers and sources. What the home
-      holds, and whether New Exploration opens it or keeps the landing chat,
-      is to settle with Patrick first. Not started.
-
-- [ ] **Chats, Papers and Sources always show in the rail** — from Patrick,
-      2026-12-29. An exploration's Papers group shows only once it holds a
-      paper, and goes when the last one is deleted; Sources is missing
-      without the `sources` extra. All three should always be there, empty
-      or not, since each heading's ＋ is the way to add the first one.
-
-- [ ] **The 🔭 sparkles for any activity in an exploration** — from Patrick,
-      2026-12-29. It sparkles only while a chat is answering or drawing. A
-      paper or source at work (a course being taught, criticisms being
-      gathered, a graph building, a source re-chunking: the rail's status
-      words, v10.31.0) should set it off too, on the rail's heading, the
-      folded rail's button and its popover.
+      in it yet, or with only one of chats, papers and sources. On hold
+      while Patrick thinks it over (2026-12-29). Claude's suggestions, none
+      of them settled:
+      - **What it holds:** the title, a box to ask Nova something, then
+        Chats, Papers and Sources as three groups of cards, each with its ＋,
+        and a status word on anything still working. An empty group shows
+        one line on how to start.
+      - **When it opens:** every time an exploration's name is clicked in the
+        rail, the one on screen included. A chat, paper or source clicked
+        under it still opens straight away.
+      - **New Exploration keeps the landing chat**, so a question can be
+        typed at once; the home takes over once the exploration holds
+        something.
 
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once

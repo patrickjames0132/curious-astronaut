@@ -289,7 +289,7 @@ it('sparkles about the telescope while an exploration is still answering, open o
   expect(idle.textContent).toBe('🔭')
   cleanup()
   await setup(false, true)
-  const working = screen.getByRole('button', { name: 'Explorations — an answer is still coming' })
+  const working = screen.getByRole('button', { name: 'Explorations — still working' })
   // The emoji itself stays; three sparkles twinkle about it.
   expect(working.textContent).toBe('🔭')
   expect(working.querySelectorAll('.telescope-sparkle')).toHaveLength(3)
@@ -298,6 +298,33 @@ it('sparkles about the telescope while an exploration is still answering, open o
   await setup(true, true)
   const heading = document.querySelector('.rail-sessions .rail-heading')!
   expect(heading.querySelectorAll('.telescope-sparkle')).toHaveLength(3)
+})
+
+it('sparkles about the telescope for a paper or a source at work too, not only a chat', async () => {
+  const { store, record } = await setup()
+  const sparkles = () =>
+    document.querySelectorAll('.rail-sessions .rail-heading .telescope-sparkle').length
+  const paper = store
+    .getState()
+    .explorations.byId[record.id].threads.find((thread) => thread.identity)!
+  expect(sparkles()).toBe(0)
+  let release = () => {}
+  act(() => {
+    release = markBusy(`knowledge:${paper.id}:node`)
+  })
+  expect(sparkles()).toBe(3)
+  // Left for another exploration, it's still going on.
+  act(() => {
+    store.dispatch(explorationOpened(newExploration('other')))
+  })
+  expect(sparkles()).toBe(3)
+  act(() => release())
+  expect(sparkles()).toBe(0)
+  act(() => {
+    store.dispatch(sourcesAdded({ sources: [{ id: 'book1', title: 'Deep Learning' }] }))
+    store.dispatch(rechunkingSet({ id: 'book1' }))
+  })
+  expect(sparkles()).toBe(3)
 })
 
 it('says Embedding… on the Library while a source embeds, letters rising open or folded', async () => {
@@ -342,6 +369,40 @@ it('marks each group still: 💬 Chats, 📄 Papers, 📚 Sources', async () => 
     ['Sources', '📚'],
   ])
     expect(screen.getByRole('button', { name: `Collapse ${name}` }).textContent).toContain(glyph)
+})
+
+it('keeps Papers when its last paper goes', async () => {
+  await setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Options for Graph paper' }))
+  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ })))
+  await waitFor(() => expect(screen.queryByText('Graph paper')).toBeNull())
+  for (const name of ['Chats', 'Papers', 'Sources'])
+    expect(screen.getByRole('button', { name: `Collapse ${name}` })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Find a paper/ })).toBeTruthy()
+})
+
+it('greys the Sources ＋ without its add-on, saying what to install', async () => {
+  const readiness = await import('../../src/setup/readiness')
+  const probe = vi.spyOn(globalThis, 'fetch')
+  probe.mockResolvedValue(
+    new Response(JSON.stringify({ agents: {}, extras: { sources: false } }), {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+  await readiness.refreshReadiness()
+  try {
+    await setup()
+    const asked = vi.fn()
+    window.addEventListener(LIBRARY_OPEN_EVENT, asked)
+    const add = screen.getByRole('button', { name: /^Add a source/ })
+    fireEvent.click(add)
+    window.removeEventListener(LIBRARY_OPEN_EVENT, asked)
+    expect(asked).not.toHaveBeenCalled()
+    expect(add.title).toContain('curious-astronaut[sources]')
+  } finally {
+    probe.mockRejectedValue(new Error('offline'))
+    await readiness.refreshReadiness() // back to unknown, which reads as ready
+  }
 })
 
 it('lists the exploration’s sources under Sources, each opening on its home', async () => {
