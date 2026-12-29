@@ -515,15 +515,22 @@ button.skylab-crumb:focus-visible {
   transform: translateX(-8px);
   filter: drop-shadow(0 0 10px var(--skylab-glow));
 }
-/* Clickable, it asks Nova (`SkylabNova`): the glow says so under the pointer,
-   and breathes while Nova is answering. */
+/* Clickable, it asks Nova (`SkylabNova`): the glow turns green under the
+   pointer (Patrick, 2026-12-29), and breathes purple while Nova is answering.
+   Every colour a glow here moves between is a `color-mix`, a full one at
+   100%: Chrome gets the blend from a `color-mix` to a plain hex wrong inside
+   a `drop-shadow`, and flashes green on the way (docs/bugs). */
 .skylab-nova-ask {
+  --nova-lit: #2ee06a;
   display: grid;
   padding: 0;
   border: 0;
   border-radius: 24px;
   background: none;
   cursor: pointer;
+}
+:root[data-theme='light'] .skylab-nova-ask {
+  --nova-lit: #16a34a;
 }
 .skylab-nova-ask .skylab-nova {
   transition:
@@ -533,10 +540,10 @@ button.skylab-crumb:focus-visible {
 .skylab-nova-ask:hover .skylab-nova,
 .skylab-nova-ask:focus-visible .skylab-nova {
   transform: translateX(-8px) scale(1.05);
-  filter: drop-shadow(0 0 16px var(--skylab-ink));
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--nova-lit) 100%, transparent));
 }
 .skylab-nova-ask:focus-visible {
-  outline: 2px solid var(--skylab-ink);
+  outline: 2px solid var(--nova-lit);
   outline-offset: 4px;
 }
 .skylab-nova-ask.thinking:not(:hover) .skylab-nova {
@@ -544,7 +551,7 @@ button.skylab-crumb:focus-visible {
 }
 @keyframes skylab-nova-thinking {
   to {
-    filter: drop-shadow(0 0 18px var(--skylab-ink));
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--skylab-ink) 100%, transparent));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -637,10 +644,16 @@ button.skylab-crumb:focus-visible {
 @keyframes skylab-brew-glow {
   0%,
   100% {
-    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--skylab-ink) 50%, transparent));
+    /* Two shadows, as at 50%: a missing one is filled in as plain
+       transparent, which blends wrong the same way. */
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--skylab-ink) 50%, transparent))
+      drop-shadow(0 0 0 color-mix(in srgb, var(--skylab-ink) 1%, transparent));
   }
   50% {
-    filter: drop-shadow(0 0 6px var(--skylab-ink)) drop-shadow(0 0 10px var(--skylab-ink));
+    /* Full colours as 100% mixes, or Chrome's blend turns green on the way
+       (`.skylab-nova-ask` above). */
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--skylab-ink) 100%, transparent))
+      drop-shadow(0 0 10px color-mix(in srgb, var(--skylab-ink) 100%, transparent));
   }
 }
 .skylab-bubble:nth-child(2) {

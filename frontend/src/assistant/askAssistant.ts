@@ -44,7 +44,7 @@ import type {
 } from '../api'
 import type { AppDispatch, RootState } from '../store'
 import { paperTag } from '../store/chats'
-import type { ThreadRecord } from '../store/explorations'
+import { dockChatSet, generalChatAdded, type ThreadRecord } from '../store/explorations'
 import {
   answerFailed,
   chatBeatAdded,
@@ -178,6 +178,25 @@ export function clearAssistantChat(key: string) {
 }
 
 /**
+ * The chat an ask writes to: the one on screen, or with none left in the
+ * exploration (its only one found the paper and went, or they were deleted),
+ * a new one put in the dock. The bar starts its own before it asks; a button
+ * (Give Lecture, Explain, Simplify) comes straight here, and its answer used
+ * to go to a chat that didn't exist (2026-12-29).
+ *
+ * @returns The thunk; it gives the chat's key.
+ */
+export function chatToAsk() {
+  return (dispatch: AppDispatch, getState: () => RootState): string => {
+    const key = selectChatKey(getState())
+    if (key) return key
+    const started = dispatch(generalChatAdded()).payload
+    dispatch(dockChatSet(started))
+    return started
+  }
+}
+
+/**
  * Ask a tool's docked assistant, streaming the answer into the dock's chat.
  * Does nothing when `prepare` has nothing to ask over.
  *
@@ -218,7 +237,7 @@ export function streamAnswer(
   return async (dispatch: AppDispatch, getState: () => RootState): Promise<void> => {
     const { question, provider, sourceIds } = request
     const tool = tag?.tool ?? 'general'
-    const key = selectChatKey(getState())
+    const key = dispatch(chatToAsk())
     // Supersede whatever this chat was answering, from whichever view: a new
     // message means the reader has moved on from the last one.
     const ctrl = supersede(key)
@@ -343,7 +362,7 @@ export function lectureAssistant(
       .find((item) => item.id === threadId)
     const stream = thread ? prepare(thread) : null
     if (!thread || !stream) return
-    const key = selectChatKey(getState())
+    const key = dispatch(chatToAsk())
     const ctrl = supersede(key)
     dispatch(conversationEnsured(key))
     const streamId = `${tool}:${nanoid()}`

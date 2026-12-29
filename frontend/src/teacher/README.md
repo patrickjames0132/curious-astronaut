@@ -98,7 +98,9 @@ rather than by a call from the bar.
 exploration's chats were deleted, or its only one was a search box and went
 when the paper it found opened (`store/chats`'s `searchOnly`). The bar stays
 usable: a question sent starts a chat (`newDockChat`) and is asked there
-once the panel has it (`queuedAsk`), through the ordinary send path. Opening a paper from such a
+once the panel has it (`queuedAsk`), through the ordinary send path. A button
+that asks for the reader (Give Lecture, Explain, Simplify) starts one too, in
+the ask itself (`assistant/askAssistant`'s `chatToAsk`, 2026-12-29). Opening a paper from such a
 chat doesn't open the dock either, as following a real conversation does:
 there's nothing to keep in view. Lectures are ordinary
 chat replies with beats, including real figures and citations. (A `/lecture`

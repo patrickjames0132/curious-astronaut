@@ -146,7 +146,7 @@ How it fits together:
   Nova stays where it is and docks beside it like any view (right, bottom or
   floating). While it's closed, its astronaut floats over an open note;
   with nothing open, the large Nova there is what you click (`SkylabNova`,
-  Patrick: two of Nova looked odd), and the floating chat pops out of it.
+  Patrick: two of Nova looked odd; it glows green under the pointer), and the floating chat pops out of it.
 - **The file on screen** is registered by its editor (`onScreen`): its
   path, its text as it stands (unsaved edits included), the cell in focus,
   and the edits an accepted proposal makes (a notebook's cells, a note's
