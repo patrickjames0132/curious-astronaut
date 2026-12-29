@@ -1,8 +1,27 @@
 # `atlas` (backend package root)
 
-This README covers what lives directly at this level — `config.py` and
-`optional.py`. `app.py` and `cli.py` will get sections here once they're
+This README covers what lives directly at this level — `request_guard.py`,
+`config.py` and `optional.py`. `app.py` and `cli.py` will get sections here once they're
 ported (Phase 5).
+
+## `request_guard.py` — keeping other websites out (v10.32.2)
+
+The app has no login, and listening on `127.0.0.1` doesn't keep websites out:
+a page open in the reader's browser sends its requests from the reader's own
+machine. So every request is checked before its route runs, and refused with
+a 403 when it
+
+- **names a host that isn't ours** (any path): not `localhost`, an IP address
+  or one of `server.allowed_hosts`. This stops DNS rebinding, where a site
+  points its own domain here and becomes "same-origin" with the app;
+- **comes from another origin** (`/api` only), by `Origin`, or by
+  `Sec-Fetch-Site` where a browser sends no `Origin`.
+
+**Don't add CORS headers to `/api`.** Its answers include the reader's keys,
+and nothing needs them: the app's pages are same-origin, and the Vite dev
+server proxies, keeping the browser's `Host` (`changeOrigin: false`) so it
+passes too. Only the built `/assets` are open to any origin, for the widget
+frame. `test/curious_astronaut/test_request_guard.py` holds all this.
 
 ## `optional.py` — importing what only some installs have
 

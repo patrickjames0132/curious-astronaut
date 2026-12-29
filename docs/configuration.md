@@ -272,6 +272,11 @@ are the `lookout` section's; a file from before it gets the entry at load, carry
 
 ## `server` — Flask + conversation policy
 
+- **`allowed_hosts: []`** (v10.32.2) — extra names the app may be opened at,
+  for hosting it behind a domain. `localhost` and IP addresses always work.
+  Any other name is refused, because a website can point its own domain at
+  your machine and have your browser treat the app as part of that site.
+  Optional: a config without it has none.
 - **`history_turns: 8`** — each chat (graph Q&A and library chat, separate
   stores) keeps its last 8 user+assistant pairs as context, persisted only
   on success and trimmed after each turn. The whole retained window is

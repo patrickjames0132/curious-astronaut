@@ -58,7 +58,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:5000',
+      // Keeping the browser's own Host (Vite's shorthand rewrites it), or the
+      // API's guard takes the dev server for another site (v10.32.2,
+      // request_guard.py).
+      '/api': { target: 'http://127.0.0.1:5000', changeOrigin: false },
     },
   },
   // Vitest. The suite lives in test/ (mirroring src/, like the backend's

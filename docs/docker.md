@@ -127,6 +127,11 @@ over `https` or a tunnel (SSH, SSM) to `127.0.0.1`, never plain http across
 a network: the token, your notes and your code would travel readable. The
 AWS recipe is Skylab's stage 8 in `OnePager.md`.
 
+**Hosting the app itself under a domain name** needs that name in
+`config.json`'s `server.allowed_hosts` (v10.32.2); it answers to `localhost`
+and IP addresses without it. The app has no login, so put one in front of it:
+anyone who can open it can read its settings.
+
 ### What's in the image
 
 Built with the `pdf`, `corpus` and `lab` extras (PDF figures, the offline S2

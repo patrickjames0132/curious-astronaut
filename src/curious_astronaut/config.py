@@ -1068,6 +1068,13 @@ class ServerConfig(ConfigModel):
         description="Verbose (DEBUG-level) logging, including the arXiv client's "
         "per-page requests."
     )
+    allowed_hosts: list[str] = Field(
+        default_factory=list,
+        description="Extra host names the app may be opened at, e.g. "
+        "'astronaut.example.com' when it's hosted behind a domain. localhost and "
+        "IP addresses always work; any other name is refused, or a website could "
+        "point its own domain at the app and read it (v10.32.2).",
+    )
     history_turns: PositiveInt = Field(
         description="Past user+assistant turn pairs each chat keeps as context. "
         "The whole retained window is re-sent to the model on every follow-up, "
