@@ -344,6 +344,7 @@ export type PrepareLecture = (
  * @param request The thread, and the user turn's words ("Guide me through…").
  * @param request.threadId The thread.
  * @param request.question What the user turn shows.
+ * @param request.placedFrom Where it was sent from, when that was elsewhere.
  * @param prepare How the tool streams it.
  * @param onBeat Told each beat as it lands, its index, and the answer's index
  *        in the chat (the Reader lights the first).
@@ -351,7 +352,7 @@ export type PrepareLecture = (
  */
 export function lectureAssistant(
   tool: AssistantTool,
-  request: { threadId: string; question: string },
+  request: { threadId: string; question: string; placedFrom?: TurnTag | 'general' },
   prepare: PrepareLecture,
   onBeat?: (beat: Beat, index: number, answer: number) => void,
 ) {
@@ -367,7 +368,12 @@ export function lectureAssistant(
     dispatch(conversationEnsured(key))
     const streamId = `${tool}:${nanoid()}`
     dispatch(streamStarted(streamId, key))
-    dispatch(turnStarted(question, key, undefined, false, { tag: paperTag(thread, tool) }))
+    dispatch(
+      turnStarted(question, key, undefined, false, {
+        tag: paperTag(thread, tool),
+        placedFrom: request.placedFrom,
+      }),
+    )
     // Said at the top of its bubble, by the timer, as the Citation Graph's
     // chat says it (Patrick): "Answered as a lecture".
     dispatch(turnRouted('lecture', key))

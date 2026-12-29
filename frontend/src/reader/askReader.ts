@@ -205,14 +205,24 @@ export function courseNames(thread: ThreadRecord): { known: string[]; learning: 
  * @param request.provider The thread's provider.
  * @param request.question The user turn's words: what was typed, when it was
  *        asked in the chat; else the button's.
+ * @param request.placedFrom Where it was sent from, when that was elsewhere.
  * @returns The thunk.
  */
-export function guideReader(request: { threadId: string; provider: Provider; question?: string }) {
+export function guideReader(request: {
+  threadId: string
+  provider: Provider
+  question?: string
+  placedFrom?: AssistantQuestion['placedFrom']
+}) {
   return (dispatch: AppDispatch, getState: () => RootState) =>
     dispatch(
       lectureAssistant(
         'reader',
-        { threadId: request.threadId, question: request.question ?? LECTURE_ASK },
+        {
+          threadId: request.threadId,
+          question: request.question ?? LECTURE_ASK,
+          placedFrom: request.placedFrom,
+        },
         (thread) => {
           const paper = documentRef(thread)
           if (!paper) return null
@@ -278,6 +288,7 @@ export function askOrGuideReader(request: AssistantQuestion) {
             threadId: request.threadId,
             provider: request.provider,
             question: request.question,
+            placedFrom: request.placedFrom,
           }),
         )
         return

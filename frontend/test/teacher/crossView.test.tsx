@@ -13,11 +13,15 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { ChatMsg, GraphResponse } from '../../src/api'
+import { askOrGuideReader } from '../../src/reader/askReader'
+import { SKYLAB_OPEN_EVENT } from '../../src/skylab/openRequest'
+import { showFile } from '../../src/skylab/onScreen'
+import { skylabTag } from '../../src/store/chats'
 import { createMap, withChildren } from '../../src/knowledge/model'
 import explorations, {
   explorationOpened,
@@ -259,7 +263,7 @@ describe('where a message is about (stage 4b)', () => {
     // says both ends in words.
     const instead = screen.getByRole('button', { name: 'Ask from General instead' })
     expect(instead.getAttribute('title')).toBe(
-      'Nova took this as a question about Playing Atari in the Reader. ' +
+      'Asked as a question about Playing Atari in the Reader. ' +
         'Click to ask it as a general question instead.',
     )
     fireEvent.click(instead)
@@ -437,6 +441,42 @@ describe('where a message is about (stage 4b)', () => {
     expect(now.activeThreadId).toBe('atari')
     const [asked] = selectConversation(store.getState()).chat
     expect(asked.tag).toMatchObject({ threadId: 'atari', tool: 'graph' })
+    // Nova chose the place, so the way back is offered here too (Patrick,
+    // 2026-12-29).
+    expect(asked.placedFrom).toBe('general')
+    const general = vi
+      .spyOn(api, 'streamAskSources')
+      .mockImplementation(async (_body, handlers) => {
+        handlers.onToken('From the chat.')
+      })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask from General instead' }))
+    await screen.findByText('From the chat.')
+    expect(general).toHaveBeenCalledOnce()
+    expect(lecture).toHaveBeenCalledOnce()
+    expect(store.getState().explorations.byId.x.activeThreadId).not.toBe('atari')
+  })
+
+  it('keeps where a guided read was asked from, for its way back', async () => {
+    const store = chatWithPaper()
+    vi.spyOn(api, 'routeReaderMessage').mockResolvedValue({ target: 'guide' })
+    vi.spyOn(api, 'streamGuideReader').mockResolvedValue(undefined)
+    // As the Reader's panel asks it on arrival.
+    await act(async () => {
+      await store.dispatch(
+        askOrGuideReader({
+          threadId: 'atari',
+          question: 'Walk me through the Atari paper',
+          provider: 'claude',
+          placedFrom: 'general',
+        } as Parameters<typeof askOrGuideReader>[0]),
+      )
+    })
+    const [asked] = selectConversation(store.getState()).chat
+    expect(asked).toMatchObject({
+      tag: { threadId: 'atari', tool: 'reader' },
+      placedFrom: 'general',
+    })
+    expect(screen.getByRole('button', { name: 'Ask from General instead' })).toBeTruthy()
   })
 
   it('asks no router when there is no other paper the message could mean', async () => {
@@ -457,5 +497,120 @@ describe('where a message is about (stage 4b)', () => {
     ask('Hello there')
     await screen.findByText('Hello.')
     expect(place).not.toHaveBeenCalled()
+  })
+})
+
+describe('editing a question asked in another view (2026-12-29)', () => {
+  const NOTE = skylabTag('RL/notes.md')
+
+  /** Edit the chat's question asked beside another view, and resend it.
+   * @param words The edited words.
+   */
+  function edit(words: string) {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit question' }).at(-1)!)
+    const field = screen.getByRole('textbox', { name: 'Edit your question' })
+    fireEvent.change(field, { target: { value: words } })
+    fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
+  }
+
+  /** The chat as it stands.
+   * @param store The store.
+   * @returns Its turns.
+   */
+  const turns = (store: ReturnType<typeof mount>) => selectConversation(store.getState()).chat
+
+  it('goes to the graph it was asked beside, asks it there, and offers the way back', async () => {
+    const store = mount()
+    vi.spyOn(api, 'routeMessage').mockResolvedValue({
+      target: 'answer',
+      framing: 'summary',
+      scope: 'screen',
+      year_from: null,
+      year_to: null,
+    })
+    vi.spyOn(api, 'streamAsk').mockImplementation(async (_body, handlers) => {
+      handlers.onToken('BERT did.')
+    })
+    const general = vi
+      .spyOn(api, 'streamAskSources')
+      .mockImplementation(async (_body, handlers) => {
+        handlers.onToken('From the chat.')
+      })
+    edit('Which came last?')
+    await screen.findByText('BERT did.')
+    const record = () => store.getState().explorations.byId.x
+    expect(record().activeThreadId).toBe('paper')
+    // The old exchange went; the edit took its place, with its tag.
+    expect(turns(store)).toHaveLength(4)
+    expect(turns(store)[2]).toMatchObject({
+      text: 'Which came last?',
+      tag: { threadId: 'paper', tool: 'graph' },
+      placedFrom: 'general',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask from General instead' }))
+    await screen.findByText('From the chat.')
+    expect(general).toHaveBeenCalledOnce()
+    expect(record().activeThreadId).not.toBe('paper')
+  })
+
+  it('opens Skylab at its file and keeps the chat whole until the edit is asked', async () => {
+    const store = mount([
+      { role: 'user', text: 'Why does it fail?', tag: NOTE },
+      { role: 'assistant', text: 'A typo.' },
+    ])
+    vi.spyOn(api, 'readSkylabNote').mockResolvedValue({} as never)
+    vi.spyOn(api, 'fetchSkylabChats').mockResolvedValue({
+      explorations: [],
+      home: null,
+    } as never)
+    const stream = vi.spyOn(api, 'streamAskSkylab').mockImplementation(async (_body, handlers) => {
+      handlers.onToken('A missing import.')
+    })
+    const opened = vi.fn()
+    window.addEventListener(SKYLAB_OPEN_EVENT, opened)
+    edit('Why does it still fail?')
+    await waitFor(() => expect(opened).toHaveBeenCalledOnce())
+    window.removeEventListener(SKYLAB_OPEN_EVENT, opened)
+    expect(opened.mock.calls[0][0].detail).toBe('RL/notes.md')
+    expect(turns(store)[0].text).toBe('Why does it fail?')
+    // Skylab arrives with the file on screen: the panel beside it asks.
+    cleanup()
+    const hide = showFile({ path: 'RL/notes.md', content: () => '# Notes' })
+    render(
+      <Provider store={store}>
+        <Teacher skylab />
+      </Provider>,
+    )
+    await screen.findByText('A missing import.')
+    hide()
+    expect(stream).toHaveBeenCalledOnce()
+    expect(turns(store)).toHaveLength(2)
+    expect(turns(store)[0]).toMatchObject({
+      text: 'Why does it still fail?',
+      tag: { tool: 'skylab', path: 'RL/notes.md' },
+      placedFrom: 'general',
+    })
+  })
+
+  it.each([
+    ['a Skylab file since deleted', NOTE],
+    ['a paper since removed', { threadId: 'gone', title: 'Gone', tool: 'reader' as const }],
+    ['a course that isn’t there', { ...TAG, tool: 'knowledge' as const }],
+  ])('asks it here with a new tag when its view is gone: %s', async (_name, tag) => {
+    const store = mount([
+      { role: 'user', text: 'What is it?', tag },
+      { role: 'assistant', text: 'Something.' },
+    ])
+    vi.spyOn(api, 'readSkylabNote').mockRejectedValue(new Error('gone'))
+    vi.spyOn(api, 'streamAskSources').mockImplementation(async (_body, handlers) => {
+      handlers.onToken('From the chat.')
+    })
+    edit('What was it?')
+    await screen.findByText('From the chat.')
+    expect(turns(store)).toHaveLength(2)
+    expect(turns(store)[0].text).toBe('What was it?')
+    expect(turns(store)[0].tag).toBeUndefined()
+    expect(turns(store)[0].placedFrom).toBeUndefined()
+    expect(screen.queryByRole('button', { name: /instead/ })).toBeNull()
   })
 })

@@ -284,7 +284,7 @@ view the lecture belongs to.
   answer, whose provenance line then reads "answered from background
   knowledge — nothing was searched" (or names the graph papers it cited).
 - **✎ edits a question in its bubble** when handed `onEdit` (the composer
-  hands it to every question the reader typed; editing one cuts the chat
+  hands it to every question, wherever it was asked; editing one cuts the chat
   there, `Teacher`'s `editQuestion`). The bubble's words become a spellchecked box —
   Enter or Resend sends, ⇧ Enter is a new line, Esc or Cancel puts it back —
   and only the reader's own words are edited: the `@` chips stay as chips.

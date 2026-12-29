@@ -46,8 +46,8 @@ import { offerName } from '../../skylab/handoff'
  *  its tooltip (Patrick's words). */
 const EDIT_HERE_LABEL = 'Chat from current page'
 const EDIT_HERE_HINT =
-  'Chat with Nova from the current page. Otherwise, Nova will respond to your chat as if ' +
-  'it’s on the original page the conversation began.'
+  'Chat with Nova from the current page. Otherwise, you go back to the page this was ' +
+  'asked on, and Nova answers there.'
 
 /**
  * Why a failed search never turned anything up, in plain words — "the budget
@@ -571,7 +571,8 @@ export default function ChatMessage({
   tagHint?: string
   /** Go where it was asked (undefined: the tag is plain text). */
   onTagOpen?: () => void
-  /** The router placed this question elsewhere (v9.0.0, stage 4b): ask it
+  /** The router placed this question elsewhere (v9.0.0, stage 4b), or it was
+   *  edited from elsewhere (2026-12-29): ask it
    *  where it was typed instead, named by `label`, `hint` its tooltip. */
   askInstead?: { label: string; hint: string; onAsk: () => void }
   /** Edit this question and send it again, the chat cut at it (undefined:
