@@ -670,12 +670,14 @@ than deleted so the plan doesn't get re-proposed.
       the lesson route (`_section_read`, a PDF part's first 12 pages), and a
       PDF part knows its pages, which can pick out its figures. The
       summarizer only writes short text today, so this is a new job for it.
-      To settle with Patrick:
-      - Does choosing the tutor replace the summary, or are both kept to
-        switch between?
-      - Sections are left out of automatic lesson writing because of cost
-        (`autoTutor.nextToWrite`). Should the cheaper summaries be included?
-      - A section longer than 12 pages: summarize all of it?
+      Settled with Patrick (2026-12-29):
+      - Choosing the tutor **replaces** the summary with its lesson.
+      - **Never automatic.** Nothing is written for a section, summary or
+        lesson, unless the reader explicitly asks: a large book could burn
+        through all their tokens. Automatic lesson writing keeps leaving
+        sections out (`autoTutor.nextToWrite`).
+      - A long section is summarized **whole**, past today's 12-page cut
+        (`PART_PAGES`, `PART_CHARS`).
 - [ ] **The pyramid's Foundational to Advanced arrow can mislead** (from
       Patrick's question, 2026-12-29: how does the graph decide?). Nothing
       judges difficulty. In the Foundations order a row is the longest chain
