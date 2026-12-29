@@ -284,6 +284,8 @@ const MENU_ICONS = {
     'M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z',
     'M9.8 8a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0z',
   ],
+  // A pushpin, crossed out as the hide eye is.
+  unpin: ['M6 2.5h4M6.8 2.5v4L5 9h6L9.2 6.5v-4M8 9v4.5', 'M3 13L13 3'],
   again: ['M13 8a5 5 0 1 1-1.46-3.54', 'M13 2.5v3h-3'],
   delete: ['M2.5 4.5h11', 'M6 4.5V2.8h4v1.7', 'M4 4.5l.7 9h6.6l.7-9', 'M6.8 7v4.5M9.2 7v4.5'],
 }
@@ -431,6 +433,7 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onQuick Stop writing its lesson with images and write it now,
  *   from the tutor's own knowledge (a quick response, v8.24.0).
  * @param props.onStop Stop writing its lesson (v9.78.0), from the footer.
+ * @param props.onUnpin Unpin its node; absent when it isn't pinned (v10.37.0).
  * @param props.onHide Take the item off the course, undoably (any but the paper).
  * @param props.onDelete Delete the item for good (any but the paper).
  * @param props.onHover Point at an item on the graph from its Connections row, or let go.
@@ -467,6 +470,7 @@ export default function KnowledgePanel({
   onRewrite,
   onQuick,
   onStop,
+  onUnpin,
   onHide,
   onDelete,
   onHover,
@@ -499,6 +503,7 @@ export default function KnowledgePanel({
   onRewrite: () => void
   onQuick: () => void
   onStop: () => void
+  onUnpin?: () => void
   onHide: (nodeId: string) => void
   onDelete: (nodeId: string) => void
   onHover?: (nodeId: string | null) => void
@@ -626,7 +631,7 @@ export default function KnowledgePanel({
   const canUnhide = canRebreak && missing.length > 0
   const canTakeOff = !isRoot
   const canHide = canTakeOff && !isSynthesis
-  const hasMenu = canRewrite || canRebreak || canTakeOff
+  const hasMenu = canRewrite || canRebreak || canTakeOff || !!onUnpin
   const confirmingNow = confirming?.nodeId === node.id ? confirming.action : null
   /**
    * Close the menu, then run its entry.
@@ -742,8 +747,19 @@ export default function KnowledgePanel({
                     Rewrite this lesson
                   </button>
                 )}
-                {canRewrite && (canHide || canUnhide) && (
+                {canRewrite && (onUnpin || canHide || canUnhide) && (
                   <div className="lesson-menu-rule" role="separator" />
+                )}
+                {onUnpin && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(onUnpin)}
+                    title="Unpin this node, so the layout can move it again"
+                  >
+                    <MenuIcon name="unpin" />
+                    Unpin this node
+                  </button>
                 )}
                 {canHide && (
                   <button
@@ -767,7 +783,7 @@ export default function KnowledgePanel({
                     Unhide {missing.length} {missing.length === 1 ? 'child' : 'children'}
                   </button>
                 )}
-                {(canRewrite || canHide || canUnhide) && (canRebreak || canTakeOff) && (
+                {(canRewrite || onUnpin || canHide || canUnhide) && (canRebreak || canTakeOff) && (
                   <div className="lesson-menu-rule" role="separator" />
                 )}
                 {canRebreak && (

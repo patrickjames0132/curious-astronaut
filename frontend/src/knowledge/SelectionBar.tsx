@@ -7,7 +7,8 @@
  * found it "really cluttered" at v9.78.0 (five pills on the legend in a
  * see-through fill, running under the lesson panel), so it ranks its
  * actions: the two it is for, ✓ I know these and ◆ Synthesize, come first;
- * then Rewrite (v9.83.0), Stop and Hide (an eye crossed out); Clear is a
+ * then Rewrite (v9.83.0), Stop, Unpin (v10.37.0, only with a pinned node
+ * picked) and Hide (an eye crossed out); Clear is a
  * small ✕, as Esc does. Since v9.83.0 every action is a pill of one size,
  * each in its own ink (Rewrite gold, Stop red, Hide grey): the quieter
  * word-marks read as another font and size beside the pills (Patrick).
@@ -74,6 +75,10 @@ export interface SelectionBarProps {
   rewriteCount?: number
   /** Write them (again). */
   onRewrite?: () => void
+  /** How many of the picked nodes are pinned (0 hides Unpin). */
+  unpinCount?: number
+  /** Unpin them, and no others (v10.37.0). */
+  onUnpin?: () => void
   /** How many can be hidden: everything picked but the paper. */
   hideCount?: number
   /** Hide them. */
@@ -103,6 +108,8 @@ export interface SelectionBarProps {
  * @param props.onStop Stop those lessons.
  * @param props.rewriteCount How many picked lessons Rewrite writes.
  * @param props.onRewrite Write them (again).
+ * @param props.unpinCount How many of them are pinned.
+ * @param props.onUnpin Unpin them, and no others.
  * @param props.hideCount How many can be hidden.
  * @param props.onHide Hide them.
  * @param props.onClear Drop the selection.
@@ -125,6 +132,8 @@ export default function SelectionBar({
   onStop,
   rewriteCount = 0,
   onRewrite,
+  unpinCount = 0,
+  onUnpin,
   hideCount = 0,
   onHide,
   onClear,
@@ -148,6 +157,7 @@ export default function SelectionBar({
       synthesisError,
       writingCount,
       rewriteCount,
+      unpinCount,
     ],
   )
 
@@ -272,6 +282,19 @@ export default function SelectionBar({
           <span className="stop-glyph" aria-hidden="true" />
           {!compact && 'Stop'}
           {badge(writingCount)}
+        </button>
+      )}
+      {unpinCount > 0 && (
+        <button
+          type="button"
+          className="knowledge-selection-mark unpin"
+          onClick={onUnpin}
+          aria-label={named('Unpin', unpinCount)}
+          title="Unpin these, so the layout can move them again. Other pinned nodes stay where you put them"
+        >
+          <MenuIcon name="unpin" />
+          {!compact && 'Unpin'}
+          {badge(unpinCount)}
         </button>
       )}
       {hidden ? (

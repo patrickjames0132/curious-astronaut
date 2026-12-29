@@ -98,6 +98,16 @@ it('offers Rewrite while any picked lesson isn’t being written (v9.83.0)', () 
   expect(screen.queryByRole('button', { name: /^Rewrite/ })).toBeNull()
 })
 
+it('offers Unpin only with a pinned node picked (v10.37.0)', () => {
+  room = 800
+  const onUnpin = vi.fn()
+  const { rerender } = render(<SelectionBar {...props(828)} />)
+  expect(screen.queryByRole('button', { name: /^Unpin/ })).toBeNull()
+  rerender(<SelectionBar {...props(828)} unpinCount={2} onUnpin={onUnpin} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Unpin, 2 of 3' }))
+  expect(onUnpin).toHaveBeenCalledTimes(1)
+})
+
 it('badges a pill with how many it acts on, only when fewer than the selection (v9.83.0)', () => {
   room = 800
   const { container, rerender } = render(

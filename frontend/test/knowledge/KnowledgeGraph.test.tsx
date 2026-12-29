@@ -9,7 +9,10 @@
 import { forwardRef, useImperativeHandle } from 'react'
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import KnowledgeGraph, { type KnowledgeGraphProps } from '../../src/knowledge/KnowledgeGraph'
+import KnowledgeGraph, {
+  type KnowledgeEngine,
+  type KnowledgeGraphProps,
+} from '../../src/knowledge/KnowledgeGraph'
 import { createMap, withChildren, withSwitched, withSynthesis } from '../../src/knowledge/model'
 import {
   LEVEL_GAP,
@@ -25,6 +28,7 @@ import {
   useGraphData,
   useHierarchyForce,
 } from '../../src/knowledge/look'
+import type { DragStep } from '../../src/graph/model'
 import { SELECTION_RING } from '../../src/graph/theme'
 import { PYRAMID_CURVE, SYNTHESIS_EDGE_DIM } from '../../src/knowledge/look'
 
@@ -43,6 +47,8 @@ const engine = vi.hoisted(() => ({
     onNodeClick?: (node: { id: string }, event?: { shiftKey: boolean }) => void
     linkColor?: (link: { source: string; target: string }) => string
     graphData?: { nodes: CanvasNode[] }
+    onNodeDrag?: (node: CanvasNode, translate: DragStep) => void
+    onNodeDragEnd?: (node: CanvasNode) => void
     linkCurvature?: (link: { source: string; target: string }) => number
   },
 }))
@@ -53,6 +59,7 @@ vi.mock('react-force-graph-2d', () => ({
       zoomToFit: engine.zoomToFit,
       centerAt: vi.fn(),
       d3Force: () => null,
+      d3ReheatSimulation: vi.fn(),
     }))
     return null
   }),
@@ -440,4 +447,40 @@ it('draws the pyramid: nodes start on their rows, and what is skipped fades', ()
   // A line to the next row is straight; one spanning two rows curves.
   expect(engine.props.linkCurvature!({ source: course.rootId, target: 'q learning' })).toBe(0)
   expect(engine.props.linkCurvature!({ source: course.rootId, target: 'mdps' })).toBe(PYRAMID_CURVE)
+})
+
+it('drags a selection together, and unpins only what is asked for (v10.37.0)', () => {
+  const course = withChildren(PAPER, PAPER.rootId, [
+    { name: 'Q-learning', why: 'w' },
+    { name: 'Experience replay', why: 'w' },
+  ])
+  const onPinned = vi.fn()
+  const engineRef: { current: KnowledgeEngine | null } = { current: null }
+  const { rerenderWith } = renderGraph(course, {
+    selected: new Set(['q learning', 'experience replay']),
+    onPinned,
+    engineRef,
+  })
+  const nodes = engine.props.graphData!.nodes
+  nodes.forEach((node, index) => Object.assign(node, { x: index * 100, y: 0 }))
+  const at = (id: string) => nodes.find((node) => node.id === id)!
+  const [paper, first, second] = [PAPER.rootId, 'q learning', 'experience replay'].map(at)
+  const from = second.x!
+
+  act(() => engine.props.onNodeDrag!(first, { x: 10, y: 5 }))
+  expect([second.x, second.y]).toEqual([from + 10, 5])
+  // Held still through the drag, but never counted as pinned.
+  expect(paper.fx).toBe(paper.x)
+  act(() => engine.props.onNodeDragEnd!(first))
+  expect(onPinned).toHaveBeenLastCalledWith(new Set([first.id, second.id]))
+  act(() => engine.props.onEngineStop?.())
+  expect(paper.fx).toBeUndefined()
+
+  act(() => engineRef.current!.unpin([first.id, paper.id]))
+  expect(onPinned).toHaveBeenLastCalledWith(new Set([second.id]))
+  expect([first.fx, second.fx]).toEqual([undefined, from + 10])
+
+  // A pinned node that leaves the course takes its pin with it.
+  rerenderWith(PAPER)
+  expect(onPinned).toHaveBeenLastCalledWith(new Set())
 })

@@ -69,9 +69,9 @@ export function pinNode(node: CanvasNode): void {
 }
 
 /**
- * Unpin every node.
+ * Unpin nodes.
  *
- * @param nodes The view's nodes.
+ * @param nodes The nodes: every one the view has, or some of them.
  */
 export function releaseNodes(nodes: CanvasNode[]): void {
   for (const node of nodes) {

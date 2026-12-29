@@ -18,19 +18,17 @@
  * Dragging a paper outside the selection moves just that paper.
  *
  * Only the selection moves. While a focus is held, a selected paper outside
- * it is dimmed and its ring hidden, so it stays behind (`visibleIds`). And
- * every other paper is held still for the length of the drag, and on past
- * the drop until the layout settles (`releaseHeld`, on engine stop): until
- * then the links, the links between papers above all, towed every paper
- * linked to the selection along behind it. Letting go on the drop itself
- * still did, since the drag leaves the sim hot (v8.22.0).
+ * it is dimmed and its ring hidden, so it stays behind (`visibleIds`). The
+ * drag itself, and holding every other paper still through it, is
+ * `useGroupDrag`, shared with the Knowledge Graph since v10.37.0.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Base, DragStep, VNode } from '../model'
+import { useGroupDrag } from './useGroupDrag'
 
 /** Arguments for {@link usePinning}. */
 export interface UsePinningArgs {
@@ -68,6 +66,8 @@ export interface PinningApi {
   releaseHeld: () => void
   /** Pin a node at its current position, or release it if already pinned. */
   togglePin: (id: string) => void
+  /** Unpin just these nodes, those of them that are pinned (v10.37.0). */
+  unpin: (ids: Iterable<string>) => void
   /** Unpin every node (keeps Timeline date columns when in Timeline). */
   releaseAll: () => void
 }
@@ -97,80 +97,17 @@ export function usePinning({
 
   const clearPins = useCallback(() => setPinned(new Set()), [])
 
-  /** The rest of a dragged paper's group: the other selected papers on show,
-   *  when it's selected; none otherwise. */
-  const companionsOf = useCallback(
-    (node: VNode): VNode[] =>
-      base && selectedIds.has(node.id)
-        ? base.nodes.filter(
-            (other) =>
-              other.id !== node.id &&
-              selectedIds.has(other.id) &&
-              (!visibleIds.current || visibleIds.current.has(other.id)),
-          )
-        : [],
-    [base, selectedIds, visibleIds],
-  )
-
-  // The papers held still during a group drag, with the pins they had before,
-  // to give back once the layout settles after the drop. Null otherwise.
-  const heldStill = useRef<Map<VNode, { fx?: number; fy?: number }> | null>(null)
-  // The paper under the pointer during a drag (every step reports it).
-  const dragging = useRef<VNode | null>(null)
-
-  /** Give the papers held still back their own pins. Called when the sim
-   *  settles after a group drop (v8.22.0): giving them back on the drop
-   *  itself, while the drag still had the sim hot, let the links tow them,
-   *  dimmed papers and all, after the group to wherever it landed. */
-  const releaseHeld = useCallback(() => {
-    for (const [other, pins] of heldStill.current ?? []) {
-      other.fx = pins.fx
-      other.fy = pins.fy
-    }
-    heldStill.current = null
-  }, [])
-
-  const onNodeDrag = useCallback(
-    (node: VNode, translate: DragStep) => {
-      const companions = companionsOf(node)
-      // A drag before the last drop has settled: its papers go back first,
-      // so this drag holds still exactly what it doesn't carry.
-      if (companions.length && !dragging.current) releaseHeld()
-      dragging.current = node
-      if (companions.length && base && !heldStill.current) {
-        const moving = new Set([node, ...companions])
-        heldStill.current = new Map()
-        for (const other of base.nodes) {
-          if (moving.has(other) || typeof other.x !== 'number') continue
-          heldStill.current.set(other, { fx: other.fx, fy: other.fy })
-          other.fx = other.x
-          other.fy = other.y
-        }
-      }
-      for (const other of companions) {
-        if (typeof other.x !== 'number' || typeof other.y !== 'number') continue
-        // Held where the drag puts them, like the dragged paper. In Timeline
-        // only the height moves: x belongs to the date column.
-        other.y += translate.y
-        other.fy = other.y
-        if (layout !== 'timeline') {
-          other.x += translate.x
-          other.fx = other.x
-        }
-      }
-    },
-    [companionsOf, base, layout, releaseHeld],
-  )
+  const { onNodeDrag, drop, releaseHeld, forgetHeld } = useGroupDrag<VNode>({
+    nodes: base?.nodes ?? null,
+    selectedIds,
+    visibleIds,
+    // In Timeline only the height moves: x belongs to the date column.
+    heightOnly: layout === 'timeline',
+  })
 
   const onNodeDragEnd = useCallback(
     (node: VNode) => {
-      // Everything held still stays held until the layout settles
-      // (`releaseHeld`, on engine stop); only the dropped papers are pinned.
-      dragging.current = null
-      const dropped = [node, ...companionsOf(node)]
-      // A paper dropped while still held from an earlier drag keeps this
-      // drop's pin, not the old one the release would give back.
-      for (const paper of dropped) heldStill.current?.delete(paper)
+      const dropped = drop(node)
       for (const paper of dropped) {
         if (layout === 'timeline') {
           // Keep the paper at its date column; the drag only sets its height.
@@ -187,34 +124,45 @@ export function usePinning({
         return next
       })
     },
-    [companionsOf, layout, nodeTimelineX],
+    [drop, layout, nodeTimelineX],
+  )
+
+  const unpin = useCallback(
+    (ids: Iterable<string>) => {
+      const freeing = new Set([...ids].filter((id) => pinned.has(id)))
+      if (!base || !freeing.size) return
+      const papers = base.nodes.filter((node) => freeing.has(node.id))
+      forgetHeld(papers)
+      for (const paper of papers) {
+        // In Timeline, keep the date-column x-pin; in Force, fully release.
+        paper.fx = layout === 'timeline' ? nodeTimelineX(paper) : undefined
+        paper.fy = undefined
+      }
+      setPinned((prev) => new Set([...prev].filter((id) => !freeing.has(id))))
+      fgRef.current?.d3ReheatSimulation?.()
+    },
+    [base, pinned, layout, nodeTimelineX, fgRef, forgetHeld],
   )
 
   const togglePin = useCallback(
     (id: string) => {
-      if (!base) return
-      const node = base.nodes.find((candidate) => candidate.id === id)
-      if (!node) return
       if (pinned.has(id)) {
-        // Unpin: in Timeline, keep the date-column x-pin; in Force, fully release.
-        node.fx = layout === 'timeline' ? nodeTimelineX(node) : undefined
-        node.fy = undefined
-        setPinned((prev) => {
-          const next = new Set(prev)
-          next.delete(id)
-          return next
-        })
-        fgRef.current?.d3ReheatSimulation?.()
-      } else {
-        node.fx = node.x
-        node.fy = node.y
-        setPinned((prev) => new Set(prev).add(id))
+        unpin([id])
+        return
       }
+      const node = base?.nodes.find((candidate) => candidate.id === id)
+      if (!node) return
+      // Held still after a group drag: this pin is its own, and stays.
+      forgetHeld([node])
+      node.fx = node.x
+      node.fy = node.y
+      setPinned((prev) => new Set(prev).add(id))
     },
-    [base, pinned, layout, nodeTimelineX, fgRef],
+    [base, pinned, unpin, forgetHeld],
   )
 
   const releaseAll = useCallback(() => {
+    forgetHeld()
     base?.nodes.forEach((node) => {
       // Clearing user pins keeps the timeline structure (re-pin x by date).
       node.fx = base && layout === 'timeline' ? nodeTimelineX(node) : undefined
@@ -226,7 +174,16 @@ export function usePinning({
     // stop re-run zoomToFit, yanking the zoom out to the whole graph —
     // exactly the "reheat without camera yank" rule discoveries follow.
     fgRef.current?.d3ReheatSimulation?.()
-  }, [base, layout, nodeTimelineX, fgRef])
+  }, [base, layout, nodeTimelineX, fgRef, forgetHeld])
 
-  return { pinned, clearPins, onNodeDrag, onNodeDragEnd, releaseHeld, togglePin, releaseAll }
+  return {
+    pinned,
+    clearPins,
+    onNodeDrag,
+    onNodeDragEnd,
+    releaseHeld,
+    togglePin,
+    unpin,
+    releaseAll,
+  }
 }

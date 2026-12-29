@@ -551,7 +551,8 @@ appears.
   rises off that row's top, so a legend wrapped to two lines lifts it too.
   It's opaque, never wider than the canvas, and orders its actions: the
   two it is for (✓ I know these, ◆ Synthesize) first, then **Rewrite**
-  (v9.83.0, the ⋮ menu's pencil), **■ Stop** and **Hide** (the menu's
+  (v9.83.0, the ⋮ menu's pencil), **■ Stop**, **Unpin** (v10.37.0, only
+  with a pinned node picked) and **Hide** (the menu's
   crossed-out eye), and Clear a small ✕. Stop and Hide were quiet word
   marks until v9.83.0, when Patrick found them another font and size
   beside the pills: every action is now a pill of one size, each in its own
@@ -586,7 +587,7 @@ appears.
   three captionless tools in a row (`.lesson-tools`): Known, a **⋮ menu**
   and ✕. The menu (the rail's session-menu styles and scrim, closed when
   another item opens) holds the occasional actions: Rewrite this lesson,
-  then what shows, "Hide this node" and "Unhide *n* children", then
+  then what shows, "Unpin this node" (v10.37.0, on a pinned one), "Hide this node" and "Unhide *n* children", then
   what can't be undone, "Break it down again…" and "Delete
   permanently…", with a rule between the three groups (Patrick's grouping),
   each entry led by a line icon of one size and weight in a fixed column
@@ -717,7 +718,15 @@ appears.
   citation graph), where the 3D view once kept its navigation help. Since v8.17.0 a **drag pins** a node
   where it's dropped, as on the citation graph, and Release unpins them all
   (through each view's `KnowledgeEngine`); pins live on the view's own node
-  objects, so a switch of view starts unpinned. Clear drops the selection.
+  objects, so a switch of view starts unpinned. **Dragging a selected node
+  moves the whole selection** (v10.37.0, Patrick), every one of them pinned
+  where it lands: the citation graph's drag, shared as
+  `graph/hooks/useGroupDrag`. **Unpin** frees some and not the rest: the
+  picked nodes from the selection bar, or one from its lesson's ⋮ menu, each
+  offered only when there is something to unpin. The view keeps which nodes
+  are pinned by id (`onPinned`), not by reading `fx`, since a group drag
+  holds every other node still by its `fx` until the layout settles; a
+  pinned node that leaves the course loses its pin. Clear drops the selection.
   Since v9.71.0 the selection is also Nova's scope, as on the citation
   graph: a question asked while items are picked is grounded in their
   lessons (`assistant/README.md`).

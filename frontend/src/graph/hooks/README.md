@@ -15,7 +15,8 @@ hooks/
   useEscapeClear.ts — Esc = one "unhighlight everything" gesture
   useMarquee.ts     — alt-drag node selection (the teacher's scope)
   usePaperLinks.ts  — the "Links between papers" lookup, re-asked as the graph grows
-  usePinning.ts     — user pins (drag / toggle / release), timeline-aware
+  useGroupDrag.ts   — dragging a selected node carries the selection (shared with the Knowledge Graph)
+  usePinning.ts     — user pins (drag / toggle / unpin / release), timeline-aware
   useTimeline.ts    — BOTH layouts' physics (the one owner of the d3 force
                       slots): Timeline's year pinning/collide/axis painting
                       and expansion streams (../streamForce.ts), and Force's
@@ -190,7 +191,15 @@ Pins are just `fx`/`fy`, but their *semantics* are layout-aware:
   the bystanders, dimmed ones and all, after the group (Patrick had to pin
   them back out of the way). Released once the sim has stopped, they stay
   put. A drag before that first gives back what the last one held; a paper
-  dropped on its own meanwhile keeps its new pin.
+  dropped on its own meanwhile keeps its new pin. **It is a hook of its own,
+  `useGroupDrag`, since v10.37.0**, when the Knowledge Graph got the same
+  drag: it moves and holds the nodes, and says what was dropped; what that
+  pins is the caller's (here, the Timeline's columns). An unpin or a Release
+  before the settle also forgets what was held (`forgetHeld`), or the settle
+  would put the old pins back; and a settle under a resting pointer lets go
+  of nothing.
+- **`unpin(ids)`** (v10.37.0) frees just those papers, for the controls'
+  **Unpin selected**; the detail panel's pin (`togglePin`) goes through it.
 - **Timeline mode:** a node's x is ALWAYS its date column — dragging only
   sets height, unpinning restores the column pin, and `releaseAll` keeps
   the date structure. `nodeTimelineX` maps year + month fraction to x, so

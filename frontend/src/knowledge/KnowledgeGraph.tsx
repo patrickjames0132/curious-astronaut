@@ -33,6 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ForceGraph2DImport from 'react-force-graph-2d'
+import { useGroupDrag } from '../graph/hooks/useGroupDrag'
 import { ANSWER_GLOW, ANSWER_RING, SELECTION_RING, useCanvasInk } from '../graph/theme'
 import {
   HIDDEN_BADGE,
@@ -129,8 +130,9 @@ export interface KnowledgeGraphProps {
   onClose: () => void
   /** Filled in by the view so the alt-drag box can hit-test its nodes. */
   engineRef?: { current: KnowledgeEngine | null }
-  /** How many nodes are pinned, whenever a drag or a Release changes it. */
-  onPinned: (count: number) => void
+  /** Which nodes are pinned, whenever a drag, an unpin or a Release changes
+   *  it, or a pinned node leaves the course. */
+  onPinned: (pinned: ReadonlySet<string>) => void
   /** Draw the pyramid instead of the force layout (2D only, v8.42.0). */
   pyramid?: boolean
   /** How the pyramid orders its rows (v9.94.0): by how foundational an item
@@ -146,6 +148,8 @@ export interface KnowledgeEngine {
   nodesIn: (box: BoxBounds) => string[]
   /** Unpin every node and let the layout settle again. */
   release: () => void
+  /** Unpin just these nodes, and leave the rest where they were put (v10.37.0). */
+  unpin: (nodeIds: readonly string[]) => void
 }
 
 /**
@@ -509,6 +513,31 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
     lastWay.current = way
   }, [way])
 
+  // Dragging a selected node carries the selection (v10.37.0), as on the
+  // citation graph. Dimmed picks come too: the box picks them, and their
+  // rings stay lit (v9.78.0).
+  const { onNodeDrag, drop, releaseHeld, forgetHeld } = useGroupDrag<CanvasNode>({
+    nodes: data.nodes,
+    selectedIds: selected,
+  })
+  // Which nodes the reader pinned. Kept by id, not read off `fx`: a group
+  // drag holds every other node still by its `fx` too.
+  const pinned = useRef<ReadonlySet<string>>(new Set())
+  const report = useCallback(
+    (next: ReadonlySet<string>) => {
+      pinned.current = next
+      onPinned(next)
+    },
+    [onPinned],
+  )
+  // A pinned node that leaves the course (hidden, or the other breakdown's)
+  // takes its pin with it: it comes back as a new object, unpinned.
+  useEffect(() => {
+    const here = new Set(data.nodes.map((node) => node.id))
+    const left = [...pinned.current].filter((id) => here.has(id))
+    if (left.length !== pinned.current.size) report(new Set(left))
+  }, [data, report])
+
   // The alt-drag box reads the nodes on screen through this.
   useEffect(() => {
     if (!engineRef) return undefined
@@ -523,15 +552,25 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
           )
           .map((node) => node.id),
       release: () => {
+        forgetHeld()
         releaseNodes(data.nodes)
-        onPinned(0)
+        report(new Set())
+        fgRef.current?.d3ReheatSimulation()
+      },
+      unpin: (nodeIds) => {
+        const freeing = new Set(nodeIds.filter((id) => pinned.current.has(id)))
+        if (!freeing.size) return
+        const freed = data.nodes.filter((node) => freeing.has(node.id))
+        forgetHeld(freed)
+        releaseNodes(freed)
+        report(new Set([...pinned.current].filter((id) => !freeing.has(id))))
         fgRef.current?.d3ReheatSimulation()
       },
     }
     return () => {
       engineRef.current = null
     }
-  }, [engineRef, data, onPinned])
+  }, [engineRef, data, forgetHeld, report])
 
   // A little more room than the engine's default: labels sit under the discs
   // (the links' lengths are useHierarchyForce's).
@@ -631,13 +670,18 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         setHoverId(node ? node.id : null)
         onHover?.(node ? node.id : null)
       }}
-      // A drag pins the node where it is dropped; Release unpins them all.
+      // A drag pins the node where it is dropped, and the rest of the
+      // selection with it when it was one of them; Release unpins them all.
+      onNodeDrag={onNodeDrag}
       onNodeDragEnd={(node: CanvasNode) => {
-        pinNode(node)
-        onPinned(data.nodes.filter((item) => item.fx !== undefined).length)
+        const dropped = drop(node)
+        dropped.forEach(pinNode)
+        report(new Set([...pinned.current, ...dropped.map((item) => item.id)]))
       }}
       cooldownTicks={140}
       onEngineStop={() => {
+        // Settled after a group drop: what was held still is let go.
+        releaseHeld()
         // Not on a lone node: a new course shows only the paper while its
         // first breakdown is written, and fitting one disc zooms in as far
         // as the engine allows. That used up the one-shot fit, so the course
