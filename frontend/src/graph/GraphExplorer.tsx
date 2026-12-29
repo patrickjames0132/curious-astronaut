@@ -306,15 +306,23 @@ export default function GraphExplorer({
   // User pins: drag-to-pin, the detail panel's Pin button, Release-all.
   // The held focus's papers, for the group drag (set below, once known).
   const heldFocus = useRef<Set<string> | null>(null)
-  const { pinned, clearPins, onNodeDrag, onNodeDragEnd, releaseHeld, togglePin, releaseAll } =
-    usePinning({
-      base,
-      layout,
-      nodeTimelineX,
-      fgRef,
-      selectedIds,
-      visibleIds: heldFocus,
-    })
+  const {
+    pinned,
+    clearPins,
+    onNodeDrag,
+    onNodeDragEnd,
+    releaseHeld,
+    togglePin,
+    unpin,
+    releaseAll,
+  } = usePinning({
+    base,
+    layout,
+    nodeTimelineX,
+    fgRef,
+    selectedIds,
+    visibleIds: heldFocus,
+  })
 
   const doLoadGraph = useCallback(
     (seed: string) => {
@@ -1041,6 +1049,8 @@ export default function GraphExplorer({
             onClearAll={onClearAll}
             pinnedCount={pinned.size}
             onReleaseAll={releaseAll}
+            selectedPinnedCount={[...selectedIds].filter((id) => pinned.has(id)).length}
+            onUnpinSelected={() => unpin(selectedIds)}
             onFit={() => fgRef.current?.zoomToFit(400, 60)}
             onRefresh={onRefresh}
             refreshing={loading}

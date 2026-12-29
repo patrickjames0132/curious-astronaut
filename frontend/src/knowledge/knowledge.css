@@ -193,7 +193,7 @@
 /* Every action a pill of one size, in its own ink (v9.83.0, Patrick: the
    quiet word-marks beside the pills read as another font, another size): ✓ I
    know these the accent, ◆ Synthesize the synthesis's teal, Rewrite gold,
-   Stop red, Hide grey. Each sets `--mark-ink`; a hover fills with it. */
+   Stop red, Unpin and Hide grey. Each sets `--mark-ink`; a hover fills with it. */
 .knowledge-selection-mark {
   --mark-ink: var(--accent);
   display: inline-flex;
@@ -234,6 +234,7 @@
 .knowledge-selection-mark.stop {
   --mark-ink: var(--stop-ink);
 }
+.knowledge-selection-mark.unpin,
 .knowledge-selection-mark.hide {
   --mark-ink: var(--muted);
 }

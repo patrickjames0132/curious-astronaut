@@ -92,6 +92,10 @@ export interface GraphControlsProps {
   /** Unpin every node and reheat the simulation so the layout re-settles —
    *  useful bare (nothing pinned) to re-condense a drifted force graph. */
   onReleaseAll: () => void
+  /** How many of the hand-picked papers are pinned (0 hides Unpin selected). */
+  selectedPinnedCount?: number
+  /** Unpin just the hand-picked papers (v10.37.0). */
+  onUnpinSelected?: () => void
   /** Re-center the graph (zoomToFit). */
   onFit: () => void
   /** Bust this seed's cached snapshot and re-fetch it from the provider. */
@@ -170,6 +174,8 @@ export default function GraphControls({
   onClearAll,
   pinnedCount,
   onReleaseAll,
+  selectedPinnedCount = 0,
+  onUnpinSelected,
   onFit,
   onRefresh,
   refreshing,
@@ -557,6 +563,16 @@ export default function GraphControls({
               >
                 Release {pinnedCount || ''}
               </button>
+              {selectedPinnedCount > 0 && (
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={onUnpinSelected}
+                  title="Unpin just the papers you picked, and leave the rest where you put them"
+                >
+                  Unpin selected {selectedPinnedCount}
+                </button>
+              )}
               <button
                 type="button"
                 className="mini-btn"

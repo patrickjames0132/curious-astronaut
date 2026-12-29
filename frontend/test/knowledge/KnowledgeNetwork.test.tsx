@@ -49,8 +49,28 @@ vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
     onExpand,
     onSelect,
     onHover,
+    onPinned,
+    engineRef,
   }: KnowledgeGraphProps) => (
     <div>
+      <button
+        type="button"
+        onClick={() => {
+          // Every node pinned; an unpin leaves the rest.
+          const pinned = new Set(Object.keys(map.nodes))
+          engineRef!.current = {
+            nodesIn: () => [],
+            release: () => onPinned(new Set()),
+            unpin: (ids) => {
+              ids.forEach((id) => pinned.delete(id))
+              onPinned(new Set(pinned))
+            },
+          }
+          onPinned(new Set(pinned))
+        }}
+      >
+        pin everything
+      </button>
       <p>ringed: {[...expanding].join(', ')}</p>
       {Object.values(map.nodes).map((node) => (
         <span key={node.id}>
@@ -192,6 +212,29 @@ it('keeps measuring the canvas on screen once a new course arrives', async () =>
     .filter((element) => element.classList.contains('knowledge-canvas'))
   expect(measured).toEqual([canvas])
   expect(measured[0].isConnected).toBe(true)
+})
+
+it('unpins the picked nodes from the bar, and one from its lesson’s ⋮ (v10.37.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+  // Finished, so it doesn't stream on into the next test (lessons outlive a mount).
+  vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
+    handlers.onToken('A lesson.')
+    handlers.onDone()
+  })
+  mount()
+  await screen.findByText('node: Q-learning')
+  fireEvent.click(screen.getByText('select: TD learning'))
+  expect(screen.queryByRole('button', { name: /^Unpin/ })).toBeNull()
+  fireEvent.click(screen.getByText('pin everything'))
+  fireEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+  expect(screen.queryByRole('button', { name: 'Unpin' })).toBeNull()
+
+  // Q-learning wasn't picked, so it is still pinned.
+  fireEvent.click(screen.getByText('node: Q-learning'))
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin this node' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.queryByRole('menuitem', { name: 'Unpin this node' })).toBeNull()
 })
 
 it('replaces a course saved in the old tree shape', async () => {

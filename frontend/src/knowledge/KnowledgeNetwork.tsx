@@ -269,6 +269,9 @@ function breakdownGrounding(
   }
 }
 
+/** No node pinned: a view's state as it opens. */
+const NONE_PINNED: ReadonlySet<string> = new Set()
+
 /** The in-flight key of a switch between Concepts and Contents. */
 const SWITCH = '\u0000switch'
 
@@ -409,9 +412,10 @@ export default function KnowledgeNetwork({
   const [findQuery, setFindQuery] = useState('')
   useEffect(() => setFindQuery(''), [threadId])
   const engineRef = useRef<KnowledgeEngine | null>(null)
-  // Nodes pinned by dragging, for the controls' Release count. The pins live
-  // on the view's own node objects, so switching 2D/Pyramid starts unpinned.
-  const [pinned, setPinned] = useState(0)
+  // Nodes pinned by dragging, for the controls' Release count and the Unpins
+  // (the selection bar's, the lesson's ⋮). The pins live on the view's own
+  // node objects, so switching 2D/Pyramid starts unpinned.
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(NONE_PINNED)
 
   // The canvas fills whatever the panel leaves it.
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -1128,6 +1132,7 @@ export default function KnowledgeNetwork({
   // offers it everything it would offer on the course.
   const course = hidden ? withUnhidden(map, hidden.batch) : map
   const picked = [...selected].filter((nodeId) => course.nodes[nodeId])
+  const pickedPinned = picked.filter((nodeId) => pinned.has(nodeId))
   const allKnown = picked.length > 0 && picked.every((nodeId) => course.known.includes(nodeId))
   // Its second synthesizes two or more concepts or syntheses (v8.23.0): the tutor names
   // what they become toward the deepest item needing them all, and the new
@@ -1279,7 +1284,7 @@ export default function KnowledgeNetwork({
             view={view}
             onView={(next) => {
               setView(next)
-              setPinned(0)
+              setPinned(NONE_PINNED)
               // The new view's canvas mounts afresh: a hover from the old one
               // would otherwise stay lit until the pointer moved.
               setHoverId(null)
@@ -1288,7 +1293,7 @@ export default function KnowledgeNetwork({
             order={order}
             onOrder={(next) => {
               setOrder(next)
-              setPinned(0)
+              setPinned(NONE_PINNED)
               writePreference(ORDER_KEY, next)
             }}
             pictures={pictures}
@@ -1297,7 +1302,7 @@ export default function KnowledgeNetwork({
               writePreference(PICTURES_KEY, mode)
             }}
             onFit={() => setFitSignal((count) => count + 1)}
-            pinnedCount={pinned}
+            pinnedCount={pinned.size}
             onRelease={() => engineRef.current?.release()}
             selectedCount={picked.length}
             onClear={clearSelection}
@@ -1364,6 +1369,8 @@ export default function KnowledgeNetwork({
                 onStop={() => stopLessons(pickedWriting)}
                 rewriteCount={pickedRewritable.length}
                 onRewrite={() => rewriteLessons(pickedRewritable)}
+                unpinCount={pickedPinned.length}
+                onUnpin={() => engineRef.current?.unpin(pickedPinned)}
                 hideCount={deletable.length}
                 onHide={() => hideItems(picked, true)}
                 onClear={clearSelection}
@@ -1385,8 +1392,8 @@ export default function KnowledgeNetwork({
               tour="knowledge-help"
               tips={[
                 'Click a node for its lesson · double-click to break it down',
-                'Drag a node to pin it',
-                '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, rewrite or stop their lessons, hide them, or ask Nova about just them',
+                'Drag a node to pin it · drag one you selected to move the whole selection',
+                '⇧ Shift-click or ⌥ alt-drag to select several, then check them off, synthesize, rewrite or stop their lessons, unpin or hide them, or ask Nova about just them',
                 'Drag to pan · scroll to zoom',
                 'Esc clears the selection and highlights; again, it closes the lesson',
               ]}
@@ -1449,6 +1456,7 @@ export default function KnowledgeNetwork({
             onQuick={() => quick(map, shownId)}
             onStop={() => stopLessons([shownId])}
             onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
+            onUnpin={pinned.has(shownId) ? () => engineRef.current?.unpin([shownId]) : undefined}
             onHide={(nodeId) => hideItems([nodeId])}
             onDelete={forgetItem}
             onHover={setPointedId}

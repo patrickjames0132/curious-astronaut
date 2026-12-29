@@ -972,7 +972,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'lesson',
     title: 'More options',
     body:
-      '“Rewrite this lesson” writes a finished lesson again. “Hide this node” takes it ' +
+      '“Rewrite this lesson” writes a finished lesson again. On a node you pinned, “Unpin ' +
+      'this node” lets the layout move it again. “Hide this node” takes it ' +
       'off the course with whatever only it needed, and “Unhide” on the item above brings ' +
       'it back. “Delete permanently” is for good, and “Break it down again” asks for a ' +
       'fresh breakdown; both ask first.',
@@ -1024,7 +1025,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       '“◆ Synthesize” (two or more concepts or syntheses) adds a lesson on how they ' +
       'combine, taught just before what they build toward; “✓ I know these” checks them ' +
       'all off; “Rewrite” writes their lessons from scratch, a few at a time; “■ Stop” ' +
-      'stops any of their lessons still being written; and Delete hides ' +
+      'stops any of their lessons still being written; “Unpin” lets go of any you had pinned; and Delete hides ' +
       'them, with whatever only they needed: the bar stays, still working on them, with “Unhide”. While they’re ' +
       'picked, Nova grounds its answers in their lessons. A node with part ' +
       'of its breakdown hidden wears a red count: double-click it to bring them back.',
@@ -1048,6 +1049,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'Click a node for its lesson',
       'Double-click a node to break it down',
       'Drag a node to pin it',
+      'Drag any selected node to move the whole selection with it',
       '⇧ Shift-click or ⌥ alt-drag to select several',
       'Drag to pan, scroll to zoom',
       'Esc clears the selection and highlights; again, it closes the lesson',
@@ -1467,7 +1469,8 @@ export const GRAPH_TOUR: TourStep[] = [
     title: 'Release · Fit · Refresh · Clear',
     body:
       'Release unpins every node you dragged and re-settles a drifted layout — without ' +
-      'moving your zoom. Fit re-centers the whole graph. Refresh rebuilds this ' +
+      'moving your zoom; with some of your picked papers pinned, Unpin selected frees just ' +
+      'those. Fit re-centers the whole graph. Refresh rebuilds this ' +
       'paper’s neighborhood fresh from the data provider. Clear drops every highlight ' +
       'at once — your hand-picked papers and Nova’s glow alike (Esc does the ' +
       'same).',

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.36.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.37.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -645,22 +645,6 @@ than deleted so the plan doesn't get re-proposed.
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
 
-- [ ] **Drag a selected group in the Knowledge Graph** (Patrick,
-      2026-12-29), as the Citation Graph does (v8.18.0): dragging one
-      selected node carries the rest, and all of them pin where they land.
-      Today only the node under the pointer moves. The Citation Graph's
-      logic is in `graph/hooks/usePinning.ts`, including holding everything
-      else still until the layout settles (v8.22.0); share it rather than
-      write it again.
-- [ ] **Unpin only the selected nodes** (Patrick, 2026-12-29). In the
-      Knowledge Graph the only way to unpin is Release, which frees every
-      node. Add Unpin to the selection bar (the picked nodes) and to the
-      lesson's ⋮ menu (that node), each shown only when something there is
-      pinned. The Citation Graph has half of this: a paper's detail panel
-      pins and unpins that paper, but a selection can't be unpinned
-      together, so add it there as well. Pairs with the group drag above:
-      both need the Knowledge Graph to track which nodes are pinned, where
-      today it only counts them.
 - [ ] **Contents view: a section's lesson is a summary by default**
       (Patrick, 2026-12-29). Instead of the tutor writing a section's
       lesson from scratch, the **summarizer** summarizes the section's own

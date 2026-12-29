@@ -12,7 +12,7 @@ controls/
                       the dual-knob year slider,
                       the citation-count threshold slider, the "Links
                       between papers" switch, the count
-                      readout + release/fit/refresh/clear action row
+                      readout + release/unpin selected/fit/refresh/clear action row
   GraphHelp.tsx     — the ⓘ at the canvas's bottom-center listing its gestures
                       (and the provider's caveat); the Knowledge Graph uses it too
   Legend.tsx        — the color legend (conditional entries appear while drawn)
@@ -155,6 +155,9 @@ canvas about what "a reference" looks like, and both style via
   The camera stays put: releasing no longer re-arms the one-shot zoomToFit
   latch, so the graph re-settles under the user's current zoom (Patrick's
   call — the yank out to fit-everything read as losing your place).
+- **Unpin selected** (v10.37.0) sits beside Release only while a hand-picked
+  paper is pinned, and frees just those: Release would let go of the whole
+  arrangement.
 - **Refresh** busts the seed's day-cached snapshot server-side; the button
   disables while a load is in flight.
 - **The interconnected-links button (v8.18.0)** links up the papers on the

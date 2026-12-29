@@ -35,6 +35,7 @@
 
 ## Graph explorer & timeline
 
+- `v10.37.0` [Drag a selection together in the Knowledge Graph, and unpin just the selected nodes in both graphs](graph-explorer/v10.37.0-drag-and-unpin-a-selection.md)
 - `v9.11.2` [Default to Force, not Timeline](graph-explorer/v9.11.2-default-to-force-not-timeline.md)
 - `v8.35.0` [Surveys as a first-class node kind](graph-explorer/v8.35.0-surveys-as-a-first-class-node-kind.md)
 - `v8.22.0` [Edges that say who cites whom, and a cleaner focus](graph-explorer/v8.22.0-edges-that-say-who-cites-whom-and.md)

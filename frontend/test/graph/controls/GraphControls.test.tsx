@@ -180,6 +180,19 @@ describe('GraphControls Release button', () => {
   })
 })
 
+describe('Unpin selected (v10.37.0)', () => {
+  it('shows only with a picked paper pinned, and unpins those', () => {
+    const onUnpinSelected = vi.fn()
+    const { rerender } = renderPanel({ pinnedCount: 3, selectedCount: 2 })
+    expect(screen.queryByRole('button', { name: /Unpin selected/ })).toBeNull()
+    rerender(
+      <GraphControls {...makeProps({ pinnedCount: 3, selectedPinnedCount: 2, onUnpinSelected })} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin selected 2' }))
+    expect(onUnpinSelected).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('the seed chip', () => {
   it('gives the seed a chip of its own', () => {
     // Added in v7.17.0 because a lecture now narrates exactly what is on
