@@ -178,6 +178,22 @@ it('breaks the paper down on first open, grounding it in the paper id', async ()
   })
 })
 
+it('keeps measuring the canvas on screen once a new course arrives', async () => {
+  // v10.30.0 to v10.36.0 the course's arrival built the canvas afresh, and
+  // the observer reported the old one's 0×0: every new course came up blank.
+  const observe = vi.spyOn(globalThis.ResizeObserver.prototype, 'observe')
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+  mount()
+  await screen.findByText('node: Q-learning')
+  const canvas = document.querySelector('.knowledge-canvas')
+  expect(canvas).toBeTruthy()
+  const measured = observe.mock.calls
+    .map(([element]) => element)
+    .filter((element) => element.classList.contains('knowledge-canvas'))
+  expect(measured).toEqual([canvas])
+  expect(measured[0].isConnected).toBe(true)
+})
+
 it('replaces a course saved in the old tree shape', async () => {
   vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   mount({ rootId: 'root', nodes: { root: { id: 'root', title: 'Old' } }, known: [] })

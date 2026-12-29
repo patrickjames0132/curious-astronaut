@@ -1143,9 +1143,30 @@ button.lesson-grounding-paper:focus-visible {
 }
 
 /* The card over the canvas while the paper breaks down (2026-12-28): room
-   for its ✕ (`.overlay-close`), as the error card has. */
-.knowledge-breaking {
+   for its ✕ (`.overlay-close`), as the error card has. Two classes, to win
+   over `.overlay-card` in app.css, which loads later. */
+.overlay-card.knowledge-breaking {
   padding-right: 40px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 32px));
+}
+/* A long title's lines start together, the spinner beside the first of them
+   (2026-12-29, Patrick: centred lines around it read as a mess), and stop at
+   two. */
+.knowledge-breaking .overlay-loading {
+  align-items: flex-start;
+  text-align: left;
+  line-height: 20px;
+}
+.knowledge-breaking .spin {
+  margin-top: 4px;
+}
+.knowledge-breaking-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 /* Its dimming stays on the canvas (Patrick: the ↑ over the tool dimmed with
    it, where the Citation Graph's stays lit): the canvas is a stacking

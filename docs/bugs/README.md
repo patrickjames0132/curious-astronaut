@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [Every new Knowledge Graph course came up blank until it was reopened (v10.36.1)](ours/v10.36.1-a-new-course-drawn-at-0x0.md)
 - [Give Lecture with no chat in the exploration answered nowhere (v10.35.1)](ours/v10.35.1-a-button-with-no-chat-answered-nowhere.md)
 - [Gemini's figure boxes landed in the wrong place, because we asked for pixels (v10.33.0)](ours/v10.33.0-gemini-figure-boxes-in-the-wrong-place.md)
 - [Any website open in the browser could read the app's settings, API keys included (v10.32.2)](ours/v10.32.2-any-website-could-read-the-settings.md)
