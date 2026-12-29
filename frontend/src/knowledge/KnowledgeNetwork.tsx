@@ -1081,15 +1081,20 @@ export default function KnowledgeNetwork({
   // The shown item's visual job, if one has begun (v10.1.0).
   const shownVisual = useVisual(visualPrefix + (shownId ?? ''))
 
-  // Same outer structure as below, so the canvas element (and its size
-  // observer) survives the course arriving.
+  // Same outer structure as below, **the provider included**, so the canvas
+  // element (and its size observer) survives the course arriving. Without the
+  // provider here (v10.30.0 to v10.36.0) React built the canvas afresh, the
+  // observer kept watching the old one, and it reported the 0×0 of an element
+  // off the page: every new course came up blank until it was reopened.
   if (!map)
     return (
-      <div className="knowledge">
-        <div className="knowledge-canvas" ref={wrapRef}>
-          {children}
+      <FigureReturnContext.Provider value={figureReturn}>
+        <div className="knowledge">
+          <div className="knowledge-canvas" ref={wrapRef}>
+            {children}
+          </div>
         </div>
-      </div>
+      </FigureReturnContext.Provider>
     )
   const graphProps = {
     map,
@@ -1240,7 +1245,8 @@ export default function KnowledgeNetwork({
           {breaking && (
             <div className="overlay overlay-card knowledge-breaking" role="status">
               <div className="overlay-loading">
-                <span className="spin" /> {breaking}
+                <span className="spin" />
+                <span className="knowledge-breaking-label">{breaking}</span>
               </div>
               <button
                 type="button"

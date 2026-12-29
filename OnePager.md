@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.36.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.36.1 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -645,19 +645,6 @@ than deleted so the plan doesn't get re-proposed.
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
 
-- [ ] **A big book's first load: a blank graph, and a messy loading card**
-      (Patrick, 2026-12-29, seen on the RL book). Two parts:
-      - **The graph stays blank** on the first load of a large book. Not
-        diagnosed yet. First suspect: the camera is only fitted when the
-        layout engine stops (`onEngineStop` in `KnowledgeGraph`), so a tree
-        of 160-odd sections may be laid out off camera until then, after
-        the loading card has already gone. Check too how long the contents
-        take to read, and whether it happens in both Graph and Pyramid. May
-        share a cause with "New nodes sometimes bunch up" above.
-      - **The loading card's text is badly aligned**
-        (`.knowledge-breaking`): a long title wraps as centred lines beside
-        the spinner. Align the text left, keep the spinner on the first
-        line, and shorten a long title.
 - [ ] **Drag a selected group in the Knowledge Graph** (Patrick,
       2026-12-29), as the Citation Graph does (v8.18.0): dragging one
       selected node carries the rest, and all of them pin where they land.

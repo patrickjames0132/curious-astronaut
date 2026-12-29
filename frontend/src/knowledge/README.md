@@ -116,6 +116,13 @@ contents are free to read, so the choice is the course's, not the tutor's.
   it was, and a first breakdown waits on Try again rather than starting
   over on its own. The canvas is its own stacking context (`isolation`),
   so the scrim dims the canvas alone, never the ↑ over the tool.
+  A long title starts its lines together beside the spinner and stops at two.
+- **The canvas element outlives the course's arrival**: `KnowledgeNetwork`'s
+  render before there is a course has the same outer structure as the one
+  after, `FigureReturnContext.Provider` included. Without the provider there
+  (v10.30.0 to v10.36.0) React rebuilt the canvas, the size observer kept
+  watching the old one, and every new course was drawn 0×0, blank until
+  reopened.
 - **A switch fits the view again** (`KnowledgeGraph`, once, when the new
   course settles): the one-shot fit had already been spent, so a handful of
   concepts sat as a speck in a view sized for a hundred sections.
