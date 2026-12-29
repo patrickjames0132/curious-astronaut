@@ -124,7 +124,7 @@ def api_reviews_briefing() -> ResponseReturnValue:
         so far), then one ``done`` (``{summary, cited, read}``) or one
         ``error`` (``{message}``). An empty stream when the paper has no card
         gathered. HTTP 400 for a body with no paper id, 503 when the
-        researcher's model isn't set up (unless peeking), both before the
+        briefer's model isn't set up (unless peeking), both before the
         stream starts.
     """
     payload = request.get_json(silent=True) or {}
@@ -133,7 +133,7 @@ def api_reviews_briefing() -> ResponseReturnValue:
         return jsonify({"error": "paper.id is required"}), 400
     peek = payload.get("peek") is True
     if not peek and not factory.agent_ready(briefer.AGENT_ID):
-        return jsonify({"error": "Set up a model for the researcher in Settings to write a "
+        return jsonify({"error": "Set up a model for the briefer in Settings to write a "
                                  "briefing."}), 503
     paper = {field: raw.get(field) for field in _PAPER_FIELDS}
     fresh = payload.get("fresh") is True

@@ -455,7 +455,7 @@ export default function BriefingPanel<Brief extends BriefingLike>({
             onClick={() => start(Boolean(briefing))}
             title={
               !ready
-                ? 'Set up a model for the researcher in Settings to write a briefing'
+                ? 'Set up a model for the briefer in Settings to write a briefing'
                 : briefing
                   ? againTitle
                   : writeTitle

@@ -6,7 +6,7 @@ window's papers in Nova's lecture voice and those papers grouped into a few
 labelled themes, every claim cited; and the Criticisms card's briefing
 (v9.98.0), the state of the critique, citing its criticisms by number.
 
-One call to the researcher's model, over a numbered list of the window's
+One call to the briefer's model, over a numbered list of the window's
 papers (which ones is the caller's business: ``services/frontier``). Then
 **code checks every number**, as the reviewer checks every id: a citation
 in the summary to a number it wasn't given is struck from the text, a theme
@@ -296,6 +296,15 @@ def verify(draft: Draft, papers: list[BriefPaper]) -> Briefing:
         else:
             log.warning("briefer: theme %r named no paper it was given", theme.label)
     return Briefing(summary=summary, sources=sources, themes=themes[:MAX_THEMES], read=len(papers))
+
+
+def ready() -> bool:
+    """Whether the briefer's model can run (else nothing is briefed).
+
+    Returns:
+        True when the agent's vendor is set up.
+    """
+    return factory.agent_ready(AGENT_ID)
 
 
 async def _brief(target: Target, papers: list[BriefPaper]) -> Briefing:

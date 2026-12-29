@@ -3,7 +3,7 @@
 Description:
 The weekly briefing (Nova keeps watch, stage 3, v10.23.0): after a check
 finds anything around an exploration, the briefer (``agents/orchestrators/
-briefer/watch``, on Sentinel's model) writes what came out in the window
+briefer/watch``) writes what came out in the window
 from the check's shortlist, Sentinel's picks marked, and the web scout's
 news run adds what the web said in the same window; at the end of the
 check, the period's At a glance across every exploration's. Each is kept
@@ -11,7 +11,7 @@ in ``watch.db`` as the current period's issue, rewritten by the period's
 later checks (``services/watch.current_period``), and the inbox shows them:
 At a glance atop each period's section, each briefing atop its message.
 
-**Never in the way of the findings.** No model for Sentinel, no briefing;
+**Never in the way of the findings.** No model for the briefer, no briefing;
 a failed briefing keeps the last one and the check goes on; news only when
 the web scout can search, and a failed search is a briefing without news.
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ...agents.orchestrators import briefer, sentinel
+from ...agents.orchestrators import briefer
 from ...agents.workers.search.web import news
 from ...storage import watch as store
 
@@ -97,8 +97,7 @@ def _news_line(name: str, items: list[dict] | None) -> str | None:
         return briefer.watch.news(
             name, [briefer.watch.NewsItem(title=item.get("title") or "",
                                           source=item.get("source") or "",
-                                          note=item.get("note") or "") for item in items],
-            sentinel.AGENT_ID) or None
+                                          note=item.get("note") or "") for item in items]) or None
     except Exception:
         log.warning("watch: the news line for %r failed", name, exc_info=True)
         return None
@@ -121,7 +120,7 @@ def _picks_line(name: str, picked: list[dict]) -> str | None:
     if not picks:
         return None
     try:
-        return briefer.watch.picks(name, picks, sentinel.AGENT_ID) or None
+        return briefer.watch.picks(name, picks) or None
     except Exception:
         log.warning("watch: the picks line for %r failed", name, exc_info=True)
         return None
@@ -171,10 +170,10 @@ def write(exploration: dict, period: str, since: str, until: str,
             it and lined atop Picked for you.
 
     Returns:
-        Whether one was kept: never without papers or a model for Sentinel,
+        Whether one was kept: never without papers or a model for the briefer,
         nor when the briefer failed (logged; the period's last one stays).
     """
-    if not short or not sentinel.ready():
+    if not short or not briefer.ready():
         return False
     papers = [_brief_paper(entry) for entry in short]
     target = briefer.watch.Exploration(
@@ -182,8 +181,7 @@ def write(exploration: dict, period: str, since: str, until: str,
         papers=[entry["paper"].get("title") or "untitled" for entry in exploration["papers"]])
     try:
         written = briefer.watch.digest(target, papers, {finding["paper"]["id"]
-                                                        for finding in picked},
-                                       sentinel.AGENT_ID)
+                                                        for finding in picked})
     except Exception:
         log.warning("watch: the briefing for %r failed; keeping the last", exploration["name"],
                     exc_info=True)
@@ -223,7 +221,7 @@ def write_overview(names: dict[str, str], period: str) -> bool:
     Returns:
         Whether one was kept (never without a model, nor on failure).
     """
-    if not sentinel.ready():
+    if not briefer.ready():
         return False
     parts = []
     for kept in store.issues(period):
@@ -236,7 +234,7 @@ def write_overview(names: dict[str, str], period: str) -> bool:
             parts.append(briefer.watch.Part(exploration=name, summary=kept["summary"],
                                             picked=titles))
     try:
-        line = briefer.watch.overview(parts, sentinel.AGENT_ID)
+        line = briefer.watch.overview(parts)
     except Exception:
         log.warning("watch: the overview failed; keeping the last", exc_info=True)
         return False

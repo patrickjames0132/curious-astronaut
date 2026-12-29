@@ -160,6 +160,11 @@
         "id": "sentinel",
         "model": "anthropic:claude-haiku-5-5",
         "extras": {}
+      },
+      {
+        "id": "briefer",
+        "model": "anthropic:claude-sonnet-4-6",
+        "extras": {}
       }
     ]
   },

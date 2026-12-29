@@ -16,7 +16,7 @@ the same call, streamed (below).
 
 ## One call, then a check
 
-1. **Write** (the researcher's model). The papers as a numbered list, each
+1. **Write** (the briefer's model). The papers as a numbered list, each
    marked `CITES` or `RELATED`, with its TL;DR, or its abstract cut to
    `ABSTRACT_CHARS`. The model returns a summary citing papers as `[n]`, and
    at most `MAX_THEMES` themes, each a label, a sentence and its
@@ -67,34 +67,33 @@ verifies its own.
 ## Sentinel's jobs (v10.23.0)
 
 Nova keeps watch's prose is written here too (Patrick, 2026-12-24: the
-app's synthesis is one agent, whoever asks for it), on **the model of the
-agent that asks**: every function takes an `agent_id`, and
-`services/watch` passes Sentinel's, so the whole watch stays on the cheap
-model the reader set for it.
+app's synthesis is one agent, whoever asks for it), on the briefer's own
+model like the rest (Sentinel's until v10.39.0, by an `agent_id` each
+function took).
 
-* **`watch.digest(exploration, papers, picked, agent_id)`** — an
+* **`watch.digest(exploration, papers, picked)`** — an
   exploration's **weekly briefing**: the check's shortlist (up to 30),
   each `CITES` or `RELATED` and the ones Sentinel picked marked `PICKED`,
   written as one short paragraph and at most `DIGEST_THEMES` (4) themes. Its
   output is Frontier's `Draft`, checked by the same `verify`, so every `[n]`
   and theme member is a real paper. Not streamed: it's written after a
   check, unattended.
-* **`watch.overview(parts, agent_id)`** — the week across every
+* **`watch.overview(parts)`** — the week across every
   exploration's briefing, two or three sentences, the inbox's top line.
   Each part is a briefing with its citations stripped and the titles
   Sentinel flagged; the line comes back uncited and cut to
   `OVERVIEW_CHARS`. No briefings, no call. Both prompts allow `**bold**`
   for a name and no other Markdown (the inbox renders only that).
-* **`watch.news(exploration, items, agent_id)`** — a sentence or two over
+* **`watch.news(exploration, items)`** — a sentence or two over
   an exploration's week of news (Patrick, 2026-12-25: "add a short briefing
   over the news"), atop its message's In the news tab: each item's title,
   source and note; plain, uncited, cut to `NEWS_CHARS`. No news, no call.
-* **`watch.picks(exploration, picked, agent_id)`** — a sentence or two atop
+* **`watch.picks(exploration, picked)`** — a sentence or two atop
   Picked for you on **why Sentinel picked these for the reader** (Patrick,
   2026-12-26: the themes and the news had a line, the picks none, and it
   should say why), drawn from each pick's title and Sentinel's why; plain,
   uncited, cut as the news line is. No picks with a why, no call.
-* **`welcome.choose(back, steps, agent_id)`** — Welcome back's recap
+* **`welcome.choose(back, steps)`** — Welcome back's recap
   (v10.16.0; in `sentinel/` until v10.23.0): given how long the reader was
   away and, for the explorations used last, what each is about, what they
   did there, where they stopped and what Sentinel found, plus a numbered
@@ -115,13 +114,16 @@ stays an orchestrator; it would earn a worker job the day a model wants
 it as a tool (the researcher briefing itself on 60 papers to keep its own
 context lean).
 
-## No agent id of its own
+## Its own agent id (v10.39.0)
 
-Frontier's and the Criticisms briefing borrow the `researcher`'s model, as
-the reviewer's grouping does: the crew's strongest writer of grounded
-prose, and Agent Settings doesn't grow an entry for a job an existing one
-describes. The card's readiness check (`frontend/src/setup/readiness.ts`,
-`briefing`) needs that agent. Sentinel's jobs run on Sentinel's (above).
+`briefer` in `llm.agents`, with a tab in Agent Settings (Patrick,
+2026-12-29: an agent is a job, and none uses another's settings). Until then
+Frontier's and the Criticisms briefing borrowed the `researcher`'s model and
+the watch's jobs Sentinel's, so changing either changed the briefings, and
+nothing said so. A config.json without the entry gets one on the
+researcher's model (`config.MODEL_FROM`). `ready` says whether it can run:
+`services/watch` asks it before writing, and the cards ask the readiness
+probe (`frontend/src/setup/readiness.ts`, `briefing`).
 
 ## Who uses it
 

@@ -4,8 +4,10 @@
  * Description:
  * Agent Settings' tabs, one per agent, on a single row that scrolls sideways
  * (v10.29.0, Patrick: scrollable, not stacked). An end with more tabs past it
- * fades out, the selected tab is kept clear of both fades, and an ordinary
- * mouse wheel moves the row, since not every mouse can scroll sideways.
+ * fades out under an arrow that moves the row that way (v10.39.0, Patrick:
+ * not everyone can scroll), the selected tab is kept clear of both, and an
+ * ordinary mouse wheel moves the row, since not every mouse can scroll
+ * sideways.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
@@ -15,7 +17,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 /** Room, in px, kept between the selected tab and the row's ends: the width
  *  of the fade in `settings.css`, plus a little. */
-const EDGE_ROOM = 40
+const EDGE_ROOM = 50
+
+/** How much of the row's width one press of an arrow moves it: the last tabs
+ *  in sight stay in sight, to keep the reader's place. */
+const PAGE = 0.7
 
 /**
  * The id of one agent's tab, which its panel is labelled by.
@@ -100,8 +106,36 @@ export default function AgentTabs({
     return () => row.removeEventListener('wheel', onWheel)
   }, [])
 
+  /**
+   * An end's arrow: there only while tabs are past that end. Out of the tab
+   * order, since the arrow keys already walk the tabs.
+   *
+   * @param side Which end.
+   * @returns The button.
+   */
+  const arrow = (side: 'left' | 'right') => (
+    <button
+      type="button"
+      className={`settings-agent-tabs-arrow ${side}${more[side] ? ' shown' : ''}`}
+      tabIndex={-1}
+      disabled={!more[side]}
+      aria-label={side === 'left' ? 'Earlier agents' : 'More agents'}
+      title={side === 'left' ? 'Earlier agents' : 'More agents'}
+      onClick={() => {
+        const row = rowRef.current
+        // The row's own `scroll-behavior` glides it, or not, under reduced motion.
+        row?.scrollBy({ left: row.clientWidth * PAGE * (side === 'left' ? -1 : 1) })
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={side === 'left' ? 'M10 3.5 5.5 8l4.5 4.5' : 'M6 3.5 10.5 8 6 12.5'} />
+      </svg>
+    </button>
+  )
+
   return (
     <div className="settings-agent-tabs-band">
+      {arrow('left')}
       <div
         ref={rowRef}
         className={`settings-agent-tabs${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}
@@ -137,6 +171,7 @@ export default function AgentTabs({
           </button>
         ))}
       </div>
+      {arrow('right')}
     </div>
   )
 }

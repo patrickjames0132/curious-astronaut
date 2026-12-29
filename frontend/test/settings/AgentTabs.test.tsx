@@ -50,6 +50,22 @@ describe('AgentTabs', () => {
     expect(row.className).toBe('settings-agent-tabs more-left')
   })
 
+  it('has an arrow only at an end with tabs past it, moving the row that way', () => {
+    const { row } = renderNarrow()
+    const scrollBy = vi.fn()
+    row.scrollBy = scrollBy
+    const earlier = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Earlier agents' })
+    const later = () => screen.getByRole<HTMLButtonElement>('button', { name: 'More agents' })
+    expect([earlier().disabled, later().disabled]).toEqual([true, false])
+    fireEvent.click(later())
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 70 })
+    row.scrollLeft = 200
+    fireEvent.scroll(row)
+    expect([earlier().disabled, later().disabled]).toEqual([false, true])
+    fireEvent.click(earlier())
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: -70 })
+  })
+
   it('moves sideways on an ordinary wheel, leaving a sideways one alone', () => {
     const { row } = renderNarrow()
     const scrollBy = vi.fn()
@@ -66,7 +82,7 @@ describe('AgentTabs', () => {
     screen.getByRole('tab', { name: 'Three' }).getBoundingClientRect = () =>
       new DOMRect(200, 0, 80, 30)
     select('Three')
-    expect(row.scrollLeft).toBe(220)
+    expect(row.scrollLeft).toBe(230)
   })
 
   it('walks the tabs with the arrow keys, wrapping round', () => {

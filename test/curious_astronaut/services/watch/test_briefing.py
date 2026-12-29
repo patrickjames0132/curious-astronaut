@@ -41,21 +41,21 @@ SHORT = [entry("A"), entry("B", "2026-12-21"), entry("C")]
 
 @pytest.fixture
 def written(monkeypatch):
-    """Sentinel ready, the briefer stubbed: what it was asked, and its answer."""
+    """The briefer ready and stubbed: what it was asked, and its answer."""
     asked = []
-    monkeypatch.setattr(sentinel, "ready", lambda: True)
+    monkeypatch.setattr(briefer, "ready", lambda: True)
 
-    def digest(exploration, papers, picked, agent_id):
-        asked.append((exploration, papers, picked, agent_id))
+    def digest(exploration, papers, picked):
+        asked.append((exploration, papers, picked))
         return briefer.Briefing(summary="Two lines of work [1][2].", sources={"1": "A", "2": "B"},
                                 themes=[briefer.Theme(label="Gates", summary="On gates.",
                                                       paper_ids=["C"])], read=len(papers))
 
     monkeypatch.setattr(briefer.watch, "digest", digest)
     monkeypatch.setattr(briefer.watch, "news",
-                        lambda name, items, agent_id: f"{len(items)} items for {name}.")
+                        lambda name, items: f"{len(items)} items for {name}.")
     monkeypatch.setattr(briefer.watch, "picks",
-                        lambda name, picked, agent_id: f"Why: {picked[0].why}")
+                        lambda name, picked: f"Why: {picked[0].why}")
     monkeypatch.setattr(news, "can_search", lambda: False)
     return asked
 
@@ -63,10 +63,9 @@ def written(monkeypatch):
 def test_a_briefing_is_written_from_the_shortlist_and_kept(written):
     assert briefing.write(EXPLORATION, "P", "2026-12-15", "2026-12-22", SHORT,
                           [{"paper": {"id": "B"}}])
-    exploration, papers, picked, agent_id = written[0]
+    exploration, papers, picked = written[0]
     assert exploration.name == "Quantum" and exploration.papers == ["Seed one"]
     assert [paper.id for paper in papers] == ["A", "B", "C"] and picked == {"B"}
-    assert agent_id == sentinel.AGENT_ID
     [kept] = store.issues()
     assert kept["exploration_id"] == "exp" and kept["until"] == "2026-12-22"
     assert kept["summary"] == "Two lines of work [1][2]." and kept["picked"] == ["B"]
@@ -92,7 +91,7 @@ def test_a_briefing_is_written_from_the_shortlist_and_kept(written):
 def test_no_briefing_keeps_the_last(written, monkeypatch, case):
     store.save_issue("exp", "P", "a", "b", {"summary": "Last week.", "papers": {}})
     if case == "no model":
-        monkeypatch.setattr(sentinel, "ready", lambda: False)
+        monkeypatch.setattr(briefer, "ready", lambda: False)
     if case == "failing":
         def digest(*args):
             raise RuntimeError("the model is down")
@@ -122,6 +121,12 @@ def test_the_news_searches_the_window_around_the_papers(written, monkeypatch):
     assert store.issues()[0]["news_summary"] == "1 items for Quantum."
 
 
+def test_the_briefing_waits_on_the_briefers_model_not_sentinels(written, monkeypatch):
+    """Agents don't use each other's settings (v10.39.0)."""
+    monkeypatch.setattr(sentinel, "ready", lambda: False)
+    assert briefing.write(EXPLORATION, "P", "a", "b", SHORT, [])
+
+
 def test_a_failed_news_search_is_a_briefing_without_news(written, monkeypatch):
     monkeypatch.setattr(news, "can_search", lambda: True)
 
@@ -139,7 +144,7 @@ def test_the_glance_reads_every_live_issue_of_the_period(written, monkeypatch):
                                           "papers": {"B": {"title": "New B"}}})
     store.save_issue("gone", "P", "a", "b", {"summary": "Old.", "papers": {}})
 
-    def overview(parts, agent_id):
+    def overview(parts):
         asked.append(parts)
         return "Quantum had a busy week."
 
@@ -160,7 +165,7 @@ def test_a_check_briefs_each_exploration_then_writes_the_overview(written, monke
     monkeypatch.setattr(watch, "shortlist", lambda exploration, candidates: candidates)
     monkeypatch.setattr(watch, "_summarized", lambda short: None)
     monkeypatch.setattr(sentinel, "pick", lambda *args: [sentinel.Pick(index=1, why="Yes.")])
-    monkeypatch.setattr(briefer.watch, "overview", lambda parts, agent_id: "The week.")
+    monkeypatch.setattr(briefer.watch, "overview", lambda parts: "The week.")
     watch.start_check(wait=True)
     status = watch.status()
     [shown] = status["briefings"]

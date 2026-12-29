@@ -2,8 +2,7 @@
 
 Description:
 Welcome back's recap (Nova keeps watch, v10.16.0), a briefer job since
-v10.23.0 (Patrick, 2026-12-25: one agent writes Sentinel's prose), on the
-model of the agent that asks (Sentinel's):
+v10.23.0 (Patrick, 2026-12-25: one agent writes Sentinel's prose):
 given how long the reader was away and, for the explorations they used
 last, what they did there, where they stopped and what Sentinel found
 meanwhile, write a summary of each exploration and a recap across them,
@@ -24,6 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
 
 from ... import factory, prompts, streams
+from .config import AGENT_ID
 
 log = logging.getLogger(__name__)
 
@@ -188,28 +188,26 @@ def verify(draft: Draft, count: int, places: int = 0) -> Choice | None:
     return Choice(index=draft.number - 1, line=_trim(line, LINE_CHARS), summaries=summaries)
 
 
-async def _choose(back: Return, steps: list[Step], agent_id: str) -> Choice | None:
+async def _choose(back: Return, steps: list[Step]) -> Choice | None:
     """The call and the check, on the agent loop.
 
     Args:
         back: The return.
         steps: The steps.
-        agent_id: The agent whose model writes it.
 
     Returns:
         The verified choice, or None.
     """
-    result = await welcome_agent.run(_prompt(back, steps), model=factory.model_for(agent_id))
+    result = await welcome_agent.run(_prompt(back, steps), model=factory.model_for(AGENT_ID))
     return verify(result.output, len(steps), len(back.places))
 
 
-def choose(back: Return, steps: list[Step], agent_id: str) -> Choice | None:
+def choose(back: Return, steps: list[Step]) -> Choice | None:
     """A recap for a reader coming back, and the step to start with.
 
     Args:
         back: The return.
         steps: The steps the app can take them to, best guess first.
-        agent_id: The agent whose model writes it (Sentinel's).
 
     Returns:
         The verified choice; None, with no call, when there are no steps,
@@ -220,4 +218,4 @@ def choose(back: Return, steps: list[Step], agent_id: str) -> Choice | None:
     """
     if not steps:
         return None
-    return streams.run(_choose(back, steps, agent_id))
+    return streams.run(_choose(back, steps))

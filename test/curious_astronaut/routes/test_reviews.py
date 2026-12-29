@@ -87,7 +87,8 @@ def test_briefing_route_streams_or_names_what_failed(client, monkeypatch):
     from curious_astronaut.agents import factory
 
     monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
-    assert client.post("/api/reviews/briefing", json={"paper": PAPER}).status_code == 503
+    refused = client.post("/api/reviews/briefing", json={"paper": PAPER})
+    assert refused.status_code == 503 and "the briefer" in refused.get_json()["error"]
     seen = []
 
     def briefing_events(paper, *, fresh=False, peek=False):

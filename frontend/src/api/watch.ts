@@ -123,7 +123,7 @@ export interface WatchBriefingPaper {
 
 /**
  * An exploration's weekly briefing (v10.23.0): its window's shortlist,
- * summarized by the briefer on Sentinel's model, each `[n]` in `summary` a
+ * summarized by the briefer, each `[n]` in `summary` a
  * paper (`sources[n]`, an id in `papers`); the window's news when the web
  * scout could search, else null.
  */

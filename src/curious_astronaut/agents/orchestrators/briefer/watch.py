@@ -2,7 +2,7 @@
 
 Description:
 Sentinel's weekly briefing (Nova keeps watch, stage 3, v10.23.0), two
-briefer jobs on the model of the agent that asks (Sentinel's):
+briefer jobs:
 
 - :func:`digest`, one per watched exploration after a check: what came out
   around the reader's papers in the window, from the check's shortlist (up
@@ -19,7 +19,7 @@ briefer jobs on the model of the agent that asks (Sentinel's):
   Sentinel picked them for the reader, atop Picked for you (2026-12-26).
 
 **Decided with Patrick (2026-12-24):** the week's shortlist, not only the
-picks; written after every check; on Sentinel's model; shown atop the inbox
+picks; written after every check; on the briefer's model; shown atop the inbox
 (the overview) and atop each exploration's group (its briefing), as Welcome
 back lays out its recap.
 
@@ -35,7 +35,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
 
 from ... import factory, prompts, streams
-from .config import ABSTRACT_CHARS
+from .config import ABSTRACT_CHARS, AGENT_ID
 from .main import _CITATION, Briefing, BriefPaper, Draft, verify
 
 log = logging.getLogger(__name__)
@@ -210,34 +210,30 @@ def _digest_prompt(exploration: Exploration, papers: list[BriefPaper], picked: s
             f"Window: {exploration.since} to {exploration.until}\n\nNew papers:\n{listed}")
 
 
-async def _digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str],
-                  agent_id: str) -> Briefing:
+async def _digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str]) -> Briefing:
     """The call and the check, on the agent loop.
 
     Args:
         exploration: The exploration and window.
         papers: The window's papers.
         picked: The ids Sentinel picked.
-        agent_id: The agent whose model writes it.
 
     Returns:
         The verified briefing, at most :data:`DIGEST_THEMES` themes.
     """
     result = await digest_agent.run(_digest_prompt(exploration, papers, picked),
-                                    model=factory.model_for(agent_id))
+                                    model=factory.model_for(AGENT_ID))
     briefing = verify(result.output, papers)
     return briefing.model_copy(update={"themes": briefing.themes[:DIGEST_THEMES]})
 
 
-def digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str],
-           agent_id: str) -> Briefing:
+def digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str]) -> Briefing:
     """One exploration's weekly briefing.
 
     Args:
         exploration: The exploration, its papers and the window.
         papers: The check's shortlist, best first.
         picked: The ids of the papers Sentinel picked.
-        agent_id: The agent whose model writes it (Sentinel's).
 
     Returns:
         The verified briefing (``main.verify``); an empty one, with no call,
@@ -248,7 +244,7 @@ def digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str],
     """
     if not papers:
         return Briefing(summary="", sources={}, themes=[], read=0)
-    return streams.run(_digest(exploration, papers, picked, agent_id))
+    return streams.run(_digest(exploration, papers, picked))
 
 
 def _overview_prompt(parts: list[Part]) -> str:
@@ -268,27 +264,25 @@ def _overview_prompt(parts: list[Part]) -> str:
     return "\n\n".join(blocks)
 
 
-async def _overview(parts: list[Part], agent_id: str) -> str:
+async def _overview(parts: list[Part]) -> str:
     """The call, on the agent loop.
 
     Args:
         parts: The briefings.
-        agent_id: The agent whose model writes it.
 
     Returns:
         The overview, on one line, trimmed.
     """
-    result = await overview_agent.run(_overview_prompt(parts), model=factory.model_for(agent_id))
+    result = await overview_agent.run(_overview_prompt(parts), model=factory.model_for(AGENT_ID))
     line = " ".join(_CITATION.sub("", result.output.summary).split())
     return line if len(line) <= OVERVIEW_CHARS else line[: OVERVIEW_CHARS - 1].rstrip() + "…"
 
 
-def overview(parts: list[Part], agent_id: str) -> str:
+def overview(parts: list[Part]) -> str:
     """The week across every exploration's briefing.
 
     Args:
         parts: Each exploration's briefing and what Sentinel picked.
-        agent_id: The agent whose model writes it (Sentinel's).
 
     Returns:
         A few sentences; empty, with no call, for no briefings.
@@ -299,34 +293,32 @@ def overview(parts: list[Part], agent_id: str) -> str:
     parts = [part for part in parts if part.summary.strip()]
     if not parts:
         return ""
-    return streams.run(_overview(parts, agent_id))
+    return streams.run(_overview(parts))
 
 
-async def _news(exploration: str, items: list[NewsItem], agent_id: str) -> str:
+async def _news(exploration: str, items: list[NewsItem]) -> str:
     """The call, on the agent loop.
 
     Args:
         exploration: The exploration's name.
         items: The week's news.
-        agent_id: The agent whose model writes it.
 
     Returns:
         The line, plain and trimmed.
     """
     lines = "\n".join(f"- {item.title} ({item.source}): {item.note}" for item in items)
     result = await news_agent.run(f"Exploration “{exploration}”\nNews:\n{lines}",
-                                  model=factory.model_for(agent_id))
+                                  model=factory.model_for(AGENT_ID))
     line = " ".join(_CITATION.sub("", result.output.summary).replace("**", "").split())
     return line if len(line) <= NEWS_CHARS else line[: NEWS_CHARS - 1].rstrip() + "…"
 
 
-def news(exploration: str, items: list[NewsItem], agent_id: str) -> str:
+def news(exploration: str, items: list[NewsItem]) -> str:
     """A sentence or two over the week's news, for one exploration.
 
     Args:
         exploration: The exploration's name.
         items: The week's news.
-        agent_id: The agent whose model writes it (Sentinel's).
 
     Returns:
         The line; empty, with no call, for no news.
@@ -336,28 +328,27 @@ def news(exploration: str, items: list[NewsItem], agent_id: str) -> str:
     """
     if not items:
         return ""
-    return streams.run(_news(exploration, items, agent_id))
+    return streams.run(_news(exploration, items))
 
 
-async def _picks(exploration: str, picks: list[PickedPaper], agent_id: str) -> str:
+async def _picks(exploration: str, picks: list[PickedPaper]) -> str:
     """The call, on the agent loop.
 
     Args:
         exploration: The exploration's name.
         picks: Sentinel's picks.
-        agent_id: The agent whose model writes it.
 
     Returns:
         The line, plain and trimmed.
     """
     lines = "\n".join(f"- {pick.title}: {pick.why}" for pick in picks)
     result = await picks_agent.run(f"Exploration “{exploration}”\nPicked:\n{lines}",
-                                   model=factory.model_for(agent_id))
+                                   model=factory.model_for(AGENT_ID))
     line = " ".join(_CITATION.sub("", result.output.summary).replace("**", "").split())
     return line if len(line) <= NEWS_CHARS else line[: NEWS_CHARS - 1].rstrip() + "…"
 
 
-def picks(exploration: str, picked: list[PickedPaper], agent_id: str) -> str:
+def picks(exploration: str, picked: list[PickedPaper]) -> str:
     """A sentence or two over Sentinel's picks, atop Picked for you (v10.23.0,
     Patrick, 2026-12-26: the themes and the news had their grey line, the
     picks none).
@@ -365,7 +356,6 @@ def picks(exploration: str, picked: list[PickedPaper], agent_id: str) -> str:
     Args:
         exploration: The exploration's name.
         picked: The picks, each with why.
-        agent_id: The agent whose model writes it (Sentinel's).
 
     Returns:
         The line; empty, with no call, for no picks.
@@ -375,4 +365,4 @@ def picks(exploration: str, picked: list[PickedPaper], agent_id: str) -> str:
     """
     if not picked:
         return ""
-    return streams.run(_picks(exploration, picked, agent_id))
+    return streams.run(_picks(exploration, picked))

@@ -676,10 +676,10 @@ function VendorField({
  *  run — and so get a vendor's *advanced* pick; every other agent (the
  *  summarizer, the scouts) makes short structured calls a *light* model does
  *  as well and far cheaper. Mirrors `config.example.json`'s own split. */
-const ADVANCED_AGENTS: ReadonlySet<string> = new Set(['lecturer', 'researcher', 'tutor'])
+const ADVANCED_AGENTS: ReadonlySet<string> = new Set(['lecturer', 'researcher', 'tutor', 'briefer'])
 
 /**
- * Point the whole crew at one vendor: lecturer and researcher on its advanced
+ * Point the whole crew at one vendor: the {@link ADVANCED_AGENTS} on its advanced
  * model, everyone else on its light one — the backend's picks (`tiers`).
  *
  * @param next The draft being edited.
@@ -731,7 +731,7 @@ function VendorApply({
   const why = !configured
     ? `Enter ${vendor === 'ollama' ? 'the server URL' : 'an API key'} above, then Save, to pick its models.`
     : tier
-      ? `${tier.advanced} for the lecturer, researcher and tutor; ${tier.light} for the summarizer and scouts.`
+      ? `${tier.advanced} for the lecturer, researcher, tutor and briefer; ${tier.light} for the summarizer and scouts.`
       : models.vendors.includes(vendor)
         ? 'No models listed — is the key valid and the server reachable?'
         : 'Save the key first, then reopen Settings to pick its models.'
@@ -817,6 +817,8 @@ const GROUP_BLURBS: Record<string, string> = {
     'Looks at the pages of your PDFs in the Library and boxes every figure, diagram, table and algorithm, so Nova and lessons can show them. How figures are found, and when pages are scanned, are in Library ▸ Figures.',
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
+  Briefer:
+    'Writes the briefings: the ones atop a paper’s Frontier and Criticisms cards, Lookout’s after each check, and the recap when you’ve been away. It only writes up what other agents and searches found, citing the papers.',
   Sentinel:
     'Works behind Lookout, the rail’s inbox: from the new papers around your explorations it keeps the few that matter, each with a line on why. When it checks, what it watches and how much it keeps are in the Lookout section.',
 }
@@ -1932,6 +1934,17 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'briefer-model',
+    section: 'agents',
+    page: 'agents',
+    group: 'Briefer',
+    label: 'Model',
+    hint: 'The LLM that writes every briefing. On Frontier and Criticisms it runs when you ask. For Lookout it runs unattended after each check, up to three short calls per exploration and one for the week, so an expensive model adds up there.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="briefer" models={models} />
+    ),
+  },
+  {
     key: 'sentinel-model',
     section: 'agents',
     page: 'agents',
@@ -1949,6 +1962,15 @@ const ROW_DEFS: RowDef[] = [
     hint: 'The model that picks the papers. It’s Sentinel’s, set with every other agent’s in Agents ▸ Agent Settings.',
     control: (draft, _edit, _models, _goToPage, goToAgent) => (
       <AgentModelLink draft={draft} agentId="sentinel" name="Sentinel" goToAgent={goToAgent} />
+    ),
+  },
+  {
+    key: 'lookout-briefing-model',
+    section: 'lookout',
+    label: 'Briefing model',
+    hint: 'The model that writes up each check. It’s the Briefer’s, which also writes Frontier’s and Criticisms’ briefings, set in Agents ▸ Agent Settings.',
+    control: (draft, _edit, _models, _goToPage, goToAgent) => (
+      <AgentModelLink draft={draft} agentId="briefer" name="Briefer" goToAgent={goToAgent} />
     ),
   },
   {

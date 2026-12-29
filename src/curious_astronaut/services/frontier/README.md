@@ -51,7 +51,7 @@ through `details` like any row.
 `briefing_events(paper, provider, since, until, related_from=…)`, behind
 `POST /api/frontier/briefing`: the window summarized in Nova's lecture voice and
 grouped into themes, by the `briefer` agent (`agents/orchestrators/briefer`,
-on the researcher's model), every citation and theme member a real row.
+on the briefer's model), every citation and theme member a real row.
 
 * **Which rows** (`_briefed`): all of them up to `briefer.MAX_PAPERS` (80);
   past that, the related papers most citers recommended take up to a
@@ -73,7 +73,7 @@ on the researcher's model), every citation and theme member a real row.
   whole: the last event.
 
 Written only on the reader's word (Write briefing), one model call per
-window; the route answers 503 without the researcher's model.
+window; the route answers 503 without the briefer's model.
 
 ## What's still open (stage 4, v9.101.0)
 

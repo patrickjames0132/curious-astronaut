@@ -182,7 +182,7 @@ watch.css         — the modal, the inbox and the count bubble
 - **The weekly briefing** (stage 3, v10.23.0; Patrick, 2026-12-24: "a
   overall briefing at the top over all explorations, and a per
   exploration", as Welcome back is laid out): the server writes it after
-  every check, on Sentinel's model, so there's no Write button.
+  every check, on the briefer's model, so there's no Write button.
 - **The inbox reads as mail** (v10.23.0; Patrick, 2026-12-25: panels
   stacked on findings "doesn't feel like an inbox anymore… I want that sort
   of Outlook email feel"). The modal widens to hold a **message list** and

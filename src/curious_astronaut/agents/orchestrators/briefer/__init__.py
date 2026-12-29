@@ -9,7 +9,7 @@ critique, every citation one of the card's criticisms.
 * ``main``   — the two ``Agent``s, their output models, the number
   verification, and the ``brief`` / ``stream_brief`` /
   ``stream_criticisms`` entry points.
-* ``config`` — the borrowed agent id, the system prompts, and how much each reads.
+* ``config`` — the agent id, the system prompts, and how much each reads.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -34,6 +34,7 @@ from .main import (
     brief_agent,
     criticisms_agent,
     partial_summary,
+    ready,
     stream_brief,
     stream_criticisms,
     verify,
@@ -58,6 +59,7 @@ __all__ = [
     "brief_agent",
     "criticisms_agent",
     "partial_summary",
+    "ready",
     "stream_brief",
     "stream_criticisms",
     "verify",

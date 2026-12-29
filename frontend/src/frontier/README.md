@@ -343,7 +343,7 @@ for the day on the server and for the session here (the panel's
 `BRIEFS`; a write still out is joined, as `look` joins a card, and wins
 over the briefing it replaces, so leaving mid-Write-again and coming back
 shows it still writing, not the old text). Greyed out, with a tooltip,
-without the researcher's model (`useFeatureReady('briefing')`).
+without the briefer's model (`useFeatureReady('briefing')`).
 
 * **Streamed**: the summary fills in as it's written ("Writing" with
   `ui/WorkingDots`), the panel open while it does (`LIVE`, a store a

@@ -19,7 +19,7 @@ import time
 
 import pytest
 
-from curious_astronaut.agents.orchestrators import briefer, sentinel
+from curious_astronaut.agents.orchestrators import briefer
 from curious_astronaut.services.watch import welcome
 from curious_astronaut.storage import sessions
 from curious_astronaut.storage import watch as store
@@ -31,7 +31,7 @@ NOW = 1_800_000_000.0
 @pytest.fixture(autouse=True)
 def keyless(monkeypatch):
     """No model unless a test says so; no Skylab folders."""
-    monkeypatch.setattr(sentinel, "ready", lambda: False)
+    monkeypatch.setattr(briefer, "ready", lambda: False)
     monkeypatch.setattr(welcome.workspace, "folders_of", lambda exploration_id: [])
 
 
@@ -121,10 +121,10 @@ def test_a_failed_notebook_is_found_in_the_explorations_folders(monkeypatch, sky
 
 
 def test_nova_writes_the_recap_and_chooses_the_step(monkeypatch):
-    monkeypatch.setattr(sentinel, "ready", lambda: True)
+    monkeypatch.setattr(briefer, "ready", lambda: True)
     asked = []
 
-    def choose(back, steps, agent_id):
+    def choose(back, steps):
         asked.append((back, steps))
         return briefer.welcome.Choice(index=1, line="You left off in the Reader; go back.")
 
@@ -143,9 +143,9 @@ def test_nova_writes_the_recap_and_chooses_the_step(monkeypatch):
 
 
 def test_when_novas_call_fails_the_fixed_order_stands(monkeypatch):
-    monkeypatch.setattr(sentinel, "ready", lambda: True)
+    monkeypatch.setattr(briefer, "ready", lambda: True)
 
-    def choose(back, steps, agent_id):
+    def choose(back, steps):
         raise RuntimeError("no credits")
 
     monkeypatch.setattr(briefer.welcome, "choose", choose)
@@ -186,8 +186,8 @@ def test_what_the_reader_did_is_summed_up_plainly(monkeypatch, skylab):
 
 
 def test_novas_summaries_go_to_their_explorations(monkeypatch):
-    monkeypatch.setattr(sentinel, "ready", lambda: True)
-    monkeypatch.setattr(briefer.welcome, "choose", lambda back, steps, agent_id: briefer.welcome.Choice(
+    monkeypatch.setattr(briefer, "ready", lambda: True)
+    monkeypatch.setattr(briefer.welcome, "choose", lambda back, steps: briefer.welcome.Choice(
         index=0, line="Recap.", summaries={0: "You were deep in Atari."}))
     save([PAPER], "p1")
     (part,) = welcome.build(NOW - 3 * DAY, NOW)["explorations"]

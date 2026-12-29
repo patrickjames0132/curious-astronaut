@@ -5,7 +5,7 @@ Sentinel's words and knobs (Nova keeps watch, v10.10.0): its agent id, its
 system prompt, and how much of each candidate it reads.
 
 Sentinel has **an agent id of its own** (Patrick, 2026-12-22), unlike the
-briefer and the questioner, which borrow the researcher's: it runs
+questioner, which borrows the researcher's: it runs
 unattended, on every watched exploration, so the reader can put it on a
 cheap model without touching the researcher. Which explorations,
 how many picks and how widely it looks are Lookout's settings
