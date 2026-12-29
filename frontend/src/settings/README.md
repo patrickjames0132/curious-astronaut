@@ -110,7 +110,8 @@ features on at once.
   `extras`; clearing deletes the override.
 - **Lesson length is a number field** (100–1500 words, default 350), like
   the other numeric agent knobs: typing sets an override and clearing uses
-  the code default. **Images per lesson stays a two-thumb slider**
+  the code default. The summarizer's **Summary length** and **Figures per
+  summary** (v10.38.0) are its own, apart from the tutor's. **Images per lesson stays a two-thumb slider**
   (`ExtrasRange`, `min_images` and `images`, 0–6). Its readout shows the range,
   and ↺ clears both overrides. The floor's thumb stops at the cap; dragging
   the cap below the floor pulls the floor down too, so the saved config never

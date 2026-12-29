@@ -37,10 +37,16 @@ import asyncio
 import logging
 import threading
 from concurrent.futures import Future
-from typing import Any, AsyncIterator, Coroutine, Iterator, TypeVar
+from typing import Any, AsyncIterator, Coroutine, Iterator, Protocol, TypeVar
 
 from pydantic_ai import Agent
-from pydantic_ai.messages import AgentStreamEvent
+from pydantic_ai.messages import (
+    AgentStreamEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    ToolCallPart,
+    ToolCallPartDelta,
+)
 from pydantic_ai.run import AgentRunResultEvent
 from pydantic_core import from_json
 
@@ -77,6 +83,15 @@ def partial_text(args_json: str, field: str = "text") -> str:
     return value if isinstance(value, str) else ""
 
 _Result = TypeVar("_Result")
+
+
+class HasText(Protocol):
+    """An agent's output with prose in it, for :func:`prose`."""
+
+    text: str
+
+
+_Prose = TypeVar("_Prose", bound=HasText)
 
 
 class _AsyncRunner:
@@ -167,6 +182,55 @@ def run(coro: Coroutine[Any, Any, _Result]) -> _Result:
         any exception it raises propagates here.
     """
     return _runner.run(coro)
+
+
+def prose(agent: Agent[Any, _Prose], prompt: str, outcome: list[_Prose], **kwargs: Any) -> Iterator[str]:
+    """Run an agent with no tools of its own and stream its result's ``text``.
+
+    Args:
+        agent: The agent; its output model has a ``text`` field.
+        prompt: The run's user prompt.
+        outcome: Filled in with the finished output once the run ends.
+        **kwargs: Passed to :func:`drive` (``model=…``).
+
+    Yields:
+        Each piece of ``text`` as it is written.
+
+    Raises:
+        RuntimeError: When the run ends without a result.
+    """
+    output_part: int | None = None
+    args_buffer = ""
+    emitted = ""
+    for event in drive(agent, prompt, **kwargs):
+        if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
+            # A second start is a draft the model was sent back over (its
+            # arguments didn't validate): read the new one.
+            if event.part.tool_name != OUTPUT_TOOL:
+                continue
+            output_part = event.index
+            args_buffer = event.part.args if isinstance(event.part.args, str) else ""
+        elif (
+            isinstance(event, PartDeltaEvent)
+            and event.index == output_part
+            and isinstance(event.delta, ToolCallPartDelta)
+            and isinstance(event.delta.args_delta, str)
+        ):
+            args_buffer += event.delta.args_delta
+        elif isinstance(event, AgentRunResultEvent):
+            outcome.append(event.result.output)
+            continue
+        else:
+            continue
+        grown = partial_text(args_buffer)
+        if len(grown) > len(emitted):
+            yield grown[len(emitted) :]
+            emitted = grown
+    if not outcome:  # pragma: no cover — the run raises before this
+        raise RuntimeError("the run ended without a result")
+    remainder = outcome[-1].text[len(emitted) :]
+    if remainder:
+        yield remainder
 
 
 _STREAM_DONE = object()

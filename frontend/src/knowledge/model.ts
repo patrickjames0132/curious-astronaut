@@ -35,6 +35,9 @@ import type { VisualChat } from '../visuals/jobs'
  *  (2026-12-27), or a synthesis (v8.23.0). */
 export type KnowledgeNodeKind = KnowledgeKind | 'synthesis'
 
+/** Who writes a section's lesson (v10.38.0): see `KnowledgeNode.writer`. */
+export type LessonWriter = 'summarizer' | 'tutor'
+
 /** One thing to learn: the paper itself (`kind: 'paper'`, the root), a
  *  concept, or a synthesis of several concepts. */
 export interface KnowledgeNode {
@@ -54,6 +57,12 @@ export interface KnowledgeNode {
   paper?: KnowledgePaper
   /** Where a section sits in the document (2026-12-27) — on sections only. */
   section?: KnowledgeSection
+  /**
+   * Who writes a section's lesson (v10.38.0) — on sections only. Absent for
+   * the summarizer, the default: a summary of the whole section. `tutor` once
+   * the reader has asked for the tutor to teach it instead.
+   */
+  writer?: LessonWriter
   /** True once it has been broken down (it may have no prerequisites). */
   expanded?: boolean
   /**
@@ -63,7 +72,7 @@ export interface KnowledgeNode {
    * the edges still there.
    */
   breakdown?: KnowledgeChild[]
-  /** True once its lesson has been opened — the graph greys it out. */
+  /** True once it has been opened, its lesson written or only offered. */
   visited?: boolean
   /** The finished lesson's Markdown, once written. Since v8.24.0 it may hold
    *  `<<FIG n>>` markers, one per image in `images`, each on its own line. */

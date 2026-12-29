@@ -1139,9 +1139,9 @@ it('floats each caveat as a closable warning card, back on Look again (v10.5.0)'
   vi.spyOn(api, 'fetchFrontierDetails').mockImplementation(summaries)
   mount()
   const note = await screen.findByRole('note')
-  expect(note.closest('.frontier-caveats')).toBeTruthy()
+  expect(note.closest('.caveat-cards')).toBeTruthy()
   expect(note.textContent).toMatch(/~9,000 most recently added citers/)
-  expect(note.querySelector('.frontier-caveat-icon')).toBeTruthy()
+  expect(note.querySelector('.caveat-card-icon')).toBeTruthy()
   fireEvent.click(within(note).getByRole('button', { name: 'Close this note' }))
   expect(screen.queryByRole('note')).toBeNull()
   // Closed for this paper and provider, across visits.

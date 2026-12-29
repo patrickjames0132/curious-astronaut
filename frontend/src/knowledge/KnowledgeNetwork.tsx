@@ -67,6 +67,7 @@ import {
   knowledgeKnownSet,
   knowledgeKnownToggled,
   knowledgeLessonCleared,
+  knowledgeWriterChosen,
   knowledgeOpened,
   knowledgeStarted,
   knowledgeRestored,
@@ -131,7 +132,14 @@ import {
 import { useLessons } from './useLessons'
 import { OPEN_LESSON_EVENT, type LessonAsked } from './openLesson'
 import { setCourseSelection } from './courseSelection'
-import { nextToWrite, useAutoTutor, useAutoTutorAtOnce } from './autoTutor'
+import {
+  nextToWrite,
+  sectionsToWrite,
+  setAutoTutor,
+  useAutoTutor,
+  useAutoTutorAtOnce,
+} from './autoTutor'
+import CaveatCard from '../ui/CaveatCard'
 import { useFeatureReady } from '../setup/readiness'
 import { type BubbleMode } from './bubbles'
 import { type PyramidOrder } from './pyramid'
@@ -538,6 +546,19 @@ export default function KnowledgeNetwork({
   // Break an item down. One already broken down brings back what its
   // breakdown gave and was since deleted, with no call (v8.23.0); `again`
   // asks the tutor for a fresh breakdown instead, past the server's cache.
+  // Lessons the reader asked for (Next lesson, a rewrite, v9.83.0's bar),
+  // waiting their turn: an effect below writes the open one at once and the
+  // rest a few at a time.
+  const [asked, setAsked] = useState<readonly string[]>([])
+  const askFor = useCallback(
+    (nodeIds: readonly string[]) =>
+      setAsked((previous) => [
+        ...previous,
+        ...nodeIds.filter((nodeId) => !previous.includes(nodeId)),
+      ]),
+    [],
+  )
+
   const expand = useCallback(
     (nodeId: string, again = false) => {
       const current = mapRef.current
@@ -574,7 +595,11 @@ export default function KnowledgeNetwork({
           controller.signal,
         ),
       )
-        .then((found) =>
+        .then((found) => {
+          // A redo clears the item's own lesson with its branch: the one on
+          // screen is written again, as the reader had it (v10.38.0; by
+          // opening alone before).
+          const open = mapRef.current?.openId === nodeId && !!mapRef.current.nodes[nodeId]?.lesson
           dispatch(
             found.sections?.length
               ? knowledgeContents({ threadId, nodeId, parts: found.sections, again })
@@ -585,8 +610,9 @@ export default function KnowledgeNetwork({
                   again,
                   ...(by === 'contents' && { noContents: true }),
                 }),
-          ),
-        )
+          )
+          if (again && open) askFor([nodeId])
+        })
         .catch((error: unknown) => {
           // Stopped from the card: a redo leaves the course as it was; a
           // first breakdown waits to be asked again, rather than starting
@@ -610,7 +636,7 @@ export default function KnowledgeNetwork({
           })
         })
     },
-    [dispatch, firstBy, provider, threadId],
+    [askFor, dispatch, firstBy, provider, threadId],
   )
 
   // The controls' Concepts | Contents (2026-12-28, Patrick): the paper's
@@ -920,10 +946,7 @@ export default function KnowledgeNetwork({
     if (rootId && !rootExpanded && !expanding.has(rootId) && !failed[rootId]) expand(rootId)
   }, [rootId, rootExpanded, expanding, failed, expand])
 
-  // Opening an item writes its lesson, the first time only.
   const openId = map?.openId ?? null
-  // Also when the open item's lesson is cleared under it ("Break it down
-  // again" rewrites it, v8.23.0).
   const openHasLesson = !!(map && openId && map.nodes[openId]?.lesson)
   // The tour's panel stops (`'lesson'`) need a panel open. With none open,
   // the tour opens one: an item whose lesson is written, else the first
@@ -949,12 +972,8 @@ export default function KnowledgeNetwork({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on the stage, and an open it waits on
   }, [tourHolds, openId, !!map])
-  useEffect(() => {
-    if (map && openId && openId !== tourOpened.current) write(map, openId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on open, not on every map edit
-  }, [openId, openHasLesson, write])
   // Write lessons as items arrive (v9.50.0, Settings → Graphs → Knowledge
-  // Graph): with the switch on, fresh items' lessons start without a click,
+  // Graph): with the switch on, every item's lesson starts without a click,
   // a few at a time (the reader's count, 2 by default) in teaching order
   // (`autoTutor.ts`), and the next start as each lands. Not while the tour holds the stage, nor without a model.
   // `tried` keeps a failed lesson from being asked for again on its own; it
@@ -967,6 +986,17 @@ export default function KnowledgeNetwork({
   useEffect(() => {
     if (!autoTutor) autoTried.current.ids = new Set()
   }, [autoTutor])
+  // Opening an item writes its lesson only with that switch on (v10.38.0,
+  // Patrick; always before), past the count, since the reader is waiting.
+  // Off, the panel offers the lesson and the reader asks for it, or Next
+  // lesson does.
+  useEffect(() => {
+    if (!map || !openId || !autoTutor || !tutorReady || openId === tourOpened.current) return
+    if (map.nodes[openId]?.lesson) return
+    autoTried.current.ids.add(openId)
+    write(map, openId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on open, not on every map edit
+  }, [openId, openHasLesson, autoTutor, tutorReady, write])
   useEffect(() => {
     if (!map || !autoTutor || !tutorReady || tourHolds) return
     for (const nodeId of nextToWrite(map, writing, autoTried.current.ids, autoAtOnce)) {
@@ -976,46 +1006,51 @@ export default function KnowledgeNetwork({
     // `drafts` changes as a lesson starts, streams and lands: the room under
     // the cap is looked at again each time.
   }, [map, autoTutor, autoAtOnce, tutorReady, tourHolds, writing, write, drafts])
-  // The selection's Rewrite (v9.83.0) clears the picked lessons and queues
-  // them here, to be written again past the cache a few at a time (an
-  // unwritten one, which there is nothing to clear of, for the first): the
-  // reader's count for writing as items arrive (2 by default), so a dozen
-  // picked lessons aren't a dozen runs at once. The queue is this view's
-  // own: leave the tool and what hasn't started yet stays cleared, written
-  // when it's opened (or by the switch, if it is on).
-  const [rewriteQueue, setRewriteQueue] = useState<readonly string[]>([])
-  useEffect(() => setRewriteQueue([]), [threadId])
+  // Rewrite, the panel's and the selection's (v9.83.0), clears the lessons
+  // and asks for them again past the cache (an unwritten one, which there is
+  // nothing to clear of, for the first time). The open one starts at once;
+  // the rest a few at a time, the reader's count for writing as items arrive
+  // (2 by default), so a dozen picked lessons aren't a dozen runs at once.
+  // The queue is this view's own: leave the tool and what hasn't started yet
+  // stays cleared, offered when it's opened (or written by the switch, if it
+  // is on).
+  useEffect(() => setAsked([]), [threadId])
   const rewriteLessons = useCallback(
     (nodeIds: readonly string[]) => {
       if (!nodeIds.length) return
       dispatch(knowledgeLessonCleared({ threadId, nodeIds }))
-      setRewriteQueue((previous) => [
-        ...previous,
-        ...nodeIds.filter((nodeId) => !previous.includes(nodeId)),
-      ])
+      askFor(nodeIds)
     },
-    [dispatch, threadId],
+    [askFor, dispatch, threadId],
   )
   useEffect(() => {
-    if (!map || !rewriteQueue.length || tourHolds) return
-    // Gone from the course, written again already (as an open one is, by the
-    // open-lesson effect) or being written: out of the queue.
-    const waiting = rewriteQueue.filter(
+    if (!map || !asked.length || tourHolds) return
+    // Gone from the course, written already or being written: out of the queue.
+    const waiting = asked.filter(
       (nodeId) => map.nodes[nodeId] && !map.nodes[nodeId].lesson && !writing(nodeId),
     )
     const busy = Object.keys(map.nodes).filter((nodeId) => writing(nodeId)).length
-    const starting = waiting.slice(0, Math.max(autoAtOnce - busy, 0))
-    for (const nodeId of starting) write(map, nodeId)
+    // The open one first, whatever else is being written: the reader is on it.
+    const rest = waiting.filter((nodeId) => nodeId !== openId)
+    const now = waiting.length - rest.length
+    const starting = [
+      ...waiting.filter((nodeId) => nodeId === openId),
+      ...rest.slice(0, Math.max(autoAtOnce - busy - now, 0)),
+    ]
+    for (const nodeId of starting) {
+      autoTried.current.ids.add(nodeId)
+      write(map, nodeId)
+    }
     const left = waiting.filter((nodeId) => !starting.includes(nodeId))
-    if (left.length !== rewriteQueue.length) setRewriteQueue(left)
-  }, [map, rewriteQueue, autoAtOnce, tourHolds, writing, write, drafts])
+    if (left.length !== asked.length) setAsked(left)
+  }, [map, asked, openId, autoAtOnce, tourHolds, writing, write, drafts])
   // Stopping lessons (v9.78.0) counts them as tried, so the switch above
   // doesn't start them again on its own: the reader asks for them again.
   // It takes them out of the rewrite queue too, before they've started.
   const stopLessons = useCallback(
     (nodeIds: readonly string[]) => {
       for (const nodeId of nodeIds) autoTried.current.ids.add(nodeId)
-      setRewriteQueue((previous) => previous.filter((nodeId) => !nodeIds.includes(nodeId)))
+      setAsked((previous) => previous.filter((nodeId) => !nodeIds.includes(nodeId)))
       stop(nodeIds)
     },
     [stop],
@@ -1033,7 +1068,7 @@ export default function KnowledgeNetwork({
     (nodeId: string) => dispatch(knowledgeOpened({ threadId, nodeId })),
     [dispatch, threadId],
   )
-  // Opening an item, by a click on its node, Next lesson or a panel link,
+  // Opening an item, by a click on its node or a panel link,
   // centres it in view (a click only opened the lesson until v8.17.0).
   const openAndFocus = useCallback(
     (nodeId: string) => {
@@ -1041,6 +1076,15 @@ export default function KnowledgeNetwork({
       setFocus((previous) => ({ id: nodeId, seq: (previous?.seq ?? 0) + 1 }))
     },
     [open],
+  )
+  // Next lesson opens the next item and has its lesson written, if it isn't
+  // (v10.38.0): moving on through the course is asking for it.
+  const nextItem = useCallback(
+    (nodeId: string) => {
+      openAndFocus(nodeId)
+      askFor([nodeId])
+    },
+    [askFor, openAndFocus],
   )
   const close = useCallback(
     () => dispatch(knowledgeOpened({ threadId, nodeId: null })),
@@ -1074,6 +1118,15 @@ export default function KnowledgeNetwork({
       } else close()
     }, [anythingLit, clearSelection, close, dispatch]),
   )
+
+  // Shown by its contents with the switch on, a course has every section
+  // written (v10.38.0): a warning says so, closed until the next switch to
+  // Contents, and gone once they all are.
+  const byContents = !!map && breakdownBy(map) === 'contents'
+  const [warningClosed, setWarningClosed] = useState(false)
+  useEffect(() => setWarningClosed(false), [byContents, autoTutor, threadId])
+  const unwritten = map && byContents && autoTutor && tutorReady ? sectionsToWrite(map) : 0
+  const warnsContents = unwritten > 0 && !warningClosed
 
   // The panel slides out rather than vanishing, showing the last item it held.
   const panel = usePresence(!!openId)
@@ -1142,7 +1195,7 @@ export default function KnowledgeNetwork({
   const deletable = picked.filter((nodeId) => nodeId !== course.rootId)
   // The picked lessons being written, which the bar can stop at once
   // (v9.78.0), and those queued to be written again (v9.83.0).
-  const pickedWriting = picked.filter((nodeId) => writing(nodeId) || rewriteQueue.includes(nodeId))
+  const pickedWriting = picked.filter((nodeId) => writing(nodeId) || asked.includes(nodeId))
   // The picked lessons the bar's Rewrite writes (v9.83.0): again if
   // written, for the first time if not (Patrick), but none already being
   // written or waiting to be. Not on a hidden selection: nothing there would
@@ -1407,6 +1460,23 @@ export default function KnowledgeNetwork({
               tour="knowledge-find"
             />
           </div>
+          {/* A whole contents about to be written (v10.38.0, Patrick): said
+              where Frontier says its caveats, until closed. */}
+          {warnsContents && (
+            <div className="caveat-cards knowledge-caveats">
+              <CaveatCard
+                onClose={() => setWarningClosed(true)}
+                closeTitle="Close: it’s back the next time you switch to Contents"
+              >
+                “Write lessons as items arrive” is on, so the entire contents will have its lessons
+                written: {unwritten} {unwritten === 1 ? 'section' : 'sections'} to go, each a call
+                to your model.{' '}
+                <button type="button" className="link-btn" onClick={() => setAutoTutor(false)}>
+                  Turn it off
+                </button>
+              </CaveatCard>
+            </div>
+          )}
           {/* Why Nova didn't grow the graph from a highlight (v10.4.0, Patrick):
             the lesson's footer has no room for a reason, so it's a card at
             the top of the graph, kept until dismissed or the next Expand. */}
@@ -1450,12 +1520,17 @@ export default function KnowledgeNetwork({
             closing={panel.closing}
             onAnimationEnd={panel.onAnimationEnd}
             onOpen={openAndFocus}
+            onNext={nextItem}
             onExpand={expand}
             onToggleKnown={(nodeId) => dispatch(knowledgeKnownToggled({ threadId, nodeId }))}
             onRetry={() => write(map, shownId)}
             onQuick={() => quick(map, shownId)}
             onStop={() => stopLessons([shownId])}
-            onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
+            onRewrite={() => rewriteLessons([shownId])}
+            onWriter={(writer) => {
+              dispatch(knowledgeWriterChosen({ threadId, nodeId: shownId, writer }))
+              askFor([shownId])
+            }}
             pinned={pinned.has(shownId)}
             onTogglePin={() => engineRef.current?.togglePin(shownId)}
             onHide={(nodeId) => hideItems([nodeId])}

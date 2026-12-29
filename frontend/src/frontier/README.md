@@ -301,7 +301,7 @@ newest 1,000, and **OpenAlex's lag on arXiv papers**, which Patrick chose
 to state rather than patch in stage 1. Each is **a yellow warning card**
 with a warning triangle (v10.5.0, Patrick), in `--warning-ink`, a light
 and dark pair in `index.css`, **floating over the card's bottom-right
-corner** (`Caveats`), off the busy line under the header, and **closable**
+corner** (`Caveats`, each a shared `ui/CaveatCard`), off the busy line under the header, and **closable**
 (Patrick: not a card to see every time). A closed caveat is remembered in
 localStorage (`frontier.dismissedCaveats`) as `provider|paper|caveat`, so
 it stays closed through window changes and visits; it comes back only for

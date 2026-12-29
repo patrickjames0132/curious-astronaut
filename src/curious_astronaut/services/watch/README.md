@@ -205,7 +205,7 @@ the exploration you just opened says nothing.
   time on record says nothing.
 - **The explorations used last** (`RECENT`, 3, by last update): for each,
   what the reader did there (the papers open, chats and the questions last
-  asked, a course's lessons opened and marked known, the Skylab notes and
+  asked, a course's items opened and marked known, the Skylab notes and
   notebooks edited last; Patrick: "it should summarize much more"),
   Sentinel's unread findings since then, and where the reader stopped: the
   thread on screen and its card; a lesson left open (a course's `openId`);

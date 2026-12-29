@@ -578,6 +578,31 @@ class TutorExtras(ConfigModel):
     )
 
 
+class SummarizerExtras(ConfigModel):
+    """The summarizer's knobs, for whatever it summarizes.
+
+    Its own since v10.38.0 (Patrick: an agent never uses another's settings),
+    and named for summaries rather than for a feature that shows one. A TL;DR
+    is a summary too, but always one sentence with no figures, so neither
+    changes it.
+    """
+
+    summary_words: PositiveInt = Field(
+        default=800,
+        ge=100,
+        le=1500,
+        description="Roughly how long a full summary runs, in words. A target the prompt "
+        "asks for, not a hard cap; a short text gets a shorter one, and a TL;DR stays one "
+        "sentence.",
+    )
+    figures: NonNegativeInt = Field(
+        default=3,
+        le=6,
+        description="Most figures a summary shows, only ever ones from the text it "
+        "summarizes. 0 turns them off.",
+    )
+
+
 #: Which typed knob model validates each agent's ``extras`` — the registry
 #: ``AgentConfig`` looks itself up in. An agent absent from here has no
 #: tunable knobs and must leave ``extras`` empty. Adding a knob means adding
@@ -589,6 +614,7 @@ AGENT_EXTRAS: dict[str, type[ConfigModel]] = {
     "paper_scout": PaperScoutExtras,
     "web_scout": WebScoutExtras,
     "tutor": TutorExtras,
+    "summarizer": SummarizerExtras,
 }
 
 

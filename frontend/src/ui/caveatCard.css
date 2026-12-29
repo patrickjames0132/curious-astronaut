@@ -1,0 +1,57 @@
+/* Yellow warning cards stacked over a view's bottom-right corner, each
+   closable: Frontier's caveats (v10.5.0, Patrick), the Knowledge Graph's
+   warning that every section's lesson will be written (v10.38.0). The view
+   is the positioned ancestor. */
+.caveat-cards {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100% - 48px));
+  pointer-events: none;
+}
+.caveat-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning-ink) 45%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning-ink) 9%, var(--panel));
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.5;
+  pointer-events: auto;
+  animation: rise var(--motion-switch) var(--ease-rise) both;
+}
+.caveat-card-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning-ink);
+}
+.caveat-card-text {
+  flex: 1;
+}
+.caveat-card-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.caveat-card-close:hover,
+.caveat-card-close:focus-visible {
+  background: color-mix(in srgb, var(--warning-ink) 18%, transparent);
+  color: var(--text-strong);
+}

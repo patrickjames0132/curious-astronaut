@@ -338,7 +338,7 @@ def _activity(exploration_id: str, data: dict) -> dict[str, Any]:
         visited = sum(1 for node in nodes.values() if isinstance(node, dict) and node.get("visited"))
         known = len(course.get("known") or [])
         line = (f"Course on “{thread.get('title') or 'Untitled'}”: {visited} of {len(nodes)} "
-                f"lessons opened")
+                f"items opened")
         facts.append(line + (f", {known} marked known." if known else "."))
     files = _skylab_files(exploration_id)
     if files:

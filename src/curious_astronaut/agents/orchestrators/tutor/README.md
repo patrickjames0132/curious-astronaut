@@ -227,7 +227,10 @@ with no contents to read breaks down by concepts as before.
   *before* that section, never what the section itself teaches or its
   siblings. The route keys the cache by the section's ref too, since two
   chapters' sections can share a title.
-- **A section's lesson is taught from its text** (stage 2): the route reads
+- **A section's lesson is the summarizer's by default** (v10.38.0,
+  `summarizer/section.py`). The tutor writes one when the reader asks for it
+  (`writer: "tutor"`), or when the section's text can't be read.
+- **The tutor teaches a section from its text** (stage 2): the route reads
   it (`_section_read`) and passes `lesson`'s `section`, a `SectionRead` of
   the text, the document's title and its place (`"§3.2.1"` from a render
   section's number, else its title; `"pp. 47–68"` from a PDF). The prompt

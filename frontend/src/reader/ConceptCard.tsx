@@ -171,7 +171,7 @@ export default function ConceptCard({
           title={
             lesson
               ? 'Read its whole lesson in the Knowledge Graph'
-              : 'Open it in the Knowledge Graph, where its lesson is written'
+              : 'Open it in the Knowledge Graph, to read its lesson, or have it written'
           }
         >
           {lesson ? 'Read lesson in Knowledge Graph' : 'Open in Knowledge Graph'}

@@ -801,7 +801,7 @@ function AgentModelLink({
  *  not to the model field. */
 const GROUP_BLURBS: Record<string, string> = {
   Summarizer:
-    "Writes the detail panel's on-demand paper TL;DR — one short structured call per paper, cached forever.",
+    'Makes long things short: one-sentence paper TL;DRs, summaries of a paper’s or book’s sections in the Knowledge Graph, and the names of your explorations.',
   Lecturer:
     'Narrates the lecture: the beat-by-beat story of whatever the reader scoped, each beat lighting the papers it is about. The longest single generation in the app.',
   Researcher:
@@ -1346,7 +1346,7 @@ const ROW_DEFS: RowDef[] = [
     page: 'knowledge',
     tour: 'settings-auto-tutor',
     label: 'Write lessons as items arrive',
-    hint: 'On, the tutor writes the lesson of every new item on the course as soon as it appears, in teaching order, so it’s ready when you click. Items you’ve checked off as known are skipped. Each lesson is a call to your model, so it’s off by default. Kept in this browser, not the config file.',
+    hint: 'On, the tutor writes the lesson of every new item on the course as soon as it appears, in teaching order, so it’s ready when you click. Off, a lesson is written only when you ask for it, or go on to it with Next lesson. Items you’ve checked off as known are skipped. A course shown by its contents has every section written, a hundred or more for a book. Each lesson is a call to your model, so it’s off by default. Kept in this browser, not the config file.',
     control: () => <AutoTutorToggle />,
   },
   {
@@ -1561,6 +1561,44 @@ const ROW_DEFS: RowDef[] = [
     hint: 'The LLM that drives this agent. A small, fast model does the job.',
     control: (draft, edit, models) => (
       <ModelInput draft={draft} edit={edit} agentId="summarizer" models={models} />
+    ),
+  },
+  {
+    key: 'summarizer-words',
+    section: 'agents',
+    page: 'agents',
+    group: 'Summarizer',
+    label: 'Summary length',
+    hint: 'Roughly how long a full summary runs, in words (100–1500), such as a section’s in the Knowledge Graph. A short text gets a shorter one, and a TL;DR is always one sentence. Summaries already written stay as they are. Empty = the code default.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="summarizer"
+        extrasKey="summary_words"
+        fallback={800}
+        min={100}
+        max={1500}
+      />
+    ),
+  },
+  {
+    key: 'summarizer-figures',
+    section: 'agents',
+    page: 'agents',
+    group: 'Summarizer',
+    label: 'Figures per summary',
+    hint: 'The most figures a full summary shows (up to 6), only ever ones from the text it summarizes. A TL;DR has none. 0 = no figures. Empty = the code default.',
+    control: (draft, edit) => (
+      <ExtrasNumber
+        draft={draft}
+        edit={edit}
+        agentId="summarizer"
+        extrasKey="figures"
+        fallback={3}
+        min={0}
+        max={6}
+      />
     ),
   },
   {

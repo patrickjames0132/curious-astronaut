@@ -55,6 +55,7 @@ import {
   needs,
   nextLesson,
   type KnowledgeMap,
+  type LessonWriter,
 } from './model'
 import SelectionMenu from '../selection/SelectionMenu'
 import { useTextSelection } from '../selection/useTextSelection'
@@ -288,6 +289,9 @@ const MENU_ICONS = {
   // A pushpin, crossed out as the hide eye is.
   unpin: ['M6 2.5h4M6.8 2.5v4L5 9h6L9.2 6.5v-4M8 9v4.5', 'M3 13L13 3'],
   again: ['M13 8a5 5 0 1 1-1.46-3.54', 'M13 2.5v3h-3'],
+  // A mortarboard, for the tutor, and lines of text cut short (v10.38.0).
+  teach: ['M8 3L1.8 6 8 9l6.2-3L8 3z', 'M4.5 7.5v3.2c1.8 1.7 5.2 1.7 7 0V7.5'],
+  summary: ['M2.5 4h11', 'M2.5 8h11', 'M2.5 12h6'],
   delete: ['M2.5 4.5h11', 'M6 4.5V2.8h4v1.7', 'M4 4.5l.7 9h6.6l.7-9', 'M6.8 7v4.5M9.2 7v4.5'],
 }
 
@@ -428,9 +432,14 @@ function rowOverflows(row: HTMLElement): boolean {
  * @param props.onExpand Break the item down; one broken down already gets
  *                       back what was deleted, and `again` asks for a fresh breakdown.
  * @param props.onToggleKnown Check it off, or un-check it.
- * @param props.onRetry Write its lesson again after a failure.
+ * @param props.onNext Go on to the next item, its lesson written if it isn't
+ *   (v10.38.0; opening any other way only offers it).
+ * @param props.onRetry Write its lesson: the offer's button, and again after
+ *   a failure or a stop.
  * @param props.onRewrite Write its finished lesson again, past the cache
  *   (v8.24.0; in the header's ⋮ menu since v8.26.0).
+ * @param props.onWriter Have a section's lesson written by the tutor, or
+ *   summarized again (v10.38.0, in the ⋮ menu).
  * @param props.onQuick Stop writing its lesson with images and write it now,
  *   from the tutor's own knowledge (a quick response, v8.24.0).
  * @param props.onStop Stop writing its lesson (v9.78.0), from the footer.
@@ -466,10 +475,12 @@ export default function KnowledgePanel({
   closing,
   onAnimationEnd,
   onOpen,
+  onNext,
   onExpand,
   onToggleKnown,
   onRetry,
   onRewrite,
+  onWriter,
   onQuick,
   onStop,
   pinned = false,
@@ -500,10 +511,12 @@ export default function KnowledgePanel({
   visual?: ReactNode
   onShowVisual?: (nodeId: string) => void
   onOpen: (nodeId: string) => void
+  onNext: (nodeId: string) => void
   onExpand: (nodeId: string, again?: boolean) => void
   onToggleKnown: (nodeId: string) => void
   onRetry: () => void
   onRewrite: () => void
+  onWriter: (writer: LessonWriter) => void
   onQuick: () => void
   onStop: () => void
   pinned?: boolean
@@ -631,6 +644,12 @@ export default function KnowledgePanel({
   // A lesson being written, and one the reader stopped (v9.78.0).
   const lessonWriting = !node.lesson && !draft?.error && !draft?.stopped && (!!draft || writing)
   const stopped = !!draft?.stopped && !node.lesson
+  // Neither written nor being written: offered (v10.38.0), never started by
+  // opening the item alone.
+  const offered = !node.lesson && !draft && !writing
+  // A section is summarized unless the reader wants the tutor (v10.38.0).
+  const taught = node.writer === 'tutor'
+  const canChooseWriter = isSection && !lessonWriting
   const canRebreak = !isSynthesis && !!node.expanded && !expanding
   const canUnhide = canRebreak && missing.length > 0
   const canTakeOff = !isRoot
@@ -755,7 +774,22 @@ export default function KnowledgePanel({
                     Rewrite this lesson
                   </button>
                 )}
-                {canRewrite && (canHide || canUnhide) && (
+                {canChooseWriter && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(() => onWriter(taught ? 'summarizer' : 'tutor'))}
+                    title={
+                      taught
+                        ? 'Replace this lesson with a summary of the section and its figures'
+                        : 'Have the tutor teach this section as a full lesson, with images it finds, in place of the summary. Slower, and costs more'
+                    }
+                  >
+                    <MenuIcon name={taught ? 'summary' : 'teach'} />
+                    {taught ? 'Summarize it instead' : 'Have the tutor teach it'}
+                  </button>
+                )}
+                {(canRewrite || canChooseWriter) && (canHide || canUnhide) && (
                   <div className="lesson-menu-rule" role="separator" />
                 )}
                 {canHide && (
@@ -780,16 +814,17 @@ export default function KnowledgePanel({
                     Unhide {missing.length} {missing.length === 1 ? 'child' : 'children'}
                   </button>
                 )}
-                {(canRewrite || canHide || canUnhide) && (canRebreak || canTakeOff) && (
-                  <div className="lesson-menu-rule" role="separator" />
-                )}
+                {(canRewrite || canChooseWriter || canHide || canUnhide) &&
+                  (canRebreak || canTakeOff) && (
+                    <div className="lesson-menu-rule" role="separator" />
+                  )}
                 {canRebreak && (
                   <button
                     type="button"
                     role="menuitem"
                     className="danger"
                     onClick={fromMenu(() => setConfirming({ nodeId: node.id, action: 'again' }))}
-                    title="Ask Nova for a fresh breakdown: everything below this starts over, new, with its lessons rewritten when opened (what something else still needs stays). Check-offs survive"
+                    title="Ask Nova for a fresh breakdown: everything below this starts over, new, its lessons to be written again (what something else still needs stays). Check-offs survive"
                   >
                     <MenuIcon name="again" />
                     Break it down again…
@@ -827,15 +862,15 @@ export default function KnowledgePanel({
             <p>
               <strong>Are you sure?</strong> A fresh breakdown of the paper starts the course over:
               everything below the paper leaves the graph, and its concepts come back new, their
-              lessons rewritten when you open them. Breaking one down again is instant (it’s
-              cached), and anything you checked off stays known.
+              lessons to be written again. Breaking one down again is instant (it’s cached), and
+              anything you checked off stays known.
             </p>
           ) : (
             <p>
               <strong>Are you sure?</strong> A fresh breakdown of <em>{node.title}</em> starts its
               branch over: everything below it leaves the graph, except what something else still
-              needs, and its concepts come back new, their lessons rewritten when you open them.
-              Anything you checked off stays known.
+              needs, and its concepts come back new, their lessons to be written again. Anything you
+              checked off stays known.
             </p>
           )}
           <div className="lesson-confirm-actions">
@@ -985,9 +1020,30 @@ export default function KnowledgePanel({
               <StepLine
                 text={draft?.step || 'Writing the lesson…'}
                 steps={draft?.steps}
-                onQuick={draft?.quick ? undefined : onQuick}
+                onQuick={draft?.quick || draft?.summarizing ? undefined : onQuick}
               />
             )
+          )}
+          {offered && (
+            <div className="lesson-offer">
+              <p className="lesson-status">
+                {isSection && !taught
+                  ? 'This section hasn’t been summarized yet.'
+                  : 'This lesson hasn’t been written yet.'}
+              </p>
+              <button
+                type="button"
+                className="lesson-action"
+                onClick={onRetry}
+                title={
+                  isSection && !taught
+                    ? 'Nova reads the whole section and summarizes it, with its own figures. For a full lesson instead, see the ⋮ menu'
+                    : 'Nova writes this lesson now. Next lesson writes the one it opens'
+                }
+              >
+                {isSection && !taught ? 'Summarize this section' : 'Write the lesson'}
+              </button>
+            </div>
           )}
           {/* Where the lesson would be, left aligned (v9.78.0, Patrick). */}
           {stopped && (
@@ -1153,8 +1209,8 @@ export default function KnowledgePanel({
           <button
             type="button"
             className="lesson-next"
-            onClick={() => onOpen(next)}
-            title={`Next lesson: ${map.nodes[next].title}`}
+            onClick={() => onNext(next)}
+            title={`Next lesson: ${map.nodes[next].title}${map.nodes[next].lesson ? '' : ' (Nova writes it)'}`}
             aria-label="Next lesson ›"
           >
             {footFolded ? '›' : 'Next lesson ›'}

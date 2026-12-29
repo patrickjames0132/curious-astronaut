@@ -23,7 +23,6 @@ import { ToolNavContext, type OpenTool } from '../../src/tools/toolNav'
 import transcript, { selectConversation } from '../../src/store/transcript'
 import explorations, {
   explorationOpened,
-  knowledgeLessonCleared,
   knowledgeLessonWritten,
   knowledgeOpened,
   newExploration,
@@ -37,6 +36,7 @@ import VisualChecker from '../../src/visuals/VisualChecker'
 import { forgetVisual } from '../../src/visuals/jobs'
 import { isBusy } from '../../src/tools/busy'
 import { createMap, withChildren, withContents } from '../../src/knowledge/model'
+import { setAutoTutor } from '../../src/knowledge/autoTutor'
 
 // The canvas stands in as one button per node: click opens, the "+" breaks down.
 vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
@@ -128,6 +128,7 @@ globalThis.ResizeObserver ??= class {
 
 afterEach(() => {
   cleanup()
+  setAutoTutor(false)
   vi.restoreAllMocks()
 })
 
@@ -183,6 +184,14 @@ function mount(knowledge?: unknown, nav?: OpenTool, overrides: Partial<ThreadRec
     </Provider>,
   )
   return store
+}
+
+/** Open an item and take up the panel's offer to write its lesson (v10.38.0).
+ * @param title The item's title, as its button has it.
+ */
+function openAndWrite(title: string) {
+  fireEvent.click(screen.getByText(`node: ${title}`))
+  fireEvent.click(screen.getByRole('button', { name: 'Write the lesson' }))
 }
 
 const ROOT_CHILDREN = [
@@ -259,7 +268,7 @@ it('opens a lesson in the panel, marks it visited, and saves the course', async 
   const store = mount()
   await screen.findByText('node: Q-learning')
 
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   expect(await screen.findByText('Q-learning learns action values.')).toBeTruthy()
   expect(screen.getByText('node: Q-learning (visited)')).toBeTruthy()
   expect(lesson.mock.calls[0][0]).toMatchObject({
@@ -404,6 +413,7 @@ it('synthesizes two concepts into a synthesis that opens, joins the plan, and ch
   )
   const map = store.getState().explorations.byId.saved.threads[1].knowledge!
   expect(map.openId).toBe('synthesis:bootstrapped value learning')
+  fireEvent.click(screen.getByRole('button', { name: 'Write the lesson' }))
   await waitFor(() =>
     expect(
       store.getState().explorations.byId.saved.threads[1].knowledge!.nodes[
@@ -485,7 +495,7 @@ it('deletes several at once, never the paper, and brings them back without a cal
   // The paper's "Unhide" says how many return, and brings them back from
   // what it remembers; Q-learning's own breakdown waits behind its count.
   // Brought back that way, the hidden selection ends.
-  fireEvent.click(screen.getByText('node: Playing Atari'))
+  openAndWrite('Playing Atari')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Unhide 2 children' }))
   expect(Object.keys(course().nodes).sort()).toEqual(['playing atari', 'q learning', 'td learning'])
@@ -509,8 +519,8 @@ it('deletes several at once, never the paper, and brings them back without a cal
     expect.any(AbortSignal),
   )
   expect(course().nodes['q learning']).toBeUndefined()
-  // It rewrites the lessons too: the open paper's at once, past the cache;
-  // its new prerequisite's waits to be opened.
+  // The lesson on screen is written again at once, past the cache; its new
+  // prerequisite's waits to be asked for.
   await waitFor(() =>
     expect(lesson).toHaveBeenLastCalledWith(
       expect.objectContaining({ item: { title: 'Playing Atari', kind: 'paper' }, fresh: true }),
@@ -533,7 +543,7 @@ it('shows a lesson\'s "How it fits in" in its own card, rewritten alone when a p
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   const card = await screen.findByRole('complementary', { name: 'How it fits in' })
   expect(card.textContent).toContain('DQN fits Q.')
   expect(course().nodes['q learning'].fitFor).toEqual(['playing atari'])
@@ -594,7 +604,7 @@ it('streams a lesson once the tutor writes, its images already in place', async 
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
 
   // One status line while the tutor works, with the quick way out beside it.
   await screen.findByText('Searching the web for a Q table…')
@@ -654,7 +664,7 @@ it('opens a lesson on its lead image, wherever the tutor put its marker (v8.32.0
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   await waitFor(() => expect(course().nodes['q learning'].lesson).toBeDefined())
   const body = (await screen.findByText('It updates a table.')).closest('.lesson-body')!
   const order = Array.from(body.querySelectorAll('p, figure')).map((element) =>
@@ -690,7 +700,7 @@ it('a lesson built on the library says so under it, and opens its passages (v9.7
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   await waitFor(() => expect(course().nodes['q learning'].grounding?.sources).toHaveLength(1))
   fireEvent.click(screen.getByRole('button', { name: /grounded in 1 of your sources/ }))
   fireEvent.click(screen.getByText(/Q-learning is off-policy TD control/))
@@ -701,9 +711,8 @@ it('a lesson built on the library says so under it, and opens its passages (v9.7
     handlers.onToken('Rewritten.')
     handlers.onDone()
   })
-  act(() => {
-    store.dispatch(knowledgeLessonCleared({ threadId: 'dqn', nodeIds: ['q learning'] }))
-  })
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rewrite this lesson' }))
   await waitFor(() => expect(course().nodes['q learning'].lesson).toBe('Rewritten.'))
   expect(course().nodes['q learning'].grounding).toBeUndefined()
   expect(screen.queryByRole('button', { name: /of your sources/ })).toBeNull()
@@ -728,7 +737,7 @@ it('a quick response stops the image search and writes the lesson now', async ()
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   fireEvent.click(await screen.findByRole('button', { name: 'Quick response' }))
 
   expect(await screen.findByText('Quick lesson.')).toBeTruthy()
@@ -827,7 +836,7 @@ it('stops the open lesson while it is written, keeps nothing, and writes it on a
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   fireEvent.click(await screen.findByRole('button', { name: 'Stop writing' }))
 
   expect(signals[0]?.aborted).toBe(true)
@@ -849,8 +858,8 @@ it('stops every selected lesson being written at once (v9.78.0)', async () => {
   mount()
   await screen.findByText('node: Q-learning')
   // Opening the next lesson leaves the first one writing.
-  fireEvent.click(screen.getByText('node: Q-learning'))
-  fireEvent.click(screen.getByText('node: TD learning'))
+  openAndWrite('Q-learning')
+  openAndWrite('TD learning')
   await waitFor(() => expect(signals).toHaveLength(2))
   fireEvent.click(screen.getByText('select: Q-learning'))
   expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
@@ -978,7 +987,7 @@ it('shows the tutor working as one line that unfolds into every step so far', as
   )
   mount()
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   // One line: the step now; the earlier ones folded away behind it.
   const line = await screen.findByRole('button', { name: /Looking at 6 images…/ })
   expect(screen.queryByRole('list', { name: 'Steps so far' })).toBeNull()
@@ -1008,7 +1017,7 @@ it('unfolds from the first step, before a second arrives (v8.32.1)', async () =>
   )
   mount()
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   const line = await screen.findByRole('button', { name: /Searching your library/ })
   expect((line as HTMLButtonElement).disabled).toBe(false)
   fireEvent.click(line)
@@ -1123,7 +1132,7 @@ it('rewrites a finished lesson from the ⋮ menu, past the cache', async () => {
   const store = mount()
   const course = () => store.getState().explorations.byId.saved.threads[1].knowledge!
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   expect(await screen.findByText('First lesson.')).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
@@ -1876,7 +1885,8 @@ it('rings a node while its lesson is written, and keeps the ring after the panel
       }),
   )
   mount()
-  fireEvent.click(await screen.findByText('node: Q-learning'))
+  await screen.findByText('node: Q-learning')
+  openAndWrite('Q-learning')
   await waitFor(() => expect(screen.getByText(/^ringed:/).textContent).toContain('q learning'))
   // Closed with the lesson still streaming: the ring stays on the node.
   fireEvent.keyDown(window, { key: 'Escape' })
@@ -1983,7 +1993,7 @@ it('draws a concept’s visual in its lesson, in the background, and keeps it on
   render(<VisualChecker />)
   const store = mount()
   await screen.findByText('node: Q-learning')
-  fireEvent.click(screen.getByText('node: Q-learning'))
+  openAndWrite('Q-learning')
   await screen.findByText('Q-learning explained.')
 
   // Show me: Nova draws it, grounded in the lesson without its image
@@ -2006,7 +2016,7 @@ it('draws a concept’s visual in its lesson, in the background, and keeps it on
   expect(isBusy('knowledge:dqn:')).toBe(true)
 
   // Another lesson, another visual, both drawing at once.
-  fireEvent.click(screen.getByText('node: TD learning'))
+  openAndWrite('TD learning')
   await screen.findByText('TD learning explained.')
   fireEvent.click(screen.getByRole('button', { name: '✦ Show me' }))
   expect(draw).toHaveBeenCalledTimes(2)
@@ -2036,4 +2046,153 @@ it('draws a concept’s visual in its lesson, in the background, and keeps it on
   forgetVisual('knowledge:dqn:visual:q learning')
   forgetVisual('knowledge:dqn:visual:td learning')
   expect(isBusy('knowledge:dqn:')).toBe(false)
+})
+
+it('offers a clicked item its lesson without starting it, and Next lesson writes one (v10.38.0)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(async (body, handlers) => {
+    handlers.onToken(`${body.item.title} explained.`)
+    handlers.onDone()
+  })
+  mount()
+  await screen.findByText('node: Q-learning')
+  await act(async () => {
+    fireEvent.click(screen.getByText('node: Q-learning'))
+  })
+  expect(screen.getByText('This lesson hasn’t been written yet.')).toBeTruthy()
+  expect(lesson).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: /Next lesson/ }))
+  expect(await screen.findByText('TD learning explained.')).toBeTruthy()
+  expect(lesson).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('This lesson hasn’t been written yet.')).toBeNull()
+})
+
+/** A course broken down by its contents: two sections, neither written.
+ * @returns The course.
+ */
+function contentsCourse() {
+  return {
+    ...withContents(createMap(THREAD.paper!), 'playing atari', [
+      { ref: 'S1', title: '1 Introduction', level: 1, parent: null },
+      { ref: 'S2', title: '2 Method', level: 1, parent: null },
+    ]),
+    by: 'contents' as const,
+    hasContents: true,
+  }
+}
+
+it('summarizes a section when asked, and the tutor’s lesson replaces it from the ⋮ menu (v10.38.0)', async () => {
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(async (body, handlers) => {
+    handlers.onToken(body.writer === 'tutor' ? 'Taught.' : 'Summarized.')
+    handlers.onDone()
+  })
+  const store = mount(contentsCourse())
+  await act(async () => {
+    fireEvent.click(await screen.findByText('node: 1 Introduction'))
+  })
+  expect(lesson).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Summarize this section' }))
+  expect(await screen.findByText('Summarized.')).toBeTruthy()
+  expect(lesson.mock.calls[0][0]).toMatchObject({ item: { kind: 'section', section: 'S1' } })
+  expect(lesson.mock.calls[0][0].writer).toBeUndefined()
+
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Have the tutor teach it' }))
+  expect(await screen.findByText('Taught.')).toBeTruthy()
+  expect(screen.queryByText('Summarized.')).toBeNull()
+  expect(lesson.mock.calls[1][0].writer).toBe('tutor')
+  // Rewriting keeps the writer; it asks past the cache, the switch didn't.
+  expect(lesson.mock.calls[1][0].fresh).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rewrite this lesson' }))
+  await waitFor(() => expect(lesson).toHaveBeenCalledTimes(3))
+  expect(lesson.mock.calls[2][0]).toMatchObject({ writer: 'tutor', fresh: true })
+
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Summarize it instead' }))
+  expect(await screen.findByText('Summarized.')).toBeTruthy()
+  const map = store.getState().explorations.byId.saved.threads[1].knowledge!
+  expect(map.nodes['section:S1'].writer).toBe('summarizer')
+})
+
+it('offers no quick response to a summary: it searches for nothing (v10.38.0)', async () => {
+  let finish: () => void = () => undefined
+  vi.spyOn(api, 'streamLesson').mockImplementation(
+    (_body, handlers) =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          handlers.onDone()
+          resolve()
+        }
+      }),
+  )
+  mount(contentsCourse())
+  fireEvent.click(await screen.findByText('node: 1 Introduction'))
+  fireEvent.click(screen.getByRole('button', { name: 'Summarize this section' }))
+  expect(screen.getByText('Summarizing the section…')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Quick response' })).toBeNull()
+  act(() => finish())
+})
+
+it('with the setting on, writes a contents whole and warns of it until closed (v10.38.0)', async () => {
+  const finishes: (() => void)[] = []
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(
+    (_body, handlers) =>
+      new Promise<void>((resolve) => {
+        finishes.push(() => {
+          handlers.onToken('Written.')
+          handlers.onDone()
+          resolve()
+        })
+      }),
+  )
+  mount(contentsCourse())
+  await screen.findByText('node: 1 Introduction')
+  expect(screen.queryByText(/entire contents will have its lessons/)).toBeNull()
+  act(() => setAutoTutor(true))
+  expect(lesson).toHaveBeenCalledTimes(2)
+  const warning = screen.getByText(/entire contents will have its lessons/)
+  expect(warning.textContent).toContain('2 sections to go')
+  expect(warning.closest('.caveat-cards')).toBeTruthy()
+  // Turned off from the card: what is being written finishes, nothing starts.
+  fireEvent.click(within(warning).getByRole('button', { name: 'Turn it off' }))
+  expect(screen.queryByText(/entire contents will have its lessons/)).toBeNull()
+  // On again, and closed.
+  act(() => setAutoTutor(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Close this note' }))
+  expect(screen.queryByText(/entire contents will have its lessons/)).toBeNull()
+  // The paper's own lesson follows its sections'.
+  await act(async () => finishes.splice(0).forEach((finish) => finish()))
+  await act(async () => finishes.splice(0).forEach((finish) => finish()))
+  expect(lesson.mock.calls.map(([body]) => body.item.title)).toEqual([
+    '1 Introduction',
+    '2 Method',
+    'Playing Atari',
+  ])
+})
+
+it('with the setting on, a clicked item’s lesson starts at once (v10.38.0)', async () => {
+  const course = withChildren(createMap(THREAD.paper!), 'playing atari', [
+    ...ROOT_CHILDREN,
+    { name: 'Replay', why: 'It samples.' },
+  ])
+  const finishes: (() => void)[] = []
+  const lesson = vi.spyOn(api, 'streamLesson').mockImplementation(
+    (_body, handlers) =>
+      new Promise<void>((resolve) => {
+        finishes.push(() => {
+          handlers.onDone()
+          resolve()
+        })
+      }),
+  )
+  mount(course)
+  act(() => setAutoTutor(true))
+  expect(lesson).toHaveBeenCalledTimes(2)
+  // Past the two at once: the reader is waiting on this one.
+  fireEvent.click(screen.getByText('node: Replay'))
+  expect(lesson.mock.calls[2][0].item.title).toBe('Replay')
+  act(() => setAutoTutor(false))
+  await act(async () => finishes.forEach((finish) => finish()))
 })

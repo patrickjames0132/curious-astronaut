@@ -91,7 +91,21 @@ out at once (Patrick: "so as to not waste tokens").
 
 `part_text(paper, arxiv_id, provider, ref)` reads one part's own text for
 its concept breakdown: a PDF part's first `PART_PAGES` (12) pages, a render
-section's text (`sections.text_sections`), at most `PART_CHARS`.
+section's text (`sections.text_sections`), at most `PART_CHARS`. With
+`whole=True` (v10.38.0, for the summarizer) it is all of it: every page, or
+the render's section with every section inside it, uncut.
+
+`titles_inside(paper, arxiv_id, provider, ref)` names the parts directly
+inside one, so its summary covers each.
+
+`part_figures(paper, arxiv_id, provider, part, title)` lists the figures that
+appear in one part, for its summary: exact from a render, by page from a PDF
+(so a page two sections share offers its figures to both). Only the
+document's own. A library source's come from `figures_on`, which scans the
+section's unscanned pages when the vision finder is on (a few seconds, once
+per page); taking only figures already found left most of a book without. A
+figure with no caption or description is left out, since the summarizer picks
+by words.
 Tested in `test/curious_astronaut/services/reader/test_contents.py` on the
 real shapes of Sutton & Barto's outline, and through the route.
 

@@ -33,6 +33,11 @@
 .knowledge-footer > * {
   pointer-events: auto;
 }
+/* The warning over a contents being written whole: above the find button. */
+.caveat-cards.knowledge-caveats {
+  right: 14px;
+  bottom: 64px;
+}
 .knowledge-footer .knowledge-legend {
   /* Relative, not static: the offset parent its entries are measured in,
      and its lines packed to the top so an easing height can't spread them
@@ -692,6 +697,33 @@
   font-weight: 600;
   line-height: 1.5;
   text-align: center;
+}
+/* A lesson not written yet, offered in the middle of the room it would fill
+   (v10.38.0, Patrick). Only then is the scroll a column: a lesson lays out as
+   ever, and in a short panel the offer keeps its height and scrolls. */
+.knowledge-panel-scroll:has(> .lesson-body > .lesson-offer) {
+  display: flex;
+  flex-direction: column;
+}
+.knowledge-panel-scroll:has(> .lesson-body > .lesson-offer) > * {
+  flex-shrink: 0;
+}
+.lesson-body:has(> .lesson-offer) {
+  flex: 1 0 auto;
+  display: flex;
+}
+.lesson-offer {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.lesson-offer .lesson-status {
+  margin: 0;
 }
 .lesson-status,
 /* Plain text that wraps, Try again after its last word and never broken

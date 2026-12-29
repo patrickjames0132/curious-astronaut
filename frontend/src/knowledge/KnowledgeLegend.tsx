@@ -74,7 +74,7 @@ export default function KnowledgeLegend({
         <span className="knowledge-legend-label">New</span>
       </span>
       {hasSections && (
-        <span title="A section not opened yet: it turns amber once you open it or its lesson is written">
+        <span title="A section with no lesson yet: it turns amber once its lesson is written">
           <i style={{ background: KNOWLEDGE_COLOR.freshSection }} />
           <span className="knowledge-legend-label">New section</span>
         </span>

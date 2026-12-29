@@ -944,7 +944,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'you click). While it’s open its links stay lit: point at a lit node to see its links in turn. ' +
       'Double-click a node to break it down into what it needs, as deep as you like. ' +
       'A paper starts with the concepts it needs, a book from your library with its own ' +
-      'chapters and sections, in amber, all at once (muted until opened); break down a ' +
+      'chapters and sections, in amber, all at once (muted until written); break down a ' +
       'section with none inside it for the concepts it needs. The course controls switch ' +
       'between the two.',
   },
@@ -954,9 +954,11 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     title: 'The lesson',
     body:
       'What the item is, why the course needs it, and its lesson: written for this course ' +
-      'the first time you open it, and kept after that. When your library covers the ' +
+      'when you ask, with “Write the lesson” or by arriving through “Next lesson”, and kept ' +
+      'after that. When your library covers the ' +
       'concept, the lesson builds on it, and a provenance line under it shows which passages. ' +
-      'A section’s lesson is taught from its own text, and its line opens the Reader there. ' +
+      'A section’s is a summary of the whole section with its own figures, and its line opens ' +
+      'the Reader there; the ⋮ menu has the tutor teach it instead. ' +
       'While it’s being written, “■ Stop writing” at the bottom stops it.',
   },
   {

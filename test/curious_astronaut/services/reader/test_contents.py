@@ -68,6 +68,13 @@ def test_a_books_contents_nest_with_their_pages(monkeypatch):
     # The last at its level runs to the last entry's page.
     assert by_ref["pdf:9"].last_page == 503
 
+    # The parts directly inside one, for its summary (v10.38.0).
+    assert contents.titles_inside("source:sutton", "", "s2", "pdf:3") == [
+        "A k-armed Bandit Problem",
+        "Incremental Implementation",
+    ]
+    assert contents.titles_inside("source:sutton", "", "s2", "pdf:4") == []
+
 
 def test_exercises_go_with_everything_under_them(monkeypatch):
     _pdf(
@@ -170,3 +177,76 @@ def test_a_render_sections_text_comes_from_the_render(monkeypatch):
     )
     assert contents.part_text("s2id", "1706.03762", "s2", "S3")[0] == "The encoder maps."
     assert contents.part_text("s2id", "1706.03762", "s2", "S7") == ("", None)
+
+
+def test_a_whole_part_is_read_past_the_cut(monkeypatch):
+    """v10.38.0, for the summarizer: every page of a long chapter, uncapped."""
+    pages = [f"page {number} " + "x" * 1000 for number in range(1, 120)]
+    _pdf(monkeypatch, SUTTON, pages)
+    text, part = contents.part_text("source:sutton", "", "s2", "pdf:3", whole=True)
+    assert part is not None and (part.first_page, part.last_page) == (47, 112)
+    assert len(text.split("\n\n")) == 112 - 47 + 1
+    assert len(text) > contents.PART_CHARS
+
+
+FIGURE = {
+    "kind": "figure",
+    "tag": "Figure 1",
+    "caption": [{"kind": "text", "text": "The model."}],
+    "images": [{"src": "https://ar5iv.labs.arxiv.org/html/1706.03762/assets/x1.png"}],
+}
+RENDER = {
+    "available": True,
+    "sections": [
+        {"id": "S3", "title": [{"kind": "text", "text": "Model"}], "level": 1, "blocks": [FIGURE]},
+        {"id": "S3.SS1", "title": [{"kind": "text", "text": "Encoder"}], "level": 2, "blocks": [
+            {"kind": "paragraph", "inlines": [{"kind": "text", "text": "Six layers."}]},
+            {**FIGURE, "tag": "Table 1", "images": [], "rows": []},
+        ]},
+        {"id": "S4", "title": [{"kind": "text", "text": "Results"}], "level": 1, "blocks": [{**FIGURE, "tag": "Figure 2"}]},
+    ],
+}
+
+
+def test_a_whole_render_section_holds_the_sections_inside_it(monkeypatch):
+    monkeypatch.setattr(contents.arxiv, "get_document", lambda arxiv_id: RENDER)
+    text, _part = contents.part_text("s2id", "1706.03762", "s2", "S3", whole=True)
+    assert "Model" in text and "Six layers." in text and "Results" not in text
+
+
+def test_a_render_sections_figures_are_the_ones_in_it(monkeypatch):
+    """Exact from a render; a table is no picture."""
+    monkeypatch.setattr(contents.arxiv, "get_document", lambda arxiv_id: RENDER)
+    part = contents.Part(ref="S3", title="Model", level=1)
+    [figure] = contents.part_figures("s2id", "1706.03762", "s2", part, "Attention")
+    assert figure.caption == "Figure 1: The model."
+    assert figure.origin == "paper" and figure.paper == "1706.03762"
+
+
+def test_a_sources_figures_are_the_ones_on_its_pages(monkeypatch):
+    """Only the ones with words to pick by."""
+    asked = []
+
+    def known(source_id, first, last):
+        asked.append((source_id, first, last))
+        return [
+            (47, 1, {"caption": "Figure 2.1: The testbed."}),
+            (48, 1, {"caption": "Table 2.1: Rewards.", "kind": "table"}),
+            (49, 1, {"caption": ""}),
+        ]
+
+    monkeypatch.setattr(contents.sources, "figures_on", known)
+    part = contents.Part(ref="pdf:4", title="Bandits", level=1, first_page=47, last_page=51)
+    [figure] = contents.part_figures("source:sutton", "", "s2", part, "Reinforcement Learning")
+    assert asked == [("sutton", 47, 51)]
+    assert (figure.key, figure.page, figure.credit) == ("library:sutton:47:1", 47, "Reinforcement Learning")
+
+
+def test_a_papers_pdf_figures_keep_their_place_in_the_manifest(monkeypatch):
+    monkeypatch.setattr(contents.pdf_service, "paper_pdf_url", lambda ref, provider: "https://x.org/p.pdf")
+    floats = [{"caption": "Figure 1: A.", "page": 2}, {"caption": "Figure 2: B.", "page": 5}]
+    monkeypatch.setattr(contents.pdf_service, "get_pdf_floats", lambda url: {"token": "tok", "floats": floats})
+    part = contents.Part(ref="pdf:1", title="Method", level=1, first_page=4, last_page=6)
+    [figure] = contents.part_figures("s2id", "", "s2", part, "A paper")
+    assert figure.key == "pdf:tok:1"
+    assert figure.link == "https://x.org/p.pdf#page=5"

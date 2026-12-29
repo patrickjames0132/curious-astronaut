@@ -879,16 +879,16 @@ describe('withContents', () => {
     expect(needs(again, 'reinforcement learning').map((edge) => edge.to)).toEqual(['mdps'])
   })
 
-  it('draws a section greyed amber until opened, amber after, green once known', () => {
+  it('draws a section greyed amber until its lesson is written, amber after, green once known', () => {
     const map = book()
-    // A chapter arrives broken down, which doesn't count as opened.
+    // A chapter arrives broken down, which doesn't count, nor does opening it (v10.38.0).
     expect(map.nodes[id('pdf:3')].expanded).toBe(true)
     expect(nodeLook(map, map.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.freshSection)
     const opened = {
       ...map,
       nodes: { ...map.nodes, [id('pdf:3')]: { ...map.nodes[id('pdf:3')], visited: true } },
     }
-    expect(nodeLook(opened, opened.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.section)
+    expect(nodeLook(opened, opened.nodes[id('pdf:3')]).color).toBe(KNOWLEDGE_COLOR.freshSection)
     const written = {
       ...map,
       nodes: {

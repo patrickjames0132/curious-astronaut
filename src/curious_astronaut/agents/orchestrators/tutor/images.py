@@ -162,6 +162,9 @@ class Candidate(BaseModel):
     image: str
     """The app URL the browser loads it from."""
     caption: str
+    label: str | None = None
+    """Its printed designation ("Figure 1.10"), where the finder keeps it apart
+    from the caption; None when the caption opens with it, or it has none."""
     credit: str
     """Where it is from, as the card says it: a book's or paper's title, or a
     web page's."""
@@ -328,6 +331,93 @@ def _by_match(candidates: list[Candidate], what: str) -> list[Candidate]:
     return sorted(candidates, key=lambda candidate: -len(wanted & _words(candidate.caption)))
 
 
+def render_candidate(
+    source: str, caption: str, arxiv_id: str, title: str, paper: str, provider: Provider
+) -> Candidate:
+    """A figure of a paper's arXiv render, as a candidate.
+
+    Args:
+        source: Its image's URL on the render (the caller checked the allowlist).
+        caption: Its caption, label included.
+        arxiv_id: The paper's arXiv id.
+        title: The paper's title, for the credit.
+        paper: The id the app opens the paper by.
+        provider: The provider that id belongs to.
+
+    Returns:
+        The candidate.
+    """
+    return Candidate(
+        key=f"ar5iv:{source}",
+        origin="paper",
+        image="/api/figure_proxy?src=" + urllib.parse.quote(source, safe=""),
+        caption=caption,
+        credit=title,
+        link=f"https://arxiv.org/abs/{arxiv_id}",
+        paper=paper,
+        provider=provider,
+    )
+
+
+def pdf_candidate(
+    token: str, position: int, entry: dict, url: str, title: str, paper: str, provider: Provider
+) -> Candidate:
+    """A figure mined from a paper's PDF, as a candidate.
+
+    Args:
+        token: The PDF's token (``get_pdf_floats``).
+        position: The figure's place in its manifest.
+        entry: Its manifest entry.
+        url: The PDF's address; one the user attached (``source:``) is no
+            link a browser can follow, so the credit opens the Reader alone.
+        title: The paper's title, for the credit.
+        paper: The id the app opens the paper by.
+        provider: The provider that id belongs to.
+
+    Returns:
+        The candidate.
+    """
+    page = entry.get("page")
+    link = (f"{url}#page={page}" if page else url) if url.startswith("http") else None
+    return Candidate(
+        key=f"pdf:{token}:{position}",
+        origin="paper",
+        image=f"/api/pdf_figure/{token}/{position}",
+        caption=entry.get("caption") or "",
+        credit=title,
+        page=page,
+        link=link,
+        paper=paper,
+        provider=provider,
+    )
+
+
+def library_candidate(source_id: str, page: int, number: int, entry: dict, title: str) -> Candidate:
+    """A library source's figure, as a candidate.
+
+    Args:
+        source_id: The source's id.
+        page: The figure's 1-based page.
+        number: Its 1-based position on the page.
+        entry: Its entry, from either finder.
+        title: The source's title, for the credit.
+
+    Returns:
+        The candidate; the vision finder's description stands in for a
+        caption it has none of.
+    """
+    return Candidate(
+        key=f"library:{source_id}:{page}:{number}",
+        origin="library",
+        image=sources.figure_url(source_id, page, number),
+        caption=entry.get("caption") or entry.get("description") or "",
+        label=(entry.get("label") or "").replace("FIGURE", "Figure") or None,
+        credit=title or "Your library",
+        page=page,
+        link=sources.figure_link(source_id, page, entry),
+    )
+
+
 def _ar5iv_candidates(
     arxiv_id: str, title: str, paper: str, provider: Provider
 ) -> list[Candidate]:
@@ -353,16 +443,7 @@ def _ar5iv_candidates(
         if not arxiv.is_render_url(source):
             continue
         candidates.append(
-            Candidate(
-                key=f"ar5iv:{source}",
-                origin="paper",
-                image="/api/figure_proxy?src=" + urllib.parse.quote(source, safe=""),
-                caption=figure.get("caption") or "",
-                credit=title,
-                link=f"https://arxiv.org/abs/{arxiv_id}",
-                paper=paper,
-                provider=provider,
-            )
+            render_candidate(source, figure.get("caption") or "", arxiv_id, title, paper, provider)
         )
     return candidates
 
@@ -398,17 +479,7 @@ def _course_paper_candidates(paper_ref: str, provider: Provider, title: str) -> 
         if entry.get("kind", "figure") != "figure":
             continue  # a table or an algorithm box is no picture
         candidates.append(
-            Candidate(
-                key=f"pdf:{token}:{position}",
-                origin="paper",
-                image=f"/api/pdf_figure/{token}/{position}",
-                caption=entry.get("caption") or "",
-                credit=title,
-                page=entry.get("page"),
-                link=f"{url}#page={entry['page']}" if entry.get("page") else url,
-                paper=paper_ref,
-                provider=provider,
-            )
+            pdf_candidate(str(token), position, entry, url or "", title, paper_ref, provider)
         )
     return candidates
 
@@ -497,15 +568,7 @@ def _library_candidates(what: str, source_ids: list[str] | None = None) -> list[
                 continue
             seen.add(key)
             candidates.append(
-                Candidate(
-                    key=key,
-                    origin="library",
-                    image=sources.figure_url(source_id, page, number),
-                    caption=entry.get("caption") or entry.get("description") or "",
-                    credit=passage.get("source_title") or "Your library",
-                    page=page,
-                    link=sources.figure_link(source_id, page, entry),
-                )
+                library_candidate(source_id, page, number, entry, passage.get("source_title") or "")
             )
     return candidates
 
@@ -953,6 +1016,39 @@ def _cited_link(candidate: Candidate) -> str:
     return pinned.pinned_or(lambda: image_bytes(candidate.key)[0], candidate.image)
 
 
+def placed(candidate: Candidate, slot: int, description: str = "", lead: bool = False) -> LessonImage:
+    """A candidate placed in a lesson, as the panel shows it.
+
+    Args:
+        candidate: The image.
+        slot: The number of its ``<<FIG n>>`` marker.
+        description: What it shows, used only when it has no caption of its own.
+        lead: It opens the lesson.
+
+    Returns:
+        The placed image, its pixels pinned where they need to be.
+    """
+    label, caption = captions.split_label(candidate.caption)
+    label = label or candidate.label
+    page = f", p. {candidate.page}" if candidate.page else ""
+    # One description per image (Patrick): its own caption when it has one,
+    # the agent's words only when it has none.
+    captioned = _is_caption(caption) or (bool(label) and bool(caption.strip()))
+    return LessonImage(
+        slot=slot,
+        image=_cited_link(candidate),
+        caption=caption if captioned else "",
+        label=label or ("Image" if candidate.origin == "web" else None),
+        title=f"{candidate.credit}{page}",
+        link=candidate.link,
+        description="" if captioned else description.strip(),
+        origin=candidate.origin,
+        paper=candidate.paper,
+        provider=candidate.provider,
+        lead=lead,
+    )
+
+
 def show_image(
     ctx: RunContext[LessonDeps], number: int, description: str = "", lead: bool = False
 ) -> str:
@@ -988,30 +1084,12 @@ def show_image(
     deps.images_left -= 1
     slot = len(deps.images) + 1
     deps.shown[candidate.key] = slot
-    label, caption = captions.split_label(candidate.caption)
-    page = f", p. {candidate.page}" if candidate.page else ""
-    # One description per image (Patrick): its own caption when it has one,
-    # the tutor's words only when it has none.
-    captioned = _is_caption(caption) or (bool(label) and bool(caption.strip()))
-    description = "" if captioned else description.strip()
     # One lead per lesson: a second asked for is placed like any other.
     leads = lead and deps.lead_slot is None
     if leads:
         deps.lead_slot = slot
-    placed = LessonImage(
-        slot=slot,
-        image=_cited_link(candidate),
-        caption=caption if captioned else "",
-        label=label or ("Image" if candidate.origin == "web" else None),
-        title=f"{candidate.credit}{page}",
-        link=candidate.link,
-        description=description,
-        origin=candidate.origin,
-        paper=candidate.paper,
-        provider=candidate.provider,
-        lead=leads,
-    )
-    deps.images.append(placed)
+    image = placed(candidate, slot, description, leads)
+    deps.images.append(image)
     log.info(
         "lesson images %r: placed %s%s from %s",
         deps.subject,
@@ -1019,7 +1097,7 @@ def show_image(
         " (lead)" if leads else "",
         candidate.credit,
     )
-    deps.emit(placed)
+    deps.emit(image)
     deps.emit(Step(text=f"Placing an image from {candidate.credit}…"))
     if leads:
         return (

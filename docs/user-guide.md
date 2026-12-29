@@ -40,11 +40,11 @@ several at once, comparing or connecting them, and Nova reads them side by
 side. The
 **Knowledge Graph** is a short course on the ideas a paper rests on: the paper
 at the centre, the concepts it needs around it. Double-click any concept to
-break it down further, click one for a lesson written for this course (opening on a picture of the idea itself, with real images from
+break it down further, click one and press **Write the lesson** (or go on with **Next lesson**) for a lesson written for this course (opening on a picture of the idea itself, with real images from
 your library, papers and the web where they help, each credited, or ⚡ Quick response for the lesson
 alone; highlight a passage to **Explain** it with Nova,
 **Expand** it into a new concept, or **Chat** about it, attached to
-Nova's bar for a question of your own; the lesson's ⋮ menu rewrites it, hides the
+Nova's bar for a question of your own; a chapter or section is summarized whole with its own figures, and its ⋮ menu has the tutor teach it instead; the lesson's ⋮ menu rewrites it, hides the
 concept or deletes it for good, and a red count on a node shows what's hidden
 beneath it, back with a double-click), and tick off
 what you already know (shift-click or alt-drag to tick off several at once, or 🔍 find concepts
