@@ -14,7 +14,7 @@ fetch.py   — the download + on-disk cache (data_dir/pdf/downloads, LRU-pruned)
 attached.py — PDFs the user attached to a paper, kept for good (data_dir/pdf/attached)
 text.py    — readable body text from the file (the ar5iv fulltext's PDF twin)
 floats.py  — caption-anchored float mining: figures, tables, algorithms
-ink.py     — page geometry for the vision figure finder: a page image no model
+ink.py     — page geometry for the vision figure scout: a page image no model
              resizes, pixel boxes → points, a box shrunk to its ink (v9.64.0)
 mine.py    — the cached high-level API the app calls; token → URL registry
 passages.py — passages by where they sit: a highlight's words, quotes' boxes, crops
@@ -32,7 +32,7 @@ errors.py  — PdfError, the package's one exception
   manifest the full read printed.
 * **`services/sources/figures.py`** — the library's figures: `floats.py` is its
   *layout* finder, `ink.py` the geometry around its *vision* finder (the
-  `figure_finder` agent boxes figures on a page image; `ink.tighten` shrinks
+  `figure_scout` agent boxes figures on a page image; `ink.tighten` shrinks
   each box to the text, drawings and images mostly inside it). Why not snap to
   `cluster_drawings` instead: it drops text labels (axis labels are text) and
   latches onto background panels — the miner's own failure, tried and

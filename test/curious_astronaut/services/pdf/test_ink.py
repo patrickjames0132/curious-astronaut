@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Page geometry for the vision figure finder (services/pdf/ink.py): a page image
+Page geometry for the vision figure scout (services/pdf/ink.py): a page image
 no Claude model resizes, pixel boxes back to points, a loose box shrunk to the
 ink inside it (text labels kept, a surrounding panel ignored), and nested
 boxes dropped.

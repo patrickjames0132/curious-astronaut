@@ -7,7 +7,7 @@ and (v9.64.0) the vision finder — lazy page scans with their neighbours,
 results kept per page, a failed scan falling back to layout, page-addressed
 rendering, and whole-book scans.
 
-The vision model is never called: ``figure_finder.find_figures`` is replaced
+The vision model is never called: ``figure_scout.find_figures`` is replaced
 by a scripted coroutine that reports what it was shown.
 
 The stored PDF is synthesized with pymupdf directly at ``store.pdf_path`` —
@@ -121,7 +121,7 @@ def vision(monkeypatch):
     The scripted finder boxes the drawn rectangle LOOSELY (20pt of slack on
     every side, in pixels), so a test can see the box shrink to the ink."""
     from curious_astronaut.agents import factory
-    from curious_astronaut.agents.orchestrators import figure_finder
+    from curious_astronaut.agents.orchestrators import figure_scout
     from curious_astronaut.config import config
 
     monkeypatch.setattr(config.sources.figures, "finder", "vision")
@@ -140,20 +140,20 @@ def vision(monkeypatch):
             raise RuntimeError("model can't read images")
         scale = width / 612
         return [
-            figure_finder.FoundFigure(
+            figure_scout.FoundFigure(
                 kind="diagram", label=None, caption=None, description="A box with a label.",
                 x0=round(180 * scale), y0=round(280 * scale),
                 x1=round(420 * scale), y1=round(470 * scale),
             ),
             # An inset inside the first: dropped as a part of it.
-            figure_finder.FoundFigure(
+            figure_scout.FoundFigure(
                 kind="chart", label=None, caption=None, description="Part of the box.",
                 x0=round(210 * scale), y0=round(310 * scale),
                 x1=round(300 * scale), y1=round(390 * scale),
             ),
         ]
 
-    monkeypatch.setattr(figure_finder, "find_figures", fake_find)
+    monkeypatch.setattr(figure_scout, "find_figures", fake_find)
     script.seen = seen
     return script
 

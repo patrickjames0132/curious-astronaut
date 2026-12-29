@@ -99,8 +99,8 @@ function makeConfig(): AppConfig {
           model: 'anthropic:claude-haiku-5-5',
           extras: {},
         },
-        // Shown on Library → Figures, not Agent Settings (v9.64.0).
-        { id: 'figure_finder', model: 'anthropic:claude-haiku-5-5', extras: {} },
+        // In Agent Settings since v10.33.0; Library → Figures links to it.
+        { id: 'figure_scout', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
     },
     lookout: { recent_days: 30, picks: 5, related_from: 5 },
@@ -282,8 +282,25 @@ describe('SettingsModal', () => {
       'Related papers from',
     ])
       expect(screen.getByText(label)).toBeTruthy()
-    expect(screen.queryByText('Model')).toBeNull()
   })
+
+  it.each([
+    ['Lookout', undefined, 'Sentinel'],
+    ['Library', 'Figures', 'Figure scout'],
+  ])(
+    '%s shows its agent’s model, and pressing it opens the agent’s tab',
+    async (section, sub, agent) => {
+      await renderOpen()
+      fireEvent.click(screen.getByText(section))
+      if (sub) openSubPage(sub)
+      expect(await screen.findByText('Anthropic · claude-haiku-5-5')).toBeTruthy()
+      // Shown, not a second editor.
+      expect(screen.queryByLabelText('Vendor')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Change ${agent}’s model`) }))
+      expect(screen.getByRole('tab', { name: agent }).getAttribute('aria-selected')).toBe('true')
+      expect(screen.getAllByLabelText('Vendor')).toHaveLength(1)
+    },
+  )
 
   it("Lookout's schedule is a choice, the default leaving no override", async () => {
     await renderOpen()
@@ -591,11 +608,21 @@ describe('SettingsModal', () => {
       'Researcher',
       'Paper scout',
       'Web scout',
+      'Figure scout',
       'Tutor',
       'Visualizer',
     ]) {
       expect(await screen.findByText(agent)).toBeTruthy()
     }
+  })
+
+  it('keeps the three scouts together', async () => {
+    await renderOpen()
+    openAgentTuning()
+    const names = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(names.filter((name) => name?.endsWith('scout'))).toEqual(
+      names.slice(names.indexOf('Paper scout'), names.indexOf('Paper scout') + 3),
+    )
   })
 
   it('switches agent tabs with the keyboard and keeps edits while search reaches every agent', async () => {
@@ -618,7 +645,7 @@ describe('SettingsModal', () => {
     expect(screen.getByDisplayValue('8')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Search settings'), { target: { value: 'Model' } })
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByLabelText('Vendor')).toHaveLength(8)
+    expect(screen.getAllByLabelText('Vendor')).toHaveLength(9)
   })
 
   it('the Anthropic key edits llm.providers', async () => {
@@ -727,7 +754,7 @@ describe('SettingsModal', () => {
     })
   })
 
-  it('Library → Figures edits the finder, the scan and its model (v9.64.0)', async () => {
+  it('Library → Figures edits the finder and the scan (v9.64.0)', async () => {
     await renderOpen()
     fireEvent.click(screen.getByText('Library'))
     openSubPage('Figures')
@@ -737,8 +764,6 @@ describe('SettingsModal', () => {
       target: { value: 'upload' },
     })
     fireEvent.change(screen.getByDisplayValue('2'), { target: { value: '4' } })
-    // The figure finder's model lives here, not in Agent Settings.
-    expect(screen.getByText('Model')).toBeTruthy()
     fireEvent.click(await screen.findByText('Save'))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull())
     const body = fetchState.lastPutBody as { config: AppConfig }

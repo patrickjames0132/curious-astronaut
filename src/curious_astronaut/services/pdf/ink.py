@@ -1,10 +1,10 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Page geometry for the vision figure finder (v9.64.0): render a page for a
+Page geometry for the vision figure scout (v9.64.0): render a page for a
 model to look at, then turn the boxes it returns into clean PDF regions.
 
-The vision finder (``agents/orchestrators/figure_finder``) finds figures by
+The vision finder (``agents/orchestrators/figure_scout``) finds figures by
 looking at a page image; nothing here finds anything. This module does the
 three geometric chores around that call:
 
@@ -13,7 +13,7 @@ three geometric chores around that call:
   image's pixels. Rendering at the largest size that fits the *standard* tier
   (1568 px on the long edge, 1568 visual tokens) avoids that on every Claude
   model, so pixels map straight back to points. Other vendors get the same
-  image and the size stated in the prompt.
+  image; the agent asks Gemini on its own 0-1000 scale and converts.
 * **Shrink a box to the ink inside it** (``tighten``). A model's box is
   close but loose by a few points. The page's own content — text spans,
   vector drawings, image placements — that sits mostly inside the box (padded

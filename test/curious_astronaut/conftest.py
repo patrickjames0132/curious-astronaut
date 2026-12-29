@@ -98,7 +98,7 @@ def _isolate(monkeypatch, tmp_path):
     # noise in a test about something else. A web test opts back in (see the
     # researcher package's tests) and stubs the scout.
     monkeypatch.setitem(researcher_config.BUDGETS, "web_searches", 0)
-    # The vision figure finder is forced **off** (layout rules) for the same
+    # The vision figure scout is forced **off** (layout rules) for the same
     # reason: with a key on the developer's machine, every test reaching a
     # library figure would try the model. A vision test opts back in and
     # scripts the finder (see services/sources/test_figures.py).

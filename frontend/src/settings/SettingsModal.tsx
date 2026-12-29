@@ -608,6 +608,8 @@ interface RowDef {
      *  whose effect is best shown somewhere else (a vendor's one-click crew
      *  lands on Agent Settings, where the change is visible). */
     goToPage: (page: PageId) => void,
+    /** Move the modal to one agent's tab in Agent Settings, by its name. */
+    goToAgent: (name: string) => void,
   ) => React.ReactNode
 }
 
@@ -816,7 +818,7 @@ function VendorApply({
   const why = !configured
     ? `Enter ${vendor === 'ollama' ? 'the server URL' : 'an API key'} above, then Save, to pick its models.`
     : tier
-      ? `${tier.advanced} for the lecturer, researcher and tutor; ${tier.light} for the summarizer, scouts and figure finder.`
+      ? `${tier.advanced} for the lecturer, researcher and tutor; ${tier.light} for the summarizer and scouts.`
       : models.vendors.includes(vendor)
         ? 'No models listed — is the key valid and the server reachable?'
         : 'Save the key first, then reopen Settings to pick its models.'
@@ -838,6 +840,49 @@ function VendorApply({
   )
 }
 
+/**
+ * Which model an agent runs on, as a button to its tab in Agent Settings:
+ * shaped like the selects around it, its caret pointing onward.
+ *
+ * For the section of the feature the agent works behind (v10.33.0, Patrick):
+ * every agent's model is set in Agents and nowhere else, but a reader in
+ * Library ▸ Figures or Lookout looks for it there first. Shown rather than
+ * editable, since two controls for one setting read as two settings.
+ *
+ * @param props Component props.
+ * @param props.draft The settings as edited.
+ * @param props.agentId The agent's id.
+ * @param props.name Its name, as its tab says.
+ * @param props.goToAgent Open its tab.
+ * @returns The model's name and the button.
+ */
+function AgentModelLink({
+  draft,
+  agentId,
+  name,
+  goToAgent,
+}: {
+  draft: AppConfig
+  agentId: string
+  name: string
+  goToAgent: (name: string) => void
+}) {
+  const current = draft.llm.agents.find((entry) => entry.id === agentId)?.model ?? ''
+  const [vendor, ...model] = current.split(':')
+  const shown = current ? `${VENDOR_LABELS[vendor] ?? vendor} · ${model.join(':')}` : 'Not set up'
+  return (
+    <button
+      type="button"
+      className="agent-model-link"
+      title={`Change it on ${name}’s tab in Agent Settings`}
+      aria-label={`${shown}. Change ${name}’s model`}
+      onClick={() => goToAgent(name)}
+    >
+      {shown}
+    </button>
+  )
+}
+
 /** What each agent *is*, shown under its heading on Agent Settings. The
  *  rows below a heading are the agent's knobs, and the Model row is only the
  *  LLM that drives it — so the description of the job belongs to the group,
@@ -855,6 +900,8 @@ const GROUP_BLURBS: Record<string, string> = {
     'Builds the Knowledge Graph: breaks a paper into the ideas you need to understand first, expands their prerequisites, and writes lessons that teach each concept with examples and images.',
   'Web scout':
     "Searches the open web for the researcher. The search itself runs on the vendor's side, so it needs a cloud vendor that offers one.",
+  'Figure scout':
+    'Looks at the pages of your PDFs in the Library and boxes every figure, diagram, table and algorithm, so Nova and lessons can show them. How figures are found, and when pages are scanned, are in Library ▸ Figures.',
   Visualizer:
     'Draws the interactive visuals behind a lesson’s “Show me”, and changes them on request: a React module in the house kit, drawn from the lesson, checked in a sandbox before you see it.',
   Sentinel:
@@ -1848,6 +1895,17 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    key: 'figure-scout-model',
+    section: 'agents',
+    page: 'agents',
+    group: 'Figure scout',
+    label: 'Model',
+    hint: 'The LLM that looks at pages, when Library ▸ Figures finds them with a vision model. It must be able to read images. Haiku is as good at this as the bigger Claude models and costs far less. Pages already scanned keep their figures.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="figure_scout" models={models} />
+    ),
+  },
+  {
     key: 'tutor-model',
     section: 'agents',
     page: 'agents',
@@ -1948,6 +2006,15 @@ const ROW_DEFS: RowDef[] = [
     hint: 'The LLM that picks, from what’s new around your recent explorations, the few papers that matter, with a line on why. One call per exploration per check, unattended, so a cheap model does well; it started on the summarizer’s. Not set up, Sentinel still lists what it finds, ranked without its picks.',
     control: (draft, edit, models) => (
       <ModelInput draft={draft} edit={edit} agentId="sentinel" models={models} />
+    ),
+  },
+  {
+    key: 'lookout-model',
+    section: 'lookout',
+    label: 'Model',
+    hint: 'The model that picks the papers. It’s Sentinel’s, set with every other agent’s in Agents ▸ Agent Settings.',
+    control: (draft, _edit, _models, _goToPage, goToAgent) => (
+      <AgentModelLink draft={draft} agentId="sentinel" name="Sentinel" goToAgent={goToAgent} />
     ),
   },
   {
@@ -2147,9 +2214,14 @@ const ROW_DEFS: RowDef[] = [
     section: 'sources',
     page: 'figures',
     label: 'Model',
-    hint: 'The model that looks at pages, when figures are found with a vision model. It must be able to read images. Haiku is as good at this as the bigger models and costs far less.',
-    control: (draft, edit, models) => (
-      <ModelInput draft={draft} edit={edit} agentId="figure_finder" models={models} />
+    hint: 'The vision model that looks at pages. It’s Figure scout’s, set with every other agent’s in Agents ▸ Agent Settings.',
+    control: (draft, _edit, _models, _goToPage, goToAgent) => (
+      <AgentModelLink
+        draft={draft}
+        agentId="figure_scout"
+        name="Figure scout"
+        goToAgent={goToAgent}
+      />
     ),
   },
   {
@@ -2341,6 +2413,14 @@ export default function SettingsModal({
     setSection(target as SectionId)
     setPage((sub ?? '') as PageId | '')
     if (target === 'agents' && sub === 'agents') setAgentTab('Lecturer')
+  }, [])
+
+  /** Open one agent's tab in Agent Settings, out of a search if one is on. */
+  const goToAgent = useCallback((name: string) => {
+    setFilter('')
+    setSection('agents')
+    setPage('agents')
+    setAgentTab(name)
   }, [])
 
   const query = filter.trim().toLowerCase()
@@ -2673,7 +2753,7 @@ export default function SettingsModal({
                                   className="settings-row bare"
                                   data-tour={row.tour}
                                 >
-                                  {row.control(draft, edit, models, setPage)}
+                                  {row.control(draft, edit, models, setPage, goToAgent)}
                                 </div>
                               ) : (
                                 <div key={row.key} className="settings-row" data-tour={row.tour}>
@@ -2682,7 +2762,7 @@ export default function SettingsModal({
                                     {row.hint && <span className="settings-hint">{row.hint}</span>}
                                   </div>
                                   <div className="settings-row-control">
-                                    {row.control(draft, edit, models, setPage)}
+                                    {row.control(draft, edit, models, setPage, goToAgent)}
                                   </div>
                                 </div>
                               ),
