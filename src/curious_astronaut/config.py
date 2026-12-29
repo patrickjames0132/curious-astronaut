@@ -697,7 +697,7 @@ class AgentConfig(ConfigModel):
 
 
 DEFAULT_AGENTS: tuple[dict, ...] = (
-    {"id": "figure_finder", "model": "anthropic:claude-haiku-5-5", "extras": {}},
+    {"id": "figure_scout", "model": "anthropic:claude-haiku-5-5", "extras": {}},
     {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
     {"id": "sentinel", "model": "anthropic:claude-haiku-5-5", "extras": {}},
 )
@@ -730,7 +730,7 @@ class LLMConfig(ConfigModel):
     def _add_missing_default_agents(cls, data: object) -> object:
         """Give a config.json from before an agent existed that agent's entry.
 
-        The figure finder arrived in v9.64.0, after every existing config.json
+        The figure scout arrived in v9.64.0, after every existing config.json
         was written. Without an entry the agent could never run, and Settings
         would show it blank, so the default entry is added here; the next save
         writes it out. The visualizer (v10.1.0) takes the tutor's model
@@ -943,7 +943,7 @@ class Figures(ConfigModel):
     Two finders. ``layout`` is the caption-anchored miner
     (``services/pdf/floats.py``): free and local, but it finds only captioned
     figures and can crop wide. ``vision`` shows each page to the
-    ``figure_finder`` agent's model, which boxes every figure, diagram, table
+    ``figure_scout`` agent's model, which boxes every figure, diagram, table
     and algorithm, captioned or not; the box is then shrunk to the ink inside
     it. Vision falls back to layout whenever its model can't run (no key).
     Every field has a default so a config.json from before this block loads.
@@ -951,7 +951,7 @@ class Figures(ConfigModel):
 
     finder: FigureFinder = Field(
         default="vision",
-        description="'vision' (the figure_finder agent's model looks at each page) "
+        description="'vision' (the figure_scout agent's model looks at each page) "
         "or 'layout' (the free caption-anchored miner). Vision needs a configured "
         "model that can read images; without one, layout is used.",
     )

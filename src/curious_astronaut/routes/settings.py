@@ -165,7 +165,7 @@ def _add_figure_settings(raw: dict) -> None:
     """Show a config from before v9.64.0 with the figure settings filled in.
 
     The modal edits the file's raw JSON, so a file without ``sources.figures``
-    or the ``figure_finder`` agent would give it a draft missing the rows it
+    or the ``figure_scout`` agent would give it a draft missing the rows it
     renders on Library → Figures. The defaults are the model's own (the same
     ones ``load_settings`` applies), and the next save writes them out.
 

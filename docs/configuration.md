@@ -225,9 +225,9 @@ workers it sends out, `paper_scout` and `web_scout`, `tutor`,
 `visualizer` (v10.1.0: writes the interactive visuals behind a lesson's
 "Show me", split off the tutor so it can have a model of its own; a file
 from before it gets the entry at load, carrying the tutor's model), and
-`figure_finder` (v9.64.0: the vision model that boxes figures in uploaded
-PDFs — see `sources.figures` below; its model is set on Settings ▸ Library ▸
-Figures, and a file from before it gets the entry added at load), and
+`figure_scout` (v9.64.0: the vision model that boxes figures in uploaded
+PDFs — see `sources.figures` below; its model is set in Agent Settings, and
+it was `figure_finder` until v10.33.0, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
 matter to each recent exploration; what it watches and when
 are the `lookout` section's; a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
@@ -346,7 +346,7 @@ and on reloads rather than staying "failed" until restart.
 - **`figures.finder: "vision"`, `figures.scan: "lazy"`,
   `figures.neighbor_pages: 2`** (v9.64.0, Settings ▸ Library ▸ Figures) — how
   the figures in uploaded PDFs are found for Nova and lessons. `vision` shows
-  each page to the `figure_finder` agent's model (Haiku 5.5 by default, about
+  each page to the `figure_scout` agent's model (Haiku 5.5 by default, about
   $0.001 a page), which boxes every figure, diagram, table and algorithm,
   captioned or not; `layout` is the free caption-anchored miner, which finds
   only captioned figures and can take in nearby text. Vision falls back to

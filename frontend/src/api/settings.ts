@@ -220,7 +220,7 @@ export interface AgentModels {
   known: string[]
   /** Per listed vendor, the backend's one-click crew: the model for the
    *  lecturer, researcher and tutor (`advanced`) and for the summarizer, scouts
-   *  and figure finder (`light`). Absent for a vendor with nothing listed. */
+   *  and figure scout (`light`). Absent for a vendor with nothing listed. */
   tiers: Record<string, { advanced: string; light: string }>
 }
 

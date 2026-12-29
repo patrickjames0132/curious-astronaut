@@ -175,15 +175,15 @@ def test_an_old_embedding_dim_still_loads():
 
 
 def test_a_config_from_before_figure_settings_still_loads():
-    """v9.64.0 added ``sources.figures`` and the ``figure_finder`` agent; a
+    """v9.64.0 added ``sources.figures`` and the ``figure_scout`` agent; a
     config.json without either loads with the defaults instead of failing."""
     cfg = example_config()
     del cfg["sources"]["figures"]
-    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "figure_finder"]
+    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "figure_scout"]
     loaded = Config.model_validate(cfg)
     figures = loaded.sources.figures
     assert (figures.finder, figures.scan, figures.neighbor_pages) == ("vision", "lazy", 2)
-    (finder,) = [agent for agent in loaded.llm.agents if agent.id == "figure_finder"]
+    (finder,) = [agent for agent in loaded.llm.agents if agent.id == "figure_scout"]
     assert finder.model == "anthropic:claude-haiku-5-5"
 
 

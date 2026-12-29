@@ -12,7 +12,7 @@ one of two **finders** (``config.sources.figures.finder``, v9.64.0):
   (``services.pdf.floats``): free and local, one **figure manifest** per
   source (kind, page, caption, region — cached in SQLite; no pixels stored).
   It finds only captioned figures, and its boxes can spread over body text.
-* **vision** — each page is shown to the ``figure_finder`` agent's model,
+* **vision** — each page is shown to the ``figure_scout`` agent's model,
   which boxes every figure, diagram, table and algorithm, captioned or not;
   each box is then shrunk to the ink inside it (``services/pdf/ink.py``).
   Pages are scanned **lazily** (a requested page plus
@@ -53,7 +53,7 @@ from . import store
 if TYPE_CHECKING:  # the `pdf` extra, and the agent only for its output type
     import fitz
 
-    from ...agents.orchestrators.figure_finder import FoundFigure
+    from ...agents.orchestrators.figure_scout import FoundFigure
 
 log = logging.getLogger(__name__)
 
@@ -269,13 +269,13 @@ def vision_ready() -> bool:
     """Whether figures should come from the vision finder right now.
 
     Returns:
-        True when Settings choose vision and the figure finder's model has a
+        True when Settings choose vision and the figure scout's model has a
         configured vendor; False sends everything to the layout miner.
     """
     if config.sources.figures.finder != "vision":
         return False
     from ...agents import factory
-    from ...agents.orchestrators.figure_finder import AGENT_ID
+    from ...agents.orchestrators.figure_scout import AGENT_ID
 
     return factory.agent_ready(AGENT_ID)
 
@@ -396,13 +396,13 @@ def _scan(source_id: str, pages: list[int]) -> int:
         How many pages were newly scanned.
     """
     from ...agents import factory, streams
-    from ...agents.orchestrators import figure_finder
+    from ...agents.orchestrators import figure_scout
 
     path = store.pdf_path(source_id)
     if not path.exists():
         return 0
     fitz = optional.require("fitz", "pdf")
-    finder = factory.agent_entry(figure_finder.AGENT_ID).model
+    finder = factory.agent_entry(figure_scout.AGENT_ID).model
     scanned = 0
     with fitz.open(path) as doc:
         todo = sorted(
@@ -420,7 +420,7 @@ def _scan(source_id: str, pages: list[int]) -> int:
         async def find_all() -> list[list[FoundFigure] | BaseException]:
             return await asyncio.gather(
                 *(
-                    figure_finder.find_figures(png, width, height)
+                    figure_scout.find_figures(png, width, height)
                     for png, width, height in rendered.values()
                 ),
                 return_exceptions=True,
@@ -430,7 +430,7 @@ def _scan(source_id: str, pages: list[int]) -> int:
         for page, result in zip(rendered, results, strict=True):
             if isinstance(result, BaseException):
                 log.warning(
-                    "figure finder failed on p.%d of %s: %s", page, source_id, result
+                    "figure scout failed on p.%d of %s: %s", page, source_id, result
                 )
                 continue
             _, width, height = rendered[page]

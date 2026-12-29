@@ -125,6 +125,13 @@ features on at once.
   not a control on the table): how many of a window's newest citers the
   card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,
   kept in the browser like the Knowledge Graph's "Lessons at once").
+- **Agents holds every agent and its model; the feature's section holds how
+  it behaves** (v10.33.0, Patrick). Where one agent works behind one feature,
+  that section also has a *Model* row, `AgentModelLink`: one button, shaped
+  like a select, showing the model and opening the agent's tab (`goToAgent`,
+  `RowDef.control`'s fifth argument). Never a second editor: two controls for one setting read
+  as two settings. Library ▸ Figures has one for Figure scout, Lookout one
+  for Sentinel.
 - **Lookout has its own section** (v10.29.0, Patrick), moved off the
   Sentinel tab of Agent Settings, which keeps the agent's model: these are
   about the inbox, not the model behind it. They edit the config's
@@ -166,10 +173,10 @@ features on at once.
   *Retrieval* and *Figures* (v9.64.0) mirror the typed sub-blocks of
   `config.sources`. *Figures* holds the finder (vision model or layout
   rules), when to scan (page by page, or the whole book after upload), the
-  pages scanned around a requested one (`SourcesNumber` with a `max`), and
-  the **figure finder agent's model** — a `ModelInput` for `figure_finder`,
-  here beside the setting it serves rather than in Agent Settings, which
-  lists its agents explicitly and so doesn't show it. The section blurb says
+  pages scanned around a requested one (`SourcesNumber` with a `max`). The
+  model that looks is the **Figure scout** agent's, in Agent Settings with
+  the others since v10.33.0 (Patrick: an agent missing from Agents is
+  unintuitive); a *Model* row here shows it (`AgentModelLink`). The section blurb says
   plainly that finding figures with a vision model shows it the pages it
   scans; searching still calls no API. The settings GET fills an older
   file's draft with the `figures` block and the agent entry, so the rows
@@ -216,7 +223,7 @@ features on at once.
 - **Every vendor group ends in an "Apply Default Models" button** (v7.29.0,
   `VendorApply`, a `bare` row — no label column, the control alone where a
   label would start) that puts the **lecturer, researcher and tutor** on the
-  vendor's *advanced* model and the **summarizer, both scouts and the figure finder** on its
+  vendor's *advanced* model and the **summarizer, all three scouts** on its
   *light* one (`ADVANCED_AGENTS`), the same split `config.example.json`
   ships with, leaving the knobs alone — and then **moves the modal to Agent
   Settings**, where every agent's row shows the new vendor: the change is

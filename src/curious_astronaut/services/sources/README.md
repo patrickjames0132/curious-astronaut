@@ -72,7 +72,7 @@ Dependencies flow one way (no cycles): `store`→`embeddings`;
 `chunking`→`embeddings`+`errors`; `extract`→`chunking`+`errors` +
 `arxiv.html_to_text`; `ingest`→`store`+`extract`+`chunking`+`embeddings`;
 `retrieval`→`store`+`embeddings`; `figures`→`store`+`services/pdf`
-(and, lazily, the `figure_finder` agent);
+(and, lazily, the `figure_scout` agent);
 `catalog` stands alone (used by `routes/settings`, not re-exported). `__init__`
 re-exports the public API
 (`ingest_pdf/ingest_url/add_source/search/list_sources/get_source/delete_source/
@@ -110,7 +110,7 @@ Two **finders**, chosen on Settings → Library → Figures
   text. Uncaptioned inline diagrams, tables set as text and algorithm boxes
   are invisible to it.
 - **Vision model** (the default when a model can run) — each page is rendered
-  and shown to the `figure_finder` agent (`agents/orchestrators/figure_finder`),
+  and shown to the `figure_scout` agent (`agents/orchestrators/figure_scout`),
   which boxes every figure, diagram, chart, table, algorithm and code listing,
   captioned or not. `services/pdf/ink.py` turns its pixel boxes into PDF
   points, drops boxes nested in bigger ones (an inset plot), and **shrinks
@@ -141,7 +141,7 @@ in PDF points — so the frontend opens the library's viewer with the figure
 lit; a browser's PDF viewer reads the page and ignores the box.
 
 **Falling back.** Vision runs only when `vision_ready()`: the setting says
-vision *and* the figure finder's vendor is configured (`factory.agent_ready`).
+vision *and* the figure scout's vendor is configured (`factory.agent_ready`).
 Otherwise — and for any page whose scan failed (a model that can't read
 images, a network error), which is left unscanned so a later request retries —
 the layout miner answers for that page.

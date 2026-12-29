@@ -305,6 +305,7 @@
 
 ## UI & rendering polish
 
+- `v10.33.0` [Figure scout joins the agents, and a feature shows its agent's model](ui-polish/v10.33.0-figure-scout-in-agents.md)
 - `v10.32.1` [Nova teleports between a dialog's middle and its header; Skylab's large Nova opens the chat; Nova in Settings](ui-polish/v10.32.1-one-nova-at-a-time.md)
 - `v10.32.0` [Nova at work in the Library, Lookout, Skills and Skylab; Lookout's open message can be put away; Skills has a footer](ui-polish/v10.32.0-nova-at-work-around-the-app.md)
 - `v10.31.0` [The rail says what each paper and source is working on](ui-polish/v10.31.0-what-papers-and-sources-are-doing-on-the-rail.md)
