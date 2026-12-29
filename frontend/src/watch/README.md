@@ -30,7 +30,8 @@ WelcomeModal.tsx  — Welcome back (v10.16.0): opening the app after three
                     reader stopped, each with its button
 WatchInbox.tsx    — the inbox's body, as mail (v10.23.0): a folding section
                     per period, the list beside the reading pane (Nova with
-                    binoculars while nothing's open), the
+                    binoculars while nothing's open, by the modal's ✕
+                    once something is), the
                     selection and its bar (Mark as ▾, Delete); Check now
                     and its progress, Mark all read, the keyless note
 messages.ts       — the messages worked out from the inbox: one per

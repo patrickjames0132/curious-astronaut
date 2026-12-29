@@ -1215,6 +1215,8 @@ export default function App() {
                   setShowSettings(true)
                 }}
                 settingsOpen={showSettings}
+                assistantOpen={assistantOpen}
+                novaThinking={novaThinking}
                 onAssistant={
                   nova
                     ? (passage) => {

@@ -1315,7 +1315,16 @@
   margin: -3px -8px -3px -8px;
 }
 /* Nothing open: Nova on the lookout, as in Skylab (Patrick, 2026-12-28). */
-.watch-nova {
+/* By the ✕ once a message is open (or on Watching): never two at once. It
+   fades each way, as `.away` does (index.css). */
+.watch-modal:has(.nova-waiting) .dialog-art {
+  opacity: 0;
+}
+.watch-modal .dialog-art {
+  height: 48px;
+  margin: -6px 0;
+}
+.watch-reading-empty img {
   height: min(130px, 25vh);
   /* Leaning, the feet land right of the words: centered by eye. */
   transform: translateX(-10px);

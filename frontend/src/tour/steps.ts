@@ -908,7 +908,8 @@ export const SKYLAB_TOUR: TourStep[] = [
     presentIf: NOVA_PRESENT,
     title: 'Nova, beside your notebook',
     body:
-      'Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
+      'Click Nova to ask: the large one while nothing is open, the astronaut in the corner ' +
+      'beside a file. Nova reads the note or notebook as it stands on screen, and the paper whose folder it ' +
       'sits in. Ask why a cell fails or how a step of the paper becomes code; under an error, ' +
       'Fix with Nova asks for you. Sections and equations it names open in the paper’s Reader.',
   },

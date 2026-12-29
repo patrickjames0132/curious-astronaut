@@ -90,6 +90,23 @@ it('opens at a paper’s folder, unfolded down to it, and shows where the files 
   expect(screen.getByText('Nothing open in Playing Atari yet.')).toBeTruthy()
 })
 
+it('has one Nova: the large one with nothing open, the astronaut over a note', async () => {
+  const onAssistant = vi.fn()
+  render(
+    inStore(
+      <Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} onAssistant={onAssistant}>
+        <span>astronaut</span>
+      </Skylab>,
+    ),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Nova' }))
+  expect(onAssistant).toHaveBeenCalledWith()
+  expect(screen.queryByText('astronaut')).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  expect(await screen.findByText('astronaut')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Open Nova' })).toBeNull()
+})
+
 it('opens a note, and lists other files without opening them', async () => {
   render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
   fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))

@@ -32,4 +32,18 @@ describe('DialogHeader', () => {
     expect(art?.nextElementSibling?.className).toBe('dialog-close')
     expect(container.querySelector('.dialog-icon')?.textContent).toBe('✎')
   })
+
+  it('keeps Nova to fade out when the picture is taken away, and brings it back', () => {
+    const header = (art?: string) => (
+      <DialogHeader icon="✎" art={art} title="Skills" onClose={() => {}} />
+    )
+    const { container, rerender } = render(header('/nova-skills.webp'))
+    rerender(header())
+    const art = container.querySelector('img')
+    expect(art?.getAttribute('src')).toBe('/nova-skills.webp')
+    expect(art?.classList.contains('away')).toBe(true)
+    rerender(header('/nova-skills.webp'))
+    expect(container.querySelector('img')).toBe(art)
+    expect(art?.classList.contains('away')).toBe(false)
+  })
 })

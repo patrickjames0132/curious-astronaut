@@ -118,6 +118,9 @@ features on at once.
   for minimum/maximum beats (default 7–12). Its track spans 1–30, expanding to
   preserve a larger configured maximum. Reset clears both beat overrides.
 - **Every section carries a one-paragraph `blurb`** saying what it is for.
+- **Nova stands at the foot of the sidebar** (Patrick, 2026-12-28), hard
+  hat and wrench, in what room the sections leave: never a reason for the
+  sidebar to scroll, smaller when there's less, and hidden when a short window leaves too little.
 - **Frontier has its own section** (v9.92.0, Patrick: a Settings section,
   not a control on the table): how many of a window's newest citers the
   card asks Semantic Scholar for related papers (`frontier/relatedFrom.ts`,

@@ -12,9 +12,13 @@ ui/
                          shutting keeps the whole list up until the line
                          reaches the preview's height (v9.73.0), or the
                          text snapped back and only blank space eased
+  NovaWaiting.tsx      — Nova large over "nothing yet" in a dialog,
+                         teleporting to and from its header: one crossfade
+                         on one clock, a fading copy left where it stood
   DialogHeader.tsx     — the house dialog's header (v10.0.0): a tile with
                          the mark, the heading and what it acts on, Nova
-                         dressed for the job (`art`: the Library, Skills),
+                         dressed for the job (`art`: the Library, Skills,
+                         Lookout),
                          a round ✕; `.dialog-empty`, Nova large and
                          glowing over "nothing yet"; with `dialog.css`, its buttons (`.btn-primary`,
                          `-secondary`, `-ghost`, `-small`), `.field` boxes,

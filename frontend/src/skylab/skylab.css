@@ -515,6 +515,46 @@ button.skylab-crumb:focus-visible {
   transform: translateX(-8px);
   filter: drop-shadow(0 0 10px var(--skylab-glow));
 }
+/* Clickable, it asks Nova (`SkylabNova`): the glow says so under the pointer,
+   and breathes while Nova is answering. */
+.skylab-nova-ask {
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  cursor: pointer;
+}
+.skylab-nova-ask .skylab-nova {
+  transition:
+    transform var(--motion-pop) var(--ease-rise),
+    filter var(--motion-pop) var(--ease-rise);
+}
+.skylab-nova-ask:hover .skylab-nova,
+.skylab-nova-ask:focus-visible .skylab-nova {
+  transform: translateX(-8px) scale(1.05);
+  filter: drop-shadow(0 0 16px var(--skylab-ink));
+}
+.skylab-nova-ask:focus-visible {
+  outline: 2px solid var(--skylab-ink);
+  outline-offset: 4px;
+}
+.skylab-nova-ask.thinking:not(:hover) .skylab-nova {
+  animation: skylab-nova-thinking 1.6s ease-in-out infinite alternate;
+}
+@keyframes skylab-nova-thinking {
+  to {
+    filter: drop-shadow(0 0 18px var(--skylab-ink));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skylab-nova-ask .skylab-nova {
+    transition: none;
+  }
+  .skylab-nova-ask.thinking:not(:hover) .skylab-nova {
+    animation: none;
+  }
+}
 .skylab-empty p {
   margin: 0;
 }

@@ -61,6 +61,7 @@ import {
   moveNotebookSessions,
 } from './notebook/session'
 import SkylabIcon from './SkylabIcon'
+import SkylabNova from './SkylabNova'
 import { useRunningNotebooks } from './useSkylabRunning'
 import {
   findEntry,
@@ -97,7 +98,7 @@ interface SkylabProps {
   atSeq: number
   /** Close Skylab, back to where the reader was. */
   onClose: () => void
-  /** Floated over the note area: Nova's astronaut, while Nova is closed. */
+  /** Floated over an open note: Nova's astronaut, while Nova is closed. */
   children?: ReactNode
   /** The guided tour's stage, while it runs: `'skylab-tree'` shows a folded
    *  file tree for the stops inside it (v9.49.0). */
@@ -106,6 +107,10 @@ interface SkylabProps {
    *  (Chat); absent while Nova isn't set up, which hides the highlight
    *  menu (v9.55.0). */
   onAssistant?: (quote?: PassageQuote) => void
+  /** Whether Nova's panel is open: the large Nova needn't open it then. */
+  assistantOpen?: boolean
+  /** Whether Nova is still answering somewhere. */
+  novaThinking?: boolean
   /** Open Settings at Skylab, for the connect prompt (v10.25.0). */
   onOpenSettings?: () => void
   /** Whether Settings is open: Skylab looks again when it closes, so a
@@ -152,6 +157,8 @@ export default function Skylab({
   children,
   tourStage,
   onAssistant,
+  assistantOpen = false,
+  novaThinking = false,
   onOpenSettings,
   settingsOpen = false,
 }: SkylabProps) {
@@ -862,7 +869,8 @@ export default function Skylab({
             />
           </nav>
           <div className="skylab-main" data-tour="skylab-note" ref={fileArea}>
-            {children}
+            {/* With nothing open the large Nova below is the way to ask. */}
+            {openNote && children}
             {/* Where this file's earlier chats with Nova are, when they're in
               another exploration (v9.21.0), as in Nova's panel. */}
             {openNote && /\.(md|ipynb)$/i.test(openNote) && <EarlierChatsBanner path={openNote} />}
@@ -890,7 +898,10 @@ export default function Skylab({
             ) : null}
             {!openNote && (
               <div className="nova-waiting skylab-empty">
-                <img className="skylab-nova" src="/nova-skylab.webp" alt="" />
+                <SkylabNova
+                  onAsk={onAssistant && !assistantOpen ? () => onAssistant() : undefined}
+                  thinking={novaThinking}
+                />
                 <p>
                   {selectedEntry?.kind === 'folder'
                     ? `Nothing open in ${rowName(selectedEntry)} yet.`

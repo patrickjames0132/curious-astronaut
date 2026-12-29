@@ -12,6 +12,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import NovaWaiting from '../ui/NovaWaiting'
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import {
   createSkill,
@@ -399,10 +400,9 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                   </ul>
                 )}
                 {empty && (
-                  <div className="nova-waiting dialog-empty">
-                    <img src="/nova-skills.webp" alt="" />
-                    <p>No skills yet.</p>
-                  </div>
+                  <NovaWaiting picture="/nova-skills.webp" className="dialog-empty">
+                    No skills yet.
+                  </NovaWaiting>
                 )}
               </div>
             </>

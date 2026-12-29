@@ -177,14 +177,14 @@ it('has Nova over the empty note, not by the ✕ as well', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue({ available: true, sources: [] })
   await mount({}, 'No sources yet.')
   expect(document.querySelector('.dialog-empty img')).toBeTruthy()
-  expect(document.querySelector('.dialog-art')).toBeNull()
+  expect(document.querySelector('.dialog-art:not(.away)')).toBeNull()
 })
 
 it('files arrive as rows, and the empty note goes', async () => {
   vi.spyOn(api, 'uploadSource').mockReturnValue(new Promise(() => {}))
   await addFiles(['bv_cvxbook.pdf'])
   expect(screen.queryByText('No sources yet.')).toBeNull()
-  expect(document.querySelector('.dialog-art')).toBeTruthy()
+  expect(document.querySelector('.dialog-art:not(.away)')).toBeTruthy()
 })
 
 it('cancels one arriving file by its id; the others go on', async () => {

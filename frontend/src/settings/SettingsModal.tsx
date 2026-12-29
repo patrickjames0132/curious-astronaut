@@ -2572,6 +2572,10 @@ export default function SettingsModal({
                   )
                 })}
               </div>
+              {/* Nova, at the foot of the sections (Patrick, 2026-12-28). */}
+              <div className="settings-nova" aria-hidden="true">
+                <img src="/nova-settings.webp" alt="" />
+              </div>
             </aside>
 
             <div className="settings-content">

@@ -29,6 +29,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import NovaWaiting from '../ui/NovaWaiting'
 import { useEffect, useState } from 'react'
 import type { Source } from '../api'
 import { useAppDispatch, useAppSelector } from '../store'
@@ -167,10 +168,9 @@ export default function LibraryModal({
           </div>
         )}
         {empty && (
-          <div className="nova-waiting dialog-empty">
-            <img src="/nova-library.webp" alt="" />
-            <p>No sources yet.</p>
-          </div>
+          <NovaWaiting picture="/nova-library.webp" className="dialog-empty">
+            No sources yet.
+          </NovaWaiting>
         )}
         <div className="sources-list">
           {!loaded && sources.length === 0 ? (
