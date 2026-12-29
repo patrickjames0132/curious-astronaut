@@ -718,17 +718,21 @@ DEFAULT_AGENTS: tuple[dict, ...] = (
     {"id": "figure_scout", "model": "anthropic:claude-haiku-5-5", "extras": {}},
     {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
     {"id": "sentinel", "model": "anthropic:claude-haiku-5-5", "extras": {}},
+    {"id": "briefer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
 )
 """Agents added after config files existed in the wild, with the entry an
 older file gets (see ``LLMConfig._add_missing_default_agents``)."""
 
-MODEL_FROM: dict[str, str] = {"visualizer": "tutor", "sentinel": "summarizer"}
+MODEL_FROM: dict[str, str] = {
+    "visualizer": "tutor", "sentinel": "summarizer", "briefer": "researcher",
+}
 """A default agent that takes another agent's model when its entry is
 added, rather than its own default: the visualizer (v10.1.0) split off the
 tutor, so a file from before keeps drawing visuals on the model it already
 chose for the tutor until the reader picks another. Sentinel (v10.10.0)
 takes the summarizer's, the cheap model a file already trusts with a job
-that runs unattended."""
+that runs unattended. The briefer (2026-12-29) takes the researcher's, which
+wrote the Frontier and Criticisms briefings until it had its own."""
 
 
 class LLMConfig(ConfigModel):

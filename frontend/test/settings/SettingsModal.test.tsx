@@ -99,6 +99,8 @@ function makeConfig(): AppConfig {
           model: 'anthropic:claude-haiku-5-5',
           extras: {},
         },
+        // Every briefing's (v10.39.0).
+        { id: 'briefer', model: 'anthropic:claude-sonnet-4-6', extras: {} },
         // In Agent Settings since v10.33.0; Library → Figures links to it.
         { id: 'figure_scout', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
@@ -285,15 +287,16 @@ describe('SettingsModal', () => {
   })
 
   it.each([
-    ['Lookout', undefined, 'Sentinel'],
-    ['Library', 'Figures', 'Figure scout'],
+    ['Lookout', undefined, 'Sentinel', 'Anthropic · claude-haiku-5-5'],
+    ['Lookout', undefined, 'Briefer', 'Anthropic · claude-sonnet-4-6'],
+    ['Library', 'Figures', 'Figure scout', 'Anthropic · claude-haiku-5-5'],
   ])(
     '%s shows its agent’s model, and pressing it opens the agent’s tab',
-    async (section, sub, agent) => {
+    async (section, sub, agent, model) => {
       await renderOpen()
       fireEvent.click(screen.getByText(section))
       if (sub) openSubPage(sub)
-      expect(await screen.findByText('Anthropic · claude-haiku-5-5')).toBeTruthy()
+      expect(await screen.findByText(model)).toBeTruthy()
       // Shown, not a second editor.
       expect(screen.queryByLabelText('Vendor')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`Change ${agent}’s model`) }))
@@ -611,6 +614,7 @@ describe('SettingsModal', () => {
       'Figure scout',
       'Tutor',
       'Visualizer',
+      'Briefer',
     ]) {
       expect(await screen.findByText(agent)).toBeTruthy()
     }
@@ -645,7 +649,7 @@ describe('SettingsModal', () => {
     expect(screen.getByDisplayValue('8')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Search settings'), { target: { value: 'Model' } })
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByLabelText('Vendor')).toHaveLength(9)
+    expect(screen.getAllByLabelText('Vendor')).toHaveLength(10)
   })
 
   it('the Anthropic key edits llm.providers', async () => {
@@ -693,7 +697,7 @@ describe('SettingsModal', () => {
     fireEvent.change(keyField, { target: { value: 'sk-test' } })
     // The picks are spelled out in the tooltip before pressing.
     expect(buttons[3].getAttribute('title')).toMatch(
-      /qwen3:8b for the lecturer, researcher and tutor; llama3.2:1b for/,
+      /qwen3:8b for the lecturer, researcher, tutor and briefer; llama3.2:1b for/,
     )
     fireEvent.click(buttons[3]) // Ollama's — the groups follow VENDOR_LABELS order
     // The modal moves to Agent Settings — the per-agent Vendor selects only

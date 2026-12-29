@@ -145,7 +145,7 @@ def api_frontier_briefing() -> ResponseReturnValue:
     except ValueError:
         return jsonify({"error": "since and until must be dates, since first"}), 400
     if not factory.agent_ready(briefer.AGENT_ID):
-        return jsonify({"error": "Set up a model for the researcher in Settings to write a "
+        return jsonify({"error": "Set up a model for the briefer in Settings to write a "
                                  "briefing."}), 503
     paper = {field: raw.get(field) for field in _PAPER_FIELDS}
     raw_from = payload.get("related_from")

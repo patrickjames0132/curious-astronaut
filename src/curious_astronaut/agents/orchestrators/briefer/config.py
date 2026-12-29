@@ -1,13 +1,14 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The briefer's words and knobs: the agent id it borrows, its two system
+The briefer's words and knobs: its agent id, its two system
 prompts (Frontier's window, and the Criticisms card's state of the
 critique), and how much each reads.
 
-**No agent id of its own**, as with the reviewer: it runs on the
-researcher's model, the crew's strongest writer of grounded prose, so Agent
-Settings doesn't grow a seventh entry for a job an existing one describes.
+**An agent id of its own** (Patrick, 2026-12-29: agents are jobs, and none
+uses another's settings). Until then it borrowed the researcher's model for
+the cards and Sentinel's for the watch, so changing either changed the
+briefings unsaid. One model writes them all now.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -16,7 +17,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 #: The agent whose model writes the briefing.
-AGENT_ID = "researcher"
+AGENT_ID = "briefer"
 
 #: The most papers one briefing reads. A window can list 1,000; the caller
 #: picks which (``services/frontier.briefing``).

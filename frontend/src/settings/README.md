@@ -131,8 +131,9 @@ features on at once.
   that section also has a *Model* row, `AgentModelLink`: one button, shaped
   like a select, showing the model and opening the agent's tab (`goToAgent`,
   `RowDef.control`'s fifth argument). Never a second editor: two controls for one setting read
-  as two settings. Library ▸ Figures has one for Figure scout, Lookout one
-  for Sentinel.
+  as two settings. Library ▸ Figures has one for Figure scout, Lookout two:
+  Sentinel's, which picks, and the Briefer's, which writes (v10.39.0; the
+  Briefer writes Frontier's and Criticisms' briefings too).
 - **Lookout has its own section** (v10.29.0, Patrick), moved off the
   Sentinel tab of Agent Settings, which keeps the agent's model: these are
   about the inbox, not the model behind it. They edit the config's
@@ -286,8 +287,9 @@ features on at once.
   carrying the tutor's model.
 - **Agent Settings uses one tab per agent** (`AgentTabs.tsx`), on one row
   that scrolls sideways (v10.29.0, Patrick: not stacked). An end with more
-  tabs past it fades, in place of a scrollbar; the selected tab is scrolled
-  clear of the fades; and an ordinary mouse wheel moves the row. Tabs stay above the scrolling
+  tabs past it fades, in place of a scrollbar, under a small arrow that
+  moves the row that way (v10.39.0, Patrick: for anyone who can't scroll);
+  the selected tab is scrolled clear of both; and an ordinary mouse wheel moves the row. Tabs stay above the scrolling
   fields, with the selected agent's description, model and tuning knobs together.
   Arrow keys, Home and End switch tabs; changes remain in the shared draft when
   switching. Search bypasses tabs and shows every matching row. The tour selects

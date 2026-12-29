@@ -97,7 +97,7 @@ def test_briefing_route_needs_a_model_and_streams_or_names_what_failed(client, m
 
     monkeypatch.setattr(factory, "agent_ready", lambda agent_id: False)
     response = client.post("/api/frontier/briefing", json=BODY)
-    assert response.status_code == 503
+    assert response.status_code == 503 and "the briefer" in response.get_json()["error"]
     monkeypatch.setattr(factory, "agent_ready", lambda agent_id: True)
     seen = []
 

@@ -824,8 +824,61 @@
 /* Agent tabs stay beside the fixed heading while their fields scroll. The
    band holds the divider, so the row's fades don't fade it too. */
 .settings-agent-tabs-band {
+  position: relative;
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
+}
+/* The arrow over an end with more tabs past it, fading with that end. */
+.settings-agent-tabs-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    opacity 0.15s,
+    color 0.15s;
+}
+.settings-agent-tabs-arrow.left {
+  left: 10px;
+}
+.settings-agent-tabs-arrow.right {
+  right: 10px;
+}
+.settings-agent-tabs-arrow.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* The hover tint is see-through: over the panel's own, or the tabs beneath
+   would show through. */
+.settings-agent-tabs-arrow:hover {
+  background: linear-gradient(var(--hover), var(--hover)) var(--panel);
+  color: var(--text-strong);
+}
+.settings-agent-tabs-arrow svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-agent-tabs-arrow {
+    transition: none;
+  }
 }
 /* One row, scrolling sideways (AgentTabs.tsx). An end with more tabs past it
    fades, which stands in for the scrollbar. */
@@ -848,10 +901,10 @@
   );
 }
 .settings-agent-tabs.more-left {
-  --fade-left: 32px;
+  --fade-left: 56px;
 }
 .settings-agent-tabs.more-right {
-  --fade-right: 32px;
+  --fade-right: 56px;
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-agent-tabs {

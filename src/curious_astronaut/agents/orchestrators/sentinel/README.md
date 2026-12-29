@@ -14,8 +14,8 @@ main.py   — Target, Candidate, the structured Draft, verify, pick, ready
 
 ## Decisions
 
-- **Its own agent id** (Patrick, 2026-12-22), unlike the briefer and the
-  questioner, which borrow the researcher's model: it runs unattended over
+- **Its own agent id** (Patrick, 2026-12-22), unlike the
+  questioner, which borrows the researcher's model: it runs unattended over
   every watched exploration, so the reader can put it on a cheap model
   alone. Its one Settings row (Agents → Agent Settings → Sentinel)
   is its model. What it watches, how many it picks, how widely it looks,
@@ -45,9 +45,9 @@ no call without candidates. Scripted models only.
 
 ## Its prose is the briefer's (v10.23.0)
 
-Sentinel picks; the **briefer** writes, on Sentinel's model
+Sentinel picks; the **briefer** writes
 (Patrick, 2026-12-24: one agent for the app's synthesis). Welcome back's
 recap (`briefer/welcome.py`, here until v10.23.0) and the weekly briefing
 and the week's overview (`briefer/watch.py`) are briefer jobs that
-`services/watch` calls with `sentinel.AGENT_ID`, so all of Nova keeps
-watch still runs on the one cheap model the reader set for it.
+`services/watch` calls, on the briefer's own model since v10.39.0
+(Sentinel's until then).

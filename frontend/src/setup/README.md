@@ -95,7 +95,7 @@ never polled. The probe is config-only on the server, with no network calls.
 | `knowledge` | tutor                   | the Knowledge Graph card (greyed, with a tooltip) |
 | `reviews`   | researcher, summarizer  | the Criticisms card (greyed, with a tooltip)      |
 | `tldr`      | summarizer              | the detail panel's ✦ generate-a-TL;DR tab         |
-| `briefing`  | researcher              | Frontier's Write briefing button (greyed, with a tooltip) |
+| `briefing`  | briefer                 | Frontier's and Criticisms' Write briefing buttons (greyed, with a tooltip) |
 | `open`      | researcher              | Frontier's Find open questions button (greyed, with a tooltip) |
 | `news`      | web_scout               | Frontier's Find news button (greyed, with a tooltip); a vendor that can't search the web is told by the server's 503 |
 

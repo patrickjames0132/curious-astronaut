@@ -79,7 +79,7 @@ rewritten by the period's later checks (unread again each time). The last
 eight periods are kept (`storage/watch.KEEP_PERIODS`).
 
 After a check keeps its findings, the **briefer** (`agents/orchestrators/
-briefer/watch.py`, on **Sentinel's model**) writes the exploration's issue
+briefer/watch.py`, on its own model since v10.39.0) writes the exploration's issue
 over **the period's window**: from one period before its first day to the
 check's last day, growing with each check in it; not the check's own
 window, which is a few days on a second check the same day (Patrick,
@@ -101,7 +101,7 @@ line too, on why Sentinel picked them for the reader, from its whys
 **the period's At a glance** across every live exploration's issue in it.
 
 Decided with Patrick (2026-12-24): the week's shortlist; written after
-every check, never on demand; on Sentinel's model; shown as Welcome back
+every check, never on demand; on the briefer's model (Sentinel's until v10.39.0); shown as Welcome back
 lays out its recap, **At a glance atop each period's section and each
 briefing atop its message**. Deleting a message (its ⋯ in the inbox, or a
 selection's Delete, which replaced Clear all) hides its issue and findings
@@ -217,10 +217,10 @@ the exploration you just opened says nothing.
 - **The step to start with**: by a fixed order (unanswered questions,
   failed notebooks, the new papers, open lessons, back to what was on
   screen; the most recent exploration first within each), or, with
-  Sentinel's model set up, Nova's choice among exactly those steps, with a
+  the briefer's model set up, Nova's choice among exactly those steps, with a
   recap across the explorations and a summary of each, which the page shows
   in place of the plain list (`agents/orchestrators/briefer/welcome.py`,
-  a briefer job since v10.23.0, still on Sentinel's model);
+  a briefer job since v10.23.0);
   its failure (a 429, a bad pick) leaves the fixed order's and no recap.
   Patrick: "saved state without an API key; Nova writes it with one".
 

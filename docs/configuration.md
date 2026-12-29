@@ -99,7 +99,8 @@ change applies at once. Every key has a default, and so does the section.
 - **`related_from: 5`** (0–20): for each watched paper, how many of its newest
   citers to ask Semantic Scholar for related papers.
 
-The model that does the picking is the `sentinel` agent's, in `llm.agents`.
+The model that does the picking is the `sentinel` agent's, and the one that
+writes the briefings the `briefer`'s, both in `llm.agents`.
 These five were that agent's `extras` until v10.29.0. **There is no
 migration**: a `config.json` that still has them there fails at startup, so
 move them into this section and leave `"extras": {}`.
@@ -233,7 +234,10 @@ PDFs — see `sources.figures` below; its model is set in Agent Settings, and
 it was `figure_finder` until v10.33.0, and a file from before it gets the entry added at load), and
 `sentinel` (v10.10.0: Nova keeps watch's picker, the few new papers that
 matter to each recent exploration; what it watches and when
-are the `lookout` section's; a file from before it gets the entry at load, carrying the summarizer's model). Each entry:
+are the `lookout` section's; a file from before it gets the entry at load, carrying the summarizer's model), and
+`briefer` (v10.39.0: writes every briefing, Frontier's, Criticisms' and
+Lookout's, and the Welcome back recap; a file from before it gets the entry
+at load, carrying the researcher's model). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

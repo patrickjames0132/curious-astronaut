@@ -34,7 +34,7 @@ over to what's open, so the grouping can do the sifting.
 
 ## No agent id of its own
 
-It borrows the `researcher`'s model, as the briefer and the reviewer's
+It borrows the `researcher`'s model, as the reviewer's
 grouping do. The card's readiness check (`frontend/src/setup/readiness.ts`,
 `open`) needs that agent.
 
