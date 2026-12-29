@@ -13,10 +13,11 @@
 
 import { configureStore } from '@reduxjs/toolkit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askAssistant, type PrepareAsk } from '../../src/assistant/askAssistant'
+import { askAssistant, lectureAssistant, type PrepareAsk } from '../../src/assistant/askAssistant'
 import { inFlight, supersede } from '../../src/assistant/inFlight'
 import explorations, {
   explorationOpened,
+  searchChatDropped,
   newExploration,
   type ThreadRecord,
 } from '../../src/store/explorations'
@@ -60,6 +61,56 @@ const answering =
   async (_body, handlers) => {
     handlers.onToken(words)
   }
+
+describe('asking with no chat in the exploration', () => {
+  /** The paper alone, its search chat gone.
+   * @returns The store and the paper.
+   */
+  function chatless() {
+    const { store, chatId, paper } = setUp()
+    store.dispatch(searchChatDropped(chatId))
+    expect(selectChatKey(store.getState())).toBe('')
+    return { store, paper }
+  }
+
+  it('starts a chat for a lecture, and gives it there', async () => {
+    const { store, paper } = chatless()
+    await store.dispatch(
+      lectureAssistant(
+        'reader',
+        { threadId: paper.id, question: 'Give me a lecture on this paper' },
+        () => async (handlers) => {
+          handlers.onBeat({ heading: 'Why', text: 'Recurrence was slow.' } as never)
+        },
+      ),
+    )
+    const key = selectChatKey(store.getState())
+    expect(key).not.toBe('')
+    const chat = selectConversation(store.getState()).chat
+    expect(chat[0].text).toBe('Give me a lecture on this paper')
+    expect(chat[1].beats).toHaveLength(1)
+    // It's a chat of the exploration, on the rail; the paper stays on screen.
+    const { byId, activeId } = store.getState().explorations
+    expect(byId[activeId].threads.filter((thread) => !thread.identity)).toHaveLength(1)
+    expect(byId[activeId].activeThreadId).toBe(paper.id)
+    expect(store.getState().transcript.byKey['']).toBeUndefined()
+  })
+
+  it('starts one for a question, and keeps to it for the next', async () => {
+    const { store, paper } = chatless()
+    for (const question of ['Explain this', 'Simplify this'])
+      await store.dispatch(
+        askAssistant(
+          'reader',
+          { threadId: paper.id, question, provider: 's2' },
+          answering('A weighting.'),
+        ),
+      )
+    const { byId, activeId } = store.getState().explorations
+    expect(byId[activeId].threads.filter((thread) => !thread.identity)).toHaveLength(1)
+    expect(selectConversation(store.getState()).chat).toHaveLength(4)
+  })
+})
 
 describe('asking beside a paper', () => {
   it('writes to the dock’s chat, the question tagged with the paper and the tool', async () => {

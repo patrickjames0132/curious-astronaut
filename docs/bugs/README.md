@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [Give Lecture with no chat in the exploration answered nowhere (v10.35.1)](ours/v10.35.1-a-button-with-no-chat-answered-nowhere.md)
 - [Gemini's figure boxes landed in the wrong place, because we asked for pixels (v10.33.0)](ours/v10.33.0-gemini-figure-boxes-in-the-wrong-place.md)
 - [Any website open in the browser could read the app's settings, API keys included (v10.32.2)](ours/v10.32.2-any-website-could-read-the-settings.md)
 - [A library source's course carried its thread's `#suffix` id, so its outline, contents and passages resolved to nothing (v10.30.0)](ours/v10.30.0-source-course-suffixed-id.md)
@@ -143,6 +144,7 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
+- [Chrome flashed green between two purple glows (v10.35.1)](upstream/v10.35.1-chrome-flashes-green-between-two-glows.md)
 - [A cell after a restart hung for ever on a Jupyter server (v10.25.0)](upstream/v10.25.0-a-cell-after-a-restart-hung-on-a-jupyter-server.md)
 - [Every web search came back empty, on Haiku 5.5 and on Gemini (v10.3.1)](upstream/v10.3.1-web-search-came-back-empty.md)
 - [Gemini lectures arrived all at once, not beat by beat (v9.72.0)](upstream/v9.72.0-gemini-lectures-arrived-all-at-once-not-beat-by-beat.md)

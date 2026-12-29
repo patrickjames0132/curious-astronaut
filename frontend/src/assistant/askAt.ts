@@ -42,9 +42,9 @@ import { askOrGuideReader } from '../reader/askReader'
 import type { AppDispatch, RootState } from '../store'
 import { paperTag } from '../store/chats'
 import { threadPaperSet, type ThreadRecord } from '../store/explorations'
-import { backgroundDiscovery, graphRefsSet, selectChatKey } from '../store/transcript'
+import { backgroundDiscovery, graphRefsSet } from '../store/transcript'
 import { resolveGraphRefs } from '../teacher/useConversation'
-import { streamAnswer, type AssistantQuestion } from './askAssistant'
+import { chatToAsk, streamAnswer, type AssistantQuestion } from './askAssistant'
 
 /**
  * The graph a paper's question is answered over: parked from the last visit,
@@ -136,7 +136,7 @@ export function askAt(tag: TurnTag | undefined, request: AssistantQuestion) {
       await dispatch(askOrGuideReader(asked))
       return
     }
-    const key = selectChatKey(getState())
+    const key = dispatch(chatToAsk())
     let numbered: string[] = []
     await dispatch(
       streamAnswer(
