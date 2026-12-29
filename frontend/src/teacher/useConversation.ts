@@ -33,6 +33,7 @@ import {
 } from '../api'
 import type {
   Beat,
+  ChatMsg,
   ChosenFigure,
   GraphNode,
   HistoryTurn,
@@ -345,6 +346,7 @@ export function useConversation() {
     scope: ResolvedScope
     typed: boolean
     figure?: ChosenFigure
+    placedFrom?: ChatMsg['placedFrom']
   } | null>(null)
 
   const highlight = useCallback((ids: string[]) => dispatch(highlightSet(ids)), [dispatch])
@@ -486,6 +488,8 @@ export function useConversation() {
    *                  editable (`ChatMsg.typed`).
    * @param figure    A figure card's ✦ (v10.11.0): its picture goes with the
    *                  question, and stays on the turn for a retry.
+   * @param placedFrom Where it was sent from, when that was elsewhere
+   *                  (`ChatMsg.placedFrom`).
    */
   const ask = useCallback(
     async (
@@ -500,6 +504,7 @@ export function useConversation() {
       startedAt?: number,
       typed = false,
       figure?: ChosenFigure,
+      placedFrom?: ChatMsg['placedFrom'],
     ) => {
       // The turn's scope, resolved ONCE — by `send`, with the message's
       // request in play, or here from the store for the callers that skip
@@ -509,7 +514,16 @@ export function useConversation() {
       const turnScope = scope ?? defaultScope
       // Kept so ⚡ Quick response can ask this again, the same way, minus the
       // tools — read before anything below can change the store.
-      lastAsk.current = { question, sourceIds, filters, mentioned, scope: turnScope, typed, figure }
+      lastAsk.current = {
+        question,
+        sourceIds,
+        filters,
+        mentioned,
+        scope: turnScope,
+        typed,
+        figure,
+        placedFrom,
+      }
       // The turn's period binds what the researcher goes looking for, too —
       // the same wire fields the ▽ filters use, tightened by it.
       const turnFilters = filtersForTurn(
@@ -545,6 +559,7 @@ export function useConversation() {
           tag: graphTag(store.getState(), seedNode),
           typed,
           chosenFigure: figure,
+          placedFrom,
         }),
       )
       const mentions = await mentionContext(store.getState(), question, key)
@@ -800,6 +815,7 @@ export function useConversation() {
    *                 default scope from the store — the selection, else what
    *                 passes the filters.
    * @param typed    The reader typed it in the bar: the turn is editable.
+   * @param placedFrom Where it was sent from, when that was elsewhere.
    */
   const lectureInChat = useCallback(
     async (
@@ -808,6 +824,7 @@ export function useConversation() {
       routed: boolean,
       scope?: ResolvedScope,
       typed = false,
+      placedFrom?: ChatMsg['placedFrom'],
     ) => {
       if (!seedNode) return
       const turnScope = scope ?? defaultScope
@@ -831,6 +848,7 @@ export function useConversation() {
         turnStarted(question, key, undefined, false, {
           tag: graphTag(store.getState(), seedNode),
           typed,
+          placedFrom,
         }),
       )
       // `seedNode` is non-null: the guard above returns.
@@ -962,6 +980,7 @@ export function useConversation() {
    *                  its turn is editable (`ChatMsg.typed`).
    * @param figure    A figure card's ✦ (v10.11.0): its picture goes with
    *                  the question.
+   * @param placedFrom Where it was sent from, when that was elsewhere.
    */
   const send = useCallback(
     async (
@@ -971,6 +990,7 @@ export function useConversation() {
       mentioned?: MentionPaper[],
       typed = false,
       figure?: ChosenFigure,
+      placedFrom?: ChatMsg['placedFrom'],
     ) => {
       if (!seedNode) {
         void ask(
@@ -985,6 +1005,7 @@ export function useConversation() {
           undefined,
           typed,
           figure,
+          placedFrom,
         )
         return
       }
@@ -1034,6 +1055,7 @@ export function useConversation() {
           turnStarted(question, key, undefined, false, {
             tag: graphTag(store.getState(), seedNode),
             typed,
+            placedFrom,
           }),
         )
         dispatch(
@@ -1049,7 +1071,7 @@ export function useConversation() {
         dispatch(nodeSelectionSet(scope.nodes.map((node) => node.id)))
       }
       if (decision.target === 'lecture') {
-        void lectureInChat(question, decision.framing, true, scope, typed)
+        void lectureInChat(question, decision.framing, true, scope, typed, placedFrom)
         return
       }
       void ask(
@@ -1064,6 +1086,7 @@ export function useConversation() {
         undefined,
         typed,
         figure,
+        placedFrom,
       )
     },
     [seedNode, provider, ask, lectureInChat, store, dispatch],
@@ -1150,9 +1173,11 @@ export function useConversation() {
           false,
           undefined,
           typed,
+          undefined,
+          question.placedFrom,
         )
       } else {
-        void lectureInChat(question.text, 'summary', true, scope, typed)
+        void lectureInChat(question.text, 'summary', true, scope, typed, question.placedFrom)
       }
     },
     [ask, dispatch, lectureInChat, rescope, stopAsk, store],
@@ -1197,6 +1222,7 @@ export function useConversation() {
         undefined,
         !!question.typed,
         question.chosenFigure,
+        question.placedFrom,
       )
     },
     [ask, dispatch, rescope, store],
@@ -1235,6 +1261,7 @@ export function useConversation() {
         answer.startedAt,
         last.typed,
         last.figure,
+        last.placedFrom,
       )
     },
     [ask, askCtrl, dispatch, store],

@@ -93,9 +93,9 @@ const TAGS_BODY =
   'the tag says so; “Ask from … instead” puts it back, even before it has answered. ' +
   'Likewise “Answer as a question instead” and “Answer as a lecture instead” switch an answer the moment ' +
   'Nova picks one. The ✎ on any question edits ' +
-  'it and sends it again, and everything after it goes. An edit keeps the tag: it is ' +
-  'asked again where it was first asked, whatever you have open now. Editing from ' +
-  'somewhere else? Switch on “Chat from current page” in the edit box to ask it about what’s in ' +
+  'it and sends it again, and everything after it goes. An edit keeps the tag: it ' +
+  'takes you back to where it was first asked and asks it there, or here if that place ' +
+  'is gone; “Ask from … instead” brings it back to where you were. Rather stay? Switch on “Chat from current page” in the edit box to ask it about what’s in ' +
   'front of you; it takes this place’s tag, and a highlighted passage it quoted is ' +
   'left out.'
 

@@ -189,9 +189,19 @@ dropping it and every exchange after it, which answered a question that no
 longer stands, and asks the edited words from that point (Patrick,
 2026-10-30, as ChatGPT does; until then only the latest question was
 editable). It is asked where it was asked, not placed again: the view on
-screen asks its own questions as the bar would, and one asked beside
-another view, or across papers, goes there (`askAt`), keeping where it was
-typed. Lecture folds chosen on the dropped turns are forgotten, or they'd
+screen asks its own questions as the bar would. **One asked in another view
+takes the reader there** (2026-12-29, Patrick; `goAndAsk`): its tag's view
+opens and the panel that arrives asks it (`assistant/pendingAsk`), so a
+Skylab or library question, which needs its file or source on screen, is
+editable from anywhere (until then it was only beside its own). The chat is
+cut on arrival, not before, so a view that never opens loses nothing. A
+General question, or one across papers, is asked at once and the chat opens
+full screen. The turn keeps where it was edited from (`placedFrom`), so its
+bubble offers **Ask from … instead**, which goes back there and asks. **A
+place that has gone** (`assistant/tagPlace`: a paper or source no longer in
+the exploration, a course not there, a Skylab file that can't be read)
+leaves the edit to be asked where the reader is, with a new tag: this
+view's, or General. Lecture folds chosen on the dropped turns are forgotten, or they'd
 land on whichever turns take their indices. **Every question, a button's
 too** (Patrick, v9.59.0): until then only what the reader typed
 (`ChatMsg.typed`) was editable, on the thought that a lecture's request or
@@ -204,7 +214,7 @@ lecture, or now a question (and the other way round). A highlight's
 passage keeps its places, boxes and labels while the quoted words are
 unchanged (`questionPassage` on the old and new text), and drops them once
 the quote is edited. **The tag stays** (Patrick, v9.59.0): an edit is
-asked where it was first asked, since the answer was grounded there and most
+asked where it was first asked (its place still there), since the answer was grounded there and most
 edits fix wording, not place. Edited away from that place, the box offers
 **Chat from current page** (`ChatMessage`'s `editHere`, a compact
 `ui/Switch`, off each time the box opens; Patrick named it and wrote its

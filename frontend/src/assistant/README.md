@@ -25,7 +25,9 @@ assistant/
   askAt.ts            — asking a question in a view that isn't on screen,
                         in General, or across several papers, where the
                         router placed it (stages 4b, 4c)
-  pendingAsk.ts       — a placed lecture, waiting for the panel that arrives
+  tagPlace.ts         — whether a tag's place is still there to ask in, for
+                        an edit going back to it (2026-12-29)
+  pendingAsk.ts       — an edited question or a placed lecture, waiting for the panel that arrives
                         at its view to ask it (stage 4b); and since
                         2026-12-27 Skylab's hand-off, waiting for its
                         notebook (a Skylab tag matches by its file)
@@ -86,8 +88,9 @@ supplies its own `tag` and `provider`, and `thread` is optional. Three
 things follow, all found by mapping every tag consumer before building:
 - **The router never places a Skylab question elsewhere** (`placeable:
   false`), where it would lose the file.
-- **A Skylab question is editable only beside its own file**: an edit from
-  elsewhere drops the turn and re-asks through `askAt`, which has no file.
+- **A Skylab question is asked only beside its own file**: `askAt` has no
+  file, so an edit from elsewhere opens Skylab at it first and is asked on
+  arrival (2026-12-29, `teacher/Teacher`'s `goAndAsk`).
 - **A click on its tag opens Skylab at the file** (`openTag` →
   `skylab/openRequest`, a window event the shell answers).
 
@@ -99,7 +102,7 @@ dock, rather than hiding the body.
 source's own thread), built on the same three rules: its tag names a
 source (`tool: 'library'`, `sourceId`, an empty `threadId`; `store/chats`'s
 `paperTag` gives a source's thread that tag), it isn't placeable, its
-questions are editable only beside it, and a click on its tag opens the
+questions are asked only beside it (an edit from elsewhere opens it first), and a click on its tag opens the
 source again (`openTag` → `library/sourceRequest`). On the server it needs
 nothing of its own: it asks through the `reader` view, naming the source as
 the paper (`source:<id>`), which `services/pdf`'s `paper_pdf_url` resolves
@@ -148,7 +151,7 @@ reads and which tools it gets.
   question asked beside a paper tagged every question at once. **Tooltips
   say it in words** (Patrick, 2026-10-30): where it was asked and where a
   click goes ("Asked about the Citation Graph of …. Click to go there."),
-  and "Ask from … instead" says what Nova took it as and what a click asks
+  and "Ask from … instead" says what it was asked as and what a click asks
   instead, both from `store/chats`' `placePhrase`. Full screen, a General
   tag goes nowhere, since the chat is already there.
   **A tag whose place has gone** (v10.12.0, Patrick) brings it back: a
@@ -198,7 +201,9 @@ reads and which tools it gets.
   as it goes. So the panel goes to that view (the one exception to never
   moving it unasked: being taught is asking to be shown), the question
   waits in `pendingAsk`, and the panel that arrives asks it through the
-  ordinary path once its graph is built or its paper loaded.
+  ordinary path once its graph is built or its paper loaded. It carries
+  where it was typed (`placedFrom`, since 2026-12-29), so its bubble offers
+  "Ask from … instead" like any other placed question.
 - **Following the chat to a paper keeps it in view** (Patrick,
   2026-10-27). Full screen, a tag, an answer's link, a placed lecture or a
   paper opened from the chat moves to a paper's view, where the dock is

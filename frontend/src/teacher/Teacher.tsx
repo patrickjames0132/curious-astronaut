@@ -70,7 +70,9 @@ import {
 } from '../api'
 import { askAt } from '../assistant/askAt'
 import { stopChat } from '../assistant/inFlight'
-import { askOnArrival, takeArrival } from '../assistant/pendingAsk'
+import { askOnArrival, takeArrival, type Arrival } from '../assistant/pendingAsk'
+import { tagPlace } from '../assistant/tagPlace'
+import { requestSourceReader } from '../library/sourceRequest'
 import { requestSkylabHandoff } from '../skylab/handoff'
 import { keepChatInView } from '../assistant/keepChatInView'
 import { launcherBox, sendLauncherHome, sendLauncherTo } from '../assistant/launcherBox'
@@ -99,7 +101,7 @@ import { conceptsLit, highlightSet, passagesLit } from '../store/highlight'
 import { answerLight, beatLight } from '../reader/askReader'
 import { questionPassage } from '../reader/passages'
 import { placePhrase, placeToolName, shownPlace, tagLabel, tagThread } from '../store/chats'
-import { acrossTag, explorationChats, paperTag, tagPapers } from '../store/chats'
+import { acrossTag, explorationChats, paperTag, sameTag } from '../store/chats'
 import {
   chatChoices,
   chatChoicesSet,
@@ -231,27 +233,6 @@ const GLIDE_FALLBACK_MS = 900
 /** Below this width the docked panel covers the view rather than squeezing
  *  it (teacher.css holds the same breakpoint). */
 export const NARROW_QUERY = '(max-width: 900px)'
-
-/**
- * Whether two tags name the same place: both General, or one paper's tool.
- *
- * @param left One tag.
- * @param right The other.
- * @returns True when a question asked at one was asked at the other.
- */
-function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean {
-  if (!left || !right) return !left && !right
-  // A Skylab question's place is its file (v9.21.0); a paper's, its papers.
-  const papers = (tag: TurnTag) =>
-    tag.tool === 'skylab'
-      ? (tag.path ?? '')
-      : tag.tool === 'library'
-        ? `${tag.sourceId ?? ''}:${tag.sourceTool ?? ''}`
-        : tagPapers(tag)
-            .map((paper) => paper.threadId)
-            .join()
-  return left.tool === right.tool && papers(left) === papers(right)
-}
 
 /**
  * The dock glyph: a window with its panel where the button would put it,
@@ -1046,7 +1027,7 @@ export default function Teacher({
       if (taught) {
         setPlacing(false)
         leaving()
-        askOnArrival(activeKey, elsewhere, question)
+        askOnArrival(activeKey, elsewhere, { question, placedFrom: screenTag ?? 'general' })
         void dispatch(openTag({ tag: elsewhere, chatId: activeKey }))
         return
       }
@@ -1066,10 +1047,87 @@ export default function Teacher({
     )
   }
 
+  // Where a question sent from here comes from, for its "Ask from …
+  // instead". A view with nothing to ask over yet (a course not built,
+  // Skylab with no file open) is no place to ask from: General is.
+  const asksHere = !view || view.available
+  const sentFrom: TurnTag | 'general' = (asksHere && screenTag) || 'general'
+
   /**
-   * Ask a placed question again where it was typed (the bubble's correction,
-   * v9.0.0, stage 4b): the reader's own choice, so it isn't placed again.
-   * The original exchange stays, as a re-routed lecture's does.
+   * Cut the chat at a question: it and everything after it go, an answer
+   * still working stopped first, so its run ends as superseded.
+   *
+   * @param index The question's turn.
+   */
+  const cutAt = (index: number) => {
+    stopAsk()
+    stopChat(activeKey)
+    dispatch(turnsDroppedFrom(index, activeKey))
+    // A lecture's fold, chosen on a turn that is gone, would land on
+    // whichever turn takes its index next.
+    lectureFolds.set(
+      activeKey,
+      Object.fromEntries(Object.entries(openByReader).filter(([turn]) => Number(turn) < index)),
+    )
+  }
+
+  /**
+   * **Go to a place and ask there** (2026-12-29, Patrick): the reader's own
+   * choice of place, by editing a question asked elsewhere or by "Ask from …
+   * instead". Its view opens, and the panel that arrives asks it, as a
+   * placed lecture is (`assistant/pendingAsk`), so Skylab has its file and a
+   * lecture its graph. General, and a question across papers (which reads
+   * as General), need no view: asked at once, the chat opening full screen.
+   * A place that has gone (`tagPlace`) leaves it to be asked here, wearing
+   * this view's tag, or General where this view can't be asked.
+   *
+   * @param target Where: a tag, or undefined for General.
+   * @param arrival The question, and what goes with it.
+   */
+  const goAndAsk = async (target: TurnTag | undefined, arrival: Arrival) => {
+    setPlacing(true)
+    const place = await tagPlace(explorationRecord, target).finally(() => setPlacing(false))
+    if (place?.tag && place.tag.tool !== 'across' && !sameTag(place.tag, screenTag)) {
+      const { tag } = place
+      leaving()
+      askOnArrival(activeKey, tag, arrival)
+      // A source opens where it was left; left on its Knowledge Graph, that
+      // isn't where a question from its pages was asked.
+      if (
+        tag.tool === 'library' &&
+        tag.sourceId &&
+        !tag.sourceTool &&
+        tagThread(explorationRecord, tag)?.tool === 'knowledge'
+      )
+        requestSourceReader(tag.sourceId)
+      else void dispatch(openTag({ tag, chatId: activeKey }))
+      return
+    }
+    if (arrival.cut) cutAt(arrival.cut.index)
+    followNextTurn()
+    if (asksHere && (!place || sameTag(place.tag, screenTag))) {
+      askOnScreen(arrival.question, place ? { passage: arrival.passage } : {})
+      return
+    }
+    void dispatch(
+      askAt(place?.tag, {
+        threadId: '',
+        question: arrival.question,
+        provider,
+        sourceIds: scopeArg,
+        ...(place && arrival.passage),
+        typed: true,
+        placedFrom: place ? arrival.placedFrom : undefined,
+      }),
+    )
+    if (place) void dispatch(openTag({ chatId: activeKey }))
+  }
+
+  /**
+   * Ask a question again where it was sent from (the bubble's correction,
+   * v9.0.0, stage 4b): the reader's own choice, so it isn't placed again,
+   * and it goes there when that isn't the view on screen (2026-12-29). The
+   * original exchange stays, as a re-routed lecture's does.
    *
    * @param index The question's turn.
    */
@@ -1080,25 +1138,17 @@ export default function Teacher({
     const target = typedAt === 'general' ? undefined : typedAt
     // Its answer still coming (v9.72.0): stopped, and the exchange goes, as
     // an edited question's does, so it is asked again rather than twice.
-    if (answering(index)) {
-      stopAsk()
-      stopChat(activeKey)
-      dispatch(turnsDroppedFrom(index, activeKey))
-      // A lecture's fold, chosen on a turn that is gone, would land on
-      // whichever turn takes its index next.
-      lectureFolds.set(
-        activeKey,
-        Object.fromEntries(Object.entries(openByReader).filter(([turn]) => Number(turn) < index)),
-      )
-    }
-    followNextTurn()
+    const live = answering(index)
     if (!sameTag(target, screenTag)) {
-      void dispatch(
-        askAt(target, { threadId: '', question: question.text, provider, typed: question.typed }),
-      )
+      void goAndAsk(target, {
+        question: question.text,
+        cut: live ? { index, turns: chat.length } : undefined,
+      })
       return
     }
-    askOnScreen(question.text, question.typed)
+    if (live) cutAt(index)
+    followNextTurn()
+    askOnScreen(question.text, { typed: question.typed })
   }
 
   /**
@@ -1106,32 +1156,51 @@ export default function Teacher({
    * own asking, or the Citation Graph's and a chat's (`useConversation`).
    *
    * @param question The question.
-   * @param typed Whether the reader typed it, which keeps it editable.
+   * @param extra What goes with it.
+   * @param extra.typed Whether the reader typed it (they did, by default).
+   * @param extra.placedFrom Where it was sent from, when that was elsewhere.
+   * @param extra.passage A highlight it quotes, for a view to light.
    */
-  const askOnScreen = (question: string, typed?: boolean) => {
-    if (view)
+  const askOnScreen = (
+    question: string,
+    {
+      typed = true,
+      placedFrom,
+      passage,
+    }: { typed?: boolean } & Pick<Arrival, 'placedFrom' | 'passage'> = {},
+  ) => {
+    if (view) {
       void dispatch(
         view.ask({
           threadId: view.thread?.id ?? '',
           question,
           provider: viewProvider,
           sourceIds: scopeArg,
+          ...passage,
           typed,
+          placedFrom,
         }),
       )
-    else void send(question, scopeArg, activeOptions, [], typed)
+      return
+    }
+    // The papers its chips attached: docked, those are the graph's own, so
+    // they are found again by title (the bar's picks are gone by now).
+    const titles = new Set(
+      splitAttached(question)
+        .attached.filter((item) => item.kind === 'paper')
+        .map((item) => item.title),
+    )
+    const mentioned = graphPapers.filter((paper) => titles.has(paper.title))
+    void send(question, scopeArg, activeOptions, mentioned, typed, undefined, placedFrom)
   }
 
   /**
    * **Edit a question and send it again** (Patrick): any question in the
    * chat, not only the latest (2026-10-30, as ChatGPT does). The chat is cut
-   * at it (`turnsDroppedFrom`): it and everything after it go, since the
-   * later exchanges answered a question that no longer stands, and the
-   * edited question is asked in its place. An answer still working is
-   * stopped first, so a typo caught just after Enter costs nothing; the
-   * exchange is released from the chat's in-flight slot as it is stopped
-   * (`stopChat`), so the stopped run ends as superseded and never marks the
-   * new turn failed.
+   * at it (`cutAt`): it and everything after it go, since the later
+   * exchanges answered a question that no longer stands, and the edited
+   * question is asked in its place. An answer still working is stopped
+   * first, so a typo caught just after Enter costs nothing.
    *
    * **Every question** (Patrick, 2026-12-15): what the reader typed, and
    * what a button wrote for them too (a lecture's request, Explain,
@@ -1143,12 +1212,14 @@ export default function Teacher({
    * edited into a question is answered as one, and the other way round.
    * A highlight's passage keeps its places in the paper (what its answer
    * lights) while the quoted words are unchanged, and drops them once the
-   * quote itself is edited. **Asked where it was
-   * asked**, not placed again: the reader already said where it goes. One
-   * asked here goes through the path the bar would take; one asked beside
-   * another view, or across papers, goes there (`askAt`), as a placed
-   * question does, and keeps where it was typed (`placedFrom`). Its `@`
-   * attachments ride along, and a direct search searches again.
+   * quote itself is edited. Its `@` attachments ride along, and a direct
+   * search searches again.
+   *
+   * **Asked where it was asked, and the reader goes there** (2026-12-29,
+   * Patrick; `goAndAsk`). Until then it was answered there unseen, and a
+   * Skylab or library question couldn't be edited from elsewhere at all,
+   * having no file to ask over. Its bubble offers "Ask from … instead" for
+   * the view it was edited from. Its place gone, it is asked here.
    *
    * **Chat from current page** (v9.59.0, Patrick): edited away from where it was
    * asked, the box offers to ask it beside the view on screen; it then goes
@@ -1163,103 +1234,61 @@ export default function Teacher({
     const question = chat[index]
     if (question?.role !== 'user') return
     const text = withBody(question.text, body)
-    const moved = askHere && !owns(index + 1)
-    const here = owns(index + 1) || askHere
+    const own = owns(index + 1)
     // The highlight it quotes, still as quoted: its places, boxes and labels
     // still say where in the paper it is.
     const quoted = questionPassage(question.text)
     const passage =
-      !moved && quoted !== null && quoted === questionPassage(text)
+      (own || !askHere) && quoted !== null && quoted === questionPassage(text)
         ? { places: question.places, figures: question.boxedFigures, labels: question.labels }
-        : {}
-    stopAsk()
-    stopChat(activeKey)
-    dispatch(turnsDroppedFrom(index, activeKey))
-    // A lecture's fold, chosen on a turn that is gone, would land on
-    // whichever turn takes its index next.
-    lectureFolds.set(
-      activeKey,
-      Object.fromEntries(Object.entries(openByReader).filter(([turn]) => Number(turn) < index)),
-    )
+        : undefined
+    const elsewhere = !own && !askHere && !question.searched && !ID_RE.test(text)
+    if (elsewhere) {
+      void goAndAsk(question.tag, {
+        question: text,
+        passage,
+        placedFrom: sentFrom,
+        cut: { index, turns: chat.length },
+      })
+      return
+    }
+    cutAt(index)
     followNextTurn()
-    if (question.searched) {
-      void runSearch(text)
-      return
-    }
-    if (ID_RE.test(text)) {
-      onPaperSeed(text)
-      return
-    }
-    if (!here) {
-      void dispatch(
-        askAt(question.tag, {
-          threadId: '',
-          question: text,
-          provider,
-          sourceIds: scopeArg,
-          ...passage,
-          typed: true,
-          placedFrom: question.placedFrom,
-        }),
-      )
-      return
-    }
-    if (view) {
-      void dispatch(
-        view.ask({
-          threadId: view.thread?.id ?? '',
-          question: text,
-          provider: viewProvider,
-          sourceIds: scopeArg,
-          ...passage,
-          typed: true,
-        }),
-      )
-      return
-    }
-    // The papers its chips attached: docked, those are the graph's own, so
-    // they are found again by title (the bar's picks are gone by now).
-    const titles = new Set(
-      splitAttached(text)
-        .attached.filter((item) => item.kind === 'paper')
-        .map((item) => item.title),
-    )
-    const mentioned = graphPapers.filter((paper) => titles.has(paper.title))
-    void send(text, scopeArg, activeOptions, mentioned, true)
+    if (question.searched) void runSearch(text)
+    else if (ID_RE.test(text)) onPaperSeed(text)
+    else askOnScreen(text, { passage })
   }
   // Every question is editable (v9.59.0: a button's too, not only what was
-  // typed), wherever it was asked; not while a search runs or a message is
-  // being placed, when the latest exchange is not yet the one on screen.
-  // A Skylab question (v9.21.0) is editable only beside its own file: asked
-  // again from anywhere else (`askAt`), it would have no note or notebook.
+  // typed), wherever it was asked (a Skylab or library one too since
+  // 2026-12-29); not while a search runs or a message is being placed, when
+  // the latest exchange is not yet the one on screen.
   const editable = (message: ChatMsg, index: number) =>
-    message.role === 'user' &&
-    !searching &&
-    !placing &&
-    !((message.tag?.tool === 'skylab' || message.tag?.tool === 'library') && !owns(index + 1))
+    message.role === 'user' && !searching && !placing
       ? (body: string, askHere: boolean) => editQuestion(index, body, askHere)
       : undefined
   // Where the reader is, for a question asked somewhere else: its edit box
   // offers to ask it here instead (v9.59.0). Not where nothing can be asked
   // yet (a view still loading, Skylab with no file open).
-  const editHere = (index: number) =>
-    chat[index]?.role === 'user' && !owns(index + 1) && (!view || view.available)
+  const editHere = (index: number) => chat[index]?.role === 'user' && !owns(index + 1) && asksHere
 
   // A lecture placed on this view from another (`placeOrHere`) is asked once
   // the view is ready to be taught over: its graph built, its paper loaded.
-  // So is Skylab's hand-off (2026-12-27), once its notebook is on screen:
-  // a Skylab tag names a file, so the file is part of the key.
+  // So is Skylab's hand-off (2026-12-27), once its notebook is on screen,
+  // and a question gone back to its place (`goAndAsk`). A Skylab tag names a
+  // file and a library one a source, so each is part of the key.
   const ready = view ? view.available : hasGraph
   const arrivalTag = screenTag
-    ? `${screenTag.threadId}:${screenTag.tool}:${screenTag.path ?? ''}`
+    ? `${screenTag.threadId}:${screenTag.tool}:${screenTag.path ?? ''}:${screenTag.sourceId ?? ''}:${screenTag.sourceTool ?? ''}`
     : ''
   useEffect(() => {
     if (!ready || !arrivalTag) return
-    const question = takeArrival(activeKey, screenTag)
-    if (question === null) return
+    const arrival = takeArrival(activeKey, screenTag)
+    if (arrival === null) return
+    // The chat has moved on since the edit was sent: leave it be.
+    if (arrival.cut && arrival.cut.turns !== chat.length) return
+    if (arrival.cut) cutAt(arrival.cut.index)
     followNextTurn()
-    // Placed here from the bar (`placeOrHere`), so the reader typed it.
-    askOnScreen(question, true)
+    askOnScreen(arrival.question, arrival)
     // Keyed on what is on screen and whether it's ready; the rest is read
     // as it stands when the question goes out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1305,6 +1334,7 @@ export default function Teacher({
         places: question.places,
         figures: question.boxedFigures,
         labels: question.labels,
+        placedFrom: question.placedFrom,
         typed: question.typed,
         figure: question.chosenFigure,
       }),
@@ -2021,8 +2051,8 @@ export default function Teacher({
     return {}
   }
 
-  // A question the router placed elsewhere offers to be asked where it was
-  // typed (stage 4b), while nothing else is being asked. Not when the two
+  // A question the router placed elsewhere, or edited from elsewhere
+  // (2026-12-29), offers to be asked where it was typed (stage 4b), while nothing else is being asked. Not when the two
   // read as one place: a bridge question typed in General shows as General
   // (`shownPlace`), and "Ask from General instead" under a General tag
   // offers nothing the reader can see (Patrick).
@@ -2033,16 +2063,16 @@ export default function Teacher({
       return undefined
     const typedAt = message.placedFrom === 'general' ? undefined : message.placedFrom
     if (tagKey(typedAt) === tagKey(message.tag)) return undefined
-    // Said in words, both ends: what Nova took it as, and what a click asks
-    // instead (Patrick, 2026-10-30; it was "Nova took this to be about where
-    // its tag says", which made the reader decode the tag).
+    // Said in words, both ends: what it was asked as, and what a click asks
+    // instead (Patrick, 2026-10-30). Not "Nova took this as", since
+    // an edit goes back to its place by the reader's own doing.
     const placed = placePhrase(explorationRecord, message.tag)
     const typed = placePhrase(explorationRecord, typedAt)
     const tookAs = placed ? `a question about ${placed}` : 'a general question'
     const instead = typed ? `about ${typed}` : 'as a general question'
     return {
       label: tagLabel(explorationRecord, typedAt),
-      hint: `Nova took this as ${tookAs}. Click to ask it ${instead} instead.`,
+      hint: `Asked as ${tookAs}. Click to ask it ${instead} instead.`,
       onAsk: () => askInstead(index),
     }
   }

@@ -310,6 +310,27 @@ export function tagPapers(tag: TurnTag): TagPaper[] {
 }
 
 /**
+ * Whether two tags name the same place: both General, or one paper's tool.
+ *
+ * @param left One tag.
+ * @param right The other.
+ * @returns True when a question asked at one was asked at the other.
+ */
+export function sameTag(left: TurnTag | undefined, right: TurnTag | undefined): boolean {
+  if (!left || !right) return !left && !right
+  // A Skylab question's place is its file (v9.21.0); a paper's, its papers.
+  const papers = (tag: TurnTag) =>
+    tag.tool === 'skylab'
+      ? (tag.path ?? '')
+      : tag.tool === 'library'
+        ? `${tag.sourceId ?? ''}:${tag.sourceTool ?? ''}`
+        : tagPapers(tag)
+            .map((paper) => paper.threadId)
+            .join()
+  return left.tool === right.tool && papers(left) === papers(right)
+}
+
+/**
  * The tag for a question about several papers at once (v9.0.0, stage 4c).
  *
  * @param threads The paper threads, in the order the question named them.

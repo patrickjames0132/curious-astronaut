@@ -965,7 +965,7 @@ export default function App() {
       setSkylabStatus({ text: `Opening ${name}…`, busy: true })
       void handoffSkylabNotebook(offer.home ?? {}, offer.notebook)
         .then(({ path }) => {
-          askOnArrival(chatKey, skylabTag(path), offer.task)
+          askOnArrival(chatKey, skylabTag(path), { question: offer.task })
           setSkylab((prev) => ({ at: path, seq: (prev?.seq ?? 0) + 1 }))
           setSkylabStatus(null)
         })

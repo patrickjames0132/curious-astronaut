@@ -447,22 +447,26 @@ export const skylabPathMoved = createAction<{ from: string; to: string }>(
 
 /**
  * Point the Skylab tags in some chat turns at a moved file's new path, in
- * place (immer drafts).
+ * place (immer drafts): where each was asked, and where it was sent from.
  *
  * @param turns The turns.
  * @param from Where the file or folder was.
  * @param to Where it is now.
  */
 export function retagSkylab(
-  turns: { tag?: { tool?: string; path?: string } }[],
+  turns: {
+    tag?: { tool?: string; path?: string }
+    placedFrom?: { tool?: string; path?: string } | 'general'
+  }[],
   from: string,
   to: string,
 ): void {
   for (const turn of turns) {
-    const path = turn.tag?.tool === 'skylab' ? turn.tag.path : undefined
-    if (!path || !turn.tag) continue
-    if (path === from) turn.tag.path = to
-    else if (path.startsWith(`${from}/`)) turn.tag.path = `${to}${path.slice(from.length)}`
+    for (const tag of [turn.tag, turn.placedFrom]) {
+      if (!tag || tag === 'general' || tag.tool !== 'skylab' || !tag.path) continue
+      if (tag.path === from) tag.path = to
+      else if (tag.path.startsWith(`${from}/`)) tag.path = `${to}${tag.path.slice(from.length)}`
+    }
   }
 }
 export const threadActivated = createAction<{
