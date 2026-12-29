@@ -779,6 +779,29 @@
   translate: -50% -50%;
   overflow: visible;
   pointer-events: none;
+  /* The whole layer fades in as work starts and out as it ends (Patrick,
+     2026-12-29), over whatever each sparkle or letter is doing. */
+  animation: rail-work-in 500ms ease-out;
+}
+.rail-glyph .telescope-sparkles svg.leaving,
+.rail-glyph .library-letters svg.leaving {
+  animation: rail-work-out 500ms ease-in forwards;
+}
+@keyframes rail-work-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rail-work-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-glyph .telescope-sparkles svg,
+  .rail-glyph .library-letters svg {
+    animation: none;
+  }
 }
 .telescope-sparkle {
   opacity: 0;

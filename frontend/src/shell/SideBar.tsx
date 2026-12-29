@@ -392,7 +392,7 @@ export default function SideBar({
           <span className="rail-glyph" aria-hidden="true">
             {/* Sparkling while anything is still working, as the folded
                 rail's telescope does (v9.75.0, Patrick). */}
-            {anyWorking ? <TelescopeSparkles /> : '🔭'}
+            <TelescopeSparkles working={anyWorking} />
           </span>
           Explorations
         </p>
@@ -476,7 +476,7 @@ export default function SideBar({
                 the folded rail's stand-in for the rows' three dots and
                 status words, which it hides. */}
             <span className="rail-glyph" aria-hidden="true">
-              {anyWorking ? <TelescopeSparkles /> : '🔭'}
+              <TelescopeSparkles working={anyWorking} />
             </span>
           </button>
         )}
@@ -495,7 +495,7 @@ export default function SideBar({
             <div className="explorations-dialog-header">
               <p className="rail-heading rail-heading-glyph">
                 <span className="rail-glyph" aria-hidden="true">
-                  {anyWorking ? <TelescopeSparkles /> : '🔭'}
+                  <TelescopeSparkles working={anyWorking} />
                 </span>
                 Explorations
               </p>
@@ -592,7 +592,7 @@ export default function SideBar({
           }
         >
           <span className="rail-glyph rail-glyph-in" aria-hidden="true">
-            {libraryEmbedding ? <LibraryLetters /> : '📚'}
+            <LibraryLetters working={libraryEmbedding} />
           </span>
           {open && <span className="rail-label">Library</span>}
           {open && libraryEmbedding && (

@@ -225,7 +225,8 @@ from a place link, the item's other status, wins while it lasts.
 **Library** (📚) shows the library at work the same way (Patrick,
 2026-12-17): while a source embeds (`store/library`'s
 `selectLibraryEmbedding`), small letters and symbols rise out of the 📚,
-glowing, and fade (`LibraryLetters.tsx`), folded or open (v9.75.0), and the
+glowing, and fade (`LibraryLetters.tsx`), folded or open (v9.75.0), the
+whole flurry fading in as the work starts and out as it ends, and the
 open rail's item has an "Embedding…" pill at its right end like Skylab's
 "Running…", in warm parchment (`--library-ink`). An answer beside a source
 is its exploration's (`working`), its rows' dots and the 🔭's sparkles; the
@@ -241,7 +242,9 @@ only answers until 2026-12-29), three gold sparkles twinkle
 about the 🔭 (`TelescopeSparkles.tsx`, Patrick, 2026-12-17, the sibling of
 Skylab's bubbling beaker): each fades in from nothing as it grows and turns,
 twinkles at its brightest with a glow, and fades away, a third of a cycle
-apart. The emoji itself is untouched — it is the font's drawing, with nothing
+apart, and all three fade in as the work starts and out as it ends rather
+than popping (2026-12-29; `usePresence` holds the layer until its fade is
+done, for the Library's letters too). The emoji itself is untouched — it is the font's drawing, with nothing
 of ours to animate — and the sparkles are an SVG laid over it, in the helmet's
 gold (`--seed-ref`). Under reduced motion all three hold still, lit. The expanded sidebar shows the tree directly,
 its Explorations heading's 🔭 sparkling the same way (v9.75.0), beside the rows' own dots.

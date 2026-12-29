@@ -78,6 +78,7 @@ import AgentTabs, { agentTabId } from './AgentTabs'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
 import SecretInput from './SecretInput'
+import '../ui/dialog.css'
 import './settings.css'
 
 /** Bounds for the band-shape inputs, mirroring the backend's own clamps. */
@@ -2615,11 +2616,13 @@ export default function SettingsModal({
                   </button>
                   <button
                     type="button"
-                    className="settings-close"
+                    className="dialog-close"
                     onClick={onClose}
                     aria-label="Close settings"
                   >
-                    ✕
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
                   </button>
                 </div>
               </header>
