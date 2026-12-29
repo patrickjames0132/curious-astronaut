@@ -129,6 +129,8 @@
   --ease-rise: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-fade: cubic-bezier(0.55, 0, 0.75, 0.35);
   --motion-pop: 160ms;
+  /* Nova between a dialog's middle and its header: one going as the other comes. */
+  --motion-teleport: 180ms;
   /* Exits are quicker than entrances: a dismissal should feel immediate. */
   --motion-exit: 120ms;
   /* A folding section opening and closing (ui/Fold). Slower than a popover:
@@ -336,11 +338,35 @@ a:hover {
    `.shell-body` clips horizontally so the off-edge part is never seen. Each
    panel decides *when* these play; see their stylesheets. */
 /* Nova fading in where there's nothing yet (the Library, Skills, Lookout,
-   Skylab), and by a dialog's ✕; gone at once when something comes (Patrick,
-   2026-12-28). Opacity alone: the pictures hold a transform of their own. */
-.nova-waiting,
-.dialog-art {
+   Skylab); (Patrick, 2026-12-28). Opacity alone: the pictures hold a
+   transform of their own. In a dialog, Nova teleports between there and the
+   ✕: the large one leaves a fading copy (`ui/NovaWaiting`) as the small one
+   comes, and back, both on --motion-teleport and one straight curve, so the
+   two always add up to one Nova. A dialog opening with the small one shows it
+   once it has risen, so the fade is seen. */
+.nova-waiting {
   animation: nova-in var(--motion-fold) ease-out both;
+}
+[role='dialog'] .nova-waiting {
+  animation: nova-in var(--motion-teleport) linear both;
+}
+.nova-leaving {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  animation: nova-out var(--motion-teleport) linear both;
+}
+@keyframes nova-out {
+  to {
+    opacity: 0;
+  }
+}
+.dialog-art {
+  animation: nova-in var(--motion-fold) ease-out var(--motion-modal) backwards;
+  transition: opacity var(--motion-teleport) linear;
+}
+.dialog-art.away {
+  opacity: 0;
 }
 @keyframes nova-in {
   from {
@@ -349,8 +375,10 @@ a:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .nova-waiting,
+  [role='dialog'] .nova-waiting,
   .dialog-art {
     animation: none;
+    transition: none;
   }
 }
 

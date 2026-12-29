@@ -31,6 +31,8 @@ skylab/
                    file tree), and whether one in a paper's folder is (that
                    paper's Skylab card; stage 5)
   notebook/      — the notebook (v9.19.0): cells, kernel, outputs, .ipynb
+  SkylabNova.tsx — Nova at the bench while nothing is open, and the way to
+                   ask there: standing in for the floating astronaut
   SkylabIcon.tsx — the beaker, shared by the rail, the card and the header (bubbling: the rail's working mark, folded or open since v9.75.0)
   paths.ts       — pure rules over workspace-relative paths
   onScreen.ts    — the file on screen, for Nova (v9.21.0)
@@ -142,7 +144,9 @@ How it fits together:
 - **Nova docks beside Skylab.** The shell puts Skylab inside the body, in
   front of the paper's surface, which stays mounted behind it, hidden, so
   Nova stays where it is and docks beside it like any view (right, bottom or
-  floating). While it's closed, its astronaut floats over the note area.
+  floating). While it's closed, its astronaut floats over an open note;
+  with nothing open, the large Nova there is what you click (`SkylabNova`,
+  Patrick: two of Nova looked odd), and the floating chat pops out of it.
 - **The file on screen** is registered by its editor (`onScreen`): its
   path, its text as it stands (unsaved edits included), the cell in focus,
   and the edits an accepted proposal makes (a notebook's cells, a note's

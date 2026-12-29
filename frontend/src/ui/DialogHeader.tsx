@@ -13,7 +13,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import './dialog.css'
 
 /**
@@ -21,7 +21,8 @@ import './dialog.css'
  *
  * @param props Component props.
  * @param props.icon The mark in the tile.
- * @param props.art A picture of Nova, by its URL, left of the ✕.
+ * @param props.art A picture of Nova, by its URL, left of the ✕. It fades in
+ *        when given and out when taken away.
  * @param props.title The heading.
  * @param props.subtitle What the dialog acts on, under the heading.
  * @param props.onClose Close the dialog (the ✕).
@@ -40,6 +41,9 @@ export default function DialogHeader({
   subtitle?: ReactNode
   onClose: () => void
 }) {
+  // The last picture given, kept so it can fade out once it's taken away.
+  const [picture, setPicture] = useState(art)
+  if (art && art !== picture) setPicture(art)
   return (
     <header className="dialog-head">
       <span className="dialog-icon" aria-hidden="true">
@@ -49,7 +53,7 @@ export default function DialogHeader({
         <h2>{title}</h2>
         {subtitle && <p title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>}
       </div>
-      {art && <img className="dialog-art" src={art} alt="" />}
+      {picture && <img className={`dialog-art${art ? '' : ' away'}`} src={picture} alt="" />}
       <button type="button" className="dialog-close" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 4l8 8M12 4l-8 8" />

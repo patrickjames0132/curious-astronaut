@@ -44,8 +44,9 @@ export interface ScreenBox {
 /** Where he was dragged to, remembered (`AssistantLauncher`). */
 export const LAUNCHER_SPOT_KEY = 'ca.launcherSpot'
 
-/** The launcher's wrapper, as the stylesheet and `AssistantLauncher` name it. */
-const LAUNCHER_SELECTOR = '.assistant-launcher-wrap'
+/** The launcher's wrapper, as the stylesheet and `AssistantLauncher` name it,
+ *  or the large Nova that stands in for it in Skylab (`skylab/SkylabNova`). */
+const LAUNCHER_SELECTOR = '.assistant-launcher-wrap, .skylab-nova-ask'
 
 /** Where he was when he last left. */
 let noted: ScreenBox | null = null

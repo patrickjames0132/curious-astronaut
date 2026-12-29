@@ -33,6 +33,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import NovaWaiting from '../ui/NovaWaiting'
 import { useEffect, useRef, useState } from 'react'
 import Fold from '../ui/Fold'
 import { usePresence } from '../ui/usePresence'
@@ -533,10 +534,9 @@ export default function WatchInbox({ onClose }: { onClose: () => void }) {
                 />
               )}
               {!opened && (
-                <div className="nova-waiting watch-reading-empty">
-                  <img className="watch-nova" src="/nova-lookout.webp" alt="" />
-                  <p>Pick a message to read it.</p>
-                </div>
+                <NovaWaiting picture="/nova-lookout.webp" className="watch-reading-empty">
+                  Pick a message to read it.
+                </NovaWaiting>
               )}
             </div>
           </div>

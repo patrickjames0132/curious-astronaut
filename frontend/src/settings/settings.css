@@ -14,7 +14,8 @@
 .settings-modal {
   display: flex;
   width: min(920px, 92vw);
-  height: min(640px, 86vh);
+  /* Tall enough for the Library's sub-pages and Nova under them. */
+  height: min(716px, 90vh);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -105,6 +106,28 @@
   display: block;
   width: 18px;
   height: 18px;
+}
+
+/* Nova under the sections, centered and a little off the floor, in what room
+   they leave: never a reason for the sidebar to scroll, smaller when there's
+   less, and gone when a short window leaves too little. */
+.settings-nova {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+.settings-nova img {
+  height: min(108px, calc(100cqh - 18px));
+  margin-bottom: 18px;
+}
+@container (height < 80px) {
+  .settings-nova img {
+    display: none;
+  }
 }
 
 /* --- content pane ------------------------------------------------------ */

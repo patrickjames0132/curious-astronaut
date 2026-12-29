@@ -72,6 +72,7 @@ export default function WatchModal({ open, onClose }: { open: boolean; onClose: 
       >
         <DialogHeader
           icon={<SentinelGlyph size={18} />}
+          art="/nova-lookout.webp"
           title="Lookout"
           subtitle="New papers around the explorations you’ve opened lately, or what you pin"
           onClose={onClose}
