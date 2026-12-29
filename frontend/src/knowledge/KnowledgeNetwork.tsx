@@ -412,8 +412,8 @@ export default function KnowledgeNetwork({
   const [findQuery, setFindQuery] = useState('')
   useEffect(() => setFindQuery(''), [threadId])
   const engineRef = useRef<KnowledgeEngine | null>(null)
-  // Nodes pinned by dragging, for the controls' Release count and the Unpins
-  // (the selection bar's, the lesson's ⋮). The pins live on the view's own
+  // Nodes pinned by a drag or the panel's pin, for the controls' Release count, the selection
+  // bar's Unpin and the lesson panel's pin. The pins live on the view's own
   // node objects, so switching 2D/Pyramid starts unpinned.
   const [pinned, setPinned] = useState<ReadonlySet<string>>(NONE_PINNED)
 
@@ -1456,7 +1456,8 @@ export default function KnowledgeNetwork({
             onQuick={() => quick(map, shownId)}
             onStop={() => stopLessons([shownId])}
             onRewrite={() => dispatch(knowledgeLessonCleared({ threadId, nodeIds: [shownId] }))}
-            onUnpin={pinned.has(shownId) ? () => engineRef.current?.unpin([shownId]) : undefined}
+            pinned={pinned.has(shownId)}
+            onTogglePin={() => engineRef.current?.togglePin(shownId)}
             onHide={(nodeId) => hideItems([nodeId])}
             onDelete={forgetItem}
             onHover={setPointedId}

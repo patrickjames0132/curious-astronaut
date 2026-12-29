@@ -59,6 +59,10 @@ vi.mock('../../src/knowledge/KnowledgeGraph', () => ({
           // Every node pinned; an unpin leaves the rest.
           const pinned = new Set(Object.keys(map.nodes))
           engineRef!.current = {
+            togglePin: (id) => {
+              if (!pinned.delete(id)) pinned.add(id)
+              onPinned(new Set(pinned))
+            },
             nodesIn: () => [],
             release: () => onPinned(new Set()),
             unpin: (ids) => {
@@ -214,7 +218,7 @@ it('keeps measuring the canvas on screen once a new course arrives', async () =>
   expect(measured[0].isConnected).toBe(true)
 })
 
-it('unpins the picked nodes from the bar, and one from its lesson’s ⋮ (v10.37.0)', async () => {
+it('unpins the picked nodes from the bar, and one with its lesson’s pin (v10.37.1)', async () => {
   vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
   // Finished, so it doesn't stream on into the next test (lessons outlive a mount).
   vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
@@ -231,10 +235,11 @@ it('unpins the picked nodes from the bar, and one from its lesson’s ⋮ (v10.3
 
   // Q-learning wasn't picked, so it is still pinned.
   fireEvent.click(screen.getByText('node: Q-learning'))
-  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin this node' }))
-  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-  expect(screen.queryByRole('menuitem', { name: 'Unpin this node' })).toBeNull()
+  const pin = screen.getByRole('button', { name: 'Unpin' })
+  expect(pin.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(pin)
+  fireEvent.click(screen.getByRole('button', { name: 'Pin' }))
+  expect(screen.getByRole('button', { name: 'Unpin' })).toBeTruthy()
 })
 
 it('replaces a course saved in the old tree shape', async () => {

@@ -8,7 +8,7 @@
  * stacked up under the abstract (Patrick: "oof"); here they take one corner.
  *
  * Every tool has its own icon, and every icon plays a short animation when
- * it's clicked: the pin drops in, the references' papers slide in from the
+ * it's clicked: the pin (`ui/PinButton`) drops in, the references' papers slide in from the
  * left (where the layout puts them), the citers' slide out to the right,
  * and the explore arrow launches. An icon replays by remounting (`key` is
  * the click count), so a second click plays it again.
@@ -26,6 +26,7 @@ import type { ReactNode } from 'react'
 import type { ExpandHop } from '../api'
 import type { ExpansionStatus } from './DetailPanel'
 import MarkIcon from '../ui/MarkIcon'
+import PinButton from '../ui/PinButton'
 import { usePresence } from '../ui/usePresence'
 
 /** How long Explore's launch plays before it leaves the map. */
@@ -38,17 +39,16 @@ const HOPS: { hop: ExpandHop; noun: string; icon: IconKind }[] = [
 ]
 
 /** Which tool an icon draws. */
-type IconKind = 'pin' | 'refs' | 'citers' | 'explore'
+type IconKind = 'refs' | 'citers' | 'explore'
 
 /**
  * One tool's icon, drawn in its button's ink.
  *
  * @param props The icon.
  * @param props.kind Which tool.
- * @param props.filled The pin, pinned: drawn solid.
  * @returns The 14px glyph.
  */
-function ToolGlyph({ kind, filled = false }: { kind: IconKind; filled?: boolean }) {
+function ToolGlyph({ kind }: { kind: IconKind }) {
   const common = {
     width: 14,
     height: 14,
@@ -59,13 +59,6 @@ function ToolGlyph({ kind, filled = false }: { kind: IconKind; filled?: boolean 
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   }
-  if (kind === 'pin')
-    return (
-      <svg {...common}>
-        <path d="M5 1.8h4l-.6 3.6 2.4 2.2H3.2l2.4-2.2z" fill={filled ? 'currentColor' : 'none'} />
-        <path d="M7 7.6v4.6" />
-      </svg>
-    )
   if (kind === 'explore')
     return (
       <svg {...common}>
@@ -200,26 +193,7 @@ export default function DetailTools({
   return (
     <div className="detail-tools">
       {onTogglePin && (
-        <button
-          type="button"
-          className={`detail-tool${isPinned ? ' on' : ''}`}
-          data-tour="detail-pin"
-          aria-label={isPinned ? 'Unpin' : 'Pin'}
-          aria-pressed={isPinned}
-          title={
-            isPinned
-              ? 'Unpin: let this paper drift with the layout again'
-              : 'Pin: hold this paper where you dragged it, so the layout leaves it there'
-          }
-          onClick={() => {
-            play('pin')
-            onTogglePin()
-          }}
-        >
-          <PlayingIcon kind="pin" plays={plays.pin ?? 0}>
-            <ToolGlyph kind="pin" filled={isPinned} />
-          </PlayingIcon>
-        </button>
+        <PinButton pinned={isPinned} noun="paper" tour="detail-pin" onToggle={onTogglePin} />
       )}
       {hasMenu && (
         <div className="detail-more" ref={moreRef} data-tour="detail-more">

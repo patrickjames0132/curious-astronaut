@@ -25,7 +25,7 @@ figures.
 
 - **The ways out live in the corner** (v9.73.0, Patrick: the stacked Pin,
   Expand row and full-width blue "Explore in a thread" were a lot).
-  `DetailTools` puts a **pin icon** (solid and accent while pinned; its
+  `DetailTools` puts a **pin icon** (`ui/PinButton`, solid and accent while pinned; its
   tooltip says what pinning does), a **⋮ menu** and the close in the
   top-right corner. The menu lists "Add its references", "Add its citers"
   (under an "Expand on this graph" head) and "Explore in a new thread",

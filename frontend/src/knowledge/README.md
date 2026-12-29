@@ -584,10 +584,12 @@ appears.
   and the tools on the right, so the lesson scrolls beneath it; until then
   the tools floated over the lesson's text as it scrolled (Patrick), and a
   hairline now marks the edge once it has. Its right holds
-  three captionless tools in a row (`.lesson-tools`): Known, a **⋮ menu**
+  four captionless tools in a row (`.lesson-tools`): the **pin** (v10.37.1,
+  Patrick: as on the citation graph; `ui/PinButton`, shared with its detail
+  panel, in place of a day's "Unpin this node" in the menu), Known, a **⋮ menu**
   and ✕. The menu (the rail's session-menu styles and scrim, closed when
   another item opens) holds the occasional actions: Rewrite this lesson,
-  then what shows, "Unpin this node" (v10.37.0, on a pinned one), "Hide this node" and "Unhide *n* children", then
+  then what shows, "Hide this node" and "Unhide *n* children", then
   what can't be undone, "Break it down again…" and "Delete
   permanently…", with a rule between the three groups (Patrick's grouping),
   each entry led by a line icon of one size and weight in a fixed column
@@ -721,9 +723,9 @@ appears.
   objects, so a switch of view starts unpinned. **Dragging a selected node
   moves the whole selection** (v10.37.0, Patrick), every one of them pinned
   where it lands: the citation graph's drag, shared as
-  `graph/hooks/useGroupDrag`. **Unpin** frees some and not the rest: the
-  picked nodes from the selection bar, or one from its lesson's ⋮ menu, each
-  offered only when there is something to unpin. The view keeps which nodes
+  `graph/hooks/useGroupDrag`. The lesson panel's **pin**
+  holds its node where it is or lets it go (v10.37.1), and the selection
+  bar's **Unpin** frees the picked nodes, offered only when one is pinned. The view keeps which nodes
   are pinned by id (`onPinned`), not by reading `fx`, since a group drag
   holds every other node still by its `fx` until the layout settles; a
   pinned node that leaves the course loses its pin. Clear drops the selection.

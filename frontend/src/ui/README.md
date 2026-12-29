@@ -122,6 +122,8 @@ ui/
                          a `ResizeObserver` sees it reflow (2026-12-18; the
                          citation and knowledge legends, squeezed by the
                          find bar or a docked panel)
+  PinButton.tsx        — the pin in a panel's corner, shared by the paper's
+                         detail panel and the lesson panel (v10.37.1)
   InfoTip.tsx          — an ⓘ whose tooltip holds text there isn't room
                          for: hover or focus previews it, a click pins it,
                          Click away or Esc closes it. Born as the 3D

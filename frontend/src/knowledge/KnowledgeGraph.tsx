@@ -148,6 +148,8 @@ export interface KnowledgeEngine {
   nodesIn: (box: BoxBounds) => string[]
   /** Unpin every node and let the layout settle again. */
   release: () => void
+  /** Pin a node where it is, or let it go when it's pinned (v10.37.1). */
+  togglePin: (nodeId: string) => void
   /** Unpin just these nodes, and leave the rest where they were put (v10.37.0). */
   unpin: (nodeIds: readonly string[]) => void
 }
@@ -541,6 +543,15 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   // The alt-drag box reads the nodes on screen through this.
   useEffect(() => {
     if (!engineRef) return undefined
+    const unpin = (nodeIds: readonly string[]) => {
+      const freeing = new Set(nodeIds.filter((id) => pinned.current.has(id)))
+      if (!freeing.size) return
+      const freed = data.nodes.filter((node) => freeing.has(node.id))
+      forgetHeld(freed)
+      releaseNodes(freed)
+      report(new Set([...pinned.current].filter((id) => !freeing.has(id))))
+      fgRef.current?.d3ReheatSimulation()
+    }
     engineRef.current = {
       nodesIn: (box) =>
         data.nodes
@@ -557,14 +568,18 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
         report(new Set())
         fgRef.current?.d3ReheatSimulation()
       },
-      unpin: (nodeIds) => {
-        const freeing = new Set(nodeIds.filter((id) => pinned.current.has(id)))
-        if (!freeing.size) return
-        const freed = data.nodes.filter((node) => freeing.has(node.id))
-        forgetHeld(freed)
-        releaseNodes(freed)
-        report(new Set([...pinned.current].filter((id) => !freeing.has(id))))
-        fgRef.current?.d3ReheatSimulation()
+      unpin,
+      togglePin: (nodeId) => {
+        if (pinned.current.has(nodeId)) {
+          unpin([nodeId])
+          return
+        }
+        const node = data.nodes.find((item) => item.id === nodeId)
+        if (!node) return
+        // Held still after a group drag: this pin is its own, and stays.
+        forgetHeld([node])
+        pinNode(node)
+        report(new Set([...pinned.current, nodeId]))
       },
     }
     return () => {

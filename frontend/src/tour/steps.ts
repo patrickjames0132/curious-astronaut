@@ -960,6 +960,14 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'While it’s being written, “■ Stop writing” at the bottom stops it.',
   },
   {
+    target: '[data-tour="lesson-pin"]',
+    stage: 'lesson',
+    title: 'Pin it in place',
+    body:
+      'The pin holds this node where it is, so the layout leaves it there. Dragging a node ' +
+      'pins it too. Click the pin again to let it drift.',
+  },
+  {
     target: '[data-tour="lesson-known"]',
     stage: 'lesson',
     title: 'Already know it?',
@@ -972,8 +980,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     stage: 'lesson',
     title: 'More options',
     body:
-      '“Rewrite this lesson” writes a finished lesson again. On a node you pinned, “Unpin ' +
-      'this node” lets the layout move it again. “Hide this node” takes it ' +
+      '“Rewrite this lesson” writes a finished lesson again. “Hide this node” takes it ' +
       'off the course with whatever only it needed, and “Unhide” on the item above brings ' +
       'it back. “Delete permanently” is for good, and “Break it down again” asks for a ' +
       'fresh breakdown; both ask first.',
@@ -1298,7 +1305,7 @@ export const GRAPH_TOUR: TourStep[] = [
     stage: 'details',
     title: 'Pin it in place',
     body:
-      'The pin holds this paper where you dragged it, so the layout leaves it there. ' +
+      'The pin holds this paper where it is, so the layout leaves it there. ' +
       'Click it again to let it drift.',
   },
   {
@@ -1469,8 +1476,7 @@ export const GRAPH_TOUR: TourStep[] = [
     title: 'Release · Fit · Refresh · Clear',
     body:
       'Release unpins every node you dragged and re-settles a drifted layout — without ' +
-      'moving your zoom; with some of your picked papers pinned, Unpin selected frees just ' +
-      'those. Fit re-centers the whole graph. Refresh rebuilds this ' +
+      'moving your zoom. Fit re-centers the whole graph. Refresh rebuilds this ' +
       'paper’s neighborhood fresh from the data provider. Clear drops every highlight ' +
       'at once — your hand-picked papers and Nova’s glow alike (Esc does the ' +
       'same).',

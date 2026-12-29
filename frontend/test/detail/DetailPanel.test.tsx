@@ -248,7 +248,7 @@ describe('the corner tools', () => {
     const onTogglePin = vi.fn()
     render(<DetailPanel {...makeProps({ onTogglePin })} />)
     const pin = screen.getByRole('button', { name: 'Pin' })
-    expect(pin.title).toMatch(/hold this paper where you dragged it/)
+    expect(pin.title).toMatch(/hold this paper where it is/)
     fireEvent.click(pin)
     expect(onTogglePin).toHaveBeenCalled()
     // Each click replays the icon's animation.

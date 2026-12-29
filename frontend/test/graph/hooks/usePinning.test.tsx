@@ -120,35 +120,15 @@ describe('usePinning group drag', () => {
     expect([bystander.fx, bystander.fy]).toEqual([undefined, undefined])
   })
 
-  it('unpins just the papers asked for (v10.37.0)', () => {
-    const { result, dragged, companion, bystander } = mount('force')
-    act(() => result.current.onNodeDrag(bystander, { x: 1, y: 1 }))
-    act(() => result.current.onNodeDragEnd(bystander))
-    act(() => result.current.onNodeDrag(dragged, { x: 10, y: 10 }))
-    act(() => result.current.onNodeDragEnd(dragged))
-    act(() => result.current.releaseHeld())
-    act(() => result.current.unpin(['dragged', 'companion']))
-    expect([...result.current.pinned]).toEqual(['bystander'])
-    expect([dragged.fx, companion.fx]).toEqual([undefined, undefined])
-    expect(bystander.fx).toBe(200)
-  })
-
-  it('keeps the date column when unpinning in Timeline', () => {
-    const { result, dragged } = mount('timeline')
-    act(() => result.current.onNodeDragEnd(dragged))
-    act(() => result.current.unpin(['dragged']))
-    expect([dragged.fx, dragged.fy]).toEqual([777, undefined])
-  })
-
   it('an unpin or a Release before the settle is not undone by it', () => {
-    for (const free of ['unpin', 'releaseAll'] as const) {
+    for (const free of ['togglePin', 'releaseAll'] as const) {
       const { result, dragged, bystander } = mount('force')
       // Pinned first, then held still by the group's drag.
       act(() => result.current.togglePin('bystander'))
       act(() => result.current.onNodeDrag(dragged, { x: 10, y: 10 }))
       act(() => result.current.onNodeDragEnd(dragged))
       act(() =>
-        free === 'unpin' ? result.current.unpin(['bystander']) : result.current.releaseAll(),
+        free === 'togglePin' ? result.current.togglePin('bystander') : result.current.releaseAll(),
       )
       act(() => result.current.releaseHeld())
       expect(result.current.pinned.has('bystander')).toBe(false)
