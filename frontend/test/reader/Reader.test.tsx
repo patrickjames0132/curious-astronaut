@@ -8,7 +8,13 @@
  */
 import { configureStore } from '@reduxjs/toolkit'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect, type ReactElement, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Provider, useSelector } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { isBusy } from '../../src/tools/busy'
@@ -67,8 +73,13 @@ vi.mock('../../src/reader/PdfView', () => ({
     figures?: { page: number; label: string | null; image: string }[]
     onFigure?: (figure: { page: number; label: string | null; image: string }) => void
   }) {
-    useEffect(() => {
+    // Noted as the page updates, not in the effect below: that one runs a
+    // moment later, and on a busy machine a test that had just found the
+    // view could read the list before it did (about 1 run in 200).
+    useLayoutEffect(() => {
       pdfStub.urls.push(url)
+    }, [url])
+    useEffect(() => {
       if (pdfStub.fail) onFailed('no PDF')
       else onLoaded({ pages: 2, outline: pdfStub.outline })
       // Once per URL, as the real view opens a PDF once.
