@@ -932,12 +932,29 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **What a near-empty exploration shows** — from Patrick,
-      2026-12-23, a follow-up to Sources in Explorations (v10.7.0). An
-      exploration opens its seed paper today, and after that ticket one with
-      no graph opens its first source's home. Neither fits an exploration
-      with nothing in it yet (no chat, no paper, no source), or with only
-      one of the three: rethink its display for those cases. Not started.
+- [ ] **An exploration's own home page** — from Patrick, 2026-12-29.
+      Opening an exploration lands on whichever paper, chat or source it was
+      left on (its seed paper, or its first source's home when it has no
+      paper). It should open on a home of its own instead, the way a paper
+      and a source each have one. Takes in **What a near-empty exploration
+      shows** (Patrick, 2026-12-23, the follow-up to Sources in Explorations,
+      v10.7.0): the home is also the answer for an exploration with nothing
+      in it yet, or with only one of chats, papers and sources. What the home
+      holds, and whether New Exploration opens it or keeps the landing chat,
+      is to settle with Patrick first. Not started.
+
+- [ ] **Chats, Papers and Sources always show in the rail** — from Patrick,
+      2026-12-29. An exploration's Papers group shows only once it holds a
+      paper, and goes when the last one is deleted; Sources is missing
+      without the `sources` extra. All three should always be there, empty
+      or not, since each heading's ＋ is the way to add the first one.
+
+- [ ] **The 🔭 sparkles for any activity in an exploration** — from Patrick,
+      2026-12-29. It sparkles only while a chat is answering or drawing. A
+      paper or source at work (a course being taught, criticisms being
+      gathered, a graph building, a source re-chunking: the rail's status
+      words, v10.31.0) should set it off too, on the rail's heading, the
+      folded rail's button and its popover.
 
 - [ ] **A confirmation before Delete, and before an overwrite, everywhere
       at once** — filed 2026-12-03 from Skylab's review. Every Delete in the app acts at once
