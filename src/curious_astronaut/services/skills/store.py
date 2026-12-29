@@ -114,22 +114,9 @@ def root() -> Path:
     Returns:
         The absolute folder, resolved.
     """
-    folder = config.storage.skills_root
+    folder = config.storage.skills_dir
     folder.mkdir(parents=True, exist_ok=True)
     return folder.resolve()
-
-
-def display_root() -> str:
-    """The folder as the reader would write it, with ``~`` for home.
-
-    Returns:
-        The path, shortened under the home folder.
-    """
-    folder = root()
-    try:
-        return f"~/{folder.relative_to(Path.home().resolve()).as_posix()}"
-    except ValueError:
-        return str(folder)
 
 
 def _parse(text: str) -> _Parsed:

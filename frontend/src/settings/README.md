@@ -161,12 +161,6 @@ features on at once.
   with the flag to start it with when the server refuses hidden files
   (`--ContentsManager.allow_hidden=True`, v10.25.0); an edit forgets the
   last check.
-- **Skills has its own section** (2026-12-21, Patrick), beside Skylab's
-  and shaped like it: for now one row, the folder the reader's skills for
-  Nova are kept in (`storage.skills_dir`, default `~/nova-skills`), the same
-  `FolderInput` Skylab's folder used until v10.25.0. The skills
-  themselves are written in the Skills modal on the rail (`../skills/`),
-  not here; more settings may join the section as they come.
 - **Library is a section of five sub-pages** (since v7.29.0; the config
   block is `sources`, the app calls the feature the Library): *General*
   holds the master switch `semantic_enabled`, and *Embedding*, *Chunking*,

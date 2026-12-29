@@ -24,12 +24,8 @@ export interface ReaderSkill {
   version: string
 }
 
-/** The skills folder and what's in it. */
+/** What's in the skills folder, and its limit. */
 export interface SkillsFolder {
-  /** The folder, for display (`~/nova-skills`). */
-  folder: string
-  /** Its full path, for copying. */
-  folder_path: string
   /** The longest skill the server saves. */
   max_chars: number
   skills: ReaderSkill[]

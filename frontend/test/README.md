@@ -54,9 +54,6 @@ test/
   settings/
     SettingsModal.test.tsx    — draft/dirty/save-error, search, the config
                                 -file switch
-    FolderInput.test.tsx      — a folder setting (Skills'): the
-                                default written out, saved as no setting,
-                                and the 📁 folder pick
   store/
     library.test.ts           — one shared copy of the uploaded sources
     transcript.test.ts        — the exploration lecture's show/hide/drop, and a

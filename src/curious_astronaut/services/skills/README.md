@@ -3,7 +3,7 @@
 The reader's own instructions for Nova: how *they* want it to work with them.
 Shorter answers, a way of framing lectures, a favourite way into the
 literature ("start from the most recent survey", "favor under-cited work").
-Each skill is one Markdown file in a folder of the reader's own, and every
+Each skill is one Markdown file in the app's data folder, and every
 skill that's on goes with every question Nova answers.
 
 Ours are a different thing. `agents/skills/*.md` (`teaching-voice`,
@@ -13,12 +13,14 @@ of Nova.
 
 ## The folder
 
-`config.storage.skills_dir`, else **`~/nova-skills`**. It's kept apart from
-Skylab's folder on purpose (Patrick, 2026-12-21): Skylab is the reader's
-notes and notebooks, and these are instructions to Nova, so mixing them would
-turn a note into a prompt by accident. It's visible for the same reason
-Skylab's is: these are the reader's files, to edit in any editor and to
-outlive the app.
+**`data_dir/skills`**, on the machine the server runs on, beside the
+databases and PDFs. It isn't a setting (v10.34.0, Patrick): until then it was
+`storage.skills_dir`, `~/nova-skills` by default, with a folder picker in
+Settings. The files are still plain Markdown to edit in any editor.
+
+It's kept apart from Skylab's folder on purpose (Patrick, 2026-12-21): Skylab
+is the reader's notes and notebooks, and these are instructions to Nova, so
+mixing them would turn a note into a prompt by accident.
 
 Only top-level `*.md` files count; hidden files and anything else are left
 alone. A skill's **id** is its file name without `.md`, checked against a
@@ -109,5 +111,5 @@ before `today`, for the prefix cache) are in `agents/README.md`.
 the switch, a hand-written file, the conflict, the id check, the Trash and
 the rendered block. `routes/test_skills.py` covers the API and its statuses,
 and `agents/test_prompts.py` checks which agents carry the block and that a
-change applies to the next run. The tests' autouse fixture points the
-folder at a temporary directory, so they never touch the real one.
+change applies to the next run. The tests' autouse fixture points
+`data_dir` at a temporary directory, so they never touch the real folder.

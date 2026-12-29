@@ -3,9 +3,8 @@
  *
  * Description:
  * ⧉ Copy a path to the clipboard, for a terminal or another app: two
- * overlapping sheets that turn into a tick for a moment once copied. Born in
- * Skylab's breadcrumb (v9.21.0); shared since the Skills modal's folder line
- * wanted the same button. Unstyled but for its glyph's size; each caller
+ * overlapping sheets that turn into a tick for a moment once copied. Skylab's
+ * breadcrumb wears it (v9.21.0). Unstyled but for its glyph's size; each caller
  * styles it through `className` to sit in its own bar.
  *
  * Authors:

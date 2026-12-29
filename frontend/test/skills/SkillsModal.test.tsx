@@ -23,8 +23,6 @@ const BRIEF: ReaderSkill = {
 
 beforeEach(() => {
   vi.spyOn(api, 'listSkills').mockResolvedValue({
-    folder: '~/nova-skills',
-    folder_path: '/home/reader/nova-skills',
     max_chars: 20000,
     skills: [BRIEF],
   })
@@ -44,7 +42,6 @@ it('lists the skills with a switch each, and switches one off', async () => {
   const toggle = vi.spyOn(api, 'setSkillEnabled').mockResolvedValue({ ...BRIEF, enabled: false })
   render(<SkillsModal open onClose={vi.fn()} />)
   const control = await screen.findByLabelText('Brief: on')
-  expect(screen.getByText('~/nova-skills')).toBeTruthy()
   fireEvent.click(control)
   expect(toggle).toHaveBeenCalledWith('brief', false)
   await screen.findByLabelText('Brief: off')
@@ -62,14 +59,6 @@ it('folds what a skill can shape behind Show more, and back with Show less', asy
   expect(screen.getByRole('button', { name: 'Show more' }).getAttribute('aria-expanded')).toBe(
     'false',
   )
-})
-
-it('copies the folder path', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  Object.assign(navigator, { clipboard: { writeText } })
-  render(<SkillsModal open onClose={vi.fn()} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Copy the path' }))
-  expect(writeText).toHaveBeenCalledWith('/home/reader/nova-skills')
 })
 
 it('saves pasted Markdown as a new skill, once it has a name', async () => {
@@ -121,4 +110,18 @@ it('moves a skill to the Trash', async () => {
   render(<SkillsModal open onClose={vi.fn()} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Remove Brief' }))
   await waitFor(() => expect(trash).toHaveBeenCalledWith('brief'))
+})
+
+it('has no Nova by the ✕ while the list loads, nor once it is empty', async () => {
+  let answer: (folder: api.SkillsFolder) => void = () => {}
+  vi.spyOn(api, 'listSkills').mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  render(<SkillsModal open onClose={vi.fn()} />)
+  expect(document.querySelector('.dialog-art')).toBeNull()
+  answer({ max_chars: 20000, skills: [] })
+  await screen.findByText('No skills yet.')
+  expect(document.querySelector('.dialog-art')).toBeNull()
 })

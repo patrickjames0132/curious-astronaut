@@ -39,7 +39,6 @@ import {
   type AgentModels,
   getSettings,
   listSources,
-  pickFolder,
   pickSettingsFile,
   putSettings,
   putSettingsLocation,
@@ -191,13 +190,6 @@ const SECTIONS = [
     label: 'Skylab',
     blurb: 'Your notes and notebooks: the Jupyter server they live on, and where notebooks run.',
   },
-  {
-    id: 'skills',
-    icon: '✎',
-    label: 'Skills',
-    blurb:
-      'Your own instructions for Nova, written in the Skills modal on the rail: where their Markdown files are kept.',
-  },
 ] as const
 
 /** A section id from {@link SECTIONS}. */
@@ -225,86 +217,6 @@ function agentEntry(
   }
   entry.extras ??= {}
   return entry as { model: string; extras: Record<string, number> }
-}
-
-/** The Skills folder when Settings names none (the server's default). */
-export const DEFAULT_SKILLS_DIR = '~/nova-skills'
-
-/**
- * A folder setting, always showing the folder it is (v9.21.0, Patrick):
- * the default written out rather than an empty box meaning it. Typed text
- * is kept as typed while editing (so it can be cleared to type another);
- * the default itself, or a box left empty, saves as no setting, which is the
- * default. A Browse button beside it opens the OS folder chooser
- * (v9.30.2), like the config file's Location row. Born as Skylab's folder
- * row; shared since Skills got a folder of its own.
- *
- * @param props Component props.
- * @param props.value The saved folder, or null for the default.
- * @param props.fallback The default folder, as the server writes it.
- * @param props.onChange Receives the folder, or null for the default.
- * @returns The text box and its browse button.
- */
-export function FolderInput({
-  value,
-  fallback,
-  onChange,
-}: {
-  value: string | null
-  fallback: string
-  onChange: (folder: string | null) => void
-}) {
-  const [text, setText] = useState(value ?? fallback)
-  // Follow a change made elsewhere (a discarded draft), not our own edits.
-  const [seen, setSeen] = useState(value)
-  if (value !== seen) {
-    setSeen(value)
-    setText(value ?? fallback)
-  }
-  const saved = (typed: string) => {
-    const folder = typed.trim()
-    return folder && folder !== fallback ? folder : null
-  }
-  const take = (typed: string) => {
-    setText(typed)
-    const folder = saved(typed)
-    setSeen(folder)
-    onChange(folder)
-  }
-  const [picking, setPicking] = useState(false)
-  const browse = async () => {
-    setPicking(true)
-    try {
-      const chosen = await pickFolder()
-      if (chosen) take(chosen)
-    } catch {
-      // No chooser reachable: the box still takes a typed path.
-    } finally {
-      setPicking(false)
-    }
-  }
-  return (
-    <div className="settings-locationbar">
-      <input
-        type="text"
-        className="settings-wide"
-        value={text}
-        spellCheck={false}
-        onChange={(event) => take(event.target.value)}
-        onBlur={() => {
-          if (!text.trim()) setText(fallback)
-        }}
-      />
-      <button
-        type="button"
-        className="settings-filepick"
-        disabled={picking}
-        onClick={() => void browse()}
-      >
-        📁 Browse
-      </button>
-    </div>
-  )
 }
 
 /**
@@ -1366,23 +1278,6 @@ const ROW_DEFS: RowDef[] = [
         onChange={(server) =>
           edit((next) => {
             next.skylab = { ...next.skylab, kernel_server: server }
-          })
-        }
-      />
-    ),
-  },
-  {
-    key: 'skills-dir',
-    section: 'skills',
-    label: 'Skills folder',
-    hint: 'Where your skills for Nova are kept, one Markdown file each, to open in Finder or any editor. Type a path, or Browse. Changing it reads skills from the new folder; move your files over yourself.',
-    control: (draft, edit) => (
-      <FolderInput
-        value={draft.storage.skills_dir ?? null}
-        fallback={DEFAULT_SKILLS_DIR}
-        onChange={(folder) =>
-          edit((next) => {
-            next.storage.skills_dir = folder
           })
         }
       />
