@@ -23,8 +23,8 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 from flask.json.provider import DefaultJSONProvider
-from flask_cors import CORS
 
+from . import request_guard
 from .config import CHECKOUT_ROOT, config
 from .routes import register_blueprints
 from .services.watch import schedule as watch_schedule
@@ -82,7 +82,7 @@ def widget_frame_policy(host_url: str) -> str:
 
 
 def create_app() -> Flask:
-    """Build the Flask app: logging, CORS, blueprints, health, SPA serving.
+    """Build the Flask app: logging, the request guard, blueprints, health, SPA serving.
 
     A factory (not a module-level app) so each test builds a fresh,
     isolated instance.
@@ -117,9 +117,9 @@ def create_app() -> Flask:
         app.json.sort_keys = False
     # Books can be large — allow generous uploads for source ingestion.
     app.config["MAX_CONTENT_LENGTH"] = 256 * 1024 * 1024  # 256 MB
-    # Allow the Vite dev server (localhost:5173) to call the API during
-    # development.
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    # No CORS headers: the only pages that call the API are the app's own (the
+    # Vite dev server proxies to it), and they would let any site read it.
+    request_guard.install(app)
     register_blueprints(app)
 
     @app.get("/api/health")

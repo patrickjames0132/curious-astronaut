@@ -1,6 +1,6 @@
 [project]
 name = "curious-astronaut"
-version = "10.32.1"
+version = "10.32.2"
 description = "Curious Astronaut — an interactive citation/similarity graph explorer with an AI teacher that narrates a field's history over the graph."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -38,7 +38,6 @@ classifiers = [
 # docs/first-run.md for the measurements and why this split came first.
 dependencies = [
     "flask>=3.0",
-    "flask-cors>=4.0",
     "anthropic>=0.40",
     "pydantic>=2.7",
     "click>=8.1",

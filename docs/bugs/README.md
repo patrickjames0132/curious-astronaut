@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [Any website open in the browser could read the app's settings, API keys included (v10.32.2)](ours/v10.32.2-any-website-could-read-the-settings.md)
 - [A library source's course carried its thread's `#suffix` id, so its outline, contents and passages resolved to nothing (v10.30.0)](ours/v10.30.0-source-course-suffixed-id.md)
 - [The date field's calendar icon vanished on hover (v9.95.0, before release)](ours/v9.95.0-calendar-icon-wiped-by-background-shorthand.md)
 - [A paper found in a cached graph crashed `find_papers` (v9.93.0)](ours/v9.93.0-a-cached-paper-crashed-find-papers.md)

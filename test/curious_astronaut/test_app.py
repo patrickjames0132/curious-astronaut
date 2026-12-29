@@ -1,7 +1,7 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The app factory: health, CORS scope, the upload cap, and the SPA
+The app factory: health, the upload cap, and the SPA
 serving/fallback/unbuilt behaviors.
 
 Authors:
@@ -44,12 +44,6 @@ def test_main_defaults_to_config_and_honors_overrides(monkeypatch):
     app_module.main(host="0.0.0.0", port=5050)
     assert captured["host"] == "0.0.0.0"
     assert captured["port"] == 5050
-
-
-def test_cors_covers_api_routes():
-    # flask-cors answers a concrete Origin by echoing it (not a literal "*").
-    response = client().get("/api/health", headers={"Origin": "http://localhost:5173"})
-    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:5173"
 
 
 def test_upload_cap_allows_books():

@@ -67,6 +67,7 @@
     "host": "127.0.0.1",
     "port": 5000,
     "debug": false,
+    "allowed_hosts": [],
     "history_turns": 8
   },
   "llm": {
