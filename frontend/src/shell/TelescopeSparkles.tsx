@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The folded rail's explorations mark while an answer is still coming: the 🔭
+ * The rail's explorations mark while anything in one is still working: the 🔭
  * itself, with three gold sparkles about it that fade in out of nothing,
  * twinkle and glow, and fade away again, one after another (Patrick,
  * 2026-12-17, in place of a spinner; the sibling of Skylab's bubbling beaker).
