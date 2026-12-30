@@ -1215,3 +1215,76 @@ def test_a_summary_goes_by_the_summarizers_own_settings(client, monkeypatch):
     monkeypatch.setitem(own, "summary_words", 200)
     _frames(client.post("/api/knowledge/lesson", json=body))
     assert given[-1] == (200, 5)
+
+
+VIDEOS = {
+    "item": {"title": "Q-learning", "kind": "concept"},
+    "path": [{"title": "Playing Atari", "kind": "paper"}],
+    "lesson": "The lesson.",
+}
+
+
+@pytest.fixture
+def youtube_videos(monkeypatch):
+    """A keyed YouTube where every video exists; yields ``(finds, gone)``."""
+    finds, gone = [], set()
+    monkeypatch.setattr(knowledge.youtube, "ready", lambda: True)
+
+    def details(ids):
+        return [
+            knowledge.youtube.Video(id=video_id, title="Q", channel="C", description="long",
+                                    published="2020-01-01", seconds=60, views=5)
+            for video_id in ids if video_id not in gone
+        ]
+
+    def find_videos(item, path, lesson):
+        finds.append((item.title, lesson))
+        return [tutor.videos.LessonVideo(id=f"video{len(finds)}", why="Shows it.")]
+
+    monkeypatch.setattr(knowledge.youtube, "details", details)
+    monkeypatch.setattr(knowledge.tutor.videos, "find_videos", find_videos)
+    return finds, gone
+
+
+def test_a_lessons_videos_are_chosen_once_even_when_it_is_rewritten(client, youtube_videos):
+    finds, _gone = youtube_videos
+    first = client.post("/api/knowledge/videos", json=VIDEOS).get_json()
+    assert first == {"videos": [{"id": "video1", "title": "Q", "channel": "C", "seconds": 60,
+                                 "published": "2020-01-01", "views": 5, "why": "Shows it."}]}
+    again = client.post("/api/knowledge/videos", json={**VIDEOS, "lesson": "Rewritten."})
+    assert again.get_json() == first
+    assert finds == [("Q-learning", "The lesson.")]
+
+
+def test_videos_taken_down_since_are_replaced(client, youtube_videos):
+    finds, gone = youtube_videos
+    client.post("/api/knowledge/videos", json=VIDEOS)
+    gone.add("video1")
+    (video,) = client.post("/api/knowledge/videos", json=VIDEOS).get_json()["videos"]
+    assert video["id"] == "video2" and len(finds) == 2
+
+
+def test_finding_no_video_is_remembered(client, youtube_videos, monkeypatch):
+    calls = []
+    monkeypatch.setattr(knowledge.tutor.videos, "find_videos", lambda *_args: calls.append(1) or [])
+    for _ask in range(2):
+        assert client.post("/api/knowledge/videos", json=VIDEOS).get_json() == {"videos": []}
+    assert len(calls) == 1
+
+
+def test_videos_need_a_key_a_lesson_and_an_item(client, youtube_videos, monkeypatch):
+    assert client.post("/api/knowledge/videos", json={**VIDEOS, "lesson": ""}).status_code == 400
+    assert client.post("/api/knowledge/videos", json={**VIDEOS, "item": {}}).status_code == 400
+    monkeypatch.setattr(knowledge.youtube, "ready", lambda: False)
+    assert client.post("/api/knowledge/videos", json=VIDEOS).status_code == 503
+
+
+def test_a_youtube_failure_is_said_and_not_kept(client, youtube_videos, monkeypatch):
+    def find_videos(*_args):
+        raise knowledge.youtube.YouTubeError("The limit is used up.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(knowledge.tutor.videos, "find_videos", find_videos)
+        failed = client.post("/api/knowledge/videos", json=VIDEOS)
+        assert (failed.status_code, failed.get_json()) == (502, {"error": "The limit is used up."})
+    assert client.post("/api/knowledge/videos", json=VIDEOS).get_json()["videos"]

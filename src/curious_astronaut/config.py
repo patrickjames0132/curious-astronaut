@@ -227,6 +227,19 @@ class OpenAlexConfig(ConfigModel):
     )
 
 
+class YouTubeConfig(ConfigModel):
+    """The YouTube Data API, for the videos beside a Knowledge Graph lesson
+    (v10.40.0). Optional: without a key, lessons show none.
+    """
+
+    api_key: str = Field(
+        default="",
+        description="Free key from https://console.cloud.google.com, with the YouTube "
+        "Data API v3 turned on: 100 searches a day, one or two per lesson. Empty "
+        "string = no videos.",
+    )
+
+
 class ProvidersConfig(ConfigModel):
     """The external data APIs the graph is built from, one sub-object per
     service — plus which of them is the default.
@@ -241,6 +254,10 @@ class ProvidersConfig(ConfigModel):
 
     s2: SemanticScholarConfig
     openalex: OpenAlexConfig
+    youtube: YouTubeConfig = Field(
+        default_factory=YouTubeConfig,
+        description="Lesson videos (v10.40.0). Never a source of papers.",
+    )
     default_provider: Literal["s2", "openalex"] = Field(
         description="Which academic-data backend a new graph is built from when the "
         "request doesn't name one — the initial state of the header provider selector. "

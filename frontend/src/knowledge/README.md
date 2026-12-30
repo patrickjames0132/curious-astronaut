@@ -17,6 +17,7 @@ knowledge/
                           (the find bar, bottom-right, is ../graph/controls/FindBar)
   KnowledgePanel.tsx    — the side panel: why it's needed, what it needs, the lesson
   LessonGrounding.tsx   — the line under a lesson built on your library (v9.76.0) or the paper (v10.27.0)
+  LessonVideos.tsx      — the YouTube videos at a lesson's end, with a key (v10.40.0; the tutor's README has the flow)
   SelectionBar.tsx      — what to do with the picked nodes; folds to icons when narrow (v9.78.0)
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks

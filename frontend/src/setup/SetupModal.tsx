@@ -2,10 +2,11 @@
  * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
  *
  * Description:
- * The first-run setup (v9.45.0): a three-page modal that opens once, on a
+ * The first-run setup (v9.45.0): a four-page modal that opens once, on a
  * fresh install's first launch, before the home tour. Page one takes the
  * data providers' keys (Semantic Scholar, OpenAlex); page two sets up Nova
- * with one vendor's key, or a local Ollama server; page three says what was
+ * with one vendor's key, or a local Ollama server; page three (v10.40.0) takes
+ * the YouTube key that adds videos to lessons; page four says what was
  * set up and, for anything skipped, where to add it later. Every field is
  * optional, and skipping all of it leaves a working, keyless app.
  *
@@ -24,7 +25,9 @@ import {
 import SecretInput from '../settings/SecretInput'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
 import ProviderLogo from '../ui/ProviderLogo'
+import YouTubeGlyph from '../ui/YouTubeGlyph'
 import VendorMark from './VendorMark'
+import { ExternalLink, OpenAlexKeyHint, S2KeyHint, YouTubeKeyHint } from './KeyHints'
 import { refreshReadiness } from './readiness'
 import './setup.css'
 
@@ -91,24 +94,12 @@ interface Outcome {
   unreachable?: string
   /** Whether either data provider ended up with a key. */
   dataKeyed: boolean
+  /** Whether lessons can have videos. */
+  youtubeKeyed: boolean
 }
 
-/**
- * A link out of the app, to where a key is made: blue, underlined, in a new
- * tab, and labelled with its own address (less the scheme and www.) so the
- * reader sees where it goes.
- *
- * @param props Component props.
- * @param props.href The full URL.
- * @returns The link.
- */
-function ExternalLink({ href }: { href: string }) {
-  return (
-    <a className="setup-link" href={href} target="_blank" rel="noreferrer">
-      {href.replace(/^https?:\/\/(www\.)?/, '')}
-    </a>
-  )
-}
+/** The pages, in order: data providers, Nova, lesson videos, done. */
+type Page = 0 | 1 | 2 | 3
 
 /**
  * The credential an AI vendor block holds: Ollama's URL, everyone else's key.
@@ -132,13 +123,14 @@ function credentialOf(config: AppConfig, vendor: VendorId): string {
  * @returns The modal.
  */
 export default function SetupModal({ onClose }: { onClose: () => void }) {
-  const [page, setPage] = useState<0 | 1 | 2>(0)
+  const [page, setPage] = useState<Page>(0)
   // Which way the last move went, so the new page slides in from that side:
   // from the right going forward, from the left going back.
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [s2Key, setS2Key] = useState('')
   const [openalexKey, setOpenalexKey] = useState('')
   const [mailto, setMailto] = useState('')
+  const [youtubeKey, setYoutubeKey] = useState('')
   const [vendor, setVendor] = useState<VendorId | null>(null)
   const [credential, setCredential] = useState('')
   const [saving, setSaving] = useState(false)
@@ -153,6 +145,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
         setS2Key(config.providers.s2.api_key)
         setOpenalexKey(config.providers.openalex.api_key)
         setMailto(config.providers.openalex.mailto)
+        setYoutubeKey(config.providers.youtube?.api_key ?? '')
         const already = VENDORS.find((entry) => credentialOf(config, entry.id))
         if (already) {
           setVendor(already.id)
@@ -167,10 +160,10 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || saving) return
-      if (page === 2) onClose()
+      if (page === 3) onClose()
       else {
         setDirection('forward')
-        setPage(2)
+        setPage(3)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -184,7 +177,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
    *
    * @param next The page to show.
    */
-  const goTo = (next: 0 | 1 | 2) => {
+  const goTo = (next: Page) => {
     setDirection(next > page ? 'forward' : 'back')
     setPage(next)
   }
@@ -202,6 +195,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
       config.providers.s2.api_key = s2Key.trim()
       config.providers.openalex.api_key = openalexKey.trim()
       config.providers.openalex.mailto = mailto.trim()
+      config.providers.youtube = { api_key: youtubeKey.trim() }
       const typed = credential.trim()
       if (vendor && typed) {
         // Indexed as a plain record, as Settings' VendorField does: by a union
@@ -217,6 +211,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
 
       const result: Outcome = {
         dataKeyed: !!(s2Key.trim() || openalexKey.trim()),
+        youtubeKeyed: !!youtubeKey.trim(),
       }
       if (vendor && typed) {
         // The vendor's models can only be listed once its key is saved.
@@ -239,7 +234,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
       }
       await refreshReadiness()
       setOutcome(result)
-      goTo(2)
+      goTo(3)
     } catch (caught) {
       setError(
         caught instanceof SettingsError
@@ -254,7 +249,12 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const titles = ['Data Providers', 'Nova, your AI guide', 'Ready to explore'] as const
+  const titles = [
+    'Data Providers',
+    'Nova, your AI guide',
+    'Lesson videos',
+    'Ready to explore',
+  ] as const
 
   return (
     <div className="setup-backdrop">
@@ -264,16 +264,18 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
           <header className="setup-header">
             <div className="setup-heading">
               <p className="setup-eyebrow">
-                {page < 2
-                  ? `Welcome to Curious Astronaut · Step ${page + 1} of 2`
+                {page < 3
+                  ? `Welcome to Curious Astronaut · Step ${page + 1} of 3`
                   : 'Setup complete'}
               </p>
               <h2 id="setup-title">{titles[page]}</h2>
             </div>
             {/* The data providers' page carries the rail's data-source
-                cylinder in its corner, and Nova's page Nova. Decorative. */}
+                cylinder in its corner, Nova's page Nova, and the videos'
+                page YouTube's play button. Decorative. */}
             {page === 0 && <DatabaseGlyph className="setup-db" />}
             {page === 1 && <img className="setup-nova" src="/nova-still.webp" alt="" />}
+            {page === 2 && <YouTubeGlyph className="setup-youtube" />}
           </header>
 
           <div className="setup-body">
@@ -295,8 +297,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                   </span>
                   <SecretInput value={s2Key} onChange={setS2Key} />
                   <span className="setup-hint">
-                    Free, from <ExternalLink href="https://www.semanticscholar.org/product/api" />.
-                    It can take a few days to arrive.
+                    <S2KeyHint />
                   </span>
                 </label>
                 <div className="setup-field">
@@ -318,10 +319,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                     <SecretInput value={openalexKey} onChange={setOpenalexKey} />
                   </label>
                   <span className="setup-hint">
-                    Sign up free at <ExternalLink href="https://openalex.org/signup" />; with your
-                    email, OpenAlex answers faster even without a key. Then get a key from{' '}
-                    <ExternalLink href="https://openalex.org/settings/api-key" /> to raise the daily
-                    usage cap from $0.10 to $1.
+                    <OpenAlexKeyHint />
                   </span>
                 </div>
               </>
@@ -382,6 +380,23 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                     </span>
                   </label>
                 )}
+              </>
+            )}
+
+            {page === 2 && (
+              <>
+                <p>
+                  With a <strong>YouTube</strong> key, a Knowledge Graph lesson can end with a video
+                  or two that teach its idea, which Nova finds and picks. It’s optional: without
+                  one, lessons just have no videos.
+                </p>
+                <label className="setup-field">
+                  <span className="setup-label">YouTube API key</span>
+                  <SecretInput value={youtubeKey} onChange={setYoutubeKey} />
+                  <span className="setup-hint">
+                    <YouTubeKeyHint />
+                  </span>
+                </label>
                 {error && (
                   <p className="setup-error" role="alert">
                     {error}
@@ -390,7 +405,7 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
               </>
             )}
 
-            {page === 2 && (
+            {page === 3 && (
               <>
                 {outcome?.vendor ? (
                   <p>
@@ -434,6 +449,12 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                     the sidebar.
                   </p>
                 )}
+                {!outcome?.youtubeKeyed && (
+                  <p className="setup-later">
+                    For videos in lessons, you can add a free YouTube key any time in{' '}
+                    <strong>Settings → Graphs → Knowledge Graph</strong>.
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -441,32 +462,36 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
 
         <footer className="setup-footer">
           <span className="setup-dots" aria-hidden="true">
-            {[0, 1, 2].map((dot) => (
+            {[0, 1, 2, 3].map((dot) => (
               <span key={dot} className={dot === page ? 'is-on' : ''} />
             ))}
           </span>
-          {page < 2 && (
+          {page < 3 && (
             <button
               type="button"
               className="setup-skip"
               disabled={saving}
-              onClick={() => goTo(2)}
+              onClick={() => goTo(3)}
               title="Skip setup. Nothing entered here is saved."
             >
               Skip setup
             </button>
           )}
-          {page === 1 && (
-            <button type="button" disabled={saving} onClick={() => goTo(0)}>
+          {(page === 1 || page === 2) && (
+            <button type="button" disabled={saving} onClick={() => goTo(page === 1 ? 0 : 1)}>
               Back
             </button>
           )}
-          {page === 0 && (
-            <button type="button" className="setup-primary" onClick={() => goTo(1)}>
+          {page < 2 && (
+            <button
+              type="button"
+              className="setup-primary"
+              onClick={() => goTo(page === 0 ? 1 : 2)}
+            >
               Next
             </button>
           )}
-          {page === 1 && (
+          {page === 2 && (
             <button
               type="button"
               className="setup-primary"
@@ -476,11 +501,15 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
               {saving ? 'Saving…' : 'Save and finish'}
             </button>
           )}
-          {page === 2 && (
+          {page === 3 && (
             <>
-              {/* Back to Nova's page: to add a key after a skip, or fix one
-                  that couldn't be reached. Pushed right, beside the primary. */}
-              <button type="button" className="setup-push" onClick={() => goTo(1)}>
+              {/* Back to add a key after a skip: to Nova's page when that one
+                  couldn't be reached. Pushed right, beside the primary. */}
+              <button
+                type="button"
+                className="setup-push"
+                onClick={() => goTo(outcome?.unreachable ? 1 : 2)}
+              >
                 Back
               </button>
               <button type="button" className="setup-primary" onClick={onClose}>

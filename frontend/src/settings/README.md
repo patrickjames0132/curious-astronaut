@@ -262,7 +262,11 @@ features on at once.
   The section is named Graphs, plural. Knowledge Graph sat greyed out and
   inert until v9.50.0 gave it its first row, **Write lessons as items
   arrive** (`knowledge/autoTutor.ts`, kept in this browser like the graph's
-  automatic sizing). A page with nothing on it yet can still mark itself
+  automatic sizing). It also holds the **YouTube API key** for lessons' videos
+  (v10.40.0): a config value, but about lessons, not a source of papers, so
+  not under Data Providers (Patrick). The three optional keys (Semantic
+  Scholar, OpenAlex, YouTube) each say where to get one at the end of their description, in the
+  first-run setup's own words (a row's `where`, from `setup/KeyHints`). A page with nothing on it yet can still mark itself
   that way with a `disabled` reason, which both the nav button and the
   landing link read (`pageDisabled`); none does today.
 - **A section with sub-pages opens on its own landing page** (`page === ''`):

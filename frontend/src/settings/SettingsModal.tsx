@@ -78,6 +78,7 @@ import AgentTabs, { agentTabId } from './AgentTabs'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
 import SecretInput from './SecretInput'
+import { OpenAlexKeyHint, S2KeyHint, YouTubeKeyHint } from '../setup/KeyHints'
 import '../ui/dialog.css'
 import './settings.css'
 
@@ -124,10 +125,9 @@ const SECTIONS = [
     ),
     label: 'Graphs',
     blurb:
-      "The app's two graphs. The Citation Graph is the map of papers a search builds: how big it comes back and how far back its recent-citer queries reach — left automatic, Curious Astronaut sizes each one from the seed's own citation pool; turn that off to size it yourself. The Knowledge Graph, the concepts Nova teaches a paper through, has no settings yet.",
+      "The app's two graphs. The Citation Graph is the map of papers a search builds: how big it comes back and how far back its recent-citer queries reach — left automatic, Curious Astronaut sizes each one from the seed's own citation pool; turn that off to size it yourself. The Knowledge Graph is the course of concepts Nova teaches a paper through: whether its lessons are written ahead, and the YouTube key that adds videos to them.",
     // Split like Agents (Patrick, 2026-12-03): one page per graph. The
-    // Knowledge Graph has nothing to set yet, so its page is there but
-    // greyed out — the structure is in place for when it does.
+    // Knowledge Graph's settings are its lessons'.
     pages: [
       { id: 'citation', label: 'Citation Graph' },
       { id: 'knowledge', label: 'Knowledge Graph' },
@@ -501,6 +501,9 @@ interface RowDef {
   group?: string
   label: string
   hint?: string
+  /** Where to get what the field takes, with links: ends the hint. Not
+   *  searched, as the hint is. */
+  where?: React.ReactNode
   /** Which sub-page of its section this row belongs to. In a section with
    *  sub-pages, a row with none is the section's own — shown on the landing
    *  page only, never repeated on every sub-page. (No row uses this today;
@@ -1361,6 +1364,25 @@ const ROW_DEFS: RowDef[] = [
     control: () => <AutoTutorAtOnce />,
   },
   {
+    // Not a data provider (Patrick, 2026-12-29): no papers come from it.
+    key: 'youtube-key',
+    section: 'graph',
+    page: 'knowledge',
+    label: 'YouTube API key',
+    hint: 'Optional. With one, a lesson ends with up to two YouTube videos that teach its idea, picked by the tutor from a real search; without one, lessons have no videos.',
+    where: <YouTubeKeyHint />,
+    control: (draft, edit) => (
+      <SecretInput
+        value={draft.providers.youtube?.api_key ?? ''}
+        onChange={(value) =>
+          edit((next) => {
+            next.providers.youtube = { api_key: value }
+          })
+        }
+      />
+    ),
+  },
+  {
     key: 'frontier-related-from',
     section: 'frontier',
     label: 'Related papers from the newest citers',
@@ -1374,6 +1396,7 @@ const ROW_DEFS: RowDef[] = [
     group: 'Semantic Scholar',
     label: 'API key',
     hint: 'Optional — keyless works, just rate-limited harder.',
+    where: <S2KeyHint />,
     control: (draft, edit) => (
       <SecretInput
         value={draft.providers.s2.api_key}
@@ -1429,7 +1452,8 @@ const ROW_DEFS: RowDef[] = [
     section: 'providers',
     group: 'OpenAlex',
     label: 'API key',
-    hint: 'Optional — grants $1/day of metered usage vs $0.10 keyless.',
+    hint: 'Optional — keyless works, with a smaller daily cap.',
+    where: <OpenAlexKeyHint />,
     control: (draft, edit) => (
       <SecretInput
         value={draft.providers.openalex.api_key}
@@ -2717,7 +2741,12 @@ export default function SettingsModal({
                                 <div key={row.key} className="settings-row" data-tour={row.tour}>
                                   <div className="settings-row-label">
                                     <span>{row.label}</span>
-                                    {row.hint && <span className="settings-hint">{row.hint}</span>}
+                                    {row.hint && (
+                                      <span className="settings-hint">
+                                        {row.hint}
+                                        {row.where && <> {row.where}</>}
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="settings-row-control">
                                     {row.control(draft, edit, models, setPage, goToAgent)}

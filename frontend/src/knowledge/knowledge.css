@@ -1207,3 +1207,107 @@ button.lesson-grounding-paper:focus-visible {
 .knowledge-canvas {
   isolation: isolate;
 }
+
+/* A lesson's YouTube videos (v10.40.0): thumbnail, then the player in its
+   place, at 16:9. Nothing is drawn over the player itself, which YouTube's
+   terms forbid. */
+.lesson-videos {
+  margin: 18px 0 4px;
+}
+.lesson-videos h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lesson-videos ul {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  max-width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+.lesson-video-frame > iframe,
+.lesson-video-frame > button,
+.lesson-video-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.lesson-video-frame > button {
+  position: relative;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.lesson-video-frame img {
+  object-fit: cover;
+}
+.lesson-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding-left: 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 20px;
+  transform: translate(-50%, -50%);
+  transition: background 0.15s;
+}
+.lesson-video-frame > button:hover .lesson-video-play,
+.lesson-video-frame > button:focus-visible .lesson-video-play {
+  background: rgb(0 0 0 / 0.9);
+}
+.lesson-video-title {
+  display: block;
+  margin-top: 8px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lesson-video-title:hover,
+.lesson-video-title:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lesson-body .lesson-video-meta,
+.lesson-body .lesson-video-why {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.lesson-body .lesson-video-meta {
+  color: var(--muted);
+}
+.lesson-videos-note {
+  margin-top: 14px;
+}
+.lesson-videos-note button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.lesson-videos-note button:hover,
+.lesson-videos-note button:focus-visible {
+  text-decoration: underline;
+}

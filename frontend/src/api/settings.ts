@@ -51,6 +51,8 @@ export interface AppConfig {
       timeout: number
       min_interval: number
     }
+    /** Lesson videos (v10.40.0); a config older than that has no block. */
+    youtube?: { api_key: string }
   }
   graph: { cache_ttl: number; [key: string]: unknown }
   ui: { default_theme: 'dark' | 'light'; [key: string]: unknown }
@@ -305,7 +307,12 @@ export interface Readiness {
   agents: Record<string, boolean>
   /** Per data provider: whether it has a key. Keyless still works, only
    *  rate-limited, so false here is advice, never a gate. */
-  data: { s2: boolean; openalex: boolean }
+  data: {
+    s2: boolean
+    openalex: boolean
+    /** Without a key, lessons show no videos (v10.40.0). */
+    youtube?: boolean
+  }
   /** Per optional extra (`sources`, `pdf`, `corpus`, `lab`): whether it is
    *  installed (v9.48.0). Absent from a server older than that. */
   extras?: Record<string, boolean>

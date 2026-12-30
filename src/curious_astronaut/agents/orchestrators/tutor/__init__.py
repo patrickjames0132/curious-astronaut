@@ -29,7 +29,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
-from . import images, widgets
+from . import images, videos, widgets
 from .main import (
     Child,
     Declined,
@@ -81,5 +81,6 @@ __all__ = [
     "paper_text",
     "place",
     "synthesis_lesson",
+    "videos",
     "widgets",
 ]

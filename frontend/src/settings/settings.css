@@ -984,3 +984,8 @@
   outline: none;
   border-color: var(--accent);
 }
+
+/* A long address in a hint (where to get a key) wraps rather than overflows. */
+.settings-hint a {
+  overflow-wrap: anywhere;
+}

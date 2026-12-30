@@ -529,12 +529,13 @@ def test_readiness_reports_each_agent_and_data_key_without_any_network(client, m
         monkeypatch.setattr(entry, "model", model)
     monkeypatch.setattr(config.providers.s2, "api_key", "")
     monkeypatch.setattr(config.providers.openalex, "api_key", "oa-key")
+    monkeypatch.setattr(config.providers.youtube, "api_key", "yt-key")
 
     body = client.get("/api/settings/readiness").get_json()
 
     assert body["agents"]["tutor"] is True
     assert body["agents"]["researcher"] is False
-    assert body["data"] == {"s2": False, "openalex": True}
+    assert body["data"] == {"s2": False, "openalex": True, "youtube": True}
 
 
 def test_readiness_reports_which_extras_are_installed(client, monkeypatch):

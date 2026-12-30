@@ -1,12 +1,13 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.39.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.40.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
 > course (by concepts, or by a document's own chapters and sections, each
-> summarized whole with its own figures), the Reader (a paper's PDF with citations that resolve to real
+> summarized whole with its own figures; lessons can end with YouTube
+> videos), the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
 > briefing whose themes filter it, plus the open questions those papers
@@ -2048,16 +2049,6 @@ than deleted so the plan doesn't get re-proposed.
         `data/cache.db` already, so a known-concepts table there carries a
         reader's knowledge from one paper's course to the next. Auth only
         enters with a hosted deploy (see "A deploy strategy").
-      - **Verified resources: YouTube videos and tutorials only** (narrowed
-        by Patrick, 2026-12-24), e.g. 3Blue1Brown's neural-network series,
-        shown with each lesson. Never a URL taken from the model: the tutor
-        picks from candidates the server fetched, by a handle, the way the
-        lesson images work (`tutor/images.py`), so an invented link has
-        nowhere to come from. Each video shows its title and channel, and
-        the server checks it still exists. Open choice: YouTube's search
-        API (real video ids, needs a YouTube Data API key; the free daily
-        quota is plenty for one reader) or a short hand-picked list of
-        channels kept in the repo (no key, but it needs upkeep), or both.
       - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0; Mafs as a house part still open) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:

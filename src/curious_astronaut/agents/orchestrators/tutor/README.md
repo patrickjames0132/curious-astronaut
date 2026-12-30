@@ -18,6 +18,8 @@ tutor/
               show_image() over LessonDeps, the library/paper/web candidate
               gatherers, shrink(), and image_bytes()/web_image_url(), which
               serve what was found
+  videos.py — a lesson's YouTube videos (v10.40.0): find_videos(), over
+              VIDEOS_PROMPT and one search tool
 ```
 
 ## Two jobs, one agent id
@@ -508,7 +510,34 @@ visuals showed the limit: an MDP drawn on axes labelled "arbitrary units".
   repair replaces the cached attempt it fixed, and so does `fresh`
   (Regenerate, and Try again after a failure).
 
+## A lesson's videos (v10.40.0)
+
+With a YouTube key set, a finished lesson ends with up to two videos. The
+flow, across four files:
+
+1. The panel shows a finished lesson and asks `POST /api/knowledge/videos`
+   (`LessonVideos.tsx`). Only a lesson on screen asks, so a course written in
+   the background spends no searches.
+2. `find_videos` runs the tutor with one tool, `search_videos`, at most
+   twice. It numbers what YouTube returned, and the tutor answers with
+   numbers and a sentence each. It never writes a link, so it can't invent a
+   video. It may choose none, but not without searching.
+3. The route keeps the choice for good, by idea and course: **only ids and
+   the tutor's sentences**. Titles, lengths and channels belong to YouTube,
+   whose policies let nobody store them past 30 days, so
+   `integrations/youtube` looks them up and keeps them a week.
+4. That lookup drops videos that are gone. When all of a lesson's have, the
+   tutor looks again; "nothing fits" stands for 30 days.
+
+It is its own call, not a tool of the lesson's, so lessons are no slower and
+ones written before this get videos too.
+
 ## Verified by
+
+`test_videos.py` covers the videos: picked by number from the search, an
+invented number dropped, an answer without a search sent back, and the
+searches capped.
+
 
 `test/curious_astronaut/agents/orchestrators/tutor/test_main.py` covers the
 concept children, cycle and repeat dropping, the width cap, the references

@@ -42,6 +42,19 @@ because those are chat/tool-use credentials, not graph data sources).
   (id/DOI lookups are free either way — see `config.py` for the pricing
   notes, verified live 2026-07-09).
 
+### `providers.youtube` — lesson videos (v10.40.0)
+
+- **`api_key: ""`** — optional, and never a source of papers. With a key, a
+  finished Knowledge Graph lesson ends with up to two YouTube videos the
+  tutor picked from a real search; without one, lessons show none. Set it in
+  Settings → Graphs → Knowledge Graph (not Data Providers: no papers come from
+  it) or in the first-run setup. Free from
+  [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com)
+  (turn on the YouTube Data API v3, then create an API key). The default quota
+  is 100 searches a day, and a lesson uses one or two, once. Videos are
+  YouTube's, under its [Terms of Service](https://www.youtube.com/t/terms) and
+  [Google's Privacy Policy](https://policies.google.com/privacy).
+
 ## `storage.s2_corpus` — where the citations corpus lives
 
 One root for everything: the downloaded `.gz` shards (~400 GB/release, deletable

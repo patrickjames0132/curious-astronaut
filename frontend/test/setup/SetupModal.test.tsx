@@ -78,7 +78,8 @@ it('skipping ends on the page that says where to add keys later, saving nothing'
   expect(screen.getByText('Settings → Data Providers')).toBeTruthy()
   // Both warnings first, together, then where to add each.
   const order = [...document.querySelectorAll('.setup-body p')].map((line) => line.className)
-  expect(order).toEqual(['setup-warn', 'setup-warn', 'setup-later', 'setup-later'])
+  expect(order).toEqual(['setup-warn', 'setup-warn', 'setup-later', 'setup-later', 'setup-later'])
+  expect(screen.getByText('Settings → Graphs → Knowledge Graph')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
   expect(onClose).toHaveBeenCalled()
   expect(puts).toHaveLength(0)
@@ -98,6 +99,7 @@ it('saves a vendor’s key and moves the crew onto its models', async () => {
   fireEvent.click(screen.getByRole('radio', { name: /Google/ }))
   const key = document.querySelector('.setup-field input') as HTMLInputElement
   fireEvent.change(key, { target: { value: 'AIza-test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
   await waitFor(() => expect(screen.getByText(/Every feature is ready/)).toBeTruthy())
   // Still no data key: the last page warns about that alone.
@@ -116,6 +118,7 @@ it('drops the data warning once a Semantic Scholar key is given', async () => {
   const s2Key = document.querySelector('.setup-field input') as HTMLInputElement
   fireEvent.change(s2Key, { target: { value: 's2-test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
   await waitFor(() => expect(screen.getByText(/running without an AI model/)).toBeTruthy())
   expect(screen.queryByText(/without a Semantic Scholar or OpenAlex key/)).toBeNull()
@@ -126,7 +129,22 @@ it('keeps Nova off, and says why, when the vendor can’t be reached', async () 
   render(<SetupModal onClose={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('radio', { name: /Ollama/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
   await waitFor(() => expect(screen.getByText(/couldn’t reach/)).toBeTruthy())
   expect(screen.getByText('Apply Default Models')).toBeTruthy()
+})
+
+it('takes the YouTube key on a page of its own, after Nova’s', async () => {
+  const puts = stubServer({})
+  render(<SetupModal onClose={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(screen.getByRole('heading', { name: 'Lesson videos' })).toBeTruthy()
+  const key = document.querySelector('.setup-field input') as HTMLInputElement
+  fireEvent.change(key, { target: { value: ' yt-test ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
+  await waitFor(() => expect(screen.getByText(/running without an AI model/)).toBeTruthy())
+  expect(puts[0].providers).toMatchObject({ youtube: { api_key: 'yt-test' } })
+  expect(screen.queryByText(/For videos in lessons/)).toBeNull()
 })
