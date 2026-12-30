@@ -19,6 +19,7 @@ import pytest
 
 from curious_astronaut.agents.orchestrators import briefer, sentinel
 from curious_astronaut.agents.workers.search.web import news
+from curious_astronaut.config import LookoutConfig
 from curious_astronaut.services import watch
 from curious_astronaut.services.watch import briefing
 from curious_astronaut.storage import sessions
@@ -173,40 +174,79 @@ def test_a_check_briefs_each_exploration_then_writes_the_overview(written, monke
     [period] = status["periods"]
     assert period["glance"]["summary"] == "The week." and period["until"] is None
     assert shown["period"] == period["start"] and status["items"][0]["period"] == period["start"]
-    assert "briefed" not in status["checking"]
+    assert "briefed" not in status["checking"] and "returned" not in shown
 
 
-def test_the_briefing_reads_the_whole_period_found_before_included(written, monkeypatch):
-    """A second check the same day looks at today (and two days back); the briefing, the week
-    (Patrick, 2026-12-25: it had nothing to read), and once written it isn't
-    rewritten while nothing new comes."""
-    asked = []
-    # Found earlier in the period the check opens.
-    store.add_items("exp", "Quantum", [{"paper": {"id": "B", "title": "New B"}, "ties": [],
-                                        "why": None}], "2026-12-22")
+@pytest.fixture
+def checks(monkeypatch):
+    """What each check returns, set by the test: the windows it was asked for,
+    and the papers it gives."""
+    given = {"papers": SHORT, "windows": []}
 
-    def candidates(exploration, since, until, related_from, new_only=True):
-        asked.append((since, until, new_only))
-        return [] if new_only else SHORT
+    def candidates(exploration, since, until, related_from):
+        given["windows"].append((since, until))
+        known = store.known_papers(exploration["id"])
+        return [each for each in given["papers"] if each["row"]["id"] not in known]
 
     monkeypatch.setattr(watch, "candidates", candidates)
     monkeypatch.setattr(watch, "shortlist", lambda exploration, found: found)
     monkeypatch.setattr(watch, "_summarized", lambda short: None)
-    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
-    store.record_check("exp", "2026-12-15", "2026-12-22", 0)
-    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 22))
-    # The check's own window: today, and two days back for late papers.
-    assert asked == [("2026-12-20", "2026-12-22", True), ("2026-12-16", "2026-12-22", False)]
+    monkeypatch.setattr(sentinel, "pick", lambda target, reads, picks: [
+        sentinel.Pick(index=index, why="Yes.") for index, read in enumerate(reads)
+        if read.title == "New A"])
+    monkeypatch.setattr(sentinel, "ready", lambda: True)
+    monkeypatch.setattr(watch.config, "lookout", LookoutConfig(picks=5, every_days=1))
+    return given
+
+
+def test_a_daily_check_briefs_what_it_returned_whatever_its_dates(written, checks):
+    """The 2026-12-29 check kept papers dated two days before, and a briefing
+    with a window of its own, today alone, had nothing to read."""
+    store.record_check("exp", "2026-12-20", "2026-12-28", 0)
+    assert watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 29)) == 1
+    # Frontier is asked once, by the check; the briefing asks for nothing.
+    assert checks["windows"] == [("2026-12-27", "2026-12-29")]
+    _, papers, picked = written[0]
+    assert [paper.id for paper in papers] == ["A", "B", "C"] and picked == {"A"}
     [kept] = store.issues()
-    assert (kept["since"], kept["until"]) == ("2026-12-16", "2026-12-22")
-    assert written[0][2] == {"B"}  # the finding still in the inbox, marked
-    # Again, nothing new: the week's briefing stands, no second write.
-    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 22))
+    assert (kept["since"], kept["until"]) == ("2026-12-27", "2026-12-29")
+
+
+def test_a_second_check_in_the_period_adds_to_its_briefing(written, checks):
+    day = datetime.date(2026, 12, 29)
+    watch.check_exploration(EXPLORATION, day)
+    # Nothing it hasn't read: it stands, with no second call.
+    watch.check_exploration(EXPLORATION, day)
     assert len(written) == 1
-    # Unless it was kept in an older shape: then it's written again.
-    store.save_issue("exp", "2026-12-22", "2026-12-16", "2026-12-22", {"summary": "Old.", "papers": {}})
-    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 22))
-    assert len(written) == 2 and store.issues()[0]["shape"] == briefing.SHAPE
+    checks["papers"] = [entry("D")]
+    watch.check_exploration(EXPLORATION, day)
+    assert [paper.id for paper in written[1][1]] == ["A", "D", "B", "C"]
+    assert written[1][2] == {"A"}
+    # Kept in an older shape, it is written again.
+    store.save_issue("exp", "2026-12-29", "a", "b", {"summary": "Old.", "papers": {}})
+    watch.check_exploration(EXPLORATION, day)
+    assert len(written) == 3 and store.issues()[0]["shape"] == briefing.SHAPE
+
+
+def test_the_next_period_doesnt_brief_the_same_papers_again(written, checks):
+    """A check looks back two days, so what wasn't picked is returned again."""
+    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 29))
+    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 30))
+    assert len(written) == 1
+    checks["papers"] = [*SHORT, entry("D")]
+    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 31))
+    assert [paper.id for paper in written[1][1]] == ["D"]
+
+
+def test_a_check_that_kept_papers_with_no_briefing_says_so(written, checks, monkeypatch, caplog):
+    monkeypatch.setattr(briefer, "ready", lambda: False)
+    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 29))
+    assert "kept 1 paper(s) with no briefing" in caplog.text
+    # With a model again, the period's next check briefs what was kept.
+    monkeypatch.setattr(briefer, "ready", lambda: True)
+    checks["papers"] = []
+    watch.check_exploration(EXPLORATION, datetime.date(2026, 12, 29))
+    assert [paper.id for paper in written[0][1]] == ["A"]
 
 
 def test_deleting_a_message_hides_it_until_undone_or_news_comes(written, monkeypatch):
@@ -227,7 +267,7 @@ def test_deleting_a_message_hides_it_until_undone_or_news_comes(written, monkeyp
     assert not store.issues()[0]["hidden"]
     # Deleted, then a check finds a new pick in the period: it's back.
     store.delete_messages([("exp", "P")])
-    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
+    monkeypatch.setattr(watch.config, "lookout", LookoutConfig(picks=5))
     monkeypatch.setattr(watch, "current_period", lambda today=None: {"start": "P", "since": "a"})
     monkeypatch.setattr(watch, "candidates", lambda *args, **options: SHORT)
     monkeypatch.setattr(watch, "shortlist", lambda exploration, found: found)
@@ -241,7 +281,7 @@ def test_deleting_a_message_hides_it_until_undone_or_news_comes(written, monkeyp
 def test_a_period_runs_its_length_and_check_now_inside_it_updates(written, monkeypatch):
     """Check now before the schedule's next check updates the period's issue;
     the first check after it ran out begins the next (Patrick, 2026-12-26)."""
-    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=5))
+    monkeypatch.setattr(watch.config, "lookout", LookoutConfig(picks=5))
     first = watch.current_period(datetime.date(2026, 12, 20))
     assert (first["start"], first["since"]) == ("2026-12-20", "2026-12-14")
     assert watch.current_period(datetime.date(2026, 12, 26))["start"] == "2026-12-20"

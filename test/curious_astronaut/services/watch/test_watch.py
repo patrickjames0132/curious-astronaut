@@ -19,6 +19,7 @@ import time
 import pytest
 
 from curious_astronaut.agents.orchestrators import briefer, sentinel
+from curious_astronaut.config import LookoutConfig
 from curious_astronaut.services import watch
 from curious_astronaut.storage import sessions
 from curious_astronaut.storage import watch as store
@@ -165,7 +166,7 @@ def test_without_sentinel_the_free_ranking_stands(frontier, monkeypatch, model):
         raise RuntimeError("the model is down")
 
     monkeypatch.setattr(sentinel, "pick", pick)
-    monkeypatch.setattr(watch.config, "lookout", watch.LookoutConfig(picks=2))
+    monkeypatch.setattr(watch.config, "lookout", LookoutConfig(picks=2))
     assert watch.check_exploration(EXPLORATION, TODAY) == 2
     items = store.items()
     assert {item["paper"]["id"] for item in items} == {"A", "B"}

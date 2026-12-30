@@ -1,11 +1,11 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-The weekly briefing (Nova keeps watch, stage 3, v10.23.0): after a check
+Lookout's briefing (Nova keeps watch, stage 3, v10.23.0): after a check
 finds anything around an exploration, the briefer (``agents/orchestrators/
-briefer/watch``) writes what came out in the window
-from the check's shortlist, Sentinel's picks marked, and the web scout's
-news run adds what the web said in the same window; at the end of the
+briefer/watch``) writes up what the period's checks returned (never a window
+of its own, v10.40.4), Sentinel's picks marked, and the web scout's
+news run adds what the web said over the checks' days; at the end of the
 check, the period's At a glance across every exploration's. Each is kept
 in ``watch.db`` as the current period's issue, rewritten by the period's
 later checks (``services/watch.current_period``), and the inbox shows them:
@@ -35,8 +35,9 @@ RECENT_TITLES = 12
 
 # The shape a briefing is kept in: one kept in another is written again at the
 # next check, even with nothing new (2: its papers carry the cards' date,
-# venue and TL;DR, and the news its line; 3: the picks their line, v10.23.0).
-SHAPE = 3
+# venue and TL;DR, and the news its line; 3: the picks their line, v10.23.0; 4: what it read,
+# v10.40.4).
+SHAPE = 4
 
 # How much of an abstract stands in for a missing TL;DR on a card.
 SUMMARY_CHARS = 280
@@ -165,7 +166,7 @@ def write(exploration: dict, period: str, since: str, until: str,
         period: The period's start.
         since: The window's first day.
         until: Its last.
-        short: The check's summarized shortlist, best first.
+        short: What the period's checks returned, summarized, the findings first.
         picked: The findings Sentinel kept (``[{paper, why}]``), marked in
             it and lined atop Picked for you.
 
@@ -173,7 +174,10 @@ def write(exploration: dict, period: str, since: str, until: str,
         Whether one was kept: never without papers or a model for the briefer,
         nor when the briefer failed (logged; the period's last one stays).
     """
-    if not short or not briefer.ready():
+    if not short:
+        return False
+    if not briefer.ready():
+        log.info("watch: no briefing for %r: the briefer has no model", exploration["name"])
         return False
     papers = [_brief_paper(entry) for entry in short]
     target = briefer.watch.Exploration(
@@ -201,6 +205,9 @@ def write(exploration: dict, period: str, since: str, until: str,
         "papers": {paper_id: rows[paper_id] for paper_id in cited if paper_id in rows},
         "picked": chosen,
         "read": written.read,
+        # For the period's next check to add to, and the next periods' to skip.
+        "returned": [{"row": entry["row"], "provider": entry["provider"], "ties": entry["ties"]}
+                     for entry in short],
         "news": news_items,
         "news_summary": _news_line(exploration["name"], news_items),
         "picks_summary": _picks_line(exploration["name"], picked),

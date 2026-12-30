@@ -4,7 +4,7 @@ The Frontier card's **briefing** (stage 3, v9.95.0): what came out around a
 paper in a window, as a short summary in Nova's lecture voice and the
 window's papers grouped into a few labelled themes, every claim cited.
 Also the Criticisms card's briefing, and since v10.23.0 Nova keeps watch's
-prose: the weekly briefing, the week's overview and Welcome back's recap
+prose: Lookout's briefing and its overview and Welcome back's recap
 (see "Sentinel's jobs").
 
 `brief(target, papers)` takes the paper's title and the window, and the
@@ -72,20 +72,21 @@ model like the rest (Sentinel's until v10.39.0, by an `agent_id` each
 function took).
 
 * **`watch.digest(exploration, papers, picked)`** — an
-  exploration's **weekly briefing**: the check's shortlist (up to 30),
+  exploration's **briefing**: what the period's checks returned (up to 30; never a window
+  of its own, v10.40.4, and its words never call it a week),
   each `CITES` or `RELATED` and the ones Sentinel picked marked `PICKED`,
   written as one short paragraph and at most `DIGEST_THEMES` (4) themes. Its
   output is Frontier's `Draft`, checked by the same `verify`, so every `[n]`
   and theme member is a real paper. Not streamed: it's written after a
   check, unattended.
-* **`watch.overview(parts)`** — the week across every
+* **`watch.overview(parts)`** — what is new across every
   exploration's briefing, two or three sentences, the inbox's top line.
   Each part is a briefing with its citations stripped and the titles
   Sentinel flagged; the line comes back uncited and cut to
   `OVERVIEW_CHARS`. No briefings, no call. Both prompts allow `**bold**`
   for a name and no other Markdown (the inbox renders only that).
 * **`watch.news(exploration, items)`** — a sentence or two over
-  an exploration's week of news (Patrick, 2026-12-25: "add a short briefing
+  an exploration's news (Patrick, 2026-12-25: "add a short briefing
   over the news"), atop its message's In the news tab: each item's title,
   source and note; plain, uncited, cut to `NEWS_CHARS`. No news, no call.
 * **`watch.picks(exploration, picked)`** — a sentence or two atop

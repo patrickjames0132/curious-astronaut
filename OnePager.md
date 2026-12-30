@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.40.3 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.40.4 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -406,22 +406,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### Teacher & agent reach
 
-- [ ] **Lookout's latest runs have no briefing or At a glance** (Patrick,
-      2026-12-29). A bug, its cause found, not fixed. The check of 2026-12-29
-      kept 4 papers for Transformers, and its period has no issue and no
-      glance. **The briefing reads a narrower window than the check**: with
-      Lookout set to every day, `current_period` begins the period's window
-      at `today - (days - 1)`, which is today alone, while `window` looks back
-      to the last check and `LOOKBACK_DAYS` more (2026-12-27 here). The papers
-      kept came out before today, so the briefing's shortlist was empty and
-      `briefing.write` returned False without a word; the overview is
-      only written after a briefing. The longer the period, the less it shows.
-      - Suggested: the issue's window starts no later than the check's own,
-        so whatever a check keeps is in its briefing.
-      - Log it when a check keeps papers and no briefing is written.
-      - Test it with `every_days` at 1; only a week is tested today.
-      - The 2026-12-29 period should get its briefing at the next check
-        rather than staying blank.
 - [ ] **The reroute-to-lecture correction should keep the framing the reader
       asked for** — with the `/lecture` command gone (v7.23.0), the only ways
       to name a lecture's framing are the words in the message (the router's

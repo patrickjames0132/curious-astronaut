@@ -80,16 +80,19 @@ eight periods are kept (`storage/watch.KEEP_PERIODS`).
 
 After a check keeps its findings, the **briefer** (`agents/orchestrators/
 briefer/watch.py`, on its own model since v10.39.0) writes the exploration's issue
-over **the period's window**: from one period before its first day to the
-check's last day, growing with each check in it; not the check's own
-window, which is a few days on a second check the same day (Patrick,
-2026-12-25: the first version briefed that day and had nothing to read).
-It reads that period's **whole shortlist** (up to 30), papers found before
-included, every finding still in the inbox marked as picked, not only the
-picks; the findings marked are the period's. Frontier's lists are cached a
-day per window, so a check whose window is the period fetches nothing
-twice; a check that kept nothing new leaves an issue of the same window as
-it is. The briefing is a short
+from **what the period's checks returned** (`_returned`, v10.40.4): the
+period's findings, marked as picked, then the check's other shortlisted papers,
+then those its earlier checks returned, up to 30. It has **no window of its
+own** (Patrick, 2026-12-29: leave the dates to Sentinel). Until then it read
+"the period's window" from Frontier again, which on a daily schedule was
+today alone, while the check looks back to the last one and two days more: the
+4 papers a check kept, all dated two days before, got no briefing and no At a
+glance, silently. What a briefing read is kept with it (`returned`, left out of
+the inbox's answer), so a later check in the period adds to it, and a later
+period doesn't brief the same unpicked papers again as the look-back returns
+them. A check that returned nothing new leaves the issue as it is; one that
+kept papers with no briefing written logs a warning. The days shown on it, and
+searched for news, are the checks'. The briefing is a short
 paragraph and at most four themes, every `[n]` and theme member a real paper (Frontier's `verify`). Then, when the web
 scout can search (`news.can_search`), its **news run** adds the window's
 dated news around the exploration: given its papers' titles, the

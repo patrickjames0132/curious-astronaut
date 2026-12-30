@@ -64,7 +64,7 @@ import time
 from typing import Any
 
 from ...agents.orchestrators import sentinel
-from ...config import LookoutConfig, config
+from ...config import config
 from ...storage import sessions
 from ...storage import watch as store
 from .. import frontier
@@ -189,7 +189,7 @@ def window(exploration_id: str, today: datetime.date | None = None) -> tuple[str
 
 
 def candidates(exploration: dict, since: str, until: str,
-               related_from: int, *, new_only: bool = True) -> list[dict[str, Any]]:
+               related_from: int) -> list[dict[str, Any]]:
     """The new papers around an exploration's papers, merged, with their ties.
 
     Args:
@@ -197,8 +197,6 @@ def candidates(exploration: dict, since: str, until: str,
         since: The window's first day.
         until: Its last day.
         related_from: Frontier's ``related_from`` for each paper.
-        new_only: Leave out what was found for it before (the briefing,
-            which reads the whole week, keeps them).
 
     Returns:
         ``[{row, provider, ties}]``: the Frontier row, the provider that
@@ -208,7 +206,7 @@ def candidates(exploration: dict, since: str, until: str,
     own = {entry["paper"]["id"] for entry in exploration["papers"]}
     own_arxiv = {entry["paper"]["arxiv_id"] for entry in exploration["papers"]
                  if entry["paper"].get("arxiv_id")}
-    known = store.known_papers(exploration["id"]) if new_only else set()
+    known = store.known_papers(exploration["id"])
     merged: dict[str, dict[str, Any]] = {}
     for entry in exploration["papers"]:
         _check_stop()
@@ -364,7 +362,7 @@ def check_exploration(exploration: dict, today: datetime.date | None = None) -> 
         store.delete_messages([(exploration["id"], period["start"])], deleted=False)
     store.record_check(exploration["id"], since, until, added)
     _check_stop()
-    if _brief(exploration, period, until, knobs, added):
+    if _brief(exploration, period, since, until, short, added):
         with _lock:
             _state["briefed"] = True
     log.info("watch: %s, %s to %s: %d candidate(s), %d kept", exploration["name"], since,
@@ -386,9 +384,8 @@ def current_period(today: datetime.date | None = None) -> dict:
     has run out: so Check now before the schedule's next check updates the
     period's issues rather than starting new ones (Patrick, 2026-12-26).
 
-    A period's issues read from one period before its first day, as a first
-    check's window does, to the check's last day: the issue's window grows
-    with each check in the period.
+    Its days only title the inbox's section. What its issues read is what
+    its checks returned, whatever the papers' dates (:func:`_returned`).
 
     Args:
         today: The check's day (tests); today by default.
@@ -407,42 +404,77 @@ def current_period(today: datetime.date | None = None) -> dict:
     return store.periods()[0]
 
 
-def _brief(exploration: dict, period: dict, until: str, knobs: LookoutConfig,
-           added: int) -> bool:
-    """Write the exploration's issue for the period after its check
-    (:mod:`.briefing`).
+def _returned(exploration_id: str, period: str, short: list[dict[str, Any]],
+              last: dict | None) -> list[dict[str, Any]]:
+    """What the period's checks returned for an exploration, for its briefing.
 
-    Reads the period's whole window, findings kept before included, and
-    marks the period's findings still in the inbox; Frontier's lists are
-    cached a day per window, so this costs little more. A check that found
-    nothing new keeps the period's issue as it is, unless it was kept in an
-    older shape.
+    Never asked for again by date: a briefing with a window of its own missed
+    the papers a daily check kept from the days before (2026-12-29).
+
+    Args:
+        exploration_id: The exploration.
+        period: The current period's start.
+        short: This check's summarized shortlist.
+        last: The period's issue so far, or None.
+
+    Returns:
+        ``[{row, provider, ties}]``, each paper once, at most
+        ``sentinel.MAX_CANDIDATES``: the period's findings first, then this
+        check's others, then those its earlier checks returned. One an earlier
+        period's briefing already read is left out unless it's a finding:
+        a check looks back over days checked before.
+    """
+    kept = [{"row": item["paper"], "provider": item["paper"].get("provider") or "s2",
+             "ties": item["ties"]}
+            for item in store.items()
+            if item["exploration_id"] == exploration_id and item["period"] == period]
+    read = {entry["row"]["id"] for issue in store.issues()
+            if issue["exploration_id"] == exploration_id and issue["period"] != period
+            for entry in issue.get("returned") or []}
+    pool = {entry["row"]["id"]: entry for entry in kept}
+    for entry in [*short, *((last or {}).get("returned") or [])]:
+        if entry["row"]["id"] not in read:
+            pool.setdefault(entry["row"]["id"], entry)
+    return list(pool.values())[: sentinel.MAX_CANDIDATES]
+
+
+def _brief(exploration: dict, period: dict, since: str, until: str,
+           short: list[dict[str, Any]], added: int) -> bool:
+    """Write the exploration's issue for the period after its check
+    (:mod:`.briefing`): over what the period's checks returned
+    (:func:`_returned`), the findings still in the inbox marked.
+
+    A check that returned nothing the issue hasn't read keeps it as it is,
+    unless it was kept in an older shape.
 
     Args:
         exploration: The exploration.
         period: The current period.
-        until: The check's last day.
-        knobs: Lookout's settings.
-        added: How many findings the check kept.
+        since: The check's first day.
+        until: Its last.
+        short: Its summarized shortlist.
+        added: How many findings it kept.
 
     Returns:
         Whether a briefing was written.
     """
-    since = period["since"]
     last = next((kept for kept in store.issues(period["start"])
                  if kept["exploration_id"] == exploration["id"]), None)
-    if (not added and last and last["until"] == until
-            and last.get("shape") == briefing.SHAPE):
-        return False
-    week = shortlist(exploration, candidates(exploration, since, until, knobs.related_from,
-                                             new_only=False))
-    _check_stop()
-    _summarized(week)
-    _check_stop()
+    returned = _returned(exploration["id"], period["start"], short, last)
+    if last and last.get("shape") == briefing.SHAPE:
+        had = {entry["row"]["id"] for entry in last["returned"]}
+        if not added and all(entry["row"]["id"] in had for entry in returned):
+            return False
+    if last:
+        since = min(since, last["since"])
     picked = [{"paper": item["paper"], "why": item["why"]} for item in store.items()
               if item["exploration_id"] == exploration["id"]
               and item["period"] == period["start"]]
-    return briefing.write(exploration, period["start"], since, until, week, picked)
+    written = briefing.write(exploration, period["start"], since, until, returned, picked)
+    if added and not written:
+        log.warning("watch: %s kept %d paper(s) with no briefing written",
+                    exploration["name"], added)
+    return written
 
 
 def _run(explorations: list[dict]) -> None:
@@ -572,7 +604,9 @@ def status() -> dict[str, Any]:
         item["period"] = item["period"] or current
     with _lock:
         checking = dict(_state)
-    briefings = [{**kept, "exploration_name": live[kept["exploration_id"]]}
+    # What each read is for the next check, not the inbox, which has its papers.
+    briefings = [{**{key: value for key, value in kept.items() if key != "returned"},
+                  "exploration_name": live[kept["exploration_id"]]}
                  for kept in store.issues()
                  if kept["exploration_id"] in live and not kept["hidden"]]
     periods = []

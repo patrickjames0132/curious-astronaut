@@ -535,7 +535,7 @@ def open_period(start: str, since: str, keep: int = KEEP_PERIODS) -> None:
 
     Args:
         start: Its first day.
-        since: The first day its issues read from.
+        since: The first day the inbox titles it with.
         keep: How many periods to keep.
     """
     with _connect() as conn:
