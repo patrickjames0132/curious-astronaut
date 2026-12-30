@@ -61,7 +61,7 @@ import {
   type CanvasNode,
 } from './look'
 import { breakdownBy, type KnowledgeMap } from './model'
-import { pyramidLayout, skippedItems, type PyramidOrder } from './pyramid'
+import { pyramidLayout, skippedItems, unsettled, type PyramidOrder } from './pyramid'
 import {
   CARD_IMAGE_HEIGHT,
   CARD_LINES,
@@ -75,6 +75,7 @@ import {
   onToggle,
   readableAt,
   traceCard,
+  traceOpenCard,
   type CardLayout,
 } from './cards'
 import {
@@ -249,6 +250,9 @@ interface CardPaint {
   used: boolean
   /** Its breakdown or lesson is being written: the moving dashes. */
   busy: boolean
+  /** Not broken down yet, so its row may not be its last (v10.40.2): its
+   *  bottom edge is dashed. */
+  open: boolean
   /** The lead image, once loaded. */
   image: HTMLImageElement | null
   ink: ReturnType<typeof useCanvasInk>
@@ -366,10 +370,21 @@ function paintCard(ctx: CanvasRenderingContext2D, paint: CardPaint): void {
   ctx.globalAlpha = 1
 
   ctx.beginPath()
-  traceCard(ctx, centreX, centreY, width, height, corner)
+  if (paint.open) traceOpenCard(ctx, centreX, centreY, width, height, corner)
+  else traceCard(ctx, centreX, centreY, width, height, corner)
   ctx.lineWidth = (paint.heavy ? 2 : 1.2) / scale
   ctx.strokeStyle = paint.outline
   ctx.stroke()
+  if (paint.open) {
+    ctx.beginPath()
+    ctx.moveTo(left + corner, top + height)
+    ctx.lineTo(left + width - corner, top + height)
+    ctx.lineWidth = 2 / scale
+    ctx.setLineDash([5 / scale, 4 / scale])
+    ctx.lineDashOffset = 0
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
   if (paint.busy) {
     const gap = 3 / scale
     ctx.beginPath()
@@ -765,6 +780,8 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
             heavy: picked || used || open,
             used,
             busy: expanding.has(item.id),
+            // Only where a row says how foundational an item is.
+            open: pyramidOrder === 'foundations' && unsettled(map, item.id),
             image: card.image ? cardImage(card.image, repaint) : null,
             ink,
           })

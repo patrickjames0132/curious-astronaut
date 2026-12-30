@@ -1084,7 +1084,9 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'beside their nodes in speech bubbles (up to 7 in view, the most important ' +
       'first, more as you zoom in; Image bubbles shows all or none instead), and a Pyramid: ' +
       'foundations at the bottom, the paper on top, an arrow up its side from Foundational to ' +
-      'Advanced (Order switches to a Tree, each item just under what needs it), each item a card with its lesson’s ' +
+      'Advanced (a dashed bottom edge marks a concept not broken down yet, which may belong higher; ' +
+      'Order switches to a Tree, each item just under what needs it, as Contents always is), ' +
+      'each item a card with its lesson’s ' +
       'image and a one-line summary (the chevrons in its corner show the rest), and whatever your ' +
       'check-offs let you ' +
       'skip faded. They also hold ' +

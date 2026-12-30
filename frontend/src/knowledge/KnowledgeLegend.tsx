@@ -11,6 +11,7 @@
  * has one, and the pyramid (v8.42.0) adds the faded "skipped" state. A
  * section (2026-12-27) gets its entry once the course is broken down by its
  * contents.
+ * The Foundations order adds the dashed bottom edge (v10.40.2).
  * Squeezed, it eases onto its new lines (`ui/useSmoothWrap`).
  *
  * Authors:
@@ -28,16 +29,20 @@ import { KNOWLEDGE_COLOR } from './look'
  * @param props Component props.
  * @param props.hasSyntheses The course has a synthesis, so its entry shows.
  * @param props.pyramid The pyramid is on screen, so "skipped" shows.
+ * @param props.ranked The pyramid's rows say how foundational an item is, so
+ *   "Not broken down yet" shows (v10.40.2).
  * @param props.hasSections The course has sections, so their entry shows.
  * @returns The legend row.
  */
 export default function KnowledgeLegend({
   hasSyntheses = false,
   pyramid = false,
+  ranked = false,
   hasSections = false,
 }: {
   hasSyntheses?: boolean
   pyramid?: boolean
+  ranked?: boolean
   hasSections?: boolean
 }) {
   // Squeezed onto a second line, it eases there rather than jumping.
@@ -77,6 +82,12 @@ export default function KnowledgeLegend({
         <span title="A section with no lesson yet: it turns amber once its lesson is written">
           <i style={{ background: KNOWLEDGE_COLOR.freshSection }} />
           <span className="knowledge-legend-label">New section</span>
+        </span>
+      )}
+      {ranked && (
+        <span title="Its row may not be its last: what it depends on isn't on the graph yet, so breaking it down can move it up">
+          <i className="unsettled" />
+          <span className="knowledge-legend-label">Not broken down yet</span>
         </span>
       )}
       {pyramid && (

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.40.1 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.40.2 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -647,19 +647,24 @@ than deleted so the plan doesn't get re-proposed.
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
 
-- [ ] **The pyramid's Foundational to Advanced arrow can mislead** (from
-      Patrick's question, 2026-12-29: how does the graph decide?). Nothing
-      judges difficulty. In the Foundations order a row is the longest chain
-      of items beneath an item *on the graph so far* (`pyramidRows`), so:
-      - **A concept not broken down yet sits on the bottom row**, however
-        advanced it is, and moves up once it is broken down.
-      - **By Contents the rows don't mean depth at all**: a chapter links to
-        its sections because it contains them, so every section not broken
-        down reads as Foundational and its chapter as more advanced.
-      Suggested, not settled: hide the arrow by Contents, and mark concepts
-      not broken down yet so the bottom row doesn't claim they are
-      foundations. Having the tutor rate each concept's level is the bigger
-      alternative.
+- [ ] **Rank a course from foundational to advanced** (Patrick, 2026-12-29:
+      "that was sort of the whole original point of the pyramid - to build
+      intuition starting with baby steps"). The pyramid's rows are the
+      longest chain beneath an item on the graph so far, so an advanced
+      concept not broken down yet sits on the bottom row; v10.40.2 only marks
+      it. Suggested, not settled:
+      - **One call ranks the whole course**, every concept with its links,
+        into about five levels, so they are judged side by side. Not a
+        rating per concept as it arrives: those can't be compared.
+      - **The links still win**: the app never puts an item below something
+        it depends on.
+      - **Next lesson could follow it**, easiest first where the links allow.
+      - One short call after each breakdown, titles and links only. The
+        catch: cards may shift when concepts arrive.
+      - By Concepts only; Contents stays a Tree. If it works, the dashed
+        "Not broken down yet" edge may not be needed.
+      - **First, a trial** on a few of Patrick's real courses, to see whether
+        the levels look right to them, before any UI.
 
 ### Citations & graph data
 

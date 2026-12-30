@@ -205,3 +205,18 @@ export function skippedItems(map: KnowledgeMap): Set<string> {
   const known = new Set(map.known)
   return new Set(Object.keys(map.nodes).filter((id) => !taught.has(id) && !known.has(id)))
 }
+
+/**
+ * Whether a concept's row is only where it stands so far (v10.40.2): not
+ * broken down, it sits low because nothing beneath it is known, not because
+ * it is a foundation. One the reader knows is settled: what is beneath it
+ * doesn't matter to them.
+ *
+ * @param map The course.
+ * @param nodeId The item.
+ * @returns Whether its card says so.
+ */
+export function unsettled(map: KnowledgeMap, nodeId: string): boolean {
+  const node = map.nodes[nodeId]
+  return node?.kind === 'concept' && !node.expanded && !map.known.includes(nodeId)
+}
