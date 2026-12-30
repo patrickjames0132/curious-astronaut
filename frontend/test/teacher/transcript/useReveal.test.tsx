@@ -99,6 +99,15 @@ describe('useReveal', () => {
     expect(result.current).toMatchObject({ shown: ANSWER, revealing: false })
   })
 
+  it('does not fade in a finished text opened as another is settling', () => {
+    const { result, rerender } = mount({ text: '', live: true })
+    rerender({ text: 'Short one.', live: false })
+    wait(100)
+    expect(result.current).toMatchObject({ revealing: false, fading: true })
+    rerender({ text: ANSWER, live: false, identity: 2 })
+    expect(result.current).toEqual({ shown: ANSWER, revealing: false, fading: false })
+  })
+
   it('shows everything as it arrives where nothing can animate', () => {
     delete (Element.prototype as Partial<Element>).getAnimations
     const { result, rerender } = mount({ text: '', live: true })
@@ -126,6 +135,13 @@ describe('closeMarkup', () => {
     expect(closeMarkup('They say ⟦')).toBe('They say ')
     expect(closeMarkup('The **')).toBe('The ')
     expect(closeMarkup('As shown [S2, ')).toBe('As shown ')
+  })
+
+  it('holds back a heading or a figure marker until it is whole', () => {
+    expect(closeMarkup('Done.\n\n### How it')).toBe('Done.\n')
+    expect(closeMarkup('Done.\n\n<<FIG ')).toBe('Done.\n\n')
+    const whole = 'Done.\n\n### How it fits in\n\n<<FIG 1>>\n\nIt'
+    expect(closeMarkup(whole)).toBe(whole)
   })
 
   it('leaves finished markup and code alone', () => {

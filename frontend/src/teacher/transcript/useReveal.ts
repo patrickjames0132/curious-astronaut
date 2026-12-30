@@ -67,6 +67,9 @@ export function wholeWords(text: string, position: number): string {
 
 /** The start of a `[n]`, `[Sn, p.N]` or link whose bracket hasn't closed. */
 const OPEN_BRACKET = /\[[^\]\n]{0,30}$/
+/** A heading still on its way, or a figure's `<<FIG n>>` marker: a lesson's
+ *  last heading becomes a card and a marker an image, so neither shows in part. */
+const OPEN_LINE = /(?:^|\n)#{1,6}(?: [^\n]*)?$|<<[^>\n]*$/
 
 /**
  * Finish the Markdown a cut left open, so it is drawn as what it will be.
@@ -74,7 +77,7 @@ const OPEN_BRACKET = /\[[^\]\n]{0,30}$/
  * Without this a ⟦quote⟧ or **bold** shows as plain words until its end comes
  * out, then is replaced, and its words flash as they fade in a second time.
  * An open one is closed where the cut fell; one with no words yet, and an
- * unfinished citation, are held back.
+ * unfinished citation, heading or figure marker, are held back.
  *
  * @param cut The text up to the cut.
  * @returns The text to draw.
@@ -82,7 +85,7 @@ const OPEN_BRACKET = /\[[^\]\n]{0,30}$/
 export function closeMarkup(cut: string): string {
   // Inside a code block nothing is markup.
   if ((cut.match(/^ {0,3}```/gm)?.length ?? 0) % 2) return cut
-  let text = cut.replace(OPEN_BRACKET, '')
+  let text = cut.replace(OPEN_LINE, '').replace(OPEN_BRACKET, '')
   const block = text.slice(text.lastIndexOf('\n\n') + 1).replace(/`[^`\n]*`/g, '')
   const open: { mark: string; close: string; at: number }[] = []
   if (block.lastIndexOf('⟦') > block.lastIndexOf('⟧'))
@@ -116,6 +119,8 @@ export function useReveal(text: string, live: boolean, identity: unknown): Revea
     live,
     position: text.length,
   }))
+  // The words keep their fade until the last has finished it.
+  const [settling, setSettling] = useState(live)
   let current = progress
   if (progress.identity !== identity || progress.text !== text || progress.live !== live) {
     const grew =
@@ -130,6 +135,8 @@ export function useReveal(text: string, live: boolean, identity: unknown): Revea
       position: grew && !exitsCannotPlay() ? progress.position : text.length,
     }
     setProgress(current)
+    // Another text in its place doesn't inherit the last one's fade.
+    if (progress.identity !== identity) setSettling(live)
   }
 
   const behind = current.position < text.length
@@ -158,9 +165,7 @@ export function useReveal(text: string, live: boolean, identity: unknown): Revea
     return () => window.clearInterval(timer)
   }, [behind])
 
-  // The words keep their fade until the last has finished it.
   const moving = live || behind
-  const [settling, setSettling] = useState(moving)
   if (moving && !settling) setSettling(true)
   useEffect(() => {
     if (moving || !settling) return

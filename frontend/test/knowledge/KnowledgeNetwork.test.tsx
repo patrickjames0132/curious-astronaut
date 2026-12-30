@@ -2214,3 +2214,36 @@ it('with the setting on, a clicked item’s lesson starts at once (v10.38.0)', a
   act(() => setAutoTutor(false))
   await act(async () => finishes.forEach((finish) => finish()))
 })
+
+it('brings a lesson that lands all at once out word by word (v10.42.0)', async () => {
+  // jsdom has no animation engine, and without one nothing is paced.
+  Element.prototype.getAnimations = () => []
+  try {
+    const whole = `${'Q-learning learns values one step at a time. '.repeat(20)}It ends here.`
+    vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+    vi.spyOn(api, 'streamLesson').mockImplementation(async (_body, handlers) => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      // Opus after a tool call: the whole lesson and its end together. The
+      // image has no marker in the text, so it goes at the end.
+      handlers.onImage?.(PLACED)
+      handlers.onToken(whole)
+      handlers.onDone()
+    })
+    const store = mount()
+    await screen.findByText('node: Q-learning')
+    openAndWrite('Q-learning')
+    // The course has it whole while the panel is still bringing it out.
+    await waitFor(() => expect(document.querySelector('.lesson-body .word-in')).toBeTruthy())
+    const saved = store.getState().explorations.byId.saved.threads[1].knowledge!
+    expect(saved.nodes['q learning'].lesson).toBe(whole)
+    const body = document.querySelector('.lesson-body')!
+    expect(body.textContent).not.toContain('It ends here.')
+    expect(screen.queryByRole('figure')).toBeNull()
+    // Then all of it, with what waits under it, and the fade's spans gone.
+    await waitFor(() => expect(body.textContent).toContain('It ends here.'), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByRole('figure')).toBeTruthy())
+    await waitFor(() => expect(body.querySelector('.word-in')).toBeNull(), { timeout: 2000 })
+  } finally {
+    delete (Element.prototype as Partial<Element>).getAnimations
+  }
+}, 10_000)
