@@ -1,11 +1,11 @@
 """Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
 
 Description:
-Sentinel's weekly briefing (Nova keeps watch, stage 3, v10.23.0), two
+Lookout's briefing (Nova keeps watch, stage 3, v10.23.0), two
 briefer jobs:
 
 - :func:`digest`, one per watched exploration after a check: what came out
-  around the reader's papers in the window, from the check's shortlist (up
+  around the reader's papers, from what the period's checks returned (up
   to 30 papers), the ones Sentinel picked marked, summarized and grouped
   into themes, every citation and theme member a real paper. The same
   writing and the same check as Frontier's briefing (``main.verify``), with
@@ -18,7 +18,7 @@ briefer jobs:
 - :func:`picks`, one per exploration with picks: a sentence or two on why
   Sentinel picked them for the reader, atop Picked for you (2026-12-26).
 
-**Decided with Patrick (2026-12-24):** the week's shortlist, not only the
+**Decided with Patrick (2026-12-24):** the whole shortlist, not only the
 picks; written after every check; on the briefer's model; shown atop the inbox
 (the overview) and atop each exploration's group (its briefing), as Welcome
 back lays out its recap.
@@ -50,7 +50,7 @@ OVERVIEW_CHARS = 700
 NEWS_CHARS = 400
 
 DIGEST_PROMPT = (
-    "You write the weekly briefing for a reader keeping watch over one of "
+    "You write the briefing for a reader keeping watch over one of "
     "their research explorations: the papers they've been reading, and what "
     "came out around them in a window of time. You are given the "
     "exploration's name, the papers in it, the window, and the window's new "
@@ -70,28 +70,31 @@ DIGEST_PROMPT = (
     "summary grounded in its papers, and paper_numbers: every paper in it.\n\n"
     f"At most {DIGEST_THEMES} themes, the biggest first. A paper belongs to "
     "at most one theme; leave a paper out rather than force it in. Narrate "
-    "the papers, never the list. Plain text: you may bold a paper's or a "
+    "the papers, never the list. Never say how long the window is ('this "
+    "week'): it may be a day. Plain text: you may bold a paper's or a "
     "method's name as **name**, and use no other Markdown."
 )
 
 OVERVIEW_PROMPT = (
-    "You write the top line of a reader's weekly research inbox. You are "
-    "given each of their explorations' briefings for the week, with the "
+    "You write the top line of a reader's research inbox. You are "
+    "given each of their explorations' latest briefings, with the "
     "papers their watch flagged. Write two or three plain sentences, under "
-    "70 words, in the second person: the week across all of them, naming "
+    "70 words, in the second person: what is new across all of them, naming "
     "the explorations, what stands out, and where to look first. No "
-    "citations, no greeting, and only what the briefings say. Plain text: "
+    "citations, no greeting, no length of time ('this week': they may cover a "
+    "day), and only what the briefings say. Plain text: "
     "you may bold an exploration's name as **name**, and use no other "
     "Markdown."
 )
 
 
 NEWS_PROMPT = (
-    "You write the line atop the news in a reader's weekly research inbox, "
+    "You write the line atop the news in a reader's research inbox, "
     "for one of their explorations. You are given the exploration and the "
-    "week's news items (each a title, its source and a note). Write one or "
-    "two plain sentences, under 50 words: what the news says this week, as "
-    "it bears on the exploration. No citations, no greeting, only what the "
+    "news items found (each a title, its source and a note). Write one or "
+    "two plain sentences, under 50 words: what the news says, as "
+    "it bears on the exploration. No citations, no greeting, no length of "
+    "time ('this week': it may be a day), only what the "
     "items say, and no Markdown."
 )
 
@@ -228,11 +231,11 @@ async def _digest(exploration: Exploration, papers: list[BriefPaper], picked: se
 
 
 def digest(exploration: Exploration, papers: list[BriefPaper], picked: set[str]) -> Briefing:
-    """One exploration's weekly briefing.
+    """One exploration's briefing.
 
     Args:
         exploration: The exploration, its papers and the window.
-        papers: The check's shortlist, best first.
+        papers: What the checks returned, the picks first.
         picked: The ids of the papers Sentinel picked.
 
     Returns:
@@ -279,7 +282,7 @@ async def _overview(parts: list[Part]) -> str:
 
 
 def overview(parts: list[Part]) -> str:
-    """The week across every exploration's briefing.
+    """What is new across every exploration's briefing.
 
     Args:
         parts: Each exploration's briefing and what Sentinel picked.
