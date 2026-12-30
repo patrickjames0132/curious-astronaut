@@ -10,6 +10,7 @@
  */
 
 import { useState } from 'react'
+import Fold from '../ui/Fold'
 import QuickResponse from '../ui/QuickResponse'
 
 /**
@@ -17,7 +18,7 @@ import QuickResponse from '../ui/QuickResponse'
  * below in place of the last (Patrick: like a chat app's "thinking" line;
  * ported from the parked `feature/visuals`), cut short with an ellipsis. A
  * click unfolds every step so far, the tutor's train of thought, as plain
- * lines (the researcher's trace, without its chips).
+ * lines (the researcher's trace, without its chips), easing open and shut.
  *
  * It opens from the first step, the one on the line included (v8.32.1).
  * Listing only the steps before it left the toggle disabled until a second
@@ -71,13 +72,13 @@ export default function StepLine({
           />
         )}
       </div>
-      {open && steps.length > 0 && (
+      <Fold open={open && steps.length > 0}>
         <ol className="lesson-steps" aria-label="Steps so far">
           {steps.map((step, index) => (
             <li key={index}>{step}</li>
           ))}
         </ol>
-      )}
+      </Fold>
     </div>
   )
 }

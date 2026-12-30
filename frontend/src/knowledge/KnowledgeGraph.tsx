@@ -68,8 +68,13 @@ import {
   CARD_PAD,
   SUMMARY_FONT,
   TITLE_FONT,
+  TOGGLE_ROW,
   cardImage,
   cardLayout,
+  grownBy,
+  partGrown,
+  GROW_MS,
+  type CardMotion,
   lessonLead,
   heightAt,
   onToggle,
@@ -261,8 +266,8 @@ interface CardPaint {
 /**
  * Draw one card (v9.79.0): background, a wash of its colour, its lead image
  * across the top, title and summary, then its outline, and the busy dashes
- * on a ring of their own. Zoomed out past reading it keeps its size and
- * shows its title alone, centred.
+ * on a ring of their own. Zoomed out past reading it is its image and
+ * title alone.
  *
  * @param ctx The canvas.
  * @param paint What to draw.
@@ -270,7 +275,7 @@ interface CardPaint {
 function paintCard(ctx: CanvasRenderingContext2D, paint: CardPaint): void {
   const { layout, centreX, centreY, scale, ink } = paint
   const { width } = layout
-  // Zoomed out past reading, the card shrinks to its title (Patrick).
+  // Zoomed out past reading, the card drops its summary (Patrick).
   const readable = readableAt(scale)
   const height = heightAt(layout, scale)
   const corner = 6
@@ -294,78 +299,78 @@ function paintCard(ctx: CanvasRenderingContext2D, paint: CardPaint): void {
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   ctx.fillStyle = ink.ink
-  if (!readable) {
-    // The title alone, in the card shrunk to it.
-    ctx.font = `600 ${TITLE_FONT}px sans-serif`
-    layout.title.forEach((line, index) =>
-      ctx.fillText(line, left + CARD_PAD, top + CARD_PAD + index * CARD_LINES.title),
+  let cursor = top + CARD_PAD
+  if (layout.image) {
+    ctx.save()
+    ctx.beginPath()
+    traceCard(
+      ctx,
+      centreX,
+      cursor + CARD_IMAGE_HEIGHT / 2,
+      width - 2 * CARD_PAD,
+      CARD_IMAGE_HEIGHT,
+      3,
     )
-  } else {
-    let cursor = top + CARD_PAD
-    if (layout.image) {
-      ctx.save()
+    ctx.clip()
+    if (paint.image) {
+      // Cover the band, cropping what overflows, centred.
+      const band = { width: width - 2 * CARD_PAD, height: CARD_IMAGE_HEIGHT }
+      const fit = Math.max(
+        band.width / paint.image.naturalWidth,
+        band.height / paint.image.naturalHeight,
+      )
+      const drawnWidth = paint.image.naturalWidth * fit
+      const drawnHeight = paint.image.naturalHeight * fit
+      ctx.drawImage(
+        paint.image,
+        left + CARD_PAD + (band.width - drawnWidth) / 2,
+        cursor + (band.height - drawnHeight) / 2,
+        drawnWidth,
+        drawnHeight,
+      )
+    } else {
+      ctx.fillStyle = ink.outlineDim
+      ctx.fillRect(left + CARD_PAD, cursor, width - 2 * CARD_PAD, CARD_IMAGE_HEIGHT)
+    }
+    ctx.restore()
+    cursor += CARD_IMAGE_HEIGHT + CARD_PAD
+  }
+  ctx.fillStyle = ink.ink
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.font = `600 ${TITLE_FONT}px sans-serif`
+  for (const line of layout.title) {
+    ctx.fillText(line, left + CARD_PAD, cursor)
+    cursor += CARD_LINES.title
+  }
+  if (readable && layout.summary.length) {
+    ctx.save()
+    if (layout.moving) {
+      // Part way: only the lines the card has room for yet, above its mark.
       ctx.beginPath()
-      traceCard(
-        ctx,
-        centreX,
-        cursor + CARD_IMAGE_HEIGHT / 2,
-        width - 2 * CARD_PAD,
-        CARD_IMAGE_HEIGHT,
-        3,
-      )
+      ctx.rect(left, cursor, width, top + height - CARD_PAD - TOGGLE_ROW - cursor)
       ctx.clip()
-      if (paint.image) {
-        // Cover the band, cropping what overflows, centred.
-        const band = { width: width - 2 * CARD_PAD, height: CARD_IMAGE_HEIGHT }
-        const fit = Math.max(
-          band.width / paint.image.naturalWidth,
-          band.height / paint.image.naturalHeight,
-        )
-        const drawnWidth = paint.image.naturalWidth * fit
-        const drawnHeight = paint.image.naturalHeight * fit
-        ctx.drawImage(
-          paint.image,
-          left + CARD_PAD + (band.width - drawnWidth) / 2,
-          cursor + (band.height - drawnHeight) / 2,
-          drawnWidth,
-          drawnHeight,
-        )
-      } else {
-        ctx.fillStyle = ink.outlineDim
-        ctx.fillRect(left + CARD_PAD, cursor, width - 2 * CARD_PAD, CARD_IMAGE_HEIGHT)
-      }
-      ctx.restore()
-      cursor += CARD_IMAGE_HEIGHT + CARD_PAD
     }
-    ctx.fillStyle = ink.ink
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.font = `600 ${TITLE_FONT}px sans-serif`
-    for (const line of layout.title) {
+    cursor += CARD_LINES.gap
+    ctx.font = `${SUMMARY_FONT}px sans-serif`
+    ctx.fillStyle = ink.soft
+    for (const line of layout.summary) {
       ctx.fillText(line, left + CARD_PAD, cursor)
-      cursor += CARD_LINES.title
+      cursor += CARD_LINES.summary
     }
-    if (layout.summary.length) {
-      cursor += CARD_LINES.gap
-      ctx.font = `${SUMMARY_FONT}px sans-serif`
-      ctx.fillStyle = ink.soft
-      for (const line of layout.summary) {
-        ctx.fillText(line, left + CARD_PAD, cursor)
-        cursor += CARD_LINES.summary
-      }
-    }
-    if (layout.cut) {
-      // Bottom-right, on the y = -x diagonal (Patrick): chevrons out to
-      // grow the card to its whole summary, in to fold it back.
-      paintResize(
-        ctx,
-        left + width - CARD_PAD - 5,
-        // At the row's foot, clear of the summary above (Patrick).
-        top + height - CARD_PAD - 4.5,
-        layout.expanded,
-        ink.soft,
-      )
-    }
+    ctx.restore()
+  }
+  if (readable && layout.cut) {
+    // Bottom-right, on the y = -x diagonal (Patrick): chevrons out to
+    // grow the card to its whole summary, in to fold it back.
+    paintResize(
+      ctx,
+      left + width - CARD_PAD - 5,
+      // At the row's foot, clear of the summary above (Patrick).
+      top + height - CARD_PAD - 4.5,
+      layout.expanded,
+      ink.soft,
+    )
   }
   ctx.globalAlpha = 1
 
@@ -487,9 +492,20 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
   // Cards grown to their whole summary by their expand mark: a moment's view,
   // never saved.
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(new Set())
+  // The cards easing between folded and whole (2026-12-30, Patrick).
+  const motions = useRef(new Map<string, CardMotion>())
   const layoutOf = (nodeId: string): CardLayout | null => {
     const item = map.nodes[nodeId]
-    return measure && item ? cardLayout(measure, item, expandedCards.has(nodeId)) : null
+    if (!measure || !item) return null
+    const expanded = expandedCards.has(nodeId)
+    const motion = motions.current.get(nodeId)
+    if (!motion) return cardLayout(measure, item, expanded)
+    return partGrown(
+      cardLayout(measure, item),
+      cardLayout(measure, item, true),
+      grownBy(motion, expanded, performance.now()),
+      expanded,
+    )
   }
   // The zoom, for the engine's sizes: a card shrunk to its title zoomed out
   // is shorter, and the arrows into it end on its edge.
@@ -501,6 +517,10 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
     if (card?.cut && event && engine && node.x !== undefined && node.y !== undefined) {
       const point = engine.screen2GraphCoords(event.offsetX, event.offsetY)
       if (readableAt(zoomRef.current) && onToggle(card, node.x, node.y, point.x, point.y)) {
+        const now = performance.now()
+        const from = grownBy(motions.current.get(node.id), expandedCards.has(node.id), now)
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+          motions.current.set(node.id, { from, start: now })
         setExpandedCards((previous) => {
           const next = new Set(previous)
           if (!next.delete(node.id)) next.add(node.id)
@@ -515,8 +535,20 @@ export default function KnowledgeGraph(props: KnowledgeGraphProps) {
     const engine = fgRef.current
     if (engine?.zoom) engine.zoom(engine.zoom())
   }, [])
-  // A card grown or folded paints at once, even with the canvas paused.
-  useEffect(repaint, [expandedCards, repaint])
+  // A card growing or folding paints every frame until it is there, even with
+  // the canvas paused.
+  useEffect(() => {
+    let frame = 0
+    const paint = () => {
+      const now = performance.now()
+      for (const [nodeId, motion] of motions.current)
+        if (now - motion.start >= GROW_MS) motions.current.delete(nodeId)
+      repaint()
+      if (motions.current.size) frame = requestAnimationFrame(paint)
+    }
+    paint()
+    return () => cancelAnimationFrame(frame)
+  }, [expandedCards, repaint])
   const fitted = useRef(false)
   // A switch between Concepts and Contents (2026-12-28) is a new course to
   // look at: fit it again once it settles. The view stayed sized for the one
