@@ -339,6 +339,70 @@ than deleted so the plan doesn't get re-proposed.
       switching from `docker build` to `docker pull`. Then `docs/docker.md`'s
       ECR steps can pull from there rather than build locally.
 
+- [ ] **A mobile app: iOS first, then Android** (Patrick, 2026-12-30) —
+      Curious Astronaut on a phone or tablet, from the App Store and later
+      Google Play. Not scoped yet; what follows is suggested, not settled.
+
+      **The question that decides everything else is where the backend
+      runs.** The app is a Python server with a browser frontend, and a phone
+      has no `astronaut serve`. Three shapes:
+      - **A companion to your own copy**: the phone app connects to Curious
+        Astronaut running on your computer or in your own cloud. The least
+        new backend, but it needs a login, which the app doesn't have today,
+        and it reaches only people who already have it running.
+      - **A hosted backend**: the most reach, and the most work: accounts,
+        per-user data, and the cost of strangers' tokens (see "Nowhere to try
+        it" below). Tied to the paid hosted version being weighed.
+      - **Everything on the phone**: nothing to host, but the Python backend
+        and its compiled dependencies would have to run on iOS or be
+        rewritten. Needs a spike before anyone believes it.
+
+      **To settle after that:**
+      - **Wrap the React frontend or write native screens.** A wrapper (such
+        as Capacitor) reuses the frontend and covers Android with the same
+        code. Check Apple's rule against apps that are only a wrapped website.
+      - **Touch and small screens.** The layout assumes a wide window, and
+        several gestures use modifier keys or hover. "Responsive layout + a
+        collapsible icon side rail" (UI & rendering polish) comes first
+        whichever shape wins, and helps the browser version too.
+      - **What a phone version includes.** Reading, lessons and asking Nova
+        suit a phone; Skylab and the largest graphs may not.
+      - **Store costs and rules**: a paid Apple developer account, review,
+        and the in-app purchase rules if there is ever a subscription.
+
+- [ ] **A desktop app: macOS and Windows** (Patrick, 2026-12-30) — download
+      it, open it, and it runs in its own window: no Python, terminal or
+      Docker. This is the no-Python path still missing from "Make first-run
+      possible for someone who is not a developer" above. Not scoped yet;
+      what follows is suggested, not settled.
+
+      **Much closer than mobile, because the pieces exist**: the wheel
+      carries the built frontend, an installed copy keeps its state in a
+      per-user folder (v8.1.0), and the first-run setup asks for keys
+      (v9.45.0). What's new is a window, a bundled Python and an installer.
+
+      **To settle:**
+      - **The shell**: pywebview (Python, small, uses the system's web view),
+        Tauri (small, adds Rust, runs the backend beside it) or Electron
+        (large, but the same Chromium everywhere). The system web views are
+        WebKit on macOS and Edge's on Windows, so try the graph canvas, 3D
+        mode and the Reader in them before choosing.
+      - **What's in the download.** Core was 93 MB installed against 1.0 GB
+        with every extra ([docs/first-run.md](docs/first-run.md)), nearly all
+        of it torch. Start without `sources` and decide how a reader adds it
+        later, since a bundled app has no `pip`.
+      - **PyMuPDF is AGPL.** It's an optional extra today; putting it inside
+        an installer means distributing it ourselves. Settle that, and record
+        it in [docs/licensing.md](docs/licensing.md), before bundling `pdf`.
+      - **Signing**: Apple notarization and a Windows certificate, or the
+        first launch is a security warning. Both cost money.
+      - **Updates**: releases are frequent, so it needs to update itself or
+        at least say a new version is out.
+      - **Running the backend**: pick a free port, stop the server when the
+        window closes, and handle a second launch.
+      - **Releases**: `release.yml` would build on macOS and Windows runners
+        for each `v*` tag and attach the installers to the GitHub Release.
+
 - [ ] **Nowhere to try it, and nowhere that explains it** — Curious Astronaut is public on
       GitHub with a thorough README, and that reaches developers who already
       read READMEs. It reaches nobody else. There is **no demo, no screenshot,
