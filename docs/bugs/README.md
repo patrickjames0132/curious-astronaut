@@ -146,6 +146,8 @@ looks paranoid, and to stop a later cleanup from quietly removing the guard.
 **Fix** here means *our* workaround, not a repair; **Lesson / guard** is what keeps
 us honest when their data changes again.
 
+- [Every answer landed at once, on Claude and on Gemini (v10.41.1)](upstream/v10.41.1-every-answer-landed-at-once.md)
+- [Claude sends an answer that follows a tool call in one burst (v10.41.1)](upstream/v10.41.1-claude-sends-an-answer-after-a-tool-call-in-one-burst.md)
 - [Chrome flashed green between two purple glows (v10.35.1)](upstream/v10.35.1-chrome-flashes-green-between-two-glows.md)
 - [A cell after a restart hung for ever on a Jupyter server (v10.25.0)](upstream/v10.25.0-a-cell-after-a-restart-hung-on-a-jupyter-server.md)
 - [Every web search came back empty, on Haiku 5.5 and on Gemini (v10.3.1)](upstream/v10.3.1-web-search-came-back-empty.md)

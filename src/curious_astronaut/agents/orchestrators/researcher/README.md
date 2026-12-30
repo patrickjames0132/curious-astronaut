@@ -32,7 +32,7 @@ researcher.answer(question, seed, nodes, history, source_ids)      main.py
      each pushes Trace /
      Discovery / Figure events onto deps.queue, drained into
      the stream between run events (live "watch it work")
-  4  the final Answer{text, cited} streams as output-tool args;
+  4  the final Answer{text, cited} streams as JSON;
      partial JSON parsing turns the growing `text` into Token
      deltas mid-generation
   5  Cited = papers actually read + papers named by index; beside a
@@ -457,8 +457,8 @@ store).
 - **The sync bridge lives in `agents/streams.py`** (promoted when the
   lecturer needed it too): `run_stream_events` is async-only; `answer`
   stays a sync generator (Flask SSE), iterating `streams.drive(...)` and
-  draining the deps queue between events. Answer prose is decoded from the output tool's
-  streamed args with `pydantic_core.from_json(..., allow_partial=
+  draining the deps queue between events. Answer prose is decoded from the output's
+  JSON (`streams.OutputReader`: output-tool args or text) with `pydantic_core.from_json(..., allow_partial=
   "trailing-strings")` — tokens flow while the JSON string is still open.
 - **Budgets live in `extras`** (max_steps, full/summary reads, hops +
   expand_limit, searches + search_limit, source_searches, figures,

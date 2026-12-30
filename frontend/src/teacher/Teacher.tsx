@@ -51,7 +51,7 @@ import { newDockChat, openChat, openTag, selectScope } from '../store/workspace'
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { AnimationEvent, CSSProperties, FormEvent, KeyboardEvent, PointerEvent } from 'react'
 import {
@@ -1628,6 +1628,12 @@ export default function Teacher({
     box.scrollTop = box.scrollHeight
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `glideToBottom` reads refs only
   }, [chat, waiting, activeKey, questionCount])
+  // An answer is paced on screen (`useReveal`), so it grows after the store
+  // has settled: the same follow, as each piece comes out.
+  const followReveal = useCallback(() => {
+    const box = scrollRef.current
+    if (box && following.current && !gliding.current) box.scrollTop = box.scrollHeight
+  }, [])
   // The one exception to "only while already at the bottom": starting a turn
   // is a request to watch it. A reroute is clicked on an older turn — by
   // definition from further up — and a question is sent from the bar with
@@ -2139,6 +2145,7 @@ export default function Teacher({
             <ChatMessage
               key={`c${index}`}
               message={message}
+              onReveal={followReveal}
               {...tags(message, index)}
               onThreadOpen={openBorrowed}
               // A lecture's turn is its beats (v8.50.0): nothing of its own to
@@ -2214,6 +2221,7 @@ export default function Teacher({
       <ChatMessage
         key={`c${index}`}
         message={message}
+        onReveal={followReveal}
         {...tags(message, index)}
         onThreadOpen={openBorrowed}
         active={activeChat === index}

@@ -34,16 +34,7 @@ import re
 from typing import Any, Iterator
 
 from pydantic import BaseModel, ConfigDict
-from pydantic_ai import Agent, NativeOutput
-from pydantic_ai.messages import (
-    PartDeltaEvent,
-    PartStartEvent,
-    TextPart,
-    TextPartDelta,
-    ToolCallPart,
-    ToolCallPartDelta,
-)
-from pydantic_ai.models.google import GoogleModel
+from pydantic_ai import Agent
 from pydantic_ai.run import AgentRunResultEvent
 
 from ... import factory, prompts, streams
@@ -321,14 +312,11 @@ async def _brief(target: Target, papers: list[BriefPaper]) -> Briefing:
     return verify(result.output, papers)
 
 
-def _stream(
-    agent: Agent[None, Any], output_type: type[BaseModel], prompt: str, given: list[Any]
-) -> Iterator[str | Any]:
+def _stream(agent: Agent[None, Any], prompt: str, given: list[Any]) -> Iterator[str | Any]:
     """Run a briefing agent, streaming its ``summary`` field as it's written.
 
     Args:
         agent: The agent (its output a model with a ``summary``).
-        output_type: Its output type, for Gemini's native structured text.
         prompt: The prompt.
         given: What the prompt numbers, from 1, for :func:`partial_summary`.
 
@@ -339,47 +327,15 @@ def _stream(
     Raises:
         RuntimeError: When the run ends without an output.
     """
-    model = factory.model_for(AGENT_ID)
-    # Gemini sends a function call whole, never as argument deltas, so its
-    # output can't stream as a tool; it writes native structured text instead
-    # (as the lecturer's beats do, docs/bugs/).
-    as_text = isinstance(model, GoogleModel)
-    options: dict[str, Any] = {"model": model}
-    if as_text:
-        options["output_type"] = NativeOutput(output_type)
-    buffer = ""
-    output_part: int | None = None
+    written = streams.OutputReader()
     shown = ""
     final: Any = None
-    for event in streams.drive(agent, prompt, **options):
-        if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-            if event.part.tool_name == streams.OUTPUT_TOOL:
-                output_part = event.index
-                args = event.part.args
-                buffer = args if isinstance(args, str) else ""
-        elif as_text and isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
-            output_part = event.index
-            buffer = event.part.content
-        elif (
-            isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, ToolCallPartDelta)
-            and isinstance(event.delta.args_delta, str)
-        ):
-            buffer += event.delta.args_delta
-        elif (
-            as_text
-            and isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, TextPartDelta)
-        ):
-            buffer += event.delta.content_delta
-        elif isinstance(event, AgentRunResultEvent):
+    for event in streams.drive(agent, prompt, model=factory.model_for(AGENT_ID)):
+        if isinstance(event, AgentRunResultEvent):
             final = event.result.output
+        if not written.feed(event):
             continue
-        else:
-            continue
-        text = partial_summary(streams.partial_text(buffer, "summary"), given)
+        text = partial_summary(streams.partial_text(written.json, "summary"), given)
         if text and text != shown:
             shown = text
             yield text
@@ -406,7 +362,7 @@ def stream_brief(target: Target, papers: list[BriefPaper]) -> Iterator[str | Bri
     if not papers:
         yield Briefing(summary="", sources={}, themes=[], read=0)
         return
-    for item in _stream(brief_agent, Draft, _prompt(target, papers), papers):
+    for item in _stream(brief_agent, _prompt(target, papers), papers):
         yield item if isinstance(item, str) else verify(item, papers)
 
 
@@ -501,7 +457,7 @@ def stream_criticisms(
         yield CriticismsBriefing(summary="", cited=[], read=0)
         return
     prompt = _criticisms_prompt(title, criticisms)
-    for item in _stream(criticisms_agent, CriticismsDraft, prompt, criticisms):
+    for item in _stream(criticisms_agent, prompt, criticisms):
         yield item if isinstance(item, str) else verify_criticisms(item, criticisms)
 
 

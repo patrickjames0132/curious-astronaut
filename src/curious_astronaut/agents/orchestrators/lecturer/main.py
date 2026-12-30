@@ -6,11 +6,9 @@ The lecturer: a streamed lecture over the visible graph, in typed beats.
 The model produces a ``list[LectureBeat]`` as structured output — heading,
 one tight narration paragraph, and the numbered-list indices to light up.
 The beats stream out as the model writes them: the run is driven through
-``streams.drive`` (the shared sync event bridge), the output tool's argument
-JSON is partial-parsed as it grows, and each beat is emitted the moment the
-model starts the next one (on Gemini, whose function calls arrive whole,
-the beats come as native structured output's streamed text instead — see
-``streamed_beats``). This replaces the old newline-delimited-JSON
+``streams.drive`` (the shared sync event bridge), the output's JSON
+(``streams.OutputReader``) is partial-parsed as it grows, and each beat is
+emitted the moment the model starts the next one. This replaces the old newline-delimited-JSON
 protocol and its fence-stripping parser outright — the shape is enforced by
 Pydantic, not begged for in the prompt.
 
@@ -43,16 +41,7 @@ import urllib.parse
 from typing import Any, Iterator, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from pydantic_ai import Agent, NativeOutput
-from pydantic_ai.messages import (
-    PartDeltaEvent,
-    PartStartEvent,
-    TextPart,
-    TextPartDelta,
-    ToolCallPart,
-    ToolCallPartDelta,
-)
-from pydantic_ai.models.google import GoogleModel
+from pydantic_ai import Agent
 from pydantic_ai.run import AgentRunResultEvent
 from pydantic_core import from_json
 
@@ -378,22 +367,6 @@ def _partial_beats(args_json: str, model: type[BeatModel] = LectureBeat) -> list
     return beats
 
 
-def _writes_beats_as_text(model: Any) -> bool:
-    """Whether a model's beats must come as native structured text.
-
-    Gemini sends each function call whole, never as argument deltas
-    (docs/bugs/), so its output tool can't stream; every other vendor
-    streams the tool's arguments as they're written.
-
-    Args:
-        model: The model the run is on.
-
-    Returns:
-        True for Gemini.
-    """
-    return isinstance(model, GoogleModel)
-
-
 def streamed_beats(
     run_agent: Agent[None, Any], prompt: str, model: type[BeatModel], model_name: Any
 ) -> Iterator[BeatModel]:
@@ -404,12 +377,8 @@ def streamed_beats(
     whatever the partial view hadn't. Shared by the graph lecture and the
     guided read (v8.50.0).
 
-    **Gemini writes the beats as text** (v9.72.0, see docs/bugs/): its
-    function calls arrive whole, never as argument deltas, so through the
-    output tool every beat landed at once when the lecture ended. On Gemini
-    the run asks for native structured output instead — the same
-    ``{"response": [...]}`` JSON, written as streamed text — and the text is
-    partial-parsed exactly as the tool's arguments are elsewhere.
+    The beats' JSON is read as it streams (``streams.OutputReader``), whether
+    the model writes it as the output tool's arguments or as text.
 
     Args:
         run_agent: The agent, whose output is a list of ``model``.
@@ -421,43 +390,15 @@ def streamed_beats(
         Each beat, in order, once.
     """
     emitted = 0
-    args_buffer = ""
-    output_part: int | None = None
+    written = streams.OutputReader()
     final: list[BeatModel] | None = None
-    as_text = _writes_beats_as_text(model_name)
-    run_options: dict[str, Any] = {"model": model_name}
-    if as_text:
-        run_options["output_type"] = NativeOutput(list[model])  # type: ignore[valid-type]
-    for event in streams.drive(run_agent, prompt, **run_options):
-        if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-            if event.part.tool_name == streams.OUTPUT_TOOL:
-                output_part = event.index
-                args = event.part.args
-                args_buffer = args if isinstance(args, str) else ""
-        elif as_text and isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
-            output_part = event.index
-            args_buffer = event.part.content
-        elif (
-            isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, ToolCallPartDelta)
-            and isinstance(event.delta.args_delta, str)
-        ):
-            args_buffer += event.delta.args_delta
-        elif (
-            as_text
-            and isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, TextPartDelta)
-        ):
-            args_buffer += event.delta.content_delta
-        elif isinstance(event, AgentRunResultEvent):
+    for event in streams.drive(run_agent, prompt, model=model_name):
+        if isinstance(event, AgentRunResultEvent):
             final = event.result.output
-            continue
-        else:
+        if not written.feed(event):
             continue
         # The last parsed beat may still be mid-generation — emit up to it.
-        partial = _partial_beats(args_buffer, model)
+        partial = _partial_beats(written.json, model)
         for beat in partial[emitted:-1]:
             emitted += 1
             yield beat

@@ -17,7 +17,9 @@ import threading
 
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
+from pydantic_ai.messages import FinalResultEvent, PartStartEvent, TextPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
+from pydantic_ai.profiles import ModelProfile
 from pydantic_ai.run import AgentRunResultEvent
 
 from curious_astronaut.agents import streams
@@ -102,3 +104,60 @@ def test_no_agent_runs_off_the_shared_loop():
         if ".run_sync(" in line
     ]
     assert offenders == [], f"use streams.run(agent.run(...)) instead: {offenders}"
+
+
+class _Prose(BaseModel):
+    """An output with prose in it, as ``streams.prose`` reads."""
+
+    text: str
+
+
+SENTENCE = "Q-learning learns the value of each action, one step at a time."
+
+
+def _pieces(document: str) -> list[str]:
+    """A document cut into the small chunks a model streams."""
+    return [document[start : start + 8] for start in range(0, len(document), 8)]
+
+
+def _streamed(model: FunctionModel) -> list[str]:
+    """The pieces of prose an agent on this model streams."""
+    outcome: list[_Prose] = []
+    pieces = list(streams.prose(Agent(model, output_type=_Prose), "go", outcome))
+    assert "".join(pieces) == outcome[0].text == SENTENCE
+    return pieces
+
+
+def test_output_written_as_text_streams():
+    # PydanticAI 2.83 has Claude write its output as JSON text, not as the
+    # output tool's arguments; reading only those, every answer landed at once
+    # (v10.41.1, docs/bugs/).
+    async def write(_messages, info):
+        assert not info.output_tools
+        for piece in _pieces(json.dumps({"text": SENTENCE})):
+            yield piece
+
+    native = ModelProfile(supports_json_schema_output=True, default_structured_output_mode="native")
+    assert len(_streamed(FunctionModel(stream_function=write, profile=native))) > 3
+
+
+def test_output_sent_as_a_tool_call_streams_and_narration_beside_it_does_not():
+    async def write(_messages, _info):
+        yield '{"text": "Narration, not the answer."}'
+        pieces = _pieces(json.dumps({"text": SENTENCE}))
+        yield {1: DeltaToolCall(name=streams.OUTPUT_TOOL, json_args=pieces[0])}
+        for piece in pieces[1:]:
+            yield {1: DeltaToolCall(json_args=piece)}
+
+    assert len(_streamed(FunctionModel(stream_function=write))) > 3
+
+
+def test_a_new_text_block_starts_the_output_over():
+    # Anthropic's docs: read JSON from the last text block, as an earlier one
+    # can hold unfinished JSON.
+    reader = streams.OutputReader()
+    reader.feed(PartStartEvent(index=0, part=TextPart(content='{"text": "Unfin')))
+    assert reader.json == ""  # not yet known to be the output
+    reader.feed(FinalResultEvent(tool_name=None, tool_call_id=None))
+    reader.feed(PartStartEvent(index=1, part=TextPart(content='{"text": "Whole"}')))
+    assert reader.json == '{"text": "Whole"}'

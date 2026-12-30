@@ -15,6 +15,7 @@ import json
 
 from pydantic_ai import BinaryContent
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
+from pydantic_ai.profiles import ModelProfile
 
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import researcher
@@ -1704,3 +1705,35 @@ def test_make_interactive_is_offered_only_when_the_visualizer_can_draw(monkeypat
     assert "make_interactive" in seen["tools"]
     run(scripted([final("ok", [])], seen=seen), monkeypatch, quick=True)
     assert "make_interactive" not in seen["tools"]
+
+
+def test_an_answer_written_as_text_streams_after_its_tool_calls():
+    # Claude and Gemini write the answer as JSON text (native output), after
+    # tool calls in earlier turns; it landed all at once (v10.41.1, docs/bugs/).
+    text = "DQN learns to play Atari from pixels, and Q-learning is what it builds on."
+    document = json.dumps({"kind": "answered", "text": text, "cited": [1]})
+    turns = {"count": 0}
+
+    async def write(_messages, info):
+        assert not info.output_tools
+        turns["count"] += 1
+        if turns["count"] == 1:
+            yield "Let me read the paper first."
+            yield {1: DeltaToolCall(name="read_paper", json_args='{"index": 1, "detail": "summary"}')}
+            return
+        for start in range(0, len(document), 8):
+            yield document[start : start + 8]
+
+    model = FunctionModel(
+        stream_function=write,
+        profile=ModelProfile(supports_json_schema_output=True, default_structured_output_mode="native"),
+    )
+    with researcher.agent.override(model=model):
+        tokens = [
+            event.text
+            for event in researcher.answer("What is DQN?", SEED, NODES)
+            if isinstance(event, events.Token)
+        ]
+    assert turns["count"] == 2
+    assert "".join(tokens) == text
+    assert len(tokens) > 3

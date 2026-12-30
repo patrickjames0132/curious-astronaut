@@ -1339,6 +1339,21 @@
 .md {
   white-space: normal;
 }
+/* A word of an answer being written (rehypeFadeWords, v10.41.1). Opacity
+   alone: a transform needs inline-block, which moves where lines break. */
+.md .word-in {
+  animation: word-in 0.5s ease-out;
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md .word-in {
+    animation: none;
+  }
+}
 .md > :first-child {
   margin-top: 0;
 }

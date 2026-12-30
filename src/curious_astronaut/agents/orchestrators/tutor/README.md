@@ -33,7 +33,7 @@ tutor/
   (v8.17.0). Since v9.76.0 it closes with a `LessonSources` event when it
   built on the reader's library (see "Built on your library"). It uses the same
   structured-output streaming as the researcher (a `Lesson.text` field read
-  out of the output tool's partial JSON), so no preamble can leak into the
+  out of the output's partial JSON, `streams.OutputReader`), so no preamble can leak into the
   page.
 - **Every lesson ends with a marked closing section** (v8.23.0, Patrick).
   The prompt asks for `FIT_HEADING` (`### How it fits in`) verbatim, then
