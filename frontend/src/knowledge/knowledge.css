@@ -1296,6 +1296,13 @@ button.lesson-grounding-paper:focus-visible {
 .lesson-body .lesson-video-meta {
   color: var(--muted);
 }
+.lesson-body .lesson-videos-terms {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.lesson-videos-terms a {
+  color: var(--muted);
+}
 .lesson-videos-note {
   margin-top: 14px;
 }
