@@ -133,7 +133,8 @@ transcript/
   resumes its fade there; starting over flickered. Two more guards keep
   redraws rare: `closeMarkup` closes a quote or bold the cut left open, so it
   is drawn as one from its first word, and `AnswerMarkdown`'s components are
-  a constant that reads its props from a context. The grounding line, unplaced figures
+  a constant that reads its props from a context. Knowledge Graph lessons use
+  both too (v10.42.0). The grounding line, unplaced figures
   and the Skylab offer wait for the end. Under reduced motion, text shows as
   it arrives.
 - **`remarkCite`** — rewrites citation markers into synthetic elements the

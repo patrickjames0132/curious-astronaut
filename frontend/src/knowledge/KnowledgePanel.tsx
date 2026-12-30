@@ -44,6 +44,7 @@ import { splitAnswer, splitLead } from '../figures/split'
 import PinButton from '../ui/PinButton'
 import Fold from '../ui/Fold'
 import AnswerMarkdown from '../teacher/transcript/AnswerMarkdown'
+import { useReveal } from '../teacher/transcript/useReveal'
 import { usePresence } from '../ui/usePresence'
 import { useResizablePanel } from '../ui/useResizablePanel'
 import AuthorList from '../ui/AuthorList'
@@ -490,6 +491,14 @@ export default function KnowledgePanel({
   const menu = usePresence(menuOpen)
   useEffect(() => setMenuOpen(false), [nodeId])
   const node = map.nodes[nodeId]
+  // A lesson being written, and what of it is out: one that lands all at once
+  // still comes out word by word, as Nova's answers do (v10.42.0).
+  const lessonWriting = !node?.lesson && !draft?.error && !draft?.stopped && (!!draft || writing)
+  const {
+    shown: text,
+    revealing,
+    fading,
+  } = useReveal((node && lessonText(node)) ?? draft?.text ?? '', lessonWriting, nodeId)
   // The lesson follows its own writing (v8.24.0), the way the assistant's
   // transcript does: only while the reader is at the bottom, so scrolling up
   // to re-read stops the chase and scrolling back down resumes it. Instant,
@@ -506,9 +515,9 @@ export default function KnowledgePanel({
   }
   // A passage highlighted in the finished lesson (v8.25.0).
   const bodyRef = useRef<HTMLDivElement>(null)
-  const lessonDone = !!map.nodes[nodeId]?.lesson && !draft
+  const lessonDone = !!map.nodes[nodeId]?.lesson && !draft && !fading
   const { selection, clear: clearSelection } = useTextSelection(bodyRef, lessonDone)
-  const streamed = draft?.text.length ?? 0
+  const streamed = draft || fading ? text.length : 0
   useEffect(() => {
     // A new lesson starts at its top, ready to follow.
     following.current = true
@@ -557,9 +566,7 @@ export default function KnowledgePanel({
   const known = map.known.includes(node.id)
   const next = nextLesson(map, node.id)
   // A lesson streams once the tutor starts writing, its images already placed
-  // (v8.24.0); until then the draft's step is the one status line.
-  const text = lessonText(node) ?? draft?.text ?? ''
-  // Its closing "How it fits in" section shows in its own card (v8.23.0).
+  // (v8.24.0); until then the draft's step is the one status line. Its closing "How it fits in" section shows in its own card (v8.23.0).
   const { body, fit } = splitLesson(text)
   // Its images sit at their `<<FIG n>>` markers, after the paragraphs they
   // illustrate (v8.24.0); one whose marker went missing shows at the end. Its
@@ -578,8 +585,7 @@ export default function KnowledgePanel({
   // so it is told of the paper alone.
   const above = tutorPath(map, node.id)
   const videoPath = above.length || isRoot ? above : [stepOf(map.nodes[map.rootId])]
-  // A lesson being written, and one the reader stopped (v9.78.0).
-  const lessonWriting = !node.lesson && !draft?.error && !draft?.stopped && (!!draft || writing)
+  // One the reader stopped (v9.78.0).
   const stopped = !!draft?.stopped && !node.lesson
   // Neither written nor being written: offered (v10.38.0), never started by
   // opening the item alone.
@@ -913,7 +919,7 @@ export default function KnowledgePanel({
               )}
               {parts.map((part, index) =>
                 typeof part === 'string' ? (
-                  <AnswerMarkdown key={index} text={part} />
+                  <AnswerMarkdown key={index} text={part} fading={fading} />
                 ) : (
                   <div key={index} className="lesson-image">
                     <FigCard figure={part} onEnlarge={onEnlarge} onInteractive={onInteractive} />
@@ -922,7 +928,7 @@ export default function KnowledgePanel({
               )}
               {/* While streaming, an image whose marker hasn't arrived yet
                   waits for it rather than flashing at the end. */}
-              {(node.lesson ? leftover : []).map((figure, index) => (
+              {(node.lesson && !revealing ? leftover : []).map((figure, index) => (
                 <div key={`left-${index}`} className="lesson-image">
                   <FigCard figure={figure} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                 </div>
@@ -930,7 +936,7 @@ export default function KnowledgePanel({
               {fit !== null && (
                 <aside className="lesson-fit" aria-label="How it fits in">
                   <h3>How it fits in</h3>
-                  {fit && <AnswerMarkdown text={fit} />}
+                  {fit && <AnswerMarkdown text={fit} fading={fading} />}
                   {refitting && (
                     <p className="lesson-status">
                       <span className="spin" /> Updating for what needs it now…
@@ -938,19 +944,20 @@ export default function KnowledgePanel({
                   )}
                 </aside>
               )}
-              {/* What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
-              {node.lesson && (
+              {/* From here down waits for the lesson to be out (v10.42.0).
+                  What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
+              {node.lesson && !revealing && (
                 <LessonGrounding grounding={node.grounding} onOpenPaper={onOpenPaper} />
               )}
               {/* Its interactive visual (v10.1.0): with the videos, after the
                   lesson and what it was grounded in (v10.40.3, Patrick). */}
-              {node.lesson && visual && (
+              {node.lesson && !revealing && visual && (
                 <section className="lesson-visual" aria-label="Interactive visual" ref={visualRef}>
                   <h3>Interactive visual</h3>
                   {visual}
                 </section>
               )}
-              {canRewrite && node.lesson && (
+              {canRewrite && !revealing && node.lesson && (
                 <LessonVideos
                   item={stepOf(node)}
                   path={videoPath}

@@ -938,6 +938,12 @@ branch, the way the assistant shows figures in its answers.
   panel scrolls with it, but only while the reader is at the bottom, so
   scrolling up to re-read stops the chase (the assistant transcript's rule,
   instant rather than smooth so it keeps up with the stream).
+- **It comes out word by word, however it arrives** (v10.42.0). A lesson with
+  images calls tools first, and Opus and Sonnet send what follows a tool call
+  in one burst (`docs/bugs/`), so the panel paces it with the chat's
+  `teacher/transcript/useReveal`, each word fading in. Display only: the
+  course has the whole lesson at once. Its sources, visual and videos, and
+  highlighting, wait until it is out; a lesson already written shows whole.
 - **The card home spins while a lesson or breakdown is out** (Patrick,
   2026-11-06). Both outlive this surface, so they hold a key in
   `tools/busy.ts` under `knowledge:<thread id>:`: a lesson (and a refit) as
