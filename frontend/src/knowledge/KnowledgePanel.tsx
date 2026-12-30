@@ -38,6 +38,7 @@ import {
 import type { AnswerFigure } from '../api'
 import FigCard from '../figures/FigCard'
 import LessonGrounding from './LessonGrounding'
+import LessonVideos from './LessonVideos'
 import { splitAnswer, splitLead } from '../figures/split'
 import PinButton from '../ui/PinButton'
 import Fold from '../ui/Fold'
@@ -54,6 +55,8 @@ import {
   neededBy,
   needs,
   nextLesson,
+  stepOf,
+  tutorPath,
   type KnowledgeMap,
   type LessonWriter,
 } from './model'
@@ -641,6 +644,10 @@ export default function KnowledgePanel({
   // undone, both red and asking first (break it down again, delete
   // permanently). The first breakdown stays in the footer, the obvious next step.
   const canRewrite = !!node.lesson && !draft && !writing
+  // Where its videos are looked for (v10.40.0). A synthesis is on no route,
+  // so it is told of the paper alone.
+  const above = tutorPath(map, node.id)
+  const videoPath = above.length || isRoot ? above : [stepOf(map.nodes[map.rootId])]
   // A lesson being written, and one the reader stopped (v9.78.0).
   const lessonWriting = !node.lesson && !draft?.error && !draft?.stopped && (!!draft || writing)
   const stopped = !!draft?.stopped && !node.lesson
@@ -1007,6 +1014,9 @@ export default function KnowledgePanel({
                     </p>
                   )}
                 </aside>
+              )}
+              {canRewrite && node.lesson && (
+                <LessonVideos item={stepOf(node)} path={videoPath} lesson={node.lesson} />
               )}
               {/* What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
               {node.lesson && (

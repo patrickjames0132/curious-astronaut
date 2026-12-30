@@ -111,6 +111,10 @@ is optional but recommended, since the keyless rate limits are tight. So is a
 free [OpenAlex key](https://openalex.org/settings/api-key), which raises
 OpenAlex's daily usage cap.
 
+A free [YouTube Data API key](https://console.cloud.google.com/apis/library/youtube.googleapis.com)
+adds videos to the Knowledge Graph's lessons (Settings → Graphs → Knowledge
+Graph).
+
 New to the app? Click **?** at the bottom of the sidebar for a guided tour.
 
 ## Learn more

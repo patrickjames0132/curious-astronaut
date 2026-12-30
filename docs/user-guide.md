@@ -44,7 +44,7 @@ break it down further, click one and press **Write the lesson** (or go on with *
 your library, papers and the web where they help, each credited, or ⚡ Quick response for the lesson
 alone; highlight a passage to **Explain** it with Nova,
 **Expand** it into a new concept, or **Chat** about it, attached to
-Nova's bar for a question of your own; a chapter or section is summarized whole with its own figures, and its ⋮ menu has the tutor teach it instead; the lesson's ⋮ menu rewrites it, hides the
+Nova's bar for a question of your own; a chapter or section is summarized whole with its own figures, and its ⋮ menu has the tutor teach it instead; with a free YouTube key (Settings → Graphs → Knowledge Graph), a lesson ends with a video or two that teach its idea; the lesson's ⋮ menu rewrites it, hides the
 concept or deletes it for good, and a red count on a node shows what's hidden
 beneath it, back with a double-click), and tick off
 what you already know (shift-click or alt-drag to tick off several at once, or 🔍 find concepts

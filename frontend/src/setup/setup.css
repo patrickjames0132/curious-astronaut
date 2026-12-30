@@ -91,6 +91,15 @@
   flex: none;
 }
 
+/* The lesson videos' page: YouTube's play button, in the cylinder's box, so
+   the header doesn't jump between pages. */
+.setup-youtube {
+  height: 44px;
+  width: 44px;
+  margin: 7px 3px 7px 0;
+  flex: none;
+}
+
 /* The data providers' page: the rail's data-source cylinder in the same
    corner, in the rail's own colour. A 44px box draws it about 29 by 34px
    (Patrick: a bit smaller than it was at 52), and stays that size beside
@@ -163,13 +172,13 @@
   --setup-link: #1a5fd0;
 }
 
-.setup-link {
+.setup-modal .key-link {
   color: var(--setup-link);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.setup-link:hover {
+.setup-modal .key-link:hover {
   text-decoration-thickness: 2px;
 }
 

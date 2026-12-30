@@ -103,6 +103,8 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr(config.sources.figures, "finder", "layout")
     monkeypatch.setattr(config.providers.s2, "min_interval", 0.0)
     monkeypatch.setattr(config.providers.openalex, "min_interval", 0.0)
+    # The machine's own key would let a test reach YouTube.
+    monkeypatch.setattr(config.providers.youtube, "api_key", "")
     # The survey pass's S2 lookup answers "nothing known", for the same reason
     # again: every graph build and expansion now makes one S2 batch call for
     # the papers whose survey flag their provider left unknown, and the stubs

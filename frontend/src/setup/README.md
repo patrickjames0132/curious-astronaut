@@ -7,9 +7,10 @@ a model to run on.
 
 ```
 setup/
-  SetupModal.tsx — the three-page first-run modal: data providers, Nova, done
+  SetupModal.tsx — the four-page first-run modal: data providers, Nova, lesson videos, done
   readiness.ts   — `/api/settings/readiness` as a module store, the
                    feature → agents map, and the first-run flag (SETUP_KEY)
+  KeyHints.tsx   — where each optional key comes from, in the same words here and in Settings
   setup.css      — the modal, in the settings modal's tokens and buttons
 ```
 
@@ -36,7 +37,9 @@ app honest about what it can do.
   `http://localhost:11434/v1`). It says plainly what runs without one:
   search, the Citation Graph, the Reader and Skylab; not Nova, the Knowledge
   Graph or Criticisms.
-- **Page three, done.** What was set up, and for anything skipped, where to
+- **Page three, lesson videos** (v10.40.0). The optional YouTube key, on a page of its own
+  so it isn't taken for a data provider (Patrick): no papers come from it.
+- **Page four, done.** What was set up, and for anything skipped, where to
   add it later in Settings. A skipped model and skipped data keys each get a
   **warning card** (`.setup-warn`) saying what it costs — Nova, the Knowledge
   Graph and Criticisms off; graph builds slowed or failed by Semantic
@@ -53,7 +56,8 @@ animation, cut tight from `astronaut-frames.webp` at its full 113×129:
 Patrick, it has more detail and lighting than the painting's cut-out,
 `nova-icon.webp`, which it replaced), and the data providers' page the rail's data-source cylinder
 in the same corner and slot, a little smaller, in the rail's colour
-(`ui/DatabaseGlyph.tsx`, v9.57.0, Patrick). Each AI provider's box on
+(`ui/DatabaseGlyph.tsx`, v9.57.0, Patrick). The lesson videos' page has
+YouTube's play button there, in its own red (`ui/YouTubeGlyph.tsx`, v10.40.0). Each AI provider's box on
 the Nova page carries its mark in its own top-right corner
 (`VendorMark.tsx`): Simple Icons' CC0 shapes, inline in the text colour, so
 one copy serves both themes. The data providers' labels carry their logos

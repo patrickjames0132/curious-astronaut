@@ -870,6 +870,22 @@ describe('SettingsModal', () => {
     expect(atOnce.value).toBe('2')
   })
 
+  it('links each optional key to where it’s made, YouTube’s with the lessons (v10.40.0)', async () => {
+    await renderOpen()
+    fireEvent.click(screen.getByText('Data Providers'))
+    const links = () =>
+      [...document.querySelectorAll('.settings-hint a')].map((link) => link.textContent)
+    expect(links()).toEqual([
+      'semanticscholar.org/product/api',
+      'openalex.org/signup',
+      'openalex.org/settings/api-key',
+    ])
+    fireEvent.click(screen.getByText('Graphs'))
+    openSubPage('Knowledge Graph')
+    expect(screen.getByText('YouTube API key')).toBeTruthy()
+    expect(links()).toEqual(['console.cloud.google.com/apis/library/youtube.googleapis.com'])
+  })
+
   it('a browser setting raises the Save bar and is kept only on Save (2026-12-28)', async () => {
     await renderOpen()
     fireEvent.click(screen.getByText('Graphs'))

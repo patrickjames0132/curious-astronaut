@@ -49,7 +49,7 @@ from pydantic import ValidationError
 from ..agents import events, factory, streams, traversal
 from ..agents.failures import failure_message
 from ..agents.orchestrators import summarizer, tutor
-from ..integrations import arxiv
+from ..integrations import arxiv, youtube
 from ..services.graph import Provider
 from ..services.reader import contents as contents_service
 from ..services.reader import sections as sections_service
@@ -583,6 +583,77 @@ def api_phrase() -> ResponseReturnValue:
         result = {"child": child.model_dump() if child else None}
     cache.set(key, result)
     return jsonify(result)
+
+
+#: How long "no video teaches this" stands before a lesson looks again.
+NO_VIDEOS_SECONDS = 30 * 24 * 3600
+
+
+def _shown(chosen: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """Chosen videos as a lesson shows them, those that still exist.
+
+    Args:
+        chosen: ``[{id, why}]``.
+
+    Returns:
+        Each with what YouTube says about it now.
+
+    Raises:
+        youtube.YouTubeError: When YouTube couldn't answer.
+    """
+    why = {pick["id"]: pick["why"] for pick in chosen}
+    return [{**video.model_dump(exclude={"description"}), "why": why[video.id]}
+            for video in youtube.details(list(why))]
+
+
+@bp.post("/api/knowledge/videos")
+def api_videos() -> ResponseReturnValue:
+    """The YouTube videos that go with a lesson (v10.40.0).
+
+    Chosen once per idea and course, then kept: only each video's id and the
+    tutor's note, never what YouTube says about it, which its policies let
+    nobody store past 30 days. Titles and the rest are looked up on each ask
+    (``youtube.details``, kept a week), so a video taken down since drops
+    out; when all of them have, the tutor looks again.
+
+    Body:
+        ``{item: {title, kind}, path: [{title, kind}], lesson}``.
+
+    Returns:
+        ``{videos: [{id, title, channel, published, seconds, views, why}]}``,
+        empty when none teaches the idea; HTTP 400 for a malformed body, 503
+        without a YouTube key, 502 when YouTube or the model fails.
+    """
+    payload = request.get_json(silent=True) or {}
+    lesson = str(payload.get("lesson") or "").strip()
+    raw_item = payload.get("item") or {}
+    try:
+        item = tutor.Step.model_validate(
+            {"title": raw_item.get("title"), "kind": raw_item.get("kind")}
+        )
+        path = _steps(payload.get("path") or [])
+    except (ValidationError, TypeError, AttributeError):
+        return jsonify({"error": "item/path are malformed"}), 400
+    if not lesson:
+        return jsonify({"error": "lesson is required"}), 400
+    if not youtube.ready():
+        return jsonify({"error": youtube.NO_KEY}), 503
+    # By the idea and the course's root, not the lesson or the whole path: a
+    # rewritten lesson or a rearranged course shouldn't spend another search.
+    key = "tutor:videos:v1:" + _digest([item.model_dump(), path[0].title if path else ""])
+    try:
+        kept = cache.get(key)
+        videos = _shown(kept) if kept else []
+        if not videos and cache.get(key, max_age=NO_VIDEOS_SECONDS) != []:
+            chosen = [pick.model_dump() for pick in tutor.videos.find_videos(item, path, lesson)]
+            cache.set(key, chosen)
+            videos = _shown(chosen)
+    except youtube.YouTubeError as error:
+        return jsonify({"error": str(error)}), 502
+    except Exception as error:
+        log.exception("lesson videos failed for %r", item.title)
+        return jsonify({"error": failure_message("find videos", error)}), 502
+    return jsonify({"videos": videos})
 
 
 #: How a library source names itself as a course's paper (2026-12-22): its

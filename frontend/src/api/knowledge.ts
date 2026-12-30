@@ -218,6 +218,47 @@ export interface LessonPictures {
   source_ids?: string[]
 }
 
+/** A YouTube video that goes with a lesson (v10.40.0). */
+export interface LessonVideo {
+  id: string
+  title: string
+  channel: string
+  /** The day it was published, YYYY-MM-DD. */
+  published: string
+  /** How long it runs; 0 when unknown. */
+  seconds: number
+  /** null when its owner hides the count. */
+  views: number | null
+  /** What it adds to the lesson, in the tutor's words. */
+  why: string
+}
+
+/**
+ * The YouTube videos that go with a lesson, picked by the tutor the first
+ * time and kept after (v10.40.0).
+ *
+ * @param body The lesson and where it sits.
+ * @param body.item The lesson's item.
+ * @param body.path The course path above it, root first.
+ * @param body.lesson The lesson.
+ * @returns At most two videos; none when nothing teaches the idea.
+ * @throws With the server's message when YouTube or the tutor fails.
+ */
+export async function fetchLessonVideos(body: {
+  item: KnowledgeStep
+  path: KnowledgeStep[]
+  lesson: string
+}): Promise<LessonVideo[]> {
+  const res = await request('/api/knowledge/videos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || noReason(res.status))
+  return (data as { videos?: LessonVideo[] }).videos ?? []
+}
+
 /** What a lesson built on, for the line under it: the reader's library
  *  passages (v9.76.0), one entry per source, numbered as `refs` keys them;
  *  and for the paper's own lesson, the paper's full text (v10.27.0). */
