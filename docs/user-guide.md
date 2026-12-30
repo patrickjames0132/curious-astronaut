@@ -50,8 +50,8 @@ beneath it, back with a double-click), and tick off
 what you already know (shift-click or alt-drag to tick off several at once, or 🔍 find concepts
 by name and select every match). There's a
 3D mode too, and a **Pyramid** view that stacks the course in rows, foundations at the
-bottom and the paper on top (a dashed bottom edge marks a concept not broken down yet, so it
-may belong higher), fading whatever your check-offs let you skip; a node whose
+bottom and the paper on top (Nova ranks the concepts after each breakdown, and Next lesson
+takes the most foundational first), fading whatever your check-offs let you skip; a node whose
 lesson is being written wears a spinning ring, even with its panel closed. Both graphs keep their legend beside local search: legend entries wrap and
 the search field shrinks as the browser narrows or panels open;
 on narrow 3D graph panels, ⓘ beside search holds the navigation hints (click away or press Esc to close). Paper citations highlight the current graph; graph icons open or resume that paper's thread

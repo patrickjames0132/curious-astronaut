@@ -157,7 +157,9 @@ ui/
                          seconds to come up with nothing to say so):
                          `trackOpening(label, ink, work)` shows a toast
                          until the work settles, in the ink of the card the
-                         link was clicked in; mounted once beside `<App>`
+                         link was clicked in; `trackWork(words, …)` is the
+                         same for other short work (2026-12-30), and
+                         `showFailure(words)` says it failed; mounted once beside `<App>`
                          (`main.tsx`); `openingToasts.css`
 ```
 
@@ -173,6 +175,10 @@ second** (an `animation-delay`, no timer), so an open that lands at once
 never flashes one. Who tracks: a Nova answer's read chips and figure links
 and its library citations (the shell's source-open handler), in the
 accent blue; Criticisms' and Frontier's Open in Reader, in their own inks.
+A Knowledge Graph being ranked shows one too (`trackWork`, 2026-12-30), in
+the concepts' violet: nobody pressed anything for it, and its cards are about
+to move. If it fails, `showFailure` says so in the warning ink for eight
+seconds (`FAILURE_MS`), since there is no button to say it beside.
 Verified by `test/ui/OpeningToasts.test.tsx`.
 
 ## `useSmoothWrap` — a reflow that eases (2026-12-18)

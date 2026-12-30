@@ -10,6 +10,7 @@ import {
   createMap,
   nameKey,
   withChildren,
+  withLevels,
   withSynthesis,
   type KnowledgeMap,
 } from '../../src/knowledge/model'
@@ -63,6 +64,27 @@ describe('rows', () => {
     expect(rows.get(map.rootId)).toBe(2)
     // The default order.
     expect(pyramidRows(map)).toEqual(rows)
+  })
+
+  it('starts a ranked concept on its level, never under what it needs (2026-12-30)', () => {
+    const map = withLevels(dqnCourse(), {
+      [nameKey('MDPs')]: 1,
+      [nameKey('Bellman equations')]: 2,
+      // Ranked level with what it needs: the link lifts it.
+      [nameKey('Q-learning')]: 2,
+      // Not broken down, and advanced: off the bottom row. No level 4.
+      [nameKey('Experience replay')]: 5,
+      [nameKey('Convolutional networks')]: 1,
+    })
+    const rows = pyramidRows(map)
+    expect(rows.get(nameKey('MDPs'))).toBe(0)
+    expect(rows.get(nameKey('Convolutional networks'))).toBe(0)
+    expect(rows.get(nameKey('Bellman equations'))).toBe(1)
+    expect(rows.get(nameKey('Q-learning'))).toBe(2)
+    expect(rows.get(nameKey('Experience replay'))).toBe(3)
+    expect(rows.get(map.rootId)).toBe(4)
+    // The tree's rows are the links' alone.
+    expect(pyramidRows(map, 'tree')).toEqual(pyramidRows(dqnCourse(), 'tree'))
   })
 
   it('in the tree order, puts each item just under what needs it', () => {
@@ -190,6 +212,8 @@ it('counts a concept as unsettled until it is broken down or known (v10.40.2)', 
   expect(unsettled(map, entropy)).toBe(true)
   expect(unsettled(map, map.rootId)).toBe(false)
   expect(unsettled({ ...map, known: [entropy] }, entropy)).toBe(false)
+  // Ranked: its level says where it belongs (2026-12-30).
+  expect(unsettled(withLevels(map, { [entropy]: 3 }), entropy)).toBe(false)
   // Broken down with nothing beneath it: a foundation after all.
   expect(unsettled(withChildren(map, entropy, []), entropy)).toBe(false)
 })

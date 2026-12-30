@@ -111,7 +111,7 @@ it so a thread left on its graph is not rebuilt only to be left.
 **The knowledge network's course lives on its thread** too
 (`ThreadRecord.knowledge`, v8.14.0), so it saves with the exploration like
 `tool` and `paper`. Its reducers (`knowledgeStarted`, `knowledgeExpanded`,
-`knowledgeLessonWritten`, `knowledgeKnownToggled`, `knowledgeOpened`) take an
+`knowledgeRanked`, `knowledgeLessonWritten`, `knowledgeKnownToggled`, `knowledgeOpened`) take an
 explicit `threadId` rather than acting on the active thread. A tutor call that finishes after the reader has moved on
 still lands on the course that asked for it, the same rule streamed answers
 follow in `transcript.ts`. The graph rules themselves are pure functions in

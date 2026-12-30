@@ -11,10 +11,10 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import OpeningToasts from '../../src/ui/OpeningToasts'
-import { trackOpening } from '../../src/ui/opening'
+import { FAILURE_MS, showFailure, trackOpening, trackWork } from '../../src/ui/opening'
 
 /** A promise and the hands that settle it. */
 function deferred() {
@@ -50,6 +50,33 @@ describe('OpeningToasts', () => {
       await work.promise
     })
     expect(document.querySelector('.opening-toasts')).toBeNull()
+  })
+
+  it('says other short work in its own words (2026-12-30)', async () => {
+    render(<OpeningToasts />)
+    const work = deferred()
+    act(() => {
+      void trackWork('Ranking concepts', '#a78bfa', work.promise)
+    })
+    expect(screen.getByText('Ranking concepts…')).toBeTruthy()
+    await act(async () => {
+      work.resolve()
+      await work.promise
+    })
+    expect(document.querySelector('.opening-toasts')).toBeNull()
+  })
+
+  it('says work failed, with no spinner, for a few seconds (2026-12-30)', () => {
+    vi.useFakeTimers()
+    render(<OpeningToasts />)
+    act(() => showFailure('Couldn’t rank the concepts. See logs for why.'))
+    const toast = screen.getByText('Couldn’t rank the concepts. See logs for why.')
+    expect(toast.closest('.opening-toast')?.querySelector('.opening-spin')).toBeNull()
+    act(() => vi.advanceTimersByTime(FAILURE_MS - 1))
+    expect(document.querySelector('.opening-toast')).toBeTruthy()
+    act(() => vi.advanceTimersByTime(1))
+    expect(document.querySelector('.opening-toasts')).toBeNull()
+    vi.useRealTimers()
   })
 
   it('stacks several, and takes a failed one away too', async () => {

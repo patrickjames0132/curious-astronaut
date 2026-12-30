@@ -36,12 +36,14 @@ import {
   needs,
   nextLesson,
   progress,
+  rankingOf,
   routeWhy,
   synthesisLinks,
   synthesisTarget,
   tutorPath,
   type KnowledgeMap,
   withChildren,
+  withLevels,
   withPrerequisite,
   withSynthesis,
   missingChildren,
@@ -148,6 +150,48 @@ describe('the course', () => {
       'convolutional networks',
       'playing atari',
     ])
+  })
+  it('teaches the most foundational first where the links allow (2026-12-30)', () => {
+    const map = withLevels(dqnCourse(), {
+      'q learning': 4,
+      'experience replay': 3,
+      'convolutional networks': 1,
+      'bellman equations': 2,
+      mdps: 1,
+    })
+    expect(courseOrder(map)).toEqual([
+      'convolutional networks',
+      'experience replay',
+      'mdps',
+      'bellman equations',
+      'q learning',
+      'playing atari',
+    ])
+  })
+  it('asks for a ranking of the whole course, until every concept has its level', () => {
+    const map = withLevels(dqnCourse(), { mdps: 1, gone: 2, 'playing atari': 5 })
+    expect(map.nodes['playing atari'].level).toBeUndefined()
+    expect(rankingOf(map)).toEqual({
+      title: 'Playing Atari',
+      ids: [
+        'q learning',
+        'experience replay',
+        'convolutional networks',
+        'bellman equations',
+        'mdps',
+      ],
+      concepts: [
+        { title: 'Q-learning', needs: [3, 4] },
+        { title: 'Experience replay', needs: [] },
+        { title: 'Convolutional networks', needs: [] },
+        { title: 'Bellman equations', needs: [] },
+        { title: 'MDPs', needs: [], level: 1 },
+      ],
+    })
+    // New levels take the old ones' place.
+    const ranked = withLevels(map, Object.fromEntries(rankingOf(map)!.ids.map((id) => [id, 3])))
+    expect(ranked.nodes.mdps.level).toBe(3)
+    expect(rankingOf(ranked)).toBeNull()
   })
   it('knowing an item prunes what it needs', () => {
     const map = { ...dqnCourse(), known: ['q learning'] }

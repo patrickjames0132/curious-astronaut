@@ -1322,3 +1322,38 @@ def test_a_youtube_failure_is_said_and_not_kept(client, youtube_videos, monkeypa
         patch.setattr(knowledge.tutor.videos, "find_videos", find_videos)
         assert _ask_videos(client, VIDEOS) == [("error", {"message": "The limit is used up."})]
     assert dict(_ask_videos(client, VIDEOS))["videos"]["videos"]
+
+
+def test_a_course_is_ranked_once_and_a_failure_is_a_502(client, monkeypatch):
+    asked = []
+
+    def rank(title, concepts):
+        asked.append((title, [(concept.title, concept.needs, concept.level) for concept in concepts]))
+        if title == "Broken":
+            raise RuntimeError("boom")
+        return [3, 1]
+
+    monkeypatch.setattr(knowledge.ranker, "rank", rank)
+    body = {
+        "title": "Playing Atari",
+        "concepts": [{"title": "Q-learning", "needs": [1]}, {"title": "MDPs", "needs": [], "level": 1}],
+    }
+    for _ in range(2):
+        assert client.post("/api/knowledge/rank", json=body).get_json() == {"levels": [3, 1]}
+    assert asked == [("Playing Atari", [("Q-learning", [1], None), ("MDPs", [], 1)])]
+    assert client.post("/api/knowledge/rank", json={**body, "title": "Broken"}).status_code == 502
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"title": "Paper", "concepts": []},
+        {"title": "", "concepts": [{"title": "MDPs"}]},
+        {"title": "Paper", "concepts": [{"title": "MDPs", "needs": [1]}]},
+        {"title": "Paper", "concepts": [{"title": "MDPs", "level": 6}]},
+        {"title": "Paper", "concepts": ["MDPs"]},
+    ],
+)
+def test_a_malformed_ranking_is_a_400(client, body):
+    assert client.post("/api/knowledge/rank", json=body).status_code == 400

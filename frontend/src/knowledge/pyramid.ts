@@ -69,7 +69,11 @@ export function beneath(map: KnowledgeMap, nodeId: string): string[] {
  * the top row on its own. One pass, or two for the tree order:
  *
  * 1. **Height**: an item that needs nothing starts on row 0, and every other
- *    item one row above the highest thing beneath it.
+ *    item one row above the highest thing beneath it. In the foundations
+ *    order a ranked concept (`level`, 2026-12-30) starts on its level's row
+ *    instead, so an advanced one not broken down yet isn't on the bottom.
+ *    The links still win: it is raised over anything it needs, never put
+ *    under it. Rows left empty are closed up.
  * 2. **Raised to what needs it** (the tree order; Patrick, at the first
  *    browser round, the only order until v9.94.0): from
  *    the top down, each item rises to sit just one row under the lowest item
@@ -95,7 +99,9 @@ export function pyramidRows(
     if (visiting.has(id)) return 0
     visiting.add(id)
     const below = beneath(map, id)
-    const row = below.length ? 1 + Math.max(...below.map(rowOf)) : 0
+    const height = below.length ? 1 + Math.max(...below.map(rowOf)) : 0
+    const level = order === 'foundations' ? map.nodes[id]?.level : undefined
+    const row = Math.max(height, (level ?? 1) - 1)
     visiting.delete(id)
     rows.set(id, row)
     return row
@@ -107,7 +113,11 @@ export function pyramidRows(
     ...[...rows].filter(([id]) => id !== map.rootId).map(([, row]) => row),
   )
   rows.set(map.rootId, Math.max(rows.get(map.rootId) ?? 0, highest + 1))
-  if (order === 'foundations') return rows
+  if (order === 'foundations') {
+    const used = [...new Set(rows.values())].sort((left, right) => left - right)
+    const closed = new Map(used.map((row, index) => [row, index]))
+    return new Map([...rows].map(([id, row]) => [id, closed.get(row)!]))
+  }
 
   const above = new Map<string, string[]>()
   for (const id of rows.keys())
@@ -210,7 +220,8 @@ export function skippedItems(map: KnowledgeMap): Set<string> {
  * Whether a concept's row is only where it stands so far (v10.40.2): not
  * broken down, it sits low because nothing beneath it is known, not because
  * it is a foundation. One the reader knows is settled: what is beneath it
- * doesn't matter to them.
+ * doesn't matter to them. So is a ranked one (2026-12-30): its level says
+ * where it belongs.
  *
  * @param map The course.
  * @param nodeId The item.
@@ -218,5 +229,5 @@ export function skippedItems(map: KnowledgeMap): Set<string> {
  */
 export function unsettled(map: KnowledgeMap, nodeId: string): boolean {
   const node = map.nodes[nodeId]
-  return node?.kind === 'concept' && !node.expanded && !map.known.includes(nodeId)
+  return node?.kind === 'concept' && !node.expanded && !node.level && !map.known.includes(nodeId)
 }

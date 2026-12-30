@@ -212,6 +212,17 @@ def test_a_config_from_before_the_briefer_writes_on_the_researchers_model():
     assert writer.model == "openai:gpt-5.4" and writer.extras == {}
 
 
+def test_a_config_from_before_the_ranker_gets_its_own_quick_model():
+    """The ranker's entry doesn't take the tutor's model, which may be a slow one."""
+    cfg = example_config()
+    cfg["llm"]["agents"] = [agent for agent in cfg["llm"]["agents"] if agent["id"] != "ranker"]
+    for agent in cfg["llm"]["agents"]:
+        if agent["id"] == "tutor":
+            agent["model"] = "google:gemini-4-neon"
+    (ranker,) = [agent for agent in Config.model_validate(cfg).llm.agents if agent.id == "ranker"]
+    assert ranker.model == "anthropic:claude-sonnet-5-6" and ranker.extras == {}
+
+
 def test_a_config_from_before_the_visualizer_draws_visuals_on_the_tutors_model():
     """v10.1.0 split the visualizer off the tutor; a config.json without its
     entry gets one carrying the tutor's model, so visuals keep the model they

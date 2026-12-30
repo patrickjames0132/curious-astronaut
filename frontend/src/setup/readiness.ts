@@ -26,6 +26,8 @@ export const FEATURE_AGENTS = {
   nova: ['researcher', 'lecturer'],
   /** The Knowledge Graph's breakdowns and lessons. */
   knowledge: ['tutor'],
+  /** The Knowledge Graph's levels, foundational to advanced (2026-12-30). */
+  ranking: ['ranker'],
   /** Criticisms: the researcher groups and places, the summarizer judges. */
   reviews: ['researcher', 'summarizer'],
   /** The detail panel's generated TL;DR. */

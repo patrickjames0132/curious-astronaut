@@ -13,7 +13,9 @@ it in v8.17.0) and the caching.
 Since v8.25.0 it also names the concept behind a passage the reader
 highlighted in a lesson (``/api/knowledge/phrase``, the lesson's "Expand"),
 and since v8.44.0 finds where in the paper each of the course's concepts is
-needed (``/api/knowledge/place``), for the Reader's margin notes.
+needed (``/api/knowledge/place``), for the Reader's margin notes. The
+``ranker`` agent levels a course from foundational to advanced
+(``/api/knowledge/rank``), for the pyramid's rows and the teaching order.
 The course's assistant, which answers over the course, is the one assistant
 in its ``knowledge`` view: ``/api/assistant`` in ``routes/agents.py``.
 
@@ -48,7 +50,7 @@ from pydantic import ValidationError
 
 from ..agents import events, factory, streams, traversal
 from ..agents.failures import failure_message
-from ..agents.orchestrators import summarizer, tutor
+from ..agents.orchestrators import ranker, summarizer, tutor
 from ..integrations import arxiv, youtube
 from ..services.graph import Provider
 from ..services.reader import contents as contents_service
@@ -321,6 +323,53 @@ def api_expand() -> ResponseReturnValue:
     dumped = [child.model_dump() for child in children]
     cache.set(key, dumped)
     return jsonify({"children": dumped})
+
+
+#: The most concepts one ranking reads.
+RANK_LIMIT = 200
+
+
+@bp.post("/api/knowledge/rank")
+def api_rank() -> ResponseReturnValue:
+    """Rank a course's concepts from foundational to advanced.
+
+    The pyramid's rows and the teaching order: the ``ranker`` agent reads
+    every concept and its links in one call and levels them all. Cached permanently like the rest of a course, by the ranker's
+    model too, since another one may rank it differently.
+
+    Body:
+        ``{title, concepts: [{title, needs: [index], level?}]}``: the paper's
+        title and the course's concepts, each with the ones it needs by their
+        index in the list, and the level it had, if any, as a guide.
+
+    Returns:
+        ``{levels: [int]}``, 1 (foundational) to ``ranker.TOP_LEVEL``, one per
+        concept in the order given; HTTP 400 for a malformed body, 502 when
+        the model fails.
+    """
+    payload = request.get_json(silent=True) or {}
+    title = str(payload.get("title") or "").strip()
+    raw = payload.get("concepts")
+    if not title or not isinstance(raw, list) or not 0 < len(raw) <= RANK_LIMIT:
+        return jsonify({"error": "title and concepts are required"}), 400
+    try:
+        concepts = [ranker.Concept.model_validate(concept) for concept in raw]
+    except ValidationError:
+        return jsonify({"error": "concepts are malformed"}), 400
+    if any(not 0 <= index < len(concepts) for concept in concepts for index in concept.needs):
+        return jsonify({"error": "concepts are malformed"}), 400
+    model = factory.agent_entry(ranker.AGENT_ID).model
+    key = "ranker:rank:v1:" + _digest([model, title, [concept.model_dump() for concept in concepts]])
+    cached = cache.get(key)
+    if cached is not None:
+        return jsonify({"levels": cached})
+    try:
+        levels = ranker.rank(title, concepts)
+    except Exception as error:
+        log.exception("ranking the course failed for %r", title)
+        return jsonify({"error": failure_message("rank the course", error)}), 502
+    cache.set(key, levels)
+    return jsonify({"levels": levels})
 
 
 #: The longest concept name a widget is asked for.

@@ -454,6 +454,7 @@ agents/
     researcher/        ← an agent: main.py, tools.py, config.py, README.md
     reviewer/          ← two agents: main.py, config.py, README.md
     figure_scout/     ← an agent: main.py, config.py, README.md (v9.64.0)
+    ranker/            ← an agent: main.py, config.py, README.md (2026-12-30)
     summarizer/        ← an agent: main.py, config.py, README.md
     tutor/             ← an agent: main.py, config.py, README.md
   workers/           ← tier 2: one source each, one question each

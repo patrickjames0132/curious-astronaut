@@ -36,7 +36,7 @@ const ORDERS: { order: PyramidOrder; label: string; title: string }[] = [
     order: 'foundations',
     label: 'Foundations',
     title:
-      'Stack by how foundational each concept is: what needs nothing on the bottom row, the paper on top, an arrow up the side. A dashed bottom edge means not broken down yet, so it may move up',
+      'Stack by how foundational each concept is, as Nova ranks them: starting points on the bottom row, the paper on top, an arrow up the side',
   },
   {
     order: 'tree',

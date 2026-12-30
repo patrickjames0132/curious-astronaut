@@ -23,6 +23,7 @@ knowledge/
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
   look.ts               — shared by the views: colours, sizes, labels, stable data, clicks
   pyramid.ts            — the pyramid's rows (Foundations or Tree), their order, and what the check-offs skip (v8.42.0)
+  useRanking.ts         — has new concepts ranked, foundational to advanced (2026-12-30)
   cards.ts              — the pyramid's cards: layout, summary, lead-image cache (v9.79.0)
   bubbles.ts            — the Graph view's speech bubbles: geometry, fade, painting (v9.82.0)
   useLessons.ts         — lesson streaming that outlives the tool's mount
@@ -71,7 +72,9 @@ knowledge/
   explained to the tutor (`tutorPath`, `routeWhy`) along its most direct
   route from the paper.
 - **Teaching order is a post-order walk** from the paper: each item after
-  everything it needs, a shared concept once, the paper last. A known item
+  everything it needs, a shared concept once, the paper last. Among the
+  things one item needs, the most foundational comes first (its `level`,
+  2026-12-30; see "Ranked, foundational to advanced"). A known item
   counts as done and **prunes what it needs**. "Next lesson" is the next
   unchecked item in that order, wrapping round.
 - **The saved shape is versioned** (`version: 3`). A course saved in any
@@ -314,10 +317,27 @@ by height above the foundations.
   read as Foundational and a chapter with many levels as Advanced.
 - **What isn't settled says so** (`unsettled`, v10.40.2). A row is the longest
   chain beneath an item *on the graph so far*, so a concept not broken down
-  sits on the bottom row however advanced it is. In the Foundations order its
+  sits on the bottom row however advanced it is. Since 2026-12-30 that is only
+  true of a concept with no `level` yet (being ranked, or no model to rank
+  it), so the mark and its legend entry show only then. In the Foundations order its
   card's bottom edge is dashed (`traceOpenCard`), with a legend entry; broken
   down, it moves up or stays, a foundation after all. Never one the reader
   knows. Not in the Tree or the Graph, whose rows claim nothing.
+- **Ranked, foundational to advanced** (2026-12-30, Patrick: building
+  intuition from baby steps was the pyramid's original point). When a
+  breakdown lands, `useRanking` sends the course's titles and links to the
+  `ranker` agent (its README has the trial and the decisions), and
+  `knowledgeRanked` saves a `level` of 1 to 5 on each concept (`rankingOf`,
+  `withLevels`). In the Foundations order a concept starts on its level's row;
+  **the links win**, raising it over anything it needs, and empty rows close
+  up. The Tree ignores levels, and a course by Contents is never ranked. It
+  asks only while a concept has no level, so a course from before is ranked
+  once when opened. It waits for breakdowns in flight, and for a tour, which
+  must never cost anything. While it runs, a toast in the window's corner
+  says so (`trackWork`, `ui/opening.ts`), in every view, since Next lesson
+  follows the levels too. A failure says so there for a few seconds, points
+  to the logs, and is not retried until the
+  course changes or is opened again.
 - **The depth arrow** (`.knowledge-depth` in `KnowledgeNetwork`, v9.94.0):
   in the Foundations order only, since only there do rows mean depth, with a
   tooltip on its labels saying how to read it (v10.40.2). A

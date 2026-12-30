@@ -21,6 +21,8 @@ orchestrators/
   sentinel/       — Nova keeps watch (v10.10.0): from what's new around an
                     exploration's papers, the few that matter, with a why
   tutor/          — the knowledge network: prerequisites and their lessons
+  ranker/         — one-shot: levels a course's concepts, foundational to
+                    advanced (2026-12-30)
   router/         — which of the two a typed message wants
 ```
 
