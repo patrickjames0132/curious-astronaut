@@ -255,8 +255,8 @@ same.
 
 **In the Knowledge Graph** (step 3, v10.1.0): a finished lesson's footer
 has **✦ Show me**. Nova draws the concept from its lesson (the text without
-image markers) and the visual sits **in the lesson**, after what it
-teaches and before "How it fits in"; ⤢ on its bar opens it **full screen**
+image markers) and the visual sits **in the lesson**, under its own
+**Interactive visual** heading after the lesson's text (v10.40.3); ⤢ on its bar opens it **full screen**
 (`VisualModal.tsx`, centred at the kit's width over the app; the ✕ sits at
 the end of Nova's bar, and Escape closes it without reaching the graph's
 Escape). Drawn on request only. Patrick

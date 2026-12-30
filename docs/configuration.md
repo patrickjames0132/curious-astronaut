@@ -51,7 +51,8 @@ because those are chat/tool-use credentials, not graph data sources).
   it) or in the first-run setup. Free from
   [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com)
   (turn on the YouTube Data API v3, then create an API key). The default quota
-  is 100 searches a day, and a lesson uses one or two, once. Videos are
+  is 100 searches a day, and a lesson uses one or two, once (a section only when you press
+  **Find YouTube Videos**). Videos are
   YouTube's, under its [Terms of Service](https://www.youtube.com/t/terms) and
   [Google's Privacy Policy](https://policies.google.com/privacy).
 

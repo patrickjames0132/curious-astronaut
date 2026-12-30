@@ -273,6 +273,9 @@ export function fitNeeds(map: KnowledgeMap, nodeId: string): string[] {
  */
 export function fitIsStale(map: KnowledgeMap, nodeId: string): boolean {
   const node = map.nodes[nodeId]
+  // A section's summary says where it sits in its document (v10.40.3), which
+  // the course's changes don't touch.
+  if (node?.kind === 'section' && node.writer !== 'tutor') return false
   if (!node?.lesson || !node.fitFor || splitLesson(node.lesson).fit === null) return false
   const now = fitNeeds(map, nodeId)
   return now.length > 0 && now.join('|') !== node.fitFor.join('|')

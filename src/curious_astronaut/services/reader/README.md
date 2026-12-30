@@ -96,7 +96,9 @@ section's text (`sections.text_sections`), at most `PART_CHARS`. With
 the render's section with every section inside it, uncut.
 
 `titles_inside(paper, arxiv_id, provider, ref)` names the parts directly
-inside one, so its summary covers each.
+inside one, so its summary covers each. `outline_around(...)` gives the top
+level and whatever sits beside the part on the way down to it, for the
+summary's "How it fits in" (v10.40.3).
 
 `part_figures(paper, arxiv_id, provider, part, title)` lists the figures that
 appear in one part, for its summary: exact from a render, by page from a PDF

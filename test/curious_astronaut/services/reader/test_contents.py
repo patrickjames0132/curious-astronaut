@@ -75,6 +75,18 @@ def test_a_books_contents_nest_with_their_pages(monkeypatch):
     ]
     assert contents.titles_inside("source:sutton", "", "s2", "pdf:4") == []
 
+    # The outline around one (v10.40.3): what sits beside it on the way down,
+    # never another chapter's sections.
+    assert contents.outline_around("source:sutton", "", "s2", "pdf:4") == [
+        "- I Tabular Solution Methods",
+        "  - Multi-armed Bandits",
+        "    - A k-armed Bandit Problem  <- THIS SECTION",
+        "    - Incremental Implementation",
+        "  - Monte Carlo Methods",
+        "- II Approximate Solution Methods",
+    ]
+    assert contents.outline_around("source:sutton", "", "s2", "pdf:99") == []
+
 
 def test_exercises_go_with_everything_under_them(monkeypatch):
     _pdf(

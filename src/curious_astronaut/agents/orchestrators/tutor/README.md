@@ -517,11 +517,16 @@ flow, across four files:
 
 1. The panel shows a finished lesson and asks `POST /api/knowledge/videos`
    (`LessonVideos.tsx`). Only a lesson on screen asks, so a course written in
-   the background spends no searches.
+   the background spends no searches. A section only checks what was chosen
+   before (`kept_only`) and searches on **Find YouTube Videos** (v10.40.3, Patrick):
+   a book has a hundred sections, and a day has 100 searches.
 2. `find_videos` runs the tutor with one tool, `search_videos`, at most
    twice. It numbers what YouTube returned, and the tutor answers with
    numbers and a sentence each. It never writes a link, so it can't invent a
-   video. It may choose none, but not without searching.
+   video. It may choose none, but not without searching. It says each step
+   as it goes ("Searching YouTube for …", "Comparing 10 videos…"), the
+   route streams them, and the panel shows them on the lesson's own
+   `StepLine` (v10.40.3).
 3. The route keeps the choice for good, by idea and course: **only ids and
    the tutor's sentences**. Titles, lengths and channels belong to YouTube,
    whose policies let nobody store them past 30 days, so

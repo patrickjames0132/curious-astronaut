@@ -39,10 +39,10 @@ import type { AnswerFigure } from '../api'
 import FigCard from '../figures/FigCard'
 import LessonGrounding from './LessonGrounding'
 import LessonVideos from './LessonVideos'
+import StepLine from './StepLine'
 import { splitAnswer, splitLead } from '../figures/split'
 import PinButton from '../ui/PinButton'
 import Fold from '../ui/Fold'
-import QuickResponse from '../ui/QuickResponse'
 import AnswerMarkdown from '../teacher/transcript/AnswerMarkdown'
 import { usePresence } from '../ui/usePresence'
 import { useResizablePanel } from '../ui/useResizablePanel'
@@ -323,76 +323,6 @@ export function MenuIcon({ name }: { name: keyof typeof MENU_ICONS }) {
         <path key={path} d={path} />
       ))}
     </svg>
-  )
-}
-
-/**
- * What the tutor is doing (v8.24.0): one line, each new step rising in from
- * below in place of the last (Patrick: like a chat app's "thinking" line;
- * ported from the parked `feature/visuals`), cut short with an ellipsis. A
- * click unfolds every step so far, the tutor's train of thought, as plain
- * lines (the researcher's trace, without its chips).
- *
- * It opens from the first step, the one on the line included (v8.32.1).
- * Listing only the steps before it left the toggle disabled until a second
- * arrived, and the first, the opening image search, is the longest wait.
- *
- * @param props Component props.
- * @param props.text The step now.
- * @param props.steps Every step so far, oldest first.
- * @param props.onQuick Give up on the images and have the lesson now, when
- *   that is still on offer.
- * @returns The line.
- */
-function StepLine({
-  text,
-  steps = [],
-  onQuick,
-}: {
-  text: string
-  steps?: string[]
-  onQuick?: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className={`lesson-step${open ? ' open' : ''}`}>
-      <div className="lesson-step-row">
-        <span className="spin" />
-        <button
-          type="button"
-          className="lesson-step-toggle"
-          onClick={() => setOpen((previous) => !previous)}
-          aria-expanded={open}
-          title={open ? 'Hide the steps' : 'Show every step so far'}
-          disabled={!steps.length}
-        >
-          {/* Keyed by its words, so each new step mounts and plays the rise. */}
-          <span key={text} className="lesson-step-text" aria-live="polite">
-            {text}
-          </span>
-          {/* After the words (v8.26.0): before them, it sat against the
-              spinner as two odd marks side by side. */}
-          {steps.length > 0 && (
-            <span className={`trace-caret${open ? ' open' : ''}`} aria-hidden="true">
-              ▸
-            </span>
-          )}
-        </button>
-        {onQuick && (
-          <QuickResponse
-            onClick={onQuick}
-            title="Skip the image search: the lesson now, from Nova's own knowledge"
-          />
-        )}
-      </div>
-      {open && steps.length > 0 && (
-        <ol className="lesson-steps" aria-label="Steps so far">
-          {steps.map((step, index) => (
-            <li key={index}>{step}</li>
-          ))}
-        </ol>
-      )}
-    </div>
   )
 }
 
@@ -997,13 +927,6 @@ export default function KnowledgePanel({
                   <FigCard figure={figure} onEnlarge={onEnlarge} onInteractive={onInteractive} />
                 </div>
               ))}
-              {/* Its interactive visual (v10.1.0), after what the lesson
-                  teaches and before how it fits in. */}
-              {node.lesson && visual && (
-                <div className="lesson-visual" ref={visualRef}>
-                  {visual}
-                </div>
-              )}
               {fit !== null && (
                 <aside className="lesson-fit" aria-label="How it fits in">
                   <h3>How it fits in</h3>
@@ -1015,12 +938,25 @@ export default function KnowledgePanel({
                   )}
                 </aside>
               )}
-              {canRewrite && node.lesson && (
-                <LessonVideos item={stepOf(node)} path={videoPath} lesson={node.lesson} />
-              )}
               {/* What it built on: the reader's library (v9.76.0), the paper (v10.27.0). */}
               {node.lesson && (
                 <LessonGrounding grounding={node.grounding} onOpenPaper={onOpenPaper} />
+              )}
+              {/* Its interactive visual (v10.1.0): with the videos, after the
+                  lesson and what it was grounded in (v10.40.3, Patrick). */}
+              {node.lesson && visual && (
+                <section className="lesson-visual" aria-label="Interactive visual" ref={visualRef}>
+                  <h3>Interactive visual</h3>
+                  {visual}
+                </section>
+              )}
+              {canRewrite && node.lesson && (
+                <LessonVideos
+                  item={stepOf(node)}
+                  path={videoPath}
+                  lesson={node.lesson}
+                  folded={footFolded}
+                />
               )}
             </>
           ) : (
@@ -1180,11 +1116,12 @@ export default function KnowledgePanel({
         )}
         {/* Show me (v10.1.0, Patrick): Nova draws the concept as an
             interactive visual, grounded in this lesson, embedded in it.
-            Once the lesson is written, and until it has a visual. */}
+            Once the lesson is written, and until it has a visual. In the
+            left corner since v10.40.3 (Patrick), where Stop writing was. */}
         {onShowVisual && node.lesson && !draft && !visual && (
           <button
             type="button"
-            className="lesson-action lesson-show"
+            className="lesson-action lesson-corner lesson-show"
             onClick={() => {
               showAsked.current = true
               onShowVisual(node.id)
@@ -1193,7 +1130,7 @@ export default function KnowledgePanel({
             aria-label="✦ Show me"
           >
             <span aria-hidden="true">✦</span>
-            {!footFolded && ' Show me'}
+            {!footFolded && 'Show me'}
           </button>
         )}
         {expanding ? (

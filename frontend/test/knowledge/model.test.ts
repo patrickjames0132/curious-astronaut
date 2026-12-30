@@ -638,6 +638,17 @@ describe('a lesson\'s "How it fits in" section', () => {
     expect(fitIsStale(written, 'q learning')).toBe(false)
     const shared = withChildren(written, 'experience replay', [concept('Q-learning')])
     expect(fitIsStale(shared, 'q learning')).toBe(true)
+    // A section's summary says where it sits in its document, which no
+    // change to the course touches (v10.40.3); the tutor's lesson on one is any lesson.
+    const asSection = (writer?: 'tutor') => ({
+      ...shared,
+      nodes: {
+        ...shared.nodes,
+        'q learning': { ...shared.nodes['q learning'], kind: 'section' as const, writer },
+      },
+    })
+    expect(fitIsStale(asSection(), 'q learning')).toBe(false)
+    expect(fitIsStale(asSection('tutor'), 'q learning')).toBe(true)
     // A lesson from before the section, or one that doesn't know what it was for, is left be.
     const legacy = {
       ...shared,

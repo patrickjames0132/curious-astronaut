@@ -2018,6 +2018,10 @@ it('draws a concept’s visual in its lesson, in the background, and keeps it on
     lesson: 'Q-learning explained.',
     fresh: undefined,
   })
+  // Under its own heading, after the lesson (v10.40.3).
+  const heading = screen.getByRole('heading', { name: 'Interactive visual' })
+  const text = screen.getByText('Q-learning explained.')
+  expect(text.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   // The status line holds what Nova is doing and what it's drawing apart.
   await waitFor(() =>
     expect(document.querySelector('.vis-shell-status .vis-status-text')?.textContent).toMatch(

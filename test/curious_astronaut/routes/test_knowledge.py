@@ -1119,8 +1119,9 @@ def test_a_sections_lesson_is_the_summarizers_unless_the_tutor_is_asked_for(clie
     given = []
     reads = []
 
-    def summary(title, section, figures, *, words, limit, inside=None):
+    def summary(title, section, figures, *, words, limit, inside=None, outline=None):
         given.append((title, section.text, section.place, [figure.key for figure in figures], limit))
+        assert outline == ["- Multi-armed Bandits  <- THIS SECTION", "- MDPs"]
         yield events.Token(text="A summary.")
         yield tutor.LessonSummary(text="Bandits.")
 
@@ -1136,6 +1137,11 @@ def test_a_sections_lesson_is_the_summarizers_unless_the_tutor_is_asked_for(clie
     monkeypatch.setattr(knowledge.summarizer, "section_summary", summary)
     monkeypatch.setattr(knowledge.contents_service, "part_text", part_text)
     monkeypatch.setattr(knowledge.contents_service, "part_figures", lambda *args: [figure])
+    monkeypatch.setattr(
+        knowledge.contents_service,
+        "outline_around",
+        lambda *args: ["- Multi-armed Bandits  <- THIS SECTION", "- MDPs"],
+    )
     monkeypatch.setattr(knowledge.tutor, "library_passages", no_library)
     body = {
         "item": {"title": "Multi-armed Bandits", "kind": "section", "section": "pdf:12"},
@@ -1176,7 +1182,7 @@ def test_a_sections_lesson_is_the_summarizers_unless_the_tutor_is_asked_for(clie
 def test_a_summary_goes_on_without_figures_that_cant_be_read(client, monkeypatch):
     given = []
 
-    def summary(title, section, figures, *, words, limit, inside=None):
+    def summary(title, section, figures, *, words, limit, inside=None, outline=None):
         given.append(figures)
         yield events.Token(text="A summary.")
 
@@ -1195,7 +1201,7 @@ def test_a_summary_goes_by_the_summarizers_own_settings(client, monkeypatch):
     """v10.38.0: never the tutor's, and a new length writes a new summary."""
     given = []
 
-    def summary(title, section, figures, *, words, limit, inside=None):
+    def summary(title, section, figures, *, words, limit, inside=None, outline=None):
         given.append((words, limit))
         yield events.Token(text="A summary.")
 
@@ -1224,6 +1230,21 @@ VIDEOS = {
 }
 
 
+def _ask_videos(client, body):
+    """Ask for a lesson's videos.
+
+    Args:
+        client: The test client.
+        body: The request body.
+
+    Returns:
+        The stream's frames, as ``(event, data)``.
+    """
+    frames = client.post("/api/knowledge/videos", json=body).get_data(as_text=True)
+    lines = [frame.split("\n") for frame in frames.strip().split("\n\n")]
+    return [(event[7:], json.loads(data[6:])) for event, data in lines]
+
+
 @pytest.fixture
 def youtube_videos(monkeypatch):
     """A keyed YouTube where every video exists; yields ``(finds, gone)``."""
@@ -1237,9 +1258,10 @@ def youtube_videos(monkeypatch):
             for video_id in ids if video_id not in gone
         ]
 
-    def find_videos(item, path, lesson):
+    def find_videos(item, path, lesson, chosen):
         finds.append((item.title, lesson))
-        return [tutor.videos.LessonVideo(id=f"video{len(finds)}", why="Shows it.")]
+        yield tutor.images.Step(text="Searching…")
+        chosen.append(tutor.videos.LessonVideo(id=f"video{len(finds)}", why="Shows it."))
 
     monkeypatch.setattr(knowledge.youtube, "details", details)
     monkeypatch.setattr(knowledge.tutor.videos, "find_videos", find_videos)
@@ -1248,27 +1270,40 @@ def youtube_videos(monkeypatch):
 
 def test_a_lessons_videos_are_chosen_once_even_when_it_is_rewritten(client, youtube_videos):
     finds, _gone = youtube_videos
-    first = client.post("/api/knowledge/videos", json=VIDEOS).get_json()
-    assert first == {"videos": [{"id": "video1", "title": "Q", "channel": "C", "seconds": 60,
-                                 "published": "2020-01-01", "views": 5, "why": "Shows it."}]}
-    again = client.post("/api/knowledge/videos", json={**VIDEOS, "lesson": "Rewritten."})
-    assert again.get_json() == first
+    step, *found = _ask_videos(client, VIDEOS)
+    assert step == ("step", {"text": "Searching…"})
+    assert found == [
+        ("videos", {"videos": [{"id": "video1", "title": "Q", "channel": "C", "seconds": 60,
+                                "published": "2020-01-01", "views": 5, "why": "Shows it."}]}),
+        ("done", {}),
+    ]
+    assert _ask_videos(client, {**VIDEOS, "lesson": "Rewritten."}) == found
     assert finds == [("Q-learning", "The lesson.")]
 
 
 def test_videos_taken_down_since_are_replaced(client, youtube_videos):
     finds, gone = youtube_videos
-    client.post("/api/knowledge/videos", json=VIDEOS)
+    _ask_videos(client, VIDEOS)
     gone.add("video1")
-    (video,) = client.post("/api/knowledge/videos", json=VIDEOS).get_json()["videos"]
+    (video,) = dict(_ask_videos(client, VIDEOS))["videos"]["videos"]
     assert video["id"] == "video2" and len(finds) == 2
+
+
+def test_a_section_only_checks_what_was_kept_until_asked(client, youtube_videos):
+    finds, _gone = youtube_videos
+    kept_only = {**VIDEOS, "kept_only": True}
+    assert _ask_videos(client, kept_only) == [("videos", {"videos": None}), ("done", {})]
+    assert finds == []
+    _step, *found = _ask_videos(client, VIDEOS)
+    assert _ask_videos(client, kept_only) == found
+    assert len(finds) == 1
 
 
 def test_finding_no_video_is_remembered(client, youtube_videos, monkeypatch):
     calls = []
     monkeypatch.setattr(knowledge.tutor.videos, "find_videos", lambda *_args: calls.append(1) or [])
     for _ask in range(2):
-        assert client.post("/api/knowledge/videos", json=VIDEOS).get_json() == {"videos": []}
+        assert _ask_videos(client, VIDEOS) == [("videos", {"videos": []}), ("done", {})]
     assert len(calls) == 1
 
 
@@ -1285,6 +1320,5 @@ def test_a_youtube_failure_is_said_and_not_kept(client, youtube_videos, monkeypa
 
     with monkeypatch.context() as patch:
         patch.setattr(knowledge.tutor.videos, "find_videos", find_videos)
-        failed = client.post("/api/knowledge/videos", json=VIDEOS)
-        assert (failed.status_code, failed.get_json()) == (502, {"error": "The limit is used up."})
-    assert client.post("/api/knowledge/videos", json=VIDEOS).get_json()["videos"]
+        assert _ask_videos(client, VIDEOS) == [("error", {"message": "The limit is used up."})]
+    assert dict(_ask_videos(client, VIDEOS))["videos"]["videos"]

@@ -606,6 +606,46 @@ def _shown(chosen: list[dict[str, str]]) -> list[dict[str, Any]]:
             for video in youtube.details(list(why))]
 
 
+def _videos(
+    key: str, item: tutor.Step, path: list[tutor.Step], lesson: str, *, kept_only: bool
+) -> Iterator[str]:
+    """Stream a lesson's videos, choosing them when none are kept.
+
+    Args:
+        key: The choice's cache key.
+        item: The lesson's subject.
+        path: The course path above it, root first.
+        lesson: The lesson.
+        kept_only: Never search: with nothing kept, ``videos`` is null.
+
+    Yields:
+        ``step`` frames, ``videos`` and ``done``; or ``error``.
+    """
+    try:
+        kept = cache.get(key)
+        videos: list[dict[str, Any]] | None = _shown(kept) if kept else []
+        if not videos and cache.get(key, max_age=NO_VIDEOS_SECONDS) != []:
+            if kept_only:
+                yield sse("videos", {"videos": None})
+                yield sse("done", {})
+                return
+            chosen: list[tutor.videos.LessonVideo] = []
+            for step in tutor.videos.find_videos(item, path, lesson, chosen):
+                yield sse("step", {"text": step.text})
+            picks = [pick.model_dump() for pick in chosen]
+            cache.set(key, picks)
+            videos = _shown(picks)
+    except youtube.YouTubeError as error:
+        yield sse("error", {"message": str(error)})
+        return
+    except Exception as error:
+        log.exception("lesson videos failed for %r", item.title)
+        yield sse("error", {"message": failure_message("find videos", error)})
+        return
+    yield sse("videos", {"videos": videos})
+    yield sse("done", {})
+
+
 @bp.post("/api/knowledge/videos")
 def api_videos() -> ResponseReturnValue:
     """The YouTube videos that go with a lesson (v10.40.0).
@@ -617,12 +657,17 @@ def api_videos() -> ResponseReturnValue:
     out; when all of them have, the tutor looks again.
 
     Body:
-        ``{item: {title, kind}, path: [{title, kind}], lesson}``.
+        ``{item: {title, kind}, path: [{title, kind}], lesson, kept_only?}``.
+        ``kept_only`` (v10.40.3) answers from what was chosen before and never
+        searches, for a section, whose reader asks for the search.
 
     Returns:
-        ``{videos: [{id, title, channel, published, seconds, views, why}]}``,
-        empty when none teaches the idea; HTTP 400 for a malformed body, 503
-        without a YouTube key, 502 when YouTube or the model fails.
+        SSE since v10.40.3: ``step`` frames while the tutor looks, then
+        ``videos`` (``{videos: [{id, title, channel, published, seconds,
+        views, why}]}``, empty when none teaches the idea, null when
+        ``kept_only`` finds none chosen yet) and ``done``; or
+        ``error`` when YouTube or the model fails. HTTP 400 for a malformed
+        body, 503 without a YouTube key.
     """
     payload = request.get_json(silent=True) or {}
     lesson = str(payload.get("lesson") or "").strip()
@@ -641,19 +686,9 @@ def api_videos() -> ResponseReturnValue:
     # By the idea and the course's root, not the lesson or the whole path: a
     # rewritten lesson or a rearranged course shouldn't spend another search.
     key = "tutor:videos:v1:" + _digest([item.model_dump(), path[0].title if path else ""])
-    try:
-        kept = cache.get(key)
-        videos = _shown(kept) if kept else []
-        if not videos and cache.get(key, max_age=NO_VIDEOS_SECONDS) != []:
-            chosen = [pick.model_dump() for pick in tutor.videos.find_videos(item, path, lesson)]
-            cache.set(key, chosen)
-            videos = _shown(chosen)
-    except youtube.YouTubeError as error:
-        return jsonify({"error": str(error)}), 502
-    except Exception as error:
-        log.exception("lesson videos failed for %r", item.title)
-        return jsonify({"error": failure_message("find videos", error)}), 502
-    return jsonify({"videos": videos})
+    return sse_response(
+        _videos(key, item, path, lesson, kept_only=payload.get("kept_only") is True)
+    )
 
 
 #: How a library source names itself as a course's paper (2026-12-22): its
@@ -900,6 +935,7 @@ def _section_summary(payload: dict, raw_item: dict, title: str) -> Response | No
     try:
         text, part = contents_service.part_text(course_paper, arxiv_id, provider, ref, whole=True)
         inside = contents_service.titles_inside(course_paper, arxiv_id, provider, ref)
+        outline = contents_service.outline_around(course_paper, arxiv_id, provider, ref)
     except Exception:
         log.warning("section read failed for %s %s", course_paper, ref, exc_info=True)
         return None
@@ -916,7 +952,7 @@ def _section_summary(payload: dict, raw_item: dict, title: str) -> Response | No
         except Exception:
             log.warning("section figures failed for %s %s", course_paper, ref, exc_info=True)
     section = tutor.SectionRead(text=text, document=document, place=_section_place(part))
-    key = "summarizer:section:v2:" + _digest(
+    key = "summarizer:section:v3:" + _digest(
         [
             words,
             limit,
@@ -926,6 +962,7 @@ def _section_summary(payload: dict, raw_item: dict, title: str) -> Response | No
             section.place,
             _digest([text]),
             [figure.key for figure in figures],
+            outline,
         ]
     )
     cached = None if payload.get("fresh") is True else cache.get(key)
@@ -934,7 +971,7 @@ def _section_summary(payload: dict, raw_item: dict, title: str) -> Response | No
             key,
             cached,
             summarizer.section_summary(
-                title, section, figures, words=words, limit=limit, inside=inside
+                title, section, figures, words=words, limit=limit, inside=inside, outline=outline
             ),
         )
     )

@@ -17,6 +17,7 @@ knowledge/
                           (the find bar, bottom-right, is ../graph/controls/FindBar)
   KnowledgePanel.tsx    — the side panel: why it's needed, what it needs, the lesson
   LessonGrounding.tsx   — the line under a lesson built on your library (v9.76.0) or the paper (v10.27.0)
+  StepLine.tsx          — what the tutor is doing, one line unfolding into every step (its own file since v10.40.3)
   LessonVideos.tsx      — the YouTube videos at a lesson's end, with a key (v10.40.0; the tutor's README has the flow)
   SelectionBar.tsx      — what to do with the picked nodes; folds to icons when narrow (v9.78.0)
   useFold.ts            — fold a row of buttons to icons when it doesn't fit, measured (v9.78.0)
@@ -847,7 +848,9 @@ frontend asks. `test/knowledge/autoTutor.test.ts`.
 **"How it fits in" has its own card** (v8.23.0, Patrick). Every lesson ends
 with a section under that exact heading on how its subject serves each item
 that needs it, the tutor being handed all of them with their reasons
-(`needed_by`); the paper's own lesson has none. `splitLesson` cuts the
+(`needed_by`); the paper's own lesson has none. A section's summary has one
+since v10.40.3 (Patrick): its place in the document, what it builds on and
+what later parts take from it, so the course's changes never rewrite it. `splitLesson` cuts the
 lesson there (loosely: any heading level or case) and the panel shows the
 closing part in a card with the accent stripe (`.lesson-fit`), a lesson
 without the heading (from before, or a model that skipped it) showing as one
@@ -954,7 +957,9 @@ branch, the way the assistant shows figures in its answers.
   don't fit a narrow panel: ■, ↻, +, › and a bare spinner, each named in its
   tooltip and accessible name. `useFold` measures it, as it does the
   selection bar: on a panel resize or a change in what the footer holds,
-  it lays out in full before paint and folds if that overflows.
+  it lays out in full before paint and folds if that overflows. Every
+  button is 34px tall, and folded, a 34px circle (v10.40.3). A section's
+  **Find YouTube Videos**, under its lesson, folds to YouTube's mark with it.
 - **Stop writing** (v9.78.0), a pill in the footer's left corner
   while the lesson is written. Patrick turned down two
   first cuts: a "Stop" link at the status line's end, and the spinner
@@ -997,11 +1002,12 @@ branch, the way the assistant shows figures in its answers.
   where nothing would show the lessons being written.
 - **✦ Show me** (v10.1.0, Patrick: in the footer "along with Break it
   down and Next lesson"; the visual "inline, embedded in the lesson", full
-  screen in a modal): in the footer once the lesson is written, until the
-  item has a visual, folding to ✦ like the rest. Nova draws the concept as
+  screen in a modal): in the footer's left corner (v10.40.3) once the
+  lesson is written, until the item has a visual, folding to ✦ like the rest. Nova draws the concept as
   an interactive visual from its lesson (`../visuals/`, the house kit in a
-  sandbox), shown in the lesson after what it teaches and before "How it
-  fits in", with ⤢ for full screen. Each is a job (`visuals/jobs`, keyed
+  sandbox), shown under its own **Interactive visual** heading after the
+  lesson and its grounded line, before the videos (v10.40.3, Patrick; it sat
+  between the lesson and "How it fits in"), with ⤢ for full screen. Each is a job (`visuals/jobs`, keyed
   `knowledge:<thread id>:visual:<node id>`) that outlives the panel and
   the tool, so several draw at once in the background; one being drawn
   rings its node with the breakdown's dashes and spins the paper's card on

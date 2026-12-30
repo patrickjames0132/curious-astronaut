@@ -270,6 +270,7 @@ def section_summary(
     words: int,
     limit: int,
     inside: list[str] | None = None,
+    outline: list[str] | None = None,
 ) -> Iterator[LessonEvent]:
     """Summarize one section, streamed as a lesson.
 
@@ -281,6 +282,8 @@ def section_summary(
         limit: The most figures to show.
         inside: The titles of the sections directly inside it, for a summary
             that covers each.
+        outline: The document's outline around it (``contents.outline_around``),
+            for the closing "How it fits in" (v10.40.3); none, no such section.
 
     Yields:
         ``Token``s, each figure's ``LessonImage`` just before the text that
@@ -319,7 +322,12 @@ def section_summary(
             for position, figure in enumerate(listed)
         ]
         parts.append(f"FIGURES, BY LETTER (show at most {limit}):\n" + "\n".join(lines) + "\n\n")
-    parts.append(f"Aim for about {words} words, fewer when the section is short.")
+    if outline:
+        parts.append("THE OUTLINE:\n" + "\n".join(outline) + "\n\n")
+    parts.append(
+        f"Aim for about {words} words, fewer when the section is short"
+        f"{', not counting how it fits in' if outline else ''}."
+    )
 
     outcome: list[SectionSummary] = []
     placer = _Placer(listed, limit)

@@ -790,7 +790,7 @@ function AgentModelLink({
     <button
       type="button"
       className="agent-model-link"
-      title={`Change it on ${name}’s tab in Agent Settings`}
+      title={`${shown}. Change it on ${name}’s tab in Agent Settings`}
       aria-label={`${shown}. Change ${name}’s model`}
       onClick={() => goToAgent(name)}
     >
@@ -2744,7 +2744,9 @@ export default function SettingsModal({
                                     {row.hint && (
                                       <span className="settings-hint">
                                         {row.hint}
-                                        {row.where && <> {row.where}</>}
+                                        {row.where && (
+                                          <span className="settings-where">{row.where}</span>
+                                        )}
                                       </span>
                                     )}
                                   </div>
