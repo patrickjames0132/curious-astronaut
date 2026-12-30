@@ -178,6 +178,23 @@
   font-size: 12.5px;
   line-height: 1.5;
 }
+.skills-body.field[hidden] {
+  display: none;
+}
+/* The body rendered, in the box's place and at its height (v10.41.0,
+   Patrick: the modal must not grow for it), scrolling inside. */
+.skills-preview {
+  box-sizing: border-box;
+  min-height: 280px;
+  padding: 9px 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
 .skills-editor-foot {
   display: flex;
   align-items: center;
