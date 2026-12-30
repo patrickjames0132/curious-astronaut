@@ -1016,7 +1016,7 @@ export default function KnowledgeNetwork({
   // Rewrite, the panel's and the selection's (v9.83.0), clears the lessons
   // and asks for them again past the cache (an unwritten one, which there is
   // nothing to clear of, for the first time). The open one starts at once;
-  // the rest a few at a time, the reader's count for writing as items arrive
+  // the rest a few at a time, the reader's Lessons at once
   // (2 by default), so a dozen picked lessons aren't a dozen runs at once.
   // The queue is this view's own: leave the tool and what hasn't started yet
   // stays cleared, offered when it's opened (or written by the switch, if it
