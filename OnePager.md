@@ -600,9 +600,53 @@ than deleted so the plan doesn't get re-proposed.
 
 > Gathered 2026-12-17 so the Knowledge Graph's open work sits in one place
 > while it's worked through ticket by ticket. Phase 5 under "Larger phases"
-> keeps the parked long-term items (interactive visuals, cross-paper memory,
-> verified resources).
+> keeps the parked long-term items (interactive visuals, verified
+> resources).
 
+- [ ] **What You Know: one knowledge base Nova answers from** — what the
+      reader knows, gathered from every course into one list they can look
+      through, and which shapes how Nova explains things (Patrick,
+      2026-12-30). The "cross-paper memory" parked under Phase 5 since the
+      Knowledge Graph began, now a ticket of its own.
+      - **Why.** Check-offs live inside one course. Its own chat sees them
+        (`course_context`), and the Reader's lecture takes that paper's
+        checked-off concepts quickly (`guided_read`), but no other course
+        does, and the researcher elsewhere (the Citation Graph, say) knows
+        nothing of them unless a course is attached to the question. Check
+        off Markov decision processes under Atari and Soft Actor-Critic
+        still doesn't know.
+      - **Filling it matters more than reading it.** On 2026-12-30 the main
+        copy held 29 courses and **3 checked-off items**. Written lessons
+        don't count as knowing: they can be written without being read.
+      - **Settled with Patrick:**
+        - **A "What You Know" page** to peruse the whole knowledge base, and
+          to correct it: each item, where it came from, a way to remove it.
+        - **Only what the reader states goes in from a chat** ("I know linear
+          algebra well"). Nova never infers it from how they write or offers
+          a guess: a wrong one would make later answers skip what they need.
+        - **Flight Check contributes to it** once built: a passed quiz is
+          the strongest evidence there is. See its ticket below.
+      - **Proposed, to confirm when it's built:**
+        - It decides **how** Nova explains, never what is true: skip the
+          basics already known, build comparisons on them. It is never
+          cited, never grounding, and an item missing from it is never read
+          as something the reader doesn't know.
+        - Only the items relevant to a question go with it, so a long list
+          can't crowd the question out.
+        - An off switch.
+        - It needs no accounts: a local, single-user install can keep it
+          beside the explorations. Auth only enters with a hosted deploy.
+      - **Stages:** (1) the shared list, started from the check-offs already
+        made in every course, the page, telling Nova directly, and the
+        researcher using it; (2) lessons, lectures and new courses use it
+        too, so a concept known from one course arrives known in the next;
+        (3) **Flight Check feeds it**: a pass adds an item with the quiz as
+        its source, a fail marks it shaky.
+      - **Open questions:** when two courses name one idea differently
+        ("MDPs", "Markov decision processes"), what makes them the same
+        item; whether un-checking an item in one course takes it off the
+        list; whether "shaky" is a state of its own on the page; and where
+        the page lives.
 - [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
       practise and check what the reader has learned, not only self-reported
       check-offs. Shape settled with Patrick (2026-12-19):
@@ -618,6 +662,10 @@ than deleted so the plan doesn't get re-proposed.
       - **Results check nodes off automatically** (undoable): a passed quiz
         marks the node known, a failed one marks it shaky and points back to
         its lesson.
+      - **Results must also reach What You Know** (Patrick, 2026-12-30; the
+        ticket above): a pass or a fail counts across every course, not only
+        the one quizzed. If Flight Check is built first, keep each result
+        (concept, outcome, when) so the knowledge base can start from them.
       - **A book's own exercises** (Patrick, 2026-12-27, from the
         chapters-and-sections ticket under Phase 5): a library source's
         Exercises / Problems sections, found by the same table of contents,
@@ -2095,11 +2143,8 @@ than deleted so the plan doesn't get re-proposed.
         `docs/history/nova-and-lectures/v10.30.0-break-it-down-by-contents.md`.
 
       **Later stages, deliberately out of v1:**
-      - **Cross-paper memory of what you know.** Note this does *not* need
-        user auth: `astronaut serve` is a local single-user install with
-        `data/cache.db` already, so a known-concepts table there carries a
-        reader's knowledge from one paper's course to the next. Auth only
-        enters with a hosted deploy (see "A deploy strategy").
+      - **Cross-paper memory of what you know**: now its own ticket, "What
+        You Know", under "Knowledge Graph" above (2026-12-30).
       - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0; Mafs as a house part still open) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:
