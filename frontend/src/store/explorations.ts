@@ -29,6 +29,7 @@ import {
   withForgotten,
   withUnhidden,
   withKnown,
+  withLevels,
   withHiddenChange,
   type BreakdownBy,
   type HiddenBatch,
@@ -869,6 +870,17 @@ const slice = createSlice({
         return { ...next, by: 'concepts', ...(noContents && { hasContents: false }) }
       })
     },
+    /** Save the levels the ranker gave a course's concepts (2026-12-30).
+     * @param state Exploration state.
+     * @param action The thread, and level by concept id.
+     */
+    knowledgeRanked(
+      state,
+      action: PayloadAction<{ threadId: string; levels: Record<string, number> }>,
+    ) {
+      const { threadId, levels } = action.payload
+      updateKnowledge(state, threadId, (map) => withLevels(map, levels))
+    },
     /** Lay out a document's contents under it (2026-12-27, its first
      * breakdown by contents): the whole tree at once (`withContents`).
      * @param state Exploration state.
@@ -1235,6 +1247,7 @@ export const {
   threadRebased,
   knowledgeStarted,
   knowledgeExpanded,
+  knowledgeRanked,
   knowledgeContents,
   knowledgeSwitched,
   knowledgeSynthesized,

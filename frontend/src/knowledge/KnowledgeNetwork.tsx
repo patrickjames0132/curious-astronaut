@@ -142,7 +142,8 @@ import {
 import CaveatCard from '../ui/CaveatCard'
 import { useFeatureReady } from '../setup/readiness'
 import { type BubbleMode } from './bubbles'
-import { type PyramidOrder } from './pyramid'
+import { unsettled, type PyramidOrder } from './pyramid'
+import { useRanking } from './useRanking'
 import './knowledge.css'
 import { trackBusy } from '../tools/busy'
 
@@ -178,7 +179,7 @@ const ORDER_KEY = 'ca.knowledgePyramidOrder'
 
 /** What the depth arrow means, on its labels (v10.40.2). */
 const DEPTH_TITLE =
-  'Each item builds on the ones it points down to. A card with a dashed bottom edge isn’t broken down yet, so it may belong higher'
+  'Nova ranks the course’s concepts side by side, by how much you need to understand first. An item always sits above what it depends on'
 
 /**
  * The remembered pyramid order.
@@ -976,6 +977,8 @@ export default function KnowledgeNetwork({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on the stage, and an open it waits on
   }, [tourHolds, openId, !!map])
+  // The course's levels, foundational to advanced (2026-12-30).
+  useRanking(threadId, map, expanding.size > 0 || switching !== null || !!tourStage)
   // Write lessons as items arrive (v9.50.0, Settings → Graphs → Knowledge
   // Graph): with the switch on, every item's lesson starts without a click,
   // a few at a time (the reader's count, 2 by default) in teaching order
@@ -1456,7 +1459,7 @@ export default function KnowledgeNetwork({
               hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
               hasSections={Object.values(map.nodes).some((node) => node.kind === 'section')}
               pyramid={view === 'pyramid'}
-              ranked={ranked}
+              unsettled={ranked && Object.keys(map.nodes).some((id) => unsettled(map, id))}
             />
             <GraphHelp
               label="Knowledge graph help"

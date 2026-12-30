@@ -97,6 +97,7 @@ never polled. The probe is config-only on the server, with no network calls.
 | ----------- | ----------------------- | ------------------------------------------------- |
 | `nova`      | researcher, lecturer    | the astronaut and docked panel, the Reader's lecture and highlight menus, the landing bar's model/library pickers (it searches instead) |
 | `knowledge` | tutor                   | the Knowledge Graph card (greyed, with a tooltip) |
+| `ranking`   | ranker                  | nothing on screen: the pyramid's rows and Next lesson follow the links alone |
 | `reviews`   | researcher, summarizer  | the Criticisms card (greyed, with a tooltip)      |
 | `tldr`      | summarizer              | the detail panel's ✦ generate-a-TL;DR tab         |
 | `briefing`  | briefer                 | Frontier's and Criticisms' Write briefing buttons (greyed, with a tooltip) |

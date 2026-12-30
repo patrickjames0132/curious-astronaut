@@ -251,7 +251,11 @@ matter to each recent exploration; what it watches and when
 are the `lookout` section's; a file from before it gets the entry at load, carrying the summarizer's model), and
 `briefer` (v10.39.0: writes every briefing, Frontier's, Criticisms' and
 Lookout's, and the Welcome back recap; a file from before it gets the entry
-at load, carrying the researcher's model). Each entry:
+at load, carrying the researcher's model), and
+`ranker` (2026-12-30: ranks a Knowledge Graph course from foundational to
+advanced after each breakdown; the reader is watching, so give it a quick
+model; a file from before it gets the entry at load, on Sonnet 5.6 whatever
+the tutor runs). Each entry:
 
 ```json
 { "id": "paper_scout", "model": "anthropic:claude-haiku-4-5",

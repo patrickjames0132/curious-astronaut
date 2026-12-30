@@ -29,20 +29,20 @@ import { KNOWLEDGE_COLOR } from './look'
  * @param props Component props.
  * @param props.hasSyntheses The course has a synthesis, so its entry shows.
  * @param props.pyramid The pyramid is on screen, so "skipped" shows.
- * @param props.ranked The pyramid's rows say how foundational an item is, so
- *   "Not broken down yet" shows (v10.40.2).
+ * @param props.unsettled A card's row may not be its last, so "Not broken
+ *   down yet" shows (v10.40.2; only while there is one, 2026-12-30).
  * @param props.hasSections The course has sections, so their entry shows.
  * @returns The legend row.
  */
 export default function KnowledgeLegend({
   hasSyntheses = false,
   pyramid = false,
-  ranked = false,
+  unsettled = false,
   hasSections = false,
 }: {
   hasSyntheses?: boolean
   pyramid?: boolean
-  ranked?: boolean
+  unsettled?: boolean
   hasSections?: boolean
 }) {
   // Squeezed onto a second line, it eases there rather than jumping.
@@ -84,7 +84,7 @@ export default function KnowledgeLegend({
           <span className="knowledge-legend-label">New section</span>
         </span>
       )}
-      {ranked && (
+      {unsettled && (
         <span title="Its row may not be its last: what it depends on isn't on the graph yet, so breaking it down can move it up">
           <i className="unsettled" />
           <span className="knowledge-legend-label">Not broken down yet</span>

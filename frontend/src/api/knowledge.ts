@@ -120,6 +120,39 @@ export async function expandKnowledge(
   return data as Breakdown
 }
 
+/** One concept as the ranker reads it (2026-12-30). */
+export interface RankedConcept {
+  title: string
+  /** The concepts it needs, by their index in the list. */
+  needs: number[]
+  /** The level it had, when it was ranked before: the ranker's guide. */
+  level?: number
+}
+
+/**
+ * Rank a course's concepts from foundational to advanced (2026-12-30), all
+ * in one call so they are judged side by side. Cached on the server.
+ *
+ * @param body The course.
+ * @param body.title The paper's title.
+ * @param body.concepts Its concepts, with their links.
+ * @returns A level per concept, 1 (foundational) to 5, in the same order.
+ * @throws With the server's message when the ranker fails.
+ */
+export async function rankKnowledge(body: {
+  title: string
+  concepts: RankedConcept[]
+}): Promise<number[]> {
+  const res = await request('/api/knowledge/rank', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `Could not rank the course (${res.status})`)
+  return data.levels as number[]
+}
+
 /** A highlight the tutor judged not worth a concept (v10.4.0), and why. */
 export interface PhraseDeclined {
   /** Why nothing was added, in words for the reader. */

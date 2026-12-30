@@ -1,12 +1,13 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.42.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.43.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
 > for honest all-history landmarks), the Knowledge Graph's prerequisite
 > course (by concepts, or by a document's own chapters and sections, each
-> summarized whole with its own figures; lessons can end with YouTube
+> summarized whole with its own figures; concepts ranked from foundational
+> to advanced; lessons can end with YouTube
 > videos), the Reader (a paper's PDF with citations that resolve to real
 > papers), **Frontier** (a paper's newest citers, and related new work
 > that didn't cite it, as a sortable table with TL;DRs and a streamed
@@ -710,25 +711,6 @@ than deleted so the plan doesn't get re-proposed.
       and the step before, and press Fit; if they stay piled, the engine
       froze (read the node positions from the fiber's `graphData`, as the
       2026-12-28 session did); if they spread, it was the camera.
-
-- [ ] **Rank a course from foundational to advanced** (Patrick, 2026-12-29:
-      "that was sort of the whole original point of the pyramid - to build
-      intuition starting with baby steps"). The pyramid's rows are the
-      longest chain beneath an item on the graph so far, so an advanced
-      concept not broken down yet sits on the bottom row; v10.40.2 only marks
-      it. Suggested, not settled:
-      - **One call ranks the whole course**, every concept with its links,
-        into about five levels, so they are judged side by side. Not a
-        rating per concept as it arrives: those can't be compared.
-      - **The links still win**: the app never puts an item below something
-        it depends on.
-      - **Next lesson could follow it**, easiest first where the links allow.
-      - One short call after each breakdown, titles and links only. The
-        catch: cards may shift when concepts arrive.
-      - By Concepts only; Contents stays a Tree. If it works, the dashed
-        "Not broken down yet" edge may not be needed.
-      - **First, a trial** on a few of Patrick's real courses, to see whether
-        the levels look right to them, before any UI.
 
 ### Citations & graph data
 

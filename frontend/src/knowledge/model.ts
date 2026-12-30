@@ -28,6 +28,7 @@ import type {
   KnowledgeStep,
   LessonGrounding,
   PaperRef,
+  RankedConcept,
 } from '../api'
 import type { VisualChat } from '../visuals/jobs'
 
@@ -63,6 +64,13 @@ export interface KnowledgeNode {
    * the reader has asked for the tutor to teach it instead.
    */
   writer?: LessonWriter
+  /**
+   * How foundational a concept is (2026-12-30): 1 for a starting point to 5
+   * for the most advanced, from the ranker, which judges the whole course at
+   * once and again as concepts arrive (the levels before go along as its
+   * guide, so little moves). Absent until it is ranked, and always on a course by contents.
+   */
+  level?: number
   /** True once it has been broken down (it may have no prerequisites). */
   expanded?: boolean
   /**
@@ -1312,10 +1320,59 @@ function revived(map: KnowledgeMap, id: string, child: KnowledgeChild): Knowledg
   return next
 }
 
+/** Where a concept with no level sorts: after every ranked one. */
+const UNRANKED = Number.MAX_SAFE_INTEGER
+
+/**
+ * What the ranker is asked about a course (2026-12-30): every concept with
+ * its links and any level it had, or null when there is nothing to ask: a
+ * course by contents, whose order is the document's own, fewer than two
+ * concepts to compare, or every one ranked already.
+ *
+ * @param map The course.
+ * @returns The paper's title, the concepts, and their ids in the same order.
+ */
+export function rankingOf(
+  map: KnowledgeMap,
+): { title: string; concepts: RankedConcept[]; ids: string[] } | null {
+  if (breakdownBy(map) !== 'concepts') return null
+  const nodes = Object.values(map.nodes).filter((node) => node.kind === 'concept')
+  if (nodes.length < 2 || nodes.every((node) => node.level)) return null
+  const ids = nodes.map((node) => node.id)
+  const position = new Map(ids.map((id, index) => [id, index]))
+  const concepts = nodes.map((node) => ({
+    title: node.title,
+    needs: needs(map, node.id)
+      .map((edge) => position.get(edge.to))
+      .filter((index) => index !== undefined),
+    ...(node.level && { level: node.level }),
+  }))
+  return { title: map.nodes[map.rootId].title, concepts, ids }
+}
+
+/**
+ * Give concepts their levels (2026-12-30), in place of any they had. One
+ * gone from the course since it was asked about is passed over.
+ *
+ * @param map The course.
+ * @param levels Level by concept id.
+ * @returns The new map (the input is not mutated).
+ */
+export function withLevels(map: KnowledgeMap, levels: Record<string, number>): KnowledgeMap {
+  const nodes = { ...map.nodes }
+  for (const [id, level] of Object.entries(levels)) {
+    const node = nodes[id]
+    if (level && node?.kind === 'concept') nodes[id] = { ...node, level }
+  }
+  return { ...map, nodes }
+}
+
 /**
  * The course, in teaching order: every item after everything it needs (a
  * post-order walk from the paper), so the deepest unknowns come first and the
- * paper itself is the last lesson. A known item counts as done and what it
+ * paper itself is the last lesson. Among the things one item needs, the most
+ * foundational is taught first (its `level`, 2026-12-30), and those with no
+ * level after, in the order the breakdown gave them. A known item counts as done and what it
  * needs is not walked — knowing it prunes that part of the course. A shared
  * prerequisite appears once.
  *
@@ -1343,7 +1400,10 @@ export function courseOrder(map: KnowledgeMap): string[] {
       // What it combines first: its concepts, and any synthesis inside it.
       for (const member of map.nodes[id].members ?? []) visit(member)
     } else if (!known.has(id)) {
-      for (const edge of needs(map, id)) visit(edge.to)
+      const level = (needed: string) => map.nodes[needed]?.level ?? UNRANKED
+      const easiest = needs(map, id).map((edge) => edge.to)
+      easiest.sort((left, right) => level(left) - level(right))
+      for (const needed of easiest) visit(needed)
       for (const synthesisId of towardOf.get(id) ?? []) visit(synthesisId)
     }
     order.push(id)

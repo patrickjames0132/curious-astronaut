@@ -8,7 +8,9 @@
  * (Patrick: "nothing happening before the reader is pulled up"), so each
  * open is tracked here, by its title and the ink of the card it was asked
  * from, and `OpeningToasts` shows it in the window's top-right corner
- * until it lands or fails. Kept at module level, as `tools/busy` is, so a
+ * until it lands or fails. Since 2026-12-30 it also shows other short work
+ * the reader didn't press a button for (`trackWork`): a course being ranked.
+ * Kept at module level, as `tools/busy` is, so a
  * thunk or an event handler can track one without a hook.
  *
  * Authors:
@@ -17,13 +19,15 @@
 
 import { useSyncExternalStore } from 'react'
 
-/** One open under way. */
+/** One open, or other short work, under way. */
 export type Opening = {
   id: number
-  /** What it says after "Opening": a title, quoted, or "Figure 3". */
-  label: string
+  /** What it says: "Opening “…”", with no ellipsis of its own. */
+  words: string
   /** The CSS colour of the card it was asked from (`var(--frontier-ink)`). */
   ink: string
+  /** Not work but word that some failed: no spinner, and it goes by itself. */
+  failed?: boolean
 }
 
 let openings: Opening[] = []
@@ -49,7 +53,24 @@ export function trackOpening<Result>(
   ink: string,
   work: Promise<Result>,
 ): Promise<Result> {
-  const opening = { id: nextId++, label, ink }
+  return trackWork(`Opening ${label}`, ink, work)
+}
+
+/**
+ * Show short work as under way until it settles, in words of its own
+ * (2026-12-30): {@link trackOpening} for work that isn't an open.
+ *
+ * @param words What it says, before the ellipsis.
+ * @param ink The colour of the card it belongs to.
+ * @param work The work itself.
+ * @returns The same work, to chain on or await.
+ */
+export function trackWork<Result>(
+  words: string,
+  ink: string,
+  work: Promise<Result>,
+): Promise<Result> {
+  const opening = { id: nextId++, words, ink }
   openings = [...openings, opening]
   notify()
   const done = () => {
@@ -58,6 +79,25 @@ export function trackOpening<Result>(
   }
   work.then(done, done)
   return work
+}
+
+/** How long a failure stays up, in ms: long enough to read. */
+export const FAILURE_MS = 8000
+
+/**
+ * Say that work failed, for a few seconds (2026-12-30): for work nobody
+ * pressed a button for, which has no place of its own to show a failure.
+ *
+ * @param words What it says, as whole sentences.
+ */
+export function showFailure(words: string): void {
+  const failure = { id: nextId++, words, ink: 'var(--warning-ink)', failed: true }
+  openings = [...openings, failure]
+  notify()
+  setTimeout(() => {
+    openings = openings.filter((each) => each.id !== failure.id)
+    notify()
+  }, FAILURE_MS)
 }
 
 /**

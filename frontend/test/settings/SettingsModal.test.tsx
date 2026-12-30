@@ -101,6 +101,7 @@ function makeConfig(): AppConfig {
         },
         // Every briefing's (v10.39.0).
         { id: 'briefer', model: 'anthropic:claude-sonnet-4-6', extras: {} },
+        { id: 'ranker', model: 'anthropic:claude-sonnet-5-6', extras: {} },
         // In Agent Settings since v10.33.0; Library → Figures links to it.
         { id: 'figure_scout', model: 'anthropic:claude-haiku-5-5', extras: {} },
       ],
@@ -649,7 +650,7 @@ describe('SettingsModal', () => {
     expect(screen.getByDisplayValue('8')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Search settings'), { target: { value: 'Model' } })
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByLabelText('Vendor')).toHaveLength(10)
+    expect(screen.getAllByLabelText('Vendor')).toHaveLength(11)
   })
 
   it('the Anthropic key edits llm.providers', async () => {
@@ -697,7 +698,7 @@ describe('SettingsModal', () => {
     fireEvent.change(keyField, { target: { value: 'sk-test' } })
     // The picks are spelled out in the tooltip before pressing.
     expect(buttons[3].getAttribute('title')).toMatch(
-      /qwen3:8b for the lecturer, researcher, tutor and briefer; llama3.2:1b for/,
+      /qwen3:8b for the lecturer, researcher, tutor, briefer and ranker; llama3.2:1b for/,
     )
     fireEvent.click(buttons[3]) // Ollama's — the groups follow VENDOR_LABELS order
     // The modal moves to Agent Settings — the per-agent Vendor selects only

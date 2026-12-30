@@ -736,6 +736,9 @@ DEFAULT_AGENTS: tuple[dict, ...] = (
     {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
     {"id": "sentinel", "model": "anthropic:claude-haiku-5-5", "extras": {}},
     {"id": "briefer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
+    # Not the tutor's model, though it ranks the tutor's courses: it has to be
+    # quick, and the trial (2026-12-30) picked this one.
+    {"id": "ranker", "model": "anthropic:claude-sonnet-5-6", "extras": {}},
 )
 """Agents added after config files existed in the wild, with the entry an
 older file gets (see ``LLMConfig._add_missing_default_agents``)."""

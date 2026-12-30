@@ -678,8 +678,15 @@ function VendorField({
 /** The agents whose work is long and judgment-heavy — a lecture, a research
  *  run — and so get a vendor's *advanced* pick; every other agent (the
  *  summarizer, the scouts) makes short structured calls a *light* model does
- *  as well and far cheaper. Mirrors `config.example.json`'s own split. */
-const ADVANCED_AGENTS: ReadonlySet<string> = new Set(['lecturer', 'researcher', 'tutor', 'briefer'])
+ *  as well and far cheaper. The ranker's calls are short too, but in its
+ *  trial (2026-12-30) light models ranked a course less steadily. Mirrors `config.example.json`'s own split. */
+const ADVANCED_AGENTS: ReadonlySet<string> = new Set([
+  'lecturer',
+  'researcher',
+  'tutor',
+  'briefer',
+  'ranker',
+])
 
 /**
  * Point the whole crew at one vendor: the {@link ADVANCED_AGENTS} on its advanced
@@ -734,7 +741,7 @@ function VendorApply({
   const why = !configured
     ? `Enter ${vendor === 'ollama' ? 'the server URL' : 'an API key'} above, then Save, to pick its models.`
     : tier
-      ? `${tier.advanced} for the lecturer, researcher, tutor and briefer; ${tier.light} for the summarizer and scouts.`
+      ? `${tier.advanced} for the lecturer, researcher, tutor, briefer and ranker; ${tier.light} for the summarizer and scouts.`
       : models.vendors.includes(vendor)
         ? 'No models listed — is the key valid and the server reachable?'
         : 'Save the key first, then reopen Settings to pick its models.'
@@ -1944,6 +1951,17 @@ const ROW_DEFS: RowDef[] = [
         extrasKey="image_searches"
         fallback={4}
       />
+    ),
+  },
+  {
+    key: 'ranker-model',
+    section: 'agents',
+    page: 'agents',
+    group: 'Ranker',
+    label: 'Model',
+    hint: 'The LLM that ranks a Knowledge Graph’s concepts from foundational to advanced, for the Pyramid’s rows and Next lesson. One short call after each breakdown, while you watch, so choose a quick model: one that thinks at length can take a minute or more. Not set up, the rows follow the links alone.',
+    control: (draft, edit, models) => (
+      <ModelInput draft={draft} edit={edit} agentId="ranker" models={models} />
     ),
   },
   {

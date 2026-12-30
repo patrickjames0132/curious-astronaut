@@ -8,7 +8,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider, useSelector } from 'react-redux'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import KnowledgeNetwork from '../../src/knowledge/KnowledgeNetwork'
 import Teacher from '../../src/teacher/Teacher'
@@ -35,6 +35,7 @@ import * as knowledgeApi from '../../src/api/knowledge'
 import VisualChecker from '../../src/visuals/VisualChecker'
 import { forgetVisual } from '../../src/visuals/jobs'
 import { isBusy } from '../../src/tools/busy'
+import OpeningToasts from '../../src/ui/OpeningToasts'
 import { createMap, withChildren, withContents } from '../../src/knowledge/model'
 import { setAutoTutor } from '../../src/knowledge/autoTutor'
 
@@ -130,6 +131,12 @@ afterEach(() => {
   cleanup()
   setAutoTutor(false)
   vi.restoreAllMocks()
+})
+
+// A course is ranked after each breakdown (2026-12-30): with no levels here,
+// unless a test gives some.
+beforeEach(() => {
+  vi.spyOn(api, 'rankKnowledge').mockResolvedValue([])
 })
 
 const THREAD: ThreadRecord = {
@@ -1858,6 +1865,66 @@ it('orders the pyramid by Foundations, with its arrow, or as a Tree, remembered 
   expect(localStorage.getItem('ca.knowledgePyramidOrder')).toBe('tree')
   localStorage.removeItem('ca.knowledgePyramidOrder')
   localStorage.removeItem('ca.knowledge3d')
+})
+
+it('ranks a course once its breakdown lands, and again as concepts arrive (2026-12-30)', async () => {
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: ROOT_CHILDREN })
+  const rank = vi.spyOn(api, 'rankKnowledge').mockResolvedValue([3, 2])
+  const store = mount()
+  const levels = () =>
+    Object.values(
+      store.getState().explorations.byId.saved.threads.find((thread) => thread.id === THREAD.id)!
+        .knowledge!.nodes,
+    )
+      .filter((node) => node.kind === 'concept')
+      .map((node) => node.level)
+  await waitFor(() => expect(levels()).toEqual([3, 2]))
+  expect(rank).toHaveBeenCalledTimes(1)
+  expect(rank).toHaveBeenCalledWith({
+    title: 'Playing Atari',
+    concepts: [
+      { title: 'Q-learning', needs: [] },
+      { title: 'TD learning', needs: [] },
+    ],
+  })
+  // Q-learning's own breakdown: the levels before go along as a guide.
+  vi.spyOn(api, 'expandKnowledge').mockResolvedValue({ children: [{ name: 'MDPs', why: 'w' }] })
+  rank.mockResolvedValue([4, 2, 1])
+  fireEvent.click(screen.getByText('expand: Q-learning'))
+  await waitFor(() => expect(levels()).toEqual([4, 2, 1]))
+  expect(rank).toHaveBeenCalledTimes(2)
+  expect(rank.mock.lastCall![0].concepts).toEqual([
+    { title: 'Q-learning', needs: [2], level: 3 },
+    { title: 'TD learning', needs: [], level: 2 },
+    { title: 'MDPs', needs: [] },
+  ])
+})
+
+it('says it is ranking while it is, in any view', async () => {
+  let land: (levels: number[]) => void = () => {}
+  vi.spyOn(api, 'rankKnowledge').mockReturnValue(
+    new Promise((resolve) => {
+      land = resolve
+    }),
+  )
+  let course = createMap({ id: 'DQN', title: 'Playing Atari' })
+  course = withChildren(course, course.rootId, ROOT_CHILDREN)
+  render(<OpeningToasts />)
+  mount(course)
+  expect(await screen.findByText('Ranking concepts, foundational to advanced…')).toBeTruthy()
+  await act(async () => land([2, 1]))
+  expect(screen.queryByText('Ranking concepts, foundational to advanced…')).toBeNull()
+})
+
+it('asks for a failed ranking once, says so, and leaves the rows to the links', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const rank = vi.spyOn(api, 'rankKnowledge').mockRejectedValue(new Error('no model'))
+  let course = createMap({ id: 'DQN', title: 'Playing Atari' })
+  course = withChildren(course, course.rootId, ROOT_CHILDREN)
+  mount(course)
+  render(<OpeningToasts />)
+  expect(await screen.findByText('Couldn’t rank the concepts. See logs for why.')).toBeTruthy()
+  expect(rank).toHaveBeenCalledTimes(1)
 })
 
 it('always draws a contents as a Tree, with no arrow and no Order to pick (v10.40.2)', () => {
