@@ -13,8 +13,8 @@
  * The switch is kept in this browser, not the config file, like the Citation
  * Graph's "Size graphs automatically": it only decides *when* the frontend
  * asks for a lesson, which it already knows how to do (`useLessons`). So is
- * how many it writes at once (Patrick: a number to play with, 1 to 12, 2 by
- * default). Sections of a paper or book are written too since v10.38.0
+ * how many are written at once (Patrick: a number to play with, 1 to 12, 2 by
+ * default), which rewriting several lessons goes by too, switch on or off. Sections of a paper or book are written too since v10.38.0
  * (Patrick; they were left to the reader before): a contents breakdown lays
  * out a hundred at once, so the graph warns while that is what the switch
  * does (`sectionsToWrite`). Here live the small store for both and the pure
@@ -32,7 +32,7 @@ const STORAGE_KEY = 'ca.knowledgeAutoTutor'
 /** Where how many at once is kept. */
 const AT_ONCE_KEY = 'ca.knowledgeAutoTutorAtOnce'
 
-/** How many lessons the switch writes at once, by default. Not measured: a
+/** How many lessons are written at once, by default. Not measured: a
  *  guess on the safe side. Each lesson also searches papers (Semantic
  *  Scholar throttles hard without a key) and the web for its images, and a
  *  local model on one GPU gains nothing from more; the reader can raise it. */

@@ -963,15 +963,14 @@ function AutoTutorToggle() {
 }
 
 /**
- * How many lessons the switch writes at once: whole, 1 to `AT_ONCE_MAX`,
- * greyed out while the switch is off (as the band numbers are while sizing
- * is automatic: the value still says what turning it on would do).
+ * How many lessons are written at once: whole, 1 to `AT_ONCE_MAX`. Open
+ * whether or not lessons are written as items arrive (2026-12-30, Patrick):
+ * rewriting several picked lessons goes by it too.
  *
  * @returns The number input.
  */
 function AutoTutorAtOnce() {
   const { values, edit } = useBrowserDraft()
-  const on = values.autoTutor
   const count = values.atOnce
   return (
     <input
@@ -979,7 +978,6 @@ function AutoTutorAtOnce() {
       min={1}
       max={AT_ONCE_MAX}
       step={1}
-      disabled={!on}
       aria-label="Lessons at once"
       value={count}
       onChange={(event) => {
@@ -1367,7 +1365,7 @@ const ROW_DEFS: RowDef[] = [
     section: 'graph',
     page: 'knowledge',
     label: 'Lessons at once',
-    hint: `How many lessons the switch above writes at the same time, 1 to ${AT_ONCE_MAX} (${AUTO_AT_ONCE} by default). Higher fills a big breakdown sooner; each lesson also searches papers and the web for its images, so a keyless Semantic Scholar or a local model may slow down or refuse past a few. Only used while the switch is on.`,
+    hint: `How many lessons are written at the same time, 1 to ${AT_ONCE_MAX} (${AUTO_AT_ONCE} by default): when you rewrite several together, and as items arrive with the switch above on. A lesson you open and ask for always starts right away. Higher gets through them sooner; each lesson also searches papers and the web for its images, so a keyless Semantic Scholar or a local model may slow down or refuse past a few.`,
     control: () => <AutoTutorAtOnce />,
   },
   {

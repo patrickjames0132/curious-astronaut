@@ -856,14 +856,15 @@ describe('SettingsModal', () => {
     const autoTutor = screen.getByLabelText('Write lessons as items arrive') as HTMLInputElement
     // Off by default: every lesson is a model call.
     expect(autoTutor.checked).toBe(false)
-    // Its count waits, greyed out, until the switch is on.
+    // Its count is open with the switch off: rewriting several lessons goes
+    // by it too (2026-12-30).
     const atOnce = screen.getByLabelText('Lessons at once') as HTMLInputElement
-    expect(atOnce.disabled).toBe(true)
-    expect(atOnce.value).toBe('2')
-    fireEvent.click(autoTutor)
     expect(atOnce.disabled).toBe(false)
+    expect(atOnce.value).toBe('2')
     fireEvent.change(atOnce, { target: { value: '30' } })
     expect(atOnce.value).toBe('12')
+    expect(autoTutor.checked).toBe(false)
+    fireEvent.click(autoTutor)
     // Nothing kept until Save (2026-12-28): Discard puts both back.
     expect(keptAutoTutor()).toBe(false)
     fireEvent.click(screen.getByText('Discard'))

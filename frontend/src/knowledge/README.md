@@ -854,7 +854,8 @@ checked off as known, in `courseOrder` so what's needed first is
 written first, and only a few at a time, so a breakdown of a dozen items
 doesn't hit a provider's rate limit or queue the lesson the reader opens
 behind them. How many is the reader's own number (*Lessons at once*, 1 to
-`AT_ONCE_MAX` = 12, kept in this browser too): **2 by default**
+`AT_ONCE_MAX` = 12, kept in this browser too, and open with the switch off,
+since rewriting several lessons goes by it as well; 2026-12-30): **2 by default**
 (`AUTO_AT_ONCE`), a guess on the safe side rather than a measured value,
 since each lesson also searches papers (a keyless Semantic Scholar throttles
 hard) and the web for its images, and a local model on one GPU gains nothing
@@ -1020,7 +1021,7 @@ branch, the way the assistant shows figures in its answers.
   but one button rather than a Write beside a Rewrite).
   `knowledgeLessonCleared` takes a list (an unwritten item it leaves as
   it is), and `KnowledgeNetwork` queues the ids (`asked`), starting them **a few at a
-  time**: as many as the reader's count for writing as items arrive (2 by
+  time**: as many as the reader's *Lessons at once* (2 by
   default) leaves room for beside every lesson already being written, the
   next as each lands. So a dozen picked lessons aren't a dozen runs at once.
   A queued lesson counts as being written to the bar, so **■ Stop** takes
