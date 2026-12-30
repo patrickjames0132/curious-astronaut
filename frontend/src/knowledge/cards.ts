@@ -325,3 +325,31 @@ export function traceCard(
   ctx.arcTo(left, top, left + width, top, radius)
   ctx.closePath()
 }
+
+/**
+ * Trace a card's outline without its bottom edge (v10.40.2), which a concept
+ * not broken down yet has dashed instead.
+ *
+ * @param ctx The canvas.
+ * @param centreX Its centre's x.
+ * @param centreY Its centre's y.
+ * @param width Its width.
+ * @param height Its height.
+ * @param radius Its corners' radius.
+ */
+export function traceOpenCard(
+  ctx: CanvasRenderingContext2D,
+  centreX: number,
+  centreY: number,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const left = centreX - width / 2
+  const top = centreY - height / 2
+  ctx.moveTo(left + radius, top + height)
+  ctx.arcTo(left, top + height, left, top, radius)
+  ctx.arcTo(left, top, left + width, top, radius)
+  ctx.arcTo(left + width, top, left + width, top + height, radius)
+  ctx.arcTo(left + width, top + height, left, top + height, radius)
+}

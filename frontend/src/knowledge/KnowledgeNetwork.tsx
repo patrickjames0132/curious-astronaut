@@ -176,6 +176,10 @@ function readView(): KnowledgeView {
 /** localStorage key for how the pyramid orders its rows (v9.94.0). */
 const ORDER_KEY = 'ca.knowledgePyramidOrder'
 
+/** What the depth arrow means, on its labels (v10.40.2). */
+const DEPTH_TITLE =
+  'Each item builds on the ones it points down to. A card with a dashed bottom edge isn’t broken down yet, so it may belong higher'
+
 /**
  * The remembered pyramid order.
  *
@@ -1123,6 +1127,13 @@ export default function KnowledgeNetwork({
   // written (v10.38.0): a warning says so, closed until the next switch to
   // Contents, and gone once they all are.
   const byContents = !!map && breakdownBy(map) === 'contents'
+  // By Contents a line means "contains", so no row says how foundational an
+  // item is (v10.40.2): always the Tree, whatever order is remembered.
+  const drawnOrder: PyramidOrder = byContents ? 'tree' : order
+  const ranked = view === 'pyramid' && drawnOrder === 'foundations'
+  const engineKey = view === 'pyramid' ? `pyramid-${drawnOrder}` : view
+  // A fresh engine has nothing pinned.
+  useEffect(() => setPinned(NONE_PINNED), [engineKey])
   const [warningClosed, setWarningClosed] = useState(false)
   useEffect(() => setWarningClosed(false), [byContents, autoTutor, threadId])
   const unwritten = map && byContents && autoTutor && tutorReady ? sectionsToWrite(map) : 0
@@ -1321,10 +1332,10 @@ export default function KnowledgeNetwork({
             force view's, with its forces swapped under it; and each of its
             orders one too (v9.94.0), so a switch fits the new shape. */}
           <KnowledgeGraph
-            key={view === 'pyramid' ? `pyramid-${order}` : view}
+            key={engineKey}
             {...graphProps}
             pyramid={view === 'pyramid'}
-            pyramidOrder={order}
+            pyramidOrder={drawnOrder}
             pictures={pictures}
           />
 
@@ -1337,18 +1348,20 @@ export default function KnowledgeNetwork({
             view={view}
             onView={(next) => {
               setView(next)
-              setPinned(NONE_PINNED)
               // The new view's canvas mounts afresh: a hover from the old one
               // would otherwise stay lit until the pointer moved.
               setHoverId(null)
               writePreference(MODE_KEY, next === 'pyramid' ? 'pyramid' : '0')
             }}
             order={order}
-            onOrder={(next) => {
-              setOrder(next)
-              setPinned(NONE_PINNED)
-              writePreference(ORDER_KEY, next)
-            }}
+            onOrder={
+              byContents
+                ? undefined
+                : (next) => {
+                    setOrder(next)
+                    writePreference(ORDER_KEY, next)
+                  }
+            }
             pictures={pictures}
             onPictures={(mode) => {
               setPictures(mode)
@@ -1381,10 +1394,14 @@ export default function KnowledgeNetwork({
           {/* The Foundations order's depth arrow (v9.94.0): its rows say how
             foundational an item is, so a fixed arrow down the left edge,
             from the controls to the legend, says which way is which. */}
-          {view === 'pyramid' && order === 'foundations' && (
+          {ranked && (
             <div className="knowledge-depth" aria-hidden="true">
-              <span className="knowledge-depth-label top">Advanced</span>
-              <span className="knowledge-depth-label bottom">Foundational</span>
+              <span className="knowledge-depth-label top" title={DEPTH_TITLE}>
+                Advanced
+              </span>
+              <span className="knowledge-depth-label bottom" title={DEPTH_TITLE}>
+                Foundational
+              </span>
             </div>
           )}
           <div className="knowledge-footer">
@@ -1439,6 +1456,7 @@ export default function KnowledgeNetwork({
               hasSyntheses={Object.values(map.nodes).some((node) => node.kind === 'synthesis')}
               hasSections={Object.values(map.nodes).some((node) => node.kind === 'section')}
               pyramid={view === 'pyramid'}
+              ranked={ranked}
             />
             <GraphHelp
               label="Knowledge graph help"

@@ -1851,10 +1851,24 @@ it('orders the pyramid by Foundations, with its arrow, or as a Tree, remembered 
   fireEvent.click(screen.getByRole('button', { name: 'Pyramid' }))
   expect(screen.getByRole('button', { name: 'Foundations' }).className).toBe('on')
   expect(arrow()?.textContent).toBe('AdvancedFoundational')
+  expect(screen.getByText('Not broken down yet')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
   expect(arrow()).toBeNull()
+  expect(screen.queryByText('Not broken down yet')).toBeNull()
   expect(localStorage.getItem('ca.knowledgePyramidOrder')).toBe('tree')
   localStorage.removeItem('ca.knowledgePyramidOrder')
+  localStorage.removeItem('ca.knowledge3d')
+})
+
+it('always draws a contents as a Tree, with no arrow and no Order to pick (v10.40.2)', () => {
+  mount(contentsCourse())
+  fireEvent.click(screen.getByRole('button', { name: 'Open the course controls' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pyramid' }))
+  expect(document.querySelector('.knowledge-depth')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Foundations' })).toBeNull()
+  expect(screen.queryByText('Not broken down yet')).toBeNull()
+  // The order remembered for Concepts isn't touched.
+  expect(localStorage.getItem('ca.knowledgePyramidOrder')).toBeNull()
   localStorage.removeItem('ca.knowledge3d')
 })
 

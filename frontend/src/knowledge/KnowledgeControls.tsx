@@ -36,7 +36,7 @@ const ORDERS: { order: PyramidOrder; label: string; title: string }[] = [
     order: 'foundations',
     label: 'Foundations',
     title:
-      'Stack by how foundational each concept is: what needs nothing on the bottom row, the paper on top, an arrow up the side',
+      'Stack by how foundational each concept is: what needs nothing on the bottom row, the paper on top, an arrow up the side. A dashed bottom edge means not broken down yet, so it may move up',
   },
   {
     order: 'tree',
@@ -85,7 +85,8 @@ const PICTURE_MODES: { mode: BubbleMode; label: string; title: string }[] = [
  * @param props.view The view on screen.
  * @param props.onView Switch views.
  * @param props.order How the pyramid orders its rows (v9.94.0).
- * @param props.onOrder Change that.
+ * @param props.onOrder Change that; absent by Contents, always a Tree
+ *   (v10.40.2), so the row goes.
  * @param props.pictures Which speech bubbles the Graph view shows (v9.82.0).
  * @param props.onPictures Change that.
  * @param props.onFit Fit the whole course in view.
@@ -122,7 +123,7 @@ export default function KnowledgeControls({
   view: KnowledgeView
   onView: (view: KnowledgeView) => void
   order: PyramidOrder
-  onOrder: (order: PyramidOrder) => void
+  onOrder?: (order: PyramidOrder) => void
   pictures: BubbleMode
   onPictures: (mode: BubbleMode) => void
   onFit: () => void
@@ -231,7 +232,7 @@ export default function KnowledgeControls({
           </section>
 
           {/* The pyramid's order (v9.94.0): only that view has rows. */}
-          {view === 'pyramid' && (
+          {view === 'pyramid' && onOrder && (
             <section className="ctrl-section">
               <h3 className="ctrl-sub">Order</h3>
               <div className="layout-toggle">

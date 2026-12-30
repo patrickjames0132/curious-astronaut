@@ -19,6 +19,7 @@ import {
   pyramidLayout,
   pyramidRows,
   skippedItems,
+  unsettled,
 } from '../../src/knowledge/pyramid'
 
 /** A concept child.
@@ -180,4 +181,15 @@ describe('what the reader knows', () => {
     const map = dqnCourse()
     expect(pyramidLayout(knowing(map, 'Q-learning'))).toEqual(pyramidLayout(map))
   })
+})
+
+it('counts a concept as unsettled until it is broken down or known (v10.40.2)', () => {
+  const paper = createMap({ id: 'P', title: 'Paper' })
+  const map = withChildren(paper, paper.rootId, [concept('Entropy'), concept('Limits')])
+  const entropy = nameKey('Entropy')
+  expect(unsettled(map, entropy)).toBe(true)
+  expect(unsettled(map, map.rootId)).toBe(false)
+  expect(unsettled({ ...map, known: [entropy] }, entropy)).toBe(false)
+  // Broken down with nothing beneath it: a foundation after all.
+  expect(unsettled(withChildren(map, entropy, []), entropy)).toBe(false)
 })

@@ -1139,6 +1139,20 @@ button.lesson-grounding-paper:focus-visible {
   opacity: 0.9;
   white-space: nowrap;
 }
+/* Their tooltip says what the arrow means; the arrow itself lets drags by. */
+.knowledge-depth-label {
+  pointer-events: auto;
+  cursor: help;
+}
+/* A card in small, its bottom edge dashed (v10.40.2). */
+.knowledge-legend i.unsettled {
+  box-sizing: border-box;
+  width: 14px;
+  border: 1.5px solid var(--muted);
+  border-bottom-style: dashed;
+  border-radius: 3px 3px 0 0;
+  background: none;
+}
 .knowledge-depth-label.top {
   top: calc(var(--depth-head) + 2px);
 }

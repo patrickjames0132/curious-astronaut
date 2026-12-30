@@ -307,8 +307,19 @@ by height above the foundations.
   said how foundational a concept is. Patrick (2026-12-21) wanted both:
   **Foundations** is the first pass alone, **Tree** both passes. The graph
   is keyed by the order too, so a switch mounts a fresh engine and fits it.
+- **By Contents it is always the Tree** (v10.40.2), its Order row gone and
+  the remembered order kept for Concepts. A chapter's line to a section means
+  "contains", not "depends on": in Foundations every section not broken down
+  read as Foundational and a chapter with many levels as Advanced.
+- **What isn't settled says so** (`unsettled`, v10.40.2). A row is the longest
+  chain beneath an item *on the graph so far*, so a concept not broken down
+  sits on the bottom row however advanced it is. In the Foundations order its
+  card's bottom edge is dashed (`traceOpenCard`), with a legend entry; broken
+  down, it moves up or stays, a foundation after all. Never one the reader
+  knows. Not in the Tree or the Graph, whose rows claim nothing.
 - **The depth arrow** (`.knowledge-depth` in `KnowledgeNetwork`, v9.94.0):
-  in the Foundations order only, since only there do rows mean depth. A
+  in the Foundations order only, since only there do rows mean depth, with a
+  tooltip on its labels saying how to read it (v10.40.2). A
   fixed arrow down the canvas's left edge, centred under the controls'
   button and running from just below it to just above the legend, its head
   at the top, labelled along it like a chart's axis: "Foundational" at the
