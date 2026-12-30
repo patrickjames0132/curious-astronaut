@@ -35,6 +35,7 @@
 
 ## Graph explorer & timeline
 
+- `v10.43.1` [Pyramid cards keep their images zoomed out and grow smoothly, and a lesson's steps ease open](graph-explorer/v10.43.1-pyramid-cards-keep-images.md)
 - `v10.43.0` [A Knowledge Graph course ranked from foundational to advanced, by an agent of its own: the pyramid's rows and Next lesson follow it](graph-explorer/v10.43.0-rank-a-course.md)
 - `v10.40.2` [The pyramid's arrow no longer misleads: Contents is always a Tree, and concepts not broken down yet are marked](graph-explorer/v10.40.2-pyramid-arrow-says-what-it-knows.md)
 - `v10.37.1` [The same pin in both graphs: the lesson panel gets the detail panel's, and Unpin selected goes](graph-explorer/v10.37.1-the-same-pin-in-both-graphs.md)

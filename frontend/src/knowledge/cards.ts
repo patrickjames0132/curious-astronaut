@@ -7,15 +7,16 @@
  * its title and a one-line summary (the tutor's own, `KnowledgeNode.summary`,
  * or for a lesson written before, its opening sentence); an item whose
  * lesson isn't written yet is its title alone. Zoomed out past reading, a
- * card shrinks to its title alone, so the pyramid stays a map without
- * spending room on empty cards (Patrick); its lines follow its edges, since
+ * card drops its summary and shrinks to its image and title (2026-12-30,
+ * Patrick; to its title alone before, which lost the pictures); its lines follow its edges, since
  * the engine reads its size at the zoom it is drawn at.
  *
  * A summary longer than the card's three lines is cut with an ellipsis, and
  * an expand mark at the card's bottom-right (two chevrons pointing out on
  * the y = -x diagonal) grows it to the whole summary, and its collapse mark
  * (pointing in) folds it back
- * (v9.79.0, Patrick).
+ * (v9.79.0, Patrick). It eases between the two (`grownBy`, `partGrown`,
+ * 2026-12-30).
  *
  * Here live the card's measured layout (size, wrapped lines) and the lead
  * images' cache, pure apart from the canvas they measure with;
@@ -50,19 +51,21 @@ export const TOGGLE_ROW = 16
 /** The gap between the title and the summary under it. */
 const SUMMARY_GAP = 4
 /** The smallest the summary may read on screen, in pixels, before the card
- *  shows its title alone (7 at first, Patrick: zoom out a little further). */
+ *  drops it (7 at first, Patrick: zoom out a little further). */
 export const READABLE_PX = 5
 
 /** A card laid out: its size, the lines to draw, and its lead image. */
 export interface CardLayout {
   width: number
   height: number
-  /** Its height shrunk to its title, zoomed out past reading. */
-  titleHeight: number
+  /** Its height without its summary, zoomed out past reading. */
+  smallHeight: number
   /** Its summary runs past the card's three lines: the expand mark is drawn. */
   cut: boolean
   /** Shown whole, the mark turned to collapse it. */
   expanded: boolean
+  /** On its way between folded and whole: its summary is clipped to it. */
+  moving?: boolean
   title: string[]
   summary: string[]
   /** The lead image's URL, when the lesson has one. */
@@ -187,18 +190,16 @@ export function cardLayout(
   const cut = whole.length > SUMMARY_LINES
   const summary = cut && !expanded ? wrapLines(ctx, summaryText, inner, SUMMARY_LINES) : whole
   ctx.font = font
-  const titleHeight = CARD_PAD + title.length * TITLE_LINE + CARD_PAD
+  const smallHeight =
+    CARD_PAD + (image ? CARD_IMAGE_HEIGHT + CARD_PAD : 0) + title.length * TITLE_LINE + CARD_PAD
   const height =
-    CARD_PAD +
-    (image ? CARD_IMAGE_HEIGHT + CARD_PAD : 0) +
-    title.length * TITLE_LINE +
+    smallHeight +
     (summary.length ? SUMMARY_GAP + summary.length * SUMMARY_LINE : 0) +
-    (cut ? TOGGLE_ROW : 0) +
-    CARD_PAD
+    (cut ? TOGGLE_ROW : 0)
   const layout = {
     width: CARD_WIDTH,
     height,
-    titleHeight,
+    smallHeight,
     title,
     summary,
     cut,
@@ -207,6 +208,53 @@ export function cardLayout(
   }
   LAYOUTS.set(key, layout)
   return layout
+}
+
+/** How long a card takes to grow or fold, in ms. */
+export const GROW_MS = 260
+
+/** A card on its way to whole or folded: how grown it was when its mark was
+ *  clicked (0 folded, 1 whole; between when clicked mid-way), and when. */
+export interface CardMotion {
+  from: number
+  start: number
+}
+
+/**
+ * How grown a card is now, easing out toward where it is going.
+ *
+ * @param motion Its motion, if its mark was clicked.
+ * @param expanded Where it is going: whole, or folded.
+ * @param now The time, on the motion's clock.
+ * @returns 0 folded to 1 whole.
+ */
+export function grownBy(motion: CardMotion | undefined, expanded: boolean, now: number): number {
+  const target = expanded ? 1 : 0
+  if (!motion) return target
+  const passed = Math.min(1, Math.max(0, (now - motion.start) / GROW_MS))
+  return target + (motion.from - target) * (1 - passed) ** 3
+}
+
+/**
+ * A card part way between folded and whole: the whole summary, in a card of
+ * the height between, so its lines come into view as it grows.
+ *
+ * @param folded Its folded layout.
+ * @param whole Its whole layout.
+ * @param grown How grown it is, 0 to 1.
+ * @param expanded Where it is going, for its mark.
+ * @returns The layout to draw.
+ */
+export function partGrown(
+  folded: CardLayout,
+  whole: CardLayout,
+  grown: number,
+  expanded: boolean,
+): CardLayout {
+  if (grown <= 0) return folded
+  if (grown >= 1) return whole
+  const height = folded.height + (whole.height - folded.height) * grown
+  return { ...whole, height, expanded, moving: true }
 }
 
 /** The tallest a folded card can be: an image, two lines of title, three of
@@ -223,7 +271,7 @@ export const CARD_MAX_HEIGHT =
   CARD_PAD
 
 /**
- * Whether the summary reads at a zoom; below, cards shrink to their titles.
+ * Whether the summary reads at a zoom; below, cards drop it.
  *
  * @param scale The zoom.
  * @returns True when it reads.
@@ -233,14 +281,14 @@ export function readableAt(scale: number): boolean {
 }
 
 /**
- * A card's height drawn at a zoom: whole, or shrunk to its title.
+ * A card's height drawn at a zoom: whole, or without its summary.
  *
  * @param layout The card.
  * @param scale The zoom.
  * @returns Its height.
  */
 export function heightAt(layout: CardLayout, scale: number): number {
-  return readableAt(scale) ? layout.height : layout.titleHeight
+  return readableAt(scale) ? layout.height : layout.smallHeight
 }
 
 /**

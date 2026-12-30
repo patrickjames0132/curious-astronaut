@@ -10,7 +10,11 @@ import {
   CARD_MAX_HEIGHT,
   CARD_WIDTH,
   cardLayout,
+  CARD_IMAGE_HEIGHT,
+  GROW_MS,
+  grownBy,
   heightAt,
+  partGrown,
   onToggle,
   cardSummary,
   wrapLines,
@@ -92,9 +96,43 @@ it('cuts a long summary behind an expand mark that grows the card to it all, and
   expect(cardLayout(ctx, item({ lesson: 'A.', summary: 'Short.' })).cut).toBe(false)
 })
 
-it('shrinks to its title zoomed out past reading', () => {
+it('eases a card between folded and whole, from wherever it was (2026-12-30)', () => {
+  const long = item({
+    lesson: 'A lesson.',
+    summary: Array.from({ length: 30 }, () => 'word').join(' '),
+  })
+  const folded = cardLayout(ctx, long)
+  const whole = cardLayout(ctx, long, true)
+  // Nothing clicked: where it is.
+  expect([grownBy(undefined, false, 0), grownBy(undefined, true, 0)]).toEqual([0, 1])
+  const opening = { from: 0, start: 100 }
+  expect(grownBy(opening, true, 100)).toBe(0)
+  const half = grownBy(opening, true, 100 + GROW_MS / 2)
+  expect(half).toBeGreaterThan(0.5)
+  expect(half).toBeLessThan(1)
+  expect(grownBy(opening, true, 100 + GROW_MS)).toBe(1)
+  // Folded again part way: from there, not from whole.
+  expect(grownBy({ from: half, start: 200 }, false, 200)).toBeCloseTo(half)
+
+  expect(partGrown(folded, whole, 0, true)).toBe(folded)
+  expect(partGrown(folded, whole, 1, true)).toBe(whole)
+  const between = partGrown(folded, whole, 0.5, false)
+  expect(between.height).toBeCloseTo((folded.height + whole.height) / 2)
+  expect(between).toMatchObject({ moving: true, expanded: false, summary: whole.summary })
+})
+
+it('drops its summary zoomed out past reading, and keeps its image (2026-12-30)', () => {
   const full = cardLayout(ctx, item({ lesson: 'A.', summary: 'Learning from guesses.' }))
   expect(heightAt(full, 1)).toBe(full.height)
-  expect(heightAt(full, 0.3)).toBe(full.titleHeight)
-  expect(full.titleHeight).toBeLessThan(full.height)
+  expect(heightAt(full, 0.3)).toBe(full.smallHeight)
+  expect(full.smallHeight).toBeLessThan(full.height)
+  const pictured = cardLayout(
+    ctx,
+    item({
+      lesson: 'A.',
+      summary: 'Learning from guesses.',
+      images: [{ image: 'lead.png' }] as KnowledgeNode['images'],
+    }),
+  )
+  expect(pictured.smallHeight).toBeGreaterThan(full.smallHeight + CARD_IMAGE_HEIGHT)
 })

@@ -382,10 +382,12 @@ by height above the foundations.
   (Patrick). A summary past three lines is cut with an ellipsis and a
   expand mark at the card's bottom-right (`onToggle`, `paintResize`: two
   chevrons pointing out on the y = -x diagonal, in to collapse; Patrick) grows that
-  card to the whole summary and back; the click never opens the item, and the growth is the
+  card to the whole summary and back, easing between the two (`grownBy`,
+  `partGrown`; 2026-12-30, Patrick), its lines and arrows following its edge; the click never opens the item, and the growth is the
   moment's, never saved. Zoomed out past reading (the summary under
-  `READABLE_PX` on screen, 5px) a card shrinks to its title alone
-  (`heightAt`), so the map spends no room on empty cards (Patrick). Its
+  `READABLE_PX` on screen, 5px) a card drops its summary and
+  shrinks to its image and title (`heightAt`; 2026-12-30, Patrick: to its
+  title alone before, and the pictures went with it). Its
   half-height at the current zoom is its `nodeVal` (the zoom kept from
   `onZoom`), so lines from the rows above and below end on its edge with
   their arrows. An expanded card may reach over its neighbours until
