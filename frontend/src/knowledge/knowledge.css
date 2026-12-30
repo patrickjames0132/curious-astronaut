@@ -845,14 +845,20 @@
     animation: none;
   }
 }
-/* The footer's buttons share one size and spread evenly. A narrow panel
-   wraps their labels rather than overflowing the row (v8.23.0: a nowrap
-   round cut Next lesson off at the panel's edge). */
+/* The footer's buttons share one height, whatever they hold, and folded, one
+   34px circle (v10.40.3, Patrick): sized by its contents, Stop writing
+   folded round its small ■ stood shorter than the rest. */
 .lesson-foot > button {
   /* The buttons keep their size; the note gives way (v8.26.0). */
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 34px;
   white-space: nowrap;
-  padding: 7px 14px;
+  padding: 0 14px;
   font-size: 13.5px;
   line-height: 1.25;
 }
@@ -915,13 +921,11 @@
 .lesson-next:hover {
   background: var(--accent);
 }
-/* The footer folded to its icons (v9.78.0, `useFold`): each pill squared
-   down round its glyph, named in its tooltip. */
-.lesson-foot.folded .lesson-action,
-.lesson-foot.folded .lesson-next {
-  min-width: 34px;
-  padding-left: 10px;
-  padding-right: 10px;
+/* The footer folded to its icons (v9.78.0, `useFold`): each pill a
+   circle round its glyph, named in its tooltip. */
+.lesson-foot.folded > button {
+  width: 34px;
+  padding: 0;
 }
 .lesson-foot > * {
   flex-shrink: 0;
@@ -1077,14 +1081,6 @@ button.lesson-grounding-paper:focus-visible {
 .lesson-foot > .lesson-corner {
   margin-right: auto;
 }
-.lesson-stop {
-  display: inline-flex;
-  align-items: center;
-  /* Centred, for the folded footer's 34px square, where its ■ alone sat
-     left of the middle (v10.21.0, Patrick). */
-  justify-content: center;
-  gap: 6px;
-}
 .lesson-stop .stop-glyph {
   width: 8px;
   height: 8px;
@@ -1160,11 +1156,6 @@ button.lesson-grounding-paper:focus-visible {
   bottom: 0;
 }
 /* Show me (v10.1.0): the visual's way in, its ✦ in the accent. */
-.lesson-show {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 .lesson-show > span[aria-hidden='true'] {
   color: var(--accent);
 }
@@ -1228,6 +1219,7 @@ button.lesson-grounding-paper:focus-visible {
 .lesson-videos {
   margin: 18px 0 4px;
 }
+.lesson-visual > h3,
 .lesson-videos h3 {
   margin: 0 0 8px;
   color: var(--muted);
@@ -1320,7 +1312,7 @@ button.lesson-grounding-paper:focus-visible {
 .lesson-videos-note {
   margin-top: 14px;
 }
-.lesson-videos-note button {
+p.lesson-videos-note button {
   padding: 0;
   border: 0;
   background: none;
@@ -1328,7 +1320,26 @@ button.lesson-grounding-paper:focus-visible {
   font: inherit;
   cursor: pointer;
 }
-.lesson-videos-note button:hover,
-.lesson-videos-note button:focus-visible {
+p.lesson-videos-note button:hover,
+p.lesson-videos-note button:focus-visible {
   text-decoration: underline;
+}
+/* A section's Find YouTube Videos (v10.40.3): YouTube's own mark beside its
+   words, or alone in a circle when the footer folds to its icons. */
+.lesson-find-videos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 14px;
+}
+.lesson-find-videos.folded {
+  width: 34px;
+  padding: 0;
+}
+.lesson-find-videos > svg {
+  width: 18px;
+  height: 18px;
 }

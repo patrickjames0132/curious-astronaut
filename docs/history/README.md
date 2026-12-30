@@ -77,6 +77,7 @@
 
 ## AI teacher & lectures
 
+- `v10.40.3` [The video search says its steps, sections search only when asked and say how they fit in, and the lesson panel's order](nova-and-lectures/v10.40.3-video-steps-and-section-fit.md)
 - `v10.40.1` [YouTube's Terms of Service, linked under a lesson's videos](nova-and-lectures/v10.40.1-youtube-terms-link.md)
 - `v10.40.0` [Lessons end with YouTube videos the tutor picks from a real search, with an optional key](nova-and-lectures/v10.40.0-lesson-videos.md)
 - `v10.39.0` [The Briefer has its own tab in Agents: one model for every briefing; arrows on the agent tabs](nova-and-lectures/v10.39.0-the-briefer-in-agents.md)

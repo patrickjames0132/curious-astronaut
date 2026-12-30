@@ -109,7 +109,7 @@ ui/
   DatabaseGlyph.tsx    — the data-source cylinder, shared by the rail's
                          data-source picker and the first-run setup's
                          data-providers page (v9.57.0)
-  YouTubeGlyph.tsx     — YouTube's play button, for the setup's lesson videos page (v10.40.0)
+  YouTubeGlyph.tsx     — YouTube's play button, for the setup's lesson videos page (v10.40.0) and Find YouTube Videos
   ProviderLogo.tsx     — a data provider's logo (`public/logos/`), a white
                          and a black copy with CSS showing the one for the
                          theme (`providerLogo.css`): the setup's

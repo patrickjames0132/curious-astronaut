@@ -122,6 +122,16 @@ def test_it_is_told_the_sections_inside():
     assert "- Bandits\n- MDPs" in seen["prompt"]
 
 
+def test_it_fits_the_section_into_the_outline_when_there_is_one():
+    seen: dict = {}
+    outline = ["- Bandits  <- THIS SECTION", "- MDPs"]
+    with summarizer.section_agent.override(model=_write("Words.", seen)):
+        list(summarizer.section_summary("Bandits", SECTION, [], words=400, limit=4, outline=outline))
+        assert "THE OUTLINE:\n- Bandits  <- THIS SECTION\n- MDPs" in seen["prompt"]
+        list(summarizer.section_summary("Bandits", SECTION, [], words=400, limit=4))
+    assert "OUTLINE" not in seen["prompt"]
+
+
 def test_a_section_too_long_for_one_call_is_read_whole(monkeypatch):
     monkeypatch.setattr(section_module, "READ_CHARS", 60)
     paragraphs = [f"Paragraph {number} says something." for number in range(1, 7)]

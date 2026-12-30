@@ -5,7 +5,10 @@
  * A lesson's YouTube videos (v10.40.0), at its end: at most two, picked by the
  * tutor from what YouTube's search returned, each with its title, channel and
  * what it adds. Asked for when a finished lesson is on screen, so lessons
- * written in the background spend none of the day's searches. The thumbnail
+ * written in the background spend none of the day's searches. A section
+ * asks first (v10.40.3, Patrick): a book has a hundred, and few have videos
+ * of their own, so its search waits for “Find YouTube
+ * Videos”. The thumbnail
  * plays the video in place, in YouTube's own player; the title opens it on
  * YouTube. No video fits: nothing shows.
  *
@@ -13,35 +16,64 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchLessonVideos, type KnowledgeStep, type LessonVideo } from '../api'
 import { useReadiness } from '../setup/readiness'
+import YouTubeGlyph from '../ui/YouTubeGlyph'
+import StepLine from './StepLine'
 
-/** Lessons already asked about, so reopening one while the tutor is still
- *  looking doesn't spend a second search. A failure is forgotten. */
-const asked = new Map<string, Promise<LessonVideo[]>>()
+/** Where one lesson's search has got to. */
+interface Search {
+  /** What the tutor has done so far, oldest first. */
+  steps: string[]
+  /** Null for a section nobody has searched for yet. */
+  videos?: LessonVideo[] | null
+  error?: string
+}
+
+/** Every lesson asked about, by idea and course, outliving the panel: one
+ *  closed and reopened while the tutor is still looking picks its steps up
+ *  again rather than spending a second search. */
+const searches = new Map<string, Search>()
+const listeners = new Set<() => void>()
 
 /**
- * A lesson's videos, asked for once per idea and course.
+ * Hear about every change to a search.
+ *
+ * @param listener Called on each.
+ * @returns The unsubscribe function.
+ */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/**
+ * Record where a search has got to.
  *
  * @param key The idea and its course.
- * @param item The lesson's item.
- * @param path The course path above it, root first.
- * @param lesson The lesson.
- * @returns The videos.
+ * @param change What's new.
  */
-function videosFor(
-  key: string,
-  item: KnowledgeStep,
-  path: KnowledgeStep[],
-  lesson: string,
-): Promise<LessonVideo[]> {
-  const known = asked.get(key)
-  if (known) return known
-  const asking = fetchLessonVideos({ item, path, lesson })
-  asked.set(key, asking)
-  asking.catch(() => asked.delete(key))
-  return asking
+function update(key: string, change: Partial<Search>) {
+  searches.set(key, { steps: [], ...searches.get(key), ...change })
+  listeners.forEach((listener) => listener())
+}
+
+/**
+ * Look for a lesson's videos.
+ *
+ * @param key The idea and its course.
+ * @param props What they're chosen by.
+ * @param keptOnly Only what was chosen before, never a search.
+ */
+function look(key: string, props: LessonVideosProps, keptOnly = false) {
+  update(key, { steps: [], videos: undefined, error: undefined })
+  fetchLessonVideos({ ...props, ...(keptOnly && { kept_only: true }) }, (step) =>
+    update(key, { steps: [...(searches.get(key)?.steps ?? []), step] }),
+  ).then(
+    (videos) => update(key, { videos }),
+    (error: Error) => update(key, { error: error.message }),
+  )
 }
 
 /**
@@ -126,13 +158,19 @@ interface LessonVideosProps {
   lesson: string
 }
 
+/** The section's props: what the videos are chosen by, and its room. */
+interface SectionProps extends LessonVideosProps {
+  /** The panel's footer has folded to its icons, so the button does too. */
+  folded?: boolean
+}
+
 /**
  * The videos at a lesson's end, with a YouTube key set.
  *
  * @param props Component props.
  * @returns The section, or nothing without a key.
  */
-export default function LessonVideos(props: LessonVideosProps) {
+export default function LessonVideos(props: SectionProps) {
   // Unknown reads as no key, unlike a model: asking without one only fails.
   return useReadiness()?.data.youtube ? <Videos {...props} /> : null
 }
@@ -144,47 +182,65 @@ export default function LessonVideos(props: LessonVideosProps) {
  * @param props.item The lesson's item.
  * @param props.path The course path above it, root first.
  * @param props.lesson The lesson.
+ * @param props.folded Show the Find button as its icon alone.
  * @returns The section, or nothing when no video fits.
  */
-function Videos({ item, path, lesson }: LessonVideosProps) {
+function Videos({ item, path, lesson, folded = false }: SectionProps) {
   const key = JSON.stringify([item.kind, item.title, path[0]?.title ?? ''])
-  const [videos, setVideos] = useState<LessonVideo[] | null>(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const isSection = item.kind === 'section'
+  const search = useSyncExternalStore(subscribe, () => searches.get(key))
   useEffect(() => {
-    let gone = false
-    setVideos(null)
-    setError('')
-    videosFor(key, item, path, lesson).then(
-      (found) => !gone && setVideos(found),
-      (reason: Error) => !gone && setError(reason.message),
-    )
-    return () => {
-      gone = true
-    }
+    const known = searches.get(key)
+    // One that failed is tried again on the next visit.
+    if (!known || known.error) look(key, { item, path, lesson }, isSection)
     // The key is what the videos depend on: item and path are new objects on
     // every render, and a rewritten lesson keeps its videos.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt])
+  }, [key])
 
-  if (error) {
+  if (search?.error) {
     return (
       <p className="lesson-status lesson-videos-note">
-        No videos: {error}{' '}
-        <button type="button" onClick={() => setAttempt((previous) => previous + 1)}>
+        No videos: {search.error}{' '}
+        <button type="button" onClick={() => look(key, { item, path, lesson })}>
           Try again
         </button>
       </p>
     )
   }
-  if (!videos) {
+  const videos = search?.videos
+  if (videos === null) {
     return (
-      <p className="lesson-status lesson-videos-note" role="status">
-        <span className="spin" /> Looking for videos on YouTube…
-      </p>
+      <div className="lesson-videos-note">
+        <button
+          type="button"
+          className={`lesson-action lesson-find-videos${folded ? ' folded' : ''}`}
+          aria-label="Find YouTube Videos"
+          onClick={() => look(key, { item, path, lesson })}
+          title="Find YouTube videos: Nova looks for a video or two on this section. Uses one or two of your key’s 100 searches a day"
+        >
+          <YouTubeGlyph />
+          {!folded && 'Find YouTube Videos'}
+        </button>
+      </div>
     )
   }
-  if (!videos.length) return null
+  if (!videos) {
+    const steps = search?.steps ?? []
+    // A section only checking what it kept: no search to report.
+    if (isSection && !steps.length) return null
+    return (
+      <div className="lesson-videos-note">
+        <StepLine text={steps.at(-1) ?? 'Looking for videos on YouTube…'} steps={steps} />
+      </div>
+    )
+  }
+  if (!videos.length) {
+    // Said for a section, whose reader asked.
+    return isSection ? (
+      <p className="lesson-status lesson-videos-note">No video found that teaches this section.</p>
+    ) : null
+  }
   return (
     <section className="lesson-videos" aria-label="Videos on YouTube">
       <h3>Videos on YouTube</h3>

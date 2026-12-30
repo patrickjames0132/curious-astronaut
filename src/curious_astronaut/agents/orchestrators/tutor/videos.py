@@ -11,6 +11,8 @@ idea and picks at most ``MOST`` that teach it.
   tool, it would go unused as image search did (one lesson in four,
   ``images.py``), and it would slow every lesson down. On its own it also
   serves lessons written before it, quick ones and summaries.
+* **It says what it's doing** (v10.40.3), in the lesson's own ``step`` lines:
+  each search as it's asked for, and what came back.
 * **None is a fine answer**: a narrow idea often has no good video, and a
   loosely related one is worse than nothing.
 
@@ -21,14 +23,17 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ConfigDict
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, AgentRunResultEvent, ModelRetry, RunContext
+from pydantic_ai.messages import PartEndEvent, ToolCallPart
 
 from ....integrations import youtube
 from ... import factory, prompts, streams
 from .config import AGENT_ID, VIDEOS_PROMPT
+from .images import Step as Progress
 from .main import Step
 
 log = logging.getLogger(__name__)
@@ -78,6 +83,8 @@ class VideoDeps:
 
     searches_left: int = SEARCHES
     found: list[youtube.Video] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    """What the tool has to say, until the stream takes it."""
 
 
 videos_agent: Agent[VideoDeps, VideoPicks] = Agent(
@@ -110,7 +117,9 @@ def search_videos(ctx: RunContext[VideoDeps], query: str) -> str:
     known = {video.id for video in deps.found}
     fresh = [video for video in youtube.search(query) if video.id not in known]
     if not fresh:
+        deps.steps.append("That search found nothing new.")
         return "Nothing new found."
+    deps.steps.append(f"Comparing {len(fresh)} video{'s' if len(fresh) > 1 else ''}…")
     lines = []
     for video in fresh:
         deps.found.append(video)
@@ -142,20 +151,25 @@ def _searched_first(ctx: RunContext[VideoDeps], output: VideoPicks) -> VideoPick
     return output
 
 
-def find_videos(item: Step, path: list[Step], lesson: str) -> list[LessonVideo]:
-    """Choose the videos that go with a lesson.
+def find_videos(
+    item: Step, path: list[Step], lesson: str, chosen: list[LessonVideo]
+) -> Iterator[Progress]:
+    """Choose the videos that go with a lesson, saying each step.
 
     Args:
         item: The lesson's subject.
         path: The course path above it, root first.
         lesson: The lesson.
+        chosen: Filled in once the run ends: at most ``MOST``, best first;
+            left empty when none teaches the idea.
 
-    Returns:
-        At most ``MOST``, best first; empty when none teaches the idea.
+    Yields:
+        What the tutor is doing now.
 
     Raises:
         youtube.YouTubeError: When YouTube couldn't answer.
-        Exception: Model failures propagate; the route answers 502.
+        RuntimeError: When the run ends without a result.
+        Exception: Model failures propagate; the route says why.
     """
     deps = VideoDeps()
     course = " → ".join(step.title for step in path)
@@ -164,14 +178,28 @@ def find_videos(item: Step, path: list[Step], lesson: str) -> list[LessonVideo]:
         + (f"THE COURSE ABOVE IT: {course}\n\n" if course else "")
         + f"THE LESSON:\n{lesson[:LESSON_CHARS]}"
     )
-    result = streams.run(videos_agent.run(prompt, deps=deps, model=factory.model_for(AGENT_ID)))
-    chosen: dict[str, LessonVideo] = {}
-    for pick in result.output.picks:
+    output: VideoPicks | None = None
+    yield Progress(text="Rereading the lesson to decide what to search for…")
+    for event in streams.drive(videos_agent, prompt, deps=deps, model=factory.model_for(AGENT_ID)):
+        while deps.steps:
+            yield Progress(text=deps.steps.pop(0))
+        if isinstance(event, PartEndEvent) and isinstance(event.part, ToolCallPart):
+            # Said as it's asked for: nothing streams while the tool runs.
+            if event.part.tool_name == search_videos.__name__ and deps.searches_left > 0:
+                query = " ".join(str(event.part.args_as_dict().get("query") or "").split())
+                if query:
+                    yield Progress(text=f"Searching YouTube for “{query}”…")
+        elif isinstance(event, AgentRunResultEvent):
+            output = event.result.output
+    if output is None:  # pragma: no cover — the run raises before this
+        raise RuntimeError("the video search ended without a result")
+    picked: dict[str, LessonVideo] = {}
+    for pick in output.picks:
         if not 1 <= pick.number <= len(deps.found):
             log.warning("lesson videos %r: no video %d", item.title, pick.number)
             continue
         video = deps.found[pick.number - 1]
         why = " ".join(pick.why.split())[:WHY_CHARS]
-        chosen.setdefault(video.id, LessonVideo(id=video.id, why=why))
+        picked.setdefault(video.id, LessonVideo(id=video.id, why=why))
+    chosen.extend(list(picked.values())[:MOST])
     log.info("lesson videos %r: %d found, %d chosen", item.title, len(deps.found), len(chosen))
-    return list(chosen.values())[:MOST]

@@ -964,7 +964,10 @@
 /* An agent's model shown in its feature's section: a select's shape, so it
    sits with the controls around it, but the caret points onward, to the
    agent's tab, rather than down. */
+/* One width whatever the model's name (Patrick, 2026-12-29), the text
+   fields'; a longer name is cut, whole in its tooltip. */
 .agent-model-link {
+  width: 300px;
   max-width: 100%;
   padding: 6px 32px 6px 9px;
   border: 1px solid var(--border);
@@ -972,7 +975,9 @@
   font: inherit;
   font-size: 13px;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--text);
   background: var(--bg)
     url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath fill='none' stroke='%237c8392' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M1.5 1 6.5 6 1.5 11'/%3E%3C/svg%3E")
@@ -985,6 +990,11 @@
   border-color: var(--accent);
 }
 
+/* Where to get a key: a paragraph of its own after what the key does. */
+.settings-where {
+  display: block;
+  margin-top: 8px;
+}
 /* A long address in a hint (where to get a key) wraps rather than overflows. */
 .settings-hint a {
   overflow-wrap: anywhere;

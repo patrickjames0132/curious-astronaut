@@ -332,6 +332,42 @@ def titles_inside(paper: str, arxiv_id: str, provider: Provider, ref: str) -> li
     return [part.title for part in document_contents(paper, arxiv_id, provider) if part.parent == ref]
 
 
+def outline_around(paper: str, arxiv_id: str, provider: Provider, ref: str) -> list[str]:
+    """The document's outline around one part (v10.40.3), for saying where it fits.
+
+    The top level, and at each level down to the part, what sits beside it: a
+    book's full contents would run to hundreds of lines about other chapters.
+
+    Args:
+        paper: ``source:<id>``, or the paper's provider id.
+        arxiv_id: The paper's arXiv id, if any.
+        provider: Who to ask for a non-arXiv paper's open-access PDF.
+        ref: The part's ref.
+
+    Returns:
+        A line per part in reading order, indented by depth, the part itself
+        marked; empty when it isn't in the contents, or is all there is.
+
+    Raises:
+        Exception: Fetching the render or the PDF can fail.
+    """
+    parts = document_contents(paper, arxiv_id, provider)
+    by_ref = {part.ref: part for part in parts}
+    if ref not in by_ref:
+        return []
+    levels: set[str | None] = {None}
+    above = by_ref[ref].parent
+    while above is not None and above not in levels:
+        levels.add(above)
+        above = by_ref[above].parent if above in by_ref else None
+    lines = [
+        f"{'  ' * (part.level - 1)}- {part.title}{'  <- THIS SECTION' if part.ref == ref else ''}"
+        for part in parts
+        if part.parent in levels
+    ]
+    return lines if len(lines) > 1 else []
+
+
 def part_figures(
     paper: str, arxiv_id: str, provider: Provider, part: Part, title: str
 ) -> list[images.Candidate]:

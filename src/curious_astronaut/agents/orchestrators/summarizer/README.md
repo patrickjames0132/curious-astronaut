@@ -39,7 +39,7 @@ Two properties of its contract matter more than the prompt:
 
 ## Section summaries (v10.38.0)
 
-`section_summary(title, section, figures, words, limit, inside)` (`section.py`) is
+`section_summary(title, section, figures, words, limit, inside, outline)` (`section.py`) is
 the lesson of a chapter or section in the Knowledge Graph's Contents view,
 unless the reader asks the tutor to teach it. It is a summary of what the
 section says, with the section's own figures.
@@ -60,6 +60,11 @@ section says, with the section's own figures.
   the book, and the summary of a 340-page part covered its last topic only.
 - **It is told the sections directly inside it** (`contents.titles_inside`),
   so a chapter's or a part's summary covers every one.
+- **It ends with "How it fits in"** (v10.40.3, Patrick), as the tutor's
+  lessons do: which parts of the document it builds on and which later ones
+  use it. It goes by what the section says and by the outline around it
+  (`contents.outline_around`), and is told to claim no link neither shows. No
+  outline, no such section.
 - **It streams as a lesson**: the tutor's own events, each figure's
   `LessonImage` ahead of the text holding its marker, `LessonSources` naming
   the section and `LessonSummary` for its card. A marker for a figure that
@@ -70,7 +75,7 @@ section says, with the section's own figures.
   the Knowledge Graph's, so they hold for any full summary it writes. A TL;DR
   is always one sentence with no figures, so neither changes it.
 - Cached for good by `routes/knowledge.py::_section_summary`, keyed by the
-  section, a digest of its text and its figures. A failure is raised, so the
+  section, a digest of its text, its figures and the outline. A failure is raised, so the
   panel can say why. `test_section.py`.
 
 ## Why it exists

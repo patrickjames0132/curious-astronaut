@@ -1003,7 +1003,7 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
       'A lesson opens on a picture of the idea itself when Nova finds one, with a few more ' +
       'from your library, the paper or the web, each credited and described (click one to ' +
       'enlarge it). With a YouTube key in Settings, it ends with a video or two that teach ' +
-      'the idea. While it’s written, a line says what Nova is doing, and “Quick ' +
+      'the idea (a section’s waits for “Find YouTube Videos”). While it’s written, a line says what Nova is doing, and “Quick ' +
       'response” skips the pictures to have it now. Select a word or passage in a finished ' +
       'lesson for a small menu: “Explain” asks Nova about it, “Simplify” asks for it in ' +
       'plain words, “Expand” adds the idea it names as a new concept this item needs (Nova ' +

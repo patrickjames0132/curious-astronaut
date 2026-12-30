@@ -10,6 +10,8 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 
 from __future__ import annotations
 
+from ..tutor.config import FIT_HEADING
+
 AGENT_ID = "summarizer"
 
 SKILLS: tuple[str, ...] = ()
@@ -77,6 +79,13 @@ SECTION_SYSTEM_PROMPT = (
     "('Figure 1.10 shows…'). "
     "Use each at most once, and skip any about another section. With none that "
     "fit, or no list, write no marker.\n\n"
+    "When THE OUTLINE is given, end `text` with a section headed exactly "
+    f"`{FIT_HEADING}`: two or three sentences on this section's place in the "
+    "document, naming the parts it builds on and the later ones that use it. "
+    "Go by what the text itself says about other parts first, then by the "
+    "outline's titles and order; claim no link that neither shows, and where "
+    "there is none, say only what comes before and after. Leave this section "
+    "out when no outline is given.\n\n"
     "Also return `summary`: one plain sentence, under 20 words, saying what "
     "the section covers, for its card on a map: no Markdown, no LaTeX."
 )

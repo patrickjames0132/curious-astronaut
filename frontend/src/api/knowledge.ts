@@ -13,7 +13,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { noReason, request } from './fetch'
+import { DROPPED, noReason, request } from './fetch'
 import type { AnswerFigure, FoundSource, SourceRef } from './agents'
 import type { Provider } from './graph'
 import { readSSE } from './sse'
@@ -241,22 +241,32 @@ export interface LessonVideo {
  * @param body.item The lesson's item.
  * @param body.path The course path above it, root first.
  * @param body.lesson The lesson.
- * @returns At most two videos; none when nothing teaches the idea.
+ * @param body.kept_only Only what was chosen before, never a search (v10.40.3).
+ * @param onStep Called with what the tutor is doing, as it looks (v10.40.3).
+ * @returns At most two videos, none when nothing teaches the idea; null when
+ *   `kept_only` found none chosen yet.
  * @throws With the server's message when YouTube or the tutor fails.
  */
-export async function fetchLessonVideos(body: {
-  item: KnowledgeStep
-  path: KnowledgeStep[]
-  lesson: string
-}): Promise<LessonVideo[]> {
+export async function fetchLessonVideos(
+  body: { item: KnowledgeStep; path: KnowledgeStep[]; lesson: string; kept_only?: boolean },
+  onStep: (text: string) => void,
+): Promise<LessonVideo[] | null> {
   const res = await request('/api/knowledge/videos', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || noReason(res.status))
-  return (data as { videos?: LessonVideo[] }).videos ?? []
+  let videos: LessonVideo[] | null | undefined
+  let failure = ''
+  await readSSE(res, (event, data) => {
+    if (event === 'step') onStep((data as { text: string }).text)
+    else if (event === 'videos') videos = (data as { videos: LessonVideo[] | null }).videos
+    else if (event === 'error') failure = (data as { message: string }).message
+  })
+  if (failure) throw new Error(failure)
+  // A stream cut short ends without either.
+  if (videos === undefined) throw new Error(DROPPED)
+  return videos
 }
 
 /** What a lesson built on, for the line under it: the reader's library

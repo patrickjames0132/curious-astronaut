@@ -36,6 +36,18 @@ const VIDEO = {
 }
 
 /**
+ * The server's stream, as SSE.
+ *
+ * @param frames Its frames.
+ * @returns The response.
+ */
+function stream(...frames: [string, unknown][]) {
+  return new Response(
+    frames.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join(''),
+  )
+}
+
+/**
  * Render a lesson's videos, each test under its own title (asks are remembered).
  *
  * @param title The lesson's subject.
@@ -54,7 +66,7 @@ function show(title: string) {
 it('credits each video, and loads the player only once asked to play', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ videos: [VIDEO] })),
+    vi.fn(async () => stream(['videos', { videos: [VIDEO] }])),
   )
   const { container } = show('Neural networks')
   const link = await screen.findByRole('link', { name: VIDEO.title })
@@ -71,7 +83,7 @@ it('credits each video, and loads the player only once asked to play', async () 
 it('shows nothing when no video fits', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ videos: [] })),
+    vi.fn(async () => stream(['videos', { videos: [] }])),
   )
   const { container } = show('A narrow idea')
   await vi.waitFor(() => expect(container.textContent).toBe(''))
@@ -80,8 +92,8 @@ it('shows nothing when no video fits', async () => {
 it('says why it failed, and asks again', async () => {
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ error: 'The limit is used up.' }, { status: 502 }))
-    .mockResolvedValue(Response.json({ videos: [VIDEO] }))
+    .mockResolvedValueOnce(stream(['error', { message: 'The limit is used up.' }]))
+    .mockResolvedValue(stream(['videos', { videos: [VIDEO] }]))
   vi.stubGlobal('fetch', fetcher)
   const { container } = show('Backpropagation')
   const again = await screen.findByRole('button', { name: 'Try again' })
@@ -91,7 +103,7 @@ it('says why it failed, and asks again', async () => {
 })
 
 it('asks once for a lesson closed and reopened', async () => {
-  const fetcher = vi.fn(async () => Response.json({ videos: [VIDEO] }))
+  const fetcher = vi.fn(async () => stream(['videos', { videos: [VIDEO] }]))
   vi.stubGlobal('fetch', fetcher)
   show('Gradient descent').unmount()
   show('Gradient descent')
@@ -102,7 +114,7 @@ it('asks once for a lesson closed and reopened', async () => {
 it('writes a length past an hour as YouTube does', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ videos: [{ ...VIDEO, seconds: 3729 }] })),
+    vi.fn(async () => stream(['videos', { videos: [{ ...VIDEO, seconds: 3729 }] }])),
   )
   const { container } = show('A long lecture')
   await screen.findByRole('link', { name: VIDEO.title })
@@ -116,4 +128,55 @@ it('never asks without a YouTube key', () => {
   const { container } = show('Attention')
   expect(container.textContent).toBe('')
   expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('lists what the tutor is doing, folded, and picks it up when reopened', async () => {
+  let send: (text: string) => void = () => {}
+  const body = new ReadableStream({
+    start(controller) {
+      send = (text) => controller.enqueue(new TextEncoder().encode(text))
+    },
+  })
+  const fetcher = vi.fn(async () => new Response(body))
+  vi.stubGlobal('fetch', fetcher)
+  const first = show('Policy gradients')
+  expect(screen.getByText('Looking for videos on YouTube…')).toBeTruthy()
+  send('event: step\ndata: {"text": "Searching YouTube for “policy”…"}\n\n')
+  await screen.findByText('Searching YouTube for “policy”…')
+  first.unmount()
+  show('Policy gradients')
+  send('event: step\ndata: {"text": "Comparing 10 videos…"}\n\n')
+  await screen.findByText('Comparing 10 videos…')
+  expect(screen.queryByRole('list')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { expanded: false }))
+  expect(screen.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+    'Searching YouTube for “policy”…',
+    'Comparing 10 videos…',
+  ])
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+
+it('waits for a section’s reader to ask, and says when nothing fits', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(stream(['videos', { videos: null }]))
+    .mockResolvedValue(stream(['videos', { videos: [] }]))
+  vi.stubGlobal('fetch', fetcher)
+  const props = {
+    item: { title: '4 Results', kind: 'section' as const },
+    path: [],
+    lesson: 'Text.',
+  }
+  const { rerender } = render(<LessonVideos {...props} />)
+  const find = await screen.findByRole('button', { name: 'Find YouTube Videos' })
+  expect(find.textContent).toBe('Find YouTube Videos')
+  // Folded with the footer: the icon alone, still named.
+  rerender(<LessonVideos {...props} folded />)
+  expect(find.textContent).toBe('')
+  expect(find.querySelector('svg')).toBeTruthy()
+  const sent = () => fetcher.mock.calls.map((call) => JSON.parse(call[1].body).kept_only)
+  expect(sent()).toEqual([true])
+  fireEvent.click(find)
+  await screen.findByText('No video found that teaches this section.')
+  expect(sent()).toEqual([true, undefined])
 })
