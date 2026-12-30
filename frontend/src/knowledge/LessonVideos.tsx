@@ -193,6 +193,12 @@ function Videos({ item, path, lesson }: LessonVideosProps) {
           <VideoCard key={video.id} video={video} />
         ))}
       </ul>
+      {/* YouTube's developer policies ask apps to show this. */}
+      <p className="lesson-videos-terms">
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+          YouTube’s Terms of Service
+        </a>
+      </p>
     </section>
   )
 }

@@ -28,7 +28,8 @@ Every failure is a `YouTubeError` already in the reader's words.
 
 - **Terms.** Videos come from YouTube under its
   [Terms of Service](https://www.youtube.com/t/terms) and
-  [Google's Privacy Policy](https://policies.google.com/privacy).
+  [Google's Privacy Policy](https://policies.google.com/privacy). The developer policies ask apps to
+  show the terms, so a lesson links them under its videos (v10.40.1).
 
 ## Verified by
 
