@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../src/api'
 import type { ReaderSkill } from '../../src/api'
-import SkillsModal, { skillSummary } from '../../src/skills/SkillsModal'
+import SkillsModal, { previewText, skillSummary } from '../../src/skills/SkillsModal'
 
 const BRIEF: ReaderSkill = {
   id: 'brief',
@@ -91,6 +91,30 @@ it('edits a skill at the version it was read', async () => {
   )
 })
 
+it('previews the Markdown in the box’s place, and goes back to it as it was (v10.41.0)', async () => {
+  render(<SkillsModal open onClose={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Brief' }))
+  const box = screen.getByLabelText('Skill instructions') as HTMLTextAreaElement
+  fireEvent.change(box, { target: { value: '# Tone\n\n- Be **kind**' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(screen.getByRole('heading', { name: 'Tone' })).toBeTruthy()
+  expect(screen.getByText('kind').tagName).toBe('STRONG')
+  // Hidden, never remounted: its undo and scroll are kept.
+  expect(box.hidden && box.isConnected).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.queryByRole('heading', { name: 'Tone' })).toBeNull()
+  expect(box.hidden).toBe(false)
+  expect(box.value).toBe('# Tone\n\n- Be **kind**')
+})
+
+it('has nothing to preview while a skill is empty, and leaves a pasted header out', async () => {
+  render(<SkillsModal open onClose={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: '＋ New skill' }))
+  expect((screen.getByRole('button', { name: 'Preview' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(previewText('---\nname: Brief\n---\nKeep it short.')).toBe('Keep it short.')
+  expect(previewText('One.\n\n---\n\nTwo.\n\n---\n')).toBe('One.\n\n---\n\nTwo.\n\n---\n')
+})
+
 it('adds a dropped Markdown file as it is, and refuses anything else', async () => {
   const create = vi.spyOn(api, 'createSkill').mockResolvedValue(BRIEF)
   render(<SkillsModal open onClose={vi.fn()} />)
@@ -124,4 +148,17 @@ it('has no Nova by the ✕ while the list loads, nor once it is empty', async ()
   answer({ max_chars: 20000, skills: [] })
   await screen.findByText('No skills yet.')
   expect(document.querySelector('.dialog-art')).toBeNull()
+})
+
+it('reopens on the list, with no trace of an editor it was closed on (v10.41.0)', async () => {
+  vi.spyOn(api, 'listSkills').mockResolvedValue({ max_chars: 20000, skills: [] })
+  const { rerender } = render(<SkillsModal open onClose={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: '＋ New skill' }))
+  expect(document.querySelector('.dialog-art')).toBeTruthy()
+  rerender(<SkillsModal open={false} onClose={vi.fn()} />)
+  rerender(<SkillsModal open onClose={vi.fn()} />)
+  // Drawn once with the editor, the header kept Nova to fade out.
+  expect(document.querySelector('.dialog-art')).toBeNull()
+  expect(screen.queryByLabelText('Skill name')).toBeNull()
+  await screen.findByText('No skills yet.')
 })

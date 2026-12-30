@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.40.4 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.41.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -953,12 +953,6 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
-- [ ] **Preview a skill's Markdown** (Patrick, 2026-12-29). The Skills
-      modal's editor (`skills/SkillsModal.tsx`) shows only the raw text. A
-      button that switches the editor to a Preview of it and back, in the same
-      space: there is little room, and the modal must **not** grow for this
-      (it holds one height, 470px). `AnswerMarkdown` already renders the app's
-      Markdown.
 - [ ] **An exploration's own home page** — from Patrick, 2026-12-29.
       Opening an exploration lands on whichever paper, chat or source it was
       left on (its seed paper, or its first source's home when it has no

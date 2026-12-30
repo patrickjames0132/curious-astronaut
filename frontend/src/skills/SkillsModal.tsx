@@ -26,6 +26,7 @@ import Fold from '../ui/Fold'
 import Switch from '../ui/Switch'
 import { usePresence } from '../ui/usePresence'
 import DialogHeader from '../ui/DialogHeader'
+import AnswerMarkdown from '../teacher/transcript/AnswerMarkdown'
 import './skills.css'
 
 /** What the editor holds: a new skill (no id) or an existing one's edit. */
@@ -34,6 +35,20 @@ interface Draft {
   skill?: ReaderSkill
   name: string
   body: string
+  /** The body shows rendered, in the box's place (v10.41.0): the box's
+   *  height then, so nothing moves. */
+  preview?: number
+}
+
+/**
+ * A skill's Markdown as its preview shows it: without the header a pasted
+ * file opens with (name, description), which isn't part of the instructions.
+ *
+ * @param body The body as written.
+ * @returns The Markdown to render.
+ */
+export function previewText(body: string): string {
+  return body.replace(/^\s*---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '')
 }
 
 /**
@@ -66,6 +81,19 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
   const [saving, setSaving] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
+
+  // Opened, it starts on the list, whatever it was closed on. While rendering,
+  // not in an effect: that drew one frame of the old editor first, and Nova
+  // came and went in its header (Patrick, 2026-12-29).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setDraft(null)
+      setError(null)
+    }
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -78,10 +106,7 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
   // Read the folder afresh on every open: a file edited in another editor
   // meanwhile shows as it is now.
   useEffect(() => {
-    if (!open) return
-    setDraft(null)
-    setError(null)
-    void refresh()
+    if (open) void refresh()
   }, [open, refresh])
 
   // Escape leaves the editor first, then the modal.
@@ -243,8 +268,12 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                 aria-label="Skill name"
                 autoFocus={!draft.skill}
               />
+              {/* Hidden under the preview, not gone: its undo, its scroll and
+                  the size it was dragged to are there on the way back. */}
               <textarea
+                ref={bodyRef}
                 className="field skills-body"
+                hidden={draft.preview !== undefined}
                 value={draft.body}
                 onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                 placeholder={
@@ -255,10 +284,42 @@ export default function SkillsModal({ open, onClose }: { open: boolean; onClose:
                 aria-label="Skill instructions"
                 spellCheck
               />
+              {draft.preview !== undefined && (
+                <div
+                  className="skills-preview"
+                  role="region"
+                  aria-label="Preview"
+                  tabIndex={0}
+                  style={{ height: draft.preview }}
+                >
+                  <AnswerMarkdown text={previewText(draft.body)} />
+                </div>
+              )}
               <div className="skills-editor-foot">
                 <span className={`skills-count${tooLong ? ' over' : ''}`}>
                   {draft.body.length.toLocaleString()} / {maxChars.toLocaleString()}
                 </span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={draft.preview === undefined && !draft.body.trim()}
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      preview:
+                        draft.preview === undefined
+                          ? (bodyRef.current?.offsetHeight ?? 0)
+                          : undefined,
+                    })
+                  }
+                  title={
+                    draft.preview === undefined
+                      ? 'See the Markdown rendered'
+                      : 'Go back to the Markdown'
+                  }
+                >
+                  {draft.preview === undefined ? 'Preview' : 'Edit'}
+                </button>
                 <button type="button" className="btn-ghost" onClick={() => setDraft(null)}>
                   Cancel
                 </button>

@@ -23,6 +23,12 @@ file format and why skills shape style but never the grounding, is in
   Markdown body, with a character count against the server's cap. A save
   over an edit made in another editor meanwhile is refused (409) with the
   server's message.
+- **Previews it** (v10.41.0, Patrick): **Preview** in the editor's foot shows
+  the Markdown rendered (`AnswerMarkdown`, as Nova's answers are) in the text
+  box's place, at its height, and **Edit** goes back. A switch rather than a
+  split, since the modal has little room and must not grow for it. The box is
+  hidden, not unmounted, so its undo and scroll survive. A pasted file's
+  header is left out (`previewText`): it isn't part of the instructions.
 - **Removes one** (**Remove** on its row) to the system Trash.
 - **Escape** leaves the editor first, then the modal.
 
@@ -65,5 +71,5 @@ as it is now. Where the folder is isn't a setting, and the modal doesn't say
 ## Verification
 
 `test/skills/SkillsModal.test.tsx`: the list and its switch, a pasted new
-skill, an edit at its version, a dropped file (and a refused non-Markdown
+skill, an edit at its version, the preview and back, a dropped file (and a refused non-Markdown
 one), the Trash, and the row summary. The API client is `api/skills.ts`.
