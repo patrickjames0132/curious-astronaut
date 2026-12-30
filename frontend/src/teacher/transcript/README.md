@@ -17,6 +17,8 @@ transcript/
   remarkPaperRef.ts  — places an answer names ("Section 4.2", "Eq. (5)"),
                        and links it wrote to an arXiv paper's places, as
                        links into the paper's Reader (v9.21.0)
+  rehypeFadeWords.ts — wraps an answer's words so each fades in as it appears
+  useReveal.ts       — paces an answer that arrives all at once
   paperRefContext.ts — what those links open; none outside Skylab
   hastText.ts        — a hast node's text (a code block's code, a link's words)
   provenance.ts      — the counts under an answer -> the one grounding line
@@ -116,6 +118,24 @@ transcript/
   detail panel, and search hits keep `MathText`; only answers get the
   fuller Markdown treatment), and `remarkCite` for the markers. Links
   always open a new tab — an answer lives in a docked panel.
+- **`useReveal` + `rehypeFadeWords`** (v10.41.1) — an answer comes out word by
+  word, each fading in. Opus and Sonnet send an answer that follows a tool
+  call in one burst (`docs/bugs/`), so `ChatMessage` shows what has arrived at
+  about 500 characters a second, the pace Opus writes at, and faster when
+  that would take over 4 s; a steady stream keeps up with itself.
+  It is **display only**: the store has the whole text at once, so saving,
+  Stop and background chats don't wait. Only text that arrives while the turn
+  is live is paced; an old answer, or another chat's drawn in its place
+  (`startedAt` tells them apart), shows whole. The fade is a CSS animation
+  that plays as a word's span mounts, and the spans go once the last has
+  finished. Markdown redraws words as what follows them arrives ("Eq." then
+  "Eq. 1", a link), so `FadeWord` remembers when each word first appeared and
+  resumes its fade there; starting over flickered. Two more guards keep
+  redraws rare: `closeMarkup` closes a quote or bold the cut left open, so it
+  is drawn as one from its first word, and `AnswerMarkdown`'s components are
+  a constant that reads its props from a context. The grounding line, unplaced figures
+  and the Skylab offer wait for the end. Under reduced motion, text shows as
+  it arrives.
 - **`remarkCite`** — rewrites citation markers into synthetic elements the
   renderer maps to chips. Two flavors, matched in one alternation so neither
   can swallow the other: `[n]` → `citeref` (a graph paper) and `[S2, p.460]`

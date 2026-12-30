@@ -16,7 +16,7 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PROVIDER_LABEL } from '../../api'
 import type { AnswerFigure, Beat, BorrowedThread, ChatMsg, Provider, TraceEvent } from '../../api'
 import MathText from '../../notation/MathText'
@@ -26,6 +26,7 @@ import FigureLink from '../../figures/FigureLink'
 import HopDots from '../HopDots'
 import { splitAnswer } from '../../figures/split'
 import AnswerMarkdown from './AnswerMarkdown'
+import { useReveal } from './useReveal'
 import { FoundList, FoundToggle, passagesBySource, withCitedPassages } from './FoundList'
 import type { FoundActions } from './FoundList'
 import BeatList from './BeatList'
@@ -512,6 +513,7 @@ export default function ChatMessage({
   // rather than silently hiding it, which is the right way round to fail.
   beatsOpen = true,
   onToggleBeats,
+  onReveal,
 }: {
   message: ChatMsg
   /** This answer's cited papers are currently lit on the graph. */
@@ -594,13 +596,29 @@ export default function ChatMessage({
   beatsOpen?: boolean
   /** Fold or unfold this turn's beats (undefined = not a lecture turn). */
   onToggleBeats?: () => void
+  /** More of the answer came out (v10.41.1): it is paced on screen, so it
+   *  grows after its text has arrived, and the transcript has to follow. */
+  onReveal?: () => void
 }) {
   const clickable = !!onActivate
   const beats = message.beats ?? []
   // A question's `@` attachments (v8.29.0) ride on its leading `Attached:`
   // line; read them back into chips and show only the reader's own words.
-  const { attached, body } =
+  const { attached, body: whole } =
     message.role === 'user' ? splitAttached(message.text) : { attached: [], body: message.text }
+  // An answer that lands all at once still comes out word by word (v10.41.1).
+  const {
+    shown: body,
+    revealing,
+    fading,
+  } = useReveal(
+    whole,
+    message.role === 'assistant' && (!!working || (!!message.unfinished && !message.failed)),
+    message.startedAt,
+  )
+  useLayoutEffect(() => {
+    if (fading) onReveal?.()
+  }, [body, fading, onReveal])
   // Editing the question in place: the draft while it is open, null shut.
   const [draft, setDraft] = useState<string | null>(null)
   // Ask the edit here instead of where it was asked: off each time the box
@@ -1018,6 +1036,7 @@ export default function ChatMessage({
                       onPaperSeed={onPaperSeed}
                       provider={provider}
                       onQuote={onQuote}
+                      fading={fading}
                     />
                   ) : (
                     // The user's own question — plain text, math typeset, no Markdown.
@@ -1031,7 +1050,7 @@ export default function ChatMessage({
                   </div>
                 ),
               )}
-              {leftover.length > 0 && (
+              {leftover.length > 0 && !revealing && (
                 <div className="chat-figs">
                   {leftover.map((figure, index) => (
                     <FigCard
@@ -1044,7 +1063,7 @@ export default function ChatMessage({
                 </div>
               )}
               <AnswerVisuals visuals={message.visuals} />
-              {message.skylabOffer && onContinueInSkylab && !working && (
+              {message.skylabOffer && onContinueInSkylab && !working && !revealing && (
                 <button
                   type="button"
                   className="chat-skylab-offer"
@@ -1085,6 +1104,8 @@ export default function ChatMessage({
         </button>
       )}
       {(() => {
+        // Under the finished answer, not beneath one still coming out.
+        if (revealing) return null
         // The grounding line replaces the old cited-papers footer: same job,
         // but it counts what the answer actually cited (sources included) and
         // is honest when nothing grounded it. Old saves have no provenance —

@@ -42,8 +42,11 @@ from typing import Any, AsyncIterator, Coroutine, Iterator, Protocol, TypeVar
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
     AgentStreamEvent,
+    FinalResultEvent,
     PartDeltaEvent,
     PartStartEvent,
+    TextPart,
+    TextPartDelta,
     ToolCallPart,
     ToolCallPartDelta,
 )
@@ -53,8 +56,85 @@ from pydantic_core import from_json
 log = logging.getLogger(__name__)
 
 OUTPUT_TOOL = "final_result"
-"""PydanticAI's default output-tool name — structured final results stream
-as this tool call's argument deltas."""
+"""PydanticAI's default output-tool name. A structured final result streams as
+this tool call's argument deltas, or as JSON text (see :class:`OutputReader`)."""
+
+
+class OutputReader:
+    """Collects a run's structured output, as JSON, while it streams.
+
+    **The output comes one of two ways, and PydanticAI picks which**: as the
+    output tool's arguments, or as JSON written in plain text ("native"
+    output). Since 2.83 a Claude model that thinks gets native output, as
+    forcing a tool call would stop it thinking; Gemini gets it from our
+    factory, as its tool calls arrive whole. Reading only the tool's
+    arguments made every answer land at once (v10.41.1, docs/bugs/), so every
+    agent that streams its output reads it here.
+
+    Text counts only once PydanticAI says it is the output (its
+    ``FinalResultEvent`` with no tool name): beside an output tool, a model's
+    text is narration, and is ignored.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing read."""
+        #: The output's JSON so far; a new draft starts it over.
+        self.json = ""
+        self._tool_part: int | None = None
+        self._text = ""
+        self._text_is_output = False
+
+    def feed(self, event: object) -> bool:
+        """Take one of the run's events.
+
+        Args:
+            event: Any event :func:`drive` yields.
+
+        Returns:
+            True when the output's JSON changed.
+        """
+        if isinstance(event, PartStartEvent):
+            if event.index == 0:  # a new response
+                self._tool_part = None
+                self._text = ""
+                self._text_is_output = False
+            if isinstance(event.part, ToolCallPart) and event.part.tool_name == OUTPUT_TOOL:
+                self._tool_part = event.index
+                self.json = event.part.args if isinstance(event.part.args, str) else ""
+                return True
+            if isinstance(event.part, TextPart):
+                # The output is the last text block: Claude can leave
+                # unfinished JSON in one before it.
+                self._text = ""
+                return self._add_text(event.part.content)
+        elif isinstance(event, FinalResultEvent) and event.tool_name is None:
+            self._text_is_output = True
+            return self._add_text("")
+        elif isinstance(event, PartDeltaEvent):
+            if isinstance(event.delta, TextPartDelta):
+                return self._add_text(event.delta.content_delta)
+            if (
+                event.index == self._tool_part
+                and isinstance(event.delta, ToolCallPartDelta)
+                and isinstance(event.delta.args_delta, str)
+            ):
+                self.json += event.delta.args_delta
+                return True
+        return False
+
+    def _add_text(self, text: str) -> bool:
+        """Keep a piece of the response's text, as output once it is that.
+
+        Args:
+            text: The piece.
+
+        Returns:
+            True when the text is the output.
+        """
+        self._text += text
+        if self._text_is_output:
+            self.json = self._text
+        return self._text_is_output
 
 
 def partial_text(args_json: str, field: str = "text") -> str:
@@ -69,7 +149,7 @@ def partial_text(args_json: str, field: str = "text") -> str:
     result is ignored instead of streamed-then-disavowed.
 
     Args:
-        args_json: The output tool call's JSON args accumulated so far.
+        args_json: The output's JSON so far (``OutputReader.json``).
         field: The string field to extract.
 
     Returns:
@@ -199,30 +279,14 @@ def prose(agent: Agent[Any, _Prose], prompt: str, outcome: list[_Prose], **kwarg
     Raises:
         RuntimeError: When the run ends without a result.
     """
-    output_part: int | None = None
-    args_buffer = ""
+    written = OutputReader()
     emitted = ""
     for event in drive(agent, prompt, **kwargs):
-        if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-            # A second start is a draft the model was sent back over (its
-            # arguments didn't validate): read the new one.
-            if event.part.tool_name != OUTPUT_TOOL:
-                continue
-            output_part = event.index
-            args_buffer = event.part.args if isinstance(event.part.args, str) else ""
-        elif (
-            isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, ToolCallPartDelta)
-            and isinstance(event.delta.args_delta, str)
-        ):
-            args_buffer += event.delta.args_delta
-        elif isinstance(event, AgentRunResultEvent):
+        if isinstance(event, AgentRunResultEvent):
             outcome.append(event.result.output)
+        if not written.feed(event):
             continue
-        else:
-            continue
-        grown = partial_text(args_buffer)
+        grown = partial_text(written.json)
         if len(grown) > len(emitted):
             yield grown[len(emitted) :]
             emitted = grown

@@ -32,6 +32,7 @@ from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.ollama import OllamaModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.profiles import ModelProfile
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.ollama import OllamaProvider
@@ -197,9 +198,22 @@ def build_model(agent_id: str, model: str | None = None) -> Model:
                 return OpenAIChatModel(model_name, provider=provider)
             return OpenAIResponsesModel(model_name, provider=provider)
         case "google":
-            return GoogleModel(
-                model_name, provider=GoogleProvider(api_key=vendors.google.api_key)
-            )
+            google = GoogleProvider(api_key=vendors.google.api_key)
+            built = GoogleModel(model_name, provider=google)
+            # Gemini sends a tool call whole, never as argument deltas, so a
+            # structured output sent as one can't stream (docs/bugs/). As
+            # native output it is JSON text, which does. Set here and not by
+            # each agent: PydanticAI refuses a run's own `output_type` when
+            # the agent has output validators, as the researcher does. Gemini
+            # 2.5 and older refuse native output beside tools, so they keep
+            # the output tool.
+            if built.profile.get("google_supports_tool_combination", False):
+                return GoogleModel(
+                    model_name,
+                    provider=google,
+                    profile=ModelProfile(default_structured_output_mode="native"),
+                )
+            return built
         case "ollama":
             # No api_key: a local server authenticates nobody. The base_url
             # must already carry the '/v1' suffix (config says so) because

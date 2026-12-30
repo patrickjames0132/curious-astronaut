@@ -50,11 +50,8 @@ from typing import Any, Iterator, Literal
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
-    PartDeltaEvent,
     PartEndEvent,
-    PartStartEvent,
     ToolCallPart,
-    ToolCallPartDelta,
 )
 from pydantic_ai.run import AgentRunResultEvent
 
@@ -767,10 +764,9 @@ def _stream_text(
 ) -> Iterator[LessonEvent]:
     """Run a lesson-shaped agent and stream its ``text`` field as it is written.
 
-    The output arrives as a tool call's JSON arguments; the text so far is
-    read out of the partial JSON (``streams.partial_text``) and emitted as it
-    grows. With images (``deps``), a search's status line is said the moment
-    the tutor writes the call (``images.pending_step``: nothing streams while
+    The output arrives as JSON (``streams.OutputReader``); the text so far is
+    read out of it (``streams.partial_text``) and emitted as it grows. With
+    images (``deps``), a search's status line is said the moment the tutor writes the call (``images.pending_step``: nothing streams while
     a tool runs), and whatever the tools queued is drained between events. A
     draft that will be sent back (``images.send_back``: it hasn't searched or
     placed an image yet) is held, never streamed; whether it will be is fixed
@@ -792,11 +788,9 @@ def _stream_text(
     Raises:
         RuntimeError: When the run ends without a result.
     """
-    output_part: int | None = None
-    args_buffer = ""
+    written = streams.OutputReader()
     emitted = ""
     final: Lesson | None = None
-    streaming = deps is None  # without images every draft is kept
     extra: dict[str, Any] = {} if deps is None else {"deps": deps}
     for event in streams.drive(agent, prompt, model=factory.model_for(AGENT_ID), **extra):
         if deps is not None:
@@ -809,31 +803,11 @@ def _stream_text(
                 step = images.pending_step(event.part.tool_name, event.part.args_as_dict())
                 if step is not None:
                     yield step
-            if (
-                isinstance(event, PartStartEvent)
-                and isinstance(event.part, ToolCallPart)
-                and event.part.tool_name == streams.OUTPUT_TOOL
-            ):
-                streaming = images.send_back(deps) is None
-        grew = False
-        if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-            if event.part.tool_name == streams.OUTPUT_TOOL:
-                output_part = event.index
-                args = event.part.args
-                args_buffer = args if isinstance(args, str) else ""
-                grew = True
-        elif (
-            isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, ToolCallPartDelta)
-            and isinstance(event.delta.args_delta, str)
-        ):
-            args_buffer += event.delta.args_delta
-            grew = True
-        elif isinstance(event, AgentRunResultEvent):
+        if isinstance(event, AgentRunResultEvent):
             final = event.result.output
-        if grew and streaming:
-            grown = streams.partial_text(args_buffer)
+        # Without images every draft is kept.
+        if written.feed(event) and (deps is None or images.send_back(deps) is None):
+            grown = streams.partial_text(written.json)
             if len(grown) > len(emitted):
                 yield events.Token(text=grown[len(emitted) :])
                 emitted = grown

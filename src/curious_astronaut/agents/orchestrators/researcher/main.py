@@ -31,11 +31,8 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, BinaryContent, Tool, UsageLimits
 from pydantic_ai.exceptions import ModelRetry
 from pydantic_ai.messages import (
-    PartDeltaEvent,
     PartEndEvent,
-    PartStartEvent,
     ToolCallPart,
-    ToolCallPartDelta,
 )
 from pydantic_ai.run import AgentRunResultEvent
 from pydantic_ai.tools import RunContext, ToolDefinition
@@ -429,7 +426,7 @@ def _doomed(args_buffer: str, deps: ResearcherDeps) -> bool:
     flushing it whole, which is slower but never wrong.)
 
     Args:
-        args_buffer: The output tool call's JSON args accumulated so far.
+        args_buffer: The answer's JSON so far (``streams.OutputReader``).
         deps: The run's deps, for the observed source counters.
 
     Returns:
@@ -1022,8 +1019,7 @@ def answer(
 
     final: Answer | None = None
     emitted = ""  # answer prose already yielded as Token events
-    args_buffer = ""  # the output tool call's JSON args, accumulated
-    output_part: int | None = None  # stream index of the output tool call
+    written = streams.OutputReader()  # the answer's JSON as it streams
 
     # The step cap lives in the tools (each returns "answer now" once spent,
     # so the model lands the answer itself); the usage limit is only a hard
@@ -1065,29 +1061,14 @@ def answer(
     for event in stream:
         yield from deps.drain()
 
-        answer_grew = False
         if isinstance(event, PartEndEvent) and isinstance(event.part, ToolCallPart):
             pending = _pending_trace(event.part, deps.provider)
             if pending is not None:
                 yield pending
-        elif isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-            if event.part.tool_name == streams.OUTPUT_TOOL:
-                output_part = event.index
-                args = event.part.args
-                args_buffer = args if isinstance(args, str) else ""
-                answer_grew = True
-        elif (
-            isinstance(event, PartDeltaEvent)
-            and event.index == output_part
-            and isinstance(event.delta, ToolCallPartDelta)
-            and isinstance(event.delta.args_delta, str)
-        ):
-            args_buffer += event.delta.args_delta
-            answer_grew = True
         elif isinstance(event, AgentRunResultEvent):
             final = event.result.output
-        if answer_grew and not _doomed(args_buffer, deps):
-            grown = streams.partial_text(args_buffer)
+        if written.feed(event) and not _doomed(written.json, deps):
+            grown = streams.partial_text(written.json)
             if len(grown) > len(emitted):
                 yield events.Token(text=grown[len(emitted) :])
                 emitted = grown

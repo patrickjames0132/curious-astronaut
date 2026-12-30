@@ -80,6 +80,20 @@ def test_each_vendor_builds_its_own_model_type(
     assert model.model_name == model_string.split(":", 1)[1]
 
 
+@pytest.mark.parametrize(
+    ("model_name", "mode"), [("gemini-flash-latest", "native"), ("gemini-2.5-flash", "tool")]
+)
+def test_gemini_writes_its_output_as_text(monkeypatch, model_name, mode):
+    """Its tool calls arrive whole (docs/bugs/), so output sent as one can't
+    stream. Gemini 2.5 refuses native output beside tools and keeps the tool."""
+    monkeypatch.setattr(config.llm, "agents", [make_entry(model=f"google:{model_name}")])
+    monkeypatch.setattr(config.llm.providers.google, "api_key", "k")
+    profile = factory.build_model("probe").profile
+    assert profile["default_structured_output_mode"] == mode
+    # The rest of the model's own profile is kept.
+    assert profile["supports_json_schema_output"]
+
+
 def test_openai_proper_uses_the_responses_api(monkeypatch):
     """A blank base_url is OpenAI itself, whose current models reason by
     default — and chat-completions refuses function tools while reasoning is

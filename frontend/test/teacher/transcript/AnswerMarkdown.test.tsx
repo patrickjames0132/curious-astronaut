@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import AnswerMarkdown from '../../../src/teacher/transcript/AnswerMarkdown'
+import { PaperRefContext } from '../../../src/teacher/transcript/paperRefContext'
 import { SOURCE_OPEN_EVENT, type SourceOpen } from '../../../src/library/sourceRequest'
 
 // Test globals are off, so RTL's auto-cleanup isn't registered — unmount
@@ -352,5 +353,93 @@ describe('AnswerMarkdown quotes of the paper (v8.45.0)', () => {
     expect(container.querySelector('q.paper-quote-plain')?.textContent).toBe('the words')
     expect(container.textContent).not.toMatch(/⟦|⟧/)
     expect(container.textContent).toContain('more still coming')
+  })
+})
+
+describe('AnswerMarkdown words fading in', () => {
+  const TEXT = 'The **value** of $x^2$ [14] is `low`.\n\n```python\nprint(1)\n```'
+  const REFS = { '14': 'node-fourteen' }
+
+  it('wraps each word, and a formula, a citation and code whole', () => {
+    const { container } = render(
+      <AnswerMarkdown text={TEXT} graphRefs={REFS} onRefClick={vi.fn()} fading />,
+    )
+    const words = [...container.querySelectorAll('.word-in')]
+    expect(words.filter((word) => word.querySelector('.katex'))).toHaveLength(1)
+    expect(words.filter((word) => word.querySelector('button'))).toHaveLength(1)
+    expect(words.map((word) => word.textContent)).toEqual(
+      expect.arrayContaining(['The', 'value', 'of', 'is', 'low']),
+    )
+    expect(container.querySelector('pre .word-in')).toBeNull()
+    expect(container.querySelector('.word-in .word-in')).toBeNull()
+  })
+
+  it('keeps the words on screen as more arrive, so only new ones fade', () => {
+    const { container, rerender } = render(<AnswerMarkdown text="One two" fading />)
+    const before = [...container.querySelectorAll('.word-in')]
+    rerender(<AnswerMarkdown text="One two three" fading />)
+    const after = [...container.querySelectorAll('.word-in')]
+    expect(after).toHaveLength(3)
+    expect(after.slice(0, 2)).toEqual(before)
+    expect(after[0]).toBe(before[0])
+  })
+
+  it('resumes the fade of a word redrawn as part of a link, and starts new ones', () => {
+    // "Eq." was a word of its own until "1" came: it flickered (Patrick).
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const open = vi.fn()
+    const draw = (text: string) => (
+      <PaperRefContext.Provider value={open}>
+        <AnswerMarkdown text={text} fading />
+      </PaperRefContext.Provider>
+    )
+    const { container, rerender } = render(draw('As in Eq.'))
+    clock.mockReturnValue(1200)
+    rerender(draw('As in Eq. (1) shows'))
+    const link = container.querySelector('.paper-place')
+    const delay = (word?: Element | null) => (word as HTMLElement).style.animationDelay
+    const [equation, number] = link!.querySelectorAll('.word-in')
+    expect(equation.textContent).toBe('Eq.')
+    expect(delay(equation)).toBe('-200ms')
+    expect(delay(number)).toBe('')
+    const words = [...container.querySelectorAll('.word-in')]
+    expect(delay(words[words.length - 1])).toBe('')
+    clock.mockRestore()
+  })
+
+  it('fades in the words after a formula, whose own words merged into one', () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { container, rerender } = render(<AnswerMarkdown text="So $x + y" fading />)
+    clock.mockReturnValue(1200)
+    rerender(<AnswerMarkdown text="So $x + y$" fading />)
+    clock.mockReturnValue(1400)
+    rerender(<AnswerMarkdown text="So $x + y$ holds here" fading />)
+    const words = [...container.querySelectorAll<HTMLElement>('.word-in')]
+    expect(words.map((word) => word.style.animationDelay).slice(-2)).toEqual(['', ''])
+    clock.mockRestore()
+  })
+
+  it('never redraws a quote as it grows, or when a handler changes', () => {
+    // Its words faded in again each time: the red underline flashed (Patrick).
+    const { container, rerender } = render(
+      <AnswerMarkdown text="They say ⟦we find⟧" onQuote={vi.fn()} fading />,
+    )
+    const quote = container.querySelector('.paper-quote')
+    const word = quote?.querySelector('.word-in')
+    expect(word).toBeTruthy()
+    rerender(
+      <AnswerMarkdown text="They say ⟦we find that⟧ and" onQuote={vi.fn()} graphRefs={{}} fading />,
+    )
+    expect(container.querySelector('.paper-quote')).toBe(quote)
+    expect(quote?.querySelector('.word-in')).toBe(word)
+    expect(quote?.textContent).toBe('“we find that”')
+  })
+
+  it('reads the same with and without the fade', () => {
+    const { container, rerender } = render(<AnswerMarkdown text={TEXT} fading />)
+    const faded = container.textContent
+    rerender(<AnswerMarkdown text={TEXT} />)
+    expect(container.textContent).toBe(faded)
+    expect(container.querySelector('.word-in')).toBeNull()
   })
 })

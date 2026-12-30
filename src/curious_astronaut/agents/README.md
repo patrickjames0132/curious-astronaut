@@ -212,8 +212,9 @@ between two models rebuilds nothing, and it meets the same vendor checks in
 `build_model`: an override on a blank vendor is the same request-time error
 as a configured one.
 
-The factory also sets `anthropic_eager_input_streaming` on Anthropic models —
-see `streams.py` below for why nothing streams without it.
+The factory also sets `anthropic_eager_input_streaming` on Anthropic models,
+and makes native output (JSON as text) the default on Gemini 3 and later: see
+`streams.py` below for why neither would stream otherwise.
 
 ## `failures.py` — why a call failed, in words (v10.1.0, everywhere v10.2.0)
 
@@ -278,8 +279,17 @@ against the live API: the sync convenience wrapper
 (`run_stream_sync().stream_output()`) delivers structured output in one
 burst at the end — drive the raw events instead; and Anthropic buffers a
 tool call's input JSON server-side unless the factory sets
-`anthropic_eager_input_streaming` — and every structured output IS a tool
-call, so without that flag nothing "streams" no matter how you consume it.
+`anthropic_eager_input_streaming`, so without that flag a structured output
+sent as a tool call doesn't stream no matter how you consume it.
+
+**`OutputReader` reads a structured output as it streams** (v10.41.1).
+PydanticAI decides how the output comes: as the output tool's arguments, or
+as JSON written in text ("native" output). Since 2.83 a Claude model that
+thinks gets native output, and the factory asks for it on Gemini, whose tool
+calls arrive whole. Every agent that streams its output feeds its events to
+an `OutputReader` and parses `.json`; reading only the tool's arguments made
+every answer land at once (`docs/bugs/`). Text beside an output tool is
+narration, and is ignored.
 
 ## `prompts.py` — app data → model input
 

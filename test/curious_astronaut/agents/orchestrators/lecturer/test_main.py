@@ -17,10 +17,8 @@ import json
 
 import pytest
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.profiles import ModelProfile
-from pydantic_ai.providers.google import GoogleProvider
 
 from curious_astronaut.agents import events
 from curious_astronaut.agents.orchestrators import lecturer
@@ -457,19 +455,10 @@ def test_a_solo_scope_is_not_era_banded():
     assert "banded by era" not in prompt
 
 
-def test_gemini_writes_its_beats_as_text():
-    # Its function calls arrive whole (docs/bugs/), so its output tool can't
-    # stream; every other vendor's can.
-    gemini = GoogleModel("gemini-flash-latest", provider=GoogleProvider(api_key="test"))
-    assert lecturer_main._writes_beats_as_text(gemini)
-    assert not lecturer_main._writes_beats_as_text(TestModel())
-
-
-def test_beats_written_as_text_stream_out_one_at_a_time(monkeypatch):
+def test_beats_written_as_text_stream_out_one_at_a_time():
     # The lecture came in all at once on Gemini (Patrick, 2026-12-17). Written
     # as native structured text, each beat goes out as soon as the next one
     # starts, long before the stream ends.
-    monkeypatch.setattr(lecturer_main, "_writes_beats_as_text", lambda _model: True)
     # `nodes` first and a long narration, so each beat validates as soon as
     # its text starts and the one before it goes out with many chunks still
     # to come. The model runs on the agent loop's thread, one event ahead of
@@ -493,7 +482,9 @@ def test_beats_written_as_text_stream_out_one_at_a_time(monkeypatch):
             yield chunk
 
     model = FunctionModel(
-        stream_function=write, profile=ModelProfile(supports_json_schema_output=True)
+        stream_function=write, profile=ModelProfile(
+            supports_json_schema_output=True, default_structured_output_mode="native"
+        ),
     )
     arrived_after: list[int] = []
     for beat in lecturer_main.streamed_beats(
