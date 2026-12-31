@@ -20,6 +20,9 @@ which the cards' pills read too.
   new one fades in from below; the tooltip names them all.
 - **A fold never hides work**: a folded Papers or Sources heading shows its
   rows' words, and a folded exploration's row shows its papers' and sources'.
+- **Building stays when the reader leaves** (v10.43.3), like the rest: a graph
+  build is held under its paper's thread (`graph:<thread id>:`), not only the
+  workspace's `loading`, which is whichever thread is on screen.
 - **Left out**: Skylab's notebook runs (its rail item says Running…, and
   matching one to its paper is a file lookup) and re-embedding or adding to
   the library, which the Library item's Embedding… covers.

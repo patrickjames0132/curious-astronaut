@@ -21,7 +21,7 @@ import {
 } from '../store/explorations'
 import type { ExplorationRecord, ThreadRecord } from '../store/explorations'
 import { explorationBody, migrateExploration } from '../store/threadPersistence'
-import { loadGraph, errorSet, discoveryMerged } from '../store/workspace'
+import { loadGraph, errorSet, discoveryMerged, resumeGraphBuild } from '../store/workspace'
 import { conversationHistory } from '../teacher/history'
 import { conversationDropped, pendingDiscoveriesDrained } from '../store/transcript'
 import { answered, chatTurns, isChat, shownPlace, tagThread, titlerTurns } from '../store/chats'
@@ -307,6 +307,7 @@ export function useExplorations() {
           dispatch(discoveryMerged(pending))
           dispatch(pendingDiscoveriesDrained(thread.id))
         }
+        if (dispatch(resumeGraphBuild(thread.id))) return
         // A paper thread saved on its cards reopens there, unbuilt.
         if (threadTool(thread) === 'graph' && !thread.workspace?.graph && thread.data.graph_ref) {
           await dispatch(

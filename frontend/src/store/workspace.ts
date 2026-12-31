@@ -48,6 +48,7 @@ import { chatTurns, searchOnly } from './chats'
 import { cleanNode, countRels, foldRetiredEdgeTypes, foldRetiredNodeRels } from '../graph/model'
 import type { VNode } from '../graph/model'
 import { requestDraft } from '../teacher/composerDraft'
+import { markBusy } from '../tools/busy'
 import {
   awaitsTitle,
   explorationOpened,
@@ -60,6 +61,7 @@ import {
   threadTool,
   threadCardsShown,
   threadPaperSet,
+  threadGraphKept,
   threadRebased,
   threadToolSet,
   type ThreadTool,
@@ -184,6 +186,41 @@ const initialState: WorkspaceState = {
   error: null,
 }
 
+/** A graph build in flight. */
+interface GraphBuild {
+  /** Its request, so its card's ✕ can stop it (2026-12-28). */
+  controller: AbortController
+  /** The thread it is for, when that thread already exists: a build outlives
+   *  the reader leaving it (2026-12-31). None for a paper opened from another
+   *  paper's graph, whose thread the finished build makes. */
+  threadId?: string
+  /** Its latest stage, for a reader who comes back to it. */
+  progress: BuildProgress | null
+  /** Takes it off the rail (`tools/busy`). */
+  release: () => void
+}
+
+/** The graph builds in flight, by request id, oldest first. */
+const BUILDS = new Map<string, GraphBuild>()
+
+/**
+ * The newest build in flight for a thread; an older one's graph is moot.
+ *
+ * @param threadId The thread.
+ * @returns Its request id, or undefined when none is running.
+ */
+function buildFor(threadId: string): string | undefined {
+  return [...BUILDS].filter(([, build]) => build.threadId === threadId).pop()?.[0]
+}
+
+/** Take a build off the books.
+ * @param requestId Its request id.
+ */
+function endBuild(requestId: string): void {
+  BUILDS.get(requestId)?.release()
+  BUILDS.delete(requestId)
+}
+
 /**
  * Load (or re-seed) the graph for an arXiv id, pasted URL, or provider node id.
  * The build uses the workspace's currently-selected `provider` (the header
@@ -202,9 +239,6 @@ const initialState: WorkspaceState = {
  *                 the thread that matches the new identity. A twin that
  *                 already holds that identity still wins.
  */
-/** The graph build in flight, so its card's ✕ can stop it (2026-12-28). */
-let building: AbortController | null = null
-
 export const loadGraph = createAsyncThunk<
   GraphResponse,
   { seed: string; refresh?: boolean; provider?: Provider; rebase?: string },
@@ -231,34 +265,87 @@ export const loadGraph = createAsyncThunk<
         thread.identity === `${backend}:${seed}` ||
         (thread.data.graph_ref?.seed_ref === seed && thread.data.provider === backend),
     )
-    const controller = new AbortController()
-    building = controller
+    const targetId = rebase ?? known?.id
     let graph: GraphResponse
-    try {
-      graph =
-        !refresh && !rebase && known?.workspace?.graph
-          ? known.workspace.graph
-          : await fetchGraphStream(
-              seed,
-              backend,
-              refresh,
-              (progress) => dispatch(buildProgressSet(progress)),
-              controller.signal,
-            )
-    } finally {
-      if (building === controller) building = null
+    // The reader left, and this is still the build its thread is waiting for.
+    let wanted = false
+    if (!refresh && !rebase && known?.workspace?.graph) graph = known.workspace.graph
+    else {
+      const build: GraphBuild = {
+        controller: new AbortController(),
+        threadId: targetId,
+        progress: null,
+        release: targetId ? markBusy(`graph:${targetId}:${requestId}`) : () => undefined,
+      }
+      BUILDS.set(requestId, build)
+      try {
+        graph = await fetchGraphStream(
+          seed,
+          backend,
+          refresh,
+          (progress) => {
+            build.progress = progress
+            // Not onto the workspace of whatever the reader went on to.
+            if (getState().workspace.loadRequestId === requestId)
+              dispatch(buildProgressSet(progress))
+          },
+          build.controller.signal,
+        )
+        wanted = targetId !== undefined && buildFor(targetId) === requestId
+      } finally {
+        endBuild(requestId)
+      }
     }
     if (owner) {
       // Resolve aliases before creating: an arXiv URL and a provider id may name the same seed.
       const current = getState()
-      if (
-        current.explorations?.activeId !== owner.id ||
-        current.transcript?.activeKey !== before.transcript?.activeKey ||
-        current.workspace.loadRequestId !== requestId
-      )
-        throw new Error('Graph load superseded by exploration navigation')
-      const record = current.explorations.byId[owner.id]
+      const showing = current.explorations?.byId[current.explorations.activeId]
       const identity = `${backend}:${graph.seed.id}`
+      if (
+        !current.explorations ||
+        showing?.id !== owner.id ||
+        (current.transcript?.activeKey !== before.transcript?.activeKey &&
+          showing.activeThreadId !== targetId) ||
+        current.workspace.loadRequestId !== requestId
+      ) {
+        // The reader moved on. A paper already here keeps its graph for when
+        // they come back; it never takes them back to it.
+        const threads = current.explorations?.byId[owner.id]?.threads ?? []
+        const target =
+          threads.find((thread) => thread.identity === identity) ??
+          threads.find((thread) => thread.id === targetId)
+        if (wanted && target && target.id !== showing?.activeThreadId) {
+          const moved = target.id === rebase
+          if (moved) {
+            dispatch(
+              threadRebased({
+                threadId: target.id,
+                identity,
+                provider: backend,
+                graphRef: { seed: graph.seed, seed_ref: seed, n_nodes: graph.nodes.length },
+              }),
+            )
+            if (target.paper) refreshPaper(target.id, graph.seed.id, backend, dispatch)
+          }
+          dispatch(
+            threadGraphKept({
+              threadId: target.id,
+              workspace: {
+                ...workspaceForThread(target, 0),
+                // The old provider's ids mean nothing on the new graph.
+                ...(moved && { discoveredNodes: [], discoveredEdges: [], selectedNodeIds: [] }),
+                graph,
+                seedRef: seed,
+                visibleNodeIds: [],
+                provider: backend,
+                graphProvider: backend,
+              },
+            }),
+          )
+        }
+        throw new Error('Graph load superseded by exploration navigation')
+      }
+      const record = showing
       // A card-home thread was keyed by the paper lookup's id, not the graph
       // build's; if the two ever disagree, the thread the seed already
       // belongs to still owns the graph rather than spawning a twin.
@@ -286,12 +373,7 @@ export const loadGraph = createAsyncThunk<
             graphRef: { seed: graph.seed, seed_ref: seed, n_nodes: graph.nodes.length },
           }),
         )
-        // The card header's details are the provider's too. Refreshed in the
-        // background; a miss keeps the old ones rather than failing the switch.
-        if (rebased.paper)
-          void fetchPaperDetail(graph.seed.id, backend)
-            .then((paper) => dispatch(threadPaperSet({ id: rebased.id, paper })))
-            .catch(() => undefined)
+        if (rebased.paper) refreshPaper(rebased.id, graph.seed.id, backend, dispatch)
       }
       const thread: ThreadRecord = existing ||
         rebased || {
@@ -335,6 +417,45 @@ export const loadGraph = createAsyncThunk<
     return graph
   },
 )
+
+/**
+ * Fetch a moved thread's card details again, which are the provider's too.
+ * In the background; a miss keeps the old ones rather than failing the switch.
+ *
+ * @param threadId The thread.
+ * @param paperId The paper, under its new provider.
+ * @param provider That provider.
+ * @param dispatch The store's dispatch.
+ */
+function refreshPaper(
+  threadId: string,
+  paperId: string,
+  provider: Provider,
+  dispatch: (action: ReturnType<typeof threadPaperSet>) => unknown,
+): void {
+  void fetchPaperDetail(paperId, provider)
+    .then((paper) => dispatch(threadPaperSet({ id: threadId, paper })))
+    .catch(() => undefined)
+}
+
+/**
+ * Pick a thread's running build back up as it comes on screen, its bar where
+ * it has got to (2026-12-31), rather than starting a second one.
+ *
+ * @param threadId The thread now on screen.
+ * @returns The thunk, which says whether one was running.
+ */
+export function resumeGraphBuild(threadId: string) {
+  return (
+    dispatch: (action: ReturnType<typeof workspaceSlice.actions.graphBuildResumed>) => unknown,
+  ): boolean => {
+    const requestId = buildFor(threadId)
+    if (!requestId) return false
+    const progress = BUILDS.get(requestId)?.progress ?? null
+    dispatch(workspaceSlice.actions.graphBuildResumed({ requestId, progress }))
+    return true
+  }
+}
 
 /** The state the thread-navigation thunks read. */
 type NavigationState = {
@@ -801,6 +922,7 @@ export const activateThread = createAsyncThunk<
     dispatch(discoveryMerged(pending))
     dispatch({ type: 'transcript/pendingDiscoveriesDrained', payload: threadId })
   }
+  if (dispatch(resumeGraphBuild(threadId))) return
   // Only a thread resting on its graph rebuilds; one on its cards waits for
   // the reader to open the graph card.
   if (threadTool(thread) === 'graph' && !thread.workspace?.graph && thread.data.graph_ref) {
@@ -1143,6 +1265,8 @@ function workspaceForThread(thread: ThreadRecord, epoch: number): WorkspaceState
       ...thread.workspace,
       epoch,
       loading: false,
+      loadRequestId: undefined,
+      buildProgress: null,
       openRequestId: undefined,
       error: null,
     }
@@ -1278,6 +1402,18 @@ const workspaceSlice = createSlice({
      */
     buildProgressSet(state, action: PayloadAction<BuildProgress>) {
       state.buildProgress = action.payload
+    },
+    /** The thread on screen has a build running already (`resumeGraphBuild`).
+     * @param state Workspace state.
+     * @param action The build's request id, and the stage it has reached.
+     */
+    graphBuildResumed(
+      state,
+      action: PayloadAction<{ requestId: string; progress: BuildProgress | null }>,
+    ) {
+      state.loadRequestId = action.payload.requestId
+      state.loading = true
+      state.buildProgress = action.payload.progress
     },
     /** The build was stopped from its card (2026-12-28): no longer loading,
      * and its late answer or failure ignored (`loadRequestId`).
@@ -1558,16 +1694,22 @@ export const selectGraphEdges = createSelector(
 )
 
 /**
- * Stop the graph build in flight (2026-12-28, Patrick: every loading card
+ * Stop the graph build on screen (2026-12-28, Patrick: every loading card
  * can be dismissed). Its request is aborted and the card goes; a graph
  * already on screen stays.
  *
  * @returns The thunk.
  */
 export function cancelGraphBuild() {
-  return (dispatch: (action: PayloadAction<undefined>) => void): void => {
-    building?.abort()
-    building = null
+  return (
+    dispatch: (action: PayloadAction<undefined>) => void,
+    getState: () => StateWithWorkspace,
+  ): void => {
+    const requestId = getState().workspace.loadRequestId
+    if (requestId) {
+      BUILDS.get(requestId)?.controller.abort()
+      endBuild(requestId)
+    }
     dispatch(graphBuildCancelled())
   }
 }

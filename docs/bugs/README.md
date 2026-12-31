@@ -31,6 +31,7 @@ recur with the next data release, and its workaround must survive future cleanup
 
 ## Ours
 
+- [Leaving a paper while its graph built threw the graph away, and took its word off the rail (v10.43.3)](ours/v10.43.3-leaving-a-building-graph-threw-it-away.md)
 - [Lookout kept papers and wrote no briefing about them (v10.40.4)](ours/v10.40.4-lookout-kept-papers-with-no-briefing.md)
 - [Every new Knowledge Graph course came up blank until it was reopened (v10.36.1)](ours/v10.36.1-a-new-course-drawn-at-0x0.md)
 - [Give Lecture with no chat in the exploration answered nowhere (v10.35.1)](ours/v10.35.1-a-button-with-no-chat-answered-nowhere.md)

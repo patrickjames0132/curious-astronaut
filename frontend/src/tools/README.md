@@ -162,7 +162,8 @@ until the work lands, two ways (Patrick's call at review, 2026-11-17):
 
 What counts as "working", per tool:
 
-- **Citation Graph**: the build, `workspace.loading`. The ↑ back to the
+- **Citation Graph**: the build, `workspace.loading`, set again on coming back
+  to a paper whose build is still running (v10.43.3, `resumeGraphBuild`). The ↑ back to the
   cards stays live over a build (`.tool-nav.over-scrim`, z-index 16, between
   the build's scrim at 15 and its card at 20). Until then the scrim covered
   it, so it looked disabled, and there was no way out of a build but to wait. The workspace is always
