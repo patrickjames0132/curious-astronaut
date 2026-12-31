@@ -97,8 +97,10 @@ export function chatWorking(conversation: Conversation | undefined, busyKeys: st
  */
 export function useActivity(): (threads: ThreadRecord[]) => Activity[] {
   const busyKeys = useBusyKeys('')
+  // A build is registered under the paper it's for, so its word stays when
+  // the reader leaves (2026-12-31). One for a paper with no thread yet has
+  // only the workspace's flag, which is the active thread's.
   const building = useAppSelector((state) => state.workspace.loading)
-  // The workspace is the active thread's, so a build is too.
   const activeThreadId = useAppSelector(
     (state) => state.explorations.byId[state.explorations.activeId]?.activeThreadId,
   )
@@ -113,7 +115,11 @@ export function useActivity(): (threads: ThreadRecord[]) => Activity[] {
         if (sourceId) {
           if (rechunking === sourceId) found.push('rechunking')
           if (figureScans[sourceId]) found.push('scanning')
-        } else if (building && thread.id === activeThreadId) found.push('graph')
+        } else if (
+          (building && thread.id === activeThreadId) ||
+          busyKeys.some((key) => key.startsWith(`graph:${thread.id}:`))
+        )
+          found.push('graph')
         return found
       }),
     )

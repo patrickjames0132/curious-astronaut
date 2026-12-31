@@ -833,6 +833,16 @@ const slice = createSlice({
       if (root?.paper) root.paper = { ...root.paper, id: action.payload.graphRef.seed.id }
       record.revision++
     },
+    /** Keep a graph that finished building after the reader left its thread.
+     * @param state Exploration state.
+     * @param action The thread, and its workspace with the graph in it.
+     */
+    threadGraphKept(state, action: PayloadAction<{ threadId: string; workspace: WorkspaceState }>) {
+      const found = findThread(state, action.payload.threadId)
+      if (!found) return
+      found.thread.workspace = action.payload.workspace
+      found.record.revision++
+    },
     /** Start a thread's course (its first open of the knowledge network).
      * A course saved in an older shape is replaced.
      * @param state Exploration state.
@@ -1245,6 +1255,7 @@ export const {
   threadReaderPlaceSet,
   threadReturnSet,
   threadRebased,
+  threadGraphKept,
   knowledgeStarted,
   knowledgeExpanded,
   knowledgeRanked,

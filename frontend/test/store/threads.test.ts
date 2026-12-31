@@ -50,6 +50,7 @@ import { paperTag, skylabTag } from '../../src/store/chats'
 import { SKYLAB_CLOSE_EVENT } from '../../src/skylab/openRequest'
 import { SOURCE_CLOSE_EVENT, SOURCE_OPEN_EVENT } from '../../src/library/sourceRequest'
 import type { ChatMsg, GraphResponse, SavedSession } from '../../src/api'
+import { busyKeys } from '../../src/tools/busy'
 
 vi.mock('../../src/api', async (original) => ({
   ...(await original<typeof import('../../src/api')>()),
@@ -1140,5 +1141,97 @@ describe('stopping a graph build (2026-12-28)', () => {
     await building
     expect(store.getState().workspace.graph).toBeNull()
     expect(store.getState().workspace.error).toBeNull()
+  })
+})
+
+describe('leaving a paper while its graph builds (2026-12-31)', () => {
+  /** A paper on its cards with its graph building, held until `finish`.
+   * @returns The store, the ids, the build's hooks, and how many fetches ran.
+   */
+  async function midBuild() {
+    let finish: (graph: GraphResponse) => void = () => {}
+    let progress: (stage: { done: number; total: number; label: string }) => void = () => {}
+    const store = makeStore()
+    const record = newExploration('explore')
+    store.dispatch(explorationOpened(record))
+    await store.dispatch(openPaper({ seed: 'DQN' }))
+    const paperId = activeThread(store).id
+    vi.mocked(api.fetchGraphStream).mockClear()
+    vi.mocked(api.fetchGraphStream).mockImplementationOnce(
+      (_seed, _provider, _refresh, onProgress) =>
+        new Promise<GraphResponse>((resolve) => {
+          finish = resolve
+          progress = onProgress!
+        }),
+    )
+    const opening = store.dispatch(openTool('graph'))
+    await vi.waitFor(() => expect(api.fetchGraphStream).toHaveBeenCalledTimes(1))
+    return {
+      store,
+      paperId,
+      chatId: record.activeThreadId,
+      opening,
+      finish: () => finish(graph('DQN')),
+      progress: (done: number) => progress({ done, total: 4, label: 'Citations' }),
+    }
+  }
+
+  it('keeps the word on its paper, and the finished graph, without moving the reader', async () => {
+    const { store, paperId, chatId, opening, finish, progress } = await midBuild()
+    await store.dispatch(activateThread(chatId))
+    progress(2)
+    expect(store.getState().workspace.buildProgress).toBeNull()
+    expect(busyKeys(`graph:${paperId}:`)).toHaveLength(1)
+    finish()
+    await opening
+    expect(busyKeys('graph:')).toEqual([])
+    expect(activeThread(store).id).toBe(chatId)
+    expect(store.getState().workspace.graph).toBeNull()
+    expect(store.getState().workspace.error).toBeNull()
+    await store.dispatch(activateThread(paperId))
+    expect(store.getState().workspace.graph?.seed.id).toBe('DQN')
+    expect(store.getState().workspace.loading).toBe(false)
+    expect(api.fetchGraphStream).toHaveBeenCalledTimes(1)
+  })
+
+  it('picks the build back up on return, rather than starting another', async () => {
+    const { store, paperId, chatId, opening, finish, progress } = await midBuild()
+    await store.dispatch(activateThread(chatId))
+    progress(3)
+    await store.dispatch(activateThread(paperId))
+    expect(store.getState().workspace.loading).toBe(true)
+    expect(store.getState().workspace.buildProgress?.done).toBe(3)
+    finish()
+    await opening
+    expect(store.getState().workspace.graph?.seed.id).toBe('DQN')
+    expect(store.getState().workspace.loading).toBe(false)
+    expect(api.fetchGraphStream).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps it when the reader opened another exploration', async () => {
+    const { store, paperId, opening, finish } = await midBuild()
+    const left = store.getState().explorations.activeId
+    store.dispatch(explorationOpened(newExploration('other')))
+    finish()
+    await opening
+    const paper = store
+      .getState()
+      .explorations.byId[left].threads.find((thread) => thread.id === paperId)
+    expect(paper?.workspace?.graph?.seed.id).toBe('DQN')
+    expect(store.getState().workspace.graph).toBeNull()
+  })
+
+  it('drops a build stopped after coming back to it', async () => {
+    const { store, paperId, chatId, opening, finish } = await midBuild()
+    await store.dispatch(activateThread(chatId))
+    await store.dispatch(activateThread(paperId))
+    store.dispatch(cancelGraphBuild())
+    expect(busyKeys('graph:')).toEqual([])
+    await store.dispatch(activateThread(chatId))
+    finish()
+    await opening
+    const { explorations: held } = store.getState()
+    const paper = held.byId[held.activeId].threads.find((thread) => thread.id === paperId)
+    expect(paper?.workspace?.graph ?? null).toBeNull()
   })
 })

@@ -61,7 +61,8 @@ export const WORKING: Record<CardTool, Working> = {
  * Where a thread's tools register their work in `tools/busy`. The Knowledge
  * Graph's is the thread's own; Criticisms and Frontier go by the paper's id,
  * the one they fetch for; the Reader by the ref it reads by. The graph's
- * build isn't there: it's the workspace's `loading`.
+ * build isn't here: its card reads the workspace's `loading`, and the rail
+ * `graph:<thread id>:` as well (`store/workspace`'s `loadGraph`).
  *
  * @param thread The paper's or source's thread.
  * @returns Each tool's key prefix, or null when it has none.

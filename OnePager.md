@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.43.2 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.43.3 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1046,21 +1046,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **A paper's status word leaves the rail when a full-screen chat opens**
-      (Patrick, 2026-12-31) — the words from v10.31.0 (Building, Teaching,
-      …) should stay while the work goes on, wherever the reader is.
-      - **Likely cause, for Building** (from reading the code, not yet
-        reproduced): a full-screen chat is a thread of its own, and
-        `shell/activity.ts` counts a graph build only for the *active*
-        thread, since the build is the workspace's one `loading` flag. The
-        other tools' words come from `tools/busy`, which doesn't depend on
-        the thread on screen; check whether they go too.
-      - **Check the build itself as well.** Switching threads swaps the
-        workspace, and `loadGraph.fulfilled` ignores a build whose request id
-        isn't the current one, so a graph finished while the reader is in a
-        chat may be dropped, not just unannounced. If so, the build needs to
-        belong to its paper's thread, and the word follows from that.
 
 - [ ] **Skylab says it plainly when the Jupyter server can't be reached**
       (Patrick, 2026-12-31) — with the container down, the reader gets
