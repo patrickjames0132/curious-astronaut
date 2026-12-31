@@ -1047,6 +1047,64 @@ than deleted so the plan doesn't get re-proposed.
 
 ### UI & rendering polish
 
+- [ ] **A paper's status word leaves the rail when a full-screen chat opens**
+      (Patrick, 2026-12-31) — the words from v10.31.0 (Building, Teaching,
+      …) should stay while the work goes on, wherever the reader is.
+      - **Likely cause, for Building** (from reading the code, not yet
+        reproduced): a full-screen chat is a thread of its own, and
+        `shell/activity.ts` counts a graph build only for the *active*
+        thread, since the build is the workspace's one `loading` flag. The
+        other tools' words come from `tools/busy`, which doesn't depend on
+        the thread on screen; check whether they go too.
+      - **Check the build itself as well.** Switching threads swaps the
+        workspace, and `loadGraph.fulfilled` ignores a build whose request id
+        isn't the current one, so a graph finished while the reader is in a
+        chat may be dropped, not just unannounced. If so, the build needs to
+        belong to its paper's thread, and the word follows from that.
+
+- [ ] **Skylab says it plainly when the Jupyter server can't be reached**
+      (Patrick, 2026-12-31) — with the container down, the reader gets
+      `Couldn't reach the Jupyter server at <host>: <httpx's own error>` as
+      a line in Skylab's header, over a tree that is stale or empty. No server
+      *set* already has a proper page (`noServer`, a 409); a server that
+      doesn't answer is a plain 502 and has none.
+      - **Suggested:** the same kind of page for it: what happened in plain
+        words, the address tried, how to start the server or container, Try
+        again and Open Settings. A refused token is a different problem with a
+        different fix, so it gets its own words.
+      - **Mid-work is the harder half:** the server going away with a note or
+        notebook open must not take unsaved writing off the screen, so there
+        it should be a banner rather than the page.
+      - The notebook's kernel errors (`kernel_providers/remote.py`) quote raw
+        errors the same way and should follow.
+
+- [ ] **From “Back to …”, a way straight to the cards** (Patrick,
+      2026-12-31) — where a tool was opened from another, the “Back to
+      reading” pill takes the ↑'s place (v8.44.0), so reaching the paper's
+      cards takes two steps. Offer the ↑ too, without putting the two side by
+      side again: Patrick turned that down in v8.44.0 because they looked like
+      a pair. **The design needs care.**
+      - **Patrick's idea:** hold Shift or Ctrl and the pill turns into the ↑.
+      - **Shift is the safer key:** on a Mac, Ctrl-click is a right-click.
+      - **Still open:** how it's found (the pill's tooltip can say it), and
+        what touch has instead, with no key to hold.
+      - The pill is drawn in two places, `ToolBack` and `ScrollNav`; both get
+        it, and so does the tour's stop on it.
+
+- [ ] **Asking from up in the chat's history doesn't scroll you down**
+      (Patrick, 2026-12-31) — a question sent while reading older turns
+      leaves the transcript where it is. In its place, a tiny bubble above the
+      chat bar: three cascading dots while Nova answers, turning into a ↓
+      once she's done.
+      - **This reverses a decision** (Patrick, 2026-12-18): every new
+        question glides to the bottom (`Teacher.tsx`'s `glideToBottom`,
+        `followNextTurn`). A reader already at the bottom still follows along.
+      - **To settle:** whether the dots can be clicked to go down mid-answer
+        (suggested: yes); whether the ↓ also shows whenever the reader is
+        scrolled up, with nothing new; and whether questions sent from
+        elsewhere (Fix with Nova, Explain) and a reroute clicked on an older
+        turn stay put too, or still glide.
+
 - [ ] **An exploration's own home page** — from Patrick, 2026-12-29.
       Opening an exploration lands on whichever paper, chat or source it was
       left on (its seed paper, or its first source's home when it has no
@@ -1513,6 +1571,24 @@ than deleted so the plan doesn't get re-proposed.
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
 ### Enhancements & tech debt
+
+- [ ] **Apply Default Models picks from a list Patrick writes** (Patrick,
+      2026-12-31) — the button picks odd models. **Waiting on Patrick's
+      list:** which model for which agent, per vendor.
+      - **Why it's odd today:** nothing is chosen by hand. `_tiers`
+        (`routes/settings.py`) guesses one *advanced* and one *light* model
+        per vendor from the names in its listing (the first "sonnet", the
+        first "mini", the first "flash"), and every agent gets one of the two.
+      - **The agent split is wrong in places too.** It's written twice and
+        the copies differ: Settings gives the briefer and ranker the advanced
+        model, first-run setup (`SetupModal.tsx`) the light one. Both give the
+        visualizer the light one, though `config.example.json` has it on
+        Sonnet.
+      - **Shape:** one table in the backend, vendor → agent → model, that
+        Settings, setup and the button's tooltip all read.
+      - **To settle:** what happens when a listed model isn't in the vendor's
+        listing (retired, or not on that key), and Ollama, where the models are
+        whatever the reader has pulled, so a fixed list may not fit.
 
 - [ ] **Agents apart from features** (Patrick, 2026-12-29: "a tutor need
       not be a KG lesson only agent, just like the briefing agent isn't just
