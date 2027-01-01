@@ -75,8 +75,10 @@ library and no state to clear. The slide is off under
 
 **Saving is two writes.** The key goes first, because a vendor's models can
 only be listed once its key is saved (`/api/settings/models`). Then the crew
-moves onto that vendor's advanced/light picks, the same split as Settings'
-*Apply Default Models*, but only the agents on a vendor that isn't working.
+moves onto that vendor's default models, the same picks as Settings'
+*Apply Default Models* (`POST /api/settings/default-models`), but only the agents on a vendor that isn't working.
+A free Google key can't use Google's top model; the closing page says so and
+names the one chosen instead (v10.44.0).
 A crew someone already chose, on a vendor that works, stays theirs. If the
 models can't be listed (a bad key, Ollama not running), the key stays saved
 and the closing page says to check it and press Apply Default Models.

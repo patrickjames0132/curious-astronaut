@@ -1649,10 +1649,10 @@ export const SETTINGS_TOUR: TourStep[] = [
     title: 'Nova’s vendors',
     body:
       'Model Providers holds the credentials for each vendor Curious Astronaut can reach — Google ' +
-      'and a local Ollama cost nothing. Under each one, "Apply Default Models" puts the ' +
-      'lecturer and researcher on its advanced model and the summarizer, scouts and figure ' +
-      'finder on its ' +
-      'light one in one click, and takes you to Agent Settings to see it — the quick way ' +
+      'and a local Ollama cost nothing. Under each one, "Apply Default Models" gives every ' +
+      'agent the newest of that vendor’s models suited to its work in one click, the ' +
+      'strongest for research and the cheapest for short jobs, and takes you to Agent ' +
+      'Settings to see it, prices included — the quick way ' +
       'onto a free tier, or off a vendor that is rate-limiting you.',
     stage: 'agents/providers',
     presentIf: SETTINGS_NAV,

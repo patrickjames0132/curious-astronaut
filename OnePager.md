@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.43.3 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.44.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1556,24 +1556,6 @@ than deleted so the plan doesn't get re-proposed.
       their wording no longer holds. *(Patrick, 2026-12-01.)*
 
 ### Enhancements & tech debt
-
-- [ ] **Apply Default Models picks from a list Patrick writes** (Patrick,
-      2026-12-31) — the button picks odd models. **Waiting on Patrick's
-      list:** which model for which agent, per vendor.
-      - **Why it's odd today:** nothing is chosen by hand. `_tiers`
-        (`routes/settings.py`) guesses one *advanced* and one *light* model
-        per vendor from the names in its listing (the first "sonnet", the
-        first "mini", the first "flash"), and every agent gets one of the two.
-      - **The agent split is wrong in places too.** It's written twice and
-        the copies differ: Settings gives the briefer and ranker the advanced
-        model, first-run setup (`SetupModal.tsx`) the light one. Both give the
-        visualizer the light one, though `config.example.json` has it on
-        Sonnet.
-      - **Shape:** one table in the backend, vendor → agent → model, that
-        Settings, setup and the button's tooltip all read.
-      - **To settle:** what happens when a listed model isn't in the vendor's
-        listing (retired, or not on that key), and Ollama, where the models are
-        whatever the reader has pulled, so a fixed list may not fit.
 
 - [ ] **Agents apart from features** (Patrick, 2026-12-29: "a tutor need
       not be a KG lesson only agent, just like the briefing agent isn't just

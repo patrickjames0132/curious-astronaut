@@ -34,10 +34,11 @@ function templateConfig() {
 }
 
 /** Stub the settings endpoints, recording each PUT's config.
- * @param tiers What `/api/settings/models` lists per vendor.
+ * @param crews What `/api/settings/default-models` picks per vendor.
+ * @param refused The model it picked around, if any.
  * @returns The PUT bodies, in order.
  */
-function stubServer(tiers: Record<string, { advanced: string; light: string }>) {
+function stubServer(crews: Record<string, Record<string, string>>, refused: string | null = null) {
   const puts: ReturnType<typeof templateConfig>[] = []
   vi.stubGlobal(
     'fetch',
@@ -50,7 +51,11 @@ function stubServer(tiers: Record<string, { advanced: string; light: string }>) 
       if (url === '/api/settings')
         return Response.json({ path: '/config.json', config: templateConfig() })
       if (url === '/api/settings/models')
-        return Response.json({ models: {}, vendors: Object.keys(tiers), known: [], tiers })
+        return Response.json({ models: {}, vendors: Object.keys(crews), known: [] })
+      if (url === '/api/settings/default-models') {
+        const { vendor } = JSON.parse(String(init?.body))
+        return Response.json({ agents: crews[vendor] ?? {}, refused })
+      }
       if (url === '/api/settings/readiness')
         return Response.json({ agents: {}, data: { s2: false, openalex: false } })
       return new Response(null, { status: 404 })
@@ -93,7 +98,10 @@ it('says what runs without AI on the Nova page', () => {
 })
 
 it('saves a vendor’s key and moves the crew onto its models', async () => {
-  const puts = stubServer({ google: { advanced: 'gemini-pro', light: 'gemini-flash' } })
+  const puts = stubServer(
+    { google: { researcher: 'gemini-pro', summarizer: 'gemini-flash' } },
+    'gemini-4-neon',
+  )
   render(<SetupModal onClose={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('radio', { name: /Google/ }))
@@ -102,6 +110,8 @@ it('saves a vendor’s key and moves the crew onto its models', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }))
   await waitFor(() => expect(screen.getByText(/Every feature is ready/)).toBeTruthy())
+  // A free key: what it can't use, and what it got.
+  expect(screen.getByText(/can’t use gemini-4-neon, so gemini-pro was chosen/)).toBeTruthy()
   // Still no data key: the last page warns about that alone.
   expect(screen.getByText(/without a Semantic Scholar or OpenAlex key/)).toBeTruthy()
   const last = puts[puts.length - 1]

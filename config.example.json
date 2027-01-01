@@ -91,7 +91,7 @@
     "agents": [
       {
         "id": "summarizer",
-        "model": "anthropic:claude-haiku-4-5",
+        "model": "anthropic:claude-haiku-5-5",
         "extras": {
           "summary_words": 800,
           "figures": 3
@@ -99,7 +99,7 @@
       },
       {
         "id": "lecturer",
-        "model": "anthropic:claude-sonnet-4-6",
+        "model": "anthropic:claude-sonnet-5-6",
         "extras": {
           "min_beats": 7,
           "max_beats": 12
@@ -107,7 +107,7 @@
       },
       {
         "id": "researcher",
-        "model": "anthropic:claude-sonnet-4-6",
+        "model": "anthropic:claude-opus-5-6",
         "extras": {
           "max_steps": 16,
           "full_reads": 4,
@@ -124,7 +124,7 @@
       },
       {
         "id": "paper_scout",
-        "model": "anthropic:claude-haiku-4-5",
+        "model": "anthropic:claude-haiku-5-5",
         "extras": {
           "searches": 4,
           "search_limit": 8
@@ -132,7 +132,7 @@
       },
       {
         "id": "web_scout",
-        "model": "anthropic:claude-haiku-4-5",
+        "model": "anthropic:claude-haiku-5-5",
         "extras": {
           "max_uses": 2,
           "news_searches": 4
@@ -140,7 +140,7 @@
       },
       {
         "id": "tutor",
-        "model": "anthropic:claude-sonnet-4-6",
+        "model": "anthropic:claude-sonnet-5-6",
         "extras": {
           "children": 6,
           "lesson_words": 350,
@@ -151,7 +151,7 @@
       },
       {
         "id": "visualizer",
-        "model": "anthropic:claude-sonnet-4-6",
+        "model": "anthropic:claude-opus-5-6",
         "extras": {}
       },
       {
@@ -161,12 +161,12 @@
       },
       {
         "id": "sentinel",
-        "model": "anthropic:claude-haiku-5-5",
+        "model": "anthropic:claude-sonnet-5-6",
         "extras": {}
       },
       {
         "id": "briefer",
-        "model": "anthropic:claude-sonnet-4-6",
+        "model": "anthropic:claude-sonnet-5-6",
         "extras": {}
       },
       {

@@ -677,12 +677,13 @@ nvtx = [
 
 [[package]]
 name = "curious-astronaut"
-version = "10.43.3"
+version = "10.44.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "click" },
     { name = "flask" },
+    { name = "genai-prices" },
     { name = "huggingface-hub" },
     { name = "ipykernel" },
     { name = "platformdirs" },
@@ -729,6 +730,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.1" },
     { name = "duckdb", marker = "extra == 'corpus'", specifier = ">=1.5" },
     { name = "flask", specifier = ">=3.0" },
+    { name = "genai-prices", specifier = ">=0.4.1" },
     { name = "httpx", marker = "extra == 'lab'", specifier = ">=0.28" },
     { name = "huggingface-hub", specifier = ">=0.28" },
     { name = "ipykernel", specifier = ">=7.4.0" },

@@ -412,63 +412,8 @@ def test_models_endpoint_names_every_vendor_not_just_the_configured_ones(
     assert payload["vendors"] == ["anthropic"]
 
 
-@pytest.mark.parametrize(
-    ("vendor", "ids", "advanced", "light"),
-    [
-        # Newest first, as every listing is; Sonnet over Opus for price.
-        (
-            "anthropic",
-            ["claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5", "claude-sonnet-4-6"],
-            "claude-sonnet-5",
-            "claude-haiku-4-5",
-        ),
-        # Mainline gpt- over its -pro/-mini/-nano/-codex side lines, and the
-        # undated alias over the dated snapshot that sorts above it.
-        (
-            "openai",
-            [
-                "gpt-6-astra",
-                "gpt-5.6-pro",
-                "gpt-5.6-luna",
-                "gpt-5.5",
-                "gpt-5.4-mini-2026-03-17",
-                "gpt-5.4-mini",
-                "gpt-5.4-nano",
-                "o4-mini",
-            ],
-            "gpt-6-astra",
-            "gpt-5.4-mini",
-        ),
-        # Flash, never Pro: Pro 429s on the free tier.
-        (
-            "google",
-            ["gemini-flash-latest", "gemini-pro-latest", "gemini-flash-lite-latest"],
-            "gemini-flash-latest",
-            "gemini-flash-lite-latest",
-        ),
-        # Ollama: by parameter count parsed from the tag.
-        ("ollama", ["qwen3:8b", "llama3.2:1b", "qwen3:32b"], "qwen3:32b", "llama3.2:1b"),
-        # One usable model covers both tiers; nothing is left blank.
-        ("anthropic", ["claude-sonnet-5"], "claude-sonnet-5", "claude-sonnet-5"),
-        # An unknown vendor gets its first id for both.
-        ("mystery", ["m-large", "m-small"], "m-large", "m-large"),
-    ],
-)
-def test_tiers_pick_an_advanced_and_a_light_model(vendor, ids, advanced, light):
-    """The one-click crew: lecturer/researcher on advanced, the rest on light."""
-    from curious_astronaut.routes import settings as settings_routes
-
-    assert settings_routes._tiers(vendor, ids) == {"advanced": advanced, "light": light}
-
-
-def test_tiers_are_absent_for_an_empty_listing():
-    from curious_astronaut.routes import settings as settings_routes
-
-    assert settings_routes._tiers("anthropic", []) is None
-
-
-def test_models_endpoint_carries_tiers(client, _config_file, monkeypatch):
-    """The modal's per-vendor button reads its picks straight off the payload."""
+def test_models_endpoint_carries_each_vendors_defaults(client, _config_file, monkeypatch):
+    """The modal's button says what it will pick before it's pressed."""
     from curious_astronaut.routes import settings as settings_routes
 
     _only_vendor(monkeypatch, "anthropic")
@@ -476,11 +421,97 @@ def test_models_endpoint_carries_tiers(client, _config_file, monkeypatch):
         settings_routes, "_fetch_anthropic_models",
         lambda api_key: ["claude-sonnet-5", "claude-haiku-4-5"],
     )
-    payload = client.get("/api/settings/models").json
-    assert payload["tiers"] == {
-        "anthropic": {"advanced": "claude-sonnet-5", "light": "claude-haiku-4-5"}
-    }
+    defaults = client.get("/api/settings/models").json["defaults"]
+    assert defaults["anthropic"]["tutor"] == "claude-sonnet-5"
+    assert defaults["anthropic"]["summarizer"] == "claude-haiku-4-5"
 
+
+def test_models_endpoint_prices_what_it_lists(client, _config_file, monkeypatch):
+    """Not another server behind OpenAI's API, whose prices are its own."""
+    from curious_astronaut.routes import settings as settings_routes
+
+    _only_vendor(monkeypatch, "openai")
+    monkeypatch.setattr(config.llm.providers.openai, "base_url", "")
+    monkeypatch.setattr(settings_routes, "_fetch_openai_models", lambda key, url: ["gpt-6.2-sol", "x"])
+    prices = client.get("/api/settings/models").json["prices"]
+    assert list(prices["openai"]) == ["gpt-6.2-sol"]
+    assert prices["openai"]["gpt-6.2-sol"]["input"] == 2.0
+    monkeypatch.setattr(config.llm.providers.openai, "base_url", "http://localhost:1234/v1")
+    assert client.get("/api/settings/models").json["prices"] == {}
+
+
+GOOGLE_IDS = ["gemini-4-neon", "gemini-3-neon", "gemini-helium", "gemini-3.5-flash-lite"]
+
+
+def _google(monkeypatch, refuses: bool) -> list[str]:
+    """A Google key listing ``GOOGLE_IDS``; returns the models it was asked to try."""
+    from curious_astronaut.routes import settings as settings_routes
+
+    tried: list[str] = []
+    _only_vendor(monkeypatch, "google")
+    monkeypatch.setattr(settings_routes, "_fetch_google_models", lambda api_key: GOOGLE_IDS)
+    monkeypatch.setattr(
+        settings_routes, "_google_refuses", lambda key, model: tried.append(model) or refuses
+    )
+    return tried
+
+
+def test_default_models_give_a_paid_google_key_neon(client, _config_file, monkeypatch):
+    tried = _google(monkeypatch, refuses=False)
+    body = client.post("/api/settings/default-models", json={"vendor": "google"}).json
+    assert tried == ["gemini-4-neon"]
+    assert body["refused"] is None
+    assert body["agents"]["researcher"] == "gemini-4-neon"
+
+
+def test_default_models_give_a_free_google_key_helium(client, _config_file, monkeypatch):
+    """The free tier lists Neon and can't call it, an older one included."""
+    _google(monkeypatch, refuses=True)
+    body = client.post("/api/settings/default-models", json={"vendor": "google"}).json
+    assert body["refused"] == "gemini-4-neon"
+    assert body["agents"]["researcher"] == body["agents"]["visualizer"] == "gemini-helium"
+    assert body["agents"]["summarizer"] == "gemini-3.5-flash-lite"
+
+
+def test_default_models_pick_nothing_from_a_listing_that_failed(client, _config_file, monkeypatch):
+    """A wrong key must not look set up, so the curated names don't stand in."""
+    from curious_astronaut.routes import settings as settings_routes
+
+    def boom(api_key):
+        raise RuntimeError("bad key")
+
+    _only_vendor(monkeypatch, "google")
+    monkeypatch.setattr(settings_routes, "_fetch_google_models", boom)
+    body = client.post("/api/settings/default-models", json={"vendor": "google"}).json
+    assert body == {"agents": {}, "refused": None}
+
+
+@pytest.mark.parametrize("body", [{"vendor": "openai"}, {"vendor": ["google"]}, {}, []])
+def test_default_models_need_a_configured_vendor(client, _config_file, monkeypatch, body):
+    _only_vendor(monkeypatch, "anthropic")
+    assert client.post("/api/settings/default-models", json=body).status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("code", "refused"), [(429, True), (403, True), (404, True), (503, False), (None, False)]
+)
+def test_only_a_refusal_rules_googles_top_model_out(monkeypatch, code, refused):
+    """Busy or offline says nothing about what the key may call."""
+    from google import genai
+    from google.genai import errors
+
+    from curious_astronaut.routes import settings as settings_routes
+
+    class Models:
+        def generate_content(self, **kwargs):
+            raise errors.APIError(code, {}) if code else ConnectionError("offline")
+
+    class Client:
+        def __init__(self, **kwargs):
+            self.models = Models()
+
+    monkeypatch.setattr(genai, "Client", Client)
+    assert settings_routes._google_refuses("key", "gemini-4-neon") is refused
 
 
 def test_chat_models_drop_the_live_voice_line():

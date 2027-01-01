@@ -276,3 +276,13 @@ def skylab(jupyter_server, monkeypatch, request):
     server = JupyterServer.parse(url, token)
     monkeypatch.setattr(workspace, "store", lambda: JupyterStore(server, name))
     return folder
+
+
+@pytest.fixture(autouse=True)
+def _shipped_prices(monkeypatch):
+    """Model prices stay the shipped table: never fetched in a test."""
+    import time
+
+    from curious_astronaut.agents import prices
+
+    monkeypatch.setattr(prices, "_asked", time.monotonic())

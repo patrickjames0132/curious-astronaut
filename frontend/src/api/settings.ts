@@ -203,10 +203,50 @@ export interface AgentModels {
   /** Every vendor the backend can build, configured or not — what the modal
    *  offers, so the free ones are discoverable before they are set up. */
   known: string[]
-  /** Per listed vendor, the backend's one-click crew: the model for the
-   *  lecturer, researcher and tutor (`advanced`) and for the summarizer, scouts
-   *  and figure scout (`light`). Absent for a vendor with nothing listed. */
-  tiers: Record<string, { advanced: string; light: string }>
+  /** Per listed vendor, what Apply Default Models would give each agent, by
+   *  agent id (`agents/default_models.py`). Absent for a vendor with nothing
+   *  listed. */
+  defaults: Record<string, Record<string, string>>
+  /** Per vendor, its models' list prices, where known. */
+  prices: Record<string, Record<string, ModelPrice>>
+}
+
+/** A model's list price, in dollars per million tokens. */
+export interface ModelPrice {
+  input: number
+  output: number
+  /** The rates for a request of more than `over` tokens, when they differ. */
+  long: { over: number; input: number; output: number } | null
+}
+
+/** Every agent's model on one vendor (`POST /api/settings/default-models`). */
+export interface DefaultModels {
+  /** By agent id; empty when the vendor's models couldn't be listed. */
+  agents: Record<string, string>
+  /** A model this key lists but can't call, already picked around. */
+  refused: string | null
+}
+
+/**
+ * Choose every agent's model on one vendor, by its saved key. Nothing is
+ * saved: the caller puts them in its config. On Google this tries the top
+ * model first, so it can take a few seconds.
+ *
+ * @param vendor The vendor id.
+ * @returns The picks, and what was picked around.
+ * @throws When the request fails.
+ */
+export async function pickDefaultModels(vendor: string): Promise<DefaultModels> {
+  const res = await request('/api/settings/default-models', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ vendor }),
+  })
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string }
+    throw new Error(body.error ?? `Couldn’t choose the models (${res.status})`)
+  }
+  return (await res.json()) as DefaultModels
 }
 
 /**
@@ -226,10 +266,11 @@ export async function getAgentModels(): Promise<AgentModels> {
       models: body.models ?? {},
       vendors: body.vendors ?? [],
       known: body.known ?? [],
-      tiers: body.tiers ?? {},
+      defaults: body.defaults ?? {},
+      prices: body.prices ?? {},
     }
   } catch {
-    return { models: {}, vendors: [], known: [], tiers: {} }
+    return { models: {}, vendors: [], known: [], defaults: {}, prices: {} }
   }
 }
 

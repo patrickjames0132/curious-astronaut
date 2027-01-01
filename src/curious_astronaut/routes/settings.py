@@ -36,6 +36,9 @@ source of truth (hand-edits and modal edits are the same thing). Endpoints:
   ``KNOWN_MODELS`` for why neither is negotiable. Falls back to the curated
   names when a vendor can't be reached, which costs freshness and nothing
   else.
+* ``POST /api/settings/default-models`` — every agent's model on one vendor,
+  for Apply Default Models and the first-run setup: the newest of each line
+  the vendor lists, with Google's top model tried before it's given out.
 * ``GET  /api/settings/readiness`` — what can run right now, without the
   network: per agent, whether its vendor is filled in, and whether each data
   provider has a key. The frontend greys out what needs a model and the
@@ -64,10 +67,8 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 from flask import Blueprint, current_app, request
@@ -76,6 +77,8 @@ from pydantic import ValidationError
 
 from .. import config as config_module
 from .. import optional
+from ..agents.default_models import VENDOR_LINES, default_models, newest
+from ..agents.prices import prices_for, refresh
 from ..config import DEFAULT_AGENTS, EXAMPLE_CONFIG_PATH, Chunking, Config, Figures
 from ..services.sources import catalog
 from ..storage import cache
@@ -296,10 +299,12 @@ KNOWN_MODELS: dict[str, list[str]] = {
         "gemini-flash-latest",
         "gemini-pro-latest",
         "gemini-flash-lite-latest",
+        "gemini-4-neon",
+        "gemini-helium",
         "gemini-3.7-flash",
         "gemini-3.5-flash",
     ],
-    "openai": ["gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "o4-mini"],
+    "openai": ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "o4-mini"],
 }
 
 
@@ -463,99 +468,71 @@ def _fetch_openai_models(api_key: str, base_url: str) -> list[str]:
     return _chat_models("openai", sorted(names, reverse=True))
 
 
-#: Ollama tags carry their parameter count (`qwen3:8b`, `llama3.2:1b`), which
-#: is the only size signal a local listing offers.
-_OLLAMA_PARAMS = re.compile(r":(\d+(?:\.\d+)?)b\b")
+#: What Google answers when a key lists a model its plan doesn't include:
+#: 429 with a quota of zero on the free tier, or a refusal outright.
+_REFUSALS = (403, 404, 429)
 
-#: OpenAI id fragments that mark a model as something other than the mainline
-#: flagship: the small tiers, the coding/chat/search variants, and `-pro`,
-#: which is the slow, expensive research tier rather than a better default.
-_OPENAI_SIDE_LINES = ("mini", "nano", "codex", "chat", "search", "instruct", "pro", "preview")
-
-#: A dated snapshot (`gpt-5.4-mini-2026-03-17`). The undated alias beside it
-#: tracks the line, which is what a default should do — and the snapshot
-#: sorts *above* its alias in the reverse-alphabetical listing, so without
-#: this the picks would always be pinned to a date.
-_DATED_SNAPSHOT = re.compile(r"-\d{4}-\d{2}-\d{2}$")
+#: How long the one-word try of Google's top model may take, in milliseconds.
+_TRY_TIMEOUT_MS = 15_000
 
 
-def _first(ids: list[str], keep: Callable[[str], bool]) -> str | None:
-    """The first id passing ``keep`` — newest, since every listing leads with it.
+def _google_refuses(api_key: str, model: str) -> bool:
+    """Whether a key can't call a model Google lists for it.
+
+    The listing doesn't say: the free tier has no Neon, and lists it all the
+    same. So it's asked one word. Only a refusal counts; a busy server or a
+    lost connection says nothing about the key, and keeps the pick.
 
     Args:
-        ids: A vendor's model ids, newest first.
-        keep: A predicate over an id.
+        api_key: The configured Google AI Studio key.
+        model: The model to try.
 
     Returns:
-        The first matching id, or None.
+        True when Google refused it.
     """
-    return next((name for name in ids if keep(name)), None)
+    from google import genai
+    from google.genai import errors, types
+
+    client = genai.Client(
+        api_key=api_key, http_options=types.HttpOptions(timeout=_TRY_TIMEOUT_MS)
+    )
+    try:
+        client.models.generate_content(
+            model=model,
+            contents="Hi",
+            config=types.GenerateContentConfig(max_output_tokens=16),
+        )
+    except errors.APIError as error:
+        log.info("trying %s: Google answered %s", model, error.code)
+        return error.code in _REFUSALS
+    except Exception:
+        log.warning("trying %s failed", model, exc_info=True)
+    return False
 
 
-def _tiers(vendor: str, ids: list[str]) -> dict[str, str] | None:
-    """A vendor's *advanced* and *light* picks, for the modal's one-click crew.
-
-    "Run every agent on this vendor" is two decisions, not one: the lecturer
-    and researcher carry the long, judgment-heavy generations and want the
-    strongest sensible model, while the summarizer and the scouts are short
-    structured calls that a light model does as well and far cheaper. The
-    split is by name rank per vendor, on the newest-first listing, so the
-    pick tracks whatever the vendor ships:
-
-    * Anthropic — Sonnet / Haiku. Sonnet rather than Opus on purpose: Opus
-      is several times the price for a lecture the reader mostly wants
-      quickly, and Sonnet is the house default (``config.example.json``).
-    * OpenAI — the newest mainline ``gpt-`` (no ``-mini``/``-nano``/``-pro``
-      or variant suffix) / the newest ``-mini``, else ``-nano``.
-    * Google — Flash / Flash-Lite. Not Pro: on the free tier every Pro call
-      answers ``429 RESOURCE_EXHAUSTED`` (see ``docs/configuration.md``),
-      and the free tier is the reason to pick Google at all.
-    * Ollama — the largest / smallest parameter count parsed from the tag.
-
-    A vendor with one usable model gets it for both tiers; an unknown vendor
-    gets its first id for both.
+def _list_models(vendor: str) -> list[str]:
+    """One configured vendor's model ids, from its own listing API.
 
     Args:
         vendor: The vendor key.
-        ids: The vendor's model ids, newest first.
 
     Returns:
-        ``{"advanced": id, "light": id}``, or None when the list is empty.
+        The ids, empty when it can't be reached or lists nothing.
     """
-    if not ids:
-        return None
-    advanced: str | None = None
-    light: str | None = None
-    match vendor:
-        case "anthropic":
-            advanced = _first(ids, lambda name: "sonnet" in name) or _first(
-                ids, lambda name: "opus" in name
-            )
-            light = _first(ids, lambda name: "haiku" in name)
-        case "openai":
-            undated = [name for name in ids if not _DATED_SNAPSHOT.search(name)]
-            advanced = _first(
-                undated,
-                lambda name: name.startswith("gpt-")
-                and not any(mark in name for mark in _OPENAI_SIDE_LINES),
-            )
-            light = _first(undated, lambda name: "mini" in name) or _first(
-                undated, lambda name: "nano" in name
-            )
-        case "google":
-            advanced = _first(ids, lambda name: "flash" in name and "lite" not in name)
-            light = _first(ids, lambda name: "flash-lite" in name)
-        case "ollama":
-            sized = [
-                (float(found.group(1)), name)
-                for name in ids
-                if (found := _OLLAMA_PARAMS.search(name))
-            ]
-            if sized:
-                advanced = max(sized)[1]
-                light = min(sized)[1]
-    advanced = advanced or ids[0]
-    return {"advanced": advanced, "light": light or advanced}
+    vendors = config_module.config.llm.providers
+    try:
+        match vendor:
+            case "anthropic":
+                return _fetch_anthropic_models(vendors.anthropic.api_key)
+            case "ollama":
+                return _fetch_ollama_models(vendors.ollama.base_url)
+            case "google":
+                return _fetch_google_models(vendors.google.api_key)
+            case "openai":
+                return _fetch_openai_models(vendors.openai.api_key, vendors.openai.base_url)
+    except Exception:
+        log.warning("model listing failed for %s", vendor, exc_info=True)
+    return []
 
 
 @bp.get("/api/settings/embedding-models")
@@ -618,10 +595,13 @@ def list_agent_models() -> ResponseReturnValue:
 
     Returns:
         ``{"models": {"<vendor>": [...]}, "vendors": [...], "known": [...],
-        "tiers": {"<vendor>": {"advanced": id, "light": id}}}``.
+        "defaults": {"<vendor>": {"<agent id>": id}}, "prices":
+        {"<vendor>": {"<model id>": {input, output, long}}}}``.
         ``models`` holds one entry per *configured* vendor and ``vendors``
-        names them; ``tiers`` is the modal's one-click crew per vendor (see
-        ``_tiers``), present for every vendor with a non-empty list; ``known``
+        names them; ``defaults`` is what Apply Default Models would pick per
+        vendor (``agents/default_models.py``), present for every vendor with a
+        non-empty list; ``prices`` is dollars per million tokens where known
+        (``agents/prices.py``); ``known``
         names **every** vendor the factory can build, configured or not. That last one matters: the modal has to offer the
         free vendors to someone who has not set them up yet, so a list of only
         what is already working would hide exactly the options a newcomer
@@ -630,34 +610,66 @@ def list_agent_models() -> ResponseReturnValue:
     vendors = config_module.config.llm.providers
     configured = vendors.configured_vendors()
     known = list(type(vendors).model_fields)
-    models: dict[str, list[str]] = {}
-    for vendor in configured:
-        try:
-            match vendor:
-                case "anthropic":
-                    models[vendor] = _fetch_anthropic_models(vendors.anthropic.api_key)
-                case "ollama":
-                    models[vendor] = _fetch_ollama_models(vendors.ollama.base_url)
-                case "google":
-                    models[vendor] = _fetch_google_models(vendors.google.api_key)
-                case "openai":
-                    models[vendor] = _fetch_openai_models(
-                        vendors.openai.api_key, vendors.openai.base_url
-                    )
-                case _:
-                    models[vendor] = KNOWN_MODELS.get(vendor, [])
-        except Exception:
-            log.warning("model listing failed for %s", vendor, exc_info=True)
-            models[vendor] = []
-        # A fetch that failed or came back empty falls back to the curated
-        # list, so an offline machine or a self-hosted endpoint with no
-        # /models route still offers something to pick from.
-        if not models[vendor]:
-            models[vendor] = KNOWN_MODELS.get(vendor, [])
-    tiers = {
-        vendor: picks for vendor in configured if (picks := _tiers(vendor, models[vendor]))
+    # A fetch that failed or came back empty falls back to the curated list, so
+    # an offline machine or a self-hosted endpoint with no /models route still
+    # offers something to pick from.
+    models = {vendor: _list_models(vendor) or KNOWN_MODELS.get(vendor, []) for vendor in configured}
+    defaults = {
+        vendor: picks for vendor in configured if (picks := default_models(vendor, models[vendor]))
     }
-    return {"models": models, "vendors": configured, "known": known, "tiers": tiers}
+    refresh()
+    # Another server behind OpenAI's API sets its own prices, and a local
+    # model has none.
+    priced = [
+        vendor
+        for vendor in configured
+        if vendor != "ollama" and not (vendor == "openai" and vendors.openai.base_url.strip())
+    ]
+    return {
+        "models": models,
+        "vendors": configured,
+        "known": known,
+        "defaults": defaults,
+        "prices": {vendor: prices_for(vendor, models[vendor]) for vendor in priced},
+    }
+
+
+@bp.post("/api/settings/default-models")
+def pick_default_models() -> ResponseReturnValue:
+    """Choose every agent's model on one vendor (Apply Default Models).
+
+    Listed afresh, and only from the vendor itself: the curated names would
+    call a wrong key set up. Nothing is saved; the caller puts the picks in
+    its draft. On Google the top model is tried first, since a free key lists
+    it without being able to call it.
+
+    Body:
+        ``{"vendor": "google"}``, by its saved credential.
+
+    Returns:
+        ``{"agents": {"<agent id>": "<model id>"}, "refused": id | null}``.
+        ``agents`` is empty when nothing could be listed; ``refused`` names a
+        model this key can't call, already picked around. 400 for a vendor
+        with no credential saved.
+    """
+    body = request.get_json(silent=True)
+    vendor = body.get("vendor") if isinstance(body, dict) else None
+    vendors = config_module.config.llm.providers
+    if vendor not in vendors.configured_vendors():
+        return {"error": "That vendor has no key or server saved."}, 400
+    ids = _list_models(vendor)
+    agents = default_models(vendor, ids)
+    refused = None
+    if vendor == "google" and agents:
+        top = agents["researcher"]
+        # Nothing to step down to when one model does everything.
+        if top != agents["tutor"] and _google_refuses(vendors.google.api_key, top):
+            refused = top
+            # Every version of the line: an older one is no freer.
+            prefix, lines = VENDOR_LINES["google"]
+            barred = {name for name in ids if newest(prefix, lines["top"][0], [name])}
+            agents = default_models(vendor, ids, frozenset(barred))
+    return {"agents": agents, "refused": refused}
 
 
 def _native_pick() -> str | None:

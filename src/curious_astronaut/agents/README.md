@@ -216,6 +216,30 @@ The factory also sets `anthropic_eager_input_streaming` on Anthropic models,
 and makes native output (JSON as text) the default on Gemini 3 and later: see
 `streams.py` below for why neither would stream otherwise.
 
+## `default_models.py` and `prices.py` — choosing models (v10.44.0)
+
+Apply Default Models and the first-run setup read one table. Each agent has a
+tier (Patrick's list), each vendor a *line* of models per tier:
+
+| Tier | Agents | Claude | Gemini | OpenAI |
+| --- | --- | --- | --- | --- |
+| top | researcher, visualizer | Opus | Neon | Sol |
+| middle | tutor, lecturer, ranker, sentinel, briefer | Sonnet | Helium | Terra |
+| light | summarizer, paper, web and figure scouts | Haiku | Flash-Lite | Luna |
+
+- **Lines, not versions**: the newest the key lists is picked at the press,
+  read as numbers. Variants (`-healthcare`, `-preview`) are skipped. Guessing
+  from the listing's order had put OpenAI's agents on
+  `gpt-6.3-astra-healthcare`.
+- **A missing line steps down a tier**, then up. Ollama goes by size.
+- **The tutor stays in the middle** though its lessons are long: a course has
+  many more of them than a chat has questions, each with its image search.
+- **A new agent needs a tier**: a test holds the table to the template's agents.
+
+`prices.py` reads `genai-prices`, which PydanticAI installs: shipped with the
+package, refreshed from its site at most once a day when Settings lists
+models, and never waited on for more than three seconds.
+
 ## `failures.py` — why a call failed, in words (v10.1.0, everywhere v10.2.0)
 
 `failure_reason(error)` turns what a model call raised into one sentence a
@@ -437,6 +461,8 @@ agents/
   traversal.py       ← shared: day-cached S2 hops + free-text search (plumbing)
   factory.py         ← shared: config.llm entry -> live PydanticAI model
   streams.py         ← shared: the sync event bridge (drive a run, yield events)
+  default_models.py  ← which model each agent gets by default, per vendor (v10.44.0)
+  prices.py          ← what a model costs, for Settings (v10.44.0)
   failures.py        ← shared: why a model call failed, in words a reader can act on (v10.1.0)
   prompts.py         ← shared: skills -> instructions, passages/history -> model input
   library_figures.py ← the show_source_figure core (resolve/dedupe/slot)

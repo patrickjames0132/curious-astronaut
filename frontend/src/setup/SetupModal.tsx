@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react'
 import {
   getAgentModels,
   getSettings,
+  pickDefaultModels,
   putSettings,
   SettingsError,
   type AppConfig,
@@ -59,7 +60,8 @@ const VENDORS = [
     hint: {
       before: 'From ',
       link: 'https://aistudio.google.com/apikey',
-      after: '. The free tier is quota-limited but costs nothing.',
+      after:
+        '. The free tier is quota-limited but costs nothing. Without billing, Nova uses the models it includes.',
     },
   },
   {
@@ -81,14 +83,13 @@ type VendorId = (typeof VENDORS)[number]['id']
 /** Ollama's usual address, offered as the field's starting value. */
 const OLLAMA_DEFAULT = 'http://localhost:11434/v1'
 
-/** The agents that get a vendor's *advanced* model (the rest get its light
- *  one): the same split as Settings' Apply Default Models. */
-const ADVANCED_AGENTS: ReadonlySet<string> = new Set(['lecturer', 'researcher', 'tutor'])
-
 /** How the save went, for the closing page. */
 interface Outcome {
   /** Nova's vendor, when one was set up and its models picked. */
   vendor?: string
+  /** The model its key can't use, and the one chosen instead (Google's top
+   *  model isn't in the free tier). */
+  refused?: { model: string; instead: string }
   /** A vendor was entered but its models couldn't be listed (a bad key, or
    *  Ollama not running): it's saved, but no agent points at it yet. */
   unreachable?: string
@@ -215,19 +216,22 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
       }
       if (vendor && typed) {
         // The vendor's models can only be listed once its key is saved.
-        const models = await getAgentModels()
-        const tier = models.tiers[vendor]
-        if (tier) {
+        const [models, { agents, refused }] = await Promise.all([
+          getAgentModels(),
+          pickDefaultModels(vendor),
+        ])
+        if (Object.keys(agents).length) {
           // Only the agents on a vendor that isn't set up move: a crew someone
           // already chose, on a vendor that works, is theirs to keep.
           const working = new Set(models.vendors)
           for (const entry of config.llm.agents) {
             const [current] = entry.model.split(':', 1)
             if (current !== vendor && working.has(current)) continue
-            entry.model = `${vendor}:${ADVANCED_AGENTS.has(entry.id) ? tier.advanced : tier.light}`
+            if (agents[entry.id]) entry.model = `${vendor}:${agents[entry.id]}`
           }
           await putSettings(config)
           result.vendor = chosen?.label ?? vendor
+          if (refused) result.refused = { model: refused, instead: agents.researcher }
         } else {
           result.unreachable = chosen?.label ?? vendor
         }
@@ -410,6 +414,8 @@ export default function SetupModal({ onClose }: { onClose: () => void }) {
                 {outcome?.vendor ? (
                   <p>
                     Nova is set up on <strong>{outcome.vendor}</strong>. Every feature is ready.
+                    {outcome.refused &&
+                      ` Your key can’t use ${outcome.refused.model}, so ${outcome.refused.instead} was chosen instead.`}
                   </p>
                 ) : outcome?.unreachable ? (
                   <p className="setup-warn">
