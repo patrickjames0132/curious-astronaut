@@ -83,15 +83,18 @@ does, and asks the other way, so it **replaces** a half-written turn where it
 *appends* to a finished one. Another question's answer in flight still holds
 the offer back, since the two would abort each other. The transcript follows the
 bottom while an answer builds **only if the reader is already there** —
-scrolling up mid-answer to re-read must not be fought — with one exception:
-starting a turn (a send from the bar, or a reroute click, which is by
-definition made from further up) re-arms the follow, so the new turn's first
-frame lands in view rather than below the fold. Since 2026-12-18 it
-**glides** there (one smooth scroll, then a snap to whatever streamed in
-meanwhile; the follow holds off until it lands), and any new question in the
-chat on screen does the same, whoever asked it: the bar, or a Nova button
-from another view (Fix with Nova, Explain), noticed by its question count
-rather than by a call from the bar.
+scrolling up mid-answer to re-read must not be fought. A question sent from
+the bar follows the same rule (Patrick, 2026-12-31, reversing 2026-12-18's
+glide for every question): from the bottom it is followed, and from further
+up the transcript **stays where it is** (`followOrStay`). **Whenever the reader
+is up from the bottom**, a small bubble over the bar (`ChatBelow`) is the
+quick way back: the hopping dots while Nova answers, a ↓ otherwise. A click
+on either glides down, and reaching the bottom any way puts it away. The exception is a **button** that asks: a
+reroute, an edit, Explain on a highlight, or one from another view (Fix with
+Nova), noticed by the chat's question count rather than by a call here. That
+is a request to see the answer, so it **glides** down (one smooth scroll,
+then a snap to whatever streamed in meanwhile; the follow holds off until it
+lands).
 
 **With no chat to talk in** (2026-12-18), the docked panel shows a line and a
 **Start chatting** button (`newDockChat`) in place of the transcript: the

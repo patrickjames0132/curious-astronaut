@@ -171,7 +171,8 @@ const NOVA_PANEL_STOPS: TourStep[] = [
       'Each question sits over Nova’s reply. Open “steps” on a reply to see what Nova ' +
       'searched and read; a count like “6 new” or “grounded in …” opens to list the ' +
       'papers, sources and web pages behind it. The clock says how long it took. While Nova is still ' +
-      'searching, “Quick response” beside “Working” answers now, from what it has.',
+      'searching, “Quick response” beside “Working” answers now, from what it has. Ask while ' +
+      'reading further up and the chat stays put: click the dots or ↓ above the bar to go down.',
   },
   {
     target: '[data-tour="assistant-turns"]',

@@ -116,6 +116,7 @@ import { useSkylabView } from '../skylab/useSkylabView'
 import { PaperRefContext } from './transcript/paperRefContext'
 import { CodeActions, CodeActionsContext } from '../skylab/notebook/CodeActions'
 import { conversationHistory } from './history'
+import ChatBelow from './ChatBelow'
 import HopDots from './HopDots'
 import ComposerNotes from './ComposerNotes'
 import SourcePicker from './SourcePicker'
@@ -884,7 +885,7 @@ export default function Teacher({
       setInput('')
       mentions.reset()
       clearQuote()
-      followNextTurn()
+      followOrStay()
       const askHere = () =>
         dispatch(
           view.ask({
@@ -911,7 +912,7 @@ export default function Teacher({
       setInput('')
       mentions.reset()
       clearQuote()
-      followNextTurn()
+      followOrStay()
       awaiting(quoted, send(quoted, scopeArg, activeOptions, [], false))
       return
     }
@@ -919,7 +920,7 @@ export default function Teacher({
     setAttached([])
     setInput('')
     mentions.reset()
-    followNextTurn()
+    followOrStay()
     // A pasted arXiv id/URL is a statement of intent, not a question: land on
     // that exact paper. First in the tree because it needs no lookup at all —
     // the id IS the answer, where every branch below has to resolve something.
@@ -1398,7 +1399,7 @@ export default function Teacher({
     setInput(withoutMention(input, mentions.active).text)
     mentions.reset()
     resolvedMentions.current = new Map()
-    followNextTurn()
+    followOrStay()
     void runSearch(query)
   }
 
@@ -1567,16 +1568,26 @@ export default function Teacher({
   // Which glide is the latest: an earlier one's landing mustn't cut a later
   // one short.
   const glideId = useRef(0)
+  // A question sent from the bar while reading further up (Patrick,
+  // 2026-12-31): the chat it went to, and how many questions that held. The
+  // transcript stays where it is, until the reader gets to the bottom.
+  const stayed = useRef<{ key: string; count: number } | null>(null)
+  // Up from the bottom, for whatever reason: the bubble over the bar leads
+  // back down (`ChatBelow`).
+  const [away, setAway] = useState(false)
+  const atBottom = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight < 40
   const onTranscriptScroll = () => {
     const box = scrollRef.current
-    if (box && !gliding.current)
-      following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    if (!box || gliding.current) return
+    following.current = atBottom(box)
+    setAway(!following.current)
+    if (following.current) stayed.current = null
   }
   /**
-   * Glide the transcript to its bottom, then follow from there: a question
-   * asked is a request to watch it (Patrick, 2026-12-18: from halfway up the
-   * history, the bar's question, or a Nova button's from elsewhere, like
-   * Fix with Nova, landed below the fold or snapped there). Smooth once, to
+   * Glide the transcript to its bottom, then follow from there: a button
+   * that asks is a request to watch the answer (Patrick, 2026-12-18: from
+   * halfway up the history, Fix with Nova's landed below the fold or
+   * snapped there), and so is the bubble over the bar. Smooth once, to
    * where the bottom is now; whatever streamed in meanwhile is caught up
    * with a snap at the end, as the follow does.
    *
@@ -1584,6 +1595,8 @@ export default function Teacher({
    */
   const glideToBottom = (box: HTMLElement) => {
     following.current = true
+    stayed.current = null
+    setAway(false)
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced || typeof box.scrollTo !== 'function') {
       box.scrollTop = box.scrollHeight
@@ -1617,12 +1630,20 @@ export default function Teacher({
       seen.key === activeKey && (questionCount > seen.count || (waiting && !seen.waiting))
     seenQuestions.current = { key: activeKey, count: questionCount, waiting }
     if (!box) return
-    if (asked || glideNext.current) {
+    // The bar's own question, sent from further up: its waiting, then its
+    // turn, leave the transcript be. The next one after it is another's.
+    const held = stayed.current?.key === activeKey && questionCount <= stayed.current.count + 1
+    if (glideNext.current || (asked && !held)) {
       glideNext.current = false
       glideToBottom(box)
       return
     }
-    if (!following.current || gliding.current) return
+    if (gliding.current) return
+    if (!following.current) {
+      // Another chat, or a turn taken out, can leave nothing below.
+      setAway(!atBottom(box))
+      return
+    }
     // Instant, never smooth: a smooth scroll can't keep up with SSE frames, and
     // several in flight at once fight each other into a visible judder.
     box.scrollTop = box.scrollHeight
@@ -1635,16 +1656,22 @@ export default function Teacher({
     if (box && following.current && !gliding.current) box.scrollTop = box.scrollHeight
   }, [])
   // The one exception to "only while already at the bottom": starting a turn
-  // is a request to watch it. A reroute is clicked on an older turn — by
-  // definition from further up — and a question is sent from the bar with
-  // the transcript wherever it was left, and either way the new turn opened
-  // below the fold, with the agent thinking out of sight. Re-arming here
-  // lets the effect above glide to the bottom as soon as the turn renders.
+  // from a button is a request to watch it. A reroute is clicked on an older
+  // turn, by definition from further up, and the new turn opened below the
+  // fold, with the agent thinking out of sight. Re-arming here lets the
+  // effect above glide to the bottom as soon as the turn renders.
   // A question sent from elsewhere (Fix with Nova, Explain) is caught by its
   // count instead.
   const followNextTurn = () => {
     following.current = true
     glideNext.current = true
+  }
+  /** A question from the bar: followed from the bottom, left alone from further up. */
+  const followOrStay = () => {
+    const box = scrollRef.current
+    if (box && !following.current && !atBottom(box))
+      stayed.current = { key: activeKey, count: questionCount }
+    else followNextTurn()
   }
 
   // **The highlight menu over Nova's answers** (v9.35.0): Explain and
@@ -2519,6 +2546,13 @@ export default function Teacher({
         </div>
       )}
 
+      <ChatBelow
+        open={away && !noChat}
+        working={busy}
+        onDown={() => {
+          if (scrollRef.current) glideToBottom(scrollRef.current)
+        }}
+      />
       {/* Bar and tool row move as one thing — which is why the FLIP below
           measures this wrapper rather than the form: on the landing surface
           the whole group drops from the optical centre to the bottom on the

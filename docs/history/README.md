@@ -80,6 +80,7 @@
 
 ## AI teacher & lectures
 
+- `v10.48.0` [Asking from up in the chat leaves it where it is; a bubble over the bar, dots or ↓, leads back down](nova-and-lectures/v10.48.0-asking-from-up-in-the-chat.md)
 - `v10.47.0` [Memory, stage 2: a concept you already know arrives checked off in a new course, as the tutor judges it, and lessons build on what you know](nova-and-lectures/v10.47.0-memory-in-courses.md)
 - `v10.46.0` [Memory, stage 1: one shared list of what the reader knows across every course, a page of its own, telling Nova directly in chat, and every assistant reading it to decide how it explains](nova-and-lectures/v10.46.0-memory.md)
 - `v10.44.0` [Apply Default Models picks from a list by agent, trying Google's top model first, and Settings shows what each model costs](nova-and-lectures/v10.44.0-default-models-and-prices.md)

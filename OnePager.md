@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.47.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.48.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1094,20 +1094,6 @@ than deleted so the plan doesn't get re-proposed.
         what touch has instead, with no key to hold.
       - The pill is drawn in two places, `ToolBack` and `ScrollNav`; both get
         it, and so does the tour's stop on it.
-
-- [ ] **Asking from up in the chat's history doesn't scroll you down**
-      (Patrick, 2026-12-31) — a question sent while reading older turns
-      leaves the transcript where it is. In its place, a tiny bubble above the
-      chat bar: three cascading dots while Nova answers, turning into a ↓
-      once she's done.
-      - **This reverses a decision** (Patrick, 2026-12-18): every new
-        question glides to the bottom (`Teacher.tsx`'s `glideToBottom`,
-        `followNextTurn`). A reader already at the bottom still follows along.
-      - **To settle:** whether the dots can be clicked to go down mid-answer
-        (suggested: yes); whether the ↓ also shows whenever the reader is
-        scrolled up, with nothing new; and whether questions sent from
-        elsewhere (Fix with Nova, Explain) and a reroute clicked on an older
-        turn stay put too, or still glide.
 
 - [ ] **An exploration's own home page** — from Patrick, 2026-12-29.
       Opening an exploration lands on whichever paper, chat or source it was
