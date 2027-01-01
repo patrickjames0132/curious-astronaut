@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.46.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.47.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -652,20 +652,36 @@ than deleted so the plan doesn't get re-proposed.
         in chat (the `remember_known` tool — only when the reader says so
         themselves, never inferred), and every assistant reading it
         (`known_context()`) to decide *how* it explains, never *what* is
-        true. Stages 2 and 3 stay open above. The full story is in
-        [docs/history/](docs/history/README.md).
-      - **Open questions:** when two courses name one idea differently
-        ("MDPs", "Markov decision processes"), what makes them the same
-        item; whether un-checking an item in one course takes it off the
-        list; whether "shaky" is a state of its own on the page; and where
-        the page lives.
-      - **Raised, not for this release (Patrick, 2026-12-31):** a second
-        kind of memory alongside what the reader knows — what *Nova* has
-        learned about working with them (preferences, corrections, running
-        context), the way this assistant's own memory system works. Floated
-        as two tabs on the same Memory page rather than a separate feature.
-        Deliberately out of scope for the current ticket/release; revisit
-        as its own stage once this one has shipped and settled.
+        true. The full story is in [docs/history/](docs/history/README.md).
+      - **Stage 2 ✓, shipped in v10.47.0**: a concept an item in Memory
+        covers arrives checked off in a new course, the tutor judging the
+        match in whatever words ("MDPs" covers "Markov decision
+        processes" and "Bellman equations"), and lessons build on the list.
+        Still open from it: the lecturer, a section's own lesson and
+        "Expand" on a highlight don't read Memory yet.
+      - **Open question:** whether "shaky" is a state of its own on the
+        page.
+      - **Stage 4, Nova's notes (raised by Patrick 2026-12-31, shaped
+        2027-01-01):** Memory becomes the home of
+        everything Nova remembers, not only what the reader knows: also what
+        Nova has learned about working with them (preferences, corrections,
+        running context), the way Claude Code's own memory works.
+        - **Settled:** notes are Markdown files. Nova saves them itself and
+          says so ("Remembered: …") with an undo. The files themselves are
+          viewed and edited in the Memory page, in place of its plain text
+          entries.
+        - **Unchanged:** what the reader *knows* is still only what they
+          state or check off, never inferred.
+        - **"What you know" is a Markdown file like the rest** (confirmed
+          2027-01-01), with `known.db` still underneath so check-offs stay
+          in step: deleting a line removes the item (and unchecks it in the
+          course it came from), adding one adds it.
+        - **The Settings switch covers all of it**: with Memory off the page
+          is read-only, says why, and links to the switch.
+        - **Proposed, to confirm:** a short index of the notes goes with
+          every question and Nova opens a note when it's relevant (no
+          embeddings until the index is too big to send); Skylab's
+          `NoteEditor` lends its editor, pulled out for both to share.
 - [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
       practise and check what the reader has learned, not only self-reported
       check-offs. Shape settled with Patrick (2026-12-19):

@@ -68,7 +68,12 @@ What `run` reads off `request["view"]`; everything else (`question`,
   to `researcher.answer` as a fixed kwarg the same way `sibling_context`
   is, regardless of `kind`. It shapes *how* the model explains, never
   *what* it treats as true: the prompt forbids citing it, off while
-  `config.known.enabled` is false.
+  `config.known.enabled` is false. Since stage 2 (2026-12-31)
+  `routes/knowledge.py` reads the same `known_context()` for the tutor's
+  lessons (`tutor.lesson`, `tutor.synthesis_lesson`) and keys their cache by
+  it, and hands it to `tutor.expand`, which judges which new concepts an
+  item covers, so the frontend checks them off on arrival — see
+  `agents/orchestrators/tutor/README.md` and `knowledge/README.md`.
 - **`reader`**: `paper` (arXiv id or provider id; a library source's
   `source:<id>`, which since 2026-12-22 is lent as the page in view and its
   passages on the question, never whole: a paper's ten pages are cheap, a

@@ -518,6 +518,13 @@ appears.
   the course, the rest behind its own count. So a deleted subtree comes back
   one level at a time. A course from before v8.23.0 has no `breakdown` yet;
   the first deletion fills it in from the edges still there (`remembered`).
+- **A brand-new concept can arrive known too** (Memory's stage 2,
+  2026-12-31, `already_known` on the tutor's child): the tutor
+  judges, as it writes a breakdown, which concepts an item in Memory covers,
+  in whatever words, and `created`/`revived` check those straight
+  off, the same as an archived item's `wasKnown` would — the reader need not
+  learn the same idea twice under two courses. A breakdown cached before
+  Memory gained an item is marked only where the names are the same.
 - **"Break it down again"** (`withBreakdownAgain`): a breakdown the reader
   doesn't like gets one fresh try, **a clean slate for its whole branch**
   (Patrick). Everything below the item leaves the course, except what

@@ -107,7 +107,10 @@ list backed by it would work all afternoon and then quietly empty overnight.
   the page's "from N courses" line. Read by every assistant
   (`agents/orchestrators/assistant/context.py`'s `known_context()`) to
   shape *how* it explains, never *what* is true — this store is never
-  cited and never grounds an answer.
+  cited and never grounds an answer. `known_titles()` (stage 2, 2026-12-31)
+  is every title lower-cased, which `routes/knowledge.py` checks the
+  tutor's matches against: the tutor judges which item covers a new
+  concept, and only an item really here counts.
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,
   but kept here because this package is where the data directory's layout
@@ -299,7 +302,8 @@ a dedicated test file in the original app; both were previously exercised
 only indirectly through whatever called them. TTL expiry is tested by
 backdating rows directly via raw SQL rather than sleeping. `test_known.py`
 covers the full-replace semantics (a resync, an un-check, clearing a
-course entirely) and the per-kind dedupe.
+course entirely), the per-kind dedupe, and `known_titles()`'s lower-casing
+(stage 2, 2026-12-31).
 
 ## Exploration containers
 

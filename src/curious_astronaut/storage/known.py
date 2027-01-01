@@ -103,6 +103,24 @@ def list_items() -> list[dict]:
     return [_item(row) for row in rows]
 
 
+def known_titles() -> set[str]:
+    """Every item's title, lower-cased (stage 2, 2026-12-31).
+
+    What the tutor's judgement is checked against: it says which item covers
+    a new concept, in whatever words, and only an item really here counts
+    (``routes/knowledge.py``'s ``_marked_known``).
+
+    Returns:
+        The set; empty when nothing is recorded yet.
+
+    Raises:
+        sqlite3.Error: On database failures.
+    """
+    with _connect() as conn:
+        rows = conn.execute("SELECT title FROM known_items").fetchall()
+    return {row["title"].strip().lower() for row in rows if row["title"].strip()}
+
+
 def courses() -> int:
     """How many distinct courses have synced a check-off here.
 

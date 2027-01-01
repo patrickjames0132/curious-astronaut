@@ -57,6 +57,9 @@ export interface KnowledgeChild {
   name: string
   why: string
   section?: KnowledgeSection
+  /** Covered by an item in Memory, as the tutor judged it (stage 2,
+   *  2026-12-31): the frontend checks it off on arrival. */
+  already_known?: boolean
 }
 
 /** One part of a document as its first breakdown by contents gives it

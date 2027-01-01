@@ -3,7 +3,8 @@
 Description:
 The known-items store (storage/known): Memory's rows (renamed from "What
 You Know" 2026-12-31) — a course's synced check-offs, free-text statements
-from chat or the page.
+from chat or the page. ``known_titles()`` (stage 2, 2026-12-31) is the
+titles alone, lower-cased, which the tutor's matches are checked against.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -64,3 +65,13 @@ def test_removing_an_item():
     assert known.remove(item["id"])
     assert known.list_items() == []
     assert not known.remove("nope")
+
+
+def test_known_titles_is_lower_cased():
+    known.replace_course("course1", "Attention", [("n1", "Self-Attention")])
+    known.add_manual("Linear Algebra")
+    assert known.known_titles() == {"self-attention", "linear algebra"}
+
+
+def test_known_titles_is_empty_with_nothing_recorded():
+    assert known.known_titles() == set()

@@ -51,12 +51,15 @@ from pydantic import ValidationError
 from ..agents import events, factory, streams, traversal
 from ..agents.failures import failure_message
 from ..agents.orchestrators import ranker, summarizer, tutor
+from ..agents.orchestrators.assistant.context import known_context
+from ..config import config
 from ..integrations import arxiv, youtube
 from ..services.graph import Provider
 from ..services.reader import contents as contents_service
 from ..services.reader import sections as sections_service
 from ..storage import cache
 from ..storage import figures as pinned_figures
+from ..storage import known as known_store
 from .sse import sse, sse_response
 
 log = logging.getLogger(__name__)
@@ -245,6 +248,32 @@ def _section_grounding(paper_id: str, arxiv_id: str, provider: Provider, ref: st
 _SECTION_NUMBER = re.compile(r"^((?:[0-9]+|[A-Z])(?:\.[0-9]+)*)\.?\s")
 
 
+def _marked_known(children: list[dict]) -> list[dict]:
+    """Mark the concepts of a breakdown that Memory covers (stage 2).
+
+    The tutor judges the match when it writes the breakdown (``known_as``,
+    the Memory item that covers a concept in other words). That claim is
+    checked here against Memory as it is now, on every serve: an item the
+    model made up, or one removed since the breakdown was cached, marks
+    nothing. A concept named exactly as an item is needs no judgement, so
+    it's marked from a cached breakdown too.
+
+    Args:
+        children: The breakdown as cached: ``{name, why, known_as?}``.
+
+    Returns:
+        ``{name, why, already_known?}`` for each, in order.
+    """
+    titles = known_store.known_titles() if config.known.enabled else set()
+    marked = []
+    for child in children:
+        shown = {"name": child["name"], "why": child["why"]}
+        if {child["name"].strip().lower(), child.get("known_as", "").strip().lower()} & titles:
+            shown["already_known"] = True
+        marked.append(shown)
+    return marked
+
+
 @bp.post("/api/knowledge/expand")
 def api_expand() -> ResponseReturnValue:
     """Break one course item into its prerequisites.
@@ -270,10 +299,13 @@ def api_expand() -> ResponseReturnValue:
         down into the concepts it needs, grounded in its own text.
 
     Returns:
-        ``{children: [{name, why}]}``, or for a paper broken down by contents
-        ``{children: [], sections: [{ref, title, level, parent, first_page,
-        last_page}]}``; HTTP 400 for a malformed body, 502 when the model
-        fails.
+        ``{children: [{name, why, already_known?}]}`` — ``already_known``
+        true only for a concept an item in Memory covers (stage 2, see
+        ``_marked_known``): the frontend checks it off on arrival, so it
+        need not be learned twice. Or
+        for a paper broken down by contents ``{children: [], sections:
+        [{ref, title, level, parent, first_page, last_page}]}``; HTTP 400
+        for a malformed body, 502 when the model fails.
     """
     payload = request.get_json(silent=True) or {}
     raw_item = payload.get("item") or {}
@@ -305,7 +337,7 @@ def api_expand() -> ResponseReturnValue:
     key = "tutor:expand:v2:" + _digest(identity)
     cached = None if fresh else cache.get(key)
     if cached is not None:
-        return jsonify({"children": cached})
+        return jsonify({"children": _marked_known(cached)})
 
     # A library source's course (2026-12-22) has no reference list: its
     # breakdown reads the source's outline instead.
@@ -316,13 +348,13 @@ def api_expand() -> ResponseReturnValue:
         _section_grounding(course_paper, arxiv_id, provider, section_ref) if section_ref and course_paper else ("", "")
     )
     try:
-        children = tutor.expand(item, path, references, existing, outline, section_text, section_pages)
+        children = tutor.expand(item, path, references, existing, outline, section_text, section_pages, known_context())
     except Exception as error:
         log.exception("tutor expansion failed for %r", item.title)
         return jsonify({"error": failure_message("break this down", error)}), 502
     dumped = [child.model_dump() for child in children]
     cache.set(key, dumped)
-    return jsonify({"children": dumped})
+    return jsonify({"children": _marked_known(dumped)})
 
 
 #: The most concepts one ranking reads.
@@ -629,7 +661,7 @@ def api_phrase() -> ResponseReturnValue:
     if isinstance(child, tutor.Declined):
         result: dict[str, Any] = {"child": None, "declined": child.reason}
     else:
-        result = {"child": child.model_dump() if child else None}
+        result = {"child": child.model_dump(exclude={"known_as"}) if child else None}
     cache.set(key, result)
     return jsonify(result)
 
@@ -1096,6 +1128,13 @@ def api_lesson() -> ResponseReturnValue:
     section = _section_read(payload, raw_item) if item.kind == "section" else None
     if section is not None:
         read.append(["section", str(raw_item.get("section")), section.place, _digest([section.text])])
+    # Memory (stage 2, 2026-12-31) keys the lesson too, as the library's
+    # passages do: a reader telling Nova something new writes a fresh lesson.
+    # Keyed only when there's anything, so a reader with Memory off or empty
+    # keeps the cached lessons.
+    known = known_context()
+    if known:
+        read.append(["known", _digest([known])])
     # v4: lessons end with a marked "How it fits in" section covering every
     # item that needs them (v8.23.0). A v3 entry has no such section.
     key = "tutor:lesson:v4:" + _digest(
@@ -1118,7 +1157,7 @@ def api_lesson() -> ResponseReturnValue:
         _relay(
             key,
             None,
-            tutor.lesson(item, why, path, abstract, needed_by, pictures, passages, full_text, section),
+            tutor.lesson(item, why, path, abstract, needed_by, pictures, passages, full_text, section, known),
         )
     )
 
@@ -1277,6 +1316,9 @@ def api_synthesis_lesson() -> ResponseReturnValue:
 
     words = factory.agent_entry("tutor").extras["lesson_words"]
     pictures = _pictures(payload)
+    # Memory keys the lesson too (stage 2, 2026-12-31), as a concept
+    # lesson's does: keyed only when there's anything.
+    known = known_context()
     key = _synthesis_key(
         "lesson",
         [
@@ -1287,6 +1329,7 @@ def api_synthesis_lesson() -> ResponseReturnValue:
             [step.model_dump() for step in path],
             payload.get("paper_id"),
             *_with_images(pictures),
+            *([_digest([known])] if known else []),
         ],
     )
     # ``fresh`` (v8.24.0, ↻ "Rewrite this lesson") skips the cached copy and replaces it.
@@ -1294,7 +1337,7 @@ def api_synthesis_lesson() -> ResponseReturnValue:
     if isinstance(cached, dict) and isinstance(cached.get("text"), str):
         return sse_response(_relay(key, cached, iter([])))
     return sse_response(
-        _relay(key, None, tutor.synthesis_lesson(name, members, toward, path, pictures))
+        _relay(key, None, tutor.synthesis_lesson(name, members, toward, path, pictures, known))
     )
 
 

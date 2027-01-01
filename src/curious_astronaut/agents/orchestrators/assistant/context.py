@@ -503,7 +503,9 @@ def known_context() -> str:
     """Memory, laid out for the prompt (2026-12-30, renamed from "What You
     Know" 2026-12-31): what the reader already knows, across every course
     and whatever they've told Nova in chat — never what any one view lends,
-    since the whole point is that it crosses views.
+    since the whole point is that it crosses views. Read by the researcher
+    for every answer, and since stage 2 (2026-12-31) by the tutor's lessons
+    too (``tutor.lesson``, ``tutor.synthesis_lesson``).
 
     Deduped by lower-cased title before rendering (two courses that each
     checked off "MDPs" separately are one line here, not two) — the storage
@@ -520,7 +522,7 @@ def known_context() -> str:
     items = known_store.list_items()
     if not items:
         return ""
-    seen: dict[str, None] = {}
+    seen: dict[str, str] = {}
     for item in items:
         seen.setdefault(item["title"].lower(), item["title"])
     lines = [f"- {title}" for title in list(seen.values())[:KNOWN_ITEMS]]
