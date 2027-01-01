@@ -123,6 +123,14 @@ describe('withChildren', () => {
     const map = dqnCourse()
     expect(withChildren(map, 'playing atari', [concept('Something new')])).toBe(map)
   })
+  it('arrives checked off when it matches Memory (stage 2, 2026-12-31)', () => {
+    const map = withChildren(dqnCourse(), 'experience replay', [
+      { ...concept('Linear algebra'), already_known: true },
+      concept('Replay buffers'),
+    ])
+    expect(map.known).toContain('linear algebra')
+    expect(map.known).not.toContain('replay buffers')
+  })
 })
 
 describe('routes', () => {
@@ -601,6 +609,13 @@ describe('deleting and bringing back', () => {
       concept('Value iteration'),
     ])
     expect(missingChildren(again, 'q learning')).toEqual([])
+  })
+  it('a fresh breakdown also checks off a new concept that matches Memory', () => {
+    const map = dqnCourse()
+    const again = withBreakdownAgain(map, 'q learning', [
+      { ...concept('Linear algebra'), already_known: true },
+    ])
+    expect(again.known).toContain('linear algebra')
   })
   it('a fresh breakdown clears the whole lineage, keeping what the rest still needs', () => {
     let map = withChildren(dqnCourse(), 'mdps', [concept('Markov chains')])
