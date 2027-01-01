@@ -17,7 +17,9 @@ references, and its lessons and pictures read that source alone. Since
 2026-12-27 a paper with contents can break down into them first, with no
 model call (``by: "contents"``, the Knowledge Graph's per-course switch since
 2026-12-28), and a section breaks down into its concepts grounded in its own
-text.
+text. Since Memory's stage 2 (2026-12-31) a concept the tutor judges an item
+in Memory covers arrives marked ``already_known``, checked against Memory on
+every serve, and a lesson builds on Memory too, keyed by it.
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -67,7 +69,7 @@ def test_expand_shows_the_paper_its_references_and_caches(client, monkeypatch):
         fetched.append((paper_id, relation, provider))
         return [{"node": {"id": "ql", "title": "Q-learning", "year": 1992, "extra": "dropped"}}]
 
-    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages="", known=""):
         seen["references"] = references
         return [tutor.Child(name="Q-learning", why="w")]
 
@@ -99,13 +101,69 @@ def test_a_fresh_breakdown_skips_and_replaces_the_cache(client, monkeypatch):
     assert client.post("/api/knowledge/expand", json=body).json["children"][0]["name"] == "MDPs"
 
 
+def test_a_child_already_in_memory_arrives_known(client, monkeypatch):
+    from curious_astronaut.storage import known
+
+    known.add_manual("MDPs")
+    monkeypatch.setattr(
+        knowledge.tutor,
+        "expand",
+        lambda *_args: [tutor.Child(name="MDPs", why="w"), tutor.Child(name="Q-learning", why="v")],
+    )
+    item = {"title": "Eigenvectors", "kind": "concept"}
+    children = client.post("/api/knowledge/expand", json={"item": item, "path": []}).json["children"]
+    assert children[0] == {"name": "MDPs", "why": "w", "already_known": True}
+    assert children[1] == {"name": "Q-learning", "why": "v"}
+
+
+def test_the_tutor_judges_what_memory_covers_and_memory_has_the_last_word(client, monkeypatch):
+    from curious_astronaut.storage import known
+
+    kept = known.add_manual("MDPs")
+    seen = {}
+
+    def expand(*args):
+        seen["known"] = args[-1]
+        return [
+            tutor.Child(name="Markov decision processes", why="w", known_as="MDPs"),
+            tutor.Child(name="Q-learning", why="v", known_as="Something made up"),
+        ]
+
+    monkeypatch.setattr(knowledge.tutor, "expand", expand)
+    body = {"item": {"title": "Eigenvectors", "kind": "concept"}, "path": []}
+    children = client.post("/api/knowledge/expand", json=body).json["children"]
+    assert seen["known"] == "- MDPs"
+    assert children == [
+        {"name": "Markov decision processes", "why": "w", "already_known": True},
+        {"name": "Q-learning", "why": "v"},  # no such item in Memory
+    ]
+    # The cached breakdown follows Memory as it changes, with no new call.
+    monkeypatch.setattr(knowledge.tutor, "expand", lambda *_args: [])
+    known.remove(kept["id"])
+    known.add_manual("q-learning")
+    children = client.post("/api/knowledge/expand", json=body).json["children"]
+    assert [child.get("already_known") for child in children] == [None, True]
+
+
+def test_memory_off_never_marks_a_child_already_known(client, monkeypatch):
+    from curious_astronaut.config import config
+    from curious_astronaut.storage import known
+
+    known.add_manual("MDPs")
+    monkeypatch.setattr(config.known, "enabled", False)
+    monkeypatch.setattr(knowledge.tutor, "expand", lambda *_args: [tutor.Child(name="MDPs", why="w")])
+    item = {"title": "Eigenvectors", "kind": "concept"}
+    children = client.post("/api/knowledge/expand", json={"item": item, "path": []}).json["children"]
+    assert children == [{"name": "MDPs", "why": "w"}]
+
+
 def test_a_failed_reference_fetch_still_expands(client, monkeypatch):
     def neighbors(*_args):
         raise RuntimeError("S2 down")
 
     seen = {}
 
-    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages="", known=""):
         seen["references"] = references
         return []
 
@@ -150,7 +208,7 @@ def test_a_lesson_streams_without_references_and_replays_from_the_cache(client, 
     def neighbors(paper_id, relation, limit, provider):
         raise AssertionError("a lesson must not fetch the reference list")
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         calls.append(item.title)
         seen_needs.append([need.title for need in needed_by])
         yield events.Token(text="Q-learning ")
@@ -201,7 +259,7 @@ def test_a_lesson_built_on_the_library_relays_and_replays_its_sources(client, mo
         refs={"1": events.SourceRef(source_id="sutton", title="Sutton & Barto", pdf=True)},
     )
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         given.append(passages)
         yield events.Token(text="TD bootstraps.")
         if passages:
@@ -228,7 +286,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
     replays from the cache with it."""
     calls = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         calls.append(item)
         yield events.Token(text="TD bootstraps.")
         yield tutor.LessonSummary(text="Learning from your own guesses.")
@@ -245,7 +303,7 @@ def test_a_lesson_relays_and_replays_its_summary(client, monkeypatch):
 
 
 def test_a_failed_lesson_is_not_cached(client, monkeypatch):
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         yield events.Token(text="half a les")
         raise RuntimeError("stream dropped")
 
@@ -308,7 +366,7 @@ def test_a_failed_synthesis_name_is_a_502(client, monkeypatch):
 def test_a_synthesis_lesson_streams_and_replays_from_the_cache(client, monkeypatch):
     calls = []
 
-    def synthesis_lesson(name, members, toward, path, pictures=None):
+    def synthesis_lesson(name, members, toward, path, pictures=None, known=""):
         calls.append(name)
         yield events.Token(text="Together, ")
         yield events.Token(text="they stabilise learning.")
@@ -387,7 +445,7 @@ PLACED = tutor.images.LessonImage(
 def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         seen.append(pictures)
         yield tutor.images.Step(text="Searching the web for a Q table…")
         yield events.Token(text="Q-learning fills a table.\n\n<<FIG 1>>")
@@ -416,7 +474,7 @@ def test_a_lesson_with_images_streams_its_steps_and_replays_them(client, monkeyp
 def test_a_quick_response_is_its_own_lesson_written_without_images(client, monkeypatch):
     seen = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         seen.append(pictures)
         yield events.Token(text="Quick." if pictures is None else "With images.")
 
@@ -437,7 +495,7 @@ def test_a_quick_response_is_its_own_lesson_written_without_images(client, monke
 def test_a_synthesis_lesson_is_written_with_images_too(client, monkeypatch):
     seen = []
 
-    def synthesis_lesson(name, members, toward, path, pictures=None):
+    def synthesis_lesson(name, members, toward, path, pictures=None, known=""):
         seen.append(pictures)
         yield events.Token(text="Together.")
         yield PLACED
@@ -778,7 +836,7 @@ def test_a_source_course_breaks_down_from_its_outline_not_references(client, mon
     def neighbors(*_args):
         raise AssertionError("a library source has no references to fetch")
 
-    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages="", known=""):
         seen.update(references=references, outline=outline)
         return [tutor.Child(name="Markov decision processes", why="w")]
 
@@ -803,7 +861,7 @@ def test_a_source_whose_outline_fails_still_breaks_down(client, monkeypatch):
 
     seen = {}
 
-    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages="", known=""):
         seen["outline"] = outline
         return []
 
@@ -820,7 +878,7 @@ def test_a_source_lesson_reads_only_that_source(client, monkeypatch):
     scopes = []
     given = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         given.append(pictures)
         yield events.Token(text="An MDP.")
 
@@ -878,7 +936,7 @@ def test_a_lesson_reads_only_the_sources_its_exploration_holds(client, monkeypat
         scopes.append(source_ids)
         return []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         yield events.Token(text="TD bootstraps.")
 
     monkeypatch.setattr(knowledge.tutor, "library_passages", passages)
@@ -944,7 +1002,7 @@ def test_the_papers_own_lesson_reads_its_full_text(client, monkeypatch):
         reads.append((arxiv_id, ref, provider))
         return "We train a deep Q-network."
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         texts.append(full_text)
         yield events.Token(text="DQN.")
 
@@ -1025,7 +1083,7 @@ def test_a_section_breaks_down_grounded_in_its_own_pages(client, monkeypatch):
     """2026-12-27: a bottom section's concepts come from its text, keyed by its ref."""
     seen = []
 
-    def expand(item, path, references, existing, outline=None, section_text="", section_pages=""):
+    def expand(item, path, references, existing, outline=None, section_text="", section_pages="", known=""):
         seen.append((item.kind, references, outline, section_text, section_pages))
         return [tutor.Child(name="Expected value", why="w")]
 
@@ -1074,7 +1132,7 @@ def test_a_sections_lesson_reads_its_own_text_and_names_its_place(client, monkey
     keyed by the section so another of the same title is its own lesson."""
     given = []
 
-    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None):
+    def lesson(item, why, path, abstract, needed_by, pictures=None, passages=None, full_text="", section=None, known=""):
         given.append(section)
         yield events.Token(text="A lesson.")
 

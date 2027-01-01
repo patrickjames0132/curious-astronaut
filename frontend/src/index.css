@@ -63,6 +63,9 @@
   /* Lookout's blue: its tile, header and Nova's glow. Clearer than the accent,
      whose tint sank into the navy (Patrick, 2026-12-28). */
   --lookout-ink: #38b6ff;
+  /* Memory's red (2026-12-31): its tile, header and Nova's glow, a seventh
+     hue beside the rail's purple, gold, green and blue. */
+  --known-ink: #ff6b6b;
   /* The wordmark (.rail-brand): the visor rim's glass blue on dark (7.5:1 on
      the rail), a deeper glass on light (below). */
   --brand: #6fb6ce;
@@ -200,6 +203,9 @@
   --library-ink: #9a6420;
   --skills-ink: #16a34a;
   --lookout-ink: #0a84ff;
+  /* Memory's red (2026-12-31): its tile, header and Nova's glow, a seventh
+     hue beside the rail's purple, gold, green and blue. */
+  --known-ink: #dc2626;
   /* Deeper glass, 7.1:1 on the white rail (the rim blue was ~2.3:1). The
      visor glass itself (#12314a) was tried here in v8.7.0 and reverted. */
   --brand: #1d5f7a;
@@ -338,7 +344,7 @@ a:hover {
    `.shell-body` clips horizontally so the off-edge part is never seen. Each
    panel decides *when* these play; see their stylesheets. */
 /* Nova fading in where there's nothing yet (the Library, Skills, Lookout,
-   Skylab); (Patrick, 2026-12-28). Opacity alone: the pictures hold a
+   Skylab, Memory); (Patrick, 2026-12-28). Opacity alone: the pictures hold a
    transform of their own. In a dialog, Nova teleports between there and the
    ✕: the large one leaves a fading copy (`ui/NovaWaiting`) as the small one
    comes, and back, both on --motion-teleport and one straight curve, so the
@@ -413,6 +419,7 @@ a:hover {
 .library-backdrop,
 .skills-backdrop,
 .watch-backdrop,
+.known-backdrop,
 .fig-lightbox {
   animation: backdrop-in var(--motion-modal) var(--ease-rise) both;
 }
@@ -420,6 +427,7 @@ a:hover {
 .library-modal,
 .skills-modal,
 .watch-modal,
+.known-modal,
 .fig-lightbox img {
   animation: modal-in var(--motion-modal) var(--ease-rise) both;
 }
@@ -427,6 +435,7 @@ a:hover {
 .library-backdrop.closing,
 .skills-backdrop.closing,
 .watch-backdrop.closing,
+.known-backdrop.closing,
 .fig-lightbox.closing {
   animation: backdrop-out var(--motion-exit) var(--ease-fade) both;
   pointer-events: none;
@@ -435,6 +444,7 @@ a:hover {
 .closing > .library-modal,
 .closing > .skills-modal,
 .closing > .watch-modal,
+.closing > .known-modal,
 .fig-lightbox.closing img {
   animation: modal-out var(--motion-exit) var(--ease-fade) both;
 }
@@ -443,11 +453,13 @@ a:hover {
   .library-backdrop,
   .skills-backdrop,
   .watch-backdrop,
+  .known-backdrop,
   .fig-lightbox,
   .settings-modal,
   .library-modal,
   .skills-modal,
   .watch-modal,
+  .known-modal,
   .fig-lightbox img {
     animation: none;
   }

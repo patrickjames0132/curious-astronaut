@@ -6,7 +6,9 @@ width knob caps the list, the real reference list reaches both prompts, and a
 lesson streams as tokens that add up to the model's text, then resolves only
 the citations it used, in range, to the real papers. A synthesis is named from
 its concepts and target, and its lesson streams like any other. A highlighted
-passage (v8.25.0) is named as one concept, never the item or its path.
+passage (v8.25.0) is named as one concept, never the item or its path. A
+lesson and a synthesis's build on Memory too, never citing it, and a
+breakdown says which of its items covers a concept (stage 2, 2026-12-31).
 
 Authors:
 Charles Patrick James <charles.patrick.james@gmail.com>
@@ -100,6 +102,33 @@ def test_the_prompt_numbers_references_and_names_the_course_so_far():
     assert "ALREADY IN THE COURSE:\nQ-learning" in seen["prompt"]
 
 
+def test_a_breakdown_is_told_what_the_reader_knows_and_says_what_covers_it():
+    model = _listing(
+        [
+            {"name": "Markov decision processes", "why": "w", "known_as": " MDPs "},
+            {"name": "Replay buffers", "why": "v"},
+        ]
+    )
+    with tutor_main.expand_agent.override(model=model):
+        children = tutor.expand(DQN, [], [], [], known="- MDPs")
+    assert [child.known_as for child in children] == ["MDPs", ""]
+
+    prompts = []
+
+    def record(messages, info):
+        prompts.append(messages[0].parts[-1].content)
+        raise RuntimeError("stop after recording")
+
+    for known in ("- MDPs", ""):
+        with tutor_main.expand_agent.override(model=FunctionModel(record)):
+            try:
+                tutor.expand(DQN, [], [], [], known=known)
+            except RuntimeError:
+                pass
+    assert "WHAT THE READER ALREADY KNOWS:\n- MDPs" in prompts[0]
+    assert "WHAT THE READER ALREADY KNOWS" not in prompts[1]
+
+
 def test_a_lesson_streams_its_text_and_cites_nothing():
     text = "Q-learning learns the value of each action.\n\n$$Q(s,a)$$"
     seen = {}
@@ -176,6 +205,34 @@ def test_a_lesson_that_used_no_passage_says_nothing_of_the_library():
     assert tutor_main._library_block([]) == ""
 
 
+def test_a_lesson_builds_on_memory_never_citing_it(monkeypatch):
+    """Stage 2, 2026-12-31: what the reader already knows (Memory) shapes
+    how the lesson teaches, appended near the other grounding blocks; a
+    lesson without it carries no such block at all."""
+    seen = {}
+
+    async def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop")
+        yield ""  # pragma: no cover — makes this an async generator, as streaming needs
+
+    with tutor_main.lesson_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(tutor.lesson(DQN, "", [], "", known="- Linear algebra\n- MDPs"))
+        except RuntimeError:
+            pass
+    assert "WHAT THE READER ALREADY KNOWS" in seen["prompt"]
+    assert "- Linear algebra\n- MDPs" in seen["prompt"]
+    assert "never cite this" in seen["prompt"]
+
+    with tutor_main.lesson_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(tutor.lesson(DQN, "", [], ""))
+        except RuntimeError:
+            pass
+    assert "WHAT THE READER ALREADY KNOWS" not in seen["prompt"]
+
+
 def test_a_lesson_ends_with_its_one_line_summary():
     """v9.79.0: the tutor's plain one-liner comes after the text, for the
     item's card on the pyramid; a lesson without one sends none."""
@@ -239,6 +296,28 @@ def test_a_synthesis_lesson_streams_its_text():
         streamed = list(tutor.synthesis_lesson("Stable value learning", SYNTHESIS_MEMBERS, DQN, []))
     assert all(isinstance(event, events.Token) for event in streamed)
     assert "".join(event.text for event in streamed) == text
+
+
+def test_a_synthesis_lesson_builds_on_memory_too():
+    """Stage 2, 2026-12-31: a synthesis is still a lesson."""
+    seen = {}
+
+    async def record(messages, info):
+        seen["prompt"] = messages[0].parts[-1].content
+        raise RuntimeError("stop")
+        yield ""  # pragma: no cover — makes this an async generator, as streaming needs
+
+    with tutor_main.synthesis_agent.override(model=FunctionModel(stream_function=record)):
+        try:
+            list(
+                tutor.synthesis_lesson(
+                    "Stable value learning", SYNTHESIS_MEMBERS, DQN, [], known="- MDPs"
+                )
+            )
+        except RuntimeError:
+            pass
+    assert "WHAT THE READER ALREADY KNOWS" in seen["prompt"]
+    assert "- MDPs" in seen["prompt"]
 
 
 def test_a_fit_section_is_written_from_the_lesson_and_what_needs_it():

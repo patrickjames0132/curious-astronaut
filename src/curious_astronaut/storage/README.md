@@ -82,6 +82,35 @@ list backed by it would work all afternoon and then quietly empty overnight.
   period starting that day and dropped the first cut's `watch_briefings`
   and `watch_overview` (`_move_to_periods`; a clean switch, one reader).
 
+- **`known.py`** — Memory (2026-12-30, renamed from "What You Know"
+  2026-12-31): what the reader already
+  knows, shared across every course, in its own `known.db`. One table,
+  `known_items`, three `kind`s: `course` (a course's own checked-off
+  concept, `course_id`/`course_title`/`node_id` set, one row per node —
+  `known_course_item` is a unique index on `(course_id, node_id)` where
+  `kind='course'`, so a resync never duplicates), `chat` (the reader told
+  Nova in conversation) and `manual` (typed straight into the page).
+  `replace_course(course_id, course_title, items)` is a **full replace**
+  for that course in one call: upserts every item still checked, deletes
+  every row for that course whose `node_id` isn't among them — including
+  *all* of them when `items` is empty, which needs its own branch since
+  `node_id NOT IN ()` is never true in SQL. One call therefore serves both
+  the one-time backfill of a course that pre-dates this feature and every
+  later toggle, check or un-check alike — un-checking removes the item
+  from the shared list too, by design (Patrick, 2026-12-30). `add_chat`
+  and `add_manual` dedupe case-insensitively, but **only within their own
+  kind** — stage 1 deliberately does not merge a `course` item with a
+  same-named `chat`/`manual` one, or two courses' own items with each
+  other: that's two courses' own checkboxes, not one fact, and merging
+  would make un-checking one course's item silently remove another's.
+  `courses()` counts distinct `course_id`s among `kind='course'` rows, for
+  the page's "from N courses" line. Read by every assistant
+  (`agents/orchestrators/assistant/context.py`'s `known_context()`) to
+  shape *how* it explains, never *what* is true — this store is never
+  cited and never grounds an answer. `known_titles()` (stage 2, 2026-12-31)
+  is every title lower-cased, which `routes/knowledge.py` checks the
+  tutor's matches against: the tutor judges which item covers a new
+  concept, and only an item really here counts.
 - **`pdfs.py`** — where PDF *files* live (v9.30.0): `data_dir/pdf/`, one
   folder per kind, made on demand by `pdf_dir(kind)`. Files, not SQLite,
   but kept here because this package is where the data directory's layout
@@ -255,12 +284,26 @@ mechanism carries over unchanged.)
   1:1 onto the storage functions (list/save/get/rename/delete), backing the
   rail's list/restore/rename/delete UI and the autosave's writes directly.
 
+`known.py`:
+
+- **`routes/known.py`** — the modal's list/sync/add/remove, 1:1 onto the
+  storage functions.
+- **`frontend/src/knowledge/KnowledgeNetwork.tsx`** — syncs a course's
+  whole checked-off set on every toggle and on first open, via
+  `replace_course`.
+- **`agents/orchestrators/assistant/context.py`**'s `known_context()` and
+  **`agents/orchestrators/researcher/tools.py`**'s `remember_known` tool —
+  the model's read and write side, gated by `config.known.enabled`.
+
 ## Testing
 
 `test_cache.py` (11 tests) and `test_sessions.py` (11 tests) — neither had
 a dedicated test file in the original app; both were previously exercised
 only indirectly through whatever called them. TTL expiry is tested by
-backdating rows directly via raw SQL rather than sleeping.
+backdating rows directly via raw SQL rather than sleeping. `test_known.py`
+covers the full-replace semantics (a resync, an un-check, clearing a
+course entirely), the per-kind dedupe, and `known_titles()`'s lower-casing
+(stage 2, 2026-12-31).
 
 ## Exploration containers
 

@@ -118,6 +118,9 @@ ui/
   SlidersGlyph.tsx     — the folded-controls icon, shared by the citation
                          graph and the knowledge graph (v8.14.0) so the two
                          corner buttons are one button
+  ChipGlyph.tsx        — a computer chip, Memory's rail glyph and dialog
+                         tile icon (2026-12-31); no chip exists in Unicode,
+                         so it's drawn like `DatabaseGlyph`/`SentinelGlyph`
   useBoxSelect.ts      — the alt-drag box over a graph canvas (below)
   useSmoothWrap.ts     — eases a wrapping row onto its new lines instead of
                          jumping: a FLIP of its entries and its height when

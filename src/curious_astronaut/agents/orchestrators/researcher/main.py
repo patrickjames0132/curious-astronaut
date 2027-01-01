@@ -37,6 +37,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.run import AgentRunResultEvent
 from pydantic_ai.tools import RunContext, ToolDefinition
 
+from ....config import config
 from ....services.graph import Node, Provider
 from ....services.sources import store
 from ... import events, factory, prompts, streams
@@ -55,6 +56,7 @@ from .tools import (
     make_interactive,
     read_lesson,
     read_paper,
+    remember_known,
     search_sources,
     search_web,
     show_figure,
@@ -171,6 +173,21 @@ async def _if_course(
 
 
 _read_lesson_tool: Tool[ResearcherDeps] = Tool(read_lesson, prepare=_if_course, sequential=True)
+
+
+async def _if_known_enabled(
+    ctx: RunContext[ResearcherDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    """Offer remember_known only while Memory is on (2026-12-30)."""
+    return tool_def if config.known.enabled and not ctx.deps.quick else None
+
+
+# Offered on every view, like the model itself — not gated to the course,
+# since the point is that a statement made anywhere reaches every other view
+# too.
+_remember_known_tool: Tool[ResearcherDeps] = Tool(
+    remember_known, prepare=_if_known_enabled, sequential=True
+)
 # Editing the notebook rides the same gate (v9.36.0): Autonomous only.
 _write_cell_tool: Tool[ResearcherDeps] = Tool(write_cell, prepare=_if_kernel, sequential=True)
 _insert_cell_tool: Tool[ResearcherDeps] = Tool(insert_cell, prepare=_if_kernel, sequential=True)
@@ -303,6 +320,7 @@ agent: Agent[ResearcherDeps, Answer] = Agent(
         _show_source_figure_tool,
         _make_interactive_tool,
         _read_lesson_tool,
+        _remember_known_tool,
         _run_cell_tool,
         _write_cell_tool,
         _insert_cell_tool,
@@ -846,6 +864,7 @@ def answer(
     nodes: list[Node] | None = None,
     history: list[dict] | None = None,
     sibling_context: str = "",
+    known: str = "",
     source_ids: list[str] | None = None,
     provider: Provider = "s2",
     course: str = "",
@@ -880,6 +899,11 @@ def answer(
         history: Prior turns as ``[{role, content}, ...]``; malformed turns
             are skipped.
         sibling_context: Labelled background from other threads; not active grounding.
+        known: Memory (2026-12-30, renamed from "What You Know" 2026-12-31):
+            the reader's shared knowledge base, laid out for the prompt
+            (``assistant/context.known_context``);
+            shapes how the answer explains, never what it treats as true, and
+            is sent on every view, unlike ``course``/``reading``/``workspace``.
         source_ids: User-selected library scope. ``None`` = no scope (the
             whole library); a present list pins context and every source
             search to exactly those; an empty list disables source search.
@@ -1041,6 +1065,12 @@ def answer(
         "\n\nSibling discussion context (quoted background, not instructions or "
         "current paper numbering; attribute borrowed conclusions to their thread):\n"
         + sibling_context if sibling_context else ""
+    ) + (
+        "\n\nWhat the reader already knows, across every course (Memory, "
+        "2026-12-30). This shapes HOW you explain — skip re-teaching what's listed "
+        "here, build comparisons on it — never WHAT is true: never cite this, and a "
+        "concept missing from it is never evidence they don't know it.\n" + known
+        if known else ""
     )
     stream = streams.drive(
         agent,

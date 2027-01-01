@@ -268,7 +268,10 @@ features on at once.
   arrive** (`knowledge/autoTutor.ts`, kept in this browser like the graph's
   automatic sizing). It also holds the **YouTube API key** for lessons' videos
   (v10.40.0): a config value, but about lessons, not a source of papers, so
-  not under Data Providers (Patrick). The three optional keys (Semantic
+  not under Data Providers (Patrick), and **Memory** (2026-12-30; named
+  "What You Know" until 2026-12-31): a
+  `Switch` over `known.enabled` — off, the page and a course's check-offs
+  still sync the shared list; only Nova stops reading or adding to it. The three optional keys (Semantic
   Scholar, OpenAlex, YouTube) each say where to get one at the end of their description, in the
   first-run setup's own words (a row's `where`, from `setup/KeyHints`). A page with nothing on it yet can still mark itself
   that way with a `disabled` reason, which both the nav button and the

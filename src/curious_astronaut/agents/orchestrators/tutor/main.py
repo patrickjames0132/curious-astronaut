@@ -99,6 +99,8 @@ class Prerequisite(BaseModel):
 
     name: str
     why: str
+    #: The Memory item that covers it, as the model judged it ('' for none).
+    known_as: str = ""
 
 
 class Prerequisites(BaseModel):
@@ -139,6 +141,9 @@ class Child(BaseModel):
 
     name: str
     why: str
+    #: The Memory item the tutor says covers it ('' for none). A claim: the
+    #: route checks it against Memory before anything is checked off.
+    known_as: str = ""
 
 
 class Need(BaseModel):
@@ -525,6 +530,7 @@ def expand(
     outline: list[str] | None = None,
     section_text: str = "",
     section_pages: str = "",
+    known: str = "",
 ) -> list[Child]:
     """Break one course item into the concepts it needs.
 
@@ -539,6 +545,9 @@ def expand(
         section_text: A section's own text, when the item is a section of
             the document (2026-12-27): what the breakdown is grounded in.
         section_pages: Where that text is, e.g. ``"pp. 122–124"``.
+        known: What the reader already knows, across every course (Memory;
+            ``assistant.context.known_context``), for the tutor to judge
+            which concepts it covers (``Child.known_as``).
 
     Returns:
         At most ``children`` concepts, most essential first.
@@ -553,6 +562,8 @@ def expand(
     parts.append(_section_block(section_text, section_pages))
     if existing:
         parts.append("ALREADY IN THE COURSE:\n" + "\n".join(existing) + "\n\n")
+    if known:
+        parts.append(f"WHAT THE READER ALREADY KNOWS:\n{known}\n\n")
     parts.append(f"List at most {limit} prerequisites.")
     result = streams.run(expand_agent.run("".join(parts), model=factory.model_for(AGENT_ID)))
 
@@ -564,7 +575,7 @@ def expand(
         if not name or _key(name) in banned:
             continue
         banned.add(_key(name))
-        children.append(Child(name=name, why=listed.why))
+        children.append(Child(name=name, why=listed.why, known_as=listed.known_as.strip()))
         if len(children) >= limit:
             break
     return children
@@ -628,6 +639,26 @@ def _needs_block(needed_by: list[Need]) -> str:
     return f"NEEDED BY:\n{lines}\n\n"
 
 
+def _known_block(known: str) -> str:
+    """What the reader already knows, across every course, as a prompt block.
+
+    Args:
+        known: Memory's context (``assistant.context.known_context``).
+
+    Returns:
+        The block, or '' for none.
+    """
+    if not known:
+        return ""
+    return (
+        "WHAT THE READER ALREADY KNOWS, across every course (Memory). This "
+        "shapes HOW you teach — skip re-teaching what's listed, build "
+        "comparisons on it — never WHAT is true: never cite this, and an "
+        "item missing from it is never evidence they don't know it:\n"
+        f"{known}\n\n"
+    )
+
+
 def lesson(
     item: Step,
     why: str,
@@ -638,6 +669,7 @@ def lesson(
     passages: list[dict] | None = None,
     full_text: str = "",
     section: SectionRead | None = None,
+    known: str = "",
 ) -> Iterator[LessonEvent]:
     """Teach one course item, streamed.
 
@@ -657,6 +689,11 @@ def lesson(
         section: A section's own text, when the item is a section of the
             document (2026-12-27): it is taught from that, and the line under
             it names the document and the place.
+        known: What the reader already knows, across every course (Memory,
+            stage 2, 2026-12-31; ``assistant.context.known_context``). Shapes
+            how the lesson teaches — skip re-teaching what's listed, build
+            comparisons on it — never what is true: never cited, and an item
+            missing from it is never evidence the reader doesn't know it.
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
@@ -685,6 +722,8 @@ def lesson(
     passages = passages or []
     if passages:
         parts.append(_library_block(passages) + LIBRARY_PROMPT + "\n\n")
+    if known:
+        parts.append(_known_block(known))
     parts.append(f"Aim for about {words} words.")
 
     # A section is the paper's own part (2026-12-27): its figures are offered too.
@@ -884,6 +923,7 @@ def synthesis_lesson(
     toward: Step,
     path: list[Step],
     pictures: Pictures | None = None,
+    known: str = "",
 ) -> Iterator[LessonEvent]:
     """Teach how a synthesis's concepts come together, streamed.
 
@@ -893,6 +933,8 @@ def synthesis_lesson(
         toward: The item they build toward.
         path: The course path above ``toward``, root first.
         pictures: Write it with images (v8.24.0); None for a quick response.
+        known: What the reader already knows, across every course (Memory,
+            stage 2, 2026-12-31; ``assistant.context.known_context``).
 
     Yields:
         ``Token`` events carrying the lesson's Markdown as it is written, and
@@ -906,6 +948,7 @@ def synthesis_lesson(
         + _members_block(members)
         + f"THEY BUILD TOWARD: {toward.title} ({toward.kind})\n\n"
         + _path_block(path)
+        + _known_block(known)
         + f"Aim for about {words} words."
     )
     deps = _image_deps(name, pictures)

@@ -1274,6 +1274,9 @@ function attached(
 /**
  * Put a concept on the course new, whatever the archive holds of it (a redo,
  * v8.23.0): its archived copy is dropped, but a check-off it had survives.
+ * So does a concept Memory covers (stage 2, 2026-12-31,
+ * `already_known`): it arrives checked off, same as a reader's own check-off
+ * elsewhere would.
  *
  * @param map The course.
  * @param id The concept's id.
@@ -1282,18 +1285,20 @@ function attached(
  */
 function created(map: KnowledgeMap, id: string, child: KnowledgeChild): KnowledgeMap {
   const { [id]: archived, ...archive } = map.archive ?? {}
+  const arrives = archived?.wasKnown || child.already_known
   return {
     ...map,
     nodes: { ...map.nodes, [id]: nodeFor(id, child) },
     archive,
-    known: archived?.wasKnown && !map.known.includes(id) ? [...map.known, id] : map.known,
+    known: arrives && !map.known.includes(id) ? [...map.known, id] : map.known,
   }
 }
 
 /**
  * Put a concept on the course: as it was, from the archive, when it was
  * deleted before (v8.23.0), linked again to whatever of its own breakdown is
- * still on the course; otherwise new.
+ * still on the course; otherwise new — arriving checked off when Memory
+ * covers it (stage 2, 2026-12-31, `already_known`).
  *
  * @param map The course (its `edges` may be pushed to).
  * @param id The concept's id.
@@ -1302,7 +1307,13 @@ function created(map: KnowledgeMap, id: string, child: KnowledgeChild): Knowledg
  */
 function revived(map: KnowledgeMap, id: string, child: KnowledgeChild): KnowledgeMap {
   const archived = map.archive?.[id]
-  if (!archived) return { ...map, nodes: { ...map.nodes, [id]: nodeFor(id, child) } }
+  if (!archived) {
+    return {
+      ...map,
+      nodes: { ...map.nodes, [id]: nodeFor(id, child) },
+      known: child.already_known && !map.known.includes(id) ? [...map.known, id] : map.known,
+    }
+  }
   const { wasKnown, ...node } = archived
   const { [id]: _taken, ...archive } = map.archive ?? {}
   const next: KnowledgeMap = {

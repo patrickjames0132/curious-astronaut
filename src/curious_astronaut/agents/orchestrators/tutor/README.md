@@ -24,7 +24,7 @@ tutor/
 
 ## Two jobs, one agent id
 
-- **`expand(item, path, references, existing, outline, section_text, section_pages)`** makes one structured call
+- **`expand(item, path, references, existing, outline, section_text, section_pages, known)`** makes one structured call
   and returns `Child`ren: a concept `name` and the `why` the item needs it.
   The result comes back whole, not streamed: an expansion is a short list,
   and the frontend shows a turning ring on the node until it arrives.
@@ -208,6 +208,42 @@ searched for everywhere (below), so they're unchanged.
   keeps the `sources` frame and replays it.
 - **Syntheses don't search yet**: they're written from the concepts' own
   lessons.
+
+## Memory, stage 2 (2026-12-31)
+
+Two places the tutor reads what the reader already knows across every
+course (`assistant.context.known_context()`, the same block the researcher's
+prompt carries):
+
+- **Lessons build on it, never cite it.** `lesson` and `synthesis_lesson`
+  take a `known: str = ""`, appended as its own block (`_known_block`) near
+  the library's and before the word-count line: it shapes *how* the lesson
+  teaches — skip re-teaching what's listed, build comparisons on it — never
+  *what* is true. `routes/knowledge.py`'s `api_lesson`/`api_synthesis_lesson`
+  fetch it and key the lesson's cache by it, as the library's passages
+  already were: a reader telling Nova something new writes a fresh lesson,
+  one written before this ships keeps serving as it was. A section's lesson
+  written by the **summarizer** (below) doesn't read it yet — summarizing a
+  section's own text is a different job from teaching a concept at the
+  reader's level.
+- **A newly expanded concept arrives already checked off**
+  (`api_expand`'s `already_known`), **and the tutor judges the match**
+  (Patrick, 2027-01-01: an exact title match missed "MDPs" under "Markov
+  decision processes"). `expand` is given Memory's list and names, for each
+  concept, the item that covers it (`Child.known_as`): the same idea in
+  other words, or a basic part of it; empty when unsure, since a wrong match
+  skips something the reader needs. It costs no extra call, and no
+  embeddings: the list is short enough to send whole, and cosine similarity
+  says two ideas are *related*, not that knowing one is knowing the other.
+  The name is a claim the route checks (`_marked_known`) against Memory as
+  it is now, so an invented item, or one removed since the breakdown was
+  cached, marks nothing. The frontend (`knowledge/model.ts`'s `created`/`revived`) adds it to
+  `map.known` the moment the node is made, the same sync effect then
+  recording it under the new course too (stage 1's "no merging" rule: each
+  course keeps its own row). The judgement is made when the breakdown is
+  written: a cached one is marked for an item Memory gains later only when
+  the names are the same, until "Break it down again". `name_phrase`'s
+  single-concept "Expand" on a highlight doesn't check Memory yet.
 
 ## Breaking down by contents (2026-12-27)
 
@@ -552,7 +588,9 @@ the closing section's rewrite seeing the lesson and what needs it, a synthesis's
 prompt and streamed lesson, a highlighted phrase named as one concept
 (never the item or its path, the passage and the course in its prompt), and
 the course placed in real sections in the paper's order (made-up names and
-ids dropped, the sections and the course in its prompt). `test_images.py` covers lesson images: library
+ids dropped, the sections and the course in its prompt), and Memory's block
+in a lesson's and a synthesis's prompt, present only when given one (stage
+2, 2026-12-31). `test_images.py` covers lesson images: library
 figures near the matching passage, the course paper's PDF fallback, searched
 papers' best-matching figures (and a failed search giving none), web images
 behind opaque handles and downloaded once, a key reading only what it may, a

@@ -268,15 +268,15 @@ sidecar (see `config.py`).
 
 | Endpoint | Job |
 | --- | --- |
-| `POST /api/knowledge/expand` | break one course item into the concepts it needs (JSON); `fresh: true` skips the cached breakdown and replaces it ("Break it down again", v8.23.0) |
-| `POST /api/knowledge/lesson` | stream one item's lesson: SSE `token` frames, then `done` (the `paper_refs` frame went with citations in v8.17.0); `needed_by` lists every item that needs it, for its closing "How it fits in", and `fresh: true` skips and replaces the cached lesson after a "Break it down again" (v8.23.0). Since v8.24.0 it is written **with images** unless `quick: true`: `paper` and `provider` say where the course paper's figures are, and the stream adds `step` frames (one status line each) and an `image` frame per image placed. Since v10.27.0 the paper's own lesson reads its full text (`tutor.paper_text`, from `paper`), keyed by it. Since v10.38.0 a section's is the summarizer's, from the whole section and only the figures in it (`_section_summary`), by the summarizer's own `summary_words` and `figures`, unless `writer: "tutor"` |
+| `POST /api/knowledge/expand` | break one course item into the concepts it needs (JSON); `fresh: true` skips the cached breakdown and replaces it ("Break it down again", v8.23.0). Since stage 2 of Memory (2026-12-31) `already_known: true` marks a concept an item in Memory covers, as the tutor judged it (`known_as`) and as checked against Memory on every serve, so the frontend checks it off on arrival |
+| `POST /api/knowledge/lesson` | stream one item's lesson: SSE `token` frames, then `done` (the `paper_refs` frame went with citations in v8.17.0); `needed_by` lists every item that needs it, for its closing "How it fits in", and `fresh: true` skips and replaces the cached lesson after a "Break it down again" (v8.23.0). Since v8.24.0 it is written **with images** unless `quick: true`: `paper` and `provider` say where the course paper's figures are, and the stream adds `step` frames (one status line each) and an `image` frame per image placed. Since v10.27.0 the paper's own lesson reads its full text (`tutor.paper_text`, from `paper`), keyed by it. Since v10.38.0 a section's is the summarizer's, from the whole section and only the figures in it (`_section_summary`), by the summarizer's own `summary_words` and `figures`, unless `writer: "tutor"`. Since stage 2 of Memory (2026-12-31) it also builds on what the reader already knows (`known_context()`), keyed by it — the summarizer's section lesson doesn't yet |
 | `POST /api/knowledge/rank` | how foundational each of a course's concepts is, for the pyramid's rows and the teaching order (2026-12-30): `{title, concepts: [{title, needs: [index], level?}]}` → `{levels: [1–5]}` in the same order, from the `ranker` agent in one call; `level` is the one it had, as a guide. Cached for good, by the ranker's model too. 400 malformed, 502 when the model fails |
 | `POST /api/knowledge/place` | where in the paper each of the course's concepts is needed, for the Reader's Knowledge Graph notes (v8.44.0): `{paper, concepts, source?, provider?}` → `{sections: {<section id>: [names]}}`, read from the paper's cached document to the contents' depth (paragraph headings folded into their subsection), or with `source: "pdf"` from its PDF's contents entries (`pdf:<n>`, each with the pages it spans, up to 3; the reference list left out) for a paper with only a PDF; cached by the paper, the source and the concepts, `{sections: {}}` with nothing to read, 502 when the model fails |
 | `POST /api/knowledge/videos` | the YouTube videos that go with a lesson, streamed (SSE since v10.40.3: `step` frames, then `videos` with `{videos: [{id, title, channel, published, seconds, views, why}]}`, at most two, and `done`, or `error`; the choice is cached, their details looked up; 503 without a YouTube key, v10.40.0) |
 | `POST /api/knowledge/phrase` | name the concept behind a passage highlighted in a lesson, for its "Expand" (JSON `{child: {name, why}}`; `{child: null, declined}` with the tutor's reason when it judged the highlight not worth a concept, v10.4.0; or `{child: null}` when it names the lesson's own item or one above it; cached, v8.25.0) |
 | `POST /api/knowledge/fit` | rewrite only a lesson's closing "How it fits in" section for what needs it now (JSON `{text}`, v8.23.0) |
 | `POST /api/knowledge/synthesis` | name a synthesis: what several concepts become together toward an item (JSON `{name, why}`, v8.23.0) |
-| `POST /api/knowledge/synthesis/lesson` | stream a synthesis's lesson: SSE `token` frames, then `done` (v8.23.0); with images or `quick` as for a lesson, and `fresh: true` to skip and replace the cached copy (v8.24.0, ↻ "Rewrite this lesson") |
+| `POST /api/knowledge/synthesis/lesson` | stream a synthesis's lesson: SSE `token` frames, then `done` (v8.23.0); with images or `quick` as for a lesson, and `fresh: true` to skip and replace the cached copy (v8.24.0, ↻ "Rewrite this lesson"); builds on Memory too, keyed by it (stage 2, 2026-12-31) |
 | `POST /api/knowledge/widget` | an interactive visual for a concept (v9.107.0): `{concept, lesson?}` → `{source}`, the tutor's visual as a TSX module in the free-form format (a React component inside the house kit), compiled, checked and run by the frontend in its sandbox; `previous` + `problems` ask for a repair of a failed attempt, `fresh: true` for a new one past the cache (Regenerate), and `current` + `request` (+ `conversation: [{from, text, version?}]` and `onScreen`) for a turn of the conversation about it (v10.9.0, after v9.108.0's Refine) → `{reply, source?}`, with no `source` when Nova answered in words alone; a change's repair carries its `request`. Cached by concept and lesson; a draft, its repair or a fresh one replaces the cached visual, a turn of the conversation doesn't. `{declined}` (v10.4.0, uncached) when the visualizer judged a draft not worth drawing, with `suggestion` (v10.15.0) when it said what it would draw instead; a `request` with no `current` asks for that suggestion as a first draft, never from the cache. `figure` (v10.11.0) is a pinned figure's link (`/api/figures/<digest>`) for the visual to rebuild, read from its file and sent to the visualizer as an image with Nova's `brief`, on every call; any other link is ignored, and a figure's visual is cached apart from the concept's own. Its `error` always says why (v10.1.0, `agents.failures`): 503 when the visualizer has no model set up, 502 with the reason a call failed |
 | `POST /api/knowledge/widget/keep` | keep the version of a visual the reader settled on as the concept's cached visual (v9.108.0): `{concept, lesson?, source}` → `{kept: true}`; sent after a change is shown and when the reader steps between versions |
 | `GET /api/web_image/<handle>` | an image a lesson's tutor found on the web, fetched afresh through the guarded fetch and never stored; only a handle a search registered resolves (v8.24.0) |
@@ -690,6 +690,23 @@ An `id` is the file's name without `.md`, never a path: anything else is a
 
 No model is needed to check (keyless, findings come unpicked, without a
 why). The design is in `services/watch/README.md`.
+
+## `known.py` — Memory (2026-12-30, renamed from "What You Know" 2026-12-31)
+
+| Route | What it does |
+|---|---|
+| `GET /api/known` | the shared list: `{items: [{id, title, kind, course_id, course_title, node_id, added_at}], courses}` (`courses`, the count of distinct courses with at least one item) |
+| `PUT /api/known/course/<course_id>` | a course's whole checked-off set, replacing what it held before: `{course_title, items: [{id, title}]}` in, the fresh `GET /api/known` shape out; 400 malformed. Un-checking everything (`items: []`) clears that course from the list too |
+| `POST /api/known` | add a free-text item typed straight into the page: `{title}` in, the new item out; 400 for a blank title |
+| `DELETE /api/known/<id>` | remove one item for good; 204, 404 when there's none |
+
+Thin CRUD over `storage/known.py`. No model is on this path — the page
+only lists, syncs and edits. The model's own read and write side
+(`known_context()` and the `remember_known` tool) live in
+`agents/orchestrators/assistant` and `researcher`, gated by
+`config.known.enabled`; this blueprint's routes answer regardless of that
+switch, since the page and a course's syncing stay useful even with Nova's
+side off.
 
 ## `skylab_kernels.py` — Skylab's notebooks (v9.19.0)
 

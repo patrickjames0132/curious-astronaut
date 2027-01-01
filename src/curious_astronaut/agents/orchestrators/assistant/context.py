@@ -34,6 +34,7 @@ from ....services.skylab import kernels
 from ....services.skylab import workspace as skylab_workspace
 from ....services.skylab.server import configured_server
 from ....storage import figures as pinned_figures
+from ....storage import known as known_store
 from ..researcher.tools import RUN_BUDGET_BOUNDS, CourseItem, NotebookCell, RunBudget, SkylabHome
 from ..tutor import images as tutor_images
 
@@ -71,6 +72,13 @@ OPEN_SECTION_CHARS = 20000
 #: …and the reading block, the whole paper in order after it, stops here. Most
 #: papers fit whole: "Attention Is All You Need" is about 30,000.
 READING_CHARS = 60000
+
+#: The most known items laid out for a prompt (Memory, 2026-12-30; renamed
+#: from "What You Know" 2026-12-31); the newest additions win when there
+#: are more.
+KNOWN_ITEMS = 150
+#: The whole known-items block's ceiling, in characters.
+KNOWN_CHARS = 6000
 
 
 #: Where the Reader is in a PDF: ``page:<n>`` (1-based), in place of a section id.
@@ -489,6 +497,36 @@ def sibling_context(payload: dict) -> str:
         if remaining <= 0:
             break
     return "\n\n".join(sections)
+
+
+def known_context() -> str:
+    """Memory, laid out for the prompt (2026-12-30, renamed from "What You
+    Know" 2026-12-31): what the reader already knows, across every course
+    and whatever they've told Nova in chat — never what any one view lends,
+    since the whole point is that it crosses views. Read by the researcher
+    for every answer, and since stage 2 (2026-12-31) by the tutor's lessons
+    too (``tutor.lesson``, ``tutor.synthesis_lesson``).
+
+    Deduped by lower-cased title before rendering (two courses that each
+    checked off "MDPs" separately are one line here, not two) — the storage
+    layer itself keeps them as separate rows, since stage 1 makes no claim
+    that two differently-named items are the same concept, only that the
+    same words said twice needn't repeat in the prompt.
+
+    Returns:
+        The block, bounded like every other context block here; '' when the
+        feature is off (``config.known.enabled``) or the list is empty.
+    """
+    if not config.known.enabled:
+        return ""
+    items = known_store.list_items()
+    if not items:
+        return ""
+    seen: dict[str, str] = {}
+    for item in items:
+        seen.setdefault(item["title"].lower(), item["title"])
+    lines = [f"- {title}" for title in list(seen.values())[:KNOWN_ITEMS]]
+    return "\n".join(lines)[:KNOWN_CHARS]
 
 
 def resumed_history(payload: dict) -> list[dict]:

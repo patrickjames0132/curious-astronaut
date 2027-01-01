@@ -11,7 +11,8 @@ assistant/
   views.py    — the screen → tools table (CAPABILITIES), ViewKind, Workflow
   context.py  — what each view lends the prompt: the paper being read (its
                 document or its PDF), a highlight pictured, figures boxed, a
-                course laid out, the other chats, the history; all bounded
+                course laid out, the other chats, the history, what the
+                reader already knows across every course; all bounded
   main.py     — route(message, kind); run(request) → the workflow's events
 ```
 
@@ -60,6 +61,19 @@ What `run` reads off `request["view"]`; everything else (`question`,
   ar5iv one under the proxy's allowlist; any other address sends nothing),
   adds it last to the question's pictures, tells the model so, and lends
   its label and paper as `picture_credits` for the visual.
+- **Any view** (2026-12-30): `known`, Memory (renamed from "What You Know"
+  2026-12-31) — a bounded list of
+  what the reader already knows, gathered across every course and
+  anything they've told Nova in chat (`context.known_context()`), passed
+  to `researcher.answer` as a fixed kwarg the same way `sibling_context`
+  is, regardless of `kind`. It shapes *how* the model explains, never
+  *what* it treats as true: the prompt forbids citing it, off while
+  `config.known.enabled` is false. Since stage 2 (2026-12-31)
+  `routes/knowledge.py` reads the same `known_context()` for the tutor's
+  lessons (`tutor.lesson`, `tutor.synthesis_lesson`) and keys their cache by
+  it, and hands it to `tutor.expand`, which judges which new concepts an
+  item covers, so the frontend checks them off on arrival — see
+  `agents/orchestrators/tutor/README.md` and `knowledge/README.md`.
 - **`reader`**: `paper` (arXiv id or provider id; a library source's
   `source:<id>`, which since 2026-12-22 is lent as the page in view and its
   passages on the question, never whole: a paper's ten pages are cheap, a
@@ -134,6 +148,7 @@ screen, and each turn is tagged with where it was asked.
 `test/curious_astronaut/agents/orchestrators/assistant/`: `test_main.py`
 pins the table (every view answers; only `general` searches papers) and that
 every route is a workflow its view offers, even when a router answers its
-loudest; `test_context.py` the history, sibling and course bounds. The HTTP
+loudest; `test_context.py` the history, sibling, course and known-items
+bounds (the last also pins the off-switch). The HTTP
 face — status codes, what reaches the researcher and lecturer per view, the
 Reader's document and PDF fallbacks — is `test/curious_astronaut/routes/test_agents.py`.

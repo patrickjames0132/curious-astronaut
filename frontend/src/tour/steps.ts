@@ -442,6 +442,16 @@ export const HOME_TOUR: TourStep[] = [
       'before it answers and cites its sources.',
   },
   {
+    target: '[data-tour="known-btn"]',
+    title: 'Memory',
+    body:
+      'One shared list of what you already know, gathered from every course’s check-offs ' +
+      'and from what you tell Nova directly in chat (“I know linear algebra well”). It ' +
+      'shapes how Nova explains — skipping what you’ve already got, building on it instead ' +
+      '— never what it treats as true: nothing here is ever cited or used as grounding. ' +
+      'Peruse it, or remove an item, on its own page.',
+  },
+  {
     target: '[data-tour="settings-btn"]',
     title: 'Settings',
     body:
