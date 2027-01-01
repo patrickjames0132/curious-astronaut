@@ -22,7 +22,8 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 │  │                                 watch/WatchRailItem.tsx, watch/WatchModal.tsx
 │  │                                 (Nova keeps watch, v10.10.0; its badge,
 │  │                                 settled here 2026-12-24)
-│  └─ data source · Skylab · Sentinel · 📚 Library · ✎ Skills · ⚙ Settings · theme · ? tour
+│  └─ data source · Skylab · Sentinel · 📚 Library · ✎ Skills ·
+│                                   Memory (a chip) · ⚙ Settings · theme · ? tour
 │                                   — the header died here in v7.8.0; the
 │                                   search box had already left in v7.6.0, so
 │                                   the chat bar is the app's only text input
@@ -50,6 +51,13 @@ components nest inside their parent's folder (e.g. `teacher/transcript/`).
 ├─ Skills modal (✎)               skills/SkillsModal.tsx — the reader's own
 │                                   instructions for Nova, Markdown files in
 │                                   a folder of their own
+├─ Memory modal (a chip, `ui/ChipGlyph`) known/KnownModal.tsx — one shared
+│                                   list of what the reader knows, across
+│                                   every course's check-offs and chat
+│                                   (2026-12-30; named "What You Know" until
+│                                   2026-12-31); Nova's graduation-cap
+│                                   picture (`/nova-known.webp`) still
+│                                   appears by the ✕ and in the empty state
 ├─ Settings modal (⚙)             settings/SettingsModal.tsx (config-file editor)
 ├─ first-run setup                 setup/SetupModal.tsx — data keys, Nova's
 │                                   vendor, then where to add either later;

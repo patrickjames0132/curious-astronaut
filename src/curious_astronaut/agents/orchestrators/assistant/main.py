@@ -363,6 +363,7 @@ def _answer(kind: ViewKind, view: dict, request: dict, provider: Provider) -> It
         question=question,
         history=context.resumed_history(request),
         sibling_context=context.sibling_context(request),
+        known=context.known_context(),
         source_ids=_source_ids(request),
         provider=provider,
         paper_search=CAPABILITIES[kind].paper_search,

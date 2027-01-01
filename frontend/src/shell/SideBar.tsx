@@ -42,6 +42,7 @@ import WatchRailItem from '../watch/WatchRailItem'
 import { isPinned, togglePin, usePins } from '../watch/useWatch'
 import { selectLibraryEmbedding } from '../store/library'
 import { useAppSelector } from '../store'
+import ChipGlyph from '../ui/ChipGlyph'
 import DatabaseGlyph from '../ui/DatabaseGlyph'
 import ProviderLogo from '../ui/ProviderLogo'
 import { useOpening } from '../skylab/readerTrip'
@@ -64,6 +65,8 @@ export interface SideBarProps {
   onToggle: () => void
   /** Open the Skills modal: the reader's own instructions for Nova. */
   onOpenSkills: () => void
+  /** Open the Memory modal (2026-12-30, renamed from "What You Know" 2026-12-31): the shared knowledge base. */
+  onOpenKnown: () => void
   /** Open Skylab (v9.17.0) at the top of its folder, or close it again. */
   onToggleSkylab: () => void
   /** Skylab is on screen, so its beaker shows as the active item. */
@@ -248,6 +251,7 @@ export default function SideBar({
   open,
   onToggle,
   onOpenSkills,
+  onOpenKnown,
   onToggleSkylab,
   skylabOpen,
   onNewGraph,
@@ -617,6 +621,18 @@ export default function SideBar({
             ✎
           </span>
           {open && <span className="rail-label">Skills</span>}
+        </button>
+        <button
+          type="button"
+          className="rail-item"
+          data-tour="known-btn"
+          onClick={onOpenKnown}
+          title="Memory — what you've checked off or told Nova, across every course"
+        >
+          <span className="rail-glyph rail-glyph-in known-glyph" aria-hidden="true">
+            <ChipGlyph size={17} />
+          </span>
+          {open && <span className="rail-label">Memory</span>}
         </button>
         <button
           type="button"
