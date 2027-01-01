@@ -13,7 +13,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { ThreadTool } from '../store/explorations'
+import type { ThreadRecord, ThreadTool } from '../store/explorations'
+import BackGlyph from './BackGlyph'
+import BackPill from './BackPill'
 import { useToolNav } from './toolNav'
 
 /** The pill's words, by the tool it returns to: the Reader, Criticisms or
@@ -35,31 +37,20 @@ export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: st
  *
  * @param props Component props.
  * @param props.to The tool it goes back to.
+ * @param props.thread The thread on screen.
  * @returns The button.
  */
-export default function ReturnPill({ to }: { to: ThreadTool }) {
+export default function ReturnPill({ to, thread }: { to: ThreadTool; thread: ThreadRecord }) {
   const openTool = useToolNav()
   const words = RETURN_PILLS[to]
   return (
-    <button
-      type="button"
-      className="tool-return"
-      data-tour="tool-return"
-      data-return={to}
-      onClick={() => openTool(to)}
+    <BackPill
+      thread={thread}
+      label={words?.label ?? 'Back'}
       title={words?.title ?? 'Back to where you were'}
-      aria-label={words?.label ?? 'Back'}
-    >
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M6 4 2.5 7.5 6 11M3 7.5h6.5a4 4 0 0 1 0 8H8"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="tool-return-label">{words?.label ?? 'Back'}</span>
-    </button>
+      icon={<BackGlyph />}
+      returnTo={to}
+      onBack={() => openTool(to)}
+    />
   )
 }

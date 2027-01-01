@@ -323,6 +323,7 @@
 
 ## UI & rendering polish
 
+- `v10.49.0` [Hold Shift and any “Back to …” pill is the ↑, straight up to the cards, with a hint on hover](ui-polish/v10.49.0-shift-goes-straight-to-the-cards.md)
 - `v10.45.0` [Skylab says it plainly when its Jupyter server is down, on its usual page, with Try again](ui-polish/v10.45.0-skylab-says-the-server-is-down.md)
 - `v10.41.0` [Preview a skill's Markdown in the editor's place; Skills reopens without Nova flashing](ui-polish/v10.41.0-preview-a-skill.md)
 - `v10.38.1` [The telescope's sparkles and the Library's letters fade in and out; Settings' ✕ gets the house hover](ui-polish/v10.38.1-sparkles-and-letters-fade.md)

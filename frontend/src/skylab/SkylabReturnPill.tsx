@@ -14,6 +14,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { ThreadRecord } from '../store/explorations'
+import BackGlyph from '../tools/BackGlyph'
+import BackPill from '../tools/BackPill'
 import { requestSkylabReturn } from './openRequest'
 import { setSkylabTrip, useSkylabTrip } from './readerTrip'
 
@@ -21,38 +24,29 @@ import { setSkylabTrip, useSkylabTrip } from './readerTrip'
  * The pill, over the Reader the trip opened; nothing anywhere else.
  *
  * @param props Component props.
- * @param props.threadId The thread whose Reader this is.
+ * @param props.thread The thread whose Reader this is.
  * @returns The button, or nothing.
  */
-export default function SkylabReturnPill({ threadId }: { threadId: string }) {
+export default function SkylabReturnPill({ thread }: { thread: ThreadRecord }) {
   const trip = useSkylabTrip()
-  if (!trip || trip.threadId !== threadId) return null
+  if (!trip || trip.threadId !== thread.id) return null
   const name =
     trip.path
       .split('/')
       .pop()
       ?.replace(/\.(md|ipynb)$/i, '') ?? trip.path
   return (
-    <button
-      type="button"
-      className="tool-return skylab-return"
-      onClick={() => {
+    <BackPill
+      thread={thread}
+      label="Back to Skylab"
+      title={`Back to ${name} in Skylab`}
+      icon={<BackGlyph />}
+      className="skylab-return"
+      onBack={() => {
         setSkylabTrip(null)
         requestSkylabReturn(trip)
       }}
-      title={`Back to ${name} in Skylab`}
-      aria-label="Back to Skylab"
-    >
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M6 4 2.5 7.5 6 11M3 7.5h6.5a4 4 0 0 1 0 8H8"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="tool-return-label">Back to Skylab</span>
-    </button>
+      onCards={() => setSkylabTrip(null)}
+    />
   )
 }

@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.48.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.49.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1081,19 +1081,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **From “Back to …”, a way straight to the cards** (Patrick,
-      2026-12-31) — where a tool was opened from another, the “Back to
-      reading” pill takes the ↑'s place (v8.44.0), so reaching the paper's
-      cards takes two steps. Offer the ↑ too, without putting the two side by
-      side again: Patrick turned that down in v8.44.0 because they looked like
-      a pair. **The design needs care.**
-      - **Patrick's idea:** hold Shift or Ctrl and the pill turns into the ↑.
-      - **Shift is the safer key:** on a Mac, Ctrl-click is a right-click.
-      - **Still open:** how it's found (the pill's tooltip can say it), and
-        what touch has instead, with no key to hold.
-      - The pill is drawn in two places, `ToolBack` and `ScrollNav`; both get
-        it, and so does the tour's stop on it.
 
 - [ ] **An exploration's own home page** — from Patrick, 2026-12-29.
       Opening an exploration lands on whichever paper, chat or source it was
