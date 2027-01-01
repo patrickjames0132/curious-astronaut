@@ -27,6 +27,7 @@ import explorationsReducer, { FIRST_CHAT_KEY } from '../../src/store/exploration
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { requestDraft, takeDraft } from '../../src/teacher/composerDraft'
@@ -178,6 +179,7 @@ import * as launcher from '../../src/assistant/launcherBox'
 
 // Imported after the mocks so the component picks them up.
 const { default: Teacher } = await import('../../src/teacher/Teacher')
+const { default: ChatBelow } = await import('../../src/teacher/ChatBelow')
 
 beforeEach(() => {
   readerView = null
@@ -1021,4 +1023,78 @@ describe('the highlight menu over Nova\u2019s answers (v9.35.0)', () => {
     )
     expect(screen.queryByRole('group', { name: 'Attached passage' })).toBeNull()
   })
+})
+
+describe('asking from further up the chat (2026-12-31)', () => {
+  /** Ask from the bar, then let the question's turn arrive. */
+  const askFromBar = (rerender: (ui: ReactElement) => void) => {
+    const field = screen.getByRole('textbox', { name: /Ask Nova/ })
+    fireEvent.change(field, { target: { value: 'And then?' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(send).toHaveBeenCalled()
+    turns = [...turns, turnStarted('And then?'), tokenAppended('This.')]
+    rerender(<Teacher onClose={() => {}} />)
+  }
+
+  /** The panel over a 1000px conversation in a 200px box, scrolled to `top`. */
+  const scrolledTo = (top: number) => {
+    turns = [turnStarted('What is this?'), tokenAppended('That.')]
+    const view = render(<Teacher onClose={() => {}} />)
+    const box = view.container.querySelector('.teacher-scroll') as HTMLElement
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 200 })
+    box.scrollTop = top
+    fireEvent.scroll(box)
+    return { ...view, box }
+  }
+
+  const bubble = () => screen.queryByRole('button', { name: /Go down to/ })
+
+  it('stays where the reader is, and the bubble goes down', async () => {
+    const { box, rerender } = scrolledTo(100)
+    askFromBar(rerender)
+    await waitFor(() => expect(bubble()).toBeTruthy())
+    expect(box.scrollTop).toBe(100)
+    fireEvent.click(bubble()!)
+    expect(box.scrollTop).toBe(1000)
+    expect(bubble()).toBeNull()
+  })
+
+  it('shows the bubble whenever the reader is up from the bottom', () => {
+    const { box } = scrolledTo(800)
+    expect(bubble()).toBeNull()
+    box.scrollTop = 100
+    fireEvent.scroll(box)
+    expect(bubble()?.title).toBe('Go down to the end of the chat')
+    box.scrollTop = 800
+    fireEvent.scroll(box)
+    expect(bubble()).toBeNull()
+    box.scrollTop = 100
+    fireEvent.scroll(box)
+    expect(bubble()).toBeTruthy()
+  })
+
+  it('still glides for a question a button asked after it', async () => {
+    const { box, rerender } = scrolledTo(100)
+    askFromBar(rerender)
+    await waitFor(() => expect(bubble()).toBeTruthy())
+    turns = [...turns, turnStarted('Fix this cell.')]
+    rerender(<Teacher onClose={() => {}} />)
+    expect(box.scrollTop).toBe(1000)
+  })
+
+  it('follows a question asked from the bottom', () => {
+    const { box, rerender } = scrolledTo(800)
+    askFromBar(rerender)
+    expect(box.scrollTop).toBe(1000)
+    expect(bubble()).toBeNull()
+  })
+})
+
+it('shows dots over the bar while Nova answers, and an arrow after', () => {
+  const view = render(<ChatBelow open working onDown={() => {}} />)
+  expect(view.container.querySelector('.hop-dots')).toBeTruthy()
+  view.rerender(<ChatBelow open working={false} onDown={() => {}} />)
+  expect(view.container.querySelector('.hop-dots')).toBeNull()
+  expect(view.container.querySelector('svg')).toBeTruthy()
 })

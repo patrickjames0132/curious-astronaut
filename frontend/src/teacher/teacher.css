@@ -508,6 +508,58 @@
   visibility: visible;
 }
 
+/* The bubble over the bar that leads back down to the end of the chat
+   (`ChatBelow`). It takes no height, so nothing moves when it comes or goes. */
+.chat-below {
+  position: relative;
+  z-index: 2;
+  height: 0;
+}
+.chat-below-btn {
+  position: absolute;
+  bottom: 8px;
+  left: calc(50% - 20px);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+  animation: chat-below-in 0.18s ease-out;
+}
+.chat-below-btn:hover,
+.chat-below-btn:focus-visible {
+  border-color: var(--accent);
+}
+.chat-below-btn.closing {
+  pointer-events: none;
+  animation: chat-below-in 0.14s ease-in reverse forwards;
+}
+.chat-below-btn .hop-dots {
+  align-items: center;
+}
+.chat-below-btn .hop-dot {
+  width: 4px;
+  height: 4px;
+}
+@keyframes chat-below-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-below-btn,
+  .chat-below-btn.closing {
+    animation: none;
+  }
+}
+
 /* Bar + tool row, one block — the unit the landing surface's FLIP moves (see
    Teacher.tsx) and the one the bottom spacing belongs to, so the gap under the
    bar is always the gap to its own chips and never to the page edge. */

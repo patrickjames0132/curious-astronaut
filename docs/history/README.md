@@ -80,6 +80,7 @@
 
 ## AI teacher & lectures
 
+- `v10.48.0` [Asking from up in the chat leaves it where it is; a bubble over the bar, dots or ↓, leads back down](nova-and-lectures/v10.48.0-asking-from-up-in-the-chat.md)
 - `v10.44.0` [Apply Default Models picks from a list by agent, trying Google's top model first, and Settings shows what each model costs](nova-and-lectures/v10.44.0-default-models-and-prices.md)
 - `v10.42.0` [Knowledge Graph lessons come out word by word, however they arrive](nova-and-lectures/v10.42.0-lessons-come-out-word-by-word.md)
 - `v10.40.4` [Lookout's briefing covers what its checks returned, with no window of its own](nova-and-lectures/v10.40.4-lookout-briefs-what-a-check-returned.md)
