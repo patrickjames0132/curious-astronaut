@@ -640,7 +640,8 @@ export const CRITICISMS_TOUR: TourStep[] = [
     title: 'Back to reading',
     body:
       'You came here from the Reader to read a criticism. This takes you back to the same ' +
-      'place in the paper; the Reader’s own ↑ leads up to the paper’s cards.',
+      'place in the paper. Hold Shift and ' +
+      'it turns into the ↑, straight up to the paper’s cards.',
   },
   {
     target: '[data-tour="tool-back"]',
@@ -648,7 +649,8 @@ export const CRITICISMS_TOUR: TourStep[] = [
     title: 'Return to menu',
     body:
       'At the top of the criticisms, the ↑ over them takes you back up to this paper’s cards ' +
-      'and its other tools. Scrolled down, it becomes “Back to top”.',
+      'and its other tools. Scrolled down, it becomes “Back to top”; ' +
+      'hold Shift and that is the ↑ again.',
   },
   {
     target: NOVA_SPOT,
@@ -824,7 +826,8 @@ export const FRONTIER_TOUR: TourStep[] = [
     title: 'Return to menu',
     body:
       'At the top of the list, the ↑ over it takes you back up to this paper’s cards and ' +
-      'its other tools. Scrolled down, it becomes “Back to top”.',
+      'its other tools. Scrolled down, it becomes “Back to top”; ' +
+      'hold Shift and that is the ↑ again.',
   },
   {
     target: NOVA_SPOT,
@@ -1110,7 +1113,8 @@ export const KNOWLEDGE_TOUR: TourStep[] = [
     title: 'Back to reading',
     body:
       'You came here from the Reader to read a lesson. This takes you back to the same ' +
-      'place in the paper; the Reader’s own ↑ leads up to the paper’s cards.',
+      'place in the paper. Hold Shift and ' +
+      'it turns into the ↑, straight up to the paper’s cards.',
   },
   {
     target: '[data-tour="tool-back"]',
@@ -1245,7 +1249,7 @@ export const READER_TOUR: TourStep[] = [
     body:
       'At the top of the paper, the ↑ over it takes you back up to this paper’s cards and ' +
       'its other tools. Scrolled down, it becomes “Back to top”, which takes you back to ' +
-      'the paper’s start. Over a book or PDF from your library the ↑ stays, however far ' +
+      'the paper’s start; hold Shift and that is the ↑ again. Over a book or PDF from your library the ↑ stays, however far ' +
       'down you are.',
   },
   {
@@ -1503,8 +1507,8 @@ export const GRAPH_TOUR: TourStep[] = [
     title: 'Back to reading',
     body:
       'You came here from the Reader, to read a lesson or to see a cited paper on the ' +
-      'graph. This takes you back to the same place in the paper; the Reader’s own ↑ ' +
-      'leads up to the paper’s cards.',
+      'graph. This takes you back to the same place in the paper. Hold Shift and ' +
+      'it turns into the ↑, straight up to the paper’s cards.',
   },
   {
     target: '[data-tour="tool-return"][data-return="reviews"]',
@@ -1512,7 +1516,8 @@ export const GRAPH_TOUR: TourStep[] = [
     title: 'Back to Criticisms',
     body:
       'You came here from Criticisms to see a citing paper. This takes you back to the ' +
-      'same place in the criticisms; their own ↑ leads up to the paper’s cards.',
+      'same place in the criticisms. Hold Shift and ' +
+      'it turns into the ↑, straight up to the paper’s cards.',
   },
   {
     target: '[data-tour="tool-back"]',

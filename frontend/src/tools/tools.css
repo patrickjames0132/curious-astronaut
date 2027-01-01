@@ -331,6 +331,7 @@
 /* In the ↑'s place: back to the tool this one was opened from (v8.44.0, the
    Reader after a concept's lesson). */
 .tool-return {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -349,6 +350,42 @@
 .tool-return:hover {
   border-color: var(--accent);
   color: var(--text-strong);
+}
+/* Under the pill, as the pointer or the keyboard reaches it. Nothing on
+   touch, where there is no Shift to hold. */
+.tool-return-hint {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--panel-float);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+@media (hover: hover) {
+  .tool-return:hover .tool-return-hint,
+  .tool-return:focus-visible .tool-return-hint {
+    display: block;
+  }
+}
+/* Shift held: the ↑ to the cards, in the middle of the pill as it was. */
+.tool-return.is-up {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+.tool-return.is-up > :not(.tool-return-up) {
+  visibility: hidden;
+}
+.tool-return-up {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 /* Narrow: just the ↩, a round button like the ↑ (Patrick: the label ran into
    the assistant's button). The tooltip still says where it goes. */
@@ -471,14 +508,14 @@
 .tool-return.tool-to-top {
   padding: 0 14px;
 }
-.tool-return.tool-to-top svg {
+.tool-return.tool-to-top > svg {
   display: none;
 }
 @container tool-surface (max-width: 480px) {
   .tool-return.tool-to-top {
     padding: 0;
   }
-  .tool-return.tool-to-top svg {
+  .tool-return.tool-to-top > svg {
     display: block;
   }
 }

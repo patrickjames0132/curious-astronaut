@@ -22,7 +22,9 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { threadSourceId, type ThreadRecord, type ThreadTool } from '../store/explorations'
 import { backLabel, useToolNav } from './toolNav'
+import BackPill from './BackPill'
 import ReturnPill from './ReturnPill'
+import UpGlyph from './UpGlyph'
 import SkylabReturnPill from '../skylab/SkylabReturnPill'
 import { useSkylabTrip } from '../skylab/readerTrip'
 
@@ -95,12 +97,12 @@ export default function ScrollNav({
           two side by side read as a pair): where the link landed it, until
           the reader scrolls away, and at the top. */}
       {fromSkylab && (atTop || !trip?.scrolledAway) ? (
-        <SkylabReturnPill threadId={thread.id} />
+        <SkylabReturnPill thread={thread} />
       ) : (showUp || !scrolledAway) && thread.returnTo?.from === tool ? (
         // Opened at a place (a lesson's section, 2026-12-27), the way back
         // shows where it landed, as Back to Skylab does, until the reader
         // scrolls away (Patrick: not Back to top straight away).
-        <ReturnPill to={thread.returnTo.tool} />
+        <ReturnPill to={thread.returnTo.tool} thread={thread} />
       ) : showUp ? (
         <button
           type="button"
@@ -110,29 +112,27 @@ export default function ScrollNav({
           title={`Back up to the cards for ${paperTitle}`}
           aria-label={backLabel(thread)}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <UpGlyph />
         </button>
       ) : (
-        <button type="button" className="tool-return tool-to-top" onClick={onTop} title={topTitle}>
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="tool-return-label">Back to top</span>
-        </button>
+        <BackPill
+          thread={thread}
+          label="Back to top"
+          title={topTitle}
+          icon={
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          }
+          className="tool-to-top"
+          onBack={onTop}
+        />
       )}
     </div>
   )

@@ -17,6 +17,7 @@
 import type { ThreadRecord } from '../store/explorations'
 import ReturnPill from './ReturnPill'
 import { backLabel, useToolNav } from './toolNav'
+import UpGlyph from './UpGlyph'
 
 /**
  * The ↑ to the cards, or the way back to the tool this one was opened from.
@@ -44,7 +45,7 @@ export default function ToolBack({
           looked like a pair): one click to the same place, which that tool
           keeps, and its own ↑ leads to the cards. */}
       {returnTo && thread.tool === returnTo.from ? (
-        <ReturnPill to={returnTo.tool} />
+        <ReturnPill to={returnTo.tool} thread={thread} />
       ) : (
         <button
           type="button"
@@ -54,15 +55,7 @@ export default function ToolBack({
           title={`Back up to the cards for ${thread.title}`}
           aria-label={backLabel(thread)}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <UpGlyph />
         </button>
       )}
     </div>

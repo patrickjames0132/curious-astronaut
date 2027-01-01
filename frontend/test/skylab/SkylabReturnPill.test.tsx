@@ -29,7 +29,15 @@ function renderPill(threadId: string) {
   const store = configureStore({ reducer: { explorations } })
   render(
     <Provider store={store}>
-      <SkylabReturnPill threadId={threadId} />
+      <SkylabReturnPill
+        thread={{
+          id: threadId,
+          title: 'DQN',
+          identity: 'p1',
+          tool: 'reader',
+          data: { chat: [], layout: 'timeline' },
+        }}
+      />
     </Provider>,
   )
   return store.getState().explorations.activeId

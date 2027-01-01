@@ -23,6 +23,9 @@ tools/
                   reader scrolls by hand (`scrolledAway`)
   ReturnPill.tsx — the way back to the tool this one was opened from, and
                   its words (`RETURN_PILLS`); drawn by App.tsx and ScrollNav
+  BackPill.tsx  — the pill itself, for every way back and Back to top; Shift
+                  (`useShiftHeld`) turns it into the ↑ to the cards
+  UpGlyph.tsx, BackGlyph.tsx — the ↑ and the ↩
   ToolBack.tsx  — the ↑ to the cards (or the way back in its place) over the tools
                   whose page doesn't scroll: a paper's, and a library source's
                   Knowledge Graph (2026-12-22; App's own markup until then)
@@ -308,6 +311,18 @@ by side read as a pair. Where the tool's surface is under 480px wide, the
 pill folds to its ↩ (a container query on `.tool-surface`) so it stays clear
 of the corners' buttons. The way back lasts only while the thread stays on
 the Knowledge Graph.
+
+**Hold Shift and the pill is the ↑** (Patrick, 2026-12-31): from a way back,
+the cards took two steps, back and then that tool's own ↑. With Shift held,
+every pill in that spot (`BackPill`: the ways back, Back to Skylab, Back to
+top) shows the ↑ and goes straight up to the cards. Shift and not Ctrl,
+which on a Mac makes a click a right-click. A line under the
+pill on hover says so, **Hold ⇧ for the cards** (Patrick: how would a reader
+know, without the tour?), until the reader has used it once in this browser
+(`SHIFT_KNOWN_KEY`); from then on the tooltip does. The tour says it too.
+It keeps the pill's size, so the pointer over its edge doesn't fall off it,
+and Shift while typing does nothing. Touch has no key to hold and keeps the
+two steps (Patrick). Gone to the cards this way, Back to Skylab's trip ends.
 
 **And "Back to Criticisms"**, the same pill (Patrick, at the Criticisms
 card's review): a citing paper shown in the Citation Graph from Criticisms
