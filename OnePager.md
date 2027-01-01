@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.44.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.45.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -1046,22 +1046,6 @@ than deleted so the plan doesn't get re-proposed.
   relation. Hits live S2 + OA, so keep it to a handful of seeds (shared IP).
 
 ### UI & rendering polish
-
-- [ ] **Skylab says it plainly when the Jupyter server can't be reached**
-      (Patrick, 2026-12-31) — with the container down, the reader gets
-      `Couldn't reach the Jupyter server at <host>: <httpx's own error>` as
-      a line in Skylab's header, over a tree that is stale or empty. No server
-      *set* already has a proper page (`noServer`, a 409); a server that
-      doesn't answer is a plain 502 and has none.
-      - **Suggested:** the same kind of page for it: what happened in plain
-        words, the address tried, how to start the server or container, Try
-        again and Open Settings. A refused token is a different problem with a
-        different fix, so it gets its own words.
-      - **Mid-work is the harder half:** the server going away with a note or
-        notebook open must not take unsaved writing off the screen, so there
-        it should be a banner rather than the page.
-      - The notebook's kernel errors (`kernel_providers/remote.py`) quote raw
-        errors the same way and should follow.
 
 - [ ] **From “Back to …”, a way straight to the cards** (Patrick,
       2026-12-31) — where a tool was opened from another, the “Back to

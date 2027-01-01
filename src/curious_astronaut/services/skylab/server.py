@@ -14,6 +14,7 @@ Charles Patrick James <charles.patrick.james@gmail.com>
 from __future__ import annotations
 
 import ipaddress
+import logging
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qs, urlsplit, urlunsplit
@@ -21,6 +22,8 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 from ...config import config
 from ...optional import require
 from .errors import SkylabError
+
+log = logging.getLogger(__name__)
 
 #: How long a plain REST call may take, in seconds.
 REQUEST_TIMEOUT = 10.0
@@ -157,12 +160,18 @@ class JupyterServer:
                 timeout=timeout,
             )
         except httpx.HTTPError as error:
+            # The library's own words ("[Errno 61] Connection refused") are for
+            # the log: the reader needs what to check.
+            log.warning("Jupyter server at %s: %s", self.host, error)
             raise JupyterServerError(
-                f"Couldn't reach the Jupyter server at {self.host}: {error}"
+                f"Couldn't reach the Jupyter server at {self.host}. "
+                "Check that it, or its Docker container, is running."
             ) from error
         if response.status_code in (401, 403):
             raise JupyterServerError(
-                f"The Jupyter server at {self.host} refused the token.", response.status_code
+                f"The Jupyter server at {self.host} refused the token. "
+                "Check it in Settings → Skylab.",
+                response.status_code,
             )
         if response.is_error:
             detail = response.text.strip()[:200]
@@ -217,8 +226,10 @@ class JupyterServer:
                 max_size=None,  # a plot's PNG arrives as one message
             )
         except Exception as error:
+            log.warning("kernel connection on %s: %s", self.host, error)
             raise JupyterServerError(
-                f"Couldn't open the kernel's connection on {self.host}: {error}"
+                f"Couldn't open the kernel's connection on {self.host}. "
+                "Check that the Jupyter server is still running."
             ) from error
 
 

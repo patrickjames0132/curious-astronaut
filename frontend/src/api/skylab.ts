@@ -78,6 +78,17 @@ export function needsServer(error: unknown): boolean {
   )
 }
 
+/**
+ * Whether a failed Skylab request failed at the Jupyter server: it can't be
+ * reached, refused the token, or broke.
+ *
+ * @param error What was thrown.
+ * @returns True when Skylab's server is set but not working.
+ */
+export function serverDown(error: unknown): boolean {
+  return error instanceof SkylabRequestError && error.status === 502
+}
+
 /** A save the server refused because the note changed since it was read. */
 export class SkylabConflict extends Error {
   /** The file's version now: saving with it overwrites deliberately. */

@@ -33,6 +33,7 @@ import {
   createSkylabNotebook,
   fetchSkylabTree,
   needsServer,
+  serverDown,
   moveSkylabEntry,
   renameSkylabEntry,
   trashSkylabEntry,
@@ -171,6 +172,9 @@ export default function Skylab({
   // No Jupyter server set (v10.25.0): Skylab's files live on one, so it says
   // where to set one instead of showing an empty tree.
   const [noServer, setNoServer] = useState(false)
+  // Why the server that is set isn't working, until a read of it succeeds.
+  const [down, setDown] = useState('')
+  const [retrying, setRetrying] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [selected, setSelected] = useState<string | null>(null)
   const [openNote, setOpenNote] = useState<string | null>(null)
@@ -272,13 +276,19 @@ export default function Skylab({
       const next = await fetchSkylabTree()
       setTree(next)
       setFailure('')
+      setDown('')
       setNoServer(false)
       return next
     } catch (error) {
       if (needsServer(error)) {
         setTree(null)
         setFailure('')
+        setDown('')
         setNoServer(true)
+      } else if (serverDown(error)) {
+        setFailure('')
+        setNoServer(false)
+        setDown((error as Error).message)
       } else setFailure(error instanceof Error ? error.message : String(error))
       return null
     }
@@ -330,14 +340,17 @@ export default function Skylab({
    */
   const act = async (change: () => Promise<void>) => {
     let refusal = ''
+    let unreached = false
     try {
       await change()
     } catch (error) {
+      unreached = serverDown(error)
       refusal = error instanceof Error ? error.message : String(error)
     }
     // After the re-read, which clears an old failure: this one must stay up.
-    await reload()
-    setFailure(refusal)
+    // Unless the server is down, which the re-read has just said.
+    const read = await reload()
+    setFailure(unreached && !read ? '' : refusal)
   }
 
   /**
@@ -705,9 +718,10 @@ export default function Skylab({
             if (place) setExpanded((prev) => new Set([...prev, ...lineage(place), place]))
           }}
         />
-        {failure && (
+        {/* With nothing open, a server that's down is the page's main text. */}
+        {(failure || (openNote && down)) && (
           <span className="skylab-failure" role="alert">
-            {failure}
+            {failure || down}
           </span>
         )}
         {/* A place link opening its paper (v9.21.0, `readerTrip`): said at
@@ -902,29 +916,54 @@ export default function Skylab({
                   onAsk={onAssistant && !assistantOpen ? () => onAssistant() : undefined}
                   thinking={novaThinking}
                 />
-                <p>
-                  {selectedEntry?.kind === 'folder'
-                    ? `Nothing open in ${rowName(selectedEntry)} yet.`
-                    : 'Pick a note or notebook on the left, or start one.'}
-                </p>
-                <div className="skylab-start-row">
-                  <button
-                    type="button"
-                    className="skylab-start"
-                    onClick={() => void newNote(folder)}
-                    title={`New note in ${folderName}`}
-                  >
-                    + New Note
-                  </button>
-                  <button
-                    type="button"
-                    className="skylab-start"
-                    onClick={() => void newNotebook(folder)}
-                    title={`New notebook in ${folderName}`}
-                  >
-                    + New Notebook
-                  </button>
-                </div>
+                {down ? (
+                  <p role="alert">{down}</p>
+                ) : (
+                  <p>
+                    {selectedEntry?.kind === 'folder'
+                      ? `Nothing open in ${rowName(selectedEntry)} yet.`
+                      : 'Pick a note or notebook on the left, or start one.'}
+                  </p>
+                )}
+                {down ? (
+                  <div className="skylab-start-row">
+                    <button
+                      type="button"
+                      className="skylab-start"
+                      disabled={retrying}
+                      onClick={() => {
+                        setRetrying(true)
+                        void reload().finally(() => setRetrying(false))
+                      }}
+                    >
+                      {retrying ? 'Trying…' : 'Try again'}
+                    </button>
+                    {onOpenSettings && (
+                      <button type="button" className="skylab-start" onClick={onOpenSettings}>
+                        Open Settings
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="skylab-start-row">
+                    <button
+                      type="button"
+                      className="skylab-start"
+                      onClick={() => void newNote(folder)}
+                      title={`New note in ${folderName}`}
+                    >
+                      + New Note
+                    </button>
+                    <button
+                      type="button"
+                      className="skylab-start"
+                      onClick={() => void newNotebook(folder)}
+                      title={`New notebook in ${folderName}`}
+                    >
+                      + New Notebook
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
