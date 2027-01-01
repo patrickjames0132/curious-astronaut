@@ -218,22 +218,26 @@ features on at once.
   a saved model/device edit applies live (see `services/sources/README.md`).
 - **Every vendor group ends in an "Apply Default Models" button** (v7.29.0,
   `VendorApply`, a `bare` row — no label column, the control alone where a
-  label would start) that puts the **lecturer, researcher and tutor** on the
-  vendor's *advanced* model and the **summarizer, all three scouts** on its
-  *light* one (`ADVANCED_AGENTS`), the same split `config.example.json`
-  ships with, leaving the knobs alone — and then **moves the modal to Agent
+  label would start) that gives each agent the newest model of the line its
+  job calls for, leaving the knobs alone, and then **moves the modal to Agent
   Settings**, where every agent's row shows the new vendor: the change is
   visible where it happened, not implied by a Save bar. That is why
-  `RowDef.control` takes a fourth argument, `goToPage`. The button's tooltip
-  names both picks before it is pressed; with no credential in the draft or
-  nothing listed it is disabled and the tooltip says why (enter the key and
-  Save, or the key/server could not be listed). It was briefly a labelled
-  row, "Run every agent here", with a caption line under the button — the
-  label only restated the button and the caption was clutter. The picks are the backend's:
-  `GET /api/settings/models` returns `tiers` per listed vendor, ranked by name
-  on the newest-first listing (`routes/settings.py`'s `_tiers`: Sonnet/Haiku,
-  mainline gpt-/-mini, Flash/Flash-Lite — never Pro on Google, it 429s on the
-  free tier — and Ollama by parameter count). Two earlier shapes are worth
+  `RowDef.control` takes a fourth argument, `goToPage`. The tooltip lists
+  every pick before it is pressed (`defaults` from
+  `GET /api/settings/models`); with no credential in the draft or nothing
+  listed it is disabled and the tooltip says why (enter the key and Save, or
+  the key/server could not be listed). It was briefly a labelled row, "Run
+  every agent here", with a caption line under the button — the label only
+  restated the button and the caption was clutter.
+  - **The list is Patrick's** (v10.44.0), three tiers in the backend's
+    `agents/default_models.py`, which first-run setup reads too. The two kept
+    copies of the split until then, and they had drifted apart.
+  - **The press asks again** (`POST /api/settings/default-models`): a free
+    Google key lists Neon without being able to call it, so it's tried first
+    and Helium takes its place. `goToPage`'s second argument carries that to a
+    line over the save bar, since the button's own page is gone by then.
+  - **Ollama goes by size**, the largest it has pulled and the smallest.
+  Two earlier shapes are worth
   not retrying: a row of its own at the top of the page (vendor select +
   model select + Apply) was bulky, and one model for every agent was the wrong
   idea anyway — the long generations and the short structured calls want
@@ -309,12 +313,23 @@ features on at once.
   can build gets a group whether configured or not: the two free paths are
   precisely what a newcomer has *not* set up, so listing only what already
   works would hide the options most worth finding. `GET /api/settings/models`
-  returns `{models: {vendor: [...]}, vendors: [...], known: [...], tiers}`,
+  returns `{models: {vendor: [...]}, vendors: [...], known: [...], defaults, prices}`,
   and `known` is what drives that. (The headings carried a cost badge —
   `paid` / `free tier` — from v7.13.0 to v7.29.0; it went as clutter, and the
   free vendors' key-field hints already say they cost nothing.) OpenAI's
   `base_url` — the OpenAI-compatible-server hook — is config-file-only since
   v7.29.0: a row for it was superfluous for the one-key common case.
+- **Each model shows its price** (v10.44.0, Patrick): `$4 / $20` beside its
+  name in the open list, so models compare as you choose, and a small table
+  under the chosen one (`ModelPrice.tsx`) that names the pair, input and
+  output, with a second row for
+  requests long enough to cost more. A first cut in one line ("$2 in, $10
+  out per million tokens; more for very long prompts") explained neither.
+  Closed, the box shows the name alone: a `<select>` can only show its
+  option's own text, so that is transparent and the name is drawn over it. From `prices` in
+  `GET /api/settings/models` (the backend's `agents/prices.py`); a model
+  without a known price, a local one, or one behind another OpenAI-compatible
+  server shows none.
 - **An agent's model is two controls, not one string.** The single
   `"vendor:model"` dropdown this replaced made the vendor invisible — a prefix
   inside a long string — where the real fact is that **each agent picks its own

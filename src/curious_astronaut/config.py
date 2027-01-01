@@ -15,7 +15,7 @@ fields at once) see docs/configuration.md.
 
     from curious_astronaut.config import config
     config.llm.providers.anthropic.api_key
-    config.llm.agents[0].model  # "anthropic:claude-sonnet-4-6"
+    config.llm.agents[0].model  # "anthropic:claude-sonnet-5-6"
 
 The models are mutable on purpose: the test suite's autouse ``_isolate``
 fixture points ``config.storage.data_dir`` at a per-test temp directory
@@ -654,7 +654,7 @@ class AgentConfig(ConfigModel):
     )
     model: str = Field(
         description="Which model this agent runs, as PydanticAI's own "
-        "'<provider>:<model_name>' string (e.g. 'anthropic:claude-sonnet-4-6'). The "
+        "'<provider>:<model_name>' string (e.g. 'anthropic:claude-sonnet-5-6'). The "
         "prefix must name a vendor configured under `providers`."
     )
     extras: dict[str, int] = Field(
@@ -672,7 +672,7 @@ class AgentConfig(ConfigModel):
         if ":" not in model:
             raise ValueError(
                 f"model {model!r} must be '<provider>:<model_name>', e.g. "
-                "'anthropic:claude-sonnet-4-6'"
+                "'anthropic:claude-sonnet-5-6'"
             )
         return model
 
@@ -733,9 +733,9 @@ class AgentConfig(ConfigModel):
 
 DEFAULT_AGENTS: tuple[dict, ...] = (
     {"id": "figure_scout", "model": "anthropic:claude-haiku-5-5", "extras": {}},
-    {"id": "visualizer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
-    {"id": "sentinel", "model": "anthropic:claude-haiku-5-5", "extras": {}},
-    {"id": "briefer", "model": "anthropic:claude-sonnet-4-6", "extras": {}},
+    {"id": "visualizer", "model": "anthropic:claude-opus-5-6", "extras": {}},
+    {"id": "sentinel", "model": "anthropic:claude-sonnet-5-6", "extras": {}},
+    {"id": "briefer", "model": "anthropic:claude-sonnet-5-6", "extras": {}},
     # Not the tutor's model, though it ranks the tutor's courses: it has to be
     # quick, and the trial (2026-12-30) picked this one.
     {"id": "ranker", "model": "anthropic:claude-sonnet-5-6", "extras": {}},

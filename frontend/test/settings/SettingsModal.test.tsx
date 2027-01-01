@@ -111,8 +111,25 @@ function makeConfig(): AppConfig {
   }
 }
 
+/** What Apply Default Models picks on Ollama here, per agent. */
+const OLLAMA_CREW: Record<string, string> = {
+  ...Object.fromEntries(
+    ['researcher', 'visualizer', 'tutor', 'lecturer', 'ranker', 'sentinel', 'briefer'].map(
+      (agent) => [agent, 'qwen3:8b'],
+    ),
+  ),
+  ...Object.fromEntries(
+    ['summarizer', 'paper_scout', 'web_scout', 'figure_scout'].map((agent) => [
+      agent,
+      'llama3.2:1b',
+    ]),
+  ),
+}
+
 /** The fetch stub's programmable state for one test. */
 const fetchState = {
+  crew: OLLAMA_CREW,
+  refused: null as string | null,
   config: makeConfig(),
   path: '/repo/config.json',
   failPutWith: null as string | null,
@@ -129,6 +146,8 @@ beforeEach(() => {
   fetchState.config = makeConfig()
   fetchState.path = '/repo/config.json'
   fetchState.failPutWith = null
+  fetchState.crew = OLLAMA_CREW
+  fetchState.refused = null
   fetchState.lastPutBody = null
   fetchState.pickAnswer = null
   fetchState.locationPuts = []
@@ -139,14 +158,22 @@ beforeEach(() => {
           models: { anthropic: ['claude-opus-4-8'], ollama: ['qwen3:8b', 'llama3.2:1b'] },
           vendors: ['anthropic', 'ollama'],
           known: ['anthropic', 'openai', 'google', 'ollama'],
-          tiers: {
-            anthropic: { advanced: 'claude-opus-4-8', light: 'claude-opus-4-8' },
-            ollama: { advanced: 'qwen3:8b', light: 'llama3.2:1b' },
+          defaults: { anthropic: { researcher: 'claude-opus-4-8' }, ollama: OLLAMA_CREW },
+          prices: {
+            anthropic: {
+              'claude-opus-4-8': {
+                input: 2,
+                output: 10,
+                long: { over: 272000, input: 4, output: 15 },
+              },
+            },
           },
         }),
         { status: 200 },
       )
     }
+    if (init?.method === 'POST' && String(url).endsWith('/api/settings/default-models'))
+      return Response.json({ agents: fetchState.crew, refused: fetchState.refused })
     if (!init?.method && String(url).endsWith('/api/sources')) {
       // The library list, read for the embedding model's token budget.
       return new Response(
@@ -681,6 +708,38 @@ describe('SettingsModal', () => {
     expect(screen.queryByText(/Frontier window/)).toBeNull()
   })
 
+  it('says which model a key can’t use, and stays put when none can be listed', async () => {
+    await renderOpen()
+    openModelProviders()
+    const ollama = async () => (await screen.findAllByText('Apply Default Models'))[3]
+    fetchState.crew = {}
+    fireEvent.click(await ollama())
+    expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t be listed/)
+    fetchState.crew = OLLAMA_CREW
+    fetchState.refused = 'big-one'
+    fireEvent.click(await ollama())
+    expect(await screen.findByText(/can’t use big-one, so qwen3:8b was chosen/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Discard'))
+    expect(screen.queryByText(/can’t use big-one/)).toBeNull()
+  })
+
+  it('shows what a model costs, in the list and in a table under it', async () => {
+    fetchState.config.llm.agents[0].model = 'anthropic:claude-opus-4-8'
+    await renderOpen()
+    openAgentTuning()
+    expect(await screen.findByText('claude-opus-4-8 · $2 / $10')).toBeTruthy()
+    // Closed, the box says the name alone.
+    expect(document.querySelector('.agent-model-name')?.textContent).toBe('claude-opus-4-8')
+    const rows = [...document.querySelectorAll('.model-price tbody tr')].map((row) =>
+      [...row.children].map((cell) => cell.textContent),
+    )
+    expect(rows).toEqual([
+      ['Requests up to 272K (per 1M tokens)', '$2', '$10'],
+      ['Requests over 272K (per 1M tokens)', '$4', '$15'],
+    ])
+    expect(screen.getByTitle('About 200,000 words read at once')).toBeTruthy()
+  })
+
   it("a vendor's button puts the crew on its picks and shows the result", async () => {
     await renderOpen()
     openModelProviders()
@@ -698,7 +757,7 @@ describe('SettingsModal', () => {
     fireEvent.change(keyField, { target: { value: 'sk-test' } })
     // The picks are spelled out in the tooltip before pressing.
     expect(buttons[3].getAttribute('title')).toMatch(
-      /qwen3:8b for the lecturer, researcher, tutor, briefer and ranker; llama3.2:1b for/,
+      /qwen3:8b: researcher, visualizer, tutor.*\nllama3.2:1b: summarizer, paper scout/,
     )
     fireEvent.click(buttons[3]) // Ollama's — the groups follow VENDOR_LABELS order
     // The modal moves to Agent Settings — the per-agent Vendor selects only

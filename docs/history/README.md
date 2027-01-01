@@ -80,6 +80,7 @@
 
 ## AI teacher & lectures
 
+- `v10.44.0` [Apply Default Models picks from a list by agent, trying Google's top model first, and Settings shows what each model costs](nova-and-lectures/v10.44.0-default-models-and-prices.md)
 - `v10.42.0` [Knowledge Graph lessons come out word by word, however they arrive](nova-and-lectures/v10.42.0-lessons-come-out-word-by-word.md)
 - `v10.40.4` [Lookout's briefing covers what its checks returned, with no window of its own](nova-and-lectures/v10.40.4-lookout-briefs-what-a-check-returned.md)
 - `v10.40.3` [The video search says its steps, sections search only when asked and say how they fit in, and the lesson panel's order](nova-and-lectures/v10.40.3-video-steps-and-section-fit.md)

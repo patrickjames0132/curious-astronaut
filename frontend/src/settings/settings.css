@@ -536,6 +536,16 @@
   overflow-y: auto;
 }
 
+/* What Apply Default Models had to say, over the save bar. */
+.settings-note {
+  margin: 10px 34px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+
 .settings-savebar {
   display: flex;
   align-items: center;
@@ -655,6 +665,69 @@
 
 /* The vendor+model pair reads as one control, so they sit flush together
    rather than as two unrelated dropdowns. */
+.agent-model-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* What the chosen model costs (ModelPrice.tsx). */
+.model-price {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.model-price table {
+  width: 100%;
+  border-spacing: 0;
+}
+
+.model-price th,
+.model-price td {
+  padding: 3px 9px;
+  font-weight: 400;
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.model-price tr > :first-child {
+  text-align: left;
+}
+
+.model-price td {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chosen model's name, over the option's own text, which has its price. */
+.agent-model-select {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 190px;
+}
+
+.settings-row-control .agent-model-select select {
+  width: 100%;
+  color: transparent;
+}
+
+.agent-model-select option {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.agent-model-name {
+  position: absolute;
+  inset: 0 34px 0 10px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+  pointer-events: none;
+}
+
 .agent-model {
   display: flex;
   gap: 6px;
@@ -688,7 +761,13 @@
    tried and was clutter, as was hanging the button so its text aligned). */
 .vendor-apply {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+
+.vendor-apply-failure {
+  color: #f78ca0;
+  font-size: 13px;
 }
 
 /* Group headings fold their own rows. The flat version showed four

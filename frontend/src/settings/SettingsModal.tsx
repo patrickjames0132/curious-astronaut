@@ -30,12 +30,13 @@
  */
 
 import ReembedNote from '../library/ReembedNote'
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Tour from '../tour/Tour'
 import { SETTINGS_TOUR, TOUR_KEYS } from '../tour/steps'
 import {
   dropCache,
   getAgentModels,
+  pickDefaultModels,
   type AgentModels,
   getSettings,
   listSources,
@@ -74,6 +75,7 @@ import Switch from '../ui/Switch'
 import { chime } from '../watch/chime'
 import SentinelGlyph from '../watch/SentinelGlyph'
 import NumberInput from '../ui/NumberInput'
+import PriceTable, { priceTag } from './ModelPrice'
 import AgentTabs, { agentTabId } from './AgentTabs'
 import EmbeddingModelPicker from './EmbeddingModelPicker'
 import KernelServerInput from './KernelServerInput'
@@ -522,8 +524,9 @@ interface RowDef {
     models: AgentModels,
     /** Move the modal to a sub-page of the current section — for a control
      *  whose effect is best shown somewhere else (a vendor's one-click crew
-     *  lands on Agent Settings, where the change is visible). */
-    goToPage: (page: PageId) => void,
+     *  lands on Agent Settings, where the change is visible), with a line
+     *  for the reader when there is something to say about it. */
+    goToPage: (page: PageId, note?: string) => void,
     /** Move the modal to one agent's tab in Agent Settings, by its name. */
     goToAgent: (name: string) => void,
   ) => React.ReactNode
@@ -587,25 +590,28 @@ function ModelInput({
   const forVendor = models.models[currentVendor] ?? []
   // Same rule one level down: keep a model the listing no longer offers.
   const options = forVendor.includes(currentModel) ? forVendor : [currentModel, ...forVendor]
+  const prices = models.prices[currentVendor] ?? {}
+  const price = prices[currentModel]
 
   return (
-    <div className="agent-model">
-      <select
-        aria-label="Vendor"
-        value={currentVendor}
-        onChange={(event) => {
-          const vendor = event.target.value
-          const first = models.models[vendor]?.[0]
-          apply(first ? `${vendor}:${first}` : `${vendor}:`)
-        }}
-      >
-        {vendors.map((vendor) => (
-          <option key={vendor} value={vendor}>
-            {VENDOR_LABELS[vendor] ?? (vendor || '(none)')}
-          </option>
-        ))}
-      </select>
-      {/* A real <select>, listing every model the vendor's own API reported
+    <div className="agent-model-pick">
+      <div className="agent-model">
+        <select
+          aria-label="Vendor"
+          value={currentVendor}
+          onChange={(event) => {
+            const vendor = event.target.value
+            const first = models.models[vendor]?.[0]
+            apply(first ? `${vendor}:${first}` : `${vendor}:`)
+          }}
+        >
+          {vendors.map((vendor) => (
+            <option key={vendor} value={vendor}>
+              {VENDOR_LABELS[vendor] ?? (vendor || '(none)')}
+            </option>
+          ))}
+        </select>
+        {/* A real <select>, listing every model the vendor's own API reported
           (see routes/settings.py). It was briefly an <input list=> combobox,
           because the model names were hardcoded and a stale list behind a
           dropdown is a trap with nothing but dead options in it. Fetching the
@@ -614,27 +620,37 @@ function ModelInput({
           holds, so a field set to "claude-haiku-4-5" offered the two ids
           containing that string and hid the other eight. A dropdown shows
           everything, which is the whole job. */}
-      {forVendor.length === 0 ? (
-        <input
-          type="text"
-          aria-label="Model"
-          value={currentModel}
-          placeholder="model name"
-          onChange={(event) => apply(`${currentVendor}:${event.target.value}`)}
-        />
-      ) : (
-        <select
-          aria-label="Model"
-          value={currentModel}
-          onChange={(event) => apply(`${currentVendor}:${event.target.value}`)}
-        >
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      )}
+        {forVendor.length === 0 ? (
+          <input
+            type="text"
+            aria-label="Model"
+            value={currentModel}
+            placeholder="model name"
+            onChange={(event) => apply(`${currentVendor}:${event.target.value}`)}
+          />
+        ) : (
+          // The list prices every model; closed, the box shows the name alone
+          // (Patrick). A <select> can only show its option's own text, so that
+          // is hidden and the name drawn over it.
+          <span className="agent-model-select">
+            <select
+              aria-label="Model"
+              value={currentModel}
+              onChange={(event) => apply(`${currentVendor}:${event.target.value}`)}
+            >
+              {options.map((option) => (
+                <option key={option} value={option}>
+                  {prices[option] ? `${option} · ${priceTag(prices[option])}` : option}
+                </option>
+              ))}
+            </select>
+            <span className="agent-model-name" aria-hidden="true">
+              {currentModel}
+            </span>
+          </span>
+        )}
+      </div>
+      {price && <PriceTable price={price} />}
     </div>
   )
 }
@@ -675,46 +691,31 @@ function VendorField({
   )
 }
 
-/** The agents whose work is long and judgment-heavy — a lecture, a research
- *  run — and so get a vendor's *advanced* pick; every other agent (the
- *  summarizer, the scouts) makes short structured calls a *light* model does
- *  as well and far cheaper. The ranker's calls are short too, but in its
- *  trial (2026-12-30) light models ranked a course less steadily. Mirrors `config.example.json`'s own split. */
-const ADVANCED_AGENTS: ReadonlySet<string> = new Set([
-  'lecturer',
-  'researcher',
-  'tutor',
-  'briefer',
-  'ranker',
-])
-
 /**
- * Point the whole crew at one vendor: the {@link ADVANCED_AGENTS} on its advanced
- * model, everyone else on its light one — the backend's picks (`tiers`).
+ * A crew's models, each with who gets it, as the button's tooltip lists them.
  *
- * @param next The draft being edited.
- * @param vendor The vendor key.
- * @param tier That vendor's advanced/light picks.
+ * @param crew The model per agent id.
+ * @returns One line per model.
  */
-function applyVendorToAll(
-  next: AppConfig,
-  vendor: string,
-  tier: { advanced: string; light: string },
-): void {
-  for (const entry of next.llm.agents) {
-    entry.model = `${vendor}:${ADVANCED_AGENTS.has(entry.id) ? tier.advanced : tier.light}`
-  }
+function crewSummary(crew: Record<string, string>): string {
+  const byModel = new Map<string, string[]>()
+  for (const [agent, model] of Object.entries(crew))
+    byModel.set(model, [...(byModel.get(model) ?? []), agent.replace('_', ' ')])
+  return [...byModel].map(([model, agents]) => `${model}: ${agents.join(', ')}`).join('\n')
 }
 
 /**
  * A vendor's one-click crew, as a row of its own under its credentials.
  *
- * The button's tooltip says what it will do before it is pressed — both
- * picks, by name — and pressing it moves the modal to Agent Settings, where
+ * The button's tooltip says what it will do before it is pressed — every
+ * pick, by name — and pressing it moves the modal to Agent Settings, where
  * every agent's row now shows the new vendor: the change is visible where it
  * happened rather than implied by a Save bar. Without a credential or a model
  * list there is nothing to pick from, so the button is disabled and the
  * tooltip says why.
+ *
+ * The picks are asked for again on the press (v10.44.0): Google lists its top
+ * model on a free key that can't call it, which only trying it tells.
  *
  * @returns The button.
  */
@@ -729,9 +730,19 @@ function VendorApply({
   edit: Edit
   vendor: string
   models: AgentModels
-  goToPage: (page: PageId) => void
+  goToPage: (page: PageId, note?: string) => void
 }) {
-  const tier = models.tiers[vendor]
+  const [choosing, setChoosing] = useState(false)
+  const [failure, setFailure] = useState('')
+  // Left while it was choosing: the reader has gone on to something else.
+  const shown = useRef(true)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
+  const crew = models.defaults[vendor]
   // Gated on the draft's credential as well as the backend's listing: the
   // listing was fetched on open, so a key cleared since would otherwise
   // leave the button live for a vendor that can no longer run anything.
@@ -740,25 +751,55 @@ function VendorApply({
   const configured = typeof credential === 'string' && credential.trim() !== ''
   const why = !configured
     ? `Enter ${vendor === 'ollama' ? 'the server URL' : 'an API key'} above, then Save, to pick its models.`
-    : tier
-      ? `${tier.advanced} for the lecturer, researcher, tutor, briefer and ranker; ${tier.light} for the summarizer and scouts.`
+    : crew
+      ? crewSummary(crew) +
+        (vendor === 'google' && crew.researcher !== crew.tutor
+          ? `\nA free key can’t use ${crew.researcher}, and gets ${crew.tutor} instead.`
+          : '')
       : models.vendors.includes(vendor)
         ? 'No models listed — is the key valid and the server reachable?'
         : 'Save the key first, then reopen Settings to pick its models.'
+
+  const choose = async () => {
+    setChoosing(true)
+    setFailure('')
+    try {
+      const { agents, refused } = await pickDefaultModels(vendor)
+      if (!shown.current) return
+      if (!Object.keys(agents).length)
+        throw new Error('Its models couldn’t be listed. Is the key valid and the server reachable?')
+      edit((next) => {
+        for (const entry of next.llm.agents)
+          if (agents[entry.id]) entry.model = `${vendor}:${agents[entry.id]}`
+      })
+      goToPage(
+        'agents',
+        refused
+          ? `Your ${VENDOR_LABELS[vendor]} key can’t use ${refused}, so ${agents.researcher} was chosen instead.`
+          : undefined,
+      )
+    } catch (caught) {
+      if (shown.current) setFailure(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      if (shown.current) setChoosing(false)
+    }
+  }
+
   return (
     <div className="vendor-apply">
       <button
         type="button"
-        disabled={tier === undefined || !configured}
+        disabled={crew === undefined || !configured || choosing}
         title={why}
-        onClick={() => {
-          if (!tier) return
-          edit((next) => applyVendorToAll(next, vendor, tier))
-          goToPage('agents')
-        }}
+        onClick={() => void choose()}
       >
-        Apply Default Models
+        {choosing ? 'Choosing models…' : 'Apply Default Models'}
       </button>
+      {failure && (
+        <span className="vendor-apply-failure" role="alert">
+          {failure}
+        </span>
+      )}
     </div>
   )
 }
@@ -2347,8 +2388,12 @@ export default function SettingsModal({
     models: {},
     vendors: [],
     known: [],
-    tiers: {},
+    defaults: {},
+    prices: {},
   })
+  // What a control had to say as it moved the modal on, until the next save,
+  // discard or opening.
+  const [note, setNote] = useState('')
   // '' is the section's own landing page. A section with sub-pages opens
   // there rather than dropping you into an arbitrary first child.
   const [page, setPage] = useState<PageId | ''>('')
@@ -2388,6 +2433,7 @@ export default function SettingsModal({
     if (open) {
       // Opening again starts clean, as the config draft does on refresh.
       setBrowserEdits({})
+      setNote('')
       void refresh()
       void getAgentModels().then(setModels)
       void listSources().then((library) => setMaxTokens(library.max_tokens ?? null))
@@ -2409,6 +2455,12 @@ export default function SettingsModal({
     setSection(target as SectionId)
     setPage((sub ?? '') as PageId | '')
     if (target === 'agents' && sub === 'agents') setAgentTab('Lecturer')
+  }, [])
+
+  /** Move to a sub-page for a control, with what it had to say, if anything. */
+  const goToPage = useCallback((next: PageId, said = '') => {
+    setPage(next)
+    setNote(said)
   }, [])
 
   /** Open one agent's tab in Agent Settings, out of a search if one is on. */
@@ -2751,7 +2803,7 @@ export default function SettingsModal({
                                   className="settings-row bare"
                                   data-tour={row.tour}
                                 >
-                                  {row.control(draft, edit, models, setPage, goToAgent)}
+                                  {row.control(draft, edit, models, goToPage, goToAgent)}
                                 </div>
                               ) : (
                                 <div key={row.key} className="settings-row" data-tour={row.tour}>
@@ -2767,7 +2819,7 @@ export default function SettingsModal({
                                     )}
                                   </div>
                                   <div className="settings-row-control">
-                                    {row.control(draft, edit, models, setPage, goToAgent)}
+                                    {row.control(draft, edit, models, goToPage, goToAgent)}
                                   </div>
                                 </div>
                               ),
@@ -2846,6 +2898,11 @@ export default function SettingsModal({
                     )}
                   </div>
                 )}
+                {note && dirty && (
+                  <div className="settings-note" role="status">
+                    {note}
+                  </div>
+                )}
                 {dirty && (
                   <div className="settings-savebar">
                     <span>Unsaved changes</span>
@@ -2858,6 +2915,7 @@ export default function SettingsModal({
                         setDraft(structuredClone(payload.config))
                         setLocationDraft(payload.path)
                         setBrowserEdits({})
+                        setNote('')
                       }}
                     >
                       Discard

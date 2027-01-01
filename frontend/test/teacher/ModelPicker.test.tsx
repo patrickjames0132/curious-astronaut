@@ -27,7 +27,8 @@ vi.mock('../../src/api/settings', () => ({
       models: { anthropic: ['claude-opus-test', 'claude-haiku-test'], ollama: [] },
       vendors: ['anthropic', 'ollama'],
       known: ['anthropic', 'ollama'],
-      tiers: {},
+      defaults: {},
+      prices: {},
     }),
   ),
 }))
@@ -80,7 +81,8 @@ it('spins while it fetches: in the footer at first, beside the header on a refet
           models: { anthropic: ['claude-new-test'] },
           vendors: ['anthropic'],
           known: [],
-          tiers: {},
+          defaults: {},
+          prices: {},
         })
     }),
   )
