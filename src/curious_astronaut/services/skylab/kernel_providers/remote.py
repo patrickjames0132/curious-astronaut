@@ -160,8 +160,10 @@ class RemoteConnection:
             with self._send_lock:
                 self._socket.send(json.dumps(message))
         except Exception as error:
+            logger.warning("sending to the kernel on %s: %s", self._server.host, error)
             raise JupyterServerError(
-                f"The kernel on {self._server.host} is unreachable: {error}"
+                f"Lost the kernel on {self._server.host}. "
+                "Check that the Jupyter server is still running."
             ) from error
         return message_id
 

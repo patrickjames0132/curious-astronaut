@@ -36,7 +36,7 @@ def test_plain_http_is_only_fine_on_this_machine():
 
 
 def test_an_unreachable_server_says_so():
-    with pytest.raises(JupyterServerError, match="Couldn't reach"):
+    with pytest.raises(JupyterServerError, match=r"Couldn't reach .* is running\.$"):
         JupyterServer.parse("http://127.0.0.1:9").check()
 
 

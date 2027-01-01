@@ -580,7 +580,12 @@ from the server (a name taken, a note gone) shows in the header.
 tree comes back 409 `noServer` (`needsServer`), and the whole body says
 Skylab works on a Jupyter server, how to start one
 (`jupyter server --ContentsManager.allow_hidden=True`, or the kernel image),
-with **Open Settings** at Skylab's section. A paper's Skylab card opens it
+with **Open Settings** at Skylab's section. **A server that is set but
+down** (v10.45.0, Patrick; a 502, `serverDown`) keeps the usual page, with
+what went wrong in place of its main text, and **Try again** and Open
+Settings in place of + New Note and + New Notebook, which couldn't work. It
+also recovers when the window regains focus. With a file open, that stays on
+screen, unsaved writing and all, and the header says it instead. A paper's Skylab card opens it
 the same way, since its folder can't be found without a server.
 
 ## The note

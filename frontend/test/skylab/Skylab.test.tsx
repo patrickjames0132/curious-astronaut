@@ -684,3 +684,30 @@ it('says it needs a Jupyter server when none is set, and looks again when Settin
   )
   await waitFor(() => expect(screen.queryByText('Skylab works on a Jupyter server')).toBeNull())
 })
+
+it('says a server that is down on its usual page, and recovers on Try again', async () => {
+  const message = 'Couldn’t reach the Jupyter server at 127.0.0.1:8888.'
+  vi.mocked(api.fetchSkylabTree).mockRejectedValueOnce(new api.SkylabRequestError(message, 502))
+  const onOpenSettings = vi.fn()
+  render(inStore(<Skylab at="" atSeq={1} onClose={() => {}} onOpenSettings={onOpenSettings} />))
+  // The main text, once: not in the header too.
+  expect((await screen.findByRole('alert')).textContent).toBe(message)
+  expect(document.querySelector('.skylab-empty [role="alert"]')).toBeTruthy()
+  expect(screen.queryByText('+ New Note')).toBeNull()
+  fireEvent.click(screen.getByText('Open Settings'))
+  expect(onOpenSettings).toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Try again'))
+  expect(await screen.findByText('+ New Note')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps an open note on screen when the server goes, saying so in the header', async () => {
+  render(inStore(<Skylab at="Deep RL/Playing Atari" atSeq={1} onClose={() => {}} />))
+  fireEvent.click(await screen.findByRole('button', { name: /^notes$/ }))
+  vi.mocked(api.fetchSkylabTree).mockRejectedValue(new api.SkylabRequestError('Gone.', 502))
+  act(() => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  expect((await screen.findByRole('alert')).className).toBe('skylab-failure')
+  expect(screen.getByTestId('editor')).toBeTruthy()
+})
