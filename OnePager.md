@@ -1,6 +1,6 @@
 # Curious Astronaut — One-Pager
 
-> **Status:** v10.45.0 · living document · MIT-licensed · on PyPI as
+> **Status:** v10.46.0 · living document · MIT-licensed · on PyPI as
 > `curious-astronaut` (`pip install curious-astronaut`, then `astronaut
 > serve`). The core loop has shipped: the provider-selectable citation graph
 > (Semantic Scholar or OpenAlex, with an optional offline S2 citations corpus
@@ -603,11 +603,14 @@ than deleted so the plan doesn't get re-proposed.
 > keeps the parked long-term items (interactive visuals, verified
 > resources).
 
-- [ ] **What You Know: one knowledge base Nova answers from** — what the
+- [ ] **Memory: one knowledge base Nova answers from** — what the
       reader knows, gathered from every course into one list they can look
       through, and which shapes how Nova explains things (Patrick,
-      2026-12-30). The "cross-paper memory" parked under Phase 5 since the
-      Knowledge Graph began, now a ticket of its own.
+      2026-12-30; named "What You Know" until 2026-12-31, when it was
+      renamed for something shorter and more evocative — the code, routes
+      and storage underneath kept their `known` names). The "cross-paper
+      memory" parked under Phase 5 since the Knowledge Graph began, now a
+      ticket of its own.
       - **Why.** Check-offs live inside one course. Its own chat sees them
         (`course_context`), and the Reader's lecture takes that paper's
         checked-off concepts quickly (`guided_read`), but no other course
@@ -619,7 +622,7 @@ than deleted so the plan doesn't get re-proposed.
         copy held 29 courses and **3 checked-off items**. Written lessons
         don't count as knowing: they can be written without being read.
       - **Settled with Patrick:**
-        - **A "What You Know" page** to peruse the whole knowledge base, and
+        - **A "Memory" page** to peruse the whole knowledge base, and
           to correct it: each item, where it came from, a way to remove it.
         - **Only what the reader states goes in from a chat** ("I know linear
           algebra well"). Nova never infers it from how they write or offers
@@ -642,11 +645,27 @@ than deleted so the plan doesn't get re-proposed.
         too, so a concept known from one course arrives known in the next;
         (3) **Flight Check feeds it**: a pass adds an item with the quiz as
         its source, a fail marks it shaky.
+      - **Stage 1 ✓, shipped in v10.46.0**: the shared list (`known.db`,
+        one row per check-off, chat mention or manual entry), the **Memory**
+        page opened from the rail (a computer chip, Nova's own picture
+        glowing red by the ✕ and in its empty state), telling Nova directly
+        in chat (the `remember_known` tool — only when the reader says so
+        themselves, never inferred), and every assistant reading it
+        (`known_context()`) to decide *how* it explains, never *what* is
+        true. Stages 2 and 3 stay open above. The full story is in
+        [docs/history/](docs/history/README.md).
       - **Open questions:** when two courses name one idea differently
         ("MDPs", "Markov decision processes"), what makes them the same
         item; whether un-checking an item in one course takes it off the
         list; whether "shaky" is a state of its own on the page; and where
         the page lives.
+      - **Raised, not for this release (Patrick, 2026-12-31):** a second
+        kind of memory alongside what the reader knows — what *Nova* has
+        learned about working with them (preferences, corrections, running
+        context), the way this assistant's own memory system works. Floated
+        as two tabs on the same Memory page rather than a separate feature.
+        Deliberately out of scope for the current ticket/release; revisit
+        as its own stage once this one has shipped and settled.
 - [ ] **Flight Check: quizzes and problems, a card of its own** — a way to
       practise and check what the reader has learned, not only self-reported
       check-offs. Shape settled with Patrick (2026-12-19):
@@ -662,7 +681,7 @@ than deleted so the plan doesn't get re-proposed.
       - **Results check nodes off automatically** (undoable): a passed quiz
         marks the node known, a failed one marks it shaky and points back to
         its lesson.
-      - **Results must also reach What You Know** (Patrick, 2026-12-30; the
+      - **Results must also reach Memory** (Patrick, 2026-12-30; the
         ticket above): a pass or a fail counts across every course, not only
         the one quizzed. If Flight Check is built first, keep each result
         (concept, outcome, when) so the knowledge base can start from them.
@@ -2170,8 +2189,9 @@ than deleted so the plan doesn't get re-proposed.
         `docs/history/nova-and-lectures/v10.30.0-break-it-down-by-contents.md`.
 
       **Later stages, deliberately out of v1:**
-      - **Cross-paper memory of what you know**: now its own ticket, "What
-        You Know", under "Knowledge Graph" above (2026-12-30).
+      - **Cross-paper memory of what you know**: now its own ticket,
+        "Memory" (named "What You Know" until 2026-12-31), under "Knowledge
+        Graph" above (2026-12-30).
       - **Interactive visuals built on the fly ✓, done 2026-12-24** (v9.97.0 … v10.15.0; Mafs as a house part still open) — Brilliant.org-style
         explainers. **Start with generated interactive widgets** (JS/SVG with
         sliders — "drag this vector and watch *Av*") in a sandboxed iframe:

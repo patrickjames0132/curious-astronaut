@@ -1429,6 +1429,27 @@ const ROW_DEFS: RowDef[] = [
     ),
   },
   {
+    // Memory's own switch (2026-12-30, renamed from "What You Know"
+    // 2026-12-31): off, no answer's prompt carries the shared list and
+    // Nova stops adding to it from chat.
+    key: 'known-enabled',
+    section: 'graph',
+    page: 'knowledge',
+    label: 'Memory',
+    hint: 'Whether Nova reads the shared Memory list to shape its explanations, and adds to it when you tell it something in chat. Off, the page and a course’s check-offs still sync to it — this only stops Nova from reading or writing it. On by default. Applies live.',
+    control: (draft, edit) => (
+      <Switch
+        checked={draft.known?.enabled ?? true}
+        label="Nova reads and adds to Memory"
+        onChange={(enabled) =>
+          edit((next) => {
+            next.known = { ...next.known, enabled }
+          })
+        }
+      />
+    ),
+  },
+  {
     key: 'frontier-related-from',
     section: 'frontier',
     label: 'Related papers from the newest citers',

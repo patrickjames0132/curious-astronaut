@@ -18,10 +18,12 @@ from curious_astronaut.agents.orchestrators.assistant.context import (
     course_context,
     course_items,
     course_paper,
+    known_context,
     resumed_history,
     sibling_context,
 )
 from curious_astronaut.config import config
+from curious_astronaut.storage import known
 
 COURSE = {
     "paper": "Playing Atari",
@@ -75,6 +77,19 @@ def test_sibling_context_is_bounded_and_labelled(monkeypatch):
     assert "assistant: A finding" in laid_out
     assert "system: bad" not in laid_out
     assert len(laid_out) <= 24000
+
+
+def test_known_context_is_empty_with_nothing_known():
+    assert known_context() == ""
+
+
+def test_known_context_lists_items_deduped_and_can_be_switched_off(monkeypatch):
+    known.add_manual("Linear algebra")
+    known.replace_course("course1", "Attention", [("n1", "Linear Algebra")])
+    laid_out = known_context()
+    assert laid_out.count("Linear algebra") + laid_out.count("Linear Algebra") == 1
+    monkeypatch.setattr(config.known, "enabled", False)
+    assert known_context() == ""
 
 
 def test_a_mentioned_knowledge_graph_chat_brings_its_course_outline():

@@ -20,6 +20,8 @@
  *   skylab   — the reader's workspace of notes on disk (Skylab, v9.17.0)
  *   skills   — the reader's own skills for Nova, a folder of Markdown files
  *   watch    — Nova keeps watch: Sentinel's inbox (v10.10.0)
+ *   known    — Memory: the shared knowledge base (2026-12-30, renamed from
+ *              "What You Know" 2026-12-31)
  *   sse      — the shared text/event-stream reader (internal)
  *
  * Authors:
@@ -41,3 +43,4 @@ export * from './settings'
 export * from './skylab'
 export * from './skills'
 export * from './watch'
+export * from './known'

@@ -162,6 +162,11 @@ class StorageConfig(ConfigModel):
         """Nova keeps watch (v10.10.0): Sentinel's findings and its checks."""
         return self.data_dir / "watch.db"
 
+    @property
+    def known_db(self) -> Path:
+        """Memory (2026-12-30, renamed from "What You Know" 2026-12-31): the reader's shared knowledge base."""
+        return self.data_dir / "known.db"
+
     def ensure_dirs(self) -> None:
         """Create ``data_dir`` if missing.
 
@@ -1214,6 +1219,23 @@ class LookoutConfig(ConfigModel):
     )
 
 
+class KnownConfig(ConfigModel):
+    """Memory (2026-12-30, renamed from "What You Know" 2026-12-31): one
+    shared list of what the reader already knows, gathered from every
+    course's check-offs and from what they tell Nova directly in chat. It
+    shapes how every assistant explains — never what is true — and is never
+    cited or treated as grounding.
+    """
+
+    enabled: bool = Field(
+        default=True,
+        description="Master switch for Nova's side of the feature: off, no answer's "
+        "prompt carries the shared list and remember_known isn't offered, so nothing "
+        "the reader says in chat is added. The page and a course's check-offs keep "
+        "syncing to it either way — this only stops Nova from reading or writing it.",
+    )
+
+
 class Config(ConfigModel):
     """All configuration, grouped by the part of the app that consumes it."""
 
@@ -1230,6 +1252,8 @@ class Config(ConfigModel):
     skylab: SkylabConfig = Field(default_factory=SkylabConfig)
     # Likewise: new in v10.29.0.
     lookout: LookoutConfig = Field(default_factory=LookoutConfig)
+    # Likewise: new in v10.44.0.
+    known: KnownConfig = Field(default_factory=KnownConfig)
 
 
 CONFIG_PATH = PROJECT_ROOT / "config.json"

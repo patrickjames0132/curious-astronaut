@@ -73,6 +73,29 @@ falls short.
   ground the answer as a library's passages do (Patrick): "grounded in 2
   course lessons", folding open to name them.
 
+## Memory (2026-12-30, renamed from "What You Know" 2026-12-31)
+
+Every view's prompt carries `known` — a bounded bullet list of what the
+reader already knows, gathered across every course's check-offs and
+anything they've told Nova directly (`assistant.context.known_context()`,
+appended exactly where `sibling_context` is). It shapes **how** an answer
+is written — skip re-teaching a listed basic, build comparisons on it —
+and is explicitly never grounding: the prompt tells the model never to
+cite it, and never to read a concept's *absence* from the list as proof
+the reader doesn't know it, since stage 1 has no way to ask every course
+whether it checked something off.
+
+The chat side is a tool, **`remember_known(title)`**: the reader states
+something themselves ("I know linear algebra well") and it's written to
+the shared store. The docstring is the whole guard — call it only on an
+explicit statement, never inferred from how advanced a question sounds or
+how it's phrased, because a wrong guess would make a later answer skip
+something they actually needed. Offered everywhere a full run is (`_if_known_enabled`:
+on while `config.known.enabled` and not a quick response), the same
+breadth as the model itself, and it writes straight to `storage.known` —
+no `ResearcherDeps` field needed, since nothing else in a run reads back
+what it just said.
+
 ## Running a notebook's cells (v9.36.0, Skylab stage 5's spike)
 
 `running.run_cell(cell)` runs a code cell of the open notebook in **the

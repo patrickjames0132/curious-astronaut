@@ -1,0 +1,169 @@
+/**
+ * Copyright (c) 2026 Charles Patrick James <charles.patrick.james@gmail.com>. MIT License — see LICENSE.
+ * Description: The Memory modal's styles (renamed from "What You Know"
+ * 2026-12-31) — the house dialog shell
+ * (`ui/dialog.css`) plus its own list and add-form.
+ * Authors: Charles Patrick James <charles.patrick.james@gmail.com>
+ */
+
+.known-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+.known-modal {
+  /* The tile, the header and Nova's glow (`ui/dialog.css`). */
+  --dialog-ink: var(--known-ink);
+  --dialog-tint: 12%;
+  width: min(560px, 92vw);
+  height: min(640px, 86vh);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px var(--shadow);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Entrance/exit are the shared house rules in index.css
+     (.known-backdrop/.known-modal join Settings/Library/Skills/Watch
+     there): the backdrop owns the exit, so ui/usePresence's
+     onAnimationEnd — wired on the backdrop — actually fires, rather than
+     waiting out its fallback timeout on every close. */
+}
+
+/* The small Nova cameo by the ✕ gets no glow anywhere else in the house
+   (`ui/dialog.css`'s `.dialog-art`) — only the big empty-state picture does.
+   Memory's is scoped here rather than added to the shared rule, so
+   Skills/Library/Watch's cameos stay exactly as they were. */
+.known-modal .dialog-art {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--dialog-ink) 60%, transparent));
+}
+
+.known-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.known-add {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* The loading/empty state's room (`.dialog-empty` is `position: absolute;
+   inset: 0`, and needs a positioned parent of its own, or it escapes to the
+   backdrop and covers the whole screen, eating every click above it — the
+   add form and the close button included. */
+.known-room {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.known-add input {
+  flex: 1;
+  min-width: 0;
+  background: var(--input-bg, var(--panel));
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font: inherit;
+}
+
+.known-add button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: var(--accent, var(--border));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.known-add button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.known-error {
+  color: var(--danger, #e05555);
+  font-size: 0.9em;
+  margin: 0;
+}
+
+.known-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.known-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.known-item:last-child {
+  border-bottom: none;
+}
+
+.known-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.known-item-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.known-item-caption {
+  font-size: 0.82em;
+  color: var(--text-dim, var(--text));
+  opacity: 0.7;
+}
+
+.known-remove {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  opacity: 0.6;
+  font-size: 1.1em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.known-remove:hover,
+.known-remove:focus-visible {
+  opacity: 1;
+  background: var(--border);
+}
+
+.known-remove:disabled {
+  opacity: 0.3;
+  cursor: default;
+}

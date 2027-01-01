@@ -20,6 +20,7 @@ from .attachments import bp as attachments_bp
 from .frontier import bp as frontier_bp
 from .graph import bp as graph_bp
 from .knowledge import bp as knowledge_bp
+from .known import bp as known_bp
 from .reviews import bp as reviews_bp
 from .search import bp as search_bp
 from .sessions import bp as sessions_bp
@@ -37,6 +38,7 @@ ALL_BLUEPRINTS = [
     search_bp,
     agents_bp,
     knowledge_bp,
+    known_bp,
     reviews_bp,
     frontier_bp,
     sessions_bp,

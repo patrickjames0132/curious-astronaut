@@ -41,6 +41,7 @@ from ....services.graph import Edge, Node, Provider, surveys
 from ....services.reader import figures as reader_figures
 from ....services.sources import retrieval
 from ....storage import figures as pinned
+from ....storage import known as known_store
 from ... import captions, events, library_figures, prompts, traversal
 from ...workers.search import papers, web
 from .config import BUDGETS
@@ -1334,3 +1335,35 @@ def search_sources(ctx: RunContext[ResearcherDeps], query: str, source: int | No
     return f'Passages from your library for "{query}":\n\n' + prompts.format_passages(
         hits, deps.sources
     )
+
+
+def remember_known(ctx: RunContext[ResearcherDeps], title: str) -> str:
+    """Record something the reader just told you they already know.
+
+    Part of Memory (2026-12-30, renamed from "What You Know" 2026-12-31): a
+    shared list of what the reader knows, read on every answer (never
+    cited, never grounding — it only shapes how you explain) and shown on
+    its own page.
+
+    Call this ONLY when they say so themselves, in their own words ("I know
+    linear algebra well", "I already took a course on this"). Never call it
+    because of how advanced a question sounds, how they phrase something, or
+    a guess at what they must already know — a wrong inference would make a
+    later answer skip past something they actually needed.
+
+    Args:
+        ctx: The run context carrying the researcher deps (framework-injected,
+            unused here — the write goes straight to storage).
+        title: What they said they know, in a few words ("linear algebra",
+            not the whole sentence they said it in).
+
+    Returns:
+        A short confirmation to work into the reply, or a refusal when
+        "title" is blank.
+    """
+    del ctx
+    cleaned = title.strip()[:200]
+    if not cleaned:
+        return "No title given; nothing recorded."
+    item = known_store.add_chat(cleaned)
+    return f"Recorded in Memory: {item['title']!r}."

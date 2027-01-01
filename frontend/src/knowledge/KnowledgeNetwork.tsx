@@ -46,6 +46,7 @@ import {
   expandKnowledge,
   expandPhrase,
   synthesizeKnowledge,
+  syncCourseKnown,
   type AnswerFigure,
   type KnowledgePaper,
   type KnowledgeSection,
@@ -471,6 +472,21 @@ export default function KnowledgeNetwork({
   useEffect(() => {
     if (!map) dispatch(knowledgeStarted({ threadId, map: createMap(rootPaper(thread)) }))
   }, [dispatch, thread, threadId, map])
+
+  // Memory (2026-12-30, renamed from "What You Know" 2026-12-31): synced to the shared knowledge base on every
+  // check-off change, and once more each time this course is opened — the
+  // same call does both the live sync and, for a course checked off before
+  // this shipped, the one-time backfill. An un-check (the item simply isn't
+  // in `map.known` any more) removes it from the shared list too.
+  useEffect(() => {
+    if (!map) return
+    const items = map.known.map((nodeId) => ({
+      id: nodeId,
+      title: map.nodes[nodeId]?.title ?? nodeId,
+    }))
+    void syncCourseKnown(threadId, thread.title, items).catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the known ids, not the whole map
+  }, [threadId, thread.title, map?.known.join(',')])
 
   const found = useMemo(() => (map ? findItems(map, findQuery) : null), [map, findQuery])
   const foundRef = useRef(found)

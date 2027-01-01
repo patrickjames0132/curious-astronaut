@@ -99,6 +99,7 @@ import { CHAT_OPEN_EVENT, type ChatOpen } from './mentions/spaceChats'
 import { loadLibrary } from './store/library'
 import SettingsModal from './settings/SettingsModal'
 import SkillsModal from './skills/SkillsModal'
+import KnownModal from './known/KnownModal'
 import Skylab from './skylab/Skylab'
 import {
   SKYLAB_CLOSE_EVENT,
@@ -207,6 +208,7 @@ export default function App() {
   // expensive, live state, and a visit to either is a detour, not a teardown
   // (the same reasoning that keeps Teacher at one tree position).
   const [showSkills, setShowSkills] = useState(false)
+  const [showKnown, setShowKnown] = useState(false)
   // The rail's expanded/collapsed state, remembered — it's a workspace
   // preference, not a per-visit one.
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
@@ -1097,6 +1099,7 @@ export default function App() {
         open={railOpen}
         onToggle={() => setRailOpen((prev) => !prev)}
         onOpenSkills={() => setShowSkills(true)}
+        onOpenKnown={() => setShowKnown(true)}
         onToggleSkylab={() => (skylab ? setSkylab(null) : openSkylab(''))}
         skylabOpen={!!skylab}
         onNewGraph={() => {
@@ -1150,6 +1153,8 @@ export default function App() {
 
         <SkillsModal open={showSkills} onClose={() => setShowSkills(false)} />
 
+        <KnownModal open={showKnown} onClose={() => setShowKnown(false)} />
+
         {/* Welcome back waits for every other modal, the setup and the tour
             first among them (Patrick, 2026-12-24). */}
         <WelcomeModal
@@ -1158,6 +1163,7 @@ export default function App() {
             tourOpen ||
             showSettings ||
             showSkills ||
+            showKnown ||
             libraryShown !== null ||
             skylab !== null ||
             inboxShown

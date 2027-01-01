@@ -80,6 +80,7 @@
 
 ## AI teacher & lectures
 
+- `v10.46.0` [Memory, stage 1: one shared list of what the reader knows across every course, a page of its own, telling Nova directly in chat, and every assistant reading it to decide how it explains](nova-and-lectures/v10.46.0-memory.md)
 - `v10.44.0` [Apply Default Models picks from a list by agent, trying Google's top model first, and Settings shows what each model costs](nova-and-lectures/v10.44.0-default-models-and-prices.md)
 - `v10.42.0` [Knowledge Graph lessons come out word by word, however they arrive](nova-and-lectures/v10.42.0-lessons-come-out-word-by-word.md)
 - `v10.40.4` [Lookout's briefing covers what its checks returned, with no window of its own](nova-and-lectures/v10.40.4-lookout-briefs-what-a-check-returned.md)

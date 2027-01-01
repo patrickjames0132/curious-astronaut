@@ -691,6 +691,23 @@ An `id` is the file's name without `.md`, never a path: anything else is a
 No model is needed to check (keyless, findings come unpicked, without a
 why). The design is in `services/watch/README.md`.
 
+## `known.py` — Memory (2026-12-30, renamed from "What You Know" 2026-12-31)
+
+| Route | What it does |
+|---|---|
+| `GET /api/known` | the shared list: `{items: [{id, title, kind, course_id, course_title, node_id, added_at}], courses}` (`courses`, the count of distinct courses with at least one item) |
+| `PUT /api/known/course/<course_id>` | a course's whole checked-off set, replacing what it held before: `{course_title, items: [{id, title}]}` in, the fresh `GET /api/known` shape out; 400 malformed. Un-checking everything (`items: []`) clears that course from the list too |
+| `POST /api/known` | add a free-text item typed straight into the page: `{title}` in, the new item out; 400 for a blank title |
+| `DELETE /api/known/<id>` | remove one item for good; 204, 404 when there's none |
+
+Thin CRUD over `storage/known.py`. No model is on this path — the page
+only lists, syncs and edits. The model's own read and write side
+(`known_context()` and the `remember_known` tool) live in
+`agents/orchestrators/assistant` and `researcher`, gated by
+`config.known.enabled`; this blueprint's routes answer regardless of that
+switch, since the page and a course's syncing stay useful even with Nova's
+side off.
+
 ## `skylab_kernels.py` — Skylab's notebooks (v9.19.0)
 
 | Endpoint | Job |

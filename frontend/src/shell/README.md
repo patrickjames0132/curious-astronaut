@@ -58,8 +58,8 @@ the Library's section; with the Library back in the bottom band there was
 nothing to fold it against, and New Exploration above starts one. Folded,
 the 🔭 opens a `RailPopover` of the same tree.
 
-The bottom band's glyphs (data source, Skylab, Library, Skills, Settings,
-theme, Help) all spin in on mount with the theme glyph's entrance (`.rail-glyph-in`
+The bottom band's glyphs (data source, Skylab, Library, Skills, Memory,
+Settings, theme, Help) all spin in on mount with the theme glyph's entrance (`.rail-glyph-in`
 in `index.css`, v9.89.0), cascading top to bottom from the data source,
 60ms apart. The stagger sits under the rail's `is-entering` class, which
 lifts a second after mount: the theme glyph replays its entrance on every

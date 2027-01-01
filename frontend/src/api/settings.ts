@@ -71,6 +71,12 @@ export interface AppConfig {
     picks?: number
     related_from?: number
   }
+  /** Memory (renamed from "What You Know" 2026-12-31), Nova's side of it
+   *  (its own section since v10.44.0). A key left out takes the backend's
+   *  default. */
+  known?: {
+    enabled?: boolean
+  }
   sources: {
     semantic_enabled: boolean
     embedding: { model: string; query_prefix: string; device: string }

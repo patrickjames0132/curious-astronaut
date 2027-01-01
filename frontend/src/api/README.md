@@ -43,6 +43,8 @@ api/
                                                     (routes/skylab_kernels.py)
   sources.ts   — the local semantic library                (routes/sources.py)
   attachments.ts — a PDF attached to a paper (v9.30.0)     (routes/attachments.py)
+  known.ts     — Memory: list, a course's sync, add, remove (2026-12-30;
+                 named "What You Know" until 2026-12-31)   (routes/known.py)
   index.ts     — the barrel
 ```
 
