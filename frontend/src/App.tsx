@@ -62,6 +62,8 @@ import {
   threadSourceId,
   threadTool,
   threadToolSetFor,
+  threadReturnSet,
+  type ReturnTo,
   type ThreadRecord,
   viewInFrontSet,
   type ThreadTool,
@@ -622,15 +624,25 @@ export default function App() {
    * @param source The source.
    * @param next Its home (`'cards'`), its Reader, its Knowledge Graph, or
    *        where it was left.
+   * @param returnTo The way back to offer there: a lesson's, whose figure
+   *        opened it.
    * @returns Its thread's id.
    */
-  const showSource = (source: Source, next?: ThreadTool): string | undefined => {
+  const showSource = (
+    source: Source,
+    next?: ThreadTool,
+    returnTo?: ReturnTo,
+  ): string | undefined => {
     const inActive = () => {
       const state = store.getState()
       return sourceThreadOf(state.explorations.byId[state.explorations.activeId], source.id)
     }
     if (!inActive()) dispatch(sourcesAdded({ sources: [source] }))
     const thread = inActive()
+    // A way back left by an earlier visit goes; one set with the source
+    // already on screen (its own lesson's figure) stays.
+    if (thread && (returnTo || sourceOnScreenId !== source.id))
+      dispatch(threadReturnSet({ id: thread.id, returnTo: returnTo ?? null }))
     if (next && thread) dispatch(threadToolSetFor({ id: thread.id, tool: next }))
     setSourceOnScreenId(source.id)
     return thread?.id
@@ -663,7 +675,7 @@ export default function App() {
   showSourceNow.current = showSource
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const { sourceId, page, passages, box, home, knowledge, reader, title } = (
+      const { sourceId, page, passages, box, home, knowledge, reader, title, returnTo } = (
         event as CustomEvent<SourceOpen>
       ).detail
       // "Opening …" in the corner until it shows (v10.21.0), in Nova's blue:
@@ -680,6 +692,7 @@ export default function App() {
           const threadId = showSourceNow.current(
             source,
             page || reader ? 'reader' : knowledge ? 'knowledge' : home ? 'cards' : undefined,
+            returnTo,
           )
           // No page: none to replay when the Reader mounts again later.
           setSourceJump((prev) => (page ? { page, seq: (prev?.seq ?? 0) + 1 } : null))

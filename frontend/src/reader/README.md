@@ -821,8 +821,9 @@ work is `contents/`'s `useTourRail`, which Criticisms shares.
   v8.50.0 the Reader draws that button itself (the app leaves it out for
   the Reader; the shared `tools/ScrollNav` since Criticisms wanted it too): the ↑ within 120px of the top (`AT_TOP`), and below that a
   **Back to top** pill, words alone until the pane is narrow and then just
-  its icon, gliding back to the top. A library source keeps the ↑ all the
-  way down instead (v10.0.0: a book is too long for Back to top to help).
+  its icon, gliding back to the top. A library source does the same
+  since 2027-01-01; it kept the ↑ all the way down from v10.0.0, until Shift
+  on the pill led to the cards (`tools/README.md`).
   It replaced the contents panel's own
   Back to top. (A ←
   was tried and dropped; `tools/README.md` has the story.) The top-right

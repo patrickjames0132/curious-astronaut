@@ -21,6 +21,7 @@ import {
   requestSourceClose,
   requestSourceKnowledge,
   requestSourceOpen,
+  requestSourceReader,
 } from '../library/sourceRequest'
 import { createAsyncThunk, createSelector, createSlice, nanoid } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
@@ -65,6 +66,7 @@ import {
   threadRebased,
   threadToolSet,
   type ThreadTool,
+  threadSourceId,
 } from './explorations'
 import { resolveScope } from '../scope/resolve'
 import type { ResolvedScope } from '../scope/resolve'
@@ -889,6 +891,37 @@ export const openTag = createAsyncThunk<
   if (record.activeThreadId !== paper.id) await dispatch(openThreadOnCards(paper.id))
   if (threadTool(paper) !== tag.tool || record.activeThreadId !== paper.id)
     await dispatch(openTool(tag.tool))
+})
+
+/** Go back to another thread's tool (2027-01-01): a lesson whose figure
+ * opened a library source's Reader, or another paper's. A source is the
+ * shell's to show; a paper comes out from behind any source open over it.
+ * @param target Where to.
+ * @param target.threadId The thread.
+ * @param target.tool Its tool.
+ */
+export const goBackTo = createAsyncThunk<
+  void,
+  { threadId: string; tool: ThreadTool },
+  { state: NavigationState }
+>('workspace/goBackTo', async ({ threadId, tool }, { dispatch, getState }) => {
+  const record = () => {
+    const { explorations } = getState()
+    return explorations.byId[explorations.activeId]
+  }
+  const find = () => record()?.threads.find((each) => each.id === threadId)
+  const thread = find()
+  if (!thread) return
+  const sourceId = threadSourceId(thread)
+  if (sourceId) {
+    if (tool === 'knowledge') requestSourceKnowledge(sourceId)
+    else requestSourceReader(sourceId)
+    return
+  }
+  requestSourceClose()
+  if (record()?.activeThreadId !== threadId) await dispatch(activateThread(threadId))
+  const now = find()
+  if (now && threadTool(now) !== tool) await dispatch(openTool(tool))
 })
 
 /** Activate a sibling, rebuilding only when its graph is not in memory.

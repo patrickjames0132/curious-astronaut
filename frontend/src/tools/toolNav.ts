@@ -14,8 +14,13 @@
  */
 
 import { createContext, useCallback, useContext } from 'react'
-import { useAppDispatch } from '../store'
-import { threadSourceId, type ThreadRecord, type ThreadTool } from '../store/explorations'
+import { useAppDispatch, useAppSelector } from '../store'
+import {
+  threadSourceId,
+  type ReturnTo,
+  type ThreadRecord,
+  type ThreadTool,
+} from '../store/explorations'
 import { openTool } from '../store/workspace'
 
 /** Move the thread on screen to one of its tools. */
@@ -45,4 +50,26 @@ export function useToolNav(): OpenTool {
  */
 export function backLabel(thread: Pick<ThreadRecord, 'identity'>): string {
   return threadSourceId(thread) ? 'Back to this source’s cards' : 'Back to this paper’s cards'
+}
+
+/**
+ * The way back a tool offers, if any: the thread's `returnTo`, while the
+ * tool it was set for is the one on screen and, where it leads to another
+ * thread, that thread is still in the exploration.
+ *
+ * @param thread The thread on screen.
+ * @param tool Its tool on screen.
+ * @returns The way back, or null.
+ */
+export function useWayBack(
+  thread: Pick<ThreadRecord, 'returnTo'>,
+  tool: ThreadTool | undefined,
+): ReturnTo | null {
+  const returnTo = thread.returnTo
+  const there = useAppSelector((state) => {
+    if (!returnTo?.threadId) return true
+    const { byId, activeId } = state.explorations
+    return !!byId[activeId]?.threads.some((each) => each.id === returnTo.threadId)
+  })
+  return returnTo && there && returnTo.from === tool ? returnTo : null
 }

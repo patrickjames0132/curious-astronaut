@@ -49,11 +49,20 @@ const FIGURE: AnswerFigure = {
 
 const opened = vi.hoisted(() => vi.fn())
 const paperOpened = vi.hoisted(() => vi.fn())
+const wayBackSent = vi.hoisted(() => vi.fn())
 vi.mock('../../src/figures/openFigure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/figures/openFigure')>()),
   openFigureInReader:
-    (threadId: string, paperId: string, target: string | null, label: string | null) => () => {
+    (
+      threadId: string,
+      paperId: string,
+      target: string | null,
+      label: string | null,
+      returnTo?: unknown,
+    ) =>
+    () => {
       opened(threadId, paperId, target, label)
+      if (returnTo) wayBackSent(returnTo)
       return Promise.resolve()
     },
   openFigurePaper:
@@ -67,6 +76,7 @@ afterEach(() => {
   cleanup()
   opened.mockReset()
   paperOpened.mockReset()
+  wayBackSent.mockReset()
 })
 
 /**
@@ -255,7 +265,8 @@ describe('FigCard', () => {
     expect(thread().returnTo).toEqual({ tool: 'knowledge', from: 'reader' })
     expect(opened).toHaveBeenCalledWith('thread-1', 'p1', 'figure:1', 'Figure 1.1')
     cleanup()
-    // Another thread's figure leaves this one no way back.
+    expect(wayBackSent).not.toHaveBeenCalled()
+    // Another thread's lesson sends the way back to it along.
     const elsewhere = mountStore(
       <FigureReturnContext.Provider value={{ ...shown, threadId: 'thread-2' }}>
         <FigCard
@@ -268,6 +279,11 @@ describe('FigCard', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
     const state = elsewhere.getState().explorations
     expect(state.byId[state.activeId].threads[0].returnTo).toBeUndefined()
+    expect(wayBackSent).toHaveBeenCalledWith({
+      tool: 'knowledge',
+      from: 'reader',
+      threadId: 'thread-2',
+    })
   })
 
   it('leaves the way back when a library course’s figure opens its own source', () => {
@@ -288,6 +304,30 @@ describe('FigCard', () => {
     expect(explorationsNow.byId[explorationsNow.activeId].threads[0].returnTo).toEqual({
       tool: 'knowledge',
       from: 'reader',
+    })
+  })
+
+  it('sends the way back along with a paper lesson’s figure from a book (2027-01-01)', () => {
+    const asked = vi.fn()
+    const listener = (event: Event) => asked((event as CustomEvent<SourceOpen>).detail)
+    window.addEventListener(SOURCE_OPEN_EVENT, listener)
+    mount(
+      <FigureReturnContext.Provider
+        value={{ threadId: 'thread-1', sourceId: null, tool: 'knowledge' }}
+      >
+        <FigCard
+          figure={{ ...FIGURE, link: '/api/sources/src1/pdf#page=12' }}
+          onEnlarge={vi.fn()}
+        />
+      </FigureReturnContext.Provider>,
+      withPaperThread('p1'),
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'Figure 1.1' }))
+    window.removeEventListener(SOURCE_OPEN_EVENT, listener)
+    expect(asked.mock.calls[0][0].returnTo).toEqual({
+      tool: 'knowledge',
+      from: 'reader',
+      threadId: 'thread-1',
     })
   })
 

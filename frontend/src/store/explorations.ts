@@ -51,6 +51,17 @@ export type ThreadTool = 'cards' | 'graph' | 'knowledge' | 'reader' | 'reviews' 
 /** How the Reader shows a paper: its HTML render's text, or its PDF. */
 export type ReaderView = 'text' | 'pdf'
 
+/** A way back (`ThreadRecord.returnTo`). */
+export interface ReturnTo {
+  /** The tool it goes back to. */
+  tool: ThreadTool
+  /** The tool it was set for, and shows over. */
+  from: ThreadTool
+  /** The thread that tool is another's (2027-01-01): a lesson's figure from
+   *  a library book, or from another paper. Absent for the thread's own. */
+  threadId?: string
+}
+
 /** A place in the Reader (v8.44.0): the section or page at the top of the
  *  pane (its `data-section-id`) and how far into it, as a fraction of its
  *  height, so the place holds when images load or pages rescale. */
@@ -89,7 +100,7 @@ export interface ThreadRecord {
    * lesson in the Knowledge Graph, so the Knowledge Graph offers the way back
    * to the paper. It lasts only while the thread stays on `from`.
    */
-  returnTo?: { tool: ThreadTool; from: ThreadTool }
+  returnTo?: ReturnTo
   /** The knowledge network's course (v8.14.0), once its card has been opened. */
   knowledge?: KnowledgeMap
   /** A chat's choices for how Nova answers it, saved with it (`ChatChoices`). */
@@ -733,7 +744,7 @@ const slice = createSlice({
       state,
       action: PayloadAction<{
         id: string
-        returnTo: { tool: ThreadTool; from: ThreadTool } | null
+        returnTo: ReturnTo | null
       }>,
     ) {
       for (const record of Object.values(state.byId)) {
@@ -1208,6 +1219,10 @@ const slice = createSlice({
         if (!record) return
         const outgoing = record.threads.find((item) => item.id === action.payload.outgoingId)
         if (outgoing) outgoing.workspace = action.payload.outgoing
+        // A way back to another thread is for this visit: opened from the
+        // rail later, it would lead somewhere the reader hadn't come from.
+        if (outgoing?.returnTo?.threadId && outgoing.id !== action.payload.thread.id)
+          delete outgoing.returnTo
         if (!record.threads.some((item) => item.id === action.payload.thread.id))
           record.threads.push(action.payload.thread)
         record.activeThreadId = action.payload.thread.id

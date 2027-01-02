@@ -358,14 +358,32 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 50%;
-  padding: 2px 8px;
+  padding: 3px 9px;
+  /* Its own edge, darker than the pill's: on the light theme it is white
+     over a white page, and blended into the text (Patrick). */
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
   border-radius: 6px;
-  background: var(--panel-float);
-  color: var(--muted);
+  background: var(--panel);
+  box-shadow: 0 4px 14px var(--shadow);
+  color: var(--text);
   font-size: 11.5px;
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
+}
+/* The key, drawn as one: a small cap with a thicker bottom edge. */
+.tool-return-hint kbd {
+  display: inline-block;
+  margin-right: 1px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.4;
 }
 @media (hover: hover) {
   .tool-return:hover .tool-return-hint,

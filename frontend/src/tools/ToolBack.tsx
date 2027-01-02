@@ -16,7 +16,7 @@
 
 import type { ThreadRecord } from '../store/explorations'
 import ReturnPill from './ReturnPill'
-import { backLabel, useToolNav } from './toolNav'
+import { backLabel, useToolNav, useWayBack } from './toolNav'
 import UpGlyph from './UpGlyph'
 
 /**
@@ -36,7 +36,7 @@ export default function ToolBack({
   overScrim?: boolean
 }) {
   const openTool = useToolNav()
-  const returnTo = thread.returnTo
+  const wayBack = useWayBack(thread, thread.tool)
   return (
     <div className={`tool-nav${overScrim ? ' over-scrim' : ''}`}>
       {/* Where a tool was opened from another for one thing (a concept's
@@ -44,8 +44,8 @@ export default function ToolBack({
           back takes the ↑'s place (v8.44.0, Patrick: the two side by side
           looked like a pair): one click to the same place, which that tool
           keeps, and its own ↑ leads to the cards. */}
-      {returnTo && thread.tool === returnTo.from ? (
-        <ReturnPill to={returnTo.tool} thread={thread} />
+      {wayBack ? (
+        <ReturnPill to={wayBack} thread={thread} />
       ) : (
         <button
           type="button"

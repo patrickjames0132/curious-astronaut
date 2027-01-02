@@ -14,10 +14,7 @@ import explorations, { type ThreadRecord } from '../../src/store/explorations'
 import ToolBack from '../../src/tools/ToolBack'
 import { ToolNavContext } from '../../src/tools/toolNav'
 
-afterEach(() => {
-  cleanup()
-  localStorage.clear()
-})
+afterEach(cleanup)
 
 const SOURCE: ThreadRecord = {
   id: 'source:book1',
@@ -61,19 +58,20 @@ it('offers the way back to the Reader in the ↑’s place', () => {
 it('turns into the ↑ while Shift is held, straight up to the cards', () => {
   const move = vi.fn()
   show({ ...SOURCE, returnTo: { tool: 'reader', from: 'knowledge' } }, move)
-  expect(screen.getByText('Hold ⇧ for the cards')).toBeTruthy()
+  expect(document.querySelector('.tool-return-hint')?.textContent).toBe(
+    'shift + click to return home',
+  )
   expect(screen.getByRole('button').title).not.toContain('Shift')
   fireEvent.keyDown(document.body, { key: 'Shift' })
   const up = screen.getByRole('button', { name: 'Back to this source’s cards' })
   fireEvent.click(up, { shiftKey: true })
   expect(move).toHaveBeenCalledWith('cards')
   fireEvent.keyUp(document.body, { key: 'Shift' })
-  // Used once, the hint is gone for good and the tooltip has it.
-  expect(screen.queryByText('Hold ⇧ for the cards')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Back to reading' }).title).toContain('Shift-click')
-  cleanup()
-  show({ ...SOURCE, returnTo: { tool: 'reader', from: 'knowledge' } }, move)
-  expect(screen.queryByText('Hold ⇧ for the cards')).toBeNull()
+  // The hint stays, however often it has been used (2027-01-01).
+  expect(screen.getByRole('button', { name: 'Back to reading' })).toBeTruthy()
+  expect(document.querySelector('.tool-return-hint')?.textContent).toBe(
+    'shift + click to return home',
+  )
 })
 
 it('lets go of Shift with the window, and ignores it while typing', () => {

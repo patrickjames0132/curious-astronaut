@@ -13,7 +13,9 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
-import type { ThreadRecord, ThreadTool } from '../store/explorations'
+import { useAppDispatch } from '../store'
+import type { ReturnTo, ThreadRecord, ThreadTool } from '../store/explorations'
+import { goBackTo } from '../store/workspace'
 import BackGlyph from './BackGlyph'
 import BackPill from './BackPill'
 import { useToolNav } from './toolNav'
@@ -36,21 +38,26 @@ export const RETURN_PILLS: Partial<Record<ThreadTool, { label: string; title: st
  * The pill.
  *
  * @param props Component props.
- * @param props.to The tool it goes back to.
+ * @param props.to The way back (`useWayBack`).
  * @param props.thread The thread on screen.
  * @returns The button.
  */
-export default function ReturnPill({ to, thread }: { to: ThreadTool; thread: ThreadRecord }) {
+export default function ReturnPill({ to, thread }: { to: ReturnTo; thread: ThreadRecord }) {
   const openTool = useToolNav()
-  const words = RETURN_PILLS[to]
+  const dispatch = useAppDispatch()
+  const words = RETURN_PILLS[to.tool]
   return (
     <BackPill
       thread={thread}
       label={words?.label ?? 'Back'}
       title={words?.title ?? 'Back to where you were'}
       icon={<BackGlyph />}
-      returnTo={to}
-      onBack={() => openTool(to)}
+      returnTo={to.tool}
+      onBack={() => {
+        // Another thread's (a lesson's figure from a book, 2027-01-01).
+        if (to.threadId) void dispatch(goBackTo({ threadId: to.threadId, tool: to.tool }))
+        else openTool(to.tool)
+      }}
     />
   )
 }

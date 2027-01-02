@@ -12,7 +12,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import workspace, { activateThread, loadGraph, openTool } from '../src/store/workspace'
+import workspace, { activateThread, loadGraph, goBackTo, openTool } from '../src/store/workspace'
 import transcript from '../src/store/transcript'
 import explorations, {
   explorationSourceIds,
@@ -435,6 +435,40 @@ it('opens a library source on its home, a citation in its Reader at the page (20
   // Esc on the home closes the source, as it closed the viewer.
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByTestId('cards')).toBeNull()
+})
+
+it('goes back from a lesson’s book figure to the paper’s lesson (2027-01-01)', async () => {
+  const store = configureStore({ reducer: { workspace, transcript, explorations, library } })
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>,
+  )
+  await act(async () => {
+    await store.dispatch(loadLibrary())
+    await store.dispatch(loadGraph({ seed: 'paper' }))
+    await store.dispatch(openTool('knowledge'))
+  })
+  const record = () => {
+    const { byId, activeId } = store.getState().explorations
+    return byId[activeId]
+  }
+  const paper = record().activeThreadId
+  const wayBack = { tool: 'knowledge' as const, from: 'reader' as const, threadId: paper }
+  act(() => requestSourceOpen('book1', 12, undefined, undefined, undefined, wayBack))
+  await screen.findByTestId('reader')
+  expect(sourceThreadOf(record(), 'book1')!.returnTo).toEqual(wayBack)
+  await act(async () => {
+    await store.dispatch(goBackTo({ threadId: paper, tool: 'knowledge' }))
+  })
+  // The book is closed, and the paper's Knowledge Graph is there behind it.
+  expect(screen.queryByTestId('reader')).toBeNull()
+  expect(record().activeThreadId).toBe(paper)
+  expect(record().threads.find((thread) => thread.id === paper)!.tool).toBe('knowledge')
+  // The book opened again from elsewhere doesn't lead back to that lesson.
+  act(() => requestSourceOpen('book1', 3))
+  await screen.findByTestId('reader')
+  expect(sourceThreadOf(record(), 'book1')!.returnTo).toBeUndefined()
 })
 
 it('rebuilds the graph on screen once when a saved build shape changes (2026-12-28)', async () => {

@@ -4,12 +4,13 @@
  * Description:
  * The way back a figure's link leaves (2026-12-27, Patrick): a tool that
  * shows figures (the Knowledge Graph's lessons) says which thread it is and
- * which of its tools to come back to, and a figure followed into that same
- * thread's Reader, a paper's at the figure or a library source's at its
- * page, offers Back to it there, as the lesson's grounded line does. A
- * figure from another paper or source opens another thread, which has no
- * way back to this one, so it leaves none. Unset (Nova's answers), a figure
- * leaves no way back, as before.
+ * which of its tools to come back to, and a figure followed into a Reader,
+ * a paper's at the figure or a library source's at its page, offers Back to
+ * it there, as the lesson's grounded line does. A figure from another paper
+ * or source opens another thread; until 2027-01-01 that one got no way back
+ * (Patrick: a lesson's image from a book), and now its way back names this
+ * thread (`ReturnTo.threadId`). Unset (Nova's answers), a figure leaves no
+ * way back.
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>

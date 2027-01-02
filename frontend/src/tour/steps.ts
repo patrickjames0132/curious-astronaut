@@ -1249,8 +1249,8 @@ export const READER_TOUR: TourStep[] = [
     body:
       'At the top of the paper, the ↑ over it takes you back up to this paper’s cards and ' +
       'its other tools. Scrolled down, it becomes “Back to top”, which takes you back to ' +
-      'the paper’s start; hold Shift and that is the ↑ again. Over a book or PDF from your library the ↑ stays, however far ' +
-      'down you are.',
+      'the paper’s start; hold Shift and ' +
+      'that is the ↑ again.',
   },
   {
     target: NOVA_SPOT,
