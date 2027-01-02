@@ -13,8 +13,9 @@ figures/
   interactive.ts — what that ✦ asks: the question, and the figure as the
                  request carries it (`ChosenFigure`)
   FigureLink.tsx — that link, shared with the figure's trace chip (v9.41.0);
-                 shown in a lesson, followed into the course's own Reader,
-                 it leaves Back to Knowledge Graph there (2026-12-27)
+                 shown in a lesson, it leaves Back to Knowledge Graph in
+                 the Reader it opens: the course's own (2026-12-27), or a
+                 library book's or another paper's (2027-01-01)
   figureReturn.ts — `FigureReturnContext`: the thread a figure is shown in
                  and the tool to come back to, which the Knowledge Graph
                  provides (2026-12-27); unset, a figure leaves no way back

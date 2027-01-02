@@ -19,6 +19,7 @@
 import type { Provider } from '../api'
 import type { AppDispatch, RootState } from '../store'
 import { activateThread, openPaper, openTool } from '../store/workspace'
+import { threadReturnSet, type ReturnTo } from '../store/explorations'
 import { passagesLit } from '../store/highlight'
 import { requestReaderJump } from '../reader/paperRefs'
 import { requestSkylabClose } from '../skylab/openRequest'
@@ -133,6 +134,7 @@ function nextFrame(): Promise<void> {
  * @param paperId The id the Reader knows the paper by.
  * @param target Where (`figure:3`), or null for the paper's start.
  * @param label The figure's label to light ("Figure 3"), if it has one.
+ * @param returnTo The way back to offer there, to another thread's lesson.
  * @returns The thunk; it settles once the Reader is showing.
  */
 export function openFigureInReader(
@@ -140,9 +142,11 @@ export function openFigureInReader(
   paperId: string,
   target: string | null,
   label: string | null = null,
+  returnTo: ReturnTo | null = null,
 ) {
   return async (dispatch: AppDispatch): Promise<void> => {
     await dispatch(activateThread(threadId))
+    if (returnTo) dispatch(threadReturnSet({ id: threadId, returnTo }))
     await dispatch(openTool('reader'))
     // A figure in Nova's dock over Skylab or an open library source: the
     // Reader is behind it.
@@ -218,6 +222,7 @@ export function openPaperAt(
  * @param provider The provider that id belongs to, when the figure knows it.
  * @param target Where in the paper to go (`figure:3`), if anywhere.
  * @param label The figure's designation to light, if it has one.
+ * @param returnTo The way back to offer there, to another thread's lesson.
  * @returns A thunk that resolves once the Reader has been asked to go there,
  *   and rejects when the paper couldn't be opened.
  */
@@ -226,6 +231,7 @@ export function openFigurePaper(
   provider: Provider | null | undefined,
   target: string | null,
   label: string | null,
+  returnTo: ReturnTo | null = null,
 ) {
   return async (dispatch: AppDispatch, getState: () => RootState) => {
     await dispatch(openPaper({ seed: paper, provider: provider ?? undefined })).unwrap()
@@ -236,7 +242,13 @@ export function openFigurePaper(
     const thread = record?.threads.find((each) => each.id === threadId)
     if (!threadId || !thread) return
     await dispatch(
-      openFigureInReader(threadId, found?.paperId ?? thread.paper?.id ?? paper, target, label),
+      openFigureInReader(
+        threadId,
+        found?.paperId ?? thread.paper?.id ?? paper,
+        target,
+        label,
+        returnTo,
+      ),
     )
   }
 }

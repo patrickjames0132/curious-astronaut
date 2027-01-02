@@ -7,6 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it, vi } from 'vitest'
 import workspace, {
   activateThread,
+  goBackTo,
   cancelGraphBuild,
   deleteThread,
   newDockChat,
@@ -1234,4 +1235,31 @@ describe('leaving a paper while its graph builds (2026-12-31)', () => {
     const paper = held.byId[held.activeId].threads.find((thread) => thread.id === paperId)
     expect(paper?.workspace?.graph ?? null).toBeNull()
   })
+})
+
+it('goes back to another paper’s lesson, and drops the way back on leaving (2027-01-01)', async () => {
+  vi.stubGlobal('window', new EventTarget())
+  const store = makeStore()
+  store.dispatch(explorationOpened(newExploration('explore')))
+  await store.dispatch(loadGraph({ seed: 'DQN' }))
+  await store.dispatch(openTool('knowledge'))
+  const course = activeThread(store).id
+  await store.dispatch(loadGraph({ seed: 'PPO' }))
+  await store.dispatch(openTool('reader'))
+  const figured = activeThread(store).id
+  store.dispatch(
+    threadReturnSet({
+      id: figured,
+      returnTo: { tool: 'knowledge', from: 'reader', threadId: course },
+    }),
+  )
+  await store.dispatch(goBackTo({ threadId: course, tool: 'knowledge' }))
+  expect(activeThread(store).id).toBe(course)
+  expect(activeThread(store).tool).toBe('knowledge')
+  await store.dispatch(activateThread(figured))
+  expect(activeThread(store).returnTo).toBeUndefined()
+  // A lesson whose thread is gone: nowhere to go.
+  await store.dispatch(goBackTo({ threadId: 'gone', tool: 'knowledge' }))
+  expect(activeThread(store).id).toBe(figured)
+  vi.unstubAllGlobals()
 })

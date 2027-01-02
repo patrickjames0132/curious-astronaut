@@ -36,6 +36,8 @@
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
+import type { ReturnTo } from '../store/explorations'
+
 /** The event the shell listens for; its `detail` is a {@link SourceOpen}. */
 export const SOURCE_OPEN_EVENT = 'curious-astronaut:source-open'
 
@@ -59,6 +61,9 @@ export interface SourceOpen {
   reader?: boolean
   /** Its title, for the "Opening …" toast while it opens (v10.21.0). */
   title?: string
+  /** The way back its Reader offers (2027-01-01): the lesson whose figure
+   *  opened it. */
+  returnTo?: ReturnTo
 }
 
 /**
@@ -82,6 +87,7 @@ export function requestSourceReader(sourceId: string): void {
  * @param passages Passages to light there, word for word, if any.
  * @param box A figure's box on the page to light, if any (v9.67.0).
  * @param title Its title, for the "Opening …" toast (v10.21.0), if known.
+ * @param returnTo The way back to offer there, if any.
  */
 export function requestSourceOpen(
   sourceId: string,
@@ -89,10 +95,11 @@ export function requestSourceOpen(
   passages?: string[],
   box?: number[],
   title?: string,
+  returnTo?: ReturnTo,
 ): void {
   window.dispatchEvent(
     new CustomEvent<SourceOpen>(SOURCE_OPEN_EVENT, {
-      detail: { sourceId, page, passages, box, title },
+      detail: { sourceId, page, passages, box, title, returnTo },
     }),
   )
 }

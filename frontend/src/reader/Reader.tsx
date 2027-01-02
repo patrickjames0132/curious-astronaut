@@ -1806,7 +1806,7 @@ export default function Reader({
           thread={thread}
           tool="reader"
           paperTitle={thread.title}
-          topTitle="Back to the top of the paper"
+          topTitle={`Back to the top of the ${threadSourceId(thread) ? 'document' : 'paper'}`}
           scrolledAway={scrolledAway}
           onTop={() => {
             setPinnedId(null)

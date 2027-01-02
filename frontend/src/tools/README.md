@@ -287,9 +287,9 @@ surface is narrow and then its icon (`.tool-to-top`). The tools whose page
 scrolls draw it themselves (`ScrollNav`), inside a frame that doesn't
 scroll, and the app leaves its own ↑ out for them; the graphs keep the
 app's. It was the Reader's own code until Criticisms wanted it too
-(Patrick). **A library source keeps the ↑** however far down (v10.0.0,
-Patrick): a book is too long for Back to top to help, and a citation that
-opened it at a page left a Back to top to nowhere the reader had been.
+(Patrick). **A library source does the same** since
+2027-01-01 (Patrick). From v10.0.0 it kept the ↑ however far down, so its
+cards were always one click away; with Shift on the pill they still are.
 **A way back stays where its link landed the page** (2026-12-27, Patrick):
 a lesson's section opens the Reader mid-paper, and the page not being at its
 top showed Back to top at once, with Back to Knowledge Graph nowhere. The
@@ -317,12 +317,21 @@ the cards took two steps, back and then that tool's own ↑. With Shift held,
 every pill in that spot (`BackPill`: the ways back, Back to Skylab, Back to
 top) shows the ↑ and goes straight up to the cards. Shift and not Ctrl,
 which on a Mac makes a click a right-click. A line under the
-pill on hover says so, **Hold ⇧ for the cards** (Patrick: how would a reader
-know, without the tour?), until the reader has used it once in this browser
-(`SHIFT_KNOWN_KEY`); from then on the tooltip does. The tour says it too.
+pill on hover says so, **shift + click to return home**, shift drawn as a key (Patrick:
+how would a reader know, without the tour?). It always shows: v10.49.0 put it
+away for good after one use, which is easily forgotten. The tour says it too.
 It keeps the pill's size, so the pointer over its edge doesn't fall off it,
 and Shift while typing does nothing. Touch has no key to hold and keeps the
 two steps (Patrick). Gone to the cards this way, Back to Skylab's trip ends.
+
+**A way back can lead to another thread** (2027-01-01, Patrick): a lesson
+shows figures from library books and other papers, and following one opens
+that book's or paper's Reader, which until then had no way back.
+`ReturnTo.threadId` names the lesson's thread, `goBackTo` goes there (a
+source through the shell, a paper from behind any source open over it), and
+`useWayBack` offers it only while that thread is still in the exploration.
+It is for that visit alone: leaving the paper, or opening the book again
+from elsewhere, drops it.
 
 **And "Back to Criticisms"**, the same pill (Patrick, at the Criticisms
 card's review): a citing paper shown in the Citation Graph from Criticisms

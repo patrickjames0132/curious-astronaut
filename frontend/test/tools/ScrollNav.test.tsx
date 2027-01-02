@@ -55,9 +55,11 @@ it('shows the ↑ at the top and Back to top scrolled down', () => {
   expect(buttons(false)).toEqual(['Back to top'])
 })
 
-it('keeps the ↑ over a library source however far down (v10.0.0)', () => {
+it('shows Back to top over a library source too, scrolled down (2027-01-01)', () => {
   const source = { ...THREAD, id: 'source:book1', identity: 'source:book1' }
-  expect(buttons(false, source)).toEqual(['Back to this source’s cards'])
+  expect(buttons(true, source)).toEqual(['Back to this source’s cards'])
+  cleanup()
+  expect(buttons(false, source)).toEqual(['Back to top'])
 })
 
 it('shows Back to Skylab where a Skylab link landed the Reader, until scrolled away', () => {

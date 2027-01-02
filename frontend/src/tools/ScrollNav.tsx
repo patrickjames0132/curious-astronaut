@@ -11,17 +11,17 @@
  * Reader note's card, v8.54.0), the way back takes the ↑'s place, as the
  * app's does (`ReturnPill`).
  *
- * A library source keeps the ↑ however far down (v10.0.0, Patrick): a book
- * is too long for Back to top to be much use, and a citation that opened it
- * at a page left a "Back to top" that took you nowhere you'd been.
+ * A library source is the same since 2027-01-01. It kept the ↑ however far
+ * down from v10.0.0, so its cards were always a click away; Shift on the
+ * pill is that click now (`BackPill`, Patrick).
  *
  * Authors:
  * Charles Patrick James <charles.patrick.james@gmail.com>
  */
 
 import { useEffect, useState, type RefObject } from 'react'
-import { threadSourceId, type ThreadRecord, type ThreadTool } from '../store/explorations'
-import { backLabel, useToolNav } from './toolNav'
+import type { ThreadRecord, ThreadTool } from '../store/explorations'
+import { backLabel, useToolNav, useWayBack } from './toolNav'
 import BackPill from './BackPill'
 import ReturnPill from './ReturnPill'
 import UpGlyph from './UpGlyph'
@@ -88,8 +88,7 @@ export default function ScrollNav({
   const openTool = useToolNav()
   const trip = useSkylabTrip()
   const fromSkylab = tool === 'reader' && trip?.threadId === thread.id
-  // Where the ↑ shows: at the top, and anywhere in a library source.
-  const showUp = atTop || !!threadSourceId(thread)
+  const wayBack = useWayBack(thread, tool)
   return (
     <div className="tool-nav">
       {/* Over a Reader a Skylab place link opened (v9.21.0), the way back
@@ -98,12 +97,12 @@ export default function ScrollNav({
           the reader scrolls away, and at the top. */}
       {fromSkylab && (atTop || !trip?.scrolledAway) ? (
         <SkylabReturnPill thread={thread} />
-      ) : (showUp || !scrolledAway) && thread.returnTo?.from === tool ? (
+      ) : (atTop || !scrolledAway) && wayBack ? (
         // Opened at a place (a lesson's section, 2026-12-27), the way back
         // shows where it landed, as Back to Skylab does, until the reader
         // scrolls away (Patrick: not Back to top straight away).
-        <ReturnPill to={thread.returnTo.tool} thread={thread} />
-      ) : showUp ? (
+        <ReturnPill to={wayBack} thread={thread} />
+      ) : atTop ? (
         <button
           type="button"
           className="tool-back"
